@@ -442,7 +442,7 @@ fn html(status: i32, title: &str, body: String, light: bool) -> InternalPage {
 
 fn missing_html(raw: &str) -> String {
     format!(
-        r#"<h1>Page not available</h1><p class="note"><code>{}</code> is not a Sid address.</p><p><a href="sid://about">All pages</a></p>"#,
+        r#"<h1>Page not available</h1><p class="note"><code>{}</code> is not a Sid address.</p><p><a href="sid://settings">Open Settings</a></p>"#,
         esc(raw)
     )
 }

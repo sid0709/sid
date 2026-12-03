@@ -18,25 +18,6 @@ pub enum BuiltinGroup {
     Command,
 }
 
-impl BuiltinGroup {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Everyday => "Everyday",
-            Self::Diagnostics => "Diagnostics",
-            Self::Internal => "Internal debugging",
-            Self::Removed => "Removed in current Chrome",
-            Self::Command => "Debug commands",
-        }
-    }
-}
-
-/// An old Chrome host that still opens a current Sid page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BuiltinAlias {
-    pub from: &'static str,
-    pub to: &'static str,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InternalUrl {
     pub host: String,
@@ -99,26 +80,6 @@ pub const CHROMIUM_EMBEDDED_PAGES: &[&str] = &[
     "print",
     "read-anything-side-panel.top-chrome",
 ];
-
-pub const CHROMIUM_DEBUG_PATHS: &[&str] = &[
-    "crash/browser/member-dereference-after-free",
-    "crash/browser/heap-overflow",
-    "crash/browser/use-after-free",
-    "crash/browser/heap-underflow",
-    "crash/gpu/member-dereference-after-free",
-    "crash/gpu/heap-overflow",
-    "crash/gpu/use-after-free",
-    "crash/gpu/heap-underflow",
-    "crash/renderer/member-dereference-after-free",
-    "crash/renderer/heap-overflow",
-    "crash/renderer/use-after-free",
-    "crash/renderer/heap-underflow",
-    "crash/rust",
-];
-
-pub fn builtin_aliases() -> &'static [BuiltinAlias] {
-    ALIASES
-}
 
 fn parse(input: &str) -> Option<InternalUrl> {
     let input = input.trim();
@@ -204,7 +165,9 @@ fn alias(url: InternalUrl) -> InternalUrl {
         "help" => ("settings".to_string(), prefix("help", &url.path)),
         "profile-picker" => ("settings".to_string(), prefix("profiles", &url.path)),
         "plugins" => ("extensions".to_string(), url.path),
-        "chrome-urls" | "sid-urls" => ("about".to_string(), url.path),
+        "about" | "version" | "versions" | "chrome-urls" | "sid-urls" => {
+            ("settings".to_string(), "help".to_string())
+        }
         "new-tab-page" => ("newtab".to_string(), url.path),
         "traces-internals" => ("traces".to_string(), url.path),
         "omnibox" => ("omnibox-internals".to_string(), url.path),
@@ -252,45 +215,6 @@ fn valid_path(path: &str) -> bool {
         })
 }
 
-const ALIASES: &[BuiltinAlias] = &[
-    BuiltinAlias {
-        from: "profile-picker",
-        to: "sid://settings/profiles",
-    },
-    BuiltinAlias {
-        from: "help",
-        to: "sid://settings/help",
-    },
-    BuiltinAlias {
-        from: "plugins",
-        to: "sid://extensions",
-    },
-    BuiltinAlias {
-        from: "chrome-urls",
-        to: "sid://about",
-    },
-    BuiltinAlias {
-        from: "sid-urls",
-        to: "sid://about",
-    },
-    BuiltinAlias {
-        from: "new-tab-page",
-        to: "sid://newtab",
-    },
-    BuiltinAlias {
-        from: "traces-internals",
-        to: "sid://traces",
-    },
-    BuiltinAlias {
-        from: "omnibox",
-        to: "sid://omnibox-internals",
-    },
-    BuiltinAlias {
-        from: "legion-internals",
-        to: "sid://private-ai-internals",
-    },
-];
-
 macro_rules! page {
     ($group:ident, $host:literal, $title:literal, $summary:literal) => {
         BuiltinPage {
@@ -305,27 +229,9 @@ macro_rules! page {
 const PAGES: &[BuiltinPage] = &[
     page!(
         Everyday,
-        "about",
-        "All pages",
-        "The list of built-in Sid addresses."
-    ),
-    page!(
-        Everyday,
         "settings",
         "Settings",
         "Appearance, startup, privacy, and system choices."
-    ),
-    page!(
-        Everyday,
-        "version",
-        "Version",
-        "Sid, Chromium, and system details."
-    ),
-    page!(
-        Everyday,
-        "versions",
-        "Versions",
-        "The same details as sid://version."
     ),
     page!(Everyday, "newtab", "Start page", "Opens Sid's start page."),
     page!(
@@ -1398,9 +1304,17 @@ mod tests {
         assert!(
             matches!(route("sid://help"), Some(Route::Redirect(target)) if target == "sid://settings/help")
         );
-        assert!(
-            matches!(route("chrome://chrome-urls"), Some(Route::Redirect(target)) if target == "sid://about")
-        );
+        for address in [
+            "sid://about",
+            "sid://version",
+            "sid://versions",
+            "chrome://chrome-urls",
+        ] {
+            assert_eq!(
+                route(address),
+                Some(Route::Redirect("sid://settings/help".into()))
+            );
+        }
         assert!(
             matches!(route("about:plugins"), Some(Route::Redirect(target)) if target == "sid://extensions")
         );

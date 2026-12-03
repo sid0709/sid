@@ -1,8 +1,7 @@
 use std::env::consts::{ARCH, OS};
 
 use browser_core::{
-    BuiltinGroup, BuiltinPage, CHROMIUM_DEBUG_PATHS, CHROMIUM_EMBEDDED_PAGES, InternalUrl,
-    builtin_aliases, builtin_pages,
+    BuiltinGroup, BuiltinPage, CHROMIUM_EMBEDDED_PAGES, InternalUrl, builtin_pages,
 };
 
 use super::{
@@ -16,11 +15,9 @@ pub(super) fn render(
     request: &engine_cef::InternalRequest,
 ) -> (String, i32) {
     match url.host.as_str() {
-        "about" => (directory(snap), 200),
         "untrusted" if CHROMIUM_EMBEDDED_PAGES.contains(&url.path.as_str()) => {
             (embedded_page(url, snap), 200)
         }
-        "version" | "versions" => (version(url, snap), 200),
         "history" => (history(url, snap), 200),
         "bookmarks" => (bookmarks(url, snap), 200),
         "inspect" | "discards" => (tab_list(url, snap), 200),
@@ -49,114 +46,12 @@ fn finish(snap: &PageSnapshot, host: &str, title: &str, main: String) -> String 
     document(snap.light, title, &pages_nav(host), &main, FILTER_SCRIPT)
 }
 
-fn directory(snap: &PageSnapshot) -> String {
-    let mut main = String::from(
-        r#"<h1>Sid pages</h1>
-<p class="note">Open a built-in page or search by its address. The directory includes desktop Chrome WebUI addresses, diagnostic pages, and debug commands.</p>"#,
-    );
-    for group in [
-        BuiltinGroup::Everyday,
-        BuiltinGroup::Diagnostics,
-        BuiltinGroup::Internal,
-        BuiltinGroup::Removed,
-    ] {
-        main.push_str(&format!(
-            r#"<h2>{}</h2><div class="card">"#,
-            esc(group.label())
-        ));
-        for page in builtin_pages().iter().filter(|page| page.group == group) {
-            let keywords = format!(
-                "{} {} {}",
-                page.title.to_ascii_lowercase(),
-                page.host,
-                page.summary.to_ascii_lowercase()
-            );
-            let status = match page.host {
-                "about"
-                | "settings"
-                | "version"
-                | "versions"
-                | "newtab"
-                | "history"
-                | "bookmarks"
-                | "downloads"
-                | "extensions"
-                | "extensions-internals"
-                | "download-internals"
-                | "gpu"
-                | "system"
-                | "components"
-                | "sandbox"
-                | "profile-internals"
-                | "credits"
-                | "dino"
-                | "inspect"
-                | "discards"
-                | "prefs-internals" => "Sid page",
-                _ => "Reference",
-            };
-            main.push_str(&format!(
-                r#"<a class="link-row" data-keywords="{}" href="sid://{}"><strong>{}</strong><span>sid://{} · {status} · {}</span></a>"#,
-                esc(&keywords),
-                esc(page.host),
-                esc(page.title),
-                esc(page.host),
-                esc(page.summary)
-            ));
-        }
-        main.push_str("</div>");
-    }
-    main.push_str(r#"<h2>Names that open another page</h2><div class="card">"#);
-    for alias in builtin_aliases() {
-        main.push_str(&format!(
-            r#"<div class="row" data-keywords="alias {}"><div class="text"><strong>sid://{}</strong><span>Opens {}</span></div></div>"#,
-            esc(alias.from),
-            esc(alias.from),
-            esc(alias.to)
-        ));
-    }
-    main.push_str("</div><h2>Embedded Chrome pages</h2><div class=\"card\">");
-    for host in CHROMIUM_EMBEDDED_PAGES {
-        main.push_str(&format!(r#"<a class="link-row" data-keywords="embedded {host}" href="sid://untrusted/{host}"><strong>chrome-untrusted://{host}</strong></a>"#));
-    }
-    main.push_str("</div><h2>Debug commands</h2><p class=\"note\">Chrome can crash, hang, or quit from these addresses. Sid lists them and does not run them.</p><div class=\"card\">");
-    for page in builtin_pages()
-        .iter()
-        .filter(|page| page.group == BuiltinGroup::Command)
-    {
-        main.push_str(&format!(
-            r#"<div class="row" data-keywords="command {}"><div class="text"><strong>sid://{}</strong><span>{}</span></div></div>"#,
-            esc(page.host),
-            esc(page.host),
-            esc(page.summary)
-        ));
-    }
-    for path in CHROMIUM_DEBUG_PATHS {
-        main.push_str(&format!(r#"<div class="row" data-keywords="command {path}"><div class="text"><strong>sid://{path}</strong></div></div>"#));
-    }
-    main.push_str("</div>");
-    finish(snap, "about", "All pages", main)
-}
-
 fn embedded_page(url: &InternalUrl, snap: &PageSnapshot) -> String {
     let host = esc(&url.path);
     let main = format!(
-        r#"<h1>Embedded Chrome page</h1><p class="note"><code>chrome-untrusted://{host}</code> is an embedded frame used by Chrome’s interface.</p><p><a href="sid://about">All built-in pages</a></p>"#
+        r#"<h1>Embedded Chrome page</h1><p class="note"><code>chrome-untrusted://{host}</code> is an embedded frame used by Chrome’s interface.</p><p><a href="sid://settings">Settings</a></p>"#
     );
     finish(snap, "", "Embedded Chrome page", main)
-}
-
-fn version(url: &InternalUrl, snap: &PageSnapshot) -> String {
-    let note = if url.host == "versions" {
-        "You opened sid://versions. sid://version shows the same details."
-    } else {
-        "You can also open sid://versions."
-    };
-    let main = format!(
-        r#"<h1>Version</h1><p class="note">{note}</p>{}<p class="note"><a href="sid://settings/help">About Sid</a> · <a href="sid://credits">Open-source notices</a></p>"#,
-        facts(snap)
-    );
-    finish(snap, url.host.as_str(), "Version", main)
 }
 
 fn history(url: &InternalUrl, snap: &PageSnapshot) -> String {
@@ -382,7 +277,7 @@ fn diagnostic(page: &BuiltinPage, url: &InternalUrl, snap: &PageSnapshot) -> Str
         )
     };
     let main = format!(
-        r#"<h1>{}</h1><p class="note">{}</p>{}<p class="note">The live Chrome interface for this address is unavailable in this Sid build.</p><p><a href="sid://about">All pages</a> · <a href="sid://settings">Settings</a></p>"#,
+        r#"<h1>{}</h1><p class="note">{}</p>{}<p class="note">The live Chrome interface for this address is unavailable in this Sid build.</p><p><a href="sid://settings">Settings</a></p>"#,
         esc(page.title),
         esc(page.summary),
         path
@@ -392,7 +287,7 @@ fn diagnostic(page: &BuiltinPage, url: &InternalUrl, snap: &PageSnapshot) -> Str
 
 fn removed(page: &BuiltinPage, snap: &PageSnapshot) -> String {
     let main = format!(
-        r#"<h1>{}</h1><p class="note">{}</p><p><a href="sid://about">All pages</a></p>"#,
+        r#"<h1>{}</h1><p class="note">{}</p><p><a href="sid://settings">Settings</a></p>"#,
         esc(page.title),
         esc(page.summary)
     );
@@ -418,7 +313,7 @@ fn command(page: &BuiltinPage, url: &InternalUrl, snap: &PageSnapshot) -> String
 
 fn missing(url: &InternalUrl, snap: &PageSnapshot) -> String {
     let main = format!(
-        r#"<h1>Page not available</h1><p class="note"><code>{}</code> is not one of Sid's built-in addresses.</p><p><a href="sid://about">See all pages</a></p>"#,
+        r#"<h1>Page not available</h1><p class="note"><code>{}</code> is not one of Sid's built-in addresses.</p><p><a href="sid://settings">Open Settings</a></p>"#,
         esc(&url.address())
     );
     finish(snap, "", "Page not available", main)

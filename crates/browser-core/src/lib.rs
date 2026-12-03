@@ -13,8 +13,7 @@ pub use engine::{
     BrowserShortcut, EditCommand, EngineEvent, Navigation, NavigationCommand, PageMenu,
 };
 pub use internal::{
-    BuiltinAlias, BuiltinGroup, BuiltinPage, CHROMIUM_DEBUG_PATHS, CHROMIUM_EMBEDDED_PAGES,
-    InternalUrl, Route, builtin_aliases, builtin_pages, route,
+    BuiltinGroup, BuiltinPage, CHROMIUM_EMBEDDED_PAGES, InternalUrl, Route, builtin_pages, route,
 };
 pub use omnibox::{
     NEW_TAB, navigation_address, resolve_address, resolve_address_with_search, resolve_web_address,

@@ -102,10 +102,10 @@ mod tests {
         assert_eq!(resolve_address("https://name:secret@example.org"), NEW_TAB);
         assert_eq!(resolve_address("sid://settings"), "sid://settings");
         assert_eq!(resolve_address("chrome://extensions"), "sid://extensions");
-        assert_eq!(resolve_address("about:version"), "sid://version");
+        assert_eq!(resolve_address("about:version"), "sid://settings/help");
         assert_eq!(resolve_address("sid://newtab"), NEW_TAB);
         assert_eq!(resolve_address("chrome://help"), "sid://settings/help");
-        assert_eq!(resolve_address("sid://versions"), "sid://versions");
+        assert_eq!(resolve_address("sid://versions"), "sid://settings/help");
         assert_eq!(resolve_address("sid://user:pass@settings"), NEW_TAB);
     }
 }

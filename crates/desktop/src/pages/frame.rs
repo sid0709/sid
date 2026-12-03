@@ -79,18 +79,16 @@ pub(super) fn pages_nav(host: &str) -> String {
     let mut out = brand("Sid");
     out.push_str(&search_box("Search pages"));
     for (href, label, item_host) in [
-        ("sid://about", "All pages", "about"),
         ("sid://settings", "Settings", "settings"),
-        ("sid://version", "Version", "version"),
         ("sid://history", "History", "history"),
         ("sid://bookmarks", "Bookmarks", "bookmarks"),
         ("sid://downloads", "Downloads", "downloads"),
         ("sid://extensions", "Extensions", "extensions"),
         ("sid://flags", "Experiments", "flags"),
     ] {
-        let current = host == item_host || (item_host == "version" && host == "versions");
-        out.push_str(&nav_link(href, label, current));
+        out.push_str(&nav_link(href, label, host == item_host));
     }
+    out.push_str(&nav_link("sid://settings/help", "About Sid", false));
     out
 }
 

@@ -429,7 +429,7 @@ pub(super) fn browser_menu(
                         .cursor_pointer()
                         .hover(move |style| style.bg(rgb(palette.wash)))
                         .on_click(cx.listener(|view, _, window, cx| {
-                            view.open_builtin("sid://about", window, cx);
+                            view.open_builtin("sid://settings/help", window, cx);
                         })),
                 )
                 .child(

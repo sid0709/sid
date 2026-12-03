@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use browser_core::{BookmarkBar, InternalUrl, SearchEngine, SiteRule};
 
-use super::{PageSnapshot, frame::esc};
+use super::{CEF_VERSION, CHROMIUM_VERSION, PageSnapshot, SID_VERSION, frame::esc};
 
 const GROUPS: &[(&str, &[Entry])] = &[
     (
@@ -320,32 +320,7 @@ fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> (&'static str, S
                 ),
             ),
         ),
-        "help" => (
-            "Version, components, and open-source notices.",
-            group(
-                "About Sid",
-                "",
-                &format!(
-                    "{}{}{}{}",
-                    row_link(
-                        "Version",
-                        "Sid, Chromium, CEF, and operating system details.",
-                        "sid://version"
-                    ),
-                    row_link(
-                        "Components",
-                        "The browser engine and other components.",
-                        "sid://components"
-                    ),
-                    row_link("Open-source notices", "", "sid://credits"),
-                    row_link(
-                        "All built-in pages",
-                        "Browse and search Sid’s internal addresses.",
-                        "sid://about"
-                    ),
-                ),
-            ),
-        ),
+        "help" => ("Build details and open-source notices.", about_sid()),
         "autofill" => (
             "Manage information used in forms.",
             group(
@@ -787,6 +762,27 @@ fn start_page(snap: &PageSnapshot) -> String {
             ),
         ),
     )
+}
+
+fn about_sid() -> String {
+    let versions: String = [
+        ("Sid", SID_VERSION),
+        ("Chromium", CHROMIUM_VERSION),
+        ("Chromium Embedded Framework", CEF_VERSION),
+    ]
+    .into_iter()
+    .map(|(label, version)| row(label, version, ""))
+    .collect();
+    let resources = [
+        row_link(
+            "Components",
+            "The browser engine and other components.",
+            "sid://components",
+        ),
+        row_link("Open-source notices", "", "sid://credits"),
+    ]
+    .concat();
+    group("Version", "", &versions) + &group("Resources", "", &resources)
 }
 
 fn unavailable(title: &str) -> String {

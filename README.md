@@ -24,9 +24,9 @@ Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores
 
 ### Built-in desktop pages
 
-Open the browser menu and select **Settings**, or enter `sid://settings`. Settings are saved for the active profile. `sid://about` is the searchable directory, `sid://version` and `sid://versions` show build details, and `sid://extensions` lists extensions registered in the embedded Chromium profile. History, bookmarks, downloads and graphics information have their own addresses.
+Open the browser menu and select **Settings**, or enter `sid://settings`. Settings are saved for the active profile. **About Sid** in Settings shows build details. `sid://extensions` lists extensions registered in the embedded Chromium profile. History, bookmarks, downloads and graphics information have their own addresses.
 
-The directory covers desktop Chrome WebUI addresses and aliases. Sid renders its own pages for features exposed by the app or CEF. Chrome-only interfaces and crash or hang commands have informational entries.
+Sid recognizes desktop Chrome WebUI addresses and aliases. It renders its own pages for features exposed by the app or CEF. Chrome-only interfaces and crash or hang commands have informational pages.
 
 ### Agent Panel configuration
 
