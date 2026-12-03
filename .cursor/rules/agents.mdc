@@ -1,0 +1,40 @@
+# SID Rust coding policy
+
+## Scope and module size
+
+- Give each file one responsibility that fits in a sentence.
+- Review handwritten Rust files around 250 lines and functions around
+  50 lines. Split when you can name a distinct responsibility, such as
+  IME handling, session persistence, or CEF callback translation.
+- Keep cohesive code together when splitting would make it harder to
+  follow. Treat generated bindings and declarative tables as exceptions.
+- Keep `main.rs` focused on startup and `lib.rs` focused on the crate API.
+  Name modules after the behavior they own.
+
+## Reuse and API design
+
+- Start with private functions and types. Use `pub(crate)` for internal
+  sharing and `pub` for intentional cross-crate APIs.
+- Reuse a helper when callers share the same behavior and invariants.
+  Keep feature-specific helpers beside their callers until reuse is real.
+- Prefer concrete types. Introduce traits at real implementation
+  boundaries, such as the interface between browser state and web engines.
+- Give each piece of mutable state one owner. Keep GPUI and platform SDK
+  types at the app and adapter boundaries.
+
+## Correctness and native code
+
+- Return `Result` for recoverable errors. Reserve panics for violated
+  invariants and describe the invariant at the panic site.
+- Keep callbacks and UI handlers short. Move blocking work off the UI
+  thread and apply results on the thread that owns the relevant state.
+- Confine unsafe code to native adapters. Document ownership, lifetimes,
+  and thread requirements with a `SAFETY` comment at each unsafe block.
+
+## Verification
+
+- Keep unit tests beside the behavior they cover. Put public API and
+  integration tests in the owning crate's `tests/` directory.
+- Add regression coverage for behavior changes that existing tests miss.
+- Run `cargo fmt --all -- --check`, then run Clippy and tests for the
+  affected crates. Verify native changes on the affected platform.

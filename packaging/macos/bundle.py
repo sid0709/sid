@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Bundle the SID executable with the CEF SDK selected by Cargo."""
+import argparse
+import os
+import plistlib
+import shutil
+import subprocess
+from pathlib import Path
+
+
+FRAMEWORK = "Chromium Embedded Framework.framework"
+
+
+def plist(bundle, name, identifier):
+    with (bundle / "Contents/Info.plist").open("wb") as output:
+        plistlib.dump({
+            "CFBundleExecutable": name,
+            "CFBundleIdentifier": identifier,
+            "CFBundleName": name,
+            "CFBundlePackageType": "APPL",
+            "CFBundleShortVersionString": "0.1.0",
+            "CFBundleVersion": "1",
+            "LSMinimumSystemVersion": "13.0",
+            "NSHighResolutionCapable": True,
+        }, output)
+
+
+def executable(bundle, name, binary):
+    destination = bundle / "Contents/MacOS" / name
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(binary, destination)
+
+
+def sign(bundle):
+    subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)
+
+
+def build_bundle(binary, sdk, output):
+    framework = next((candidate for candidate in (
+        sdk / "Release" / FRAMEWORK, sdk / FRAMEWORK,
+    ) if candidate.is_dir()), None)
+    if framework is None:
+        raise SystemExit(f"CEF framework is missing from {sdk}")
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    staging = output.parent / f"{output.stem}.building.app"
+    if staging.exists():
+        shutil.rmtree(staging)
+    executable(staging, "SID", binary)
+    plist(staging, "SID", "org.sid.browser")
+    frameworks = staging / "Contents/Frameworks"
+    frameworks.mkdir()
+    shutil.copytree(framework, frameworks / FRAMEWORK, symlinks=True)
+    sign(frameworks / FRAMEWORK)
+
+    for suffix, identifier_suffix in (
+        ("", ""), (" (GPU)", ".gpu"), (" (Renderer)", ".renderer"),
+        (" (Plugin)", ".plugin"), (" (Alerts)", ".alerts"),
+    ):
+        name = f"SID Helper{suffix}"
+        helper = frameworks / f"{name}.app"
+        executable(helper, name, binary)
+        plist(helper, name, f"org.sid.browser.helper{identifier_suffix}")
+        sign(helper)
+
+    licenses = staging / "Contents/Resources/CEF"
+    licenses.mkdir(parents=True)
+    for name in ("LICENSE.txt", "CREDITS.html"):
+        if (sdk / name).is_file():
+            shutil.copy2(sdk / name, licenses / name)
+    sign(staging)
+    if output.exists():
+        shutil.rmtree(output)
+    os.rename(staging, output)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--cef-sdk", type=Path, required=True)
+    parser.add_argument("--output", type=Path, default=Path("target/SID.app"))
+    args = parser.parse_args()
+    build_bundle(args.binary, args.cef_sdk, args.output)
+    print(args.output.resolve())

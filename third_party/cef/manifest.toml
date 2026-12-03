@@ -1,0 +1,5 @@
+# Cargo.lock pins the matching cef and cef-dll-sys packages.
+version = "156.0.31"
+distribution = "minimal"
+index = "https://cef-builds.spotifycdn.com/index.json"
+# cef-dll-sys resolves each target's archive and validates its hash against this index.

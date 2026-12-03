@@ -1,0 +1,108 @@
+use std::sync::mpsc::Sender;
+
+use browser_core::{EngineEvent, Navigation, TabId, web_address};
+use cef::*;
+
+#[derive(Clone)]
+struct Events {
+    id: TabId,
+    sender: Sender<EngineEvent>,
+}
+
+impl Events {
+    fn send(&self, event: EngineEvent) {
+        let _ = self.sender.send(event);
+    }
+}
+
+#[cfg(target_os = "linux")]
+type RenderState = crate::offscreen::RenderState;
+#[cfg(not(target_os = "linux"))]
+type RenderState = ();
+
+pub(crate) fn new(
+    id: TabId,
+    sender: Sender<EngineEvent>,
+    #[cfg(target_os = "linux")] render: RenderState,
+) -> Client {
+    #[cfg(not(target_os = "linux"))]
+    let render = ();
+    ClientHandlers::new(Events { id, sender }, render)
+}
+
+wrap_client! {
+    struct ClientHandlers {
+        events: Events,
+        render: RenderState,
+    }
+    impl Client {
+        fn display_handler(&self) -> Option<DisplayHandler> {
+            Some(Display::new(self.events.clone()))
+        }
+
+        fn load_handler(&self) -> Option<LoadHandler> {
+            Some(Loading::new(self.events.clone()))
+        }
+
+        fn life_span_handler(&self) -> Option<LifeSpanHandler> {
+            Some(Lifespan::new(self.events.clone()))
+        }
+
+        fn render_handler(&self) -> Option<RenderHandler> {
+            #[cfg(target_os = "linux")]
+            return Some(crate::offscreen::handler(self.render.clone()));
+            #[cfg(not(target_os = "linux"))]
+            None
+        }
+    }
+}
+
+wrap_display_handler! {
+    struct Display { events: Events }
+    impl DisplayHandler {
+        fn on_address_change(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, url: Option<&CefString>) {
+            if frame.is_some_and(|frame| frame.is_main() == 1) && let Some(url) = url {
+                self.events.send(EngineEvent::Address(self.events.id, url.to_string()));
+            }
+        }
+
+        fn on_title_change(&self, _browser: Option<&mut Browser>, title: Option<&CefString>) {
+            if let Some(title) = title {
+                self.events.send(EngineEvent::Title(self.events.id, title.to_string()));
+            }
+        }
+    }
+}
+
+wrap_load_handler! {
+    struct Loading { events: Events }
+    impl LoadHandler {
+        fn on_loading_state_change(&self, _browser: Option<&mut Browser>, loading: i32, back: i32, forward: i32) {
+            self.events.send(EngineEvent::Navigation(self.events.id, Navigation {
+                loading: loading != 0, can_go_back: back != 0, can_go_forward: forward != 0,
+            }));
+        }
+    }
+}
+
+wrap_life_span_handler! {
+    struct Lifespan { events: Events }
+    impl LifeSpanHandler {
+        fn on_before_popup(&self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
+            _popup_id: i32, url: Option<&CefString>, _name: Option<&CefString>,
+            _disposition: WindowOpenDisposition, gesture: i32, _features: Option<&PopupFeatures>,
+            _info: Option<&mut WindowInfo>, _client: Option<&mut Option<Client>>,
+            _settings: Option<&mut BrowserSettings>, _extra: Option<&mut Option<DictionaryValue>>,
+            _no_js: Option<&mut i32>
+        ) -> i32 {
+            if gesture != 0 && let Some(url) = url.and_then(|url| web_address(&url.to_string())) {
+                self.events.send(EngineEvent::OpenTab(url));
+            }
+            1
+        }
+
+        fn on_before_close(&self, _browser: Option<&mut Browser>) {
+            self.events.send(EngineEvent::Closed(self.events.id));
+        }
+    }
+}

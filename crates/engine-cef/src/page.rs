@@ -1,0 +1,71 @@
+use browser_core::{NavigationCommand, web_address};
+use cef::{Browser, BrowserHost, CefString, ImplBrowser, ImplBrowserHost, ImplFrame};
+
+use crate::host::{PageHost, Viewport};
+
+pub(crate) struct Page {
+    browser: Browser,
+    platform: PageHost,
+    closing: bool,
+}
+
+impl Page {
+    pub(crate) fn new(browser: Browser, platform: PageHost) -> Self {
+        Self { browser, platform, closing: false }
+    }
+
+    pub(crate) fn host(&self) -> Option<BrowserHost> {
+        (!self.closing).then(|| self.browser.host()).flatten()
+    }
+
+    pub(crate) fn command(&self, command: NavigationCommand) -> bool {
+        if self.closing {
+            return false;
+        }
+        match command {
+            NavigationCommand::Load(address) => {
+                let (Some(address), Some(frame)) = (web_address(&address), self.browser.main_frame()) else {
+                    return false;
+                };
+                frame.load_url(Some(&CefString::from(address.as_str())));
+            }
+            NavigationCommand::Back => self.browser.go_back(),
+            NavigationCommand::Forward => self.browser.go_forward(),
+            NavigationCommand::Reload => self.browser.reload(),
+            NavigationCommand::Stop => self.browser.stop_load(),
+        }
+        true
+    }
+
+    pub(crate) fn close(&mut self) {
+        self.set_visible(false);
+        let host = self.host();
+        self.closing = true;
+        if let Some(host) = host {
+            host.close_browser(1);
+        }
+    }
+
+    pub(crate) fn set_visible(&self, visible: bool) {
+        if let Some(host) = self.host() {
+            self.platform.set_visible(&host, visible);
+        }
+    }
+
+    pub(crate) fn focus(&self, active: bool) {
+        if let Some(host) = self.host() {
+            host.set_focus(i32::from(active));
+        }
+    }
+
+    pub(crate) fn resize(&mut self, viewport: Viewport) {
+        if let Some(host) = self.host() {
+            self.platform.resize(&host, viewport);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn render_state(&self) -> crate::offscreen::RenderState {
+        self.platform.render_state()
+    }
+}

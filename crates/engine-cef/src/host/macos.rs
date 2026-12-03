@@ -1,0 +1,93 @@
+#![allow(unexpected_cfgs)]
+
+mod application;
+
+use std::io;
+
+use cef::{BrowserHost, WindowInfo};
+use cocoa::{
+    base::{NO, YES, id},
+    foundation::{NSPoint, NSRect, NSSize},
+};
+use objc::{class, msg_send, sel, sel_impl};
+use raw_window_handle::{RawWindowHandle, WindowHandle};
+
+use super::Viewport;
+
+pub(crate) use application::{install_application_methods, load_framework};
+
+pub(crate) struct PageHost {
+    container: id,
+    viewport: Viewport,
+}
+
+impl PageHost {
+    pub(crate) fn new(parent: WindowHandle<'_>, viewport: Viewport) -> io::Result<Self> {
+        let RawWindowHandle::AppKit(parent) = parent.as_raw() else {
+            return Err(io::Error::other("CEF requires an AppKit view"));
+        };
+        let parent = parent.ns_view.as_ptr().cast();
+        // SAFETY: GPUI supplies an AppKit view on the UI thread. The container keeps its own retain.
+        unsafe {
+            let container: id = msg_send![class!(NSView), alloc];
+            let container: id = msg_send![container, initWithFrame: frame(parent, viewport)];
+            if container.is_null() {
+                return Err(io::Error::other("AppKit could not create the page viewport"));
+            }
+            let _: () = msg_send![container, setAutoresizingMask: 0usize];
+            let _: () = msg_send![container, setHidden: YES];
+            let _: () = msg_send![parent, addSubview: container];
+            Ok(Self { container, viewport })
+        }
+    }
+
+    pub(crate) fn window_info(&self) -> WindowInfo {
+        let mut info = WindowInfo::default().set_as_child(self.container.cast(), &self.viewport.child_rect());
+        info.runtime_style = cef::RuntimeStyle::ALLOY;
+        info
+    }
+
+    pub(crate) fn set_visible(&self, _host: &BrowserHost, visible: bool) {
+        // SAFETY: This is the retained AppKit container, used on the UI thread.
+        unsafe {
+            let _: () = msg_send![self.container, setHidden: if visible { NO } else { YES }];
+        }
+    }
+
+    pub(crate) fn resize(&mut self, host: &BrowserHost, viewport: Viewport) {
+        if self.viewport == viewport {
+            return;
+        }
+        self.viewport = viewport;
+        // SAFETY: The container and its CEF child are live views during this UI-thread call.
+        unsafe {
+            use cef::ImplBrowserHost as _;
+            let parent: id = msg_send![self.container, superview];
+            let _: () = msg_send![self.container, setFrame: frame(parent, viewport)];
+            let child: id = host.window_handle().cast();
+            if !child.is_null() {
+                let bounds: NSRect = msg_send![self.container, bounds];
+                let _: () = msg_send![child, setFrame: bounds];
+            }
+        }
+    }
+}
+
+impl Drop for PageHost {
+    fn drop(&mut self) {
+        // SAFETY: The container has one retain from allocation, balanced here on the UI thread.
+        unsafe {
+            let _: () = msg_send![self.container, removeFromSuperview];
+            let _: () = msg_send![self.container, release];
+        }
+    }
+}
+
+unsafe fn frame(parent: id, viewport: Viewport) -> NSRect {
+    // SAFETY: The caller provides the live parent NSView on the UI thread.
+    let bounds: NSRect = unsafe { msg_send![parent, bounds] };
+    NSRect::new(
+        NSPoint::new(f64::from(viewport.x), bounds.size.height - f64::from(viewport.y + viewport.height)),
+        NSSize::new(f64::from(viewport.width.max(1)), f64::from(viewport.height.max(1))),
+    )
+}
