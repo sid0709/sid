@@ -1,5 +1,5 @@
 use browser_core::{BookmarkBar, NEW_TAB, NavigationCommand, TabId};
-use gpui::{Context, Div, div, prelude::*, px};
+use gpui::{Context, Div, div, prelude::*};
 
 use crate::{
     chrome::{accent, workspace_style},

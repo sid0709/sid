@@ -310,7 +310,7 @@ pub(crate) fn render(
                             if let Some((img, frame_idx)) = sid_image.clone() {
                                 let sw = (if compact { 186.0 } else { 226.0 }) * sid_scale;
                                 let sx = cx - sw * 0.5;
-                                let sy = (bounds.origin.y.to_f64() as f32 + PORTAL_DIAM - 6.0) - sw;
+                                let sy = bounds.bottom().to_f64() as f32 - 6.0 - sw;
                                 // Soft contact shadow under Sid's feet
                                 let shadow_bounds = Bounds::new(
                                     point(px(cx - 46.0), px(sy + sw - 16.0)),
@@ -350,7 +350,7 @@ pub(crate) fn render(
         .children(
             home.nodes
                 .iter()
-                .map(|n| render_node(home, n, now_ms, compact, theme, cx)),
+                .map(|n| render_node(home, n, now_ms, hero_width, compact, theme, cx)),
         )
         // State pill centered at top: 296px
         .child(
@@ -471,154 +471,112 @@ fn node_is_hot(home: &AgentHome, n: &NodeRuntime, now_ms: f64) -> bool {
 
 fn render_node(
     home: &AgentHome,
-    n: &NodeRuntime,
+    node: &NodeRuntime,
     now_ms: f64,
+    width: f32,
     compact: bool,
     theme: SfTheme,
     cx: &Context<AgentHome>,
 ) -> impl IntoElement {
-    let id = n.id;
-    let is_hot = node_is_hot(home, n, now_ms);
-    let is_self_hover = home.hovered_node == Some(id);
-
-    if n.is_skill {
-        let Some(sk) = SKILLS.iter().find(|s| s.id == id) else {
-            return div().into_any_element();
-        };
-        let box_w = 90.0;
-        let dot_size = if is_self_hover { 34.0 } else { 30.0 };
-        div()
-            .id(SharedString::from(format!("sk-node-{id}")))
-            .absolute()
-            .left(px(n.x - box_w * 0.5))
-            .top(px(n.y - dot_size * 0.5))
-            .w(px(box_w))
-            .flex()
-            .flex_col()
-            .items_center()
-            .cursor_pointer()
-            .on_hover(cx.listener(move |view, hovered, _, cx| {
-                view.set_hovered_node(if *hovered { Some(id) } else { None }, cx);
-            }))
-            .on_click(cx.listener(move |view, _, _, cx| {
-                view.pin_node_tooltip(id, cx);
-            }))
-            .child(
-                div()
-                    .size(px(dot_size))
-                    .rounded(px(10.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .bg(if is_hot { theme.acc } else { theme.glass2 })
-                    .border_1()
-                    .border_color(if is_hot { theme.acc } else { theme.brd })
-                    .shadow(if is_hot {
-                        vec![
-                            BoxShadow {
-                                color: theme.accs.into(),
-                                offset: point(px(0.), px(0.)),
-                                blur_radius: px(0.),
-                                spread_radius: px(6.),
-                            },
-                            BoxShadow {
-                                color: theme.acc_alpha(0.55).into(),
-                                offset: point(px(0.), px(0.)),
-                                blur_radius: px(16.),
-                                spread_radius: px(0.),
-                            },
-                        ]
-                    } else {
-                        theme.panel_shadow()
-                    })
-                    .child(sf_icon_w(
-                        sk.icon,
-                        15.0,
-                        "1.9",
-                        if is_hot { hex_rgb(0xffffff) } else { theme.acc },
-                    )),
-            )
-            .when(is_hot || is_self_hover, |col| {
-                col.child(
-                    div()
-                        .mt(px(4.0))
-                        .text_size(px(9.5))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme.acc)
-                        .child(sk.label),
-                )
+    let id = node.id;
+    let hot = node_is_hot(home, node, now_ms);
+    let skill = SKILLS.iter().find(|skill| skill.id == id);
+    let diameter = if skill.is_some() { 28.0 } else { 10.0 };
+    let glyph_color = if hot { hex_rgb(0xffffff) } else { theme.acc };
+    let marker = div()
+        .id(id)
+        .absolute()
+        .left(px(node.x - diameter * 0.5))
+        .top(px(node.y - diameter * 0.5))
+        .size(px(diameter))
+        .rounded(px(if skill.is_some() { 9.0 } else { 5.0 }))
+        .border_1()
+        .border_color(if hot {
+            theme.acc
+        } else if skill.is_some() {
+            theme.brd
+        } else {
+            theme.neu_alpha(0.45)
+        })
+        .bg(if hot { theme.acc } else { theme.glass2 })
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .when(hot, |dot| {
+            dot.shadow(vec![BoxShadow {
+                color: theme.acc_alpha(0.26).into(),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(12.),
+                spread_radius: px(2.),
+            }])
+        })
+        .when_some(skill, |dot, skill| {
+            dot.child(sf_icon_w(skill.icon, 15., "1.9", glyph_color))
+        })
+        .on_hover(cx.listener(move |view, hovered, _, cx| {
+            if *hovered || view.hovered_node == Some(id) {
+                view.set_hovered_node(hovered.then_some(id), cx);
+            }
+        }))
+        .on_click(cx.listener(move |view, _, _, cx| view.pin_node_tooltip(id, cx)));
+    let label = MEMORIES.iter().find(|memory| memory.id == id);
+    div()
+        .absolute()
+        .inset_0()
+        .when(!compact && width >= 475., |layer| {
+            layer.when_some(label, |layer, memory| {
+                layer.child(memory_label(node, memory.label, width, hot, theme))
             })
-            .into_any_element()
+        })
+        .child(marker)
+}
+
+fn memory_label(
+    node: &NodeRuntime,
+    label: &'static str,
+    width: f32,
+    hot: bool,
+    theme: SfTheme,
+) -> Div {
+    let angle = node.angle_deg.to_radians();
+    let left = angle.cos() < 0.;
+    let vertical = angle.sin();
+    let above = vertical < -0.8;
+    let below = vertical > 0.5;
+    let lateral = !above && !below;
+    let edge_space = if left { node.x } else { width - node.x };
+    let label_width = if lateral {
+        (edge_space - 13.).clamp(0., 102.)
     } else {
-        let Some(mem) = MEMORIES.iter().find(|m| m.id == id) else {
-            return div().into_any_element();
-        };
-        let box_w = 118.0;
-        let dot_size = if is_self_hover { 12.5 } else { 10.0 };
-        div()
-            .id(SharedString::from(format!("mem-node-{id}")))
-            .absolute()
-            .left(px(n.x - box_w * 0.5))
-            .top(px(n.y - dot_size * 0.5))
-            .w(px(box_w))
-            .flex()
-            .flex_col()
-            .items_center()
-            .cursor_pointer()
-            .on_hover(cx.listener(move |view, hovered, _, cx| {
-                view.set_hovered_node(if *hovered { Some(id) } else { None }, cx);
-            }))
-            .on_click(cx.listener(move |view, _, _, cx| {
-                view.pin_node_tooltip(id, cx);
-            }))
-            .child(
-                div()
-                    .size(px(dot_size))
-                    .rounded_full()
-                    .bg(if is_hot { theme.acc } else { theme.glass2 })
-                    .border_2()
-                    .border_color(if is_hot {
-                        theme.acc
-                    } else {
-                        theme.neu_alpha(0.35)
-                    })
-                    .when(is_hot, |d| {
-                        d.shadow(vec![
-                            BoxShadow {
-                                color: theme.accs.into(),
-                                offset: point(px(0.), px(0.)),
-                                blur_radius: px(0.),
-                                spread_radius: px(6.),
-                            },
-                            BoxShadow {
-                                color: theme.acc_alpha(0.55).into(),
-                                offset: point(px(0.), px(0.)),
-                                blur_radius: px(16.),
-                                spread_radius: px(0.),
-                            },
-                        ])
-                    }),
-            )
-            .child(
-                div()
-                    .mt(px(4.0))
-                    .px(px(4.0))
-                    .rounded(px(6.0))
-                    .when(is_hot, |l| l.bg(theme.glass2))
-                    .text_size(px(10.5))
-                    .line_height(px(13.0))
-                    .font_weight(if is_hot {
-                        FontWeight::SEMIBOLD
-                    } else {
-                        FontWeight::MEDIUM
-                    })
-                    .text_color(if is_hot { theme.acc } else { theme.ink2 })
-                    .text_center()
-                    .opacity(if compact && !is_hot { 0.0 } else { 1.0 })
-                    .child(mem.label),
-            )
-            .into_any_element()
-    }
+        102.
+    };
+    let x = if above || below {
+        node.x - label_width * 0.5
+    } else if left {
+        node.x - label_width - 9.
+    } else {
+        node.x + 9.
+    };
+    let y = if above {
+        node.y - 22.
+    } else if below {
+        node.y + 9.
+    } else {
+        node.y - 8.
+    };
+    div()
+        .absolute()
+        .left(px(x.clamp(4., width - label_width - 4.)))
+        .top(px(y))
+        .w(px(label_width))
+        .text_size(px(10.))
+        .line_height(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(if hot { theme.acc } else { theme.ink2 })
+        .when(above || below, |label| label.text_center())
+        .when(lateral && left, |label| label.text_right())
+        .child(label)
 }
 
 /// Floating glass tooltip (`.tip`) rendered at root level above all columns.

@@ -40,8 +40,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) start_spin: usize,
     pub(crate) start_customize: bool,
     pub(crate) clock: time::OffsetDateTime,
-    pub(crate) profile_name: SharedString,
-    profile_writer: profile::ProfileWriter,
+    pub(crate) profile_id: Option<u64>,
+    profile_writer: Option<profile::ProfileWriter>,
     pub(crate) engine: Engine,
     pub(crate) viewport: ViewportState,
     pub(crate) sidebar: Sidebar,
@@ -49,7 +49,7 @@ pub(crate) struct BrowserWindow {
     pub(crate) full_agent: bool,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
-    session_file: PathBuf,
+    session_file: Option<PathBuf>,
     closing: bool,
 }
 
@@ -57,8 +57,9 @@ impl BrowserWindow {
     pub(crate) fn new(
         engine: Engine,
         tabs: Tabs,
-        session_file: PathBuf,
+        session_file: Option<PathBuf>,
         profile: Profile,
+        profile_id: Option<u64>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -70,9 +71,9 @@ impl BrowserWindow {
                 AddressBar::with_placeholder(cx, "", "Search Google or enter an address")
             }),
             popup_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "")),
-            profile_writer: profile::ProfileWriter::new(
-                session_file.with_file_name("browser.json"),
-            ),
+            profile_writer: session_file
+                .as_ref()
+                .map(|file| profile::ProfileWriter::new(file.with_file_name("browser.json"))),
             profile,
             popup: None,
             popup_anchor: None,
@@ -81,7 +82,7 @@ impl BrowserWindow {
             start_spin: 0,
             start_customize: false,
             clock: local_now(),
-            profile_name: profile_name(),
+            profile_id,
             address,
             tabs,
             engine,
@@ -135,17 +136,13 @@ impl BrowserWindow {
             }
         })
         .detach();
-        let pump = browser.engine.message_pump();
         cx.spawn_in(window, async move |view, cx| {
             loop {
                 Timer::after(Duration::from_millis(10)).await;
-                // AppKit can dispatch native window events while CEF pumps its queue.
-                if !pump.run()
-                    || !matches!(
-                        view.update_in(cx, |browser, window, cx| browser.poll(window, cx)),
-                        Ok(true)
-                    )
-                {
+                if !matches!(
+                    view.update_in(cx, |browser, window, cx| browser.poll(window, cx)),
+                    Ok(true)
+                ) {
                     break;
                 }
             }
@@ -169,7 +166,9 @@ impl BrowserWindow {
     pub(crate) fn prepare_to_close(&mut self) {
         if !self.closing {
             self.closing = true;
-            if let Err(error) = self.tabs.snapshot().save(&self.session_file) {
+            if let Some(file) = &self.session_file
+                && let Err(error) = self.tabs.snapshot().save(file)
+            {
                 eprintln!("SID: could not save session: {error}");
             }
             for tab in self.tabs.iter() {
@@ -204,7 +203,15 @@ impl BrowserWindow {
     }
 
     pub(crate) fn save_profile(&self) {
-        self.profile_writer.save(&self.profile);
+        if let Some(writer) = &self.profile_writer {
+            writer.save(&self.profile);
+        }
+    }
+
+    pub(crate) fn profile_name(&self, cx: &gpui::App) -> SharedString {
+        self.profile_id
+            .and_then(|id| app::directory(cx).get(id))
+            .map_or_else(|| "Guest".into(), |profile| profile.name.clone().into())
     }
 
     pub(crate) fn dismiss_popup(&mut self) {
@@ -271,15 +278,4 @@ fn visible_address(tabs: &Tabs) -> String {
         .filter(|address| *address != NEW_TAB)
         .unwrap_or_default()
         .into()
-}
-
-fn profile_name() -> SharedString {
-    let name = std::env::var("USER")
-        .or_else(|_| std::env::var("USERNAME"))
-        .unwrap_or_default();
-    let mut letters = name.chars();
-    let Some(first) = letters.next() else {
-        return "Default".into();
-    };
-    format!("{}{}", first.to_uppercase(), letters.as_str()).into()
 }

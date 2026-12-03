@@ -7,7 +7,7 @@ mod runtime;
 mod offscreen;
 
 pub use host::{OverlayRect, Viewport};
-pub use runtime::{Engine, Startup};
+pub use runtime::{Engine, Runtime, Startup, Storage};
 
 #[cfg(target_os = "linux")]
 pub use offscreen::{InputModifiers, PaintFrame, PaintFrames, PointerButton, PointerState};

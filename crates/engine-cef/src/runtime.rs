@@ -1,4 +1,5 @@
 use std::{
+    cell::Cell,
     collections::HashMap,
     io,
     path::Path,
@@ -69,7 +70,7 @@ impl Startup {
     }
 }
 
-pub struct MessagePump(Weak<()>);
+pub struct MessagePump(Weak<RuntimeState>);
 
 impl MessagePump {
     pub fn run(&self) -> bool {
@@ -85,16 +86,32 @@ pub struct Engine {
     pages: HashMap<TabId, Page>,
     events: Receiver<EngineEvent>,
     sender: Sender<EngineEvent>,
-    ready: Arc<AtomicBool>,
     active: Option<TabId>,
-    _main_thread: Rc<()>,
+    context_settings: Option<RequestContextSettings>,
+    context: Option<RequestContext>,
+    runtime: Runtime,
 }
 
-impl Engine {
+#[derive(Clone)]
+pub struct Runtime(Rc<RuntimeState>);
+
+struct RuntimeState {
+    ready: Arc<AtomicBool>,
+    can_shutdown: Cell<bool>,
+    root: std::path::PathBuf,
+}
+
+pub enum Storage {
+    Default,
+    Profile(u64),
+    Guest,
+}
+
+impl Runtime {
     pub fn start(args: StartupArgs, profile: &Path) -> io::Result<Self> {
         std::fs::create_dir_all(profile)?;
-        let profile = profile.canonicalize()?;
-        let profile = profile
+        let root = profile.canonicalize()?;
+        let profile = root
             .to_str()
             .ok_or_else(|| io::Error::other("CEF needs a Unicode profile path"))?;
         #[cfg(target_os = "macos")]
@@ -122,21 +139,56 @@ impl Engine {
                 get_exit_code()
             )));
         }
-        let (sender, events) = mpsc::channel();
-        Ok(Self {
-            pages: HashMap::new(),
-            events,
-            sender,
+        Ok(Self(Rc::new(RuntimeState {
             ready,
-            active: None,
-            _main_thread: Rc::new(()),
-        })
+            can_shutdown: Cell::new(true),
+            root,
+        })))
     }
 
     pub fn message_pump(&self) -> MessagePump {
-        MessagePump(Rc::downgrade(&self._main_thread))
+        MessagePump(Rc::downgrade(&self.0))
     }
 
+    pub fn engine(&self, storage: Storage) -> io::Result<Engine> {
+        let context_settings = match storage {
+            Storage::Default => None,
+            Storage::Guest => Some(RequestContextSettings::default()),
+            Storage::Profile(id) => {
+                let path = self.0.root.join(format!("profile-{id}"));
+                std::fs::create_dir_all(&path)?;
+                Some(RequestContextSettings {
+                    cache_path: CefString::from(
+                        path.to_str()
+                            .ok_or_else(|| io::Error::other("CEF needs a Unicode profile path"))?,
+                    ),
+                    persist_session_cookies: 1,
+                    ..Default::default()
+                })
+            }
+        };
+        let (sender, events) = mpsc::channel();
+        Ok(Engine {
+            pages: HashMap::new(),
+            events,
+            sender,
+            active: None,
+            context_settings,
+            context: None,
+            runtime: self.clone(),
+        })
+    }
+}
+
+impl Drop for RuntimeState {
+    fn drop(&mut self) {
+        if self.can_shutdown.get() {
+            shutdown();
+        }
+    }
+}
+
+impl Engine {
     pub fn take_events(&mut self) -> Vec<EngineEvent> {
         let mut output = Vec::new();
         for event in self.events.try_iter() {
@@ -158,10 +210,19 @@ impl Engine {
         parent: WindowHandle<'_>,
         viewport: Viewport,
     ) -> io::Result<bool> {
-        if !self.ready.load(Ordering::Acquire) {
+        if !self.runtime.0.ready.load(Ordering::Acquire) {
             return Ok(false);
         }
         if !self.pages.contains_key(&id) {
+            if self.context.is_none()
+                && let Some(settings) = &self.context_settings
+            {
+                self.context = Some(
+                    request_context_create_context(Some(settings), None).ok_or_else(|| {
+                        io::Error::other("CEF could not create the profile context")
+                    })?,
+                );
+            }
             let target = web_address(address)
                 .ok_or_else(|| io::Error::other("Unsupported starting address"))?;
             let platform = host::PageHost::new(parent, viewport)?;
@@ -183,7 +244,7 @@ impl Engine {
                 Some(&CefString::from(target.as_str())),
                 Some(&settings),
                 None,
-                None,
+                self.context.as_mut(),
             )
             .ok_or_else(|| io::Error::other("CEF could not create the page"))?;
             self.pages.insert(id, Page::new(browser, platform));
@@ -254,9 +315,8 @@ impl Drop for Engine {
             self.take_events();
             thread::sleep(Duration::from_millis(5));
         }
-        if self.pages.is_empty() {
-            shutdown();
-        } else {
+        if !self.pages.is_empty() {
+            self.runtime.0.can_shutdown.set(false);
             eprintln!("SID: Chromium did not close all pages before shutdown");
         }
     }

@@ -10,7 +10,7 @@ use crate::{
     today, top_bar,
 };
 
-use super::AgentHome;
+use super::{AgentHome, COMPACT_MAX_WIDTH, side_width};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Pane {
@@ -36,8 +36,8 @@ impl Render for AgentHome {
         }
         let width = window.viewport_size().width.to_f64() as f32;
         let height = window.viewport_size().height.to_f64() as f32;
-        let compact = width <= 860.;
-        let side = ((width - 408.) * 0.5).clamp(180., 360.);
+        let compact = width <= COMPACT_MAX_WIDTH;
+        let side = side_width(width);
         let hero_width = (if compact {
             width - 28.
         } else {
@@ -109,7 +109,15 @@ fn wide_stage(
                 .flex_col()
                 .gap(px(20.))
                 .child(hero::render(home, width, false, theme, cx))
-                .child(chat::render(home, width, theme, cx)),
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .max_h(px(354.))
+                        .flex()
+                        .flex_col()
+                        .child(chat::render(home, width, theme, cx)),
+                ),
         )
         .child(missions::render(home, side, theme, cx))
 }

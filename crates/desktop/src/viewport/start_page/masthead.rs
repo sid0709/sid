@@ -1,8 +1,8 @@
 use std::{f32::consts::PI, time::Duration};
 
 use gpui::{
-    Animation, AnimationExt as _, Div, FontWeight, SharedString, Transformation, div, prelude::*,
-    px, radians, rgb, size,
+    Animation, AnimationExt as _, App, Div, FontWeight, SharedString, Transformation, div,
+    prelude::*, px, radians, rgb, size,
 };
 
 use crate::{chrome::shadow, window::BrowserWindow};
@@ -14,6 +14,7 @@ pub(super) fn render(
     width: f32,
     height: f32,
     palette: StartPalette,
+    cx: &App,
 ) -> Div {
     let now = browser.clock;
     let hour = now.hour();
@@ -22,7 +23,7 @@ pub(super) fn render(
         12..18 => "Good afternoon",
         _ => "Good evening",
     };
-    let greeting = SharedString::from(format!("{greeting}, {}", browser.profile_name));
+    let greeting = SharedString::from(format!("{greeting}, {}", browser.profile_name(cx)));
     let time = format!(
         "{}:{:02}",
         if hour.is_multiple_of(12) {

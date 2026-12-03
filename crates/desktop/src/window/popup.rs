@@ -1,11 +1,48 @@
 use browser_core::{Bookmark, Link, NEW_TAB, resolve_address, web_address};
-use gpui::{ClipboardItem, Context, Focusable as _, Window};
+use gpui::{ClipboardItem, Context, Focusable as _, PromptLevel, Window};
 
 use crate::chrome::popup::Popup;
+use crate::{app, profile_picker::PickerMode};
 
 use super::BrowserWindow;
 
 impl BrowserWindow {
+    pub(crate) fn show_profile_picker(
+        &mut self,
+        mode: PickerMode,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.close_popup(window, cx);
+        if let Err(error) = app::open_picker(mode, self.profile.light, cx) {
+            drop(window.prompt(
+                PromptLevel::Warning,
+                "Could not open the profile picker",
+                Some(&error.to_string()),
+                &["OK"],
+                cx,
+            ));
+        }
+    }
+
+    pub(crate) fn open_profile(
+        &mut self,
+        id: Option<u64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.close_popup(window, cx);
+        if let Err(error) = app::open_browser(id, Vec::new(), cx) {
+            drop(window.prompt(
+                PromptLevel::Warning,
+                "Could not open the profile",
+                Some(&error.to_string()),
+                &["OK"],
+                cx,
+            ));
+        }
+    }
+
     pub(crate) fn toggle_popup(
         &mut self,
         popup: Popup,

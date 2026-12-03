@@ -281,7 +281,6 @@ pub(crate) fn initial_today_items() -> Vec<TodayItem> {
             countdown_min: Some(630),
             on_status: None,
             handed: false,
-            hint: true,
             born_ms: -10_000.0,
             mission: Some(MissionSpec {
                 title: "Prep: Design review".into(),
@@ -311,7 +310,6 @@ pub(crate) fn initial_today_items() -> Vec<TodayItem> {
             countdown_min: None,
             on_status: Some("Sid is on it"),
             handed: false,
-            hint: false,
             born_ms: -10_000.0,
             mission: None,
         },
@@ -326,7 +324,6 @@ pub(crate) fn initial_today_items() -> Vec<TodayItem> {
             countdown_min: None,
             on_status: None,
             handed: false,
-            hint: false,
             born_ms: -10_000.0,
             mission: Some(MissionSpec {
                 title: "Coupang delivery · 6–8 PM".into(),
@@ -362,7 +359,6 @@ pub(crate) fn initial_today_items() -> Vec<TodayItem> {
             countdown_min: None,
             on_status: None,
             handed: false,
-            hint: false,
             born_ms: -10_000.0,
             mission: Some(MissionSpec {
                 title: "Prep: Investor sync".into(),
@@ -391,7 +387,6 @@ pub(crate) fn initial_today_items() -> Vec<TodayItem> {
             countdown_min: None,
             on_status: None,
             handed: false,
-            hint: false,
             born_ms: -10_000.0,
             mission: Some(MissionSpec {
                 title: "Pay Hyundai card bill".into(),
@@ -421,7 +416,6 @@ pub(crate) fn initial_today_items() -> Vec<TodayItem> {
             countdown_min: None,
             on_status: None,
             handed: false,
-            hint: false,
             born_ms: -10_000.0,
             mission: Some(MissionSpec {
                 title: "Call with Mom".into(),
@@ -453,7 +447,6 @@ pub(crate) fn live_pop_items() -> Vec<TodayItem> {
             countdown_min: None,
             on_status: None,
             handed: false,
-            hint: false,
             born_ms: 0.0,
             mission: Some(MissionSpec {
                 title: "Reply to Sora".into(),
@@ -496,7 +489,6 @@ pub(crate) fn live_pop_items() -> Vec<TodayItem> {
             countdown_min: None,
             on_status: None,
             handed: false,
-            hint: false,
             born_ms: 0.0,
             mission: Some(MissionSpec {
                 title: "Accept 3:30 PM move".into(),
@@ -524,7 +516,6 @@ pub(crate) fn live_pop_items() -> Vec<TodayItem> {
             countdown_min: None,
             on_status: None,
             handed: false,
-            hint: false,
             born_ms: 0.0,
             mission: Some(MissionSpec {
                 title: "File ride expense".into(),

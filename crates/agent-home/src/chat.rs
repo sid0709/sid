@@ -64,7 +64,6 @@ pub(crate) fn render(
                     div()
                         .text_size(px(12.0))
                         .text_color(theme.ink3)
-                        .truncate()
                         .child("chat or give an order"),
                 )
                 .child(div().flex_1())
@@ -148,7 +147,7 @@ pub(crate) fn render(
                         .text_size(px(11.5))
                         .text_color(theme.ink2)
                         .cursor_pointer()
-                        .hover(move |s| s.border_color(theme.accm).text_color(theme.acc))
+                        .hover(move |s| s.bg(theme.accs).border_color(theme.accm))
                         .child(div().text_color(theme.ink3).child(kind))
                         .child(label)
                         .on_click(cx.listener(move |view, _, window, cx| {

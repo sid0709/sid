@@ -1,48 +1,65 @@
-use std::{cell::Cell, env, io, path::PathBuf, rc::Rc, sync::mpsc};
+use std::{
+    cell::Cell, collections::HashMap, env, io, path::PathBuf, rc::Rc, sync::mpsc, time::Duration,
+};
 
-use browser_core::{Profile, Session, Tabs, resolve_address};
-use engine_cef::{Engine, Startup};
+use browser_core::{NEW_TAB, Profile, ProfileDirectory, Session, Tabs, resolve_address};
+use engine_cef::{Runtime, Startup, Storage};
 use gpui::{
-    App, AppContext as _, Application, Bounds, SharedString, TitlebarOptions, WindowBounds,
-    WindowOptions, point, px, size,
+    App, AppContext as _, Application, Bounds, Global, SharedString, Timer, TitlebarOptions,
+    WindowBounds, WindowHandle, WindowOptions, point, px, size,
 };
 
 use crate::{
     icons::Icons,
     keymap,
+    profile_picker::{PickerMode, ProfilePicker},
     window::{BrowserWindow, initial_profile, initial_tabs, local_now},
 };
+
+struct Profiles {
+    root: PathBuf,
+    directory: ProfileDirectory,
+    runtime: Runtime,
+    windows: HashMap<u64, WindowHandle<BrowserWindow>>,
+    picker: Option<WindowHandle<ProfilePicker>>,
+}
+
+impl Global for Profiles {}
+
+pub(crate) fn directory(cx: &App) -> &ProfileDirectory {
+    &cx.global::<Profiles>().directory
+}
+
+pub(crate) fn update_profiles<T>(
+    cx: &mut App,
+    update: impl FnOnce(&mut ProfileDirectory) -> io::Result<T>,
+) -> io::Result<T> {
+    let state = cx.global_mut::<Profiles>();
+    let mut directory = state.directory.clone();
+    let value = update(&mut directory)?;
+    directory.save(&state.root.join("profiles.json"))?;
+    state.directory = directory;
+    cx.refresh_windows();
+    Ok(value)
+}
 
 pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     let startup = match startup {
         Startup::Browser(startup) => startup,
         Startup::Subprocess(code) => return Ok(u8::try_from(code).unwrap_or(1)),
     };
-    let data = data_dir()?;
-    let session_file = data.join("session.json");
-    let mut tabs = if session_file.exists() {
-        Tabs::restore(Session::load(&session_file).unwrap_or_else(|error| {
-            eprintln!("Sid: could not read the session: {error}");
-            Session::default()
-        }))
-    } else {
-        initial_tabs(local_now().date().to_julian_day())
-    };
-    let profile = Profile::load(&data.join("browser.json"))
-        .unwrap_or_else(|error| {
-            eprintln!("Sid: could not read browser profile: {error}");
-            Some(Profile::default())
-        })
-        .unwrap_or_else(initial_profile);
-    for address in env::args().skip(1).filter(|arg| !arg.starts_with('-')) {
-        tabs.open(resolve_address(&address));
-    }
-
+    let root = data_dir()?;
+    let directory = ProfileDirectory::load(&root.join("profiles.json"), default_profile_name())?;
+    let addresses: Vec<_> = env::args()
+        .skip(1)
+        .filter(|arg| !arg.starts_with('-'))
+        .map(|arg| resolve_address(&arg))
+        .collect();
     let app = Application::new().with_assets(Icons);
     let (send, receive) = mpsc::channel();
     app.run(move |cx: &mut App| {
-        let engine = match Engine::start(startup, &data.join("chromium")) {
-            Ok(engine) => engine,
+        let runtime = match Runtime::start(startup, &root.join("chromium")) {
+            Ok(runtime) => runtime,
             Err(error) => {
                 let _ = send.send(error);
                 cx.quit();
@@ -51,28 +68,183 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         };
         keymap::install(cx);
         agent_home::install_keymap(cx);
-        let bounds = Bounds::centered(None, size(px(1280.), px(880.)), cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some(SharedString::from("Sid")),
-                appears_transparent: cfg!(target_os = "macos"),
-                traffic_light_position: Some(point(px(16.), px(22.))),
-            }),
-            window_min_size: Some(size(px(620.), px(420.))),
-            ..Default::default()
+        let show_picker = directory.show_on_startup && addresses.is_empty();
+        let selected = if directory.get(directory.last_used).is_some() {
+            directory.last_used
+        } else {
+            0
         };
-        let window = cx.open_window(options, |window, cx| {
-            cx.new(|cx| BrowserWindow::new(engine, tabs, session_file, profile, window, cx))
+        let pump = runtime.message_pump();
+        cx.set_global(Profiles {
+            root,
+            directory,
+            runtime,
+            windows: HashMap::new(),
+            picker: None,
         });
-        if let Err(error) = window {
-            let _ = send.send(io::Error::other(error));
+        cx.spawn(async move |_| {
+            loop {
+                Timer::after(Duration::from_millis(10)).await;
+                // CEF can dispatch native window events while it pumps its queue.
+                if !pump.run() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        cx.on_window_closed(|cx| {
+            if cx.windows().is_empty() {
+                cx.quit();
+            }
+        })
+        .detach();
+        let result = if show_picker {
+            open_picker(PickerMode::List, false, cx)
+        } else {
+            open_browser(Some(selected), addresses, cx)
+        };
+        if let Err(error) = result {
+            let _ = send.send(error);
             cx.quit();
             return;
         }
         cx.activate(true);
     });
     receive.try_recv().map_or(Ok(0), Err)
+}
+
+pub(crate) fn open_picker(mode: PickerMode, light: bool, cx: &mut App) -> io::Result<()> {
+    let picker = cx.global::<Profiles>().picker;
+    if let Some(picker) = picker
+        && picker
+            .update(cx, |picker, window, cx| {
+                picker.show(mode, window, cx);
+                window.activate_window();
+            })
+            .is_ok()
+    {
+        return Ok(());
+    }
+    let picker = cx
+        .open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                    None,
+                    size(px(920.), px(710.)),
+                    cx,
+                ))),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("Sid Profiles".into()),
+                    ..Default::default()
+                }),
+                window_min_size: Some(size(px(480.), px(430.))),
+                ..Default::default()
+            },
+            |window, cx| cx.new(|cx| ProfilePicker::new(mode, light, window, cx)),
+        )
+        .map_err(io::Error::other)?;
+    cx.global_mut::<Profiles>().picker = Some(picker);
+    Ok(())
+}
+
+pub(crate) fn profile_is_open(id: u64, cx: &App) -> bool {
+    cx.global::<Profiles>()
+        .windows
+        .get(&id)
+        .is_some_and(|window| cx.windows().contains(&(*window).into()))
+}
+
+pub(crate) fn open_browser(
+    id: Option<u64>,
+    addresses: Vec<String>,
+    cx: &mut App,
+) -> io::Result<()> {
+    if let Some(id) = id {
+        if directory(cx).get(id).is_none() {
+            return Err(io::Error::other("This profile is no longer available"));
+        }
+        if directory(cx).last_used != id {
+            update_profiles(cx, |directory| {
+                directory.last_used = id;
+                Ok(())
+            })?;
+        }
+        let existing = cx.global::<Profiles>().windows.get(&id).copied();
+        if let Some(existing) = existing
+            && existing
+                .update(cx, |_, window, _| window.activate_window())
+                .is_ok()
+        {
+            return Ok(());
+        }
+    }
+
+    let state = cx.global::<Profiles>();
+    let data = id.map(|id| {
+        if id == 0 {
+            state.root.clone()
+        } else {
+            state.root.join("profiles").join(id.to_string())
+        }
+    });
+    let session_file = data.as_ref().map(|path| path.join("session.json"));
+    let mut tabs = if let Some(session) = session_file.as_ref().filter(|path| path.exists()) {
+        Tabs::restore(Session::load(session).unwrap_or_else(|error| {
+            eprintln!("Sid: could not read the session: {error}");
+            Session::default()
+        }))
+    } else if id == Some(0) {
+        initial_tabs(local_now().date().to_julian_day())
+    } else {
+        Tabs::default()
+    };
+    for address in addresses {
+        tabs.open(address);
+    }
+    if tabs.active().is_none() {
+        tabs.open(NEW_TAB.into());
+    }
+    let profile = if let Some(path) = data {
+        Profile::load(&path.join("browser.json"))
+            .unwrap_or_else(|error| {
+                eprintln!("Sid: could not read browser profile: {error}");
+                Some(Profile::default())
+            })
+            .unwrap_or_else(|| {
+                if id == Some(0) {
+                    initial_profile()
+                } else {
+                    Profile::default()
+                }
+            })
+    } else {
+        Profile::default()
+    };
+    let engine = state.runtime.engine(match id {
+        Some(0) => Storage::Default,
+        Some(id) => Storage::Profile(id),
+        None => Storage::Guest,
+    })?;
+    let bounds = Bounds::centered(None, size(px(1280.), px(880.)), cx);
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        titlebar: Some(TitlebarOptions {
+            title: Some(SharedString::from("Sid")),
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: Some(point(px(16.), px(22.))),
+        }),
+        window_min_size: Some(size(px(620.), px(420.))),
+        ..Default::default()
+    };
+    let window = cx
+        .open_window(options, |window, cx| {
+            cx.new(|cx| BrowserWindow::new(engine, tabs, session_file, profile, id, window, cx))
+        })
+        .map_err(io::Error::other)?;
+    if let Some(id) = id {
+        cx.global_mut::<Profiles>().windows.insert(id, window);
+    }
+    Ok(())
 }
 
 fn data_dir() -> io::Result<PathBuf> {
@@ -91,6 +263,17 @@ fn data_dir() -> io::Result<PathBuf> {
     data.ok_or_else(|| io::Error::other("SID could not locate the platform app data directory"))
 }
 
+fn default_profile_name() -> String {
+    let name = env::var("USER")
+        .or_else(|_| env::var("USERNAME"))
+        .unwrap_or_default();
+    let mut letters = name.chars();
+    let Some(first) = letters.next() else {
+        return "Default".into();
+    };
+    format!("{}{}", first.to_uppercase(), letters.as_str())
+}
+
 pub(crate) fn install_window_lifecycle(
     window: &gpui::Window,
     cx: &mut gpui::Context<BrowserWindow>,
@@ -101,7 +284,6 @@ pub(crate) fn install_window_lifecycle(
         if !closing.replace(true) {
             let _ = weak.update(cx, |browser, _| browser.prepare_to_close());
             window.remove_window();
-            cx.quit();
         }
         false
     });

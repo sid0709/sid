@@ -1,0 +1,18 @@
+# Sid browser context menus
+
+On macOS, right-clicking opens an AppKit menu at the pointer. AppKit supplies the material, hover highlight, keyboard navigation, and screen-edge placement. Each row below lists the menu groups from top to bottom. A slash separates groups with a divider.
+
+| Right-click location | Menu groups |
+| --- | --- |
+| Tab, in the horizontal strip or vertical rail | New Tab to the Right, Add Tab to New Split View, Add Tab to New Group, Move Tab to New Window, Move to Workspace › / Reload `⌘R`, Duplicate, Pin or Unpin, Mute Tab, Mute Site / Add Tab to Reading List / Show Tabs Vertically or Horizontally / Close `⌘W`, Close Other Tabs, Close Tabs to the Right, Reopen Closed Tab `⇧⌘T` |
+| Empty space in the tab strip or rail | New Tab `⌘T`, Reopen Closed Tab `⇧⌘T`, Search Tabs... `⇧⌘A` / Bookmark All Tabs... `⇧⌘D`, Hide or Show Bookmarks Bar `⇧⌘B`, Name Window... / Show Tabs Vertically or Horizontally / Task Manager `⇧⎋` |
+| Bookmark page, in the bar or inside a folder | Open in New Tab, Open in New Window, Open in Split View, Open in Incognito Window / Edit... / Cut, Copy, Paste / Delete / Add Page..., Add Folder... / Open bookmarks manager, Show Bookmark Bar › |
+| Bookmark folder | Open All (N), Open All (N) in New Window, Open All (N) in Incognito Window, Open All (N) in New Tab Group / Rename... / Cut, Copy, Paste / Delete / Add Page..., Add Folder... / Open bookmarks manager, Show Bookmark Bar › |
+| Empty space in the bookmarks bar | Same groups as a folder, with the count for the entire bar. Rename, Cut, Copy, Paste, and Delete are disabled. |
+| Address pill | Copy Link, Edit Address / Always Show Full URLs |
+| Web page background | Back, Forward, Reload `⌘R` / Ask the Agent About This Page / Save As..., Print... `⌘P`, Open in Reading Mode / Create QR Code for This Page... / Translate to Korean / View Page Source `⌘U`, Inspect |
+| Sid Start Page background | New Tab, Customize Start Page, Bookmarks |
+
+Move to Workspace lists the current browser workspaces. Show Bookmark Bar offers Always, On Start Page, and Never. Links and editable or selected text prepend their applicable link and editing groups to the web page menu. Unavailable navigation and reopening commands dim based on the current tab and session.
+
+Existing browser commands remain connected. Items for deferred features, including split view, incognito windows, and translation, are UI previews.

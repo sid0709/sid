@@ -17,6 +17,12 @@ use crate::{
     theme::SfTheme,
 };
 
+pub(crate) const COMPACT_MAX_WIDTH: f32 = 960.0;
+
+pub(crate) fn side_width(width: f32) -> f32 {
+    (width * 0.265).clamp(232.0, 360.0)
+}
+
 pub struct AgentHome {
     started: Instant,
     last_tick: f64,
@@ -38,7 +44,6 @@ pub struct AgentHome {
     clips: Vec<(SidClip, std::sync::Arc<gpui::RenderImage>)>,
     pub(crate) listening: bool,
     pub(crate) busy: bool,
-    pub(crate) hovered_today: Option<&'static str>,
     pub(crate) hovered_node: Option<&'static str>,
     pinned_tip_until: f64,
     pending_question: Option<PendingQuestion>,
@@ -117,7 +122,6 @@ impl AgentHome {
             clips: Vec::new(),
             listening: false,
             busy: false,
-            hovered_today: None,
             hovered_node: None,
             pinned_tip_until: 0.0,
             pending_question: None,
@@ -1424,7 +1428,7 @@ impl AgentHome {
         };
         let narrow = hero_w < 520.0;
         let rx_m = if narrow {
-            (hero_w * 0.5 - 24.0).min(172.0)
+            (hero_w * 0.5 - 38.0).clamp(82.0, 186.0)
         } else {
             (hero_w * 0.5 - 56.0).min(258.0)
         };
@@ -1442,10 +1446,10 @@ impl AgentHome {
             let angle = node.angle_deg.to_radians();
             node.x = cx
                 + angle.cos() * rx
-                + ((t * 0.0006) + f64::from(node.phase)).sin() as f32 * 5.0 * wobble;
+                + ((t * 0.0006) + f64::from(node.phase)).sin() as f32 * 2.0 * wobble;
             node.y = cy
                 + angle.sin() * ry
-                + ((t * 0.0005) + f64::from(node.phase) * 1.3).cos() as f32 * 4.0 * wobble;
+                + ((t * 0.0005) + f64::from(node.phase) * 1.3).cos() as f32 * 2.0 * wobble;
         }
         self.hero_cx = cx;
         self.hero_cy = cy;

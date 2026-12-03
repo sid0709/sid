@@ -4,6 +4,7 @@ mod chrome;
 mod icons;
 mod keymap;
 mod lively;
+mod profile_picker;
 mod sidebar;
 mod toolbar;
 mod viewport;

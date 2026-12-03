@@ -98,7 +98,7 @@ pub(crate) fn panel(
         Popup::Extensions => {
             body("Extensions", palette).child(detail("No extensions installed", palette))
         }
-        Popup::Profile => toolbar::profile(browser, palette),
+        Popup::Profile => toolbar::profile(browser, palette, cx),
         Popup::Tab(id) => menus::tab(browser, id, palette, cx),
         Popup::Workspaces => menus::workspaces(browser, palette, cx),
         Popup::Bookmarks => bookmarks::manager(browser, palette, cx),

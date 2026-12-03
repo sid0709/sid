@@ -4,9 +4,11 @@ use gpui::{
 };
 
 use crate::{
+    app,
     chrome::{accent, tabs::HORIZONTAL_HEIGHT},
     icons::icon,
     lively::Palette,
+    profile_picker::PickerMode,
     toolbar::{self, round_button},
     window::BrowserWindow,
 };
@@ -14,7 +16,7 @@ use crate::{
 use super::Popup;
 
 pub(crate) const CORNER_RADIUS: i32 = 22;
-const PROFILE_BLUE: u32 = 0x4285f4;
+const PROFILE_COLORS: [u32; 6] = [0x4285f4, 0xea579e, 0x70adf0, 0x9b79ee, 0x45ad92, 0xe99846];
 
 pub(crate) fn surface(palette: Palette) -> u32 {
     if palette.dark {
@@ -89,8 +91,11 @@ pub(crate) fn overlay(
         )
 }
 
-pub(crate) fn profile_mark(size: f32) -> Div {
-    avatar_ring(size, PROFILE_BLUE)
+pub(crate) fn profile_mark(size: f32, id: Option<u64>) -> Div {
+    let color = id.map_or(0x9396a1, |id| {
+        PROFILE_COLORS[(id % PROFILE_COLORS.len() as u64) as usize]
+    });
+    avatar_ring(size, color)
 }
 
 fn avatar_ring(size: f32, color: u32) -> Div {
@@ -106,12 +111,16 @@ fn avatar_ring(size: f32, color: u32) -> Div {
         .child(div().size(px(size * 0.61)).rounded_full().bg(rgb(color)))
 }
 
-pub(super) fn profile(browser: &BrowserWindow, palette: Palette) -> Div {
-    let samples = [
-        ("Stanley", letter_avatar("S", 0x072936, 0xff3158)),
-        ("Marketing - JoinedHQ", avatar_ring(36., 0xea579e)),
-        ("Luna", letter_avatar("L", 0x213a4d, 0xe4f3ff)),
-    ];
+pub(super) fn profile(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
+    let current = browser.profile_id;
+    let others = app::directory(cx)
+        .profiles()
+        .iter()
+        .filter(|profile| Some(profile.id) != current);
 
     div()
         .flex()
@@ -123,7 +132,7 @@ pub(super) fn profile(browser: &BrowserWindow, palette: Palette) -> Div {
                 .items_center()
                 .gap(px(12.))
                 .px(px(8.))
-                .child(profile_mark(56.))
+                .child(profile_mark(56., current))
                 .child(
                     div()
                         .flex_1()
@@ -134,7 +143,7 @@ pub(super) fn profile(browser: &BrowserWindow, palette: Palette) -> Div {
                                 .text_size(px(19.))
                                 .line_height(px(23.))
                                 .font_weight(FontWeight::BOLD)
-                                .child(browser.profile_name.clone()),
+                                .child(browser.profile_name(cx)),
                         )
                         .child(
                             div()
@@ -142,76 +151,88 @@ pub(super) fn profile(browser: &BrowserWindow, palette: Palette) -> Div {
                                 .text_size(px(11.5))
                                 .line_height(px(14.))
                                 .text_color(rgb(palette.muted))
-                                .child("The agent works in this profile"),
+                                .child(match current {
+                                    Some(0) => "The agent works in this profile",
+                                    Some(_) => "This window’s profile",
+                                    None => "This session is temporary",
+                                }),
                         ),
                 )
+                .when_some(current, |header, id| {
+                    header.child(
+                        round_button("edit-profile", 30., palette, true)
+                            .child(icon("pencil", 14., palette.muted))
+                            .on_click(cx.listener(move |view, _, window, cx| {
+                                view.show_profile_picker(PickerMode::Rename(id), window, cx);
+                            })),
+                    )
+                }),
+        )
+        .when(others.clone().next().is_some(), |panel| {
+            panel
+                .child(profile_divider(palette))
                 .child(
-                    round_button("edit-profile-preview", 30., palette, false).child(icon(
-                        "pencil",
-                        14.,
-                        palette.muted,
-                    )),
-                ),
+                    div()
+                        .px(px(8.))
+                        .pb(px(4.))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(palette.muted))
+                        .child("OTHER PROFILES"),
+                )
+                .children(others.map(|profile| {
+                    let id = profile.id;
+                    actionable(
+                        div()
+                            .id(("profile-switch", id))
+                            .flex()
+                            .items_center()
+                            .px(px(8.))
+                            .h(px(40.))
+                            .gap(px(12.))
+                            .rounded(px(10.))
+                            .text_size(px(13.))
+                            .child(profile_mark(36., Some(id)))
+                            .child(div().truncate().child(profile.name.clone())),
+                        palette,
+                    )
+                    .on_click(cx.listener(move |view, _, window, cx| {
+                        view.open_profile(Some(id), window, cx);
+                    }))
+                }))
+        })
+        .child(
+            actionable(
+                menu_row("add-profile", "plus", "Add Profile…", palette),
+                palette,
+            )
+            .on_click(cx.listener(|view, _, window, cx| {
+                view.show_profile_picker(PickerMode::Add, window, cx);
+            })),
+        )
+        .child(
+            actionable(
+                menu_row("guest-window", "guest", "Open Guest Window", palette),
+                palette,
+            )
+            .on_click(cx.listener(|view, _, window, cx| view.open_profile(None, window, cx))),
         )
         .child(profile_divider(palette))
         .child(
-            div()
-                .px(px(8.))
-                .pb(px(4.))
-                .text_size(px(11.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(palette.muted))
-                .child("OTHER PROFILES"),
+            actionable(
+                menu_row("manage-profiles", "people", "Manage Profiles…", palette),
+                palette,
+            )
+            .on_click(cx.listener(|view, _, window, cx| {
+                view.show_profile_picker(PickerMode::List, window, cx);
+            })),
         )
-        .children(samples.into_iter().filter_map(|(name, avatar)| {
-            (!browser.profile_name.eq_ignore_ascii_case(name)).then(|| {
-                div()
-                    .flex()
-                    .items_center()
-                    .px(px(8.))
-                    .h(px(40.))
-                    .gap(px(12.))
-                    .text_size(px(13.))
-                    .child(avatar)
-                    .child(div().truncate().child(name))
-            })
-        }))
-        .child(menu_row("add-profile", "plus", "Add Profile…", palette))
-        .child(menu_row(
-            "guest-window",
-            "guest",
-            "Open Guest Window",
-            palette,
-        ))
-        .child(profile_divider(palette))
-        .child(menu_row(
-            "manage-profiles",
-            "people",
-            "Manage Profiles…",
-            palette,
-        ))
         .child(menu_row(
             "import-profile",
             "import",
             "Import from Chrome or Safari…",
             palette,
         ))
-}
-
-fn letter_avatar(letter: &'static str, fill: u32, ink: u32) -> Div {
-    div()
-        .flex_none()
-        .size(px(36.))
-        .rounded_full()
-        .bg(rgb(fill))
-        .text_color(rgb(ink))
-        .text_size(px(22.))
-        .line_height(px(26.))
-        .font_weight(FontWeight::BOLD)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(letter)
 }
 
 fn profile_divider(palette: Palette) -> Div {

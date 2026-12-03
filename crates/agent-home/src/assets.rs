@@ -114,7 +114,9 @@ pub(crate) fn clip_bytes(clip: SidClip) -> &'static [u8] {
     }
 }
 
-/// Decodes an animated WebP clip into a multi-frame BGRA `RenderImage`.
+/// Decodes the bundled clips into multi-frame BGRA images.
+/// Partial WebP frames must blend onto a cleared canvas. The pinned decoder
+/// ignores the horizontal offset of partial frames that replace the canvas.
 pub(crate) fn decode_clip(clip: SidClip) -> Option<Arc<RenderImage>> {
     let bytes = clip_bytes(clip);
     let mut decoder = WebPDecoder::new(Cursor::new(bytes)).ok()?;
@@ -392,7 +394,22 @@ mod tests {
     fn bundled_avatar_animations_decode_all_frames() {
         for clip in SidClip::all() {
             let image = decode_clip(clip).expect("the bundled avatar clip decodes");
-            assert!(image.frame_count() > 1);
+            assert!(image.frame_count() >= 60);
+            for index in 0..image.frame_count() {
+                let bytes = image.as_bytes(index).unwrap();
+                assert_eq!(bytes.len(), 256 * 256 * 4);
+                let mut visible = 0;
+                for (pixel, bgra) in bytes.chunks_exact(4).enumerate() {
+                    if bgra[3] != 0 {
+                        assert!(
+                            (24..240).contains(&(pixel % 256)),
+                            "{clip:?} frame {index} spills outside the centered silhouette"
+                        );
+                        visible += 1;
+                    }
+                }
+                assert!(visible > 0, "{clip:?} frame {index} is empty");
+            }
         }
     }
 }

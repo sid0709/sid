@@ -9,6 +9,7 @@ use crate::{
     AgentHome,
     assets::sf_icon,
     canvas::{lerp_rgba, paint_conic_ring, sky_cyan},
+    home::{COMPACT_MAX_WIDTH, side_width},
     logic::{Classified, classify},
     theme::{SfTheme, hex_rgb, rgba_f},
 };
@@ -27,10 +28,10 @@ pub(crate) fn render(
     } else {
         0.0
     };
-    let compact = width <= 860.0;
-    let show_subtitle = !compact;
+    let compact = width <= COMPACT_MAX_WIDTH;
     let show_toggle_labels = width >= 1120.0;
-    let side_width = (width * 0.29).min(360.0);
+    let side_width = side_width(width);
+    let show_subtitle = !compact && side_width - mac_inset >= 280.0;
     let (padding, gap) = if compact { (14.0, 10.0) } else { (24.0, 20.0) };
 
     let prompt_focused = home.prompt.read(cx).focus_handle(cx).is_focused(window);
@@ -69,8 +70,8 @@ pub(crate) fn render(
         .when(show_subtitle, |brand| {
             brand.child(
                 div()
-                    .min_w_0()
-                    .truncate()
+                    .flex_none()
+                    .whitespace_nowrap()
                     .font_weight(FontWeight::MEDIUM)
                     .text_size(px(11.5))
                     .text_color(theme.ink3)
@@ -79,7 +80,7 @@ pub(crate) fn render(
             )
         })
         .when(home.has_browser_switch(), |brand| {
-            brand.child(browser_mode_button(theme, width >= 1180.0, cx))
+            brand.child(browser_mode_button(theme, !compact || width >= 510., cx))
         });
     let tools = div()
         .h(px(44.0))
@@ -381,7 +382,7 @@ fn browser_mode_button(
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(theme.ink2)
         .cursor_pointer()
-        .hover(move |s| s.bg(theme.glass2).text_color(theme.acc))
+        .hover(move |s| s.bg(theme.accs).border_color(theme.accm))
         .child(sf_icon("browser", 14.0, theme.acc))
         .when(show_label, |btn| btn.child("Browser"))
         .on_click(cx.listener(|view, _, window, cx| {

@@ -81,7 +81,7 @@ pub(crate) fn render(
         .clamp(260., if horizontal { 640. } else { 560. })
         .min(available.max(94.));
     let nav = navigation(browser, hidden_tabs, inset, palette, cx);
-    let trailing = trailing(browser.popup, compact, palette, cx);
+    let trailing = trailing(browser, compact, palette, cx);
     div()
         .id("page-bar")
         .w_full()
@@ -161,11 +161,12 @@ fn navigation(
 }
 
 fn trailing(
-    popup: Option<Popup>,
+    browser: &BrowserWindow,
     compact: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
+    let popup = browser.popup;
     div()
         .flex()
         .items_center()
@@ -203,7 +204,7 @@ fn trailing(
                 .when(popup == Some(Popup::Profile), |button| {
                     button.bg(rgb(palette.wash))
                 })
-                .child(popup_toolbar::profile_mark(22.))
+                .child(popup_toolbar::profile_mark(22., browser.profile_id))
                 .on_click(
                     cx.listener(|view, _, window, cx| {
                         view.toggle_popup(Popup::Profile, window, cx)

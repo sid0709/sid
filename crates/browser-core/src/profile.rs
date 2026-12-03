@@ -134,7 +134,8 @@ mod tests {
         let mut profile: Profile = serde_json::from_str(r#"{"horizontal_tabs":true}"#).unwrap();
         assert!(!profile.show_full_urls);
         profile.show_full_urls = true;
-        let stored: Profile = serde_json::from_value(serde_json::to_value(profile).unwrap()).unwrap();
+        let stored: Profile =
+            serde_json::from_value(serde_json::to_value(profile).unwrap()).unwrap();
         assert!(stored.show_full_urls);
         assert!(stored.horizontal_tabs);
     }

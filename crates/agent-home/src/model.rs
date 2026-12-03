@@ -82,7 +82,6 @@ pub(crate) struct TodayItem {
     pub countdown_min: Option<i32>,
     pub on_status: Option<&'static str>,
     pub handed: bool,
-    pub hint: bool,
     pub born_ms: f64,
     pub mission: Option<MissionSpec>,
 }

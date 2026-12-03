@@ -54,7 +54,7 @@ pub(super) fn render(
                 .object_fit(ObjectFit::Fill)
                 .opacity(if palette.dark { 1. } else { 0.24 }),
         )
-        .child(masthead::render(browser, width, height, palette))
+        .child(masthead::render(browser, width, height, palette, cx))
         .child(masthead::mark(
             mark_height,
             color,

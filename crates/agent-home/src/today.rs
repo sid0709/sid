@@ -1,6 +1,6 @@
 use gpui::{
-    BoxShadow, Context, Div, FontWeight, IntoElement, SharedString, canvas, div,
-    linear_color_stop, linear_gradient, point, prelude::*, px,
+    BoxShadow, Context, Div, FontWeight, IntoElement, SharedString, canvas, div, linear_color_stop,
+    linear_gradient, point, prelude::*, px,
 };
 
 use crate::{
@@ -8,7 +8,7 @@ use crate::{
     assets::sf_icon,
     logic::format_clock,
     model::TodayItem,
-    theme::{SfTheme, hex_rgb, rgba_f},
+    theme::{SfTheme, rgba_f},
 };
 
 const H8: f64 = 8.0 * 60.0;
@@ -123,10 +123,13 @@ pub(crate) fn render(
                     div()
                         .flex()
                         .flex_col()
+                        .flex_none()
                         .child(group_header(group, now_ms, home.prefs.calm, theme))
-                        .children(group_items.into_iter().map(|item| {
-                            today_row(home, item, now_min, now_ms, theme, cx)
-                        }))
+                        .children(
+                            group_items
+                                .into_iter()
+                                .map(|item| today_row(home, item, now_min, now_ms, theme, cx)),
+                        )
                 })),
         )
 }
@@ -267,7 +270,6 @@ fn today_row(
     cx: &Context<AgentHome>,
 ) -> impl IntoElement {
     let id = item.id;
-    let hovered = home.hovered_today == Some(id);
     let age_ms = (now_ms - item.born_ms) as f32;
     let enter_t = if age_ms < 0.0 || age_ms >= 800.0 {
         1.0
@@ -280,116 +282,29 @@ fn today_row(
         0.0
     };
 
-    let show_handle = hovered || item.hint || item.on_status.is_some() || item.handed;
     let rects = home.rects.clone();
 
-    let meta_row = if let Some(target_min) = item.countdown_min {
-        let mins_left = ((target_min as f64 - now_min).round() as i32).max(1);
-        div()
-            .mt(px(4.0))
-            .flex()
-            .items_center()
-            .gap(px(4.0))
-            .text_size(px(11.0))
-            .text_color(theme.ink3)
-            .child(format!("{} ·", item.meta))
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.acc)
-                    .child(format!("in {mins_left} min")),
-            )
+    let detail = if let Some(target_min) = item.countdown_min {
+        let minutes = ((target_min as f64 - now_min).round() as i32).max(1);
+        format!("{} · in {minutes} min", item.meta)
     } else {
-        div()
-            .mt(px(4.0))
-            .text_size(px(11.0))
-            .text_color(theme.ink3)
-            .child(item.meta)
-    };
-
-    let action_btn = if let Some(status) = item.on_status {
-        div()
-            .flex_none()
-            .h(px(28.0))
-            .px(px(8.0))
-            .rounded(px(14.0))
-            .flex()
-            .items_center()
-            .gap(px(4.0))
-            .text_size(px(11.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(theme.ink3)
-            .child(sf_icon("check", 13.0, theme.ink3))
-            .child(status)
-            .into_any_element()
-    } else if item.handed {
-        div()
-            .flex_none()
-            .h(px(28.0))
-            .px(px(8.0))
-            .rounded(px(14.0))
-            .flex()
-            .items_center()
-            .gap(px(4.0))
-            .text_size(px(11.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(theme.ink3)
-            .child(sf_icon("check", 13.0, theme.ink3))
-            .child("Handed to Sid")
-            .into_any_element()
-    } else if show_handle && item.mission.is_some() {
-        div()
-            .id(SharedString::from(format!("handle-{id}")))
-            .flex_none()
-            .h(px(28.0))
-            .px(px(10.0))
-            .rounded(px(14.0))
-            .bg(theme.accs)
-            .text_color(theme.acc)
-            .text_size(px(11.5))
-            .font_weight(FontWeight::SEMIBOLD)
-            .flex()
-            .items_center()
-            .gap(px(5.0))
-            .cursor_pointer()
-            .hover(move |s| s.bg(theme.acc).text_color(hex_rgb(0xffffff)))
-            .child(sf_icon("sid", 13.0, theme.acc))
-            .child("Let Sid handle")
-            .on_click(cx.listener(move |view, _, _, cx| {
-                view.hand_off_today(id, cx);
-            }))
-            .into_any_element()
-    } else {
-        div().into_any_element()
+        item.meta.to_owned()
     };
 
     div()
         .id(SharedString::from(format!("today-{id}")))
         .relative()
+        .flex_none()
         .flex()
-        .items_center()
+        .items_start()
         .gap(px(11.0))
         .px(px(8.0))
         .py(px(10.0))
         .rounded(px(14.0))
-        .bg(if hovered {
-            theme.glass2
-        } else {
-            rgba_f(0, 0, 0, 0.0)
-        })
-        .opacity(if item.handed { 0.55 } else { enter_t })
-        .when(highlight_alpha > 0.01, |row| {
-            row.border(px(1.5))
-                .border_color(theme.acc_alpha(highlight_alpha))
-        })
-        .on_hover(cx.listener(move |view, is_hover, _, cx| {
-            if *is_hover {
-                view.hovered_today = Some(id);
-            } else if view.hovered_today == Some(id) {
-                view.hovered_today = None;
-            }
-            cx.notify();
-        }))
+        .border_1()
+        .border_color(theme.acc_alpha(highlight_alpha * 0.34))
+        .opacity(enter_t)
+        .hover(move |row| row.bg(theme.glass2))
         .child(
             canvas(
                 move |bounds, _, _| {
@@ -405,13 +320,20 @@ fn today_row(
         .child(
             div()
                 .size(px(32.0))
+                .mt(px(2.0))
                 .flex_none()
                 .rounded(px(11.0))
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(if item.accent { theme.accs } else { theme.glass2 })
-                .when(!item.accent, |tile| tile.border_1().border_color(theme.hair))
+                .bg(if item.accent {
+                    theme.accs
+                } else {
+                    theme.glass2
+                })
+                .when(!item.accent, |tile| {
+                    tile.border_1().border_color(theme.hair)
+                })
                 .child(sf_icon(
                     item.icon,
                     15.0,
@@ -431,7 +353,6 @@ fn today_row(
                         .text_size(px(13.0))
                         .line_height(px(17.0))
                         .text_color(theme.ink)
-                        .truncate()
                         .child(item.title),
                 )
                 .child(
@@ -442,7 +363,52 @@ fn today_row(
                         .text_color(theme.ink2)
                         .child(item.sub),
                 )
-                .child(meta_row),
+                .child(
+                    div()
+                        .mt(px(4.0))
+                        .text_size(px(11.0))
+                        .line_height(px(15.0))
+                        .text_color(theme.ink3)
+                        .child(detail),
+                )
+                .children(today_action(item, theme, cx).map(|action| div().flex().child(action))),
         )
-        .child(action_btn)
+}
+
+fn today_action(
+    item: &TodayItem,
+    theme: SfTheme,
+    cx: &Context<AgentHome>,
+) -> Option<impl IntoElement> {
+    let id = item.id;
+    let status = item.on_status.or(item.handed.then_some("Handed to Sid"));
+    let label = status.or(item.mission.as_ref().map(|_| "Let Sid handle"))?;
+    let button = status.is_none();
+    let color = if button { theme.acc } else { theme.ink2 };
+    Some(
+        div()
+            .id(SharedString::from(format!("today-action-{id}")))
+            .mt(px(7.0))
+            .h(px(25.0))
+            .px(px(if button { 8.0 } else { 0.0 }))
+            .rounded(px(9.0))
+            .flex()
+            .items_center()
+            .gap(px(5.0))
+            .text_size(px(11.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(color)
+            .when(button, |action| {
+                action
+                    .bg(theme.accs)
+                    .border_1()
+                    .border_color(theme.accm)
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(theme.accm))
+                    .active(move |style| style.bg(theme.acc_alpha(0.25)))
+                    .on_click(cx.listener(move |home, _, _, cx| home.hand_off_today(id, cx)))
+            })
+            .child(sf_icon(if button { "sid" } else { "check" }, 12.0, color))
+            .child(label),
+    )
 }

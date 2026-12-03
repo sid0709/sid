@@ -1,14 +1,16 @@
+mod options;
+
 use gpui::{
-    BoxShadow, Context, Div, FontWeight, IntoElement, ObjectFit, SharedString, Transformation,
-    canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, radians,
+    BoxShadow, Context, Div, FontWeight, IntoElement, SharedString, Transformation, canvas, div,
+    linear_color_stop, linear_gradient, point, prelude::*, px, radians,
 };
 
 use crate::{
     AgentHome,
-    assets::{card_img, sf_icon, sf_icon_w},
+    assets::{sf_icon, sf_icon_w},
     chat::spinner,
     data::{MEMORIES, SKILLS},
-    model::{Mission, MissionOption, MissionPhase, MissionStatus, StepState},
+    model::{Mission, MissionPhase, MissionStatus, StepState},
     theme::{SfTheme, hex_rgb, rgba_f},
 };
 
@@ -145,7 +147,7 @@ pub(crate) fn render(
                 .children(
                     home.missions
                         .iter()
-                        .map(|m| render_lane(home, m, now_ms, calm, theme, cx)),
+                        .map(|m| render_lane(home, m, col_width, theme, cx)),
                 ),
         )
 }
@@ -153,11 +155,13 @@ pub(crate) fn render(
 fn render_lane(
     home: &AgentHome,
     m: &Mission,
-    now_ms: f64,
-    calm: bool,
+    width: f32,
     theme: SfTheme,
     cx: &Context<AgentHome>,
 ) -> impl IntoElement {
+    let now_ms = home.now_ms();
+    let calm = home.prefs.calm;
+    let stacked = width < 295.;
     let mid = m.id;
     let flash = m.flash_until_ms > now_ms;
     let enter_t = if calm || m.born_ms < 0.0 {
@@ -169,6 +173,13 @@ fn render_lane(
     let linked_nodes = m.nodes.clone();
 
     // Animated left status rail
+    let rail = div()
+        .absolute()
+        .left(px(4.))
+        .top(px(12.))
+        .bottom(px(12.))
+        .w(px(2.))
+        .rounded_full();
     let rail = match m.status {
         MissionStatus::Running => {
             let phase = if calm {
@@ -177,32 +188,14 @@ fn render_lane(
                 ((now_ms % 2000.0) / 2000.0) as f32
             };
             let top_stop = (phase * 0.7).clamp(0.0, 0.7);
-            div()
-                .absolute()
-                .left_0()
-                .top_0()
-                .bottom_0()
-                .w(px(3.0))
-                .bg(linear_gradient(
-                    180.0,
-                    linear_color_stop(theme.acc_alpha(0.25 + 0.75 * (1.0 - top_stop)), 0.0),
-                    linear_color_stop(theme.acc_alpha(0.25 + 0.75 * top_stop), 1.0),
-                ))
+            rail.bg(linear_gradient(
+                180.0,
+                linear_color_stop(theme.acc_alpha(0.25 + 0.75 * (1.0 - top_stop)), 0.0),
+                linear_color_stop(theme.acc_alpha(0.25 + 0.75 * top_stop), 1.0),
+            ))
         }
-        MissionStatus::NeedsYou => div()
-            .absolute()
-            .left_0()
-            .top_0()
-            .bottom_0()
-            .w(px(3.0))
-            .bg(theme.acc),
-        MissionStatus::Done => div()
-            .absolute()
-            .left_0()
-            .top_0()
-            .bottom_0()
-            .w(px(3.0))
-            .bg(theme.ok),
+        MissionStatus::NeedsYou => rail.bg(theme.acc),
+        MissionStatus::Done => rail.bg(theme.ok),
     };
 
     // Status badge pill
@@ -261,9 +254,15 @@ fn render_lane(
             .child("Done"),
     };
 
+    let (inline_status, stacked_status) = if stacked {
+        (None, Some(status_pill))
+    } else {
+        (Some(status_pill), None)
+    };
     let mut lane = div()
         .id(("mission-lane", mid))
         .relative()
+        .flex_none()
         .w_full()
         .rounded(px(18.0))
         .bg(theme.glass2)
@@ -300,9 +299,10 @@ fn render_lane(
                 .pt(px(12.0))
                 .pb(px(8.0))
                 .flex()
-                .items_center()
+                .items_start()
                 .gap(px(10.0))
                 .cursor_pointer()
+                .hover(move |header| header.bg(theme.acc_alpha(0.035)))
                 .on_click(cx.listener(move |view, _, _, cx| {
                     view.toggle_mission_open(mid, cx);
                 }))
@@ -343,7 +343,7 @@ fn render_lane(
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_size(px(13.0))
                                 .text_color(theme.ink)
-                                .truncate()
+                                .line_height(px(17.0))
                                 .child(SharedString::from(m.title.clone())),
                         )
                         .child(
@@ -351,11 +351,12 @@ fn render_lane(
                                 .mt(px(1.0))
                                 .text_size(px(11.5))
                                 .text_color(theme.ink3)
-                                .truncate()
+                                .line_height(px(15.0))
                                 .child(SharedString::from(m.sub.clone())),
-                        ),
+                        )
+                        .children(stacked_status.map(|pill| div().mt(px(6.)).flex().child(pill))),
                 )
-                .child(status_pill)
+                .children(inline_status.map(|pill| pill.mt(px(2.))))
                 .child(
                     sf_icon("chev", 14.0, theme.ink3).with_transformation(if m.open {
                         Transformation::rotate(radians(std::f32::consts::PI))
@@ -386,7 +387,7 @@ fn render_lane(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .truncate()
+                            .line_height(px(16.0))
                             .child(SharedString::from(step.text.clone())),
                     )
                     .child(
@@ -454,10 +455,13 @@ fn render_lane(
                 .pr(px(12.0))
                 .pb(px(12.0))
                 .flex()
+                .when(stacked, |row| row.flex_col())
                 .gap(px(7.0))
-                .children(opts.iter().enumerate().map(|(oi, opt)| {
-                    render_option_card(mid, oi, opt, m.picked == Some(oi), m.status, theme, cx)
-                })),
+                .children(
+                    opts.iter()
+                        .enumerate()
+                        .map(|(oi, opt)| options::card(m, oi, opt, stacked, theme, cx)),
+                ),
         );
     }
 
@@ -503,137 +507,13 @@ fn render_lane(
     lane
 }
 
-fn render_option_card(
-    mission_id: usize,
-    index: usize,
-    opt: &MissionOption,
-    picked: bool,
-    status: MissionStatus,
-    theme: SfTheme,
-    cx: &Context<AgentHome>,
-) -> impl IntoElement {
-    let media = if let Some(img_key) = opt.img {
-        div()
-            .w_full()
-            .h(px(58.0))
-            .overflow_hidden()
-            .child(card_img(img_key).size_full().object_fit(ObjectFit::Cover))
-            .into_any_element()
-    } else {
-        div()
-            .w_full()
-            .h(px(58.0))
-            .bg(linear_gradient(
-                160.0,
-                linear_color_stop(theme.accs, 0.0),
-                linear_color_stop(rgba_f(0, 0, 0, 0.0), 1.0),
-            ))
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(px(18.5))
-                    .line_height(px(21.0))
-                    .text_color(theme.ink)
-                    .child(SharedString::from(opt.big.clone().unwrap_or_default())),
-            )
-            .when_some(opt.big_sub.as_ref(), |tile, bs| {
-                tile.child(
-                    div()
-                        .text_size(px(10.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(theme.ink3)
-                        .child(SharedString::from(bs.clone())),
-                )
-            })
-            .into_any_element()
-    };
-
-    div()
-        .id(("lane-opt", mission_id * 16 + index))
-        .relative()
-        .flex_1()
-        .min_w_0()
-        .rounded(px(13.0))
-        .bg(theme.bg2)
-        .border_1()
-        .border_color(if picked { theme.acc } else { theme.hair })
-        .overflow_hidden()
-        .when(picked, |c| {
-            c.shadow(vec![BoxShadow {
-                color: theme.acc.into(),
-                offset: point(px(0.), px(0.)),
-                blur_radius: px(0.),
-                spread_radius: px(2.),
-            }])
-        })
-        .when(status == MissionStatus::NeedsYou, |c| {
-            c.cursor_pointer()
-                .hover(move |s| {
-                    s.border_color(theme.acc)
-                        .shadow(vec![theme.acc_glow_shadow(8.0, 18.0, 0.35)])
-                })
-                .on_click(cx.listener(move |view, _, _, cx| {
-                    view.pick_mission_option(mission_id, index, cx);
-                }))
-        })
-        .child(media)
-        .when(opt.best, |c| {
-            c.child(
-                div()
-                    .absolute()
-                    .top(px(5.0))
-                    .left(px(5.0))
-                    .px(px(6.0))
-                    .py(px(2.0))
-                    .rounded(px(7.0))
-                    .bg(theme.acc)
-                    .text_color(hex_rgb(0xffffff))
-                    .text_size(px(9.0))
-                    .font_weight(FontWeight::BOLD)
-                    .child("Best match"),
-            )
-        })
-        .child(
-            div()
-                .px(px(8.0))
-                .pt(px(6.0))
-                .pb(px(8.0))
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_size(px(11.5))
-                        .text_color(theme.ink)
-                        .truncate()
-                        .child(SharedString::from(opt.title.clone())),
-                )
-                .child(
-                    div()
-                        .mt(px(1.0))
-                        .text_size(px(10.5))
-                        .text_color(theme.ink3)
-                        .truncate()
-                        .child(SharedString::from(opt.sub.clone())),
-                ),
-        )
-}
-
 fn render_trail(m: &Mission, now_ms: f64, calm: bool, theme: SfTheme) -> Div {
     let include_post = m.phase == MissionPhase::Post || m.status == MissionStatus::Done;
     let total_steps = m.steps.len() + if include_post { m.post.len() } else { 0 };
     let iter = m
         .steps
         .iter()
-        .chain(if include_post {
-            m.post.as_slice()
-        } else {
-            &[]
-        })
+        .chain(if include_post { m.post.as_slice() } else { &[] })
         .enumerate();
 
     div()
