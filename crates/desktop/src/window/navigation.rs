@@ -1,0 +1,150 @@
+use browser_core::{EngineEvent, NEW_TAB, NavigationCommand, TabId, resolve_address};
+use gpui::{Context, Focusable as _, Window};
+
+use super::BrowserWindow;
+use crate::address_bar::{CancelEdit, Submit};
+
+impl BrowserWindow {
+    pub(crate) fn open_url(
+        &mut self,
+        url: String,
+        new_tab: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.dismiss_popup();
+        if new_tab {
+            self.tabs.open(url);
+            self.selection_changed(window, cx);
+        } else if let Some(id) = self.tabs.active().map(|tab| tab.id)
+            && !self
+                .engine
+                .command(id, NavigationCommand::Load(url.clone()))
+        {
+            self.tabs.apply(EngineEvent::Address(id, url));
+            self.tabs.apply(EngineEvent::Title(id, String::new()));
+            self.selection_changed(window, cx);
+        }
+        self.focus_page(window);
+        cx.notify();
+    }
+
+    pub(super) fn submit(&mut self, _: &Submit, window: &mut Window, cx: &mut Context<Self>) {
+        if self
+            .popup_input
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+        {
+            self.submit_popup(window, cx);
+            return;
+        }
+        let home = self
+            .home_search
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window);
+        let input = if home {
+            &self.home_search
+        } else {
+            &self.address
+        };
+        let text = input.read(cx).text().trim();
+        if !text.is_empty() {
+            let url = resolve_address(text);
+            self.home_search
+                .update(cx, |input, cx| input.set_text("", cx));
+            self.open_url(url, false, window, cx);
+        }
+    }
+
+    pub(super) fn cancel_edit(
+        &mut self,
+        _: &CancelEdit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.dismiss_popup();
+        self.sync_address(cx);
+        self.focus_page(window);
+        cx.notify();
+    }
+
+    pub(crate) fn focus_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_popup();
+        self.engine.focus(false);
+        window.focus(&self.address.read(cx).focus_handle(cx));
+        self.address
+            .update(cx, |view, cx| view.select_entire_address(window, cx));
+        cx.notify();
+    }
+
+    pub(crate) fn focus_page(&self, window: &mut Window) {
+        window.focus(&self.page_focus);
+        self.engine.focus(!self.shows_start_page());
+    }
+
+    pub(crate) fn command(&self, command: NavigationCommand) {
+        if let Some(tab) = self.tabs.active() {
+            self.engine.command(tab.id, command);
+        }
+    }
+
+    pub(crate) fn reload(&self, stop_if_loading: bool) {
+        let loading = self.tabs.active().is_some_and(|tab| tab.navigation.loading);
+        self.command(if stop_if_loading && loading {
+            NavigationCommand::Stop
+        } else {
+            NavigationCommand::Reload
+        });
+    }
+
+    pub(crate) fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tabs.open(NEW_TAB.into());
+        self.selection_changed(window, cx);
+        self.focus_address(window, cx);
+    }
+
+    pub(crate) fn activate(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tabs.activate(id) {
+            self.dismiss_popup();
+            self.selection_changed(window, cx);
+            self.focus_page(window);
+        }
+    }
+
+    pub(crate) fn close(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_popup();
+        if self.tabs.close(id) {
+            self.engine.close(id);
+            self.ensure_tab(window, cx);
+        }
+    }
+
+    pub(super) fn ensure_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tabs.active().is_none() {
+            self.new_tab(window, cx);
+        } else {
+            self.selection_changed(window, cx);
+        }
+    }
+
+    pub(super) fn cycle(&mut self, previous: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_popup();
+        self.tabs.cycle(previous);
+        self.selection_changed(window, cx);
+        self.focus_page(window);
+    }
+
+    pub(crate) fn switch_workspace(
+        &mut self,
+        workspace: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.dismiss_popup();
+        self.tabs.switch_workspace(workspace);
+        self.selection_changed(window, cx);
+        self.focus_page(window);
+    }
+}

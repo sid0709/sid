@@ -1,98 +1,183 @@
-use gpui::{Div, div, prelude::*, px, rgb};
+mod customize;
+mod masthead;
+mod shortcuts;
 
-pub(super) fn render() -> Div {
+use gpui::{Context, Focusable as _, ObjectFit, Window, div, img, prelude::*, px, rgb, rgba};
+
+use crate::{chrome::shadow, icons::icon, lively::Palette, window::BrowserWindow};
+
+pub(super) fn render(
+    browser: &BrowserWindow,
+    width: f32,
+    palette: Palette,
+    window: &Window,
+    cx: &Context<BrowserWindow>,
+) -> impl IntoElement {
+    let height = window.viewport_size().height.to_f64() as f32;
+    let palette = StartPalette::new(palette.dark);
+    let color = customize::color(browser.profile.start_color);
+    let focused = browser
+        .home_search
+        .read(cx)
+        .focus_handle(cx)
+        .is_focused(window);
+    let mark_height = (height * 0.14)
+        .min(window.viewport_size().width.to_f64() as f32 * 0.17)
+        .clamp(92., 170.)
+        * 1.15;
+    let open = browser.start_customize;
     div()
+        .id("sid-start")
         .absolute()
-        .size_full()
+        .inset_0()
+        .overflow_hidden()
         .flex()
         .flex_col()
-        .bg(rgb(0xffffff))
-        .border_1()
-        .border_color(rgb(0xf2f2f2))
-        .rounded(px(14.))
+        .items_center()
+        .justify_center()
+        .pt(px(if height < 520. { 12. } else { 28. }))
+        .pb(px(36.))
+        .px(px(24.))
+        .bg(rgb(palette.ground))
+        .text_color(rgb(palette.ink))
+        .child(
+            img("vignette.svg")
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(ObjectFit::Fill)
+                .opacity(if palette.dark { 1. } else { 0.24 }),
+        )
+        .child(masthead::render(browser, width, height, palette))
+        .child(masthead::mark(
+            mark_height,
+            color,
+            height,
+            browser.start_spin,
+            focused,
+        ))
+        .child(search(browser, palette, focused, color, cx))
+        .when(browser.profile.start_shortcuts, |page| {
+            page.child(shortcuts::render(
+                browser, width, height, palette, color, cx,
+            ))
+        })
         .child(
             div()
-                .h(px(61.))
-                .flex_none()
+                .id("customize-start")
+                .absolute()
+                .right(px(16.))
+                .bottom(px(16.))
+                .size(px(38.))
+                .rounded_full()
+                .border_1()
+                .border_color(rgba(palette.line))
+                .bg(rgba(palette.glass))
                 .flex()
                 .items_center()
-                .gap(px(14.))
-                .px(px(28.))
-                .border_b_1()
-                .border_color(rgb(0xf2f2f2))
-                .child(bar(26., 26., 0x3c7bea))
-                .child(bar(300., 36., 0xf2f2f2))
-                .child(div().flex_1())
-                .child(bar(70., 10., 0xededed))
-                .child(bar(84., 32., 0xe6e6e6)),
+                .justify_center()
+                .hover(move |style| style.bg(rgba(palette.hover)))
+                .cursor_pointer()
+                .on_click(cx.listener(|view, _, _, cx| {
+                    view.start_customize = !view.start_customize;
+                    cx.notify();
+                }))
+                .child(icon("controls", 16., palette.muted)),
         )
-        .child(
-            div()
-                .h(px(58.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(28.))
-                .children([86., 70., 96., 64.].map(|width| {
-                    div()
-                        .w(px(width))
-                        .h(px(30.))
-                        .rounded_full()
-                        .border_1()
-                        .border_color(rgb(0xe6e6e6))
-                })),
-        )
-        .child(
-            div()
-                .px(px(28.))
-                .pt(px(8.))
-                .flex()
-                .flex_col()
-                .gap(px(12.))
-                .children(
-                    [
-                        (150., 96., 90.),
-                        (136., 110., 84.),
-                        (160., 90., 92.),
-                        (144., 104., 80.),
-                    ]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, (title, detail, price))| result_row(index, title, detail, price)),
-                ),
-        )
+        .when(open, |page| {
+            page.child(customize::panel(browser, palette, cx))
+        })
 }
 
-fn result_row(index: usize, title: f32, detail: f32, price: f32) -> Div {
-    let grey = if index == 0 { 0xe2e2e2 } else { 0xe6e6e6 };
+fn search(
+    browser: &BrowserWindow,
+    palette: StartPalette,
+    focused: bool,
+    color: u32,
+    cx: &Context<BrowserWindow>,
+) -> impl IntoElement {
     div()
-        .h(px(92.))
-        .px(px(19.))
-        .rounded(px(14.))
+        .id("start-search-pill")
+        .w_full()
+        .max_w(px(640.))
+        .h(px(56.))
+        .flex_none()
         .flex()
         .items_center()
-        .gap(px(18.))
+        .gap(px(14.))
+        .px(px(20.))
+        .rounded_full()
         .border_1()
-        .border_color(rgb(0xebebeb))
-        .child(bar(34., 34., 0xededed))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(px(8.))
-                .child(bar(title, 14., grey).max_w_full())
-                .child(bar(detail, 10., 0xf0f0f0).max_w_full()),
-        )
-        .child(bar(price, 16., grey))
+        .border_color(rgba(if focused {
+            (color << 8) | 0x8c
+        } else {
+            palette.line
+        }))
+        .bg(rgba(if focused {
+            palette.focus
+        } else {
+            palette.glass
+        }))
+        .shadow(if focused {
+            vec![
+                shadow(16., 50., 0x00000088),
+                shadow(0., 12., (color << 8) | 0x44),
+            ]
+        } else {
+            vec![shadow(18., 50., palette.shadow)]
+        })
+        .text_size(px(16.))
+        .line_height(px(20.))
+        .on_click(cx.listener(|view, _, window, cx| {
+            window.focus(&view.home_search.read(cx).focus_handle(cx));
+            cx.notify();
+        }))
+        .child(icon("search", 18., palette.muted))
+        .child(browser.home_search.clone())
 }
 
-fn bar(width: f32, height: f32, color: u32) -> Div {
-    div()
-        .w(px(width))
-        .h(px(height))
-        .rounded_full()
-        .bg(rgb(color))
+#[derive(Clone, Copy)]
+struct StartPalette {
+    dark: bool,
+    ground: u32,
+    ink: u32,
+    muted: u32,
+    line: u32,
+    glass: u32,
+    focus: u32,
+    orb: u32,
+    hover: u32,
+    shadow: u32,
+}
+
+impl StartPalette {
+    fn new(dark: bool) -> Self {
+        if dark {
+            Self {
+                dark,
+                ground: 0x030307,
+                ink: 0xeaf0ff,
+                muted: 0xb3bdd3,
+                line: 0xffffff21,
+                glass: 0xffffff0e,
+                focus: 0xffffff13,
+                orb: 0xffffff0d,
+                hover: 0xffffff0d,
+                shadow: 0x00000073,
+            }
+        } else {
+            Self {
+                dark,
+                ground: 0xf4f6fb,
+                ink: 0x18203a,
+                muted: 0x4a566f,
+                line: 0x18203a24,
+                glass: 0xffffffb8,
+                focus: 0xfffffff5,
+                orb: 0x18203a0a,
+                hover: 0x18203a0d,
+                shadow: 0x28386424,
+            }
+        }
+    }
 }

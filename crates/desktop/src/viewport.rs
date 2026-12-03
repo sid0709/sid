@@ -3,7 +3,7 @@ mod start_page;
 use std::{cell::Cell, rc::Rc};
 
 use engine_cef::Viewport;
-use gpui::{Context, IntoElement, canvas, div, prelude::*, px, rgb};
+use gpui::{Context, IntoElement, Window, canvas, div, prelude::*, px, rgb};
 
 use crate::window::BrowserWindow;
 
@@ -25,7 +25,10 @@ impl ViewportState {
     pub(crate) fn render(
         &self,
         browser: &BrowserWindow,
-        _cx: &Context<BrowserWindow>,
+        page_width: f32,
+        palette: crate::lively::Palette,
+        window: &Window,
+        cx: &Context<BrowserWindow>,
     ) -> impl IntoElement {
         let layout = self.bounds.clone();
         #[cfg(target_os = "linux")]
@@ -53,18 +56,26 @@ impl ViewportState {
             .min_h_0()
             .rounded(px(14.))
             .overflow_hidden()
-            .bg(rgb(0xffffff))
+            .border_1()
+            .border_color(rgb(palette.line))
+            .bg(rgb(palette.plate))
             .key_context("Page")
             .track_focus(&browser.page_focus)
             .child(area);
         if browser.shows_start_page() {
-            root = root.child(start_page::render());
+            root = root.child(start_page::render(browser, page_width, palette, window, cx));
         }
-        if let Some(error) = &browser.error {
+        if let Some(error) = &browser.error
+            && !browser.shows_start_page()
+        {
             root = root.child(div().p_5().text_color(rgb(0x96322c)).child(error.clone()));
         }
         #[cfg(target_os = "linux")]
-        let root = self.bind_input(root, _cx);
+        let root = if browser.shows_start_page() {
+            root
+        } else {
+            self.bind_input(root, cx)
+        };
         root
     }
 }

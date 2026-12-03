@@ -1,18 +1,19 @@
+mod address;
+
 use browser_core::NavigationCommand;
-use gpui::{Context, Div, Stateful, div, prelude::*, px, rgb};
+use gpui::{Context, Div, Stateful, Window, div, prelude::*, px, rgb};
 
 use crate::{
+    chrome::{self, popup::Popup},
     icons::icon,
-    lively::{ACCENT, LIGHT},
+    lively::Palette,
     window::BrowserWindow,
 };
 
-pub(crate) fn button(
+pub(crate) fn round_button(
     id: &'static str,
-    glyph: &'static str,
     diameter: f32,
-    icon_size: f32,
-    color: u32,
+    palette: Palette,
     enabled: bool,
 ) -> Stateful<Div> {
     let base = div()
@@ -22,197 +23,159 @@ pub(crate) fn button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded_full()
-        .child(icon(glyph, icon_size, color));
+        .rounded_full();
     if enabled {
-        base.hover(|style| style.bg(rgb(LIGHT.line)))
+        base.cursor_pointer()
+            .hover(move |style| style.bg(rgb(palette.wash)))
+            .active(move |style| style.bg(rgb(palette.line)))
     } else {
         base
     }
 }
 
-pub(crate) fn render(browser: &BrowserWindow, compact: bool, cx: &Context<BrowserWindow>) -> Div {
-    let state = browser
-        .tabs
-        .active()
-        .map(|tab| tab.navigation)
-        .unwrap_or_default();
-    let nav = div()
-        .flex()
-        .items_center()
-        .gap(px(2.))
-        .flex_none()
-        .w(px(if compact { 106. } else { 161. }))
-        .child(
-            nav_button("back", state.can_go_back).on_click(cx.listener(move |view, _, _, _| {
-                if state.can_go_back {
-                    view.command(NavigationCommand::Back);
-                }
-            })),
-        )
-        .child(
-            nav_button("forward", state.can_go_forward).on_click(cx.listener(
-                move |view, _, _, _| {
-                    if state.can_go_forward {
-                        view.command(NavigationCommand::Forward);
-                    }
-                },
-            )),
-        )
-        .child(
-            button(
-                "reload",
-                if state.loading { "close" } else { "reload" },
-                34.,
-                16.,
-                LIGHT.ink,
-                true,
-            )
-            .on_click(cx.listener(move |view, _, _, _| {
-                view.command(if state.loading {
-                    NavigationCommand::Stop
-                } else {
-                    NavigationCommand::Reload
-                })
-            })),
-        );
-    let address = div()
-        .flex_1()
-        .min_w_0()
-        .max_w(px(520.))
-        .h(px(44.))
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .pl(px(5.))
-        .pr(px(10.))
-        .rounded_full()
-        .border_1()
-        .border_color(rgb(LIGHT.line))
-        .bg(rgb(LIGHT.surface))
-        .shadow(LIGHT.address_lift())
-        .child(
-            div()
-                .size(px(32.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .bg(rgb(LIGHT.wash))
-                .child(icon("controls", 14., LIGHT.ink)),
-        )
-        .child(browser.address.clone())
-        .child(button("address-link", "link", 30., 16., LIGHT.ink, false))
-        .child(button("address-star", "star", 30., 16., LIGHT.ink, false));
-    let mut trailing = div()
-        .flex()
-        .items_center()
-        .justify_end()
-        .gap(px(2.))
-        .flex_none()
-        .w(px(if compact { 34. } else { 161. }));
-    if !compact {
-        trailing = trailing
-            .child(button(
-                "extensions",
-                "extension",
-                34.,
-                16.,
-                LIGHT.ink,
-                false,
-            ))
-            .child(button("site-shield", "shield", 34., 16., LIGHT.ink, false));
-    }
-    trailing = trailing.child(
-        button(
-            "sid-toggle",
-            "panel",
-            34.,
-            22.,
-            if browser.sidebar.open {
-                ACCENT
-            } else {
-                LIGHT.muted
-            },
-            true,
-        )
-        .on_click(cx.listener(|view, _, _, cx| {
-            view.sidebar.toggle();
-            cx.notify();
-        })),
-    );
-    if !compact {
-        trailing = trailing.child(button("chrome-more", "menu", 34., 16., LIGHT.ink, false));
-    }
+pub(crate) fn chrome_button(
+    glyph: &'static str,
+    size: f32,
+    palette: Palette,
+    enabled: bool,
+) -> Stateful<Div> {
+    round_button(glyph, size, palette, enabled).child(icon(
+        glyph,
+        15.,
+        if enabled { palette.ink } else { palette.subtle },
+    ))
+}
+
+pub(crate) fn render(
+    browser: &BrowserWindow,
+    page_width: f32,
+    horizontal: bool,
+    rail_width: f32,
+    palette: Palette,
+    window: &Window,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    let hidden_tabs = !horizontal && browser.profile.hide_tabs;
+    let inset = if hidden_tabs {
+        chrome::window_inset(window)
+    } else {
+        0.
+    };
+    let compact = page_width < 660.;
+    let padding = if horizontal { 12. } else { 4. };
+    let chrome_side = if hidden_tabs { inset + 140. } else { 106. };
+    let trailing_width = if compact { 70. } else { 142. };
+    let available = page_width - padding - 8. - 16. - chrome_side - trailing_width;
+    let address_width = (window.viewport_size().width.to_f64() as f32 * 0.46)
+        .clamp(260., if horizontal { 640. } else { 560. })
+        .min(available.max(94.));
+    let nav = navigation(browser, hidden_tabs, inset, palette, cx);
+    let trailing = trailing(compact, palette, cx);
     div()
+        .id("page-bar")
         .w_full()
         .h(px(56.))
         .flex_none()
         .flex()
         .items_center()
-        .justify_between()
-        .gap(px(if compact { 6. } else { 14. }))
-        .pl(px(12.))
-        .pr(px(8.))
-        .child(nav)
-        .child(address)
-        .child(trailing)
-}
-
-fn nav_button(glyph: &'static str, enabled: bool) -> Stateful<Div> {
-    button(
-        glyph,
-        glyph,
-        34.,
-        16.,
-        if enabled { LIGHT.ink } else { 0xb8b8b8 },
-        enabled,
-    )
-}
-
-pub(crate) fn bookmarks() -> impl IntoElement {
-    let shortcuts = [
-        ("G", "Google Translate", 0x3c7bea),
-        ("▦", "Abliteration Console", 0x222222),
-        ("T", "Taxi Driver Game", 0xf5b400),
-    ];
-    div()
-        .id("bookmark-bar")
-        .flex_none()
-        .h(px(38.))
-        .w_full()
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .px(px(12.))
-        .overflow_x_scroll()
-        .children(shortcuts.map(|(initial, title, color)| {
+        .gap(px(8.))
+        .pl(px(if rail_width > 0. { 4. } else { padding }))
+        .pr(px(if horizontal { 14. } else { 8. }))
+        .child(
             div()
-                .h(px(28.))
-                .flex_none()
                 .flex()
                 .items_center()
-                .gap(px(7.))
-                .px(px(8.))
-                .rounded_full()
-                .border_1()
-                .border_color(rgb(LIGHT.line))
-                .bg(rgb(LIGHT.surface))
-                .text_size(px(12.))
-                .child(
-                    div()
-                        .size(px(14.))
-                        .rounded(px(4.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(rgb(color))
-                        .text_color(rgb(0xffffff))
-                        .text_size(px(9.))
-                        .font_weight(gpui::FontWeight::BOLD)
-                        .child(initial),
-                )
-                .child(title)
-        }))
+                .flex_1()
+                .min_w(px(chrome_side))
+                .child(nav),
+        )
+        .child(address::render(browser, address_width, palette, window, cx))
+        .child(
+            div()
+                .flex()
+                .justify_end()
+                .flex_1()
+                .min_w(px(trailing_width))
+                .child(trailing),
+        )
+}
+
+fn navigation(
+    browser: &BrowserWindow,
+    hidden: bool,
+    inset: f32,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
+    let nav = browser
+        .tabs
+        .active()
+        .map(|tab| tab.navigation)
+        .unwrap_or_default();
+    div()
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .when(hidden, |row| {
+            row.child(chrome::drag_region(inset)).child(
+                chrome_button("rail", 34., palette, true)
+                    .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
+            )
+        })
+        .child(chrome_button("back", 34., palette, nav.can_go_back).when(
+            nav.can_go_back,
+            |button| {
+                button.on_click(cx.listener(|view, _, _, _| view.command(NavigationCommand::Back)))
+            },
+        ))
+        .child(
+            chrome_button("forward", 34., palette, nav.can_go_forward).when(
+                nav.can_go_forward,
+                |button| {
+                    button.on_click(
+                        cx.listener(|view, _, _, _| view.command(NavigationCommand::Forward)),
+                    )
+                },
+            ),
+        )
+        .child(
+            chrome_button(
+                if nav.loading { "close" } else { "reload" },
+                34.,
+                palette,
+                true,
+            )
+            .on_click(cx.listener(|view, _, _, _| view.reload(true))),
+        )
+}
+
+fn trailing(compact: bool, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .when(!compact, |row| {
+            row.child(chrome_button("extension", 34., palette, true).on_click(
+                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Extensions, window, cx)),
+            ))
+            .child(chrome_button("shield", 34., palette, true).on_click(
+                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)),
+            ))
+        })
+        .child(
+            round_button("profile", 34., palette, true)
+                .child(icon("moon", 22., 0x4285f4))
+                .on_click(
+                    cx.listener(|view, _, window, cx| {
+                        view.toggle_popup(Popup::Profile, window, cx)
+                    }),
+                ),
+        )
+        .child(chrome_button("menu", 34., palette, true).on_click(
+            cx.listener(|view, _, window, cx| view.toggle_popup(Popup::More, window, cx)),
+        ))
+}
+
+pub(crate) fn close_button(palette: Palette) -> Stateful<Div> {
+    round_button("close-tab", 24., palette, true).child(icon("close", 11., palette.muted))
 }

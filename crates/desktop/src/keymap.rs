@@ -13,6 +13,11 @@ actions!(
         NextTab,
         PreviousTab,
         ToggleSidebar,
+        ToggleTabRail,
+        BookmarkPage,
+        CopyAddress,
+        OpenHistory,
+        Dismiss,
         Quit
     ]
 );
@@ -38,6 +43,7 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-x"), Cut, address),
         KeyBinding::new(&format!("{primary}-v"), Paste, address),
         KeyBinding::new("enter", Submit, address),
+        KeyBinding::new("escape", Dismiss, None),
         KeyBinding::new("escape", CancelEdit, address),
         KeyBinding::new("alt-left", Back, None),
         KeyBinding::new("alt-right", Forward, None),
@@ -49,6 +55,18 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new("ctrl-shift-tab", PreviousTab, None),
         KeyBinding::new(&format!("{primary}-q"), Quit, None),
         KeyBinding::new(&format!("{primary}-k"), ToggleSidebar, None),
+        KeyBinding::new(&format!("{primary}-d"), BookmarkPage, None),
+        KeyBinding::new(&format!("{primary}-shift-c"), CopyAddress, None),
+        KeyBinding::new(&format!("{primary}-y"), OpenHistory, None),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "ctrl-cmd-s"
+            } else {
+                "ctrl-shift-s"
+            },
+            ToggleTabRail,
+            None,
+        ),
     ]);
     if cfg!(target_os = "macos") {
         cx.bind_keys([
@@ -60,8 +78,8 @@ pub(crate) fn install(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| cx.quit());
     cx.set_menus(vec![
         Menu {
-            name: "SID".into(),
-            items: vec![MenuItem::action("Quit SID", Quit)],
+            name: "Sid".into(),
+            items: vec![MenuItem::action("Quit Sid", Quit)],
         },
         Menu {
             name: "File".into(),
@@ -78,6 +96,10 @@ pub(crate) fn install(cx: &mut App) {
                 MenuItem::action("Forward", Forward),
                 MenuItem::action("Reload", Refresh),
                 MenuItem::action("Toggle Sid Panel", ToggleSidebar),
+                MenuItem::action("Toggle Tab Sidebar", ToggleTabRail),
+                MenuItem::action("Bookmark Page", BookmarkPage),
+                MenuItem::action("Copy Page Address", CopyAddress),
+                MenuItem::action("History", OpenHistory),
             ],
         },
     ]);

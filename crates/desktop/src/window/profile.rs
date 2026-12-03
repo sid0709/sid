@@ -1,0 +1,107 @@
+use std::{path::PathBuf, sync::mpsc, thread};
+
+use browser_core::{Bookmark, Link, NEW_TAB, Profile, Tabs};
+
+pub(super) struct ProfileWriter {
+    sender: Option<mpsc::Sender<Profile>>,
+    worker: Option<thread::JoinHandle<()>>,
+}
+
+impl ProfileWriter {
+    pub(super) fn new(path: PathBuf) -> Self {
+        let (sender, inbox) = mpsc::channel::<Profile>();
+        let worker = thread::spawn(move || {
+            while let Ok(mut profile) = inbox.recv() {
+                for update in inbox.try_iter() {
+                    profile = update;
+                }
+                if let Err(error) = profile.save(&path) {
+                    eprintln!("Sid: could not save browser profile: {error}");
+                }
+            }
+        });
+        Self {
+            sender: Some(sender),
+            worker: Some(worker),
+        }
+    }
+
+    pub(super) fn save(&self, profile: &Profile) {
+        if let Some(sender) = &self.sender {
+            let _ = sender.send(profile.clone());
+        }
+    }
+}
+
+impl Drop for ProfileWriter {
+    fn drop(&mut self) {
+        self.sender.take();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+const GITHUB: &str = "https://github.com/";
+const LINEAR: &str = "https://linear.app/";
+const YOUTUBE: &str = "https://www.youtube.com/";
+const WIKI: &str = "https://en.wikipedia.org/wiki/Sloth";
+const FIGMA: &str = "https://www.figma.com/design/";
+const MDN: &str = "https://developer.mozilla.org/en-US/docs/Web/CSS/box-shadow";
+const HN: &str = "https://news.ycombinator.com/";
+
+pub(crate) fn initial_tabs() -> Tabs {
+    let mut tabs = Tabs::default();
+    for (title, url) in [("GitHub", GITHUB), ("Linear", LINEAR), ("YouTube", YOUTUBE)] {
+        tabs.open_page(url.into(), title.into(), true);
+    }
+    let start = tabs.open(NEW_TAB.into());
+    for (title, url) in [
+        ("Sloth — Wikipedia", WIKI),
+        ("Figma", FIGMA),
+        ("CSS box-shadow — MDN", MDN),
+        ("Hacker News", HN),
+    ] {
+        tabs.open_page(url.into(), title.into(), false);
+    }
+    tabs.activate(start);
+    tabs
+}
+
+pub(crate) fn initial_profile() -> Profile {
+    let page = |title, url| Bookmark::Page(Link::new(title, url));
+    Profile {
+        bookmarks: vec![
+            page("GitHub", GITHUB),
+            page("Linear", LINEAR),
+            page("Figma", FIGMA),
+            Bookmark::Folder {
+                title: "References".into(),
+                pages: vec![
+                    Link::new("MDN Box Shadow", MDN),
+                    Link::new("Sloth — Wikipedia", WIKI),
+                    Link::new("Hacker News", HN),
+                ],
+            },
+            Bookmark::Folder {
+                title: "Travel".into(),
+                pages: vec![Link::new(
+                    "Google Flights",
+                    "https://www.google.com/travel/flights",
+                )],
+            },
+            page("Wikipedia", WIKI),
+        ],
+        ..Profile::default()
+    }
+}
+
+pub(crate) const DIALS: [(&str, &str); 7] = [
+    ("GitHub", GITHUB),
+    ("Wikipedia", WIKI),
+    ("YouTube", YOUTUBE),
+    ("Hacker News", HN),
+    ("Figma", FIGMA),
+    ("Linear", LINEAR),
+    ("MDN", MDN),
+];

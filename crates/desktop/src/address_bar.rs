@@ -42,12 +42,20 @@ pub struct AddressBar {
 
 impl AddressBar {
     pub fn new(cx: &mut Context<Self>, initial: impl Into<SharedString>) -> Self {
+        Self::with_placeholder(cx, initial, "Search or enter address")
+    }
+
+    pub(crate) fn with_placeholder(
+        cx: &mut Context<Self>,
+        initial: impl Into<SharedString>,
+        placeholder: impl Into<SharedString>,
+    ) -> Self {
         let content = initial.into();
         let end = content.len();
         Self {
             focus_handle: cx.focus_handle(),
             content,
-            placeholder: "Search or enter an address".into(),
+            placeholder: placeholder.into(),
             selected_range: end..end,
             selection_reversed: false,
             marked_range: None,

@@ -1,6 +1,10 @@
+mod chrome;
+
 use std::borrow::Cow;
 
 use gpui::{AssetSource, Result, SharedString, Styled, Svg, px, rgb, svg};
+
+pub(crate) use chrome::site_icon;
 
 pub(crate) struct Icons;
 
@@ -11,7 +15,14 @@ impl AssetSource for Icons {
                 "../assets/sid-mark.svg"
             ))));
         }
-        let Some((_, (stroke, artwork))) = SHAPES.iter().find(|(name, _)| *name == path) else {
+        if let Some((_, asset)) = chrome::ASSETS.iter().find(|(name, _)| *name == path) {
+            return Ok(Some(Cow::Borrowed(asset)));
+        }
+        let Some((_, (stroke, artwork))) = SHAPES
+            .iter()
+            .chain(chrome::SHAPES)
+            .find(|(name, _)| *name == path)
+        else {
             return Ok(None);
         };
         let svg = format!(
@@ -23,7 +34,9 @@ impl AssetSource for Icons {
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
         Ok(SHAPES
             .iter()
+            .chain(chrome::SHAPES)
             .map(|(name, _)| *name)
+            .chain(chrome::ASSETS.iter().map(|(name, _)| *name))
             .chain(["sid-mark"])
             .filter(|name| name.starts_with(path))
             .map(SharedString::from)

@@ -20,7 +20,9 @@ engine-cef.workspace = true
 gpui.workspace = true
 image.workspace = true
 raw-window-handle.workspace = true
+time = { version = "0.3", features = ["local-offset"] }
 unicode-segmentation = "1"
+url.workspace = true
 
 [dev-dependencies]
 libc = "0.2"

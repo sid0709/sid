@@ -1,24 +1,42 @@
+mod bookmarks;
+mod engine;
+
+mod navigation;
+mod popup;
+
+mod profile;
 mod view;
+
+pub(crate) use profile::{DIALS, initial_profile, initial_tabs};
 
 use std::{path::PathBuf, time::Duration};
 
-use browser_core::{EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs, resolve_address};
+use browser_core::{NEW_TAB, Profile, Tabs};
 use engine_cef::Engine;
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, SharedString, Timer, Window,
 };
-use raw_window_handle::HasWindowHandle;
 
 use crate::{
-    address_bar::{AddressBar, CancelEdit, Submit},
+    address_bar::AddressBar,
     app,
+    chrome::{RailMotion, popup::Popup},
     sidebar::Sidebar,
     viewport::ViewportState,
 };
 
 pub(crate) struct BrowserWindow {
     pub(crate) address: Entity<AddressBar>,
+    pub(crate) home_search: Entity<AddressBar>,
+    pub(crate) popup_input: Entity<AddressBar>,
     pub(crate) tabs: Tabs,
+    pub(crate) profile: Profile,
+    pub(crate) popup: Option<Popup>,
+    pub(crate) rail: RailMotion,
+    pub(crate) start_spin: usize,
+    pub(crate) start_customize: bool,
+    pub(crate) clock: time::OffsetDateTime,
+    profile_writer: profile::ProfileWriter,
     pub(crate) engine: Engine,
     pub(crate) viewport: ViewportState,
     pub(crate) sidebar: Sidebar,
@@ -33,11 +51,27 @@ impl BrowserWindow {
         engine: Engine,
         tabs: Tabs,
         session_file: PathBuf,
+        profile: Profile,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let address = cx.new(|cx| AddressBar::new(cx, visible_address(&tabs)));
+        let mut sidebar = Sidebar::default();
+        sidebar.toggle();
         let browser = Self {
+            home_search: cx.new(|cx| {
+                AddressBar::with_placeholder(cx, "", "Search Google or enter an address")
+            }),
+            popup_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "")),
+            profile_writer: profile::ProfileWriter::new(
+                session_file.with_file_name("browser.json"),
+            ),
+            profile,
+            popup: None,
+            rail: RailMotion::default(),
+            start_spin: 0,
+            start_customize: false,
+            clock: local_now(),
             address,
             tabs,
             engine,
@@ -45,13 +79,34 @@ impl BrowserWindow {
             closing: false,
             error: None,
             viewport: ViewportState::default(),
-            sidebar: Sidebar::default(),
+            sidebar,
             page_focus: cx.focus_handle(),
         };
         app::install_window_lifecycle(window, cx);
-        let address_focus = browser.address.read(cx).focus_handle(cx);
-        cx.on_focus(&address_focus, window, |browser, _, _| {
-            browser.engine.focus(false)
+        for input in [&browser.address, &browser.home_search, &browser.popup_input] {
+            let focus = input.read(cx).focus_handle(cx);
+            cx.on_focus(&focus, window, |browser, _, cx| {
+                browser.engine.focus(false);
+                cx.notify();
+            })
+            .detach();
+            cx.on_blur(&focus, window, |_, _, cx| cx.notify()).detach();
+        }
+        cx.spawn_in(window, async move |view, cx| {
+            loop {
+                Timer::after(Duration::from_secs(10)).await;
+                if view
+                    .update_in(cx, |browser, _, cx| {
+                        browser.clock = local_now();
+                        if browser.shows_start_page() {
+                            cx.notify();
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
         })
         .detach();
         cx.spawn_in(window, async move |view, cx| {
@@ -66,73 +121,12 @@ impl BrowserWindow {
             }
         })
         .detach();
-        if browser
-            .tabs
-            .active()
-            .is_some_and(|tab| tab.address == NEW_TAB)
-        {
-            browser.focus_address(window, cx);
-        }
+        window.focus(&browser.page_focus);
         browser
     }
 
-    fn poll(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.closing {
-            return false;
-        }
-        for event in self.engine.pump() {
-            match event {
-                EngineEvent::OpenTab(address) => {
-                    self.tabs.open(address);
-                    self.selection_changed(window, cx);
-                }
-                EngineEvent::Closed(id) => {
-                    if self.tabs.close(id) {
-                        self.ensure_tab(window, cx);
-                    }
-                }
-                event => {
-                    if self.tabs.apply(event) {
-                        self.refresh_selected(window, cx);
-                    }
-                }
-            }
-        }
-        if self.shows_start_page() {
-            self.engine.focus(false);
-            self.engine.hide_active();
-        } else if let (Some(viewport), Some(tab), Ok(parent)) = (
-            self.viewport.bounds(),
-            self.tabs.active(),
-            HasWindowHandle::window_handle(window),
-        ) {
-            let error = match self.engine.show(tab.id, &tab.address, parent, viewport) {
-                Ok(changed) => {
-                    if changed {
-                        let address = self.address.read(cx).focus_handle(cx);
-                        self.engine.focus(!address.is_focused(window));
-                    }
-                    None
-                }
-                Err(error) => Some(SharedString::from(error.to_string())),
-            };
-            if self.error != error {
-                self.error = error;
-                cx.notify();
-            }
-        }
-        #[cfg(target_os = "linux")]
-        if self
-            .viewport
-            .update_frames(self.tabs.active().map(|tab| tab.id), &self.engine, window)
-        {
-            cx.notify();
-        }
-        true
-    }
-
     pub(crate) fn shows_start_page(&self) -> bool {
-        self.sidebar.open && self.tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
+        self.tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
     }
 
     pub(crate) fn prepare_to_close(&mut self) {
@@ -147,35 +141,8 @@ impl BrowserWindow {
         }
     }
 
-    pub(crate) fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.tabs.open(NEW_TAB.into());
-        self.selection_changed(window, cx);
-        self.focus_address(window, cx);
-    }
-
-    pub(crate) fn activate(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tabs.activate(id) {
-            self.selection_changed(window, cx);
-            self.focus_page(window);
-        }
-    }
-
-    pub(crate) fn close(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tabs.close(id) {
-            self.engine.close(id);
-            self.ensure_tab(window, cx);
-        }
-    }
-
-    fn ensure_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tabs.active().is_none() {
-            self.new_tab(window, cx);
-        } else {
-            self.selection_changed(window, cx);
-        }
-    }
-
-    fn selection_changed(&self, window: &mut Window, cx: &mut Context<Self>) {
+    fn selection_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.start_customize = false;
         self.sync_address(cx);
         self.refresh_selected(window, cx);
     }
@@ -184,8 +151,8 @@ impl BrowserWindow {
         if !self.address.read(cx).focus_handle(cx).is_focused(window) {
             self.sync_address(cx);
         }
-        let title = self.tabs.active().map_or("SID", |tab| tab.label());
-        window.set_window_title(&format!("{title} — SID"));
+        let title = self.tabs.active().map_or("Sid", |tab| tab.label());
+        window.set_window_title(&format!("{title} — Sid"));
         cx.notify();
     }
 
@@ -198,51 +165,39 @@ impl BrowserWindow {
         });
     }
 
-    fn submit(&mut self, _: &Submit, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.tabs.active().map(|tab| tab.id) else {
-            return;
-        };
-        let address = resolve_address(self.address.read(cx).text());
-        if !self
-            .engine
-            .command(id, NavigationCommand::Load(address.clone()))
+    pub(crate) fn save_profile(&self) {
+        self.profile_writer.save(&self.profile);
+    }
+
+    pub(crate) fn dismiss_popup(&mut self) {
+        self.popup = None;
+    }
+
+    pub(crate) fn toggle_bookmark(&mut self, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.active()
+            && self.profile.toggle_bookmark(tab.label(), &tab.address)
         {
-            self.tabs.apply(EngineEvent::Address(id, address.clone()));
+            self.save_profile();
+            cx.notify();
         }
-        self.address
-            .update(cx, |view, cx| view.set_text(address, cx));
-        self.focus_page(window);
+    }
+
+    pub(crate) fn toggle_rail(&mut self, cx: &mut Context<Self>) {
+        if self.profile.horizontal_tabs {
+            self.profile.horizontal_tabs = false;
+            self.profile.hide_tabs = false;
+        } else {
+            self.rail.begin(!self.profile.hide_tabs);
+            self.profile.hide_tabs = !self.profile.hide_tabs;
+        }
+        self.dismiss_popup();
+        self.save_profile();
         cx.notify();
     }
+}
 
-    fn cancel_edit(&mut self, _: &CancelEdit, window: &mut Window, cx: &mut Context<Self>) {
-        self.sync_address(cx);
-        self.focus_page(window);
-    }
-
-    pub(crate) fn focus_address(&self, window: &mut Window, cx: &mut Context<Self>) {
-        self.engine.focus(false);
-        window.focus(&self.address.read(cx).focus_handle(cx));
-        self.address
-            .update(cx, |view, cx| view.select_entire_address(window, cx));
-    }
-
-    pub(crate) fn focus_page(&self, window: &mut Window) {
-        window.focus(&self.page_focus);
-        self.engine.focus(true);
-    }
-
-    pub(crate) fn command(&self, command: NavigationCommand) {
-        if let Some(tab) = self.tabs.active() {
-            self.engine.command(tab.id, command);
-        }
-    }
-
-    fn cycle(&mut self, previous: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.tabs.cycle(previous);
-        self.selection_changed(window, cx);
-        self.focus_page(window);
-    }
+fn local_now() -> time::OffsetDateTime {
+    time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
 }
 
 fn visible_address(tabs: &Tabs) -> String {

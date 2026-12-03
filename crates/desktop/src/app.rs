@@ -1,13 +1,17 @@
 use std::{cell::Cell, env, io, path::PathBuf, rc::Rc, sync::mpsc};
 
-use browser_core::{Session, Tabs, resolve_address};
+use browser_core::{Profile, Session, Tabs, resolve_address};
 use engine_cef::{Engine, Startup};
 use gpui::{
     App, AppContext as _, Application, Bounds, SharedString, TitlebarOptions, WindowBounds,
     WindowOptions, point, px, size,
 };
 
-use crate::{icons::Icons, keymap, window::BrowserWindow};
+use crate::{
+    icons::Icons,
+    keymap,
+    window::{BrowserWindow, initial_profile, initial_tabs},
+};
 
 pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     let startup = match startup {
@@ -16,10 +20,20 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     };
     let data = data_dir()?;
     let session_file = data.join("session.json");
-    let mut tabs = Tabs::restore(Session::load(&session_file).unwrap_or_else(|error| {
-        eprintln!("SID: could not read the session: {error}");
-        Session::default()
-    }));
+    let mut tabs = if session_file.exists() {
+        Tabs::restore(Session::load(&session_file).unwrap_or_else(|error| {
+            eprintln!("Sid: could not read the session: {error}");
+            Session::default()
+        }))
+    } else {
+        initial_tabs()
+    };
+    let profile = Profile::load(&data.join("browser.json"))
+        .unwrap_or_else(|error| {
+            eprintln!("Sid: could not read browser profile: {error}");
+            Some(Profile::default())
+        })
+        .unwrap_or_else(initial_profile);
     for address in env::args().skip(1).filter(|arg| !arg.starts_with('-')) {
         tabs.open(resolve_address(&address));
     }
@@ -40,15 +54,15 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
-                title: Some(SharedString::from("SID")),
+                title: Some(SharedString::from("Sid")),
                 appears_transparent: cfg!(target_os = "macos"),
-                traffic_light_position: Some(point(px(16.), px(16.))),
+                traffic_light_position: Some(point(px(16.), px(22.))),
             }),
             window_min_size: Some(size(px(620.), px(420.))),
             ..Default::default()
         };
         let window = cx.open_window(options, |window, cx| {
-            cx.new(|cx| BrowserWindow::new(engine, tabs, session_file, window, cx))
+            cx.new(|cx| BrowserWindow::new(engine, tabs, session_file, profile, window, cx))
         });
         if let Err(error) = window {
             let _ = send.send(io::Error::other(error));

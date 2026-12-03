@@ -62,7 +62,10 @@ impl gpui::Element for AddressElement {
         let (display, color) = if input.content.is_empty() {
             (
                 input.placeholder.clone(),
-                gpui::rgb(crate::lively::LIGHT.muted).into(),
+                gpui::Hsla {
+                    a: 0.65,
+                    ..style.color
+                },
             )
         } else {
             (input.content.clone(), style.color)
@@ -158,7 +161,9 @@ impl gpui::Element for AddressElement {
             ElementInputHandler::new(bounds, self.input.clone()),
             cx,
         );
-        if let Some(selection) = prepaint.selection.take() {
+        if focus_handle.is_focused(window)
+            && let Some(selection) = prepaint.selection.take()
+        {
             window.paint_quad(selection);
         }
         prepaint
@@ -206,9 +211,6 @@ impl gpui::Render for AddressBar {
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .h(px(32.))
             .items_center()
-            .text_size(px(14.))
-            .line_height(px(17.))
-            .text_color(gpui::rgb(crate::lively::LIGHT.ink))
             .child(AddressElement { input: cx.entity() })
     }
 }

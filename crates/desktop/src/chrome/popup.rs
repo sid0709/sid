@@ -1,0 +1,201 @@
+mod menus;
+
+use std::time::Duration;
+
+use browser_core::TabId;
+use gpui::{
+    Animation, AnimationExt as _, Context, Div, ElementId, FontWeight, SharedString, Stateful, div,
+    prelude::*, px, rgb,
+};
+
+use crate::{icons::icon, lively::Palette, toolbar::round_button, window::BrowserWindow};
+
+use super::bookmarks;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Popup {
+    More,
+    Site,
+    Extensions,
+    Profile,
+    Tab(TabId),
+    Workspaces,
+    Bookmarks,
+    History,
+    Folder(usize),
+    BookmarkItem(usize, Option<usize>),
+    MoveBookmark(usize, Option<usize>),
+    RenameBookmark(usize, Option<usize>),
+    AddFolder,
+    AddFavorite,
+    AddShortcut,
+}
+
+impl Popup {
+    pub(crate) fn in_rail(self) -> bool {
+        matches!(
+            self,
+            Self::Tab(_) | Self::Workspaces | Self::Bookmarks | Self::History | Self::AddFavorite
+        )
+    }
+
+    pub(crate) fn from_bookmark_bar(self) -> bool {
+        matches!(
+            self,
+            Self::Folder(_)
+                | Self::BookmarkItem(..)
+                | Self::MoveBookmark(..)
+                | Self::RenameBookmark(..)
+                | Self::AddFolder
+        )
+    }
+}
+
+pub(crate) fn panel(
+    browser: &BrowserWindow,
+    popup: Popup,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> impl IntoElement {
+    let content = match popup {
+        Popup::More => menus::browser_menu(browser, palette, cx),
+        Popup::Site => menus::site(browser, palette, cx),
+        Popup::Extensions => {
+            body("Extensions", palette).child(detail("No extensions installed", palette))
+        }
+        Popup::Profile => body("Browser Profile", palette).child(detail("Default", palette)),
+        Popup::Tab(id) => menus::tab(browser, id, palette, cx),
+        Popup::Workspaces => menus::workspaces(browser, palette, cx),
+        Popup::Bookmarks => bookmarks::manager(browser, palette, cx),
+        Popup::History => bookmarks::history(browser, palette, cx),
+        Popup::Folder(index) => bookmarks::folder(browser, index, palette, cx),
+        Popup::BookmarkItem(index, child) => bookmarks::item(browser, index, child, palette, cx),
+        Popup::MoveBookmark(index, child) => {
+            bookmarks::destinations(browser, index, child, palette, cx)
+        }
+        Popup::RenameBookmark(..) => input(browser, "Rename Bookmark", "Save", palette, cx),
+        Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
+        Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),
+        Popup::AddShortcut => input(browser, "Add a Shortcut", "Add Address", palette, cx),
+    };
+    div()
+        .id("browser-popup")
+        .relative()
+        .occlude()
+        .rounded(px(20.))
+        .border_1()
+        .border_color(rgb(palette.outline))
+        .bg(rgb(palette.surface))
+        .shadow(palette.panel_lift())
+        .child(content)
+        .child(
+            div().absolute().top(px(8.)).right(px(8.)).child(
+                round_button("close-popup", 26., palette, true)
+                    .child(icon("close", 12., palette.muted))
+                    .on_click(cx.listener(|view, _, window, cx| view.close_popup(window, cx))),
+            ),
+        )
+        .with_animation(
+            "browser-popup-enter",
+            Animation::new(Duration::from_millis(140)).with_easing(|t| 1. - (1. - t).powi(3)),
+            |panel, t| panel.opacity(t),
+        )
+}
+
+pub(super) fn body(title: impl Into<SharedString>, palette: Palette) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .p(px(6.))
+        .text_color(rgb(palette.ink))
+        .child(
+            div()
+                .h(px(30.))
+                .flex()
+                .items_center()
+                .pl(px(10.))
+                .pr(px(28.))
+                .text_size(px(13.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(div().min_w_0().truncate().child(title.into())),
+        )
+}
+
+pub(super) fn detail(text: impl Into<SharedString>, palette: Palette) -> Div {
+    div()
+        .px(px(10.))
+        .py(px(5.))
+        .text_size(px(12.))
+        .text_color(rgb(palette.muted))
+        .child(text.into())
+}
+
+pub(super) fn scroll(id: &'static str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .max_h(px(198.))
+        .min_h_0()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+}
+
+pub(super) fn row(
+    id: impl Into<ElementId>,
+    glyph: &'static str,
+    label: impl Into<SharedString>,
+    palette: Palette,
+) -> Stateful<Div> {
+    icon_row(id, icon(glyph, 14., palette.muted), label, palette)
+}
+
+pub(super) fn icon_row(
+    id: impl Into<ElementId>,
+    icon: impl IntoElement,
+    label: impl Into<SharedString>,
+    palette: Palette,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .h(px(32.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(9.))
+        .px(px(9.))
+        .rounded(px(10.))
+        .text_size(px(12.5))
+        .cursor_pointer()
+        .hover(move |style| style.bg(rgb(palette.wash)))
+        .child(icon)
+        .child(div().min_w_0().truncate().child(label.into()))
+}
+
+fn input(
+    browser: &BrowserWindow,
+    title: &'static str,
+    action: &'static str,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
+    body(title, palette)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .px(px(8.))
+                .m(px(4.))
+                .border_1()
+                .border_color(rgb(palette.outline))
+                .rounded(px(9.))
+                .text_size(px(13.))
+                .line_height(px(16.))
+                .bg(rgb(palette.plate))
+                .child(browser.popup_input.clone()),
+        )
+        .child(
+            row("submit-popup", "check", action, palette)
+                .on_click(cx.listener(|view, _, window, cx| view.submit_popup(window, cx))),
+        )
+}

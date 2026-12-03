@@ -1,0 +1,102 @@
+use browser_core::{Bookmark, Link, NEW_TAB, resolve_address, web_address};
+use gpui::{ClipboardItem, Context, Focusable as _, Window};
+
+use crate::chrome::popup::Popup;
+
+use super::BrowserWindow;
+
+impl BrowserWindow {
+    pub(crate) fn toggle_popup(
+        &mut self,
+        popup: Popup,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.popup == Some(popup) {
+            self.close_popup(window, cx);
+        } else {
+            self.popup = Some(popup);
+            self.engine.focus(false);
+            window.focus(&self.page_focus);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_popup();
+        self.focus_page(window);
+        cx.notify();
+    }
+
+    pub(crate) fn begin_input(
+        &mut self,
+        popup: Popup,
+        value: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.popup = Some(popup);
+        self.engine.focus(false);
+        self.popup_input.update(cx, |input, cx| {
+            input.set_text(value.to_owned(), cx);
+            input.select_entire_address(window, cx);
+        });
+        window.focus(&self.popup_input.read(cx).focus_handle(cx));
+        cx.notify();
+    }
+
+    pub(crate) fn submit_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let input = self.popup_input.read(cx).text().trim().to_owned();
+        if input.is_empty() {
+            return;
+        }
+        match self.popup {
+            Some(Popup::AddFolder) => self.profile.bookmarks.push(Bookmark::Folder {
+                title: input,
+                pages: Vec::new(),
+            }),
+            Some(Popup::RenameBookmark(index, child)) => self.rename_bookmark(index, child, input),
+            Some(Popup::AddFavorite | Popup::AddShortcut) => {
+                let address = if input.contains("://") {
+                    web_address(&input)
+                } else {
+                    Some(resolve_address(&input))
+                };
+                let Some(address) = address.filter(|address| address != NEW_TAB) else {
+                    return;
+                };
+                let title = url::Url::parse(&address)
+                    .ok()
+                    .and_then(|url| url.host_str().map(str::to_owned))
+                    .unwrap_or_else(|| input.clone());
+                if self.popup == Some(Popup::AddFavorite) {
+                    self.tabs.open_page(address, title, true);
+                    self.selection_changed(window, cx);
+                } else if !self
+                    .profile
+                    .shortcuts
+                    .iter()
+                    .any(|link| link.url == address)
+                {
+                    self.profile.shortcuts.push(Link::new(title, address));
+                }
+            }
+            _ => return,
+        }
+        self.save_profile();
+        self.close_popup(window, cx);
+    }
+
+    pub(crate) fn copy_address(&self, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.active().filter(|tab| tab.address != NEW_TAB) {
+            cx.write_to_clipboard(ClipboardItem::new_string(tab.address.clone()));
+        }
+    }
+
+    pub(crate) fn toggle_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_popup();
+        self.sidebar.toggle();
+        window.refresh();
+        cx.notify();
+    }
+}

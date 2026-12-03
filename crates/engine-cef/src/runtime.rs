@@ -187,6 +187,10 @@ impl Engine {
         Ok(changed)
     }
 
+    pub fn has_active_page(&self) -> bool {
+        self.active.is_some()
+    }
+
     pub fn hide_active(&mut self) {
         if let Some(page) = self.active.take().and_then(|id| self.pages.get(&id)) {
             page.set_visible(false);

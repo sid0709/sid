@@ -1,10 +1,10 @@
 mod address_bar;
 mod app;
+mod chrome;
 mod icons;
 mod keymap;
 mod lively;
 mod sidebar;
-mod tab_strip;
 mod toolbar;
 mod viewport;
 mod window;
