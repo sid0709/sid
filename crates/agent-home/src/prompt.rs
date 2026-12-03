@@ -30,7 +30,7 @@ actions!(
     ]
 );
 
-pub(crate) fn install_keymap(cx: &mut App) {
+pub fn install_keymap(cx: &mut App) {
     let primary = if cfg!(target_os = "macos") {
         "cmd"
     } else {

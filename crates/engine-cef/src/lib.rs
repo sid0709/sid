@@ -6,7 +6,7 @@ mod runtime;
 #[cfg(target_os = "linux")]
 mod offscreen;
 
-pub use host::Viewport;
+pub use host::{OverlayRect, Viewport};
 pub use runtime::{Engine, Startup};
 
 #[cfg(target_os = "linux")]

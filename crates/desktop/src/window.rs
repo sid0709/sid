@@ -11,11 +11,13 @@ pub(crate) use profile::{DIALS, initial_profile, initial_tabs};
 
 use std::{path::PathBuf, time::Duration};
 
-use browser_core::{NEW_TAB, Profile, Tabs};
+use browser_core::{NEW_TAB, PageMenu, Profile, Tabs};
 use engine_cef::Engine;
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, SharedString, Timer, Window,
 };
+
+use agent_home::AgentHome;
 
 use crate::{
     address_bar::AddressBar,
@@ -32,6 +34,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) tabs: Tabs,
     pub(crate) profile: Profile,
     pub(crate) popup: Option<Popup>,
+    pub(crate) popup_anchor: Option<gpui::Point<gpui::Pixels>>,
+    pub(crate) page_menu: PageMenu,
     pub(crate) rail: RailMotion,
     pub(crate) start_spin: usize,
     pub(crate) start_customize: bool,
@@ -41,6 +45,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) engine: Engine,
     pub(crate) viewport: ViewportState,
     pub(crate) sidebar: Sidebar,
+    pub(crate) agent: Option<Entity<AgentHome>>,
+    pub(crate) full_agent: bool,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
     session_file: PathBuf,
@@ -69,6 +75,8 @@ impl BrowserWindow {
             ),
             profile,
             popup: None,
+            popup_anchor: None,
+            page_menu: PageMenu::default(),
             rail: RailMotion::default(),
             start_spin: 0,
             start_customize: false,
@@ -82,9 +90,17 @@ impl BrowserWindow {
             error: None,
             viewport: ViewportState::default(),
             sidebar,
+            agent: None,
+            full_agent: false,
             page_focus: cx.focus_handle(),
         };
         app::install_window_lifecycle(window, cx);
+        cx.observe(&browser.popup_input, |view, _, cx| {
+            if view.popup == Some(Popup::TabSearch) {
+                cx.notify();
+            }
+        })
+        .detach();
         #[cfg(target_os = "macos")]
         {
             crate::icons::sync_dock_icon(window.appearance());
@@ -119,13 +135,17 @@ impl BrowserWindow {
             }
         })
         .detach();
+        let pump = browser.engine.message_pump();
         cx.spawn_in(window, async move |view, cx| {
             loop {
                 Timer::after(Duration::from_millis(10)).await;
-                if !matches!(
-                    view.update_in(cx, |browser, window, cx| browser.poll(window, cx)),
-                    Ok(true)
-                ) {
+                // AppKit can dispatch native window events while CEF pumps its queue.
+                if !pump.run()
+                    || !matches!(
+                        view.update_in(cx, |browser, window, cx| browser.poll(window, cx)),
+                        Ok(true)
+                    )
+                {
                     break;
                 }
             }
@@ -189,6 +209,8 @@ impl BrowserWindow {
 
     pub(crate) fn dismiss_popup(&mut self) {
         self.popup = None;
+        self.popup_anchor = None;
+        self.viewport.clear_overlay();
     }
 
     pub(crate) fn toggle_bookmark(&mut self, cx: &mut Context<Self>) {
@@ -198,6 +220,31 @@ impl BrowserWindow {
             self.save_profile();
             cx.notify();
         }
+    }
+
+    pub(crate) fn show_full_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dismiss_popup();
+        if self.agent.is_none() {
+            let agent = cx.new(AgentHome::new);
+            let browser = cx.weak_entity();
+            agent.update(cx, |home, _| {
+                home.on_show_browser(move |window, cx| {
+                    let _ = browser.update(cx, |view, cx| view.show_browser(window, cx));
+                });
+            });
+            self.agent = Some(agent);
+        }
+        self.full_agent = true;
+        window.focus(&self.page_focus);
+        window.refresh();
+        cx.notify();
+    }
+
+    pub(crate) fn show_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.full_agent = false;
+        window.focus(&self.page_focus);
+        window.refresh();
+        cx.notify();
     }
 
     pub(crate) fn toggle_rail(&mut self, cx: &mut Context<Self>) {

@@ -15,6 +15,7 @@ name = "sid"
 path = "src/main.rs"
 
 [dependencies]
+agent-home.workspace = true
 browser-core.workspace = true
 engine-cef.workspace = true
 gpui.workspace = true

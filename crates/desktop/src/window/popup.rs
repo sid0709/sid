@@ -16,10 +16,25 @@ impl BrowserWindow {
             self.close_popup(window, cx);
         } else {
             self.popup = Some(popup);
+            self.popup_anchor = Some(window.mouse_position());
             self.engine.focus(false);
             window.focus(&self.page_focus);
             cx.notify();
         }
+    }
+
+    pub(crate) fn show_context(
+        &mut self,
+        popup: Popup,
+        position: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.popup = Some(popup);
+        self.popup_anchor = Some(position);
+        self.engine.focus(false);
+        window.focus(&self.page_focus);
+        cx.notify();
     }
 
     pub(crate) fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -47,6 +62,21 @@ impl BrowserWindow {
 
     pub(crate) fn submit_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = self.popup_input.read(cx).text().trim().to_owned();
+        if self.popup == Some(Popup::TabSearch) {
+            let query = input.to_lowercase();
+            let found = self
+                .tabs
+                .visible()
+                .find(|tab| {
+                    tab.label().to_lowercase().contains(&query)
+                        || tab.address.to_lowercase().contains(&query)
+                })
+                .map(|tab| tab.id);
+            if let Some(id) = found {
+                self.activate(id, window, cx);
+            }
+            return;
+        }
         if input.is_empty() {
             return;
         }
@@ -62,7 +92,7 @@ impl BrowserWindow {
                 self.switch_workspace(workspace, window, cx);
             }
             Some(Popup::GroupTab(id)) => self.tabs.set_group(id, Some(input)),
-            Some(Popup::AddFavorite | Popup::AddShortcut) => {
+            Some(Popup::AddFavorite | Popup::AddShortcut | Popup::AddBookmark) => {
                 let address = if input.contains("://") {
                     web_address(&input)
                 } else {

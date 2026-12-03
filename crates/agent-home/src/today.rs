@@ -339,7 +339,7 @@ fn today_row(
             .into_any_element()
     } else if show_handle && item.mission.is_some() {
         div()
-            .id(("handle", id))
+            .id(SharedString::from(format!("handle-{id}")))
             .flex_none()
             .h(px(28.0))
             .px(px(10.0))
@@ -364,7 +364,7 @@ fn today_row(
     };
 
     div()
-        .id(("today-it", id))
+        .id(SharedString::from(format!("today-{id}")))
         .relative()
         .flex()
         .items_center()
@@ -406,7 +406,6 @@ fn today_row(
             div()
                 .size(px(32.0))
                 .flex_none()
-                .self_start()
                 .rounded(px(11.0))
                 .flex()
                 .items_center()

@@ -128,6 +128,22 @@ pub(super) fn mark(
         })
         .child(
             gpui::svg()
+                .path("sid-glow.svg")
+                .absolute()
+                .left(px(-height * 0.32))
+                .top(px(-height * 0.32))
+                .w(px(width + height * 0.64))
+                .h(px(height * 1.64))
+                .text_color(rgb(color))
+                .with_animation(
+                    ("start-glow", spin),
+                    Animation::new(Duration::from_millis(900))
+                        .with_easing(|t| 1. - (1. - t).powi(4)),
+                    |glow, t| glow.opacity(0.42 * t),
+                ),
+        )
+        .child(
+            gpui::svg()
                 .path("sid-mark")
                 .w(px(width))
                 .h(px(height))

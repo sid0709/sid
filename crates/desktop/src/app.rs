@@ -50,6 +50,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             }
         };
         keymap::install(cx);
+        agent_home::install_keymap(cx);
         let bounds = Bounds::centered(None, size(px(1280.), px(880.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),

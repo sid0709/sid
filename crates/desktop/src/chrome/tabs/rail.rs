@@ -1,4 +1,4 @@
-use gpui::{Context, Div, FontWeight, SharedString, Window, div, prelude::*, px, rgb};
+use gpui::{Context, Div, FontWeight, ObjectFit, SharedString, Window, div, prelude::*, px, rgb};
 
 use crate::{
     chrome::{
@@ -6,7 +6,7 @@ use crate::{
         popup::{self, Popup},
         window_inset, workspace_style,
     },
-    icons::icon,
+    icons::{embedded, icon},
     lively::Palette,
     toolbar::{chrome_button, round_button},
     window::BrowserWindow,
@@ -55,6 +55,12 @@ pub(crate) fn vertical(
         .relative()
         .flex_none()
         .overflow_hidden()
+        .on_mouse_down(
+            gpui::MouseButton::Right,
+            cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
+                view.show_context(Popup::TabBar, event.position, window, cx);
+            }),
+        )
         .child(
             div()
                 .w(px(TABS_WIDTH))
@@ -171,11 +177,17 @@ fn add_favorite(palette: Palette, cx: &Context<BrowserWindow>) -> impl gpui::Int
         .flex()
         .items_center()
         .justify_center()
+        .relative()
         .rounded(px(14.))
-        .border_1()
-        .border_color(rgb(palette.outline))
         .cursor_pointer()
         .hover(move |style| style.bg(rgb(palette.wash)))
+        .child(
+            embedded("favorite-outline.svg")
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(ObjectFit::Fill),
+        )
         .child(icon("plus", 14., palette.muted))
         .on_click(
             cx.listener(|view, _, window, cx| view.begin_input(Popup::AddFavorite, "", window, cx)),

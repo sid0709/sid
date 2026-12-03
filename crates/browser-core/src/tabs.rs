@@ -43,6 +43,7 @@ pub struct Tabs {
     selected: BTreeMap<usize, TabId>,
     workspace: usize,
     next_id: u64,
+    closed: Vec<Tab>,
     collapsed_groups: Vec<(usize, String)>,
 }
 
@@ -186,7 +187,10 @@ impl Tabs {
             return false;
         };
         let was_active = self.active().is_some_and(|tab| tab.id == id);
-        self.pages.remove(index);
+        self.closed.push(self.pages.remove(index));
+        if self.closed.len() > 20 {
+            self.closed.remove(0);
+        }
         self.selected.retain(|_, selected| *selected != id);
         if was_active
             && let Some(fallback) = self.pages[index..]

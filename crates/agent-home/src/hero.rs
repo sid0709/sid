@@ -466,7 +466,7 @@ fn render_node(
         let box_w = 90.0;
         let dot_size = if is_self_hover { 34.0 } else { 30.0 };
         div()
-            .id(("sk-node", id))
+            .id(SharedString::from(format!("sk-node-{id}")))
             .absolute()
             .left(px(n.x - box_w * 0.5))
             .top(px(n.y - dot_size * 0.5))
@@ -538,7 +538,7 @@ fn render_node(
         let box_w = 118.0;
         let dot_size = if is_self_hover { 12.5 } else { 10.0 };
         div()
-            .id(("mem-node", id))
+            .id(SharedString::from(format!("mem-node-{id}")))
             .absolute()
             .left(px(n.x - box_w * 0.5))
             .top(px(n.y - dot_size * 0.5))

@@ -1,4 +1,4 @@
-use browser_core::{EngineEvent, NEW_TAB, NavigationCommand, TabId, resolve_address};
+use browser_core::{EngineEvent, NEW_TAB, NavigationCommand, TabId, resolve_address_with_search};
 use gpui::{Context, Focusable as _, Window};
 
 use super::BrowserWindow;
@@ -51,7 +51,7 @@ impl BrowserWindow {
         };
         let text = input.read(cx).text().trim();
         if !text.is_empty() {
-            let url = resolve_address(text);
+            let url = resolve_address_with_search(text, "https://www.google.com/search");
             self.home_search
                 .update(cx, |input, cx| input.set_text("", cx));
             self.open_url(url, false, window, cx);
@@ -104,6 +104,19 @@ impl BrowserWindow {
         self.tabs.open(NEW_TAB.into());
         self.selection_changed(window, cx);
         self.focus_address(window, cx);
+    }
+
+    pub(crate) fn new_tab_after(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        self.tabs.open_after(id, NEW_TAB.into());
+        self.selection_changed(window, cx);
+        self.focus_address(window, cx);
+    }
+
+    pub(crate) fn reopen_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tabs.reopen().is_some() {
+            self.close_popup(window, cx);
+            self.selection_changed(window, cx);
+        }
     }
 
     pub(crate) fn activate(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {

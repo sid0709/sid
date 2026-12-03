@@ -15,6 +15,10 @@ pub fn web_address(input: &str) -> Option<String> {
 }
 
 pub fn resolve_address(input: &str) -> String {
+    resolve_address_with_search(input, "https://duckduckgo.com/")
+}
+
+pub fn resolve_address_with_search(input: &str, search_endpoint: &str) -> String {
     let input = input.trim();
     if input.is_empty() {
         return NEW_TAB.into();
@@ -40,7 +44,12 @@ pub fn resolve_address(input: &str) -> String {
             return url.into();
         }
     }
-    let mut search = Url::parse("https://duckduckgo.com/").expect("a valid constant search URL");
+    let Some(mut search) = web_address(search_endpoint)
+        .and_then(|url| Url::parse(&url).ok())
+        .filter(Url::has_host)
+    else {
+        return NEW_TAB.into();
+    };
     search.query_pairs_mut().append_pair("q", input);
     search.into()
 }

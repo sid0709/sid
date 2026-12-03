@@ -1,7 +1,7 @@
 mod address;
 
 use browser_core::NavigationCommand;
-use gpui::{Context, Div, Stateful, Window, div, prelude::*, px, rgb};
+use gpui::{Context, Div, FontWeight, Stateful, Window, div, prelude::*, px, rgb};
 
 use crate::{
     chrome::{self, popup::Popup},
@@ -64,7 +64,7 @@ pub(crate) fn render(
     let compact = page_width < 660.;
     let padding = if horizontal { 12. } else { 4. };
     let chrome_side = if hidden_tabs { inset + 140. } else { 106. };
-    let trailing_width = if compact { 70. } else { 142. };
+    let trailing_width = if compact { 150. } else { 230. };
     let available = page_width - padding - 8. - 16. - chrome_side - trailing_width;
     let address_width = (window.viewport_size().width.to_f64() as f32 * 0.46)
         .clamp(260., if horizontal { 640. } else { 560. })
@@ -154,6 +154,26 @@ fn trailing(compact: bool, palette: Palette, cx: &Context<BrowserWindow>) -> Div
         .flex()
         .items_center()
         .gap(px(2.))
+        .child(
+            div()
+                .id("agent-mode")
+                .h(px(34.))
+                .px(px(11.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(5.))
+                .rounded_full()
+                .bg(rgb(crate::lively::ACCENT))
+                .text_color(rgb(0xffffff))
+                .text_size(px(12.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .cursor_pointer()
+                .hover(|style| style.opacity(0.88))
+                .child(icon("bolt", 14., 0xffffff))
+                .child("Agent")
+                .on_click(cx.listener(|view, _, window, cx| view.show_full_agent(window, cx))),
+        )
         .when(!compact, |row| {
             row.child(chrome_button("extension", 34., palette, true).on_click(
                 cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Extensions, window, cx)),

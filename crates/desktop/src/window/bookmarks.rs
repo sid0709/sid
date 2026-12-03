@@ -4,6 +4,25 @@ use gpui::Context;
 use super::BrowserWindow;
 
 impl BrowserWindow {
+    pub(crate) fn bookmark_all(&mut self, cx: &mut Context<Self>) {
+        let pages: Vec<_> = self
+            .tabs
+            .visible()
+            .filter_map(|tab| {
+                let url = web_address(&tab.address).filter(|url| url != NEW_TAB)?;
+                Some(Link::new(tab.label(), url))
+            })
+            .collect();
+        if !pages.is_empty() {
+            self.profile.bookmarks.push(Bookmark::Folder {
+                title: "Bookmarked Tabs".into(),
+                pages,
+            });
+            self.save_profile();
+            cx.notify();
+        }
+    }
+
     pub(crate) fn bookmark_into_folder(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.active() else {
             return;

@@ -38,7 +38,7 @@ pub(crate) fn render(
     let prompt_focused = home.prompt.read(cx).focus_handle(cx).is_focused(window);
     let prompt_text = home.prompt.read(cx).text().to_owned();
     let mode_badge = if !prompt_text.trim().is_empty() && !home.listening {
-        if home.pending_question.is_some() {
+        if home.answering() {
             Some(("Answer", false))
         } else {
             classify(&prompt_text).map(|c| match c {

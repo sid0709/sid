@@ -7,6 +7,14 @@ use super::icon;
 
 pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
+        "sid-glow.svg",
+        include_bytes!("../../assets/chrome/sid-glow.svg"),
+    ),
+    (
+        "favorite-outline.svg",
+        include_bytes!("../../assets/chrome/favorite-outline.svg"),
+    ),
+    (
         "github-light.svg",
         include_bytes!("../../assets/chrome/github-light.svg"),
     ),

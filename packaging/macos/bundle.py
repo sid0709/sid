@@ -4,20 +4,18 @@ import argparse
 import os
 import plistlib
 import shutil
+import struct
 import subprocess
-import tempfile
 from pathlib import Path
 
 
 FRAMEWORK = "Chromium Embedded Framework.framework"
 ROOT = Path(__file__).resolve().parents[2]
-# Point size, scale, and the PNG's pixel size in assets/icon.
-ICON_SCALES = (
-    (16, "", 16), (16, "@2x", 32),
-    (32, "", 32), (32, "@2x", 64),
-    (128, "", 128), (128, "@2x", 256),
-    (256, "", 256), (256, "@2x", 512),
-    (512, "", 512), (512, "@2x", 1024),
+# ICNS PNG resource types for standard and Retina icon sizes.
+ICON_RESOURCES = (
+    (b"icp4", 16), (b"icp5", 32), (b"icp6", 64), (b"ic07", 128),
+    (b"ic08", 256), (b"ic09", 512), (b"ic10", 1024), (b"ic11", 32),
+    (b"ic12", 64), (b"ic13", 256), (b"ic14", 512),
 )
 
 
@@ -34,6 +32,7 @@ def plist(bundle, name, identifier):
     }
     if name == "SID":
         info["CFBundleIconFile"] = "AppIcon"
+        info["CFBundleDisplayName"] = "Sid"
     with (bundle / "Contents/Info.plist").open("wb") as output:
         plistlib.dump(info, output)
 
@@ -41,20 +40,17 @@ def plist(bundle, name, identifier):
 def install_icon(bundle):
     """Install the S-loop tiles as the bundle icon. Dark mode is applied at runtime."""
     source_dir = ROOT / "assets/icon"
-    with tempfile.TemporaryDirectory() as temp:
-        iconset = Path(temp) / "AppIcon.iconset"
-        iconset.mkdir()
-        for size, scale, pixels in ICON_SCALES:
-            source = source_dir / f"AppIcon-{pixels}.png"
-            if not source.is_file():
-                raise SystemExit(f"SID app icon is missing: {source}")
-            shutil.copy2(source, iconset / f"icon_{size}x{size}{scale}.png")
-        destination = bundle / "Contents/Resources/AppIcon.icns"
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            ["iconutil", "-c", "icns", str(iconset), "-o", str(destination)],
-            check=True,
-        )
+    resources = []
+    for kind, pixels in ICON_RESOURCES:
+        source = source_dir / f"AppIcon-{pixels}.png"
+        if not source.is_file():
+            raise SystemExit(f"Sid app icon is missing: {source}")
+        png = source.read_bytes()
+        resources.append(struct.pack(">4sI", kind, len(png) + 8) + png)
+    icons = b"".join(resources)
+    destination = bundle / "Contents/Resources/AppIcon.icns"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(struct.pack(">4sI", b"icns", len(icons) + 8) + icons)
 
 
 def executable(bundle, name, binary):

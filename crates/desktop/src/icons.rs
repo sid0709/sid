@@ -15,6 +15,9 @@ pub(crate) struct Icons;
 
 impl AssetSource for Icons {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if let Some(asset) = agent_home::load_asset(path) {
+            return Ok(Some(asset));
+        }
         if path == "sid-mark" {
             return Ok(Some(Cow::Borrowed(include_bytes!(
                 "../assets/sid-mark.svg"
@@ -37,7 +40,7 @@ impl AssetSource for Icons {
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        Ok(SHAPES
+        let mut names: Vec<SharedString> = SHAPES
             .iter()
             .chain(chrome::SHAPES)
             .map(|(name, _)| *name)
@@ -45,7 +48,9 @@ impl AssetSource for Icons {
             .chain(["sid-mark"])
             .filter(|name| name.starts_with(path))
             .map(SharedString::from)
-            .collect())
+            .collect();
+        names.extend(agent_home::list_assets(path));
+        Ok(names)
     }
 }
 

@@ -2,7 +2,7 @@ mod start_page;
 
 use std::{cell::Cell, rc::Rc};
 
-use engine_cef::Viewport;
+use engine_cef::{OverlayRect, Viewport};
 use gpui::{Context, IntoElement, Window, canvas, div, prelude::*, px, rgb};
 
 use crate::window::BrowserWindow;
@@ -13,6 +13,7 @@ mod offscreen;
 #[derive(Default)]
 pub(crate) struct ViewportState {
     bounds: Rc<Cell<Option<Viewport>>>,
+    overlay: Rc<Cell<Option<OverlayRect>>>,
     #[cfg(target_os = "linux")]
     frames: offscreen::ViewFrames,
 }
@@ -20,6 +21,33 @@ pub(crate) struct ViewportState {
 impl ViewportState {
     pub(crate) fn bounds(&self) -> Option<Viewport> {
         self.bounds.get()
+    }
+
+    pub(crate) fn capture_overlay(&self) -> impl IntoElement {
+        let overlay = self.overlay.clone();
+        canvas(
+            move |bounds, _, _| {
+                overlay.set(Some(OverlayRect {
+                    x: bounds.left().to_f64().floor() as i32,
+                    y: bounds.top().to_f64().floor() as i32,
+                    width: bounds.size.width.to_f64().ceil() as i32,
+                    height: bounds.size.height.to_f64().ceil() as i32,
+                }));
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0()
+        .size_full()
+    }
+
+    pub(crate) fn clear_overlay(&self) {
+        self.overlay.set(None);
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub(crate) fn overlay(&self) -> Option<OverlayRect> {
+        self.overlay.get()
     }
 
     pub(crate) fn render(
@@ -63,7 +91,20 @@ impl ViewportState {
             .track_focus(&browser.page_focus)
             .child(area);
         if browser.shows_start_page() {
-            root = root.child(start_page::render(browser, page_width, palette, window, cx));
+            root = root
+                .child(start_page::render(browser, page_width, palette, window, cx))
+                .on_mouse_down(
+                    gpui::MouseButton::Right,
+                    cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
+                        view.page_menu = browser_core::PageMenu::default();
+                        view.show_context(
+                            crate::chrome::popup::Popup::Page,
+                            event.position,
+                            window,
+                            cx,
+                        );
+                    }),
+                );
         }
         if let Some(error) = &browser.error
             && !browser.shows_start_page()

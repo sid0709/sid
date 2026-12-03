@@ -147,11 +147,52 @@ pub(crate) fn item(
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let title = bookmark_title(browser, index, child);
-    let can_move = matches!(
-        browser.profile.bookmarks.get(index),
-        Some(Bookmark::Page(_))
-    ) || child.is_some();
-    popup::body(title.clone(), palette)
+    let pages: Vec<_> = match browser.profile.bookmarks.get(index) {
+        Some(Bookmark::Page(page)) => vec![page.url.clone()],
+        Some(Bookmark::Folder { pages, .. }) => match child {
+            Some(index) => pages
+                .get(index)
+                .map(|page| vec![page.url.clone()])
+                .unwrap_or_default(),
+            None => pages.iter().map(|page| page.url.clone()).collect(),
+        },
+        None => Vec::new(),
+    };
+    let folder = child.is_none()
+        && matches!(
+            browser.profile.bookmarks.get(index),
+            Some(Bookmark::Folder { .. })
+        );
+    let can_move = !folder;
+    let copy_url = (!folder).then(|| pages.first().cloned()).flatten();
+    popup::menu_body(palette)
+        .when(!pages.is_empty(), |menu| {
+            let label = if folder {
+                format!("Open All ({})", pages.len())
+            } else {
+                "Open in New Tab".into()
+            };
+            menu.child(
+                popup::row("open-bookmark-pages", "external", label, palette).on_click(
+                    cx.listener(move |view, _, window, cx| {
+                        for url in &pages {
+                            view.open_url(url.clone(), true, window, cx);
+                        }
+                    }),
+                ),
+            )
+        })
+        .when_some(copy_url, |menu, url| {
+            menu.child(
+                popup::row("copy-bookmark-url", "link", "Copy Address", palette).on_click(
+                    cx.listener(move |view, _, window, cx| {
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(url.clone()));
+                        view.close_popup(window, cx);
+                    }),
+                ),
+            )
+        })
+        .child(popup::separator(palette))
         .child(
             popup::row("rename-bookmark", "compose", "Rename…", palette).on_click(cx.listener(
                 move |view, _, window, cx| {

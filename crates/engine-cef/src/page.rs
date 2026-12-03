@@ -1,4 +1,4 @@
-use browser_core::{NavigationCommand, web_address};
+use browser_core::{EditCommand, NavigationCommand, web_address};
 use cef::{Browser, BrowserHost, CefString, ImplBrowser, ImplBrowserHost, ImplFrame};
 
 use crate::host::{PageHost, Viewport};
@@ -39,6 +39,22 @@ impl Page {
             NavigationCommand::Forward => self.browser.go_forward(),
             NavigationCommand::Reload => self.browser.reload(),
             NavigationCommand::Stop => self.browser.stop_load(),
+            NavigationCommand::Print => {
+                if let Some(host) = self.host() {
+                    host.print();
+                }
+            }
+            NavigationCommand::Edit(edit) => {
+                let Some(frame) = self.browser.focused_frame() else {
+                    return false;
+                };
+                match edit {
+                    EditCommand::Cut => frame.cut(),
+                    EditCommand::Copy => frame.copy(),
+                    EditCommand::Paste => frame.paste(),
+                    EditCommand::SelectAll => frame.select_all(),
+                }
+            }
         }
         true
     }
@@ -71,6 +87,13 @@ impl Page {
     pub(crate) fn resize(&mut self, viewport: Viewport) {
         if let Some(host) = self.host() {
             self.platform.resize(&host, viewport);
+        }
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub(crate) fn set_overlay(&mut self, overlay: Option<crate::OverlayRect>) {
+        if let Some(host) = self.host() {
+            self.platform.set_overlay(&host, overlay);
         }
     }
 

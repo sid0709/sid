@@ -1,3 +1,5 @@
+mod context_menu;
+
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod keyboard;
 
@@ -39,6 +41,10 @@ wrap_client! {
         render: RenderState,
     }
     impl Client {
+        fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
+            Some(context_menu::new(self.events.clone()))
+        }
+
         fn display_handler(&self) -> Option<DisplayHandler> {
             Some(Display::new(self.events.clone()))
         }

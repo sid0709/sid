@@ -36,6 +36,12 @@ pub(crate) fn bar(
             .pl(px(if vertical { 10. } else { 14. }))
             .pr(px(14.))
             .overflow_x_scroll()
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
+                    view.show_context(Popup::BookmarkBar, event.position, window, cx);
+                }),
+            )
             .when(browser.profile.bookmarks.is_empty(), |bar| {
                 bar.text_size(px(12.))
                     .text_color(rgb(palette.muted))
@@ -103,11 +109,19 @@ pub(crate) fn bar(
                                     None => view.toggle_popup(Popup::Folder(index), window, cx),
                                 },
                             ))
-                            .on_mouse_up(
+                            .on_mouse_down(
                                 MouseButton::Right,
-                                cx.listener(move |view, _, window, cx| {
-                                    view.toggle_popup(Popup::BookmarkItem(index, None), window, cx)
-                                }),
+                                cx.listener(
+                                    move |view, event: &gpui::MouseDownEvent, window, cx| {
+                                        cx.stop_propagation();
+                                        view.show_context(
+                                            Popup::BookmarkItem(index, None),
+                                            event.position,
+                                            window,
+                                            cx,
+                                        );
+                                    },
+                                ),
                             )
                     }),
             )

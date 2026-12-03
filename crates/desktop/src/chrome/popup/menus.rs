@@ -1,5 +1,5 @@
-use browser_core::{BookmarkBar, NEW_TAB, TabId};
-use gpui::{Context, Div, div, prelude::*, px, rgb};
+use browser_core::{BookmarkBar, NEW_TAB, NavigationCommand, TabId};
+use gpui::{Context, Div, div, prelude::*, px};
 
 use crate::{
     chrome::{accent, workspace_style},
@@ -119,26 +119,26 @@ pub(super) fn tab(
         return body("Tab", palette);
     };
     let address = tab.address.clone();
-    body(tab.label().to_owned(), palette)
+    super::menu_body(palette)
         .child(
-            row(
-                "pin-tab",
-                "pin",
-                if tab.pinned { "Unpin Tab" } else { "Pin Tab" },
-                palette,
-            )
-            .on_click(cx.listener(move |view, _, window, cx| {
-                view.tabs.toggle_pin(id);
-                view.close_popup(window, cx);
-            })),
+            row("new-tab-right", "plus", "New Tab to the Right", palette).on_click(
+                cx.listener(move |view, _, window, cx| view.new_tab_after(id, window, cx)),
+            ),
         )
         .when(!tab.pinned, |menu| {
             menu.child(
-                row("group-tab", "folder", "Group Tab…", palette).on_click(cx.listener(
+                row("group-tab", "folder", "Add Tab to Group…", palette).on_click(cx.listener(
                     move |view, _, window, cx| {
                         view.begin_input(Popup::GroupTab(id), "", window, cx)
                     },
                 )),
+            )
+            .child(
+                row("move-tab-workspace", "move", "Move to Workspace…", palette).on_click(
+                    cx.listener(move |view, _, window, cx| {
+                        view.toggle_popup(Popup::MoveTab(id), window, cx)
+                    }),
+                ),
             )
         })
         .when(tab.group.is_some(), |menu| {
@@ -151,15 +151,113 @@ pub(super) fn tab(
                 )),
             )
         })
+        .child(super::separator(palette))
         .child(
-            row("duplicate-tab", "copy", "Duplicate Tab", palette).on_click(cx.listener(
-                move |view, _, window, cx| view.open_url(address.clone(), true, window, cx),
+            row("reload-tab", "reload", "Reload", palette).on_click(cx.listener(
+                move |view, _, window, cx| {
+                    view.activate(id, window, cx);
+                    view.command(NavigationCommand::Reload);
+                },
             )),
         )
+        .child(row("duplicate-tab", "copy", "Duplicate", palette).on_click(
+            cx.listener(move |view, _, window, cx| {
+                view.open_url(address.clone(), true, window, cx)
+            }),
+        ))
         .child(
-            row("menu-close-tab", "close", "Close Tab", palette)
+            row(
+                "pin-tab",
+                "pin",
+                if tab.pinned { "Unpin" } else { "Pin" },
+                palette,
+            )
+            .on_click(cx.listener(move |view, _, window, cx| {
+                view.tabs.toggle_pin(id);
+                view.close_popup(window, cx);
+            })),
+        )
+        .child(super::separator(palette))
+        .child(super::context::tab_layout(browser, palette, cx))
+        .child(super::separator(palette))
+        .child(
+            row("menu-close-tab", "close", "Close", palette)
                 .on_click(cx.listener(move |view, _, window, cx| view.close(id, window, cx))),
         )
+        .child(
+            row("close-other-tabs", "close", "Close Other Tabs", palette).on_click(
+                cx.listener(move |view, _, window, cx| close_related(view, id, false, window, cx)),
+            ),
+        )
+        .child(
+            row(
+                "close-tabs-right",
+                "close",
+                "Close Tabs to the Right",
+                palette,
+            )
+            .on_click(
+                cx.listener(move |view, _, window, cx| close_related(view, id, true, window, cx)),
+            ),
+        )
+        .child(super::context::reopen(browser, palette, cx))
+}
+
+fn close_related(
+    browser: &mut BrowserWindow,
+    id: TabId,
+    to_right: bool,
+    window: &mut gpui::Window,
+    cx: &mut Context<BrowserWindow>,
+) {
+    browser.activate(id, window, cx);
+    let tabs: Vec<_> = browser
+        .tabs
+        .visible()
+        .map(|tab| (tab.id, tab.pinned))
+        .collect();
+    let first = if to_right {
+        tabs.iter()
+            .position(|(tab, _)| *tab == id)
+            .map_or(tabs.len(), |index| index + 1)
+    } else {
+        0
+    };
+    for (tab, pinned) in tabs.into_iter().skip(first) {
+        if tab != id && !pinned {
+            browser.close(tab, window, cx);
+        }
+    }
+}
+
+pub(super) fn move_tab(
+    browser: &BrowserWindow,
+    tab: TabId,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
+    body("Move to Workspace", palette).child(
+        scroll("workspace-destinations").children(
+            browser
+                .workspace_names()
+                .enumerate()
+                .filter(|(index, _)| *index != browser.tabs.workspace())
+                .map(|(index, name)| {
+                    row(
+                        ("tab-workspace", index),
+                        workspace_style(index).0,
+                        name.to_owned(),
+                        palette,
+                    )
+                    .on_click(cx.listener(move |view, _, window, cx| {
+                        if view.tabs.move_to_workspace(tab, index) {
+                            view.selection_changed(window, cx);
+                        }
+                        view.close_popup(window, cx);
+                    }))
+                }),
+        ),
+    )
 }
 
 pub(super) fn workspaces(
@@ -171,13 +269,12 @@ pub(super) fn workspaces(
         .child(
             scroll("workspace-list").children(browser.workspace_names().enumerate().map(
                 |(index, label)| {
-                    let (glyph, color) = workspace_style(index);
+                    let (glyph, _) = workspace_style(index);
                     row(("workspace", index), glyph, label.to_owned(), palette)
                         .child(div().flex_1())
                         .when(index == browser.tabs.workspace(), |row| {
                             row.child(icon("check", 14., accent(palette)))
                         })
-                        .hover(move |style| style.bg(rgb(palette.wash)).text_color(rgb(color)))
                         .on_click(cx.listener(move |view, _, window, cx| {
                             view.switch_workspace(index, window, cx)
                         }))

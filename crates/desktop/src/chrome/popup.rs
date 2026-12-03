@@ -1,3 +1,4 @@
+mod context;
 mod menus;
 
 use std::time::Duration;
@@ -15,6 +16,12 @@ use super::bookmarks;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Popup {
     More,
+    Page,
+    TabBar,
+    BookmarkBar,
+    TabSearch,
+    MoveTab(TabId),
+    AddBookmark,
     Site,
     Extensions,
     Profile,
@@ -37,8 +44,7 @@ impl Popup {
     pub(crate) fn in_rail(self) -> bool {
         matches!(
             self,
-            Self::Tab(_)
-                | Self::Workspaces
+            Self::Workspaces
                 | Self::Bookmarks
                 | Self::History
                 | Self::AddFavorite
@@ -47,14 +53,10 @@ impl Popup {
         )
     }
 
-    pub(crate) fn from_bookmark_bar(self) -> bool {
+    pub(crate) fn at_pointer(self) -> bool {
         matches!(
             self,
-            Self::Folder(_)
-                | Self::BookmarkItem(..)
-                | Self::MoveBookmark(..)
-                | Self::RenameBookmark(..)
-                | Self::AddFolder
+            Self::Page | Self::Tab(_) | Self::TabBar | Self::BookmarkBar | Self::BookmarkItem(..)
         )
     }
 }
@@ -67,6 +69,12 @@ pub(crate) fn panel(
 ) -> impl IntoElement {
     let content = match popup {
         Popup::More => menus::browser_menu(browser, palette, cx),
+        Popup::Page => context::page(browser, palette, cx),
+        Popup::TabBar => context::tab_bar(browser, palette, cx),
+        Popup::BookmarkBar => context::bookmark_bar(browser, palette, cx),
+        Popup::TabSearch => context::tab_search(browser, palette, cx),
+        Popup::MoveTab(id) => menus::move_tab(browser, id, palette, cx),
+        Popup::AddBookmark => input(browser, "New Bookmark", "Add Address", palette, cx),
         Popup::Site => menus::site(browser, palette, cx),
         Popup::Extensions => {
             body("Extensions", palette).child(detail("No extensions installed", palette))
@@ -100,18 +108,46 @@ pub(crate) fn panel(
         .bg(rgb(palette.surface))
         .shadow(palette.panel_lift())
         .child(content)
-        .child(
-            div().absolute().top(px(8.)).right(px(8.)).child(
-                round_button("close-popup", 26., palette, true)
-                    .child(icon("close", 12., palette.muted))
-                    .on_click(cx.listener(|view, _, window, cx| view.close_popup(window, cx))),
-            ),
+        .when(!popup.at_pointer(), |panel| {
+            panel.child(
+                div().absolute().top(px(8.)).right(px(8.)).child(
+                    round_button("close-popup", 26., palette, true)
+                        .child(icon("close", 12., palette.muted))
+                        .on_click(cx.listener(|view, _, window, cx| view.close_popup(window, cx))),
+                ),
+            )
+        })
+        .on_mouse_down_out(
+            cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
+                if popup.at_pointer()
+                    && event.button == gpui::MouseButton::Left
+                    && view.popup == Some(popup)
+                {
+                    view.close_popup(window, cx);
+                }
+            }),
         )
         .with_animation(
             "browser-popup-enter",
             Animation::new(Duration::from_millis(140)).with_easing(|t| 1. - (1. - t).powi(3)),
             |panel, t| panel.opacity(t),
         )
+}
+
+pub(super) fn menu_body(palette: Palette) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .p(px(5.))
+        .text_color(rgb(palette.ink))
+}
+
+pub(super) fn separator(palette: Palette) -> Div {
+    div()
+        .h(px(1.))
+        .mx(px(8.))
+        .my(px(4.))
+        .bg(rgb(palette.outline))
 }
 
 pub(super) fn body(title: impl Into<SharedString>, palette: Palette) -> Div {

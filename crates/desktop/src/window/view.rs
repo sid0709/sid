@@ -11,6 +11,17 @@ use super::BrowserWindow;
 
 impl Render for BrowserWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        if self.full_agent
+            && let Some(agent) = &self.agent
+        {
+            return agent.clone().into_any_element();
+        }
+        self.browser_view(window, cx).into_any_element()
+    }
+}
+
+impl BrowserWindow {
+    fn browser_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let size = window.viewport_size();
         let width = size.width.to_f64() as f32;
         let sidebar_width = self.sidebar.width(width);
@@ -29,8 +40,12 @@ impl Render for BrowserWindow {
         let page_popup = self
             .popup
             .filter(|popup| rail_width == 0. || !popup.in_rail());
+        if page_popup.is_none() {
+            self.viewport.clear_overlay();
+        }
         self.key_handlers(cx)
             .size_full()
+            .relative()
             .flex()
             .bg(chrome::canvas(palette, self.tabs.workspace()))
             .text_color(rgb(palette.ink))
@@ -64,29 +79,26 @@ impl Render for BrowserWindow {
                             .min_h_0()
                             .flex()
                             .flex_col()
-                            .when_some(
-                                page_popup.filter(|_| !self.shows_start_page()),
-                                |page, popup| page.child(page_overlay(self, popup, palette, cx)),
-                            )
-                            .child(self.viewport.render(self, page_width, palette, window, cx))
-                            .when_some(
-                                page_popup.filter(|_| self.shows_start_page()),
-                                |page, popup| {
-                                    page.child(
-                                        page_overlay(self, popup, palette, cx)
-                                            .absolute()
-                                            .top_0()
-                                            .left_0()
-                                            .right_0(),
-                                    )
-                                },
-                            ),
+                            .child(self.viewport.render(self, page_width, palette, window, cx)),
                     ),
             )
             .child(
                 self.sidebar
                     .render(sidebar_width, size.height.to_f64() as f32, cx),
             )
+            .when_some(page_popup, |root, popup| {
+                root.child(
+                    gpui::deferred(page_overlay(
+                        self,
+                        popup,
+                        width,
+                        size.height.to_f64() as f32,
+                        palette,
+                        cx,
+                    ))
+                    .with_priority(2),
+                )
+            })
     }
 }
 
@@ -139,25 +151,40 @@ impl BrowserWindow {
 fn page_overlay(
     browser: &BrowserWindow,
     popup: popup::Popup,
+    width: f32,
+    height: f32,
     palette: crate::lively::Palette,
     cx: &Context<BrowserWindow>,
-) -> Div {
+) -> impl IntoElement {
+    let menu_width = (width - 16.).clamp(1., 280.);
+    let (x, y) = browser
+        .popup_anchor
+        .map_or((width - menu_width - 8., 94.), |point| {
+            (point.x.to_f64() as f32, point.y.to_f64() as f32)
+        });
+    let right_aligned = matches!(
+        popup,
+        popup::Popup::More | popup::Popup::Profile | popup::Popup::Extensions
+    );
+    let left = (if right_aligned {
+        x - menu_width + 8.
+    } else {
+        x
+    })
+    .clamp(8., (width - menu_width - 8.).max(8.));
+    let top = if popup.at_pointer() { y } else { y + 24. };
+    let top = top.clamp(
+        4.,
+        (height - if popup.at_pointer() { 370. } else { 300. }).max(4.),
+    );
     div()
-        .flex_none()
-        .flex()
-        .w_full()
-        .pt(px(2.))
-        .pb(px(6.))
-        .px(px(2.))
-        .justify_end()
-        .when(popup.from_bookmark_bar(), |overlay| overlay.justify_start())
-        .when(popup == popup::Popup::AddShortcut, |overlay| {
-            overlay.justify_center()
-        })
-        .child(
-            div()
-                .w(px(280.))
-                .max_w_full()
-                .child(popup::panel(browser, popup, palette, cx)),
-        )
+        .id("page-menu-overlay")
+        .absolute()
+        .top(px(top))
+        .left(px(left))
+        .w(px(menu_width))
+        .max_h(px((height - top - 8.).max(30.)))
+        .overflow_y_scroll()
+        .child(browser.viewport.capture_overlay())
+        .child(popup::panel(browser, popup, palette, cx))
 }

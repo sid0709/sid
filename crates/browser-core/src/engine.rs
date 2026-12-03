@@ -7,13 +7,32 @@ pub struct Navigation {
     pub can_go_forward: bool,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum NavigationCommand {
     Load(String),
     Back,
     Forward,
     Reload,
     Stop,
+    Edit(EditCommand),
+    Print,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum EditCommand {
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+}
+
+#[derive(Debug, Default)]
+pub struct PageMenu {
+    pub x: i32,
+    pub y: i32,
+    pub link: Option<String>,
+    pub has_selection: bool,
+    pub editable: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -42,4 +61,5 @@ pub enum EngineEvent {
     OpenTab(String),
     Closed(TabId),
     Shortcut(TabId, BrowserShortcut),
+    PageMenu(TabId, PageMenu),
 }

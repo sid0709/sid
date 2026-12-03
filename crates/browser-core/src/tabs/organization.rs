@@ -1,6 +1,28 @@
 use super::{TabId, Tabs};
 
 impl Tabs {
+    pub fn can_reopen(&self) -> bool {
+        !self.closed.is_empty()
+    }
+
+    pub fn reopen(&mut self) -> Option<TabId> {
+        let tab = self.closed.pop()?;
+        self.workspace = tab.workspace;
+        let id = self.open_page(tab.address, tab.title, tab.pinned);
+        self.set_group(id, tab.group);
+        Some(id)
+    }
+
+    pub fn open_after(&mut self, reference: TabId, address: String) -> TabId {
+        let id = self.open(address);
+        if let Some(index) = self.pages.iter().position(|tab| tab.id == reference)
+            && let Some(tab) = self.pages.pop()
+        {
+            self.pages.insert(index + 1, tab);
+        }
+        id
+    }
+
     pub fn move_before(&mut self, id: TabId, target: TabId) -> bool {
         if id == target {
             return false;

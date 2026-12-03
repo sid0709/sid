@@ -9,11 +9,28 @@ impl BrowserWindow {
         if self.closing {
             return false;
         }
-        for event in self.engine.pump() {
+        for event in self.engine.take_events() {
             match event {
                 EngineEvent::Shortcut(id, shortcut) => {
                     if self.tabs.active().is_some_and(|tab| tab.id == id) {
                         window.dispatch_action(crate::keymap::action_for(shortcut), cx);
+                    }
+                }
+                EngineEvent::PageMenu(id, menu) => {
+                    if !self.full_agent && self.tabs.active().is_some_and(|tab| tab.id == id) {
+                        let location = (menu.x as f32, menu.y as f32);
+                        self.page_menu = menu;
+                        if let Some(bounds) = self.viewport.bounds() {
+                            self.show_context(
+                                crate::chrome::popup::Popup::Page,
+                                gpui::point(
+                                    gpui::px(bounds.x as f32 + location.0),
+                                    gpui::px(bounds.y as f32 + location.1),
+                                ),
+                                window,
+                                cx,
+                            );
+                        }
                     }
                 }
                 EngineEvent::OpenTab(address) => {
@@ -42,7 +59,7 @@ impl BrowserWindow {
                 }
             }
         }
-        if self.shows_start_page() {
+        if self.full_agent || self.shows_start_page() {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
                 self.engine.hide_active();
@@ -61,6 +78,8 @@ impl BrowserWindow {
                 }
                 Err(error) => Some(SharedString::from(error.to_string())),
             };
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            self.engine.set_overlay(self.viewport.overlay());
             if self.error != error {
                 self.error = error;
                 cx.notify();

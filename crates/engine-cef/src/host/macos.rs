@@ -1,6 +1,7 @@
 #![allow(unexpected_cfgs)]
 
 mod application;
+mod overlay;
 
 use std::io;
 
@@ -9,16 +10,17 @@ use cocoa::{
     base::{NO, YES, id},
     foundation::{NSPoint, NSRect, NSSize},
 };
-use objc::{class, msg_send, sel, sel_impl};
+use objc::{msg_send, sel, sel_impl};
 use raw_window_handle::{RawWindowHandle, WindowHandle};
 
-use super::Viewport;
+use super::{OverlayRect, Viewport};
 
 pub(crate) use application::{install_application_methods, load_framework};
 
 pub(crate) struct PageHost {
     container: id,
     viewport: Viewport,
+    overlay: Option<OverlayRect>,
 }
 
 impl PageHost {
@@ -29,7 +31,7 @@ impl PageHost {
         let parent = parent.ns_view.as_ptr().cast();
         // SAFETY: GPUI supplies an AppKit view on the UI thread. The container keeps its own retain.
         unsafe {
-            let container: id = msg_send![class!(NSView), alloc];
+            let container: id = msg_send![overlay::view_class(), alloc];
             let container: id = msg_send![container, initWithFrame: frame(parent, viewport)];
             if container.is_null() {
                 return Err(io::Error::other(
@@ -46,6 +48,7 @@ impl PageHost {
             Ok(Self {
                 container,
                 viewport,
+                overlay: None,
             })
         }
     }
@@ -88,6 +91,15 @@ impl PageHost {
                 let bounds: NSRect = msg_send![self.container, bounds];
                 let _: () = msg_send![child, setFrame: bounds];
             }
+        }
+        if self.overlay.is_some() {
+            overlay::apply(self.container, self.viewport, self.overlay);
+        }
+    }
+    pub(crate) fn set_overlay(&mut self, _host: &BrowserHost, rect: Option<OverlayRect>) {
+        if self.overlay != rect {
+            self.overlay = rect;
+            overlay::apply(self.container, self.viewport, self.overlay);
         }
     }
 }

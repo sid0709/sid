@@ -46,6 +46,12 @@ pub(crate) fn horizontal(
         .items_center()
         .gap(px(4.))
         .pr(px(10.))
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
+                view.show_context(Popup::TabBar, event.position, window, cx);
+            }),
+        )
         .child(drag_region(inset))
         .child(
             chrome_button("rail", 28., palette, true)
@@ -187,9 +193,12 @@ fn tab_control(
             MouseButton::Middle,
             cx.listener(move |view, _, window, cx| view.close(id, window, cx)),
         )
-        .on_mouse_up(
+        .on_mouse_down(
             MouseButton::Right,
-            cx.listener(move |view, _, window, cx| view.toggle_popup(Popup::Tab(id), window, cx)),
+            cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
+                cx.stop_propagation();
+                view.show_context(Popup::Tab(id), event.position, window, cx);
+            }),
         )
         .on_drag(DraggedTab(id), move |_, _, _, cx| {
             cx.new(|_| TabPreview(label.clone(), palette))

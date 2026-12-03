@@ -518,14 +518,12 @@ fn render_message(
             selected,
         } => {
             let mission_id = *mission_id;
-            let picked = *selected
-                .as_ref()
-                .or_else(|| {
-                    home.missions
-                        .iter()
-                        .find(|m| m.id == mission_id)
-                        .and_then(|m| m.picked.as_ref())
-                });
+            let picked = (*selected).or_else(|| {
+                home.missions
+                    .iter()
+                    .find(|m| m.id == mission_id)
+                    .and_then(|m| m.picked)
+            });
             let used = picked.is_some();
             let msg_id = msg.id;
 

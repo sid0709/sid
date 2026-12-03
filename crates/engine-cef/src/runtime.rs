@@ -2,7 +2,7 @@ use std::{
     collections::HashMap,
     io,
     path::Path,
-    rc::Rc,
+    rc::{Rc, Weak},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -69,6 +69,18 @@ impl Startup {
     }
 }
 
+pub struct MessagePump(Weak<()>);
+
+impl MessagePump {
+    pub fn run(&self) -> bool {
+        if self.0.strong_count() == 0 {
+            return false;
+        }
+        do_message_loop_work();
+        true
+    }
+}
+
 pub struct Engine {
     pages: HashMap<TabId, Page>,
     events: Receiver<EngineEvent>,
@@ -121,8 +133,11 @@ impl Engine {
         })
     }
 
-    pub fn pump(&mut self) -> Vec<EngineEvent> {
-        do_message_loop_work();
+    pub fn message_pump(&self) -> MessagePump {
+        MessagePump(Rc::downgrade(&self._main_thread))
+    }
+
+    pub fn take_events(&mut self) -> Vec<EngineEvent> {
         let mut output = Vec::new();
         for event in self.events.try_iter() {
             if let EngineEvent::Closed(id) = event {
@@ -187,6 +202,13 @@ impl Engine {
         Ok(changed)
     }
 
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub fn set_overlay(&mut self, overlay: Option<crate::OverlayRect>) {
+        if let Some(page) = self.active.and_then(|id| self.pages.get_mut(&id)) {
+            page.set_overlay(overlay);
+        }
+    }
+
     pub fn has_active_page(&self) -> bool {
         self.active.is_some()
     }
@@ -228,7 +250,8 @@ impl Drop for Engine {
         }
         let deadline = Instant::now() + Duration::from_secs(4);
         while !self.pages.is_empty() && Instant::now() < deadline {
-            self.pump();
+            do_message_loop_work();
+            self.take_events();
             thread::sleep(Duration::from_millis(5));
         }
         if self.pages.is_empty() {
