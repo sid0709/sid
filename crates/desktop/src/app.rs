@@ -4,10 +4,10 @@ use browser_core::{Session, Tabs, resolve_address};
 use engine_cef::{Engine, Startup};
 use gpui::{
     App, AppContext as _, Application, Bounds, SharedString, TitlebarOptions, WindowBounds,
-    WindowOptions, px, size,
+    WindowOptions, point, px, size,
 };
 
-use crate::{keymap, window::BrowserWindow};
+use crate::{icons::Icons, keymap, window::BrowserWindow};
 
 pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     let startup = match startup {
@@ -24,7 +24,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         tabs.open(resolve_address(&address));
     }
 
-    let app = Application::new();
+    let app = Application::new().with_assets(Icons);
     let (send, receive) = mpsc::channel();
     app.run(move |cx: &mut App| {
         let engine = match Engine::start(startup, &data.join("chromium")) {
@@ -36,14 +36,15 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             }
         };
         keymap::install(cx);
-        let bounds = Bounds::centered(None, size(px(1120.), px(760.)), cx);
+        let bounds = Bounds::centered(None, size(px(1280.), px(880.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
                 title: Some(SharedString::from("SID")),
-                ..Default::default()
+                appears_transparent: cfg!(target_os = "macos"),
+                traffic_light_position: Some(point(px(16.), px(16.))),
             }),
-            window_min_size: Some(size(px(460.), px(320.))),
+            window_min_size: Some(size(px(620.), px(420.))),
             ..Default::default()
         };
         let window = cx.open_window(options, |window, cx| {

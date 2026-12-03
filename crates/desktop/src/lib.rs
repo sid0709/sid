@@ -1,6 +1,9 @@
 mod address_bar;
 mod app;
+mod icons;
 mod keymap;
+mod lively;
+mod sidebar;
 mod tab_strip;
 mod toolbar;
 mod viewport;

@@ -175,9 +175,7 @@ impl Engine {
         }
         let changed = self.active != Some(id);
         if changed {
-            if let Some(old) = self.active.and_then(|id| self.pages.get(&id)) {
-                old.set_visible(false);
-            }
+            self.hide_active();
             if let Some(page) = self.pages.get(&id) {
                 page.set_visible(true);
             }
@@ -187,6 +185,12 @@ impl Engine {
             page.resize(viewport);
         }
         Ok(changed)
+    }
+
+    pub fn hide_active(&mut self) {
+        if let Some(page) = self.active.take().and_then(|id| self.pages.get(&id)) {
+            page.set_visible(false);
+        }
     }
 
     pub fn command(&self, id: TabId, command: NavigationCommand) -> bool {

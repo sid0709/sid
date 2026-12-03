@@ -12,6 +12,7 @@ use raw_window_handle::HasWindowHandle;
 use crate::{
     address_bar::{AddressBar, CancelEdit, Submit},
     app,
+    sidebar::Sidebar,
     viewport::ViewportState,
 };
 
@@ -20,6 +21,7 @@ pub(crate) struct BrowserWindow {
     pub(crate) tabs: Tabs,
     pub(crate) engine: Engine,
     pub(crate) viewport: ViewportState,
+    pub(crate) sidebar: Sidebar,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
     session_file: PathBuf,
@@ -43,6 +45,7 @@ impl BrowserWindow {
             closing: false,
             error: None,
             viewport: ViewportState::default(),
+            sidebar: Sidebar::default(),
             page_focus: cx.focus_handle(),
         };
         app::install_window_lifecycle(window, cx);
@@ -95,7 +98,10 @@ impl BrowserWindow {
                 }
             }
         }
-        if let (Some(viewport), Some(tab), Ok(parent)) = (
+        if self.shows_start_page() {
+            self.engine.focus(false);
+            self.engine.hide_active();
+        } else if let (Some(viewport), Some(tab), Ok(parent)) = (
             self.viewport.bounds(),
             self.tabs.active(),
             HasWindowHandle::window_handle(window),
@@ -123,6 +129,10 @@ impl BrowserWindow {
             cx.notify();
         }
         true
+    }
+
+    pub(crate) fn shows_start_page(&self) -> bool {
+        self.sidebar.open && self.tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
     }
 
     pub(crate) fn prepare_to_close(&mut self) {

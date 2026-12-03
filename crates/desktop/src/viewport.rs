@@ -1,7 +1,9 @@
+mod start_page;
+
 use std::{cell::Cell, rc::Rc};
 
 use engine_cef::Viewport;
-use gpui::{Context, IntoElement, canvas, div, prelude::*, rgb};
+use gpui::{Context, IntoElement, canvas, div, prelude::*, px, rgb};
 
 use crate::window::BrowserWindow;
 
@@ -49,10 +51,15 @@ impl ViewportState {
             .relative()
             .flex_1()
             .min_h_0()
+            .rounded(px(14.))
+            .overflow_hidden()
             .bg(rgb(0xffffff))
             .key_context("Page")
             .track_focus(&browser.page_focus)
             .child(area);
+        if browser.shows_start_page() {
+            root = root.child(start_page::render());
+        }
         if let Some(error) = &browser.error {
             root = root.child(div().p_5().text_color(rgb(0x96322c)).child(error.clone()));
         }

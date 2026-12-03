@@ -12,6 +12,7 @@ actions!(
         CloseTab,
         NextTab,
         PreviousTab,
+        ToggleSidebar,
         Quit
     ]
 );
@@ -47,6 +48,7 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PreviousTab, None),
         KeyBinding::new(&format!("{primary}-q"), Quit, None),
+        KeyBinding::new(&format!("{primary}-k"), ToggleSidebar, None),
     ]);
     if cfg!(target_os = "macos") {
         cx.bind_keys([
@@ -75,6 +77,7 @@ pub(crate) fn install(cx: &mut App) {
                 MenuItem::action("Back", Back),
                 MenuItem::action("Forward", Forward),
                 MenuItem::action("Reload", Refresh),
+                MenuItem::action("Toggle Sid Panel", ToggleSidebar),
             ],
         },
     ]);

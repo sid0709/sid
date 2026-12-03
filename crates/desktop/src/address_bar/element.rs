@@ -2,7 +2,7 @@ use super::AddressBar;
 use gpui::{
     App, Bounds, Context, CursorStyle, ElementId, ElementInputHandler, Entity, GlobalElementId,
     MouseButton, PaintQuad, Pixels, ShapedLine, Style, Styled, TextRun, UnderlineStyle, Window,
-    div, fill, hsla, point, prelude::*, px, relative, rgba, size,
+    div, fill, point, prelude::*, px, relative, rgba, size,
 };
 
 struct AddressElement {
@@ -60,7 +60,10 @@ impl gpui::Element for AddressElement {
         let input = self.input.read(cx);
         let style = window.text_style();
         let (display, color) = if input.content.is_empty() {
-            (input.placeholder.clone(), hsla(0.6, 0.02, 0.45, 1.0))
+            (
+                input.placeholder.clone(),
+                gpui::rgb(crate::lively::LIGHT.muted).into(),
+            )
         } else {
             (input.content.clone(), style.color)
         };
@@ -111,7 +114,7 @@ impl gpui::Element for AddressElement {
                         point(bounds.left() + cursor_x, bounds.top()),
                         size(px(1.5), bounds.size.height),
                     ),
-                    gpui::rgb(0x8ab4ff),
+                    gpui::rgb(crate::lively::ACCENT),
                 )),
             )
         } else {
@@ -127,7 +130,7 @@ impl gpui::Element for AddressElement {
                             bounds.bottom(),
                         ),
                     ),
-                    rgba(0x8ab4ff40),
+                    rgba(0x3d6cf540),
                 )),
                 None,
             )
@@ -179,6 +182,8 @@ impl gpui::Render for AddressBar {
         div()
             .flex()
             .flex_1()
+            .min_w_0()
+            .overflow_hidden()
             .key_context("AddressBar")
             .track_focus(&self.focus_handle)
             .cursor(CursorStyle::IBeam)
@@ -200,14 +205,10 @@ impl gpui::Render for AddressBar {
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .h(px(32.))
-            .px(px(10.))
             .items_center()
-            .bg(gpui::rgb(0x12141a))
-            .border_1()
-            .border_color(gpui::rgb(0x3a4150))
-            .rounded(px(8.))
             .text_size(px(14.))
-            .text_color(gpui::rgb(0xe8eaed))
+            .line_height(px(17.))
+            .text_color(gpui::rgb(crate::lively::LIGHT.ink))
             .child(AddressElement { input: cx.entity() })
     }
 }
