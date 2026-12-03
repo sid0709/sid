@@ -8,6 +8,7 @@ pub struct Session {
     pub details: Vec<TabDetails>,
     pub workspace: usize,
     pub selections: Vec<(usize, usize)>,
+    pub collapsed_groups: Vec<(usize, String)>,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -16,6 +17,8 @@ pub struct TabDetails {
     pub title: String,
     pub workspace: usize,
     pub pinned: bool,
+    pub group: Option<String>,
+    pub last_viewed_day: Option<i32>,
 }
 
 impl Session {

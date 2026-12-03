@@ -1,3 +1,6 @@
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+mod keyboard;
+
 use std::sync::mpsc::Sender;
 
 use browser_core::{EngineEvent, Navigation, TabId, web_address};
@@ -38,6 +41,11 @@ wrap_client! {
     impl Client {
         fn display_handler(&self) -> Option<DisplayHandler> {
             Some(Display::new(self.events.clone()))
+        }
+
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        fn keyboard_handler(&self) -> Option<KeyboardHandler> {
+            Some(keyboard::new(self.events.clone()))
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {

@@ -16,6 +16,24 @@ pub enum NavigationCommand {
     Stop,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum BrowserShortcut {
+    Address,
+    NewTab,
+    CloseTab,
+    NextTab,
+    PreviousTab,
+    Back,
+    Forward,
+    Reload,
+    Bookmark,
+    CopyAddress,
+    History,
+    AgentPanel,
+    TabSidebar,
+    Stop,
+}
+
 #[derive(Debug)]
 pub enum EngineEvent {
     Address(TabId, String),
@@ -23,4 +41,5 @@ pub enum EngineEvent {
     Navigation(TabId, Navigation),
     OpenTab(String),
     Closed(TabId),
+    Shortcut(TabId, BrowserShortcut),
 }

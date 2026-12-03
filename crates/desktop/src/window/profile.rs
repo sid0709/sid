@@ -49,21 +49,21 @@ const WIKI: &str = "https://en.wikipedia.org/wiki/Sloth";
 const FIGMA: &str = "https://www.figma.com/design/";
 const MDN: &str = "https://developer.mozilla.org/en-US/docs/Web/CSS/box-shadow";
 const HN: &str = "https://news.ycombinator.com/";
+const FLIGHTS: &str = "https://www.google.com/travel/flights";
 
-pub(crate) fn initial_tabs() -> Tabs {
+pub(crate) fn initial_tabs(day: i32) -> Tabs {
     let mut tabs = Tabs::default();
     for (title, url) in [("GitHub", GITHUB), ("Linear", LINEAR), ("YouTube", YOUTUBE)] {
         tabs.open_page(url.into(), title.into(), true);
     }
     let start = tabs.open(NEW_TAB.into());
-    for (title, url) in [
-        ("Sloth — Wikipedia", WIKI),
-        ("Figma", FIGMA),
-        ("CSS box-shadow — MDN", MDN),
-        ("Hacker News", HN),
-    ] {
-        tabs.open_page(url.into(), title.into(), false);
+    tabs.open_page(WIKI.into(), "Sloth — Wikipedia".into(), false);
+    for (title, url) in [("Figma — Design", FIGMA), ("CSS box-shadow — MDN", MDN)] {
+        let tab = tabs.open_page(url.into(), title.into(), false);
+        tabs.set_group(tab, Some("Design".into()));
     }
+    tabs.open_page(FLIGHTS.into(), "Google Flights".into(), false);
+    tabs.mark_viewed(day - 1);
     tabs.activate(start);
     tabs
 }
@@ -85,10 +85,7 @@ pub(crate) fn initial_profile() -> Profile {
             },
             Bookmark::Folder {
                 title: "Travel".into(),
-                pages: vec![Link::new(
-                    "Google Flights",
-                    "https://www.google.com/travel/flights",
-                )],
+                pages: vec![Link::new("Google Flights", FLIGHTS)],
             },
             page("Wikipedia", WIKI),
         ],

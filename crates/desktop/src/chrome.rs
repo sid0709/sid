@@ -34,8 +34,13 @@ pub(crate) fn palette(light: bool) -> Palette {
     }
 }
 
+pub(crate) fn workspace_style(index: usize) -> (&'static str, u32) {
+    let (_, glyph, color) = WORKSPACES[index % WORKSPACES.len()];
+    (glyph, color)
+}
+
 pub(crate) fn canvas(palette: Palette, workspace: usize) -> gpui::Rgba {
-    let tone = gpui::rgb(WORKSPACES[workspace % WORKSPACES.len()].2);
+    let tone = gpui::rgb(workspace_style(workspace).1);
     let base = gpui::rgb(palette.canvas);
     let alpha = if palette.dark { 0.07 } else { 0.04 };
     gpui::Rgba {

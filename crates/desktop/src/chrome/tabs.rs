@@ -1,3 +1,4 @@
+mod list;
 mod rail;
 
 use browser_core::{Tab, TabId};
@@ -13,7 +14,7 @@ use crate::{
     window::BrowserWindow,
 };
 
-use super::{WORKSPACES, drag_region, popup::Popup, window_inset};
+use super::{drag_region, popup::Popup, window_inset, workspace_style};
 
 pub(crate) use rail::vertical;
 
@@ -37,7 +38,7 @@ pub(crate) fn horizontal(
     let available = width - inset - 31. - 78. - 40. * pinned_count as f32;
     let tab_width = (available / page_count - 4.).clamp(72., 216.);
     let active = browser.tabs.active().map(|tab| tab.id);
-    let workspace = browser.tabs.workspace() % WORKSPACES.len();
+    let workspace = browser.tabs.workspace();
     div()
         .h(px(44.))
         .flex_none()
@@ -78,7 +79,7 @@ pub(crate) fn horizontal(
 }
 
 fn workspace_badge(index: usize, size: f32) -> Div {
-    let (_, glyph, tone) = WORKSPACES[index];
+    let (glyph, tone) = workspace_style(index);
     div()
         .size(px(size))
         .flex_none()
@@ -100,16 +101,11 @@ fn favorite(
     tab_control(tab, active, palette, cx)
         .h(px(height))
         .when(height == 34., |tile| tile.w(px(34.)).flex_none())
-        .when(height != 34., |tile| {
-            tile.flex_1()
-                .min_w_0()
-                .border_1()
-                .border_color(rgb(palette.outline))
-        })
+        .when(height != 34., |tile| tile.flex_1().min_w_0())
         .justify_center()
         .rounded(px(if height == 34. { 10. } else { 14. }))
         .when(Some(tab.id) != active && height != 34., |tile| {
-            tile.bg(rgb(palette.plate))
+            tile.bg(rgb(palette.surface)).shadow(palette.tab_lift())
         })
         .child(site_icon(
             &tab.address,

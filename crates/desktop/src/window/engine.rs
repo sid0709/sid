@@ -11,6 +11,11 @@ impl BrowserWindow {
         }
         for event in self.engine.pump() {
             match event {
+                EngineEvent::Shortcut(id, shortcut) => {
+                    if self.tabs.active().is_some_and(|tab| tab.id == id) {
+                        window.dispatch_action(crate::keymap::action_for(shortcut), cx);
+                    }
+                }
                 EngineEvent::OpenTab(address) => {
                     self.tabs.open(address);
                     self.selection_changed(window, cx);

@@ -10,7 +10,7 @@ use gpui::{
 use crate::{
     icons::Icons,
     keymap,
-    window::{BrowserWindow, initial_profile, initial_tabs},
+    window::{BrowserWindow, initial_profile, initial_tabs, local_now},
 };
 
 pub(crate) fn run(startup: Startup) -> io::Result<u8> {
@@ -26,7 +26,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             Session::default()
         }))
     } else {
-        initial_tabs()
+        initial_tabs(local_now().date().to_julian_day())
     };
     let profile = Profile::load(&data.join("browser.json"))
         .unwrap_or_else(|error| {

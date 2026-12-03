@@ -28,6 +28,8 @@ pub(crate) enum Popup {
     RenameBookmark(usize, Option<usize>),
     AddFolder,
     AddFavorite,
+    AddWorkspace,
+    GroupTab(TabId),
     AddShortcut,
 }
 
@@ -35,7 +37,13 @@ impl Popup {
     pub(crate) fn in_rail(self) -> bool {
         matches!(
             self,
-            Self::Tab(_) | Self::Workspaces | Self::Bookmarks | Self::History | Self::AddFavorite
+            Self::Tab(_)
+                | Self::Workspaces
+                | Self::Bookmarks
+                | Self::History
+                | Self::AddFavorite
+                | Self::AddWorkspace
+                | Self::GroupTab(_)
         )
     }
 
@@ -63,7 +71,9 @@ pub(crate) fn panel(
         Popup::Extensions => {
             body("Extensions", palette).child(detail("No extensions installed", palette))
         }
-        Popup::Profile => body("Browser Profile", palette).child(detail("Default", palette)),
+        Popup::Profile => {
+            body("Browser Profile", palette).child(detail(browser.profile_name.clone(), palette))
+        }
         Popup::Tab(id) => menus::tab(browser, id, palette, cx),
         Popup::Workspaces => menus::workspaces(browser, palette, cx),
         Popup::Bookmarks => bookmarks::manager(browser, palette, cx),
@@ -75,6 +85,8 @@ pub(crate) fn panel(
         }
         Popup::RenameBookmark(..) => input(browser, "Rename Bookmark", "Save", palette, cx),
         Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
+        Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
+        Popup::GroupTab(_) => input(browser, "Tab Group", "Group Tab", palette, cx),
         Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),
         Popup::AddShortcut => input(browser, "Add a Shortcut", "Add Address", palette, cx),
     };

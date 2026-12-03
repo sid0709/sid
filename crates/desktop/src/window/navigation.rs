@@ -72,6 +72,7 @@ impl BrowserWindow {
 
     pub(crate) fn focus_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
+        self.sync_address(cx);
         self.engine.focus(false);
         window.focus(&self.address.read(cx).focus_handle(cx));
         self.address

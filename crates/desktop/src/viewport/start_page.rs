@@ -2,9 +2,14 @@ mod customize;
 mod masthead;
 mod shortcuts;
 
-use gpui::{Context, Focusable as _, ObjectFit, Window, div, img, prelude::*, px, rgb, rgba};
+use gpui::{Context, Focusable as _, ObjectFit, Window, div, prelude::*, px, rgb, rgba};
 
-use crate::{chrome::shadow, icons::icon, lively::Palette, window::BrowserWindow};
+use crate::{
+    chrome::shadow,
+    icons::{embedded, icon},
+    lively::Palette,
+    window::BrowserWindow,
+};
 
 pub(super) fn render(
     browser: &BrowserWindow,
@@ -30,6 +35,7 @@ pub(super) fn render(
         .id("sid-start")
         .absolute()
         .inset_0()
+        .rounded(px(13.))
         .overflow_hidden()
         .flex()
         .flex_col()
@@ -41,7 +47,7 @@ pub(super) fn render(
         .bg(rgb(palette.ground))
         .text_color(rgb(palette.ink))
         .child(
-            img("vignette.svg")
+            embedded("vignette.svg")
                 .absolute()
                 .inset_0()
                 .size_full()

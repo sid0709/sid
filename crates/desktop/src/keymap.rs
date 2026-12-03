@@ -1,5 +1,6 @@
 use crate::address_bar::*;
-use gpui::{App, KeyBinding, Menu, MenuItem, actions};
+use browser_core::BrowserShortcut;
+use gpui::{Action, App, KeyBinding, Menu, MenuItem, actions};
 
 actions!(
     browser,
@@ -103,4 +104,23 @@ pub(crate) fn install(cx: &mut App) {
             ],
         },
     ]);
+}
+
+pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
+    match shortcut {
+        BrowserShortcut::Address => Box::new(FocusAddress),
+        BrowserShortcut::NewTab => Box::new(NewTab),
+        BrowserShortcut::CloseTab => Box::new(CloseTab),
+        BrowserShortcut::NextTab => Box::new(NextTab),
+        BrowserShortcut::PreviousTab => Box::new(PreviousTab),
+        BrowserShortcut::Back => Box::new(Back),
+        BrowserShortcut::Forward => Box::new(Forward),
+        BrowserShortcut::Reload => Box::new(Refresh),
+        BrowserShortcut::Bookmark => Box::new(BookmarkPage),
+        BrowserShortcut::CopyAddress => Box::new(CopyAddress),
+        BrowserShortcut::History => Box::new(OpenHistory),
+        BrowserShortcut::AgentPanel => Box::new(ToggleSidebar),
+        BrowserShortcut::TabSidebar => Box::new(ToggleTabRail),
+        BrowserShortcut::Stop => Box::new(Dismiss),
+    }
 }

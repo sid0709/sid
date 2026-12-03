@@ -4,7 +4,7 @@ use crate::{
     icons::{icon, site_icon},
     window::{BrowserWindow, DIALS},
 };
-use gpui::{Context, Div, FontWeight, SharedString, div, prelude::*, px, rgb, rgba};
+use gpui::{Context, Div, FontWeight, SharedString, div, prelude::*, px, rgba};
 
 pub(super) fn render(
     browser: &BrowserWindow,

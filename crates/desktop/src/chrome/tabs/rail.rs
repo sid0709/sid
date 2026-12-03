@@ -2,9 +2,9 @@ use gpui::{Context, Div, FontWeight, SharedString, Window, div, prelude::*, px, 
 
 use crate::{
     chrome::{
-        TABS_WIDTH, WORKSPACES, drag_region,
+        TABS_WIDTH, drag_region,
         popup::{self, Popup},
-        window_inset,
+        window_inset, workspace_style,
     },
     icons::icon,
     lively::Palette,
@@ -12,7 +12,7 @@ use crate::{
     window::BrowserWindow,
 };
 
-use super::{favorite, row, workspace_badge};
+use super::{DraggedTab, favorite, list, workspace_badge};
 
 pub(crate) fn vertical(
     browser: &BrowserWindow,
@@ -21,14 +21,16 @@ pub(crate) fn vertical(
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> Div {
-    let workspace = browser.tabs.workspace() % WORKSPACES.len();
-    let (name, _, _) = WORKSPACES[workspace];
+    let workspace = browser.tabs.workspace();
+    let name = SharedString::from(
+        browser
+            .workspace_names()
+            .nth(workspace)
+            .unwrap_or("Main")
+            .to_owned(),
+    );
     let active = browser.tabs.active().map(|tab| tab.id);
-    let count = browser
-        .tabs
-        .visible()
-        .filter(|tab| tab.workspace == browser.tabs.workspace())
-        .count();
+    let count = browser.tabs.visible().filter(|tab| !tab.pinned).count();
     let pinned: Vec<_> = browser.tabs.visible().filter(|tab| tab.pinned).collect();
     let slots = pinned.len() + 1;
     let favorites = (0..slots.div_ceil(4)).map(|line| {
@@ -120,25 +122,9 @@ pub(crate) fn vertical(
                                 .flex_col()
                                 .gap(px(2.))
                                 .child(new_tab(palette, cx))
-                                .child(
-                                    div()
-                                        .pt(px(10.))
-                                        .pb(px(4.))
-                                        .pl(px(10.))
-                                        .text_size(px(11.5))
-                                        .text_color(rgb(palette.muted))
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child("Today"),
-                                )
-                                .children(
-                                    browser
-                                        .tabs
-                                        .visible()
-                                        .filter(|tab| !tab.pinned)
-                                        .map(|tab| row(tab, active, None, palette, cx)),
-                                ),
+                                .children(list::sections(browser, palette, cx)),
                         )
-                        .child(footer(workspace, palette, cx)),
+                        .child(footer(browser, palette, cx)),
                 )
                 .when_some(
                     browser.popup.filter(|popup| popup.in_rail()),
@@ -216,7 +202,8 @@ fn new_tab(palette: Palette, cx: &Context<BrowserWindow>) -> impl gpui::IntoElem
         .child("New Tab")
 }
 
-fn footer(workspace: usize, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+fn footer(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    let workspace = browser.tabs.workspace();
     div()
         .pt(px(6.))
         .px(px(2.))
@@ -224,37 +211,69 @@ fn footer(workspace: usize, palette: Palette, cx: &Context<BrowserWindow>) -> Di
         .flex()
         .items_center()
         .justify_between()
-        .child(chrome_button("bookmark", 32., palette, true).on_click(
-            cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Bookmarks, window, cx)),
-        ))
+        .child(
+            round_button("bookmark-footer", 32., palette, true)
+                .child(icon("bookmark", 14., palette.muted))
+                .on_click(cx.listener(|view, _, window, cx| {
+                    view.toggle_popup(Popup::Bookmarks, window, cx)
+                })),
+        )
         .child(
             div()
+                .id("workspace-footer")
+                .min_w_0()
                 .flex()
                 .items_center()
-                .gap(px(2.))
-                .children(
-                    WORKSPACES
-                        .iter()
-                        .enumerate()
-                        .map(|(index, &(_, glyph, color))| {
-                            round_button(glyph, 25., palette, true)
-                                .child(div().size(px(8.)).rounded_full().bg(rgb(color)).when(
-                                    index == workspace,
-                                    |dot| {
-                                        dot.shadow(vec![crate::chrome::shadow(
-                                            0.,
-                                            8.,
-                                            (color << 8) | 0xaf,
-                                        )])
-                                    },
-                                ))
-                                .on_click(cx.listener(move |view, _, window, cx| {
-                                    view.switch_workspace(index, window, cx)
-                                }))
-                        }),
+                .gap(px(6.))
+                .overflow_x_scroll()
+                .children(browser.workspace_names().enumerate().map(|(index, _)| {
+                    let (glyph, color) = workspace_style(index);
+                    let active = index == workspace;
+                    div()
+                        .id(("workspace-footer-button", index))
+                        .size(px(30.))
+                        .flex_none()
+                        .rounded_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .when(active, |button| button.bg(rgb(color)))
+                        .when(!active, |button| {
+                            button.hover(move |s| s.bg(rgb(palette.wash)))
+                        })
+                        .drag_over::<DraggedTab>(move |style, _, _, _| {
+                            style.border_1().border_color(rgb(color))
+                        })
+                        .child(icon(
+                            glyph,
+                            13.,
+                            if active { 0xffffff } else { palette.muted },
+                        ))
+                        .on_click(cx.listener(move |view, _, window, cx| {
+                            view.switch_workspace(index, window, cx)
+                        }))
+                        .on_drop(cx.listener(move |view, dragged: &DraggedTab, window, cx| {
+                            if view.tabs.move_to_workspace(dragged.0, index) {
+                                view.selection_changed(window, cx);
+                            }
+                        }))
+                }))
+                .child(
+                    round_button("add-workspace", 30., palette, true)
+                        .child(icon("plus", 14., palette.muted))
+                        .on_click(cx.listener(|view, _, window, cx| {
+                            view.begin_input(Popup::AddWorkspace, "", window, cx)
+                        })),
                 ),
         )
-        .child(chrome_button("history", 32., palette, true).on_click(
-            cx.listener(|view, _, window, cx| view.toggle_popup(Popup::History, window, cx)),
-        ))
+        .child(
+            round_button("history-footer", 32., palette, true)
+                .child(icon("history", 14., palette.muted))
+                .on_click(
+                    cx.listener(|view, _, window, cx| {
+                        view.toggle_popup(Popup::History, window, cx)
+                    }),
+                ),
+        )
 }

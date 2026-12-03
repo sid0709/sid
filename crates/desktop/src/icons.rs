@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use gpui::{AssetSource, Result, SharedString, Styled, Svg, px, rgb, svg};
 
-pub(crate) use chrome::site_icon;
+pub(crate) use chrome::{embedded, site_icon};
 
 pub(crate) struct Icons;
 

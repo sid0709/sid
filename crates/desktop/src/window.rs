@@ -20,7 +20,7 @@ use gpui::{
 use crate::{
     address_bar::AddressBar,
     app,
-    chrome::{RailMotion, popup::Popup},
+    chrome::{RailMotion, WORKSPACES, popup::Popup},
     sidebar::Sidebar,
     viewport::ViewportState,
 };
@@ -36,6 +36,7 @@ pub(crate) struct BrowserWindow {
     pub(crate) start_spin: usize,
     pub(crate) start_customize: bool,
     pub(crate) clock: time::OffsetDateTime,
+    pub(crate) profile_name: SharedString,
     profile_writer: profile::ProfileWriter,
     pub(crate) engine: Engine,
     pub(crate) viewport: ViewportState,
@@ -72,6 +73,7 @@ impl BrowserWindow {
             start_spin: 0,
             start_customize: false,
             clock: local_now(),
+            profile_name: profile_name(),
             address,
             tabs,
             engine,
@@ -125,6 +127,13 @@ impl BrowserWindow {
         browser
     }
 
+    pub(crate) fn workspace_names(&self) -> impl Iterator<Item = &str> {
+        WORKSPACES
+            .iter()
+            .map(|&(name, _, _)| name)
+            .chain(self.profile.workspaces.iter().map(String::as_str))
+    }
+
     pub(crate) fn shows_start_page(&self) -> bool {
         self.tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
     }
@@ -141,8 +150,9 @@ impl BrowserWindow {
         }
     }
 
-    fn selection_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn selection_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.start_customize = false;
+        self.tabs.mark_viewed(self.clock.date().to_julian_day());
         self.sync_address(cx);
         self.refresh_selected(window, cx);
     }
@@ -196,7 +206,7 @@ impl BrowserWindow {
     }
 }
 
-fn local_now() -> time::OffsetDateTime {
+pub(crate) fn local_now() -> time::OffsetDateTime {
     time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
 }
 
@@ -206,4 +216,15 @@ fn visible_address(tabs: &Tabs) -> String {
         .filter(|address| *address != NEW_TAB)
         .unwrap_or_default()
         .into()
+}
+
+fn profile_name() -> SharedString {
+    let name = std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .unwrap_or_default();
+    let mut letters = name.chars();
+    let Some(first) = letters.next() else {
+        return "Default".into();
+    };
+    format!("{}{}", first.to_uppercase(), letters.as_str()).into()
 }

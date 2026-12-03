@@ -22,6 +22,7 @@ pub(super) fn render(
         12..18 => "Good afternoon",
         _ => "Good evening",
     };
+    let greeting = SharedString::from(format!("{greeting}, {}", browser.profile_name));
     let time = format!(
         "{}:{:02}",
         if hour.is_multiple_of(12) {
@@ -55,7 +56,7 @@ pub(super) fn render(
                 .truncate()
                 .font_weight(FontWeight::BOLD)
                 .line_height(px(43.))
-                .text_size(px((height * 0.038).clamp(24., 38.).min(width * 0.07)))
+                .text_size(px((height * 0.038).clamp(24., 38.).min(width * 0.085)))
                 .when(browser.profile.start_greeting, |label| {
                     label.child(greeting)
                 }),

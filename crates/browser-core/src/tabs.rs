@@ -1,3 +1,5 @@
+mod organization;
+
 use std::collections::BTreeMap;
 
 use crate::{EngineEvent, NEW_TAB, Navigation, Session, session::TabDetails, web_address};
@@ -19,6 +21,8 @@ pub struct Tab {
     pub navigation: Navigation,
     pub workspace: usize,
     pub pinned: bool,
+    pub group: Option<String>,
+    pub last_viewed_day: Option<i32>,
 }
 
 impl Tab {
@@ -39,6 +43,7 @@ pub struct Tabs {
     selected: BTreeMap<usize, TabId>,
     workspace: usize,
     next_id: u64,
+    collapsed_groups: Vec<(usize, String)>,
 }
 
 impl Tabs {
@@ -52,7 +57,12 @@ impl Tabs {
                 let detail = details.next().unwrap_or_default();
                 let address = web_address(address)?;
                 tabs.workspace = detail.workspace;
-                Some(tabs.open_page(address, detail.title, detail.pinned))
+                let id = tabs.open_page(address, detail.title, detail.pinned);
+                if let Some(tab) = tabs.pages.last_mut() {
+                    tab.group = detail.group;
+                    tab.last_viewed_day = detail.last_viewed_day;
+                }
+                Some(id)
             })
             .collect();
         for (workspace, index) in session.selections {
@@ -61,6 +71,7 @@ impl Tabs {
             }
         }
         tabs.workspace = session.workspace;
+        tabs.collapsed_groups = session.collapsed_groups;
         let active = session.active.min(ids.len().saturating_sub(1));
         if let Some(id) = ids.get(active).copied().flatten() {
             tabs.activate(id);
@@ -105,9 +116,12 @@ impl Tabs {
                     title: tab.title.clone(),
                     workspace: tab.workspace,
                     pinned: tab.pinned,
+                    group: tab.group.clone(),
+                    last_viewed_day: tab.last_viewed_day,
                 })
                 .collect(),
             workspace: self.workspace,
+            collapsed_groups: self.collapsed_groups.clone(),
             selections: self
                 .selected
                 .iter()
@@ -130,6 +144,8 @@ impl Tabs {
             navigation: Navigation::default(),
             workspace: self.workspace,
             pinned,
+            group: None,
+            last_viewed_day: None,
         });
         self.selected.insert(self.workspace, id);
         id
@@ -160,27 +176,9 @@ impl Tabs {
         let workspace = self.workspace;
         if let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) {
             tab.pinned = !tab.pinned;
+            tab.group = None;
             tab.workspace = workspace;
         }
-    }
-
-    pub fn move_before(&mut self, id: TabId, target: TabId) -> bool {
-        if id == target {
-            return false;
-        }
-        let Some(source) = self.pages.iter().position(|tab| tab.id == id) else {
-            return false;
-        };
-        let Some(destination) = self.pages.iter().position(|tab| tab.id == target) else {
-            return false;
-        };
-        if self.pages[source].pinned != self.pages[destination].pinned {
-            return false;
-        }
-        let tab = self.pages.remove(source);
-        self.pages
-            .insert(destination - usize::from(source < destination), tab);
-        true
     }
 
     pub fn close(&mut self, id: TabId) -> bool {

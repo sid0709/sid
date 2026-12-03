@@ -2,7 +2,7 @@ use browser_core::{BookmarkBar, NEW_TAB, TabId};
 use gpui::{Context, Div, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{WORKSPACES, accent},
+    chrome::{accent, workspace_style},
     icons::icon,
     lively::Palette,
     window::BrowserWindow,
@@ -132,6 +132,25 @@ pub(super) fn tab(
                 view.close_popup(window, cx);
             })),
         )
+        .when(!tab.pinned, |menu| {
+            menu.child(
+                row("group-tab", "folder", "Group Tab…", palette).on_click(cx.listener(
+                    move |view, _, window, cx| {
+                        view.begin_input(Popup::GroupTab(id), "", window, cx)
+                    },
+                )),
+            )
+        })
+        .when(tab.group.is_some(), |menu| {
+            menu.child(
+                row("ungroup-tab", "close", "Remove from Group", palette).on_click(cx.listener(
+                    move |view, _, window, cx| {
+                        view.tabs.set_group(id, None);
+                        view.close_popup(window, cx);
+                    },
+                )),
+            )
+        })
         .child(
             row("duplicate-tab", "copy", "Duplicate Tab", palette).on_click(cx.listener(
                 move |view, _, window, cx| view.open_url(address.clone(), true, window, cx),
@@ -148,21 +167,28 @@ pub(super) fn workspaces(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
-    body("Workspaces", palette).children(WORKSPACES.iter().enumerate().map(
-        |(index, &(label, glyph, color))| {
-            row(("workspace", index), glyph, label, palette)
-                .child(div().flex_1())
-                .when(index == browser.tabs.workspace(), |row| {
-                    row.child(icon("check", 14., accent(palette)))
-                })
-                .hover(move |style| style.bg(rgb(palette.wash)).text_color(rgb(color)))
-                .on_click(
-                    cx.listener(move |view, _, window, cx| {
-                        view.switch_workspace(index, window, cx)
-                    }),
-                )
-        },
-    ))
+    body("Workspaces", palette)
+        .child(
+            scroll("workspace-list").children(browser.workspace_names().enumerate().map(
+                |(index, label)| {
+                    let (glyph, color) = workspace_style(index);
+                    row(("workspace", index), glyph, label.to_owned(), palette)
+                        .child(div().flex_1())
+                        .when(index == browser.tabs.workspace(), |row| {
+                            row.child(icon("check", 14., accent(palette)))
+                        })
+                        .hover(move |style| style.bg(rgb(palette.wash)).text_color(rgb(color)))
+                        .on_click(cx.listener(move |view, _, window, cx| {
+                            view.switch_workspace(index, window, cx)
+                        }))
+                },
+            )),
+        )
+        .child(
+            row("create-workspace", "plus", "New Workspace…", palette).on_click(cx.listener(
+                |view, _, window, cx| view.begin_input(Popup::AddWorkspace, "", window, cx),
+            )),
+        )
 }
 
 pub(super) fn site(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {

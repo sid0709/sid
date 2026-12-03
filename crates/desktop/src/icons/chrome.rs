@@ -1,9 +1,15 @@
-use gpui::{AnyElement, FontWeight, Styled, div, img, prelude::*, px, rgb};
+use gpui::{
+    AnyElement, FontWeight, ImageSource, Img, Resource, Styled, div, img, prelude::*, px, rgb,
+};
 use url::Url;
 
 use super::icon;
 
 pub(super) const ASSETS: &[(&str, &[u8])] = &[
+    (
+        "github-light.svg",
+        include_bytes!("../../assets/chrome/github-light.svg"),
+    ),
     (
         "github.svg",
         include_bytes!("../../assets/chrome/github.svg"),
@@ -108,12 +114,17 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
     ),
 ];
 
+pub(crate) fn embedded(asset: &'static str) -> Img {
+    img(ImageSource::Resource(Resource::Embedded(asset.into())))
+}
+
 pub(crate) fn site_icon(address: &str, size: f32, ink: u32, dark: bool) -> AnyElement {
     let host = Url::parse(address)
         .ok()
         .and_then(|url| url.host_str().map(str::to_owned));
     let host = host.as_deref().unwrap_or("").trim_start_matches("www.");
     let artwork = match host {
+        "github.com" if !dark => Some("github-light.svg"),
         "github.com" => Some("github.svg"),
         "linear.app" => Some("linear.svg"),
         "youtube.com" | "youtu.be" => Some("youtube.svg"),
@@ -121,10 +132,9 @@ pub(crate) fn site_icon(address: &str, size: f32, ink: u32, dark: bool) -> AnyEl
         _ => None,
     };
     if let Some(asset) = artwork {
-        return img(asset)
+        return embedded(asset)
             .size(px(size))
             .flex_none()
-            .grayscale(host == "github.com" && !dark)
             .into_any_element();
     }
     match host {

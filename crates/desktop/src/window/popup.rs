@@ -56,6 +56,12 @@ impl BrowserWindow {
                 pages: Vec::new(),
             }),
             Some(Popup::RenameBookmark(index, child)) => self.rename_bookmark(index, child, input),
+            Some(Popup::AddWorkspace) => {
+                let workspace = self.workspace_names().count();
+                self.profile.workspaces.push(input);
+                self.switch_workspace(workspace, window, cx);
+            }
+            Some(Popup::GroupTab(id)) => self.tabs.set_group(id, Some(input)),
             Some(Popup::AddFavorite | Popup::AddShortcut) => {
                 let address = if input.contains("://") {
                     web_address(&input)
