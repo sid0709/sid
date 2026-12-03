@@ -185,6 +185,17 @@ impl BrowserWindow {
     pub(crate) fn toggle_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
         self.sidebar.toggle();
+        if self.sidebar.open {
+            window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
+        } else if self
+            .sidebar
+            .input
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+        {
+            self.focus_page(window);
+        }
         window.refresh();
         cx.notify();
     }

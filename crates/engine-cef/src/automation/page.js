@@ -1,0 +1,279 @@
+(operation, args) => {
+    const clean = (value, limit = 260) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
+    const tag = el => el.localName;
+    const roles = {
+        a: "link", button: "button", textarea: "textbox", select: "combobox", img: "img",
+        summary: "button", option: "option", legend: "heading", iframe: "frame",
+        h1: "heading", h2: "heading", h3: "heading", h4: "heading", h5: "heading", h6: "heading",
+    };
+    const role = el => {
+        const explicit = el.getAttribute("role")?.split(/\s/)[0];
+        if (explicit) return explicit;
+        if (tag(el) === "a" && !el.hasAttribute("href")) return "";
+        if (tag(el) === "input") {
+            return { checkbox: "checkbox", radio: "radio", range: "slider", number: "spinbutton",
+                button: "button", submit: "button", reset: "button", image: "button",
+                file: "button", search: "searchbox" }[el.type] || "textbox";
+        }
+        if (el.isContentEditable && !el.parentElement?.isContentEditable) return "textbox";
+        if (el.hasAttribute("onclick") || el.tabIndex >= 0 && el.hasAttribute("tabindex")) return "clickable";
+        return roles[tag(el)] || "";
+    };
+    const label = el => {
+        const root = el.getRootNode();
+        const refs = (el.getAttribute("aria-labelledby") || "").split(/\s+/)
+            .map(id => root.getElementById?.(id)?.textContent).filter(Boolean).join(" ");
+        const labels = Array.from(el.labels || [], item => item.innerText || item.textContent).join(" ");
+        const inputButton = tag(el) === "input" && ["submit", "reset", "button"].includes(el.type);
+        return clean(refs || el.getAttribute("aria-label") || labels || el.getAttribute("alt")
+            || (inputButton ? el.value : "") || el.innerText || el.getAttribute("placeholder")
+            || el.getAttribute("title") || (tag(el) === "input" && el.type === "submit" ? "Submit" : ""));
+    };
+    const value = el => {
+        if (tag(el) === "input" && ["password", "hidden", "file"].includes(el.type)) return "";
+        if (tag(el) === "select") return clean(Array.from(el.selectedOptions, option => option.text).join(", "));
+        if (el.isContentEditable) return clean(el.innerText);
+        return clean(el.value || el.getAttribute("aria-valuetext") || el.getAttribute("aria-valuenow"));
+    };
+    const box = node => {
+        let rect = node.getBoundingClientRect();
+        const point = { x: rect.x, y: rect.y, w: rect.width, h: rect.height };
+        let view = (node.ownerDocument || node.startContainer.ownerDocument).defaultView;
+        while (view && view !== window) {
+            const frame = view.frameElement;
+            if (!frame) break;
+            rect = frame.getBoundingClientRect();
+            point.x += rect.x + frame.clientLeft;
+            point.y += rect.y + frame.clientTop;
+            view = frame.ownerDocument.defaultView;
+        }
+        return point;
+    };
+    const active = () => {
+        let el = document.activeElement;
+        while (el) {
+            const inner = el.shadowRoot?.activeElement || el.contentDocument?.activeElement;
+            if (!inner || ["html", "body"].includes(tag(inner))) break;
+            el = inner;
+        }
+        return el && !["html", "body"].includes(tag(el)) ? el : null;
+    };
+    const editable = el => !!el && (el.isContentEditable || tag(el) === "iframe"
+        || tag(el) === "textarea" && !el.readOnly && !el.disabled
+        || tag(el) === "input" && !el.readOnly && !el.disabled
+            && !["password", "hidden", "file", "checkbox", "radio", "button", "submit", "reset",
+                "image", "color", "range"].includes(el.type));
+    const measure = () => ({
+        url: location.href, title: document.title, screenshot: "", revision: globalThis.sidLayoutRevision || 0,
+        viewport: {
+            width: innerWidth, height: innerHeight, scrollX, scrollY,
+            pageWidth: document.scrollingElement?.scrollWidth || innerWidth,
+            pageHeight: document.scrollingElement?.scrollHeight || innerHeight,
+        },
+        editable: editable(active()),
+        load: { drawn: !!document.body && document.readyState !== "loading", idle: document.readyState === "complete" },
+    });
+
+    if (operation === "measure") return measure();
+    if (operation === "cursor") {
+        clearTimeout(globalThis.sidCursorTimer);
+        let cursor = globalThis.sidCursor;
+        if (!args) {
+            cursor?.remove();
+            return true;
+        }
+        if (!cursor) {
+            cursor = globalThis.sidCursor = document.createElement("div");
+            cursor.setAttribute("aria-hidden", "true");
+            for (const [name, value] of Object.entries({
+                all: "initial", position: "fixed", left: "0", top: "0", "z-index": "2147483647",
+                "pointer-events": "none", width: "28px", height: "30px",
+                transition: "transform 160ms cubic-bezier(.2,.75,.35,1)",
+            })) cursor.style.setProperty(name, value, "important");
+            // Construct the drawing as DOM nodes so it also works under Trusted Types.
+            const shadow = cursor.attachShadow({mode: "closed"});
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.setAttribute("viewBox", "0 0 28 30");
+            svg.style.cssText = "width:28px;height:30px;overflow:visible;filter:drop-shadow(0 2px 3px #18245880)";
+            function path(data, fill, stroke, width) {
+                const shape = document.createElementNS(svg.namespaceURI, "path");
+                shape.setAttribute("d", data);
+                shape.setAttribute("fill", fill);
+                shape.setAttribute("stroke", stroke);
+                shape.setAttribute("stroke-width", width);
+                shape.setAttribute("stroke-linejoin", "round");
+                svg.append(shape);
+                return shape;
+            }
+            globalThis.sidCursorRing = path("M 2,-8 a 10,10 0 1 0 0,20 a 10,10 0 1 0 0,-20", "none", "#547dff", "2");
+            globalThis.sidCursorRing.style.opacity = "0";
+            path("M2 2L4 24L10 17L16 27L21 24L15 14L24 13Z", "#3d6cf5", "#fff", "1.8");
+            shadow.append(svg);
+        }
+        const [x, y, click] = args;
+        cursor.style.setProperty("transform", `translate(${x - 2}px,${y - 2}px)`, "important");
+        if (!cursor.isConnected) document.documentElement?.append(cursor);
+        if (click && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            globalThis.sidCursorRing.animate([{opacity: 0.95}, {opacity: 0}], {duration: 350});
+        }
+        globalThis.sidCursorTimer = setTimeout(() => cursor.remove(), 60000);
+        return true;
+    }
+
+    const refs = globalThis.sidNodes || [];
+    if (operation === "scroll") {
+        const [x, y, absolute, id] = args;
+        const el = refs[id];
+        if (id && !el?.isConnected) return false;
+        if (el && absolute) el.scrollIntoView({block: "center", inline: "nearest", behavior: "instant"});
+        else if (absolute) window.scrollTo({left: x, top: y, behavior: "instant"});
+        else {
+            let pane = el;
+            while (pane && (y === 0 || !/auto|scroll/.test(pane.ownerDocument.defaultView.getComputedStyle(pane).overflowY)
+                || pane.scrollHeight <= pane.clientHeight) && (x === 0
+                || !/auto|scroll/.test(pane.ownerDocument.defaultView.getComputedStyle(pane).overflowX)
+                || pane.scrollWidth <= pane.clientWidth)) pane = pane.parentElement;
+            (pane || el?.ownerDocument.defaultView || window).scrollBy({left: x, top: y, behavior: "instant"});
+        }
+        return true;
+    }
+    if (operation === "target" || operation === "read") {
+        const [id, reveal] = operation === "target" ? args : [args, false];
+        const node = refs[id];
+        if (!node?.isConnected) return null;
+        if (operation === "read") return clean(node.innerText ?? node.textContent, 12000);
+        const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+        if (!el) return null;
+        if (reveal) el.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
+        const b = box(el);
+        const left = Math.max(0, b.x), top = Math.max(0, b.y);
+        const right = Math.min(innerWidth, b.x + b.w), bottom = Math.min(innerHeight, b.y + b.h);
+        if (right <= left || bottom <= top) return null;
+        const x = (left + right) / 2, y = (top + bottom) / 2;
+        let root = el.getRootNode();
+        let hit = root.elementFromPoint?.(x - b.x + el.getBoundingClientRect().x, y - b.y + el.getBoundingClientRect().y);
+        if (!hit || !el.contains(hit)) return null;
+        let current = el;
+        while (root !== document) {
+            current = root.host || root.defaultView?.frameElement;
+            if (!current) return null;
+            root = current.getRootNode();
+            const rect = current.getBoundingClientRect(), offset = box(current);
+            hit = root.elementFromPoint?.(x - offset.x + rect.x, y - offset.y + rect.y);
+            if (!hit || !current.contains(hit)) return null;
+        }
+        return { x, y, role: role(el), name: label(el) };
+    }
+    if (operation === "choose") {
+        const el = active();
+        const wanted = clean(args).toLowerCase();
+        if (!wanted || tag(el || {}) !== "select" || el.disabled) return null;
+        const option = Array.from(el.options).find(option => !option.matches(":disabled")
+            && [option.label, option.value].some(text => clean(text).toLowerCase() === wanted));
+        if (!option) return null;
+        if (el.multiple) option.selected = true;
+        else el.selectedIndex = option.index;
+        el.dispatchEvent(new Event("input", {bubbles: true, composed: true}));
+        el.dispatchEvent(new Event("change", {bubbles: true}));
+        return clean(option.label);
+    }
+
+    if (!globalThis.sidLayoutObserver) {
+        globalThis.sidLayoutRevision = 0;
+        globalThis.sidLayoutObserver = new MutationObserver(changes => {
+            const changed = changes.some(change => change.type === "attributes" ||
+                [...change.addedNodes, ...change.removedNodes].some(node =>
+                    node.nodeType === Node.ELEMENT_NODE && node !== globalThis.sidCursor));
+            if (changed) globalThis.sidLayoutRevision++;
+        });
+        globalThis.sidLayoutObserver.observe(document, {
+            subtree: true, childList: true, attributes: true,
+            attributeFilter: ["hidden", "open", "inert", "aria-hidden", "aria-expanded"],
+        });
+    }
+    const focused = active();
+    const result = measure();
+    const nodes = [];
+    globalThis.sidNodes = [null];
+    const required = [];
+    const visited = new Set();
+    let frameCount = 0;
+    function add(node, name, semantic, b, depth, frame, extra = {}) {
+        const {x, y, w, h} = b;
+        const id = nodes.length + 1;
+        nodes.push({id, role: semantic, name, x: x + scrollX, y: y + scrollY, w, h, depth, frame, ...extra});
+        globalThis.sidNodes.push(node);
+    }
+    function walk(node, depth, frame, inControl = false) {
+        if (nodes.length >= 1600 || visited.size >= 18000 || depth > 80 || visited.has(node)) return;
+        visited.add(node);
+        if (node.nodeType === Node.TEXT_NODE) {
+            const name = clean(node.textContent, 500);
+            if (!name || inControl) return;
+            const range = node.ownerDocument.createRange();
+            range.selectNodeContents(node);
+            const b = box(range);
+            if (b.w && b.h) add(node, name, "text", b, depth, frame);
+            return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const el = node;
+        if (el === globalThis.sidCursor || ["style", "script", "noscript", "template"].includes(tag(el))
+            || el.getAttribute("aria-hidden") === "true" || el.inert) return;
+        const style = el.ownerDocument.defaultView.getComputedStyle(el);
+        if (style.display === "none" || style.visibility !== "visible" || style.opacity === "0") return;
+        let semantic = role(el);
+        const b = box(el);
+        const pane = /auto|scroll/.test(style.overflowY) && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 8;
+        if (!semantic && pane && el !== el.ownerDocument.scrollingElement) semantic = "pane";
+        if (semantic && b.w && b.h) {
+            const name = label(el);
+            const states = [];
+            if (el === focused) states.push("focused");
+            if (el.matches(":disabled,[aria-disabled=true]")) states.push("disabled");
+            if (el.required || el.getAttribute("aria-required") === "true") states.push("required");
+            for (const state of ["checked", "selected", "expanded", "invalid", "readonly"]) {
+                if (el[state] === true || el.getAttribute("aria-" + state) === "true") states.push(state);
+            }
+            const kind = tag(el) === "input" ? el.type : "";
+            const fieldValue = value(el);
+            add(el, name, semantic, b, depth, frame, {
+                states, value: fieldValue, kind,
+                href: tag(el) === "a" && /^https?:/.test(el.href) ? el.href : "",
+                ...(pane ? {scroll: {top: el.scrollTop, view: el.clientHeight, height: el.scrollHeight, label: clean(el.getAttribute("aria-label"))}} : {}),
+            });
+            if (states.includes("required") && !states.includes("disabled") && name) {
+                const manual = kind === "password" || kind === "file";
+                const checkable = semantic === "checkbox" || semantic === "radio";
+                const answered = checkable ? states.includes("checked") : manual ? !!el.value : !!fieldValue;
+                required.push({label: name, answered, y: b.y + scrollY});
+            }
+            if (tag(el) === "select") {
+                for (const option of Array.from(el.options).slice(0, 60)) {
+                    add(option, clean(option.label), "option", {x: b.x, y: b.y, w: 0, h: 0}, depth + 1, frame,
+                        {states: option.selected ? ["selected"] : []});
+                }
+            }
+        }
+        if (tag(el) === "iframe") {
+            const body = el.contentDocument?.body;
+            if (body) walk(body, depth + 1, ++frameCount);
+        }
+        const children = el.shadowRoot?.childNodes || (tag(el) === "slot" && el.assignedNodes().length
+            ? el.assignedNodes() : el.childNodes);
+        const labeled = semantic && !["pane", "region", "group", "form", "main", "navigation"].includes(semantic);
+        for (const child of children) walk(child, depth + (semantic ? 1 : 0), frame, inControl || labeled);
+    }
+    if (document.body) walk(document.body, 0, 0);
+    if (focused) {
+        const b = box(focused);
+        result.focus = {tag: tag(focused), type: focused.type || "", label: label(focused), value: value(focused),
+            ...(typeof focused.checked === "boolean" ? {checked: focused.checked} : {}),
+            options: Array.from(focused.options || [], item => clean(item.label)).slice(0, 60),
+            required: !!focused.required, multiple: !!focused.multiple,
+            ...(focused.ownerDocument === document ? {...b, x: b.x + scrollX, y: b.y + scrollY} : {})};
+    }
+    result.page = {nodes};
+    result.required = required;
+    return result;
+}

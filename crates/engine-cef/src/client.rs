@@ -110,7 +110,7 @@ wrap_life_span_handler! {
             _no_js: Option<&mut i32>
         ) -> i32 {
             if gesture != 0 && let Some(url) = url.and_then(|url| web_address(&url.to_string())) {
-                self.events.send(EngineEvent::OpenTab(url));
+                self.events.send(EngineEvent::OpenTab(self.events.id, url));
             }
             1
         }

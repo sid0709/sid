@@ -274,6 +274,19 @@ impl Engine {
         self.active.is_some()
     }
 
+    pub fn agent_request(
+        &mut self,
+        id: TabId,
+        request: crate::PageRequest,
+        reply: Sender<crate::PageReply>,
+    ) {
+        if let Some(page) = self.pages.get_mut(&id) {
+            page.agent_request(request, reply);
+        } else {
+            let _ = reply.send(Err("The browser page is unavailable.".into()));
+        }
+    }
+
     pub fn hide_active(&mut self) {
         if let Some(page) = self.active.take().and_then(|id| self.pages.get(&id)) {
             page.set_visible(false);

@@ -22,6 +22,8 @@ On Linux install your distribution's GPUI dependencies for X11/Wayland, Vulkan, 
 
 Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, and **R** to reload. Use **Ctrl+Tab** to cycle tabs.
 
+The desktop Agent Panel uses `sid-harness` from crates.io. Set `OPENROUTER_API_KEY` or `OPENAI_API_KEY` in Sid’s launch environment before starting the app. `SID_AGENT_MODEL` optionally overrides the default GPT-4.1 mini model with a vision-capable model that supports structured output. When you send a task, Sid sends the current page’s observation and your prompt to that provider. The panel shows progress and requests for your input while the agent works in the selected tab.
+
 ## Build mobile
 
 **iOS** requires Xcode and the applicable Rust target. Run `apps/ios/prepare.sh simulator` for the host's simulator architecture, or `apps/ios/prepare.sh device` for arm64. Open `apps/ios/SID.xcodeproj` and choose the matching destination. Device builds need your normal Xcode signing configuration.

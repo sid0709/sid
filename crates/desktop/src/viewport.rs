@@ -105,6 +105,11 @@ impl ViewportState {
                         );
                     }),
                 );
+            if browser.sidebar.working() {
+                root = root.child(div().absolute().bottom(px(16.)).right(px(16.)).child(
+                    crate::icons::icon("agent-cursor", 26., crate::lively::ACCENT),
+                ));
+            }
         }
         if let Some(error) = &browser.error
             && !browser.shows_start_page()

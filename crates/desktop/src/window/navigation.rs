@@ -31,6 +31,16 @@ impl BrowserWindow {
 
     pub(super) fn submit(&mut self, _: &Submit, window: &mut Window, cx: &mut Context<Self>) {
         if self
+            .sidebar
+            .input
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+        {
+            self.submit_agent(window, cx);
+            return;
+        }
+        if self
             .popup_input
             .read(cx)
             .focus_handle(cx)
@@ -64,6 +74,16 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self
+            .sidebar
+            .input
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+        {
+            self.focus_page(window);
+            return;
+        }
         self.dismiss_popup();
         self.sync_address(cx);
         self.focus_page(window);

@@ -60,7 +60,7 @@ pub enum EngineEvent {
     Address(TabId, String),
     Title(TabId, String),
     Navigation(TabId, Navigation),
-    OpenTab(String),
+    OpenTab(TabId, String),
     Closed(TabId),
     Shortcut(TabId, BrowserShortcut),
     PageMenu(TabId, PageMenu),

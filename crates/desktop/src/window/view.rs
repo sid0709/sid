@@ -86,10 +86,7 @@ impl BrowserWindow {
                             .child(self.viewport.render(self, page_width, palette, window, cx)),
                     ),
             )
-            .child(
-                self.sidebar
-                    .render(sidebar_width, size.height.to_f64() as f32, cx),
-            )
+            .child(self.sidebar.render(sidebar_width, self.profile.light, cx))
             .when_some(page_popup, |root, popup| {
                 root.child(
                     gpui::deferred(if popup.toolbar_menu() {

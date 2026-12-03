@@ -64,8 +64,7 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) -> Self {
         let address = cx.new(|cx| AddressBar::new(cx, visible_address(&tabs)));
-        let mut sidebar = Sidebar::default();
-        sidebar.toggle();
+        let sidebar = Sidebar::new(cx);
         let browser = Self {
             home_search: cx.new(|cx| {
                 AddressBar::with_placeholder(cx, "", "Search Google or enter an address")
@@ -110,7 +109,12 @@ impl BrowserWindow {
             })
             .detach();
         }
-        for input in [&browser.address, &browser.home_search, &browser.popup_input] {
+        for input in [
+            &browser.address,
+            &browser.home_search,
+            &browser.popup_input,
+            &browser.sidebar.input,
+        ] {
             let focus = input.read(cx).focus_handle(cx);
             cx.on_focus(&focus, window, |browser, _, cx| {
                 browser.engine.focus(false);
@@ -119,6 +123,8 @@ impl BrowserWindow {
             .detach();
             cx.on_blur(&focus, window, |_, _, cx| cx.notify()).detach();
         }
+        cx.observe(&browser.sidebar.input, |_, _, cx| cx.notify())
+            .detach();
         cx.spawn_in(window, async move |view, cx| {
             loop {
                 Timer::after(Duration::from_secs(10)).await;
@@ -166,6 +172,8 @@ impl BrowserWindow {
     pub(crate) fn prepare_to_close(&mut self) {
         if !self.closing {
             self.closing = true;
+            self.sidebar
+                .stop(&mut self.engine, "Browser window closed.");
             if let Some(file) = &self.session_file
                 && let Err(error) = self.tabs.snapshot().save(file)
             {
@@ -230,6 +238,7 @@ impl BrowserWindow {
     }
 
     pub(crate) fn show_full_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_agent("Stopped when leaving the browser.", cx);
         self.dismiss_popup();
         if self.agent.is_none() {
             let agent = cx.new(AgentHome::new);

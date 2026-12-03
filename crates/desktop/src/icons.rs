@@ -160,6 +160,13 @@ const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<rect x="6" y="6" width="12" height="12" rx="2" fill="black"/>"#,
         ),
     ),
+    (
+        "agent-cursor",
+        (
+            0.,
+            r#"<path d="M2 1l2 19 5-5 5 8 4-3-5-8 8-1z" fill="black"/>"#,
+        ),
+    ),
     ("plus", (2.2, r#"<path d="M12 5v14M5 12h14"/>"#)),
     ("back", (2.1, r#"<path d="M15 18l-6-6 6-6"/>"#)),
     ("forward", (2.1, r#"<path d="M9 18l6-6-6-6"/>"#)),
