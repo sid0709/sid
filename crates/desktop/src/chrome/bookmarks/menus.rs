@@ -28,8 +28,13 @@ pub(crate) fn manager(
                     }))
                     .on_mouse_up(
                         MouseButton::Right,
-                        cx.listener(move |view, _, window, cx| {
-                            view.toggle_popup(Popup::BookmarkItem(index, None), window, cx)
+                        cx.listener(move |view, event: &gpui::MouseUpEvent, window, cx| {
+                            view.show_context(
+                                Popup::BookmarkItem(index, None),
+                                event.position,
+                                window,
+                                cx,
+                            );
                         }),
                     )
                     .into_any_element()
@@ -132,8 +137,13 @@ fn link_row(
     .when_some(bookmark, |row, (index, child)| {
         row.on_mouse_up(
             MouseButton::Right,
-            cx.listener(move |view, _, window, cx| {
-                view.toggle_popup(Popup::BookmarkItem(index, child), window, cx);
+            cx.listener(move |view, event: &gpui::MouseUpEvent, window, cx| {
+                view.show_context(
+                    Popup::BookmarkItem(index, child),
+                    event.position,
+                    window,
+                    cx,
+                );
             }),
         )
     })

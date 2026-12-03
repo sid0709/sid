@@ -5,6 +5,38 @@ use crate::{lively::Palette, window::BrowserWindow};
 
 use super::{Popup, menu_body, row, separator};
 
+pub(super) fn address(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
+    menu_body(palette)
+        .child(
+            row("context-address-copy", "link", "Copy Link", palette)
+                .when(browser.shows_start_page(), |item| item.opacity(0.34))
+                .when(!browser.shows_start_page(), |item| {
+                    item.on_click(cx.listener(|view, _, window, cx| {
+                        view.copy_address(cx);
+                        view.close_popup(window, cx);
+                    }))
+                }),
+        )
+        .child(
+            row("context-address-edit", "compose", "Edit Address", palette)
+                .on_click(cx.listener(|view, _, window, cx| view.focus_address(window, cx))),
+        )
+        .child(separator(palette))
+        .child(
+            row(
+                "context-address-full",
+                "globe",
+                "Always Show Full URLs",
+                palette,
+            )
+            .on_click(cx.listener(|view, _, window, cx| view.toggle_full_urls(window, cx))),
+        )
+}
+
 pub(super) fn start_page(palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     menu_body(palette)
         .child(

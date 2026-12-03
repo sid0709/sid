@@ -43,6 +43,7 @@ pub struct Profile {
     pub shortcuts: Vec<Link>,
     pub workspaces: Vec<String>,
     pub horizontal_tabs: bool,
+    pub show_full_urls: bool,
     pub hide_tabs: bool,
     pub light: bool,
     pub bookmark_bar: BookmarkBar,
@@ -60,6 +61,7 @@ impl Default for Profile {
             shortcuts: Vec::new(),
             workspaces: Vec::new(),
             horizontal_tabs: false,
+            show_full_urls: false,
             hide_tabs: false,
             light: false,
             bookmark_bar: BookmarkBar::Always,
@@ -126,6 +128,16 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_url_preference_defaults_off_and_persists() {
+        let mut profile: Profile = serde_json::from_str(r#"{"horizontal_tabs":true}"#).unwrap();
+        assert!(!profile.show_full_urls);
+        profile.show_full_urls = true;
+        let stored: Profile = serde_json::from_value(serde_json::to_value(profile).unwrap()).unwrap();
+        assert!(stored.show_full_urls);
+        assert!(stored.horizontal_tabs);
+    }
 
     #[test]
     fn bookmarks_in_folders_can_be_removed_and_round_trip() {

@@ -1,5 +1,8 @@
 mod context;
 mod menus;
+#[cfg(target_os = "macos")]
+pub(crate) mod native;
+pub(crate) mod toolbar;
 
 use std::time::Duration;
 
@@ -16,7 +19,9 @@ use super::bookmarks;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Popup {
     More,
+    Settings,
     Page,
+    Address,
     StartPage,
     TabBar,
     BookmarkBar,
@@ -42,6 +47,10 @@ pub(crate) enum Popup {
 }
 
 impl Popup {
+    pub(crate) fn toolbar_menu(self) -> bool {
+        matches!(self, Self::More | Self::Profile)
+    }
+
     pub(crate) fn in_rail(self) -> bool {
         matches!(
             self,
@@ -58,6 +67,7 @@ impl Popup {
         matches!(
             self,
             Self::Page
+                | Self::Address
                 | Self::StartPage
                 | Self::Tab(_)
                 | Self::TabBar
@@ -74,8 +84,10 @@ pub(crate) fn panel(
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
     let content = match popup {
-        Popup::More => menus::browser_menu(browser, palette, cx),
+        Popup::More => toolbar::browser_menu(browser, palette, cx),
+        Popup::Settings => menus::settings(browser, palette, cx),
         Popup::Page => context::page(browser, palette, cx),
+        Popup::Address => context::address(browser, palette, cx),
         Popup::StartPage => context::start_page(palette, cx),
         Popup::TabBar => context::tab_bar(browser, palette, cx),
         Popup::BookmarkBar => context::bookmark_bar(browser, palette, cx),
@@ -86,9 +98,7 @@ pub(crate) fn panel(
         Popup::Extensions => {
             body("Extensions", palette).child(detail("No extensions installed", palette))
         }
-        Popup::Profile => {
-            body("Browser Profile", palette).child(detail(browser.profile_name.clone(), palette))
-        }
+        Popup::Profile => toolbar::profile(browser, palette),
         Popup::Tab(id) => menus::tab(browser, id, palette, cx),
         Popup::Workspaces => menus::workspaces(browser, palette, cx),
         Popup::Bookmarks => bookmarks::manager(browser, palette, cx),
@@ -109,13 +119,23 @@ pub(crate) fn panel(
         .id("browser-popup")
         .relative()
         .occlude()
-        .rounded(px(if popup.at_pointer() { 12. } else { 20. }))
+        .rounded(px(if popup.toolbar_menu() {
+            toolbar::CORNER_RADIUS as f32
+        } else if popup.at_pointer() {
+            12.
+        } else {
+            20.
+        }))
         .border_1()
         .border_color(rgb(palette.outline))
-        .bg(rgb(palette.surface))
+        .bg(rgb(if popup.toolbar_menu() {
+            toolbar::surface(palette)
+        } else {
+            palette.surface
+        }))
         .shadow(palette.panel_lift())
         .child(content)
-        .when(!popup.at_pointer(), |panel| {
+        .when(!popup.at_pointer() && !popup.toolbar_menu(), |panel| {
             panel.child(
                 div().absolute().top(px(8.)).right(px(8.)).child(
                     round_button("close-popup", 26., palette, true)

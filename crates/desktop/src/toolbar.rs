@@ -4,11 +4,22 @@ use browser_core::NavigationCommand;
 use gpui::{Context, Div, FontWeight, Stateful, Window, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{self, popup::Popup},
+    chrome::{
+        self,
+        popup::{Popup, toolbar as popup_toolbar},
+    },
     icons::icon,
     lively::Palette,
     window::BrowserWindow,
 };
+
+pub(crate) const HEIGHT: f32 = 56.;
+pub(crate) const MENU_BUTTON_SIZE: f32 = 34.;
+pub(crate) const MENU_BUTTON_GAP: f32 = 2.;
+
+pub(crate) fn trailing_inset(horizontal: bool) -> f32 {
+    if horizontal { 14. } else { 8. }
+}
 
 pub(crate) fn round_button(
     id: &'static str,
@@ -70,17 +81,17 @@ pub(crate) fn render(
         .clamp(260., if horizontal { 640. } else { 560. })
         .min(available.max(94.));
     let nav = navigation(browser, hidden_tabs, inset, palette, cx);
-    let trailing = trailing(compact, palette, cx);
+    let trailing = trailing(browser.popup, compact, palette, cx);
     div()
         .id("page-bar")
         .w_full()
-        .h(px(56.))
+        .h(px(HEIGHT))
         .flex_none()
         .flex()
         .items_center()
         .gap(px(8.))
         .pl(px(if rail_width > 0. { 4. } else { padding }))
-        .pr(px(if horizontal { 14. } else { 8. }))
+        .pr(px(trailing_inset(horizontal)))
         .child(
             div()
                 .flex()
@@ -149,11 +160,16 @@ fn navigation(
         )
 }
 
-fn trailing(compact: bool, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+fn trailing(
+    popup: Option<Popup>,
+    compact: bool,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
     div()
         .flex()
         .items_center()
-        .gap(px(2.))
+        .gap(px(MENU_BUTTON_GAP))
         .child(
             div()
                 .id("agent-mode")
@@ -183,17 +199,27 @@ fn trailing(compact: bool, palette: Palette, cx: &Context<BrowserWindow>) -> Div
             ))
         })
         .child(
-            round_button("profile", 34., palette, true)
-                .child(icon("moon", 22., 0x4285f4))
+            round_button("profile", MENU_BUTTON_SIZE, palette, true)
+                .when(popup == Some(Popup::Profile), |button| {
+                    button.bg(rgb(palette.wash))
+                })
+                .child(popup_toolbar::profile_mark(22.))
                 .on_click(
                     cx.listener(|view, _, window, cx| {
                         view.toggle_popup(Popup::Profile, window, cx)
                     }),
                 ),
         )
-        .child(chrome_button("menu", 34., palette, true).on_click(
-            cx.listener(|view, _, window, cx| view.toggle_popup(Popup::More, window, cx)),
-        ))
+        .child(
+            round_button("menu", MENU_BUTTON_SIZE, palette, true)
+                .when(popup == Some(Popup::More), |button| {
+                    button.bg(rgb(palette.wash))
+                })
+                .child(icon("menu", 20., palette.ink))
+                .on_click(
+                    cx.listener(|view, _, window, cx| view.toggle_popup(Popup::More, window, cx)),
+                ),
+        )
 }
 
 pub(crate) fn close_button(palette: Palette) -> Stateful<Div> {

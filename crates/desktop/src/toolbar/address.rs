@@ -24,6 +24,12 @@ pub(super) fn render(
     let accent = chrome::accent(palette);
     let mut pill = div()
         .id("omnibox")
+        .on_mouse_down(
+            gpui::MouseButton::Right,
+            cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
+                view.show_context(Popup::Address, event.position, window, cx);
+            }),
+        )
         .w(px(width))
         .h(px(44.))
         .flex_none()
@@ -110,6 +116,9 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
         .tabs
         .active()
         .map_or(NEW_TAB, |tab| tab.address.as_str());
+    if browser.profile.show_full_urls && address != NEW_TAB {
+        return vec![div().min_w_0().truncate().child(address.to_owned())];
+    }
     let url = url::Url::parse(address).ok();
     let host = url.as_ref().and_then(url::Url::host_str);
     let mut labels = vec![

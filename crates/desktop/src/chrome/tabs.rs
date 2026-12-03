@@ -18,6 +18,8 @@ use super::{drag_region, popup::Popup, window_inset, workspace_style};
 
 pub(crate) use rail::vertical;
 
+pub(crate) const HORIZONTAL_HEIGHT: f32 = 44.;
+
 pub(crate) fn horizontal(
     browser: &BrowserWindow,
     width: f32,
@@ -40,7 +42,7 @@ pub(crate) fn horizontal(
     let active = browser.tabs.active().map(|tab| tab.id);
     let workspace = browser.tabs.workspace();
     div()
-        .h(px(44.))
+        .h(px(HORIZONTAL_HEIGHT))
         .flex_none()
         .flex()
         .items_center()

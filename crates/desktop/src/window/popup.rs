@@ -30,6 +30,10 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        #[cfg(target_os = "macos")]
+        if crate::chrome::popup::native::show(self, popup, position, window, cx) {
+            return;
+        }
         self.popup = Some(popup);
         self.popup_anchor = Some(position);
         self.engine.focus(false);
@@ -108,6 +112,12 @@ impl BrowserWindow {
                 if self.popup == Some(Popup::AddFavorite) {
                     self.tabs.open_page(address, title, true);
                     self.selection_changed(window, cx);
+                } else if self.popup == Some(Popup::AddBookmark) {
+                    if !self.profile.is_bookmarked(&address) {
+                        self.profile
+                            .bookmarks
+                            .push(Bookmark::Page(Link::new(title, address)));
+                    }
                 } else if !self
                     .profile
                     .shortcuts
@@ -127,6 +137,12 @@ impl BrowserWindow {
         if let Some(tab) = self.tabs.active().filter(|tab| tab.address != NEW_TAB) {
             cx.write_to_clipboard(ClipboardItem::new_string(tab.address.clone()));
         }
+    }
+
+    pub(crate) fn toggle_full_urls(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.profile.show_full_urls = !self.profile.show_full_urls;
+        self.save_profile();
+        self.close_popup(window, cx);
     }
 
     pub(crate) fn toggle_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {

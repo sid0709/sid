@@ -10,58 +10,24 @@ use crate::{
 
 use super::{Popup, body, detail, row, scroll};
 
-pub(super) fn browser_menu(
+pub(super) fn settings(
     browser: &BrowserWindow,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
-    let (horizontal, light, show_agent) = (
-        browser.profile.horizontal_tabs,
-        browser.profile.light,
-        browser.sidebar.open,
-    );
+    let light = browser.profile.light;
+    let show_agent = browser.sidebar.open;
     let bookmark_mode = match browser.profile.bookmark_bar {
         BookmarkBar::Always => "Bookmarks Bar: Always",
         BookmarkBar::StartPage => "Bookmarks Bar: Start Page",
         BookmarkBar::Hidden => "Bookmarks Bar: Hidden",
     };
-    body("Sid", palette).child(
-        scroll("browser-menu-items")
-            .max_h(px(276.))
-            .child(
-                row("menu-new-tab", "plus", "New Tab", palette)
-                    .on_click(cx.listener(|view, _, window, cx| view.new_tab(window, cx))),
-            )
-            .child(
-                row("menu-bookmarks", "bookmark", "Bookmarks", palette).on_click(cx.listener(
-                    |view, _, window, cx| view.toggle_popup(Popup::Bookmarks, window, cx),
-                )),
-            )
-            .child(row("menu-history", "history", "History", palette).on_click(
-                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::History, window, cx)),
-            ))
+    body("Settings", palette).child(
+        scroll("toolbar-settings")
             .child(
                 row("menu-workspaces", "home", "Workspaces", palette).on_click(cx.listener(
                     |view, _, window, cx| view.toggle_popup(Popup::Workspaces, window, cx),
                 )),
-            )
-            .child(
-                row(
-                    "menu-tab-layout",
-                    "rail",
-                    if horizontal {
-                        "Vertical Tabs"
-                    } else {
-                        "Horizontal Tabs"
-                    },
-                    palette,
-                )
-                .on_click(cx.listener(|view, _, window, cx| {
-                    view.profile.horizontal_tabs = !view.profile.horizontal_tabs;
-                    view.profile.hide_tabs = false;
-                    view.save_profile();
-                    view.close_popup(window, cx);
-                })),
             )
             .child(
                 row("menu-bookmark-visibility", "star", bookmark_mode, palette).on_click(
@@ -203,7 +169,7 @@ pub(super) fn tab(
         .child(super::context::reopen(browser, palette, cx))
 }
 
-fn close_related(
+pub(super) fn close_related(
     browser: &mut BrowserWindow,
     id: TabId,
     to_right: bool,

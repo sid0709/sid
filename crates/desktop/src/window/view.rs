@@ -21,12 +21,16 @@ impl Render for BrowserWindow {
 }
 
 impl BrowserWindow {
+    pub(crate) fn uses_horizontal_tabs(&self, width: f32) -> bool {
+        self.profile.horizontal_tabs || width - self.sidebar.width(width) < 622.
+    }
+
     fn browser_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let size = window.viewport_size();
         let width = size.width.to_f64() as f32;
         let sidebar_width = self.sidebar.width(width);
         let palette = chrome::palette(self.profile.light);
-        let horizontal = self.profile.horizontal_tabs || width - sidebar_width < 622.;
+        let horizontal = self.uses_horizontal_tabs(width);
         let rail_visible = !horizontal && !self.profile.hide_tabs;
         let (rail_width, moving) = if horizontal {
             (0., false)
@@ -88,14 +92,21 @@ impl BrowserWindow {
             )
             .when_some(page_popup, |root, popup| {
                 root.child(
-                    gpui::deferred(page_overlay(
-                        self,
-                        popup,
-                        width,
-                        size.height.to_f64() as f32,
-                        palette,
-                        cx,
-                    ))
+                    gpui::deferred(if popup.toolbar_menu() {
+                        popup::toolbar::overlay(
+                            self,
+                            popup,
+                            width - sidebar_width,
+                            size.height.to_f64() as f32,
+                            horizontal,
+                            palette,
+                            cx,
+                        )
+                        .into_any_element()
+                    } else {
+                        page_overlay(self, popup, width, size.height.to_f64() as f32, palette, cx)
+                            .into_any_element()
+                    })
                     .with_priority(2),
                 )
             })
@@ -166,10 +177,7 @@ fn page_overlay(
         .map_or((width - menu_width - 8., 94.), |point| {
             (point.x.to_f64() as f32, point.y.to_f64() as f32)
         });
-    let right_aligned = matches!(
-        popup,
-        popup::Popup::More | popup::Popup::Profile | popup::Popup::Extensions
-    );
+    let right_aligned = matches!(popup, popup::Popup::Settings | popup::Popup::Extensions);
     let left = (if right_aligned {
         x - menu_width + 8.
     } else {
