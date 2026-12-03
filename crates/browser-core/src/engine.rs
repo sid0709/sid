@@ -50,6 +50,7 @@ pub enum BrowserShortcut {
     Bookmark,
     CopyAddress,
     History,
+    Settings,
     AgentPanel,
     TabSidebar,
     Stop,

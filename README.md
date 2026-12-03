@@ -20,7 +20,13 @@ python3 packaging/build.py
 
 On Linux install your distribution's GPUI dependencies for X11/Wayland, Vulkan, ALSA, fontconfig, and xkbcommon, plus the shared libraries required by CEF. On Windows install the MSVC developer tools and Windows SDK. On macOS install Xcode and its Metal toolchain.
 
-Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, and **R** to reload. Use **Ctrl+Tab** to cycle tabs.
+Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, **R** to reload, and **comma** for Settings (`sid://settings`). Use **Ctrl+Tab** to cycle tabs.
+
+### Built-in desktop pages
+
+Open the browser menu and select **Settings**, or enter `sid://settings`. Settings are saved for the active profile. `sid://about` is the searchable directory, `sid://version` and `sid://versions` show build details, and `sid://extensions` lists extensions registered in the embedded Chromium profile. History, bookmarks, downloads and graphics information have their own addresses.
+
+The directory covers desktop Chrome WebUI addresses and aliases. Sid renders its own pages for features exposed by the app or CEF. Chrome-only interfaces and crash or hang commands have informational entries.
 
 ### Agent Panel configuration
 

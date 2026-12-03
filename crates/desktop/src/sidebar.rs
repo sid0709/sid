@@ -134,7 +134,7 @@ impl Sidebar {
 }
 
 impl BrowserWindow {
-    fn reveal_agent_settings(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn reveal_agent_settings(&mut self, cx: &mut Context<Self>) {
         let path = app::agent_config_path(cx);
         match settings::ensure_file(&path).and_then(|()| path.canonicalize()) {
             Ok(path) => cx.reveal_path(&path),

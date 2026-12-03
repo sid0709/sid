@@ -19,7 +19,6 @@ use super::bookmarks;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Popup {
     More,
-    Settings,
     Page,
     Address,
     StartPage,
@@ -29,7 +28,6 @@ pub(crate) enum Popup {
     MoveTab(TabId),
     AddBookmark,
     Site,
-    Extensions,
     Profile,
     Tab(TabId),
     Workspaces,
@@ -85,7 +83,6 @@ pub(crate) fn panel(
 ) -> impl IntoElement {
     let content = match popup {
         Popup::More => toolbar::browser_menu(browser, palette, cx),
-        Popup::Settings => menus::settings(browser, palette, cx),
         Popup::Page => context::page(browser, palette, cx),
         Popup::Address => context::address(browser, palette, cx),
         Popup::StartPage => context::start_page(palette, cx),
@@ -95,9 +92,6 @@ pub(crate) fn panel(
         Popup::MoveTab(id) => menus::move_tab(browser, id, palette, cx),
         Popup::AddBookmark => input(browser, "New Bookmark", "Add Address", palette, cx),
         Popup::Site => menus::site(browser, palette, cx),
-        Popup::Extensions => {
-            body("Extensions", palette).child(detail("No extensions installed", palette))
-        }
         Popup::Profile => toolbar::profile(browser, palette, cx),
         Popup::Tab(id) => menus::tab(browser, id, palette, cx),
         Popup::Workspaces => menus::workspaces(browser, palette, cx),

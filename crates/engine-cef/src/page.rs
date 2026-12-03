@@ -1,4 +1,4 @@
-use browser_core::{EditCommand, NavigationCommand, web_address};
+use browser_core::{EditCommand, NavigationCommand, navigation_address};
 use cef::{Browser, BrowserHost, CefString, ImplBrowser, ImplBrowserHost, ImplFrame};
 
 use crate::host::{PageHost, Viewport};
@@ -48,7 +48,7 @@ impl Page {
         match command {
             NavigationCommand::Load(address) => {
                 let (Some(address), Some(frame)) =
-                    (web_address(&address), self.browser.main_frame())
+                    (navigation_address(&address), self.browser.main_frame())
                 else {
                     return false;
                 };

@@ -51,24 +51,30 @@ pub(crate) struct BrowserWindow {
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,
     closing: bool,
+    system_light: bool,
+    internal_pages: crate::pages::Pages,
 }
 
 impl BrowserWindow {
     pub(crate) fn new(
-        engine: Engine,
+        mut engine: Engine,
         tabs: Tabs,
         session_file: Option<PathBuf>,
-        profile: Profile,
+        mut profile: Profile,
         profile_id: Option<u64>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let address = cx.new(|cx| AddressBar::new(cx, visible_address(&tabs)));
         let sidebar = Sidebar::new(cx);
+        if profile.follow_system_theme {
+            profile.light = light_appearance(window);
+        }
+        let internal_pages = crate::pages::Pages::new(&mut engine, &profile, profile_id.is_none());
+        engine.set_site_preferences(&profile.site_preferences);
         let browser = Self {
-            home_search: cx.new(|cx| {
-                AddressBar::with_placeholder(cx, "", "Search Google or enter an address")
-            }),
+            home_search: cx
+                .new(|cx| AddressBar::with_placeholder(cx, "", "Search or enter an address")),
             popup_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "")),
             profile_writer: session_file
                 .as_ref()
@@ -87,6 +93,8 @@ impl BrowserWindow {
             engine,
             session_file,
             closing: false,
+            system_light: light_appearance(window),
+            internal_pages,
             error: None,
             viewport: ViewportState::default(),
             sidebar,
@@ -102,13 +110,19 @@ impl BrowserWindow {
         })
         .detach();
         #[cfg(target_os = "macos")]
-        {
+        crate::icons::sync_dock_icon(window.appearance());
+        cx.observe_window_appearance(window, |browser, window, cx| {
+            #[cfg(target_os = "macos")]
             crate::icons::sync_dock_icon(window.appearance());
-            cx.observe_window_appearance(window, |_, window, _| {
-                crate::icons::sync_dock_icon(window.appearance());
-            })
-            .detach();
-        }
+            browser.system_light = light_appearance(window);
+            if browser.profile.follow_system_theme {
+                browser.profile.light = browser.system_light;
+                browser.publish_internal_pages(cx);
+                browser.refresh_settings_page();
+                cx.notify();
+            }
+        })
+        .detach();
         for input in [
             &browser.address,
             &browser.home_search,
@@ -154,6 +168,7 @@ impl BrowserWindow {
             }
         })
         .detach();
+        browser.publish_internal_pages(cx);
         window.focus(&browser.page_focus);
         browser
     }
@@ -263,6 +278,87 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    fn refresh_settings_page(&self) {
+        if self
+            .tabs
+            .active()
+            .is_some_and(|tab| tab.address.starts_with("sid://settings"))
+        {
+            self.command(browser_core::NavigationCommand::Reload);
+        }
+    }
+
+    pub(crate) fn publish_internal_pages(&self, cx: &gpui::App) {
+        let path = self
+            .session_file
+            .as_ref()
+            .and_then(|file| file.parent())
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| "Guest session".into());
+        self.internal_pages.publish(
+            &self.profile,
+            self.sidebar.open,
+            &self.profile_name(cx),
+            &path,
+            self.system_light,
+            &self.tabs,
+        );
+    }
+
+    pub(crate) fn apply_internal_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(update) = self.internal_pages.take_update() else {
+            return;
+        };
+        self.profile.follow_system_theme = update.follow_system_theme;
+        self.profile.light = if update.follow_system_theme {
+            self.system_light
+        } else {
+            update.light
+        };
+        self.profile.accent = update.accent;
+        self.profile.show_home_button = update.show_home_button;
+        self.profile.show_download_button = update.show_download_button;
+        self.profile.agent_panel_left = update.agent_panel_left;
+        self.profile.search_engine = update.search_engine;
+        self.profile.restore_session = update.restore_session;
+        if self.profile.site_preferences != update.site {
+            self.engine.set_site_preferences(&update.site);
+            self.profile.site_preferences = update.site;
+        }
+        self.profile.bookmark_bar = update.bookmark_bar;
+        self.profile.show_full_urls = update.show_full_urls;
+        self.profile.horizontal_tabs = update.horizontal_tabs;
+        self.profile.hide_tabs = update.hide_tabs;
+        self.profile.start_color = update.start_color;
+        self.profile.start_clock = update.start_clock;
+        self.profile.start_greeting = update.start_greeting;
+        self.profile.start_shortcuts = update.start_shortcuts;
+        if update.clear_history {
+            self.profile.history.clear();
+        }
+        if update.open_profiles {
+            self.show_profile_picker(crate::profile_picker::PickerMode::List, window, cx);
+        }
+        if update.reveal_agent_config {
+            self.reveal_agent_settings(cx);
+        }
+        let agent_changed = self.sidebar.open != update.agent_open;
+        self.sidebar.open = update.agent_open;
+        if agent_changed
+            && !self.sidebar.open
+            && self
+                .sidebar
+                .input
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        {
+            self.focus_page(window);
+        }
+        self.save_profile();
+        cx.notify();
+    }
+
     pub(crate) fn toggle_rail(&mut self, cx: &mut Context<Self>) {
         if self.profile.horizontal_tabs {
             self.profile.horizontal_tabs = false;
@@ -279,6 +375,13 @@ impl BrowserWindow {
 
 pub(crate) fn local_now() -> time::OffsetDateTime {
     time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
+}
+
+fn light_appearance(window: &Window) -> bool {
+    matches!(
+        window.appearance(),
+        gpui::WindowAppearance::Light | gpui::WindowAppearance::VibrantLight
+    )
 }
 
 fn visible_address(tabs: &Tabs) -> String {

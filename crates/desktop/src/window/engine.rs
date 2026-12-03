@@ -9,6 +9,7 @@ impl BrowserWindow {
         if self.closing {
             return false;
         }
+        self.apply_internal_pages(window, cx);
         for event in self.engine.take_events() {
             match event {
                 EngineEvent::Shortcut(id, shortcut) => {

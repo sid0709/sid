@@ -1,4 +1,4 @@
-use browser_core::{BookmarkBar, NEW_TAB, NavigationCommand, TabId};
+use browser_core::{NEW_TAB, NavigationCommand, TabId};
 use gpui::{Context, Div, div, prelude::*};
 
 use crate::{
@@ -9,71 +9,6 @@ use crate::{
 };
 
 use super::{Popup, body, detail, row, scroll};
-
-pub(super) fn settings(
-    browser: &BrowserWindow,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Div {
-    let light = browser.profile.light;
-    let show_agent = browser.sidebar.open;
-    let bookmark_mode = match browser.profile.bookmark_bar {
-        BookmarkBar::Always => "Bookmarks Bar: Always",
-        BookmarkBar::StartPage => "Bookmarks Bar: Start Page",
-        BookmarkBar::Hidden => "Bookmarks Bar: Hidden",
-    };
-    body("Settings", palette).child(
-        scroll("toolbar-settings")
-            .child(
-                row("menu-workspaces", "home", "Workspaces", palette).on_click(cx.listener(
-                    |view, _, window, cx| view.toggle_popup(Popup::Workspaces, window, cx),
-                )),
-            )
-            .child(
-                row("menu-bookmark-visibility", "star", bookmark_mode, palette).on_click(
-                    cx.listener(|view, _, _, cx| {
-                        view.profile.bookmark_bar = match view.profile.bookmark_bar {
-                            BookmarkBar::Always => BookmarkBar::StartPage,
-                            BookmarkBar::StartPage => BookmarkBar::Hidden,
-                            BookmarkBar::Hidden => BookmarkBar::Always,
-                        };
-                        view.save_profile();
-                        cx.notify();
-                    }),
-                ),
-            )
-            .child(
-                row(
-                    "menu-appearance",
-                    "moon",
-                    if light {
-                        "Dark Appearance"
-                    } else {
-                        "Light Appearance"
-                    },
-                    palette,
-                )
-                .on_click(cx.listener(|view, _, _, cx| {
-                    view.profile.light = !view.profile.light;
-                    view.save_profile();
-                    cx.notify();
-                })),
-            )
-            .child(
-                row(
-                    "menu-agent",
-                    "sid-mark",
-                    if show_agent {
-                        "Hide Sid Panel"
-                    } else {
-                        "Show Sid Panel"
-                    },
-                    palette,
-                )
-                .on_click(cx.listener(|view, _, window, cx| view.toggle_agent(window, cx))),
-            ),
-    )
-}
 
 pub(super) fn tab(
     browser: &BrowserWindow,

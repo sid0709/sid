@@ -8,9 +8,7 @@ use gpui::{
 use crate::{
     assets::textures,
     data::MEMORIES,
-    model::{
-        AmbientDot, FlowParticle, NodeRuntime, Pulse, SharedRects, pt_of_endpoint,
-    },
+    model::{AmbientDot, FlowParticle, NodeRuntime, Pulse, SharedRects, pt_of_endpoint},
     theme::{SfTheme, rgba_f},
 };
 
@@ -23,11 +21,7 @@ fn qpt(p0: (f32, f32), c: (f32, f32), p1: (f32, f32), t: f32) -> (f32, f32) {
 }
 
 /// Full-window drifting aurora blobs + radially masked 26×26 dot grain grid.
-pub(crate) fn background_canvas(
-    now_ms: f64,
-    calm: bool,
-    theme: SfTheme,
-) -> impl IntoElement {
+pub(crate) fn background_canvas(now_ms: f64, calm: bool, theme: SfTheme) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
@@ -200,10 +194,7 @@ pub(crate) fn stage_neural_canvas(snap: NeuralSnapshot) -> impl IntoElement {
             let (hox, hoy) = {
                 let r = snap.rects.borrow();
                 if let Some(hb) = r.hero {
-                    (
-                        hb.origin.x.to_f64() as f32,
-                        hb.origin.y.to_f64() as f32,
-                    )
+                    (hb.origin.x.to_f64() as f32, hb.origin.y.to_f64() as f32)
                 } else {
                     return;
                 }
@@ -260,19 +251,17 @@ pub(crate) fn stage_neural_canvas(snap: NeuralSnapshot) -> impl IntoElement {
             // Skill -> Center links
             for n in snap.nodes.iter().filter(|n| n.is_skill) {
                 let hot_l = is_hot(n);
-                paint_curve(
-                    window,
-                    (hox + n.x, hoy + n.y),
-                    (cx, cy),
-                    hot_l,
-                    0.0,
-                    false,
-                );
+                paint_curve(window, (hox + n.x, hoy + n.y), (cx, cy), hot_l, 0.0, false);
             }
 
             // Memory -> Skill curved links (also collect Bezier triples for ambient flow dots)
-            let mut flow_curves: Vec<(&'static str, &'static str, (f32, f32), (f32, f32), (f32, f32))> =
-                Vec::with_capacity(16);
+            let mut flow_curves: Vec<(
+                &'static str,
+                &'static str,
+                (f32, f32),
+                (f32, f32),
+                (f32, f32),
+            )> = Vec::with_capacity(16);
             for mdef in MEMORIES {
                 let Some(mn) = snap.nodes.iter().find(|n| n.id == mdef.id) else {
                     continue;
@@ -330,7 +319,10 @@ pub(crate) fn stage_neural_canvas(snap: NeuralSnapshot) -> impl IntoElement {
                     let q = qpt(a, c, b, t);
                     let r = 7.0;
                     let _ = window.paint_image(
-                        Bounds::new(point(px(q.0 - r), px(q.1 - r)), size(px(r * 2.0), px(r * 2.0))),
+                        Bounds::new(
+                            point(px(q.0 - r), px(q.1 - r)),
+                            size(px(r * 2.0), px(r * 2.0)),
+                        ),
                         Corners::default(),
                         dot_img.clone(),
                         0,
@@ -501,8 +493,14 @@ pub(crate) fn paint_conic_ring(
         let a0 = angle_offset + i as f32 * step;
         let a1 = a0 + step * 1.15; // slight overlap avoids hairline seams
         let mut pb = PathBuilder::stroke(px(thickness));
-        pb.move_to(point(px(cx + radius * a0.cos()), px(cy + radius * a0.sin())));
-        pb.line_to(point(px(cx + radius * a1.cos()), px(cy + radius * a1.sin())));
+        pb.move_to(point(
+            px(cx + radius * a0.cos()),
+            px(cy + radius * a0.sin()),
+        ));
+        pb.line_to(point(
+            px(cx + radius * a1.cos()),
+            px(cy + radius * a1.sin()),
+        ));
         if let Ok(path) = pb.build() {
             window.paint_path(path, col);
         }

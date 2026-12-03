@@ -1,4 +1,4 @@
-use browser_core::{EngineEvent, PageMenu, web_address};
+use browser_core::{EngineEvent, PageMenu, navigation_address};
 use cef::{
     Browser, CefString, ContextMenuHandler, ContextMenuParams, Frame, ImplContextMenuHandler,
     ImplContextMenuParams as _, ImplMenuModel as _, MenuModel, WrapContextMenuHandler, rc::Rc as _,
@@ -25,7 +25,7 @@ wrap_context_menu_handler! {
             let menu = PageMenu {
                 x: params.xcoord(),
                 y: params.ycoord(),
-                link: web_address(&CefString::from(&params.link_url()).to_string()),
+                link: navigation_address(&CefString::from(&params.link_url()).to_string()),
                 has_selection: !CefString::from(&params.selection_text()).to_string().is_empty(),
                 editable: params.is_editable() != 0,
             };

@@ -1,8 +1,8 @@
 use std::f32::consts::TAU;
 
 use gpui::{
-    BoxShadow, Context, Div, FontWeight, IntoElement, ObjectFit, PathBuilder, SharedString,
-    canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px,
+    BoxShadow, Context, Div, FontWeight, IntoElement, ObjectFit, PathBuilder, SharedString, canvas,
+    div, linear_color_stop, linear_gradient, point, prelude::*, px,
 };
 
 use crate::{
@@ -132,28 +132,33 @@ pub(crate) fn render(
                 .flex()
                 .flex_wrap()
                 .gap(px(6.0))
-                .children(SUGGESTIONS.iter().enumerate().map(|(i, &(kind, label, full))| {
-                    div()
-                        .id(("sugg", i))
-                        .h(px(28.0))
-                        .px(px(11.0))
-                        .rounded(px(14.0))
-                        .bg(theme.glass2)
-                        .border_1()
-                        .border_color(theme.hair)
-                        .flex()
-                        .items_center()
-                        .gap(px(5.0))
-                        .text_size(px(11.5))
-                        .text_color(theme.ink2)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(theme.accs).border_color(theme.accm))
-                        .child(div().text_color(theme.ink3).child(kind))
-                        .child(label)
-                        .on_click(cx.listener(move |view, _, window, cx| {
-                            view.handle_input(full.to_string(), false, window, cx);
-                        }))
-                })),
+                .children(
+                    SUGGESTIONS
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &(kind, label, full))| {
+                            div()
+                                .id(("sugg", i))
+                                .h(px(28.0))
+                                .px(px(11.0))
+                                .rounded(px(14.0))
+                                .bg(theme.glass2)
+                                .border_1()
+                                .border_color(theme.hair)
+                                .flex()
+                                .items_center()
+                                .gap(px(5.0))
+                                .text_size(px(11.5))
+                                .text_color(theme.ink2)
+                                .cursor_pointer()
+                                .hover(move |s| s.bg(theme.accs).border_color(theme.accm))
+                                .child(div().text_color(theme.ink3).child(kind))
+                                .child(label)
+                                .on_click(cx.listener(move |view, _, window, cx| {
+                                    view.handle_input(full.to_string(), false, window, cx);
+                                }))
+                        }),
+                ),
         )
 }
 
@@ -369,70 +374,65 @@ fn render_message(
                 )
                 // Extracted rows
                 .when(!rows.is_empty(), |c| {
-                    c.child(
-                        div()
-                            .mt(px(8.0))
-                            .flex()
-                            .flex_col()
-                            .gap(px(5.0))
-                            .children(rows.iter().map(|r| {
-                                let val_el = match &r.value {
-                                    AnalyzeValue::Plain(s) => div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .text_color(theme.ink)
-                                        .child(SharedString::from(s.clone()))
-                                        .into_any_element(),
-                                    AnalyzeValue::BoldLead { bold, rest } => div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .flex()
-                                        .flex_wrap()
-                                        .text_color(theme.ink)
-                                        .child(
-                                            div()
-                                                .font_weight(FontWeight::BOLD)
-                                                .child(SharedString::from(bold.clone())),
-                                        )
-                                        .child(SharedString::from(rest.clone()))
-                                        .into_any_element(),
-                                    AnalyzeValue::Memories(items) => div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .flex()
-                                        .flex_wrap()
-                                        .gap(px(4.0))
-                                        .children(items.iter().map(|&(_, label)| {
-                                            div()
-                                                .px(px(7.0))
-                                                .py(px(1.5))
-                                                .rounded(px(9.0))
-                                                .bg(theme.accs)
-                                                .text_color(theme.acc)
-                                                .text_size(px(11.0))
-                                                .font_weight(FontWeight::MEDIUM)
-                                                .child(label)
-                                        }))
-                                        .into_any_element(),
-                                };
-                                div()
+                    c.child(div().mt(px(8.0)).flex().flex_col().gap(px(5.0)).children(
+                        rows.iter().map(|r| {
+                            let val_el = match &r.value {
+                                AnalyzeValue::Plain(s) => div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_color(theme.ink)
+                                    .child(SharedString::from(s.clone()))
+                                    .into_any_element(),
+                                AnalyzeValue::BoldLead { bold, rest } => div()
+                                    .flex_1()
+                                    .min_w_0()
                                     .flex()
-                                    .items_start()
-                                    .gap(px(8.0))
-                                    .text_size(px(12.0))
+                                    .flex_wrap()
+                                    .text_color(theme.ink)
                                     .child(
                                         div()
-                                            .w(px(64.0))
-                                            .flex_none()
-                                            .pt(px(1.0))
-                                            .text_size(px(10.5))
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(theme.ink3)
-                                            .child(SharedString::from(r.key.to_uppercase())),
+                                            .font_weight(FontWeight::BOLD)
+                                            .child(SharedString::from(bold.clone())),
                                     )
-                                    .child(val_el)
-                            })),
-                    )
+                                    .child(SharedString::from(rest.clone()))
+                                    .into_any_element(),
+                                AnalyzeValue::Memories(items) => div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap(px(4.0))
+                                    .children(items.iter().map(|&(_, label)| {
+                                        div()
+                                            .px(px(7.0))
+                                            .py(px(1.5))
+                                            .rounded(px(9.0))
+                                            .bg(theme.accs)
+                                            .text_color(theme.acc)
+                                            .text_size(px(11.0))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(label)
+                                    }))
+                                    .into_any_element(),
+                            };
+                            div()
+                                .flex()
+                                .items_start()
+                                .gap(px(8.0))
+                                .text_size(px(12.0))
+                                .child(
+                                    div()
+                                        .w(px(64.0))
+                                        .flex_none()
+                                        .pt(px(1.0))
+                                        .text_size(px(10.5))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(theme.ink3)
+                                        .child(SharedString::from(r.key.to_uppercase())),
+                                )
+                                .child(val_el)
+                        }),
+                    ))
                 });
             sid_row(theme, enter_t, card).into_any_element()
         }
@@ -466,47 +466,38 @@ fn render_message(
                                 .child(SharedString::from(prompt.clone())),
                         ),
                 )
-                .child(
-                    div()
-                        .mt(px(8.0))
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(6.0))
-                        .children(choices.iter().enumerate().map(|(ci, choice)| {
-                            let is_sel = selected.as_deref() == Some(choice.as_str());
-                            let choice_val = choice.clone();
-                            div()
-                                .id(("q-chip", msg_id * 16 + ci))
-                                .h(px(30.0))
-                                .px(px(12.0))
-                                .rounded(px(15.0))
-                                .border_1()
-                                .border_color(if is_sel { theme.acc } else { theme.accm })
-                                .bg(if is_sel { theme.acc } else { theme.glass2 })
-                                .text_color(if is_sel {
-                                    hex_rgb(0xffffff)
-                                } else {
-                                    theme.acc
-                                })
-                                .text_size(px(12.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .flex()
-                                .items_center()
-                                .opacity(if used && !is_sel { 0.35 } else { 1.0 })
-                                .when(!used, |btn| {
-                                    btn.cursor_pointer()
-                                        .hover(move |s| {
-                                            s.bg(theme.acc)
-                                                .border_color(theme.acc)
-                                                .text_color(hex_rgb(0xffffff))
-                                        })
-                                        .on_click(cx.listener(move |view, _, window, cx| {
-                                            view.answer_question(choice_val.clone(), window, cx);
-                                        }))
-                                })
-                                .child(SharedString::from(choice.clone()))
-                        })),
-                );
+                .child(div().mt(px(8.0)).flex().flex_wrap().gap(px(6.0)).children(
+                    choices.iter().enumerate().map(|(ci, choice)| {
+                        let is_sel = selected.as_deref() == Some(choice.as_str());
+                        let choice_val = choice.clone();
+                        div()
+                            .id(("q-chip", msg_id * 16 + ci))
+                            .h(px(30.0))
+                            .px(px(12.0))
+                            .rounded(px(15.0))
+                            .border_1()
+                            .border_color(if is_sel { theme.acc } else { theme.accm })
+                            .bg(if is_sel { theme.acc } else { theme.glass2 })
+                            .text_color(if is_sel { hex_rgb(0xffffff) } else { theme.acc })
+                            .text_size(px(12.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .flex()
+                            .items_center()
+                            .opacity(if used && !is_sel { 0.35 } else { 1.0 })
+                            .when(!used, |btn| {
+                                btn.cursor_pointer()
+                                    .hover(move |s| {
+                                        s.bg(theme.acc)
+                                            .border_color(theme.acc)
+                                            .text_color(hex_rgb(0xffffff))
+                                    })
+                                    .on_click(cx.listener(move |view, _, window, cx| {
+                                        view.answer_question(choice_val.clone(), window, cx);
+                                    }))
+                            })
+                            .child(SharedString::from(choice.clone()))
+                    }),
+                ));
             sid_row(theme, enter_t, bubble).into_any_element()
         }
 
@@ -539,46 +530,37 @@ fn render_message(
                             mission_title
                         ))),
                 )
-                .child(
-                    div()
-                        .mt(px(8.0))
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(6.0))
-                        .children(option_labels.iter().enumerate().map(|(oi, label)| {
-                            let is_sel = picked == Some(oi);
-                            div()
-                                .id(("opt-chip", msg_id * 16 + oi))
-                                .h(px(30.0))
-                                .px(px(12.0))
-                                .rounded(px(15.0))
-                                .border_1()
-                                .border_color(if is_sel { theme.acc } else { theme.accm })
-                                .bg(if is_sel { theme.acc } else { theme.glass2 })
-                                .text_color(if is_sel {
-                                    hex_rgb(0xffffff)
-                                } else {
-                                    theme.acc
-                                })
-                                .text_size(px(12.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .flex()
-                                .items_center()
-                                .opacity(if used && !is_sel { 0.35 } else { 1.0 })
-                                .when(!used, |btn| {
-                                    btn.cursor_pointer()
-                                        .hover(move |s| {
-                                            s.bg(theme.acc)
-                                                .border_color(theme.acc)
-                                                .text_color(hex_rgb(0xffffff))
-                                        })
-                                        .on_click(cx.listener(move |view, _, _, cx| {
-                                            view.pick_mission_option(mission_id, oi, cx);
-                                        }))
-                                })
-                                .child(SharedString::from(label.clone()))
-                        })),
-                );
+                .child(div().mt(px(8.0)).flex().flex_wrap().gap(px(6.0)).children(
+                    option_labels.iter().enumerate().map(|(oi, label)| {
+                        let is_sel = picked == Some(oi);
+                        div()
+                            .id(("opt-chip", msg_id * 16 + oi))
+                            .h(px(30.0))
+                            .px(px(12.0))
+                            .rounded(px(15.0))
+                            .border_1()
+                            .border_color(if is_sel { theme.acc } else { theme.accm })
+                            .bg(if is_sel { theme.acc } else { theme.glass2 })
+                            .text_color(if is_sel { hex_rgb(0xffffff) } else { theme.acc })
+                            .text_size(px(12.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .flex()
+                            .items_center()
+                            .opacity(if used && !is_sel { 0.35 } else { 1.0 })
+                            .when(!used, |btn| {
+                                btn.cursor_pointer()
+                                    .hover(move |s| {
+                                        s.bg(theme.acc)
+                                            .border_color(theme.acc)
+                                            .text_color(hex_rgb(0xffffff))
+                                    })
+                                    .on_click(cx.listener(move |view, _, _, cx| {
+                                        view.pick_mission_option(mission_id, oi, cx);
+                                    }))
+                            })
+                            .child(SharedString::from(label.clone()))
+                    }),
+                ));
             sid_row(theme, enter_t, bubble).into_any_element()
         }
 

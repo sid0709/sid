@@ -1833,6 +1833,7 @@ dependencies = [
  "browser-core",
  "cef",
  "cocoa 0.26.0",
+ "getrandom 0.4.3",
  "objc",
  "raw-window-handle",
  "serde_json",

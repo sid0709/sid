@@ -207,22 +207,6 @@ pub(crate) fn open_browser(
         }
     });
     let session_file = data.as_ref().map(|path| path.join("session.json"));
-    let mut tabs = if let Some(session) = session_file.as_ref().filter(|path| path.exists()) {
-        Tabs::restore(Session::load(session).unwrap_or_else(|error| {
-            eprintln!("Sid: could not read the session: {error}");
-            Session::default()
-        }))
-    } else if id == Some(0) {
-        initial_tabs(local_now().date().to_julian_day())
-    } else {
-        Tabs::default()
-    };
-    for address in addresses {
-        tabs.open(address);
-    }
-    if tabs.active().is_none() {
-        tabs.open(NEW_TAB.into());
-    }
     let profile = if let Some(path) = data {
         Profile::load(&path.join("browser.json"))
             .unwrap_or_else(|error| {
@@ -239,6 +223,25 @@ pub(crate) fn open_browser(
     } else {
         Profile::default()
     };
+    let mut tabs = if let Some(session) = session_file
+        .as_ref()
+        .filter(|path| profile.restore_session && path.exists())
+    {
+        Tabs::restore(Session::load(session).unwrap_or_else(|error| {
+            eprintln!("Sid: could not read the session: {error}");
+            Session::default()
+        }))
+    } else if id == Some(0) && profile.restore_session {
+        initial_tabs(local_now().date().to_julian_day())
+    } else {
+        Tabs::default()
+    };
+    for address in addresses {
+        tabs.open(address);
+    }
+    if tabs.active().is_none() {
+        tabs.open(NEW_TAB.into());
+    }
     let engine = state.runtime.engine(match id {
         Some(0) => Storage::Default,
         Some(id) => Storage::Profile(id),

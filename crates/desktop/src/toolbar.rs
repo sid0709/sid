@@ -192,8 +192,26 @@ fn trailing(
                 .on_click(cx.listener(|view, _, window, cx| view.show_full_agent(window, cx))),
         )
         .when(!compact, |row| {
-            row.child(chrome_button("extension", 34., palette, true).on_click(
-                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Extensions, window, cx)),
+            row.when(browser.profile.show_home_button, |row| {
+                row.child(
+                    chrome_button("home", 34., palette, true).on_click(cx.listener(
+                        |view, _, window, cx| {
+                            view.open_url(browser_core::NEW_TAB.into(), false, window, cx)
+                        },
+                    )),
+                )
+            })
+            .when(browser.profile.show_download_button, |row| {
+                row.child(
+                    chrome_button("download-circle", 34., palette, true).on_click(cx.listener(
+                        |view, _, window, cx| view.open_builtin("sid://downloads", window, cx),
+                    )),
+                )
+            })
+            .child(chrome_button("extension", 34., palette, true).on_click(
+                cx.listener(|view, _, window, cx| {
+                    view.open_builtin("sid://extensions", window, cx)
+                }),
             ))
             .child(chrome_button("shield", 34., palette, true).on_click(
                 cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)),

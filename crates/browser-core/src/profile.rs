@@ -1,7 +1,7 @@
 use std::{io, path::Path};
 
 use crate::{
-    NEW_TAB,
+    NEW_TAB, navigation_address,
     session::{load_json, save_json},
     web_address,
 };
@@ -46,11 +46,19 @@ pub struct Profile {
     pub show_full_urls: bool,
     pub hide_tabs: bool,
     pub light: bool,
+    pub follow_system_theme: bool,
+    pub accent: Option<u32>,
+    pub show_home_button: bool,
+    pub show_download_button: bool,
+    pub agent_panel_left: bool,
     pub bookmark_bar: BookmarkBar,
     pub start_color: usize,
     pub start_clock: bool,
     pub start_greeting: bool,
     pub start_shortcuts: bool,
+    pub search_engine: SearchEngine,
+    pub restore_session: bool,
+    pub site_preferences: SitePreferences,
 }
 
 impl Default for Profile {
@@ -64,11 +72,19 @@ impl Default for Profile {
             show_full_urls: false,
             hide_tabs: false,
             light: false,
+            follow_system_theme: false,
+            accent: None,
+            show_home_button: false,
+            show_download_button: false,
+            agent_panel_left: false,
             bookmark_bar: BookmarkBar::Always,
             start_color: 1,
             start_clock: true,
             start_greeting: true,
             start_shortcuts: true,
+            search_engine: SearchEngine::default(),
+            restore_session: true,
+            site_preferences: SitePreferences::default(),
         }
     }
 }
@@ -90,7 +106,7 @@ impl Profile {
     }
 
     pub fn toggle_bookmark(&mut self, title: &str, url: &str) -> bool {
-        let Some(url) = web_address(url).filter(|url| url != NEW_TAB) else {
+        let Some(url) = navigation_address(url).filter(|url| url != NEW_TAB) else {
             return false;
         };
         if self.is_bookmarked(&url) {
@@ -164,4 +180,74 @@ mod tests {
                 .is_bookmarked("https://example.org/")
         );
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum SearchEngine {
+    #[default]
+    Google,
+    DuckDuckGo,
+    Bing,
+    Kagi,
+}
+
+impl SearchEngine {
+    pub const ALL: [Self; 4] = [Self::Google, Self::DuckDuckGo, Self::Bing, Self::Kagi];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Google => "google",
+            Self::DuckDuckGo => "duckduckgo",
+            Self::Bing => "bing",
+            Self::Kagi => "kagi",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Google => "Google",
+            Self::DuckDuckGo => "DuckDuckGo",
+            Self::Bing => "Bing",
+            Self::Kagi => "Kagi",
+        }
+    }
+
+    pub fn endpoint(self) -> &'static str {
+        match self {
+            Self::Google => "https://www.google.com/search",
+            Self::DuckDuckGo => "https://duckduckgo.com/",
+            Self::Bing => "https://www.bing.com/search",
+            Self::Kagi => "https://kagi.com/search",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct SitePreferences {
+    pub javascript: bool,
+    pub images: bool,
+    pub popups: bool,
+    pub download_pdf: bool,
+    pub rules: std::collections::BTreeMap<String, SiteRule>,
+}
+
+impl Default for SitePreferences {
+    fn default() -> Self {
+        Self {
+            javascript: true,
+            images: true,
+            popups: false,
+            download_pdf: false,
+            rules: Default::default(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct SiteRule {
+    pub javascript: Option<bool>,
+    pub images: Option<bool>,
+    pub popups: Option<bool>,
 }

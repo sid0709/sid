@@ -20,6 +20,7 @@ actions!(
         BookmarkPage,
         CopyAddress,
         OpenHistory,
+        OpenSettings,
         Dismiss,
         Quit
     ]
@@ -63,6 +64,7 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-d"), BookmarkPage, None),
         KeyBinding::new(&format!("{primary}-shift-c"), CopyAddress, None),
         KeyBinding::new(&format!("{primary}-y"), OpenHistory, None),
+        KeyBinding::new(&format!("{primary}-,"), OpenSettings, None),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "ctrl-cmd-s"
@@ -84,7 +86,10 @@ pub(crate) fn install(cx: &mut App) {
     cx.set_menus(vec![
         Menu {
             name: "Sid".into(),
-            items: vec![MenuItem::action("Quit Sid", Quit)],
+            items: vec![
+                MenuItem::action("Settings…", OpenSettings),
+                MenuItem::action("Quit Sid", Quit),
+            ],
         },
         Menu {
             name: "File".into(),
@@ -125,6 +130,7 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
         BrowserShortcut::Bookmark => Box::new(BookmarkPage),
         BrowserShortcut::CopyAddress => Box::new(CopyAddress),
         BrowserShortcut::History => Box::new(OpenHistory),
+        BrowserShortcut::Settings => Box::new(OpenSettings),
         BrowserShortcut::AgentPanel => Box::new(ToggleSidebar),
         BrowserShortcut::TabSidebar => Box::new(ToggleTabRail),
         BrowserShortcut::Stop => Box::new(Dismiss),

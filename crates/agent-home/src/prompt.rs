@@ -265,7 +265,12 @@ impl AgentPrompt {
         }
     }
 
-    fn on_mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_mouse_down(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.selecting = true;
         window.focus(&self.focus_handle);
         let idx = self.index_for_mouse_position(event.position);

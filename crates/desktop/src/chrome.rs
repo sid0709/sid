@@ -52,11 +52,11 @@ pub(crate) fn canvas(palette: Palette, workspace: usize) -> gpui::Rgba {
 }
 
 pub(crate) fn accent(palette: Palette) -> u32 {
-    if palette.dark {
+    palette.accent.unwrap_or(if palette.dark {
         0x8faaff
     } else {
         crate::lively::ACCENT
-    }
+    })
 }
 
 pub(crate) fn shadow(y: f32, blur: f32, color: u32) -> BoxShadow {

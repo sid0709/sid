@@ -11,6 +11,7 @@ use super::BrowserWindow;
 
 impl Render for BrowserWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        self.publish_internal_pages(cx);
         if self.full_agent
             && let Some(agent) = &self.agent
         {
@@ -29,7 +30,8 @@ impl BrowserWindow {
         let size = window.viewport_size();
         let width = size.width.to_f64() as f32;
         let sidebar_width = self.sidebar.width(width);
-        let palette = chrome::palette(self.profile.light);
+        let mut palette = chrome::palette(self.profile.light);
+        palette.accent = self.profile.accent;
         let horizontal = self.uses_horizontal_tabs(width);
         let rail_visible = !horizontal && !self.profile.hide_tabs;
         let (rail_width, moving) = if horizontal {
@@ -59,6 +61,9 @@ impl BrowserWindow {
             .when(rail_width > 0., |root| {
                 root.child(tabs::vertical(self, rail_width, palette, window, cx))
             })
+            .when(self.profile.agent_panel_left, |root| {
+                root.child(self.sidebar.render(sidebar_width, self.profile.light, cx))
+            })
             .child(
                 div()
                     .flex_1()
@@ -86,7 +91,9 @@ impl BrowserWindow {
                             .child(self.viewport.render(self, page_width, palette, window, cx)),
                     ),
             )
-            .child(self.sidebar.render(sidebar_width, self.profile.light, cx))
+            .when(!self.profile.agent_panel_left, |root| {
+                root.child(self.sidebar.render(sidebar_width, self.profile.light, cx))
+            })
             .when_some(page_popup, |root, popup| {
                 root.child(
                     gpui::deferred(if popup.toolbar_menu() {
@@ -144,6 +151,9 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &OpenHistory, window, cx| {
                 view.toggle_popup(popup::Popup::History, window, cx)
             }))
+            .on_action(cx.listener(|view, _: &OpenSettings, window, cx| {
+                view.open_builtin("sid://settings", window, cx);
+            }))
             .on_action(cx.listener(|view, _: &CopyAddress, _, cx| view.copy_address(cx)))
             .on_action(cx.listener(|view, _: &Dismiss, window, cx| {
                 if view.popup.is_some() {
@@ -174,13 +184,7 @@ fn page_overlay(
         .map_or((width - menu_width - 8., 94.), |point| {
             (point.x.to_f64() as f32, point.y.to_f64() as f32)
         });
-    let right_aligned = matches!(popup, popup::Popup::Settings | popup::Popup::Extensions);
-    let left = (if right_aligned {
-        x - menu_width + 8.
-    } else {
-        x
-    })
-    .clamp(8., (width - menu_width - 8.).max(8.));
+    let left = x.clamp(8., (width - menu_width - 8.).max(8.));
     let top = if popup.at_pointer() { y } else { y + 24. };
     let top = top.clamp(
         4.,
