@@ -1,4 +1,5 @@
-use browser_core::{EngineEvent, NavigationCommand};
+use browser_core::{EngineEvent, NEW_TAB, NavigationCommand};
+use engine_cef::Viewport;
 use gpui::{Context, SharedString, Window};
 use raw_window_handle::HasWindowHandle;
 
@@ -35,7 +36,11 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::OpenTab(source, address) => {
-                    if self.sidebar.follows_popup(source)
+                    if (self.sidebar.follows_popup(source)
+                        || self
+                            .full_run
+                            .as_ref()
+                            .is_some_and(|run| run.follows_popup(source)))
                         && self.tabs.active().is_some_and(|tab| tab.id == source)
                     {
                         self.engine
@@ -93,6 +98,33 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
+        if self.full_agent
+            && let (Some(run), Some(tab), Ok(parent)) = (
+                &self.full_run,
+                self.tabs.active(),
+                HasWindowHandle::window_handle(window),
+            )
+            && run.tab == tab.id
+            && tab.address != NEW_TAB
+        {
+            let viewport = self.viewport.bounds().unwrap_or_else(|| {
+                let size = window.viewport_size();
+                Viewport {
+                    x: 0,
+                    y: 0,
+                    width: (size.width.to_f64() as i32).max(1),
+                    height: (size.height.to_f64() as i32).max(1),
+                    scale: window.scale_factor(),
+                }
+            });
+            if let Err(error) = self
+                .engine
+                .prepare_page(tab.id, &tab.address, parent, viewport)
+            {
+                self.finish_full_agent(Err(error.to_string()), cx);
+            }
+        }
+        self.poll_full_agent(window, cx);
         self.poll_agent(window, cx);
         #[cfg(target_os = "linux")]
         if self

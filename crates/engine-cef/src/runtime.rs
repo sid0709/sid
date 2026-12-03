@@ -241,6 +241,28 @@ impl Engine {
         parent: WindowHandle<'_>,
         viewport: Viewport,
     ) -> io::Result<bool> {
+        if !self.prepare_page(id, address, parent, viewport)? {
+            return Ok(false);
+        }
+        let changed = self.active != Some(id);
+        if changed {
+            self.hide_active();
+            if let Some(page) = self.pages.get(&id) {
+                page.set_visible(true);
+            }
+            self.active = Some(id);
+        }
+        Ok(changed)
+    }
+
+    /// Prepares a page for automation while leaving the native view hidden.
+    pub fn prepare_page(
+        &mut self,
+        id: TabId,
+        address: &str,
+        parent: WindowHandle<'_>,
+        viewport: Viewport,
+    ) -> io::Result<bool> {
         if !self.runtime.0.ready.load(Ordering::Acquire) {
             return Ok(false);
         }
@@ -294,20 +316,14 @@ impl Engine {
                 self.context.as_mut(),
             )
             .ok_or_else(|| io::Error::other("CEF could not create the page"))?;
-            self.pages.insert(id, Page::new(browser, platform));
-        }
-        let changed = self.active != Some(id);
-        if changed {
-            self.hide_active();
-            if let Some(page) = self.pages.get(&id) {
-                page.set_visible(true);
-            }
-            self.active = Some(id);
+            let page = Page::new(browser, platform);
+            page.set_visible(false);
+            self.pages.insert(id, page);
         }
         if let Some(page) = self.pages.get_mut(&id) {
             page.resize(viewport);
         }
-        Ok(changed)
+        Ok(true)
     }
 
     #[cfg(any(target_os = "macos", target_os = "windows"))]

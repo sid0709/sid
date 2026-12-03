@@ -196,6 +196,7 @@ fn render_lane(
         }
         MissionStatus::NeedsYou => rail.bg(theme.acc),
         MissionStatus::Done => rail.bg(theme.ok),
+        MissionStatus::Stopped => rail.bg(theme.brd),
     };
 
     // Status badge pill
@@ -238,6 +239,16 @@ fn render_lane(
                 }])
                 .child("Needs you")
         }
+        MissionStatus::Stopped => div()
+            .flex_none()
+            .px(px(8.0))
+            .py(px(3.0))
+            .rounded(px(10.0))
+            .bg(theme.hair)
+            .text_color(theme.ink2)
+            .text_size(px(10.5))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child("Stopped"),
         MissionStatus::Done => div()
             .flex_none()
             .px(px(8.0))

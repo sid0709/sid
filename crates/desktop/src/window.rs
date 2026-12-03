@@ -1,3 +1,4 @@
+mod agent;
 mod bookmarks;
 mod engine;
 
@@ -17,13 +18,13 @@ use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, SharedString, Timer, Window,
 };
 
-use agent_home::AgentHome;
+use agent_home::{AgentHome, LiveRequest};
 
 use crate::{
     address_bar::AddressBar,
     app,
     chrome::{RailMotion, WORKSPACES, popup::Popup},
-    sidebar::Sidebar,
+    sidebar::{Sidebar, agent::Run},
     viewport::ViewportState,
 };
 
@@ -47,6 +48,7 @@ pub(crate) struct BrowserWindow {
     pub(crate) sidebar: Sidebar,
     pub(crate) agent: Option<Entity<AgentHome>>,
     pub(crate) full_agent: bool,
+    pub(crate) full_run: Option<Run>,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,
@@ -100,6 +102,7 @@ impl BrowserWindow {
             sidebar,
             agent: None,
             full_agent: false,
+            full_run: None,
             page_focus: cx.focus_handle(),
         };
         app::install_window_lifecycle(window, cx);
@@ -189,6 +192,9 @@ impl BrowserWindow {
             self.closing = true;
             self.sidebar
                 .stop(&mut self.engine, "Browser window closed.");
+            if let Some(run) = self.full_run.take() {
+                run.cleanup(&mut self.engine);
+            }
             if let Some(file) = &self.session_file
                 && let Err(error) = self.tabs.snapshot().save(file)
             {
@@ -259,10 +265,19 @@ impl BrowserWindow {
             let agent = cx.new(AgentHome::new);
             let browser = cx.weak_entity();
             agent.update(cx, |home, _| {
+                home.enable_live_agent();
                 home.on_show_browser(move |window, cx| {
                     let _ = browser.update(cx, |view, cx| view.show_browser(window, cx));
                 });
             });
+            cx.subscribe_in(
+                &agent,
+                window,
+                |view, _, request: &LiveRequest, window, cx| {
+                    view.handle_full_agent(request, window, cx);
+                },
+            )
+            .detach();
             self.agent = Some(agent);
         }
         self.full_agent = true;

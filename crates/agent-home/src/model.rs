@@ -135,6 +135,7 @@ pub(crate) enum MissionStatus {
     Running,
     NeedsYou,
     Done,
+    Stopped,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

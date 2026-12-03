@@ -471,7 +471,7 @@ fn render_message(
                         let is_sel = selected.as_deref() == Some(choice.as_str());
                         let choice_val = choice.clone();
                         div()
-                            .id(("q-chip", msg_id * 16 + ci))
+                            .id(gpui::SharedString::from(format!("q-chip-{msg_id}-{ci}")))
                             .h(px(30.0))
                             .px(px(12.0))
                             .rounded(px(15.0))
@@ -492,7 +492,12 @@ fn render_message(
                                             .text_color(hex_rgb(0xffffff))
                                     })
                                     .on_click(cx.listener(move |view, _, window, cx| {
-                                        view.answer_question(choice_val.clone(), window, cx);
+                                        view.answer_question(
+                                            msg_id,
+                                            choice_val.clone(),
+                                            window,
+                                            cx,
+                                        );
                                     }))
                             })
                             .child(SharedString::from(choice.clone()))

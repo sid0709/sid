@@ -1,4 +1,7 @@
+mod live;
 mod view;
+
+pub use live::{LiveQuestion, LiveQuestionKind, LiveRequest};
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -66,6 +69,7 @@ pub struct AgentHome {
     on_browser: Option<Box<dyn Fn(&mut Window, &mut App)>>,
     scrolled_messages: usize,
     compact_pane: view::Pane,
+    live: Option<live::Live>,
 }
 
 struct PendingQuestion {
@@ -144,6 +148,7 @@ impl AgentHome {
             on_browser: None,
             scrolled_messages: 0,
             compact_pane: view::Pane::Chat,
+            live: None,
         };
         home.seed_nodes();
         home.seed_missions();
@@ -179,7 +184,7 @@ impl AgentHome {
     }
 
     pub(crate) fn answering(&self) -> bool {
-        self.pending_question.is_some()
+        self.pending_question.is_some() || self.live_answering()
     }
 
     pub(crate) fn current_state_label(&self) -> (String, String) {
@@ -212,6 +217,9 @@ impl AgentHome {
         let text = self.prompt.read(cx).text().trim().to_owned();
         if text.is_empty() {
             self.focus_prompt(window, cx);
+            if self.live_running() {
+                return;
+            }
             self.set_sid(SidClip::Listen, "Yes?".into(), " · I’m listening".into());
             self.cue_sid(1600.0, SidClip::Idle, "Idle", " · ready when you are");
             return;
@@ -296,6 +304,9 @@ impl AgentHome {
     }
 
     pub(crate) fn hand_off_today(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        if self.live_running() {
+            return;
+        }
         let Some(index) = self.today_items.iter().position(|item| item.id == id) else {
             return;
         };
@@ -354,6 +365,10 @@ impl AgentHome {
             let message_id = pending.message_id;
             self.finish_question(message_id, key, text);
             cx.notify();
+            return;
+        }
+        if !demo && self.live.is_some() && (!self.busy || self.live_running()) {
+            self.submit_live(text, cx);
             return;
         }
         if self.busy {
@@ -446,13 +461,20 @@ impl AgentHome {
 
     pub(crate) fn answer_question(
         &mut self,
+        message_id: usize,
         choice: String,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.answer_live(message_id, choice.clone(), cx) {
+            return;
+        }
         let Some(pending) = self.pending_question.as_ref() else {
             return;
         };
+        if pending.message_id != message_id {
+            return;
+        }
         let key = pending.key;
         let message_id = pending.message_id;
         self.finish_question(message_id, key, choice);
@@ -914,9 +936,11 @@ impl AgentHome {
             self.hovered_node = None;
             self.pinned_tip_until = 0.0;
         }
-        self.tick_missions(dt, now);
-        self.tick_cues(now);
-        self.tick_pops(now);
+        if !self.live_running() {
+            self.tick_missions(dt, now);
+            self.tick_cues(now);
+            self.tick_pops(now);
+        }
         self.tick_flows(now);
         self.pulses
             .retain(|pulse| now - pulse.start_ms < pulse.dur_ms * 1.25);
