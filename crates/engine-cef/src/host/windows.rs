@@ -74,7 +74,7 @@ impl PageHost {
 
     fn apply_overlay(&self, host: &BrowserHost) {
         use windows_sys::Win32::Graphics::Gdi::{
-            CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, SetWindowRgn,
+            CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, RGN_DIFF, SetWindowRgn,
         };
         let window = host.window_handle().0.cast();
         // SAFETY: CEF provides a live HWND on the UI thread. SetWindowRgn takes ownership
@@ -88,23 +88,26 @@ impl PageHost {
             let scale = |value| (value as f32 * self.viewport.scale).round() as i32;
             let left = scale(rect.x - self.viewport.x);
             let top = scale(rect.y - self.viewport.y);
-            let drop = CreateRectRgn(
+            let diameter = scale(rect.radius * 2);
+            let cutout = CreateRoundRectRgn(
                 left,
                 top,
                 left + scale(rect.width),
                 top + scale(rect.height),
+                diameter,
+                diameter,
             );
             let region = CreateRectRgn(0, 0, bounds.width, bounds.height);
             if !region.is_null() {
-                if drop.is_null()
-                    || CombineRgn(region, region, drop, RGN_DIFF) == 0
+                if cutout.is_null()
+                    || CombineRgn(region, region, cutout, RGN_DIFF) == 0
                     || SetWindowRgn(window, region, 1) == 0
                 {
                     DeleteObject(region);
                 }
             }
-            if !drop.is_null() {
-                DeleteObject(drop);
+            if !cutout.is_null() {
+                DeleteObject(cutout);
             }
         }
     }

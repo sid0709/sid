@@ -5,6 +5,31 @@ use crate::{lively::Palette, window::BrowserWindow};
 
 use super::{Popup, menu_body, row, separator};
 
+pub(super) fn start_page(palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    menu_body(palette)
+        .child(
+            row("start-new-tab", "plus", "New Tab", palette)
+                .on_click(cx.listener(|view, _, window, cx| view.new_tab(window, cx))),
+        )
+        .child(
+            row(
+                "start-customize-page",
+                "controls",
+                "Customize Start Page",
+                palette,
+            )
+            .on_click(cx.listener(|view, _, window, cx| {
+                view.close_popup(window, cx);
+                view.start_customize = true;
+                cx.notify();
+            })),
+        )
+        .child(
+            row("start-show-bookmarks", "bookmark", "Bookmarks", palette).on_click(
+                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Bookmarks, window, cx)),
+            ),
+        )
+}
 pub(super) fn page(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     let nav = browser
         .tabs

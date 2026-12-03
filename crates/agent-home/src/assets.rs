@@ -42,7 +42,10 @@ pub fn load(path: &str) -> Option<Cow<'static, [u8]>> {
             Some((n, w)) => (n, w),
             None => (rest, "1.8"),
         };
-        let artwork = ICON_PATHS.iter().find(|(k, _)| *k == name).map(|(_, d)| *d)?;
+        let artwork = ICON_PATHS
+            .iter()
+            .find(|(k, _)| *k == name)
+            .map(|(_, d)| *d)?;
         let markup = format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round">{artwork}</svg>"#
         );
@@ -117,8 +120,8 @@ pub(crate) fn decode_clip(clip: SidClip) -> Option<Arc<RenderImage>> {
     let mut decoder = WebPDecoder::new(Cursor::new(bytes)).ok()?;
     let _ = decoder.set_background_color(ImgRgba([0, 0, 0, 0]));
     let mut frames = Vec::new();
-    for frame in decoder.into_frames() {
-        let mut frame = frame.ok()?;
+    // image 0.25.1's WebP iterator reports end-of-animation as an error.
+    for mut frame in decoder.into_frames().map_while(Result::ok) {
         for px in frame.buffer_mut().chunks_exact_mut(4) {
             px.swap(0, 2);
         }
@@ -380,3 +383,16 @@ const ICON_PATHS: &[(&str, &str)] = &[
         r#"<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>"#,
     ),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bundled_avatar_animations_decode_all_frames() {
+        for clip in SidClip::all() {
+            let image = decode_clip(clip).expect("the bundled avatar clip decodes");
+            assert!(image.frame_count() > 1);
+        }
+    }
+}

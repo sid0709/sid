@@ -17,6 +17,7 @@ use super::bookmarks;
 pub(crate) enum Popup {
     More,
     Page,
+    StartPage,
     TabBar,
     BookmarkBar,
     TabSearch,
@@ -56,7 +57,12 @@ impl Popup {
     pub(crate) fn at_pointer(self) -> bool {
         matches!(
             self,
-            Self::Page | Self::Tab(_) | Self::TabBar | Self::BookmarkBar | Self::BookmarkItem(..)
+            Self::Page
+                | Self::StartPage
+                | Self::Tab(_)
+                | Self::TabBar
+                | Self::BookmarkBar
+                | Self::BookmarkItem(..)
         )
     }
 }
@@ -70,6 +76,7 @@ pub(crate) fn panel(
     let content = match popup {
         Popup::More => menus::browser_menu(browser, palette, cx),
         Popup::Page => context::page(browser, palette, cx),
+        Popup::StartPage => context::start_page(palette, cx),
         Popup::TabBar => context::tab_bar(browser, palette, cx),
         Popup::BookmarkBar => context::bookmark_bar(browser, palette, cx),
         Popup::TabSearch => context::tab_search(browser, palette, cx),
@@ -102,7 +109,7 @@ pub(crate) fn panel(
         .id("browser-popup")
         .relative()
         .occlude()
-        .rounded(px(20.))
+        .rounded(px(if popup.at_pointer() { 12. } else { 20. }))
         .border_1()
         .border_color(rgb(palette.outline))
         .bg(rgb(palette.surface))

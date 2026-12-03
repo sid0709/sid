@@ -120,6 +120,10 @@ impl BrowserWindow {
                     view.close(tab.id, window, cx);
                 }
             }))
+            .on_action(cx.listener(|view, _: &ReopenTab, window, cx| view.reopen_tab(window, cx)))
+            .on_action(cx.listener(|view, _: &SearchTabs, window, cx| {
+                view.begin_input(popup::Popup::TabSearch, "", window, cx);
+            }))
             .on_action(cx.listener(|view, _: &NextTab, window, cx| view.cycle(false, window, cx)))
             .on_action(
                 cx.listener(|view, _: &PreviousTab, window, cx| view.cycle(true, window, cx)),
@@ -185,6 +189,10 @@ fn page_overlay(
         .w(px(menu_width))
         .max_h(px((height - top - 8.).max(30.)))
         .overflow_y_scroll()
-        .child(browser.viewport.capture_overlay())
+        .child(
+            browser
+                .viewport
+                .capture_overlay(if popup.at_pointer() { 12 } else { 20 }),
+        )
         .child(popup::panel(browser, popup, palette, cx))
 }

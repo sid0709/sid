@@ -63,6 +63,8 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
         (code, true, _, _, false, shift) if control != command => match (code, shift) {
             (0x4c, false) => Some(Address),
             (0x54, false) => Some(NewTab),
+            (0x54, true) => Some(ReopenTab),
+            (0x41, true) => Some(SearchTabs),
             (0x57, false) => Some(CloseTab),
             (0x52, false) => Some(Reload),
             (0x44, false) => Some(Bookmark),

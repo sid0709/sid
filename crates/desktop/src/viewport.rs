@@ -23,7 +23,7 @@ impl ViewportState {
         self.bounds.get()
     }
 
-    pub(crate) fn capture_overlay(&self) -> impl IntoElement {
+    pub(crate) fn capture_overlay(&self, radius: i32) -> impl IntoElement {
         let overlay = self.overlay.clone();
         canvas(
             move |bounds, _, _| {
@@ -32,6 +32,7 @@ impl ViewportState {
                     y: bounds.top().to_f64().floor() as i32,
                     width: bounds.size.width.to_f64().ceil() as i32,
                     height: bounds.size.height.to_f64().ceil() as i32,
+                    radius,
                 }));
             },
             |_, _, _, _| {},
@@ -96,9 +97,8 @@ impl ViewportState {
                 .on_mouse_down(
                     gpui::MouseButton::Right,
                     cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
-                        view.page_menu = browser_core::PageMenu::default();
                         view.show_context(
-                            crate::chrome::popup::Popup::Page,
+                            crate::chrome::popup::Popup::StartPage,
                             event.position,
                             window,
                             cx,

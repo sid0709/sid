@@ -1,21 +1,19 @@
+mod view;
+
 use std::{
     collections::{HashMap, VecDeque},
     time::Instant,
 };
 
-use gpui::{
-    App, Context, Entity, Focusable as _, IntoElement, Render, ScrollHandle, Window, div,
-    prelude::*, px,
-};
+use gpui::{App, AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
 
 use crate::{
-    assets::decode_clip,
-    canvas::{self, NeuralSnapshot},
-    chat, hero, missions, today, top_bar,
+    assets::{decode_clip, decode_clip_first_frame},
     data::{self, MEMORIES, ResultKind, SKILLS, live_pop_items, step},
+    hero,
     logic::{self, Classified, OrderPlan, START_MINUTES, build_plan, today_and_friday_labels},
     model::*,
-    prompt::{AgentPrompt, PromptSubmit},
+    prompt::AgentPrompt,
     theme::SfTheme,
 };
 
@@ -43,7 +41,7 @@ pub struct AgentHome {
     pub(crate) hovered_today: Option<&'static str>,
     pub(crate) hovered_node: Option<&'static str>,
     pinned_tip_until: f64,
-    pub(crate) pending_question: Option<PendingQuestion>,
+    pending_question: Option<PendingQuestion>,
     plan: Option<OrderPlan>,
     answers: HashMap<&'static str, String>,
     demo: bool,
@@ -62,6 +60,7 @@ pub struct AgentHome {
     announced: Vec<usize>,
     on_browser: Option<Box<dyn Fn(&mut Window, &mut App)>>,
     scrolled_messages: usize,
+    compact_pane: view::Pane,
 }
 
 struct PendingQuestion {
@@ -96,9 +95,7 @@ enum CueKind {
 impl AgentHome {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let (today_date, friday_label) = today_and_friday_labels();
-        let prompt = cx.new(|cx| {
-            AgentPrompt::new(cx, "Ask Sid anything — or give him an order…")
-        });
+        let prompt = cx.new(|cx| AgentPrompt::new(cx, "Ask Sid anything — or give him an order…"));
         let mut home = Self {
             started: Instant::now(),
             last_tick: 0.0,
@@ -142,6 +139,7 @@ impl AgentHome {
             announced: Vec::new(),
             on_browser: None,
             scrolled_messages: 0,
+            compact_pane: view::Pane::Chat,
         };
         home.seed_nodes();
         home.seed_missions();
@@ -151,8 +149,10 @@ impl AgentHome {
             "Good morning, Andrew. Three missions are already moving — the gift for Sora needs your pick. Tell me anything, or tap Run demo.".into(),
             None,
         );
-        home.cues
-            .push_back(Cue::At(4200.0, CueKind::SetSid(SidClip::Idle, "Idle".into(), " · ready when you are".into())));
+        home.cues.push_back(Cue::At(
+            4200.0,
+            CueKind::SetSid(SidClip::Idle, "Idle".into(), " · ready when you are".into()),
+        ));
         home.load_clips(cx);
         home.sync_prompt_colors(cx);
         home
@@ -182,10 +182,12 @@ impl AgentHome {
         (self.label_main.clone(), self.label_sub.clone())
     }
 
-    pub(crate) fn active_sid_frame(
-        &self,
-    ) -> Option<(std::sync::Arc<gpui::RenderImage>, usize)> {
-        let (clip, image) = self.clips.iter().find(|(clip, _)| *clip == self.sid_clip)?;
+    pub(crate) fn active_sid_frame(&self) -> Option<(std::sync::Arc<gpui::RenderImage>, usize)> {
+        let (clip, image) = self
+            .clips
+            .iter()
+            .find(|(clip, _)| *clip == self.sid_clip)
+            .or_else(|| self.clips.first())?;
         let count = image.frame_count().max(1);
         let elapsed = (self.now_ms() - self.clip_changed_ms).max(0.0);
         let index = (elapsed / 67.0) as usize;
@@ -225,10 +227,8 @@ impl AgentHome {
         } else {
             "Remind me to call Mom at 7".to_owned()
         };
-        self.cues.push_back(Cue::At(
-            self.now_ms() + 1800.0,
-            CueKind::User(text),
-        ));
+        self.cues
+            .push_back(Cue::At(self.now_ms() + 1800.0, CueKind::User(text)));
         window.request_animation_frame();
         cx.notify();
     }
@@ -302,8 +302,18 @@ impl AgentHome {
         let title = spec.title.clone();
         self.today_items[index].handed = true;
         let mission_id = self.spawn_mission(spec, false, false);
-        self.pulse(PulseEndpoint::TodayItem(id), PulseEndpoint::Sid, false, 900.0);
-        self.pulse(PulseEndpoint::Sid, PulseEndpoint::Mission(mission_id), false, 900.0);
+        self.pulse(
+            PulseEndpoint::TodayItem(id),
+            PulseEndpoint::Sid,
+            false,
+            900.0,
+        );
+        self.pulse(
+            PulseEndpoint::Sid,
+            PulseEndpoint::Mission(mission_id),
+            false,
+            900.0,
+        );
         if !self.busy {
             self.set_sid(SidClip::Work, "Working".into(), format!(" · {title}"));
         }
@@ -360,7 +370,8 @@ impl AgentHome {
                 let reply = logic::chat_reply(&text, self.prefs.humor, self.chat_replies);
                 self.set_sid(SidClip::Think, "Thinking".into(), " · just a chat".into());
                 let at = self.now_ms();
-                self.cues.push_back(Cue::At(at + 700.0, CueKind::Typing(true)));
+                self.cues
+                    .push_back(Cue::At(at + 700.0, CueKind::Typing(true)));
                 self.cues.push_back(Cue::At(
                     at + 1400.0,
                     CueKind::Sid {
@@ -370,11 +381,16 @@ impl AgentHome {
                         bold: None,
                     },
                 ));
-                self.cues.push_back(Cue::At(at + 1400.0, CueKind::Typing(false)));
+                self.cues
+                    .push_back(Cue::At(at + 1400.0, CueKind::Typing(false)));
                 self.cues.push_back(Cue::At(
                     at + 1600.0,
                     CueKind::SetSid(
-                        if self.prefs.humor { SidClip::Humor } else { SidClip::Idle },
+                        if self.prefs.humor {
+                            SidClip::Humor
+                        } else {
+                            SidClip::Idle
+                        },
                         "Idle".into(),
                         " · ready when you are".into(),
                     ),
@@ -386,13 +402,20 @@ impl AgentHome {
                 self.answers.clear();
                 let plan = build_plan(info, self.friday_label.clone());
                 self.plan = Some(plan);
-                self.set_sid(SidClip::Think, "Analyzing".into(), " · thinking it through".into());
+                self.set_sid(
+                    SidClip::Think,
+                    "Analyzing".into(),
+                    " · thinking it through".into(),
+                );
                 let at = self.now_ms();
-                self.cues.push_back(Cue::At(at + 400.0, CueKind::AnalyzeOpen));
+                self.cues
+                    .push_back(Cue::At(at + 400.0, CueKind::AnalyzeOpen));
                 let rows = self.plan.as_ref().map(|plan| plan.rows.len()).unwrap_or(0);
                 for index in 0..rows {
-                    self.cues
-                        .push_back(Cue::At(at + 900.0 + index as f64 * 650.0, CueKind::AnalyzeRow(index)));
+                    self.cues.push_back(Cue::At(
+                        at + 900.0 + index as f64 * 650.0,
+                        CueKind::AnalyzeRow(index),
+                    ));
                 }
                 let after = at + 1000.0 + rows as f64 * 650.0;
                 self.cues.push_back(Cue::At(after, CueKind::AnalyzeClose));
@@ -403,7 +426,10 @@ impl AgentHome {
                         order: true,
                         text: format!(
                             "Got it — {} A few quick questions so I get it right.",
-                            self.plan.as_ref().map(|plan| plan.ack.clone()).unwrap_or_default()
+                            self.plan
+                                .as_ref()
+                                .map(|plan| plan.ack.clone())
+                                .unwrap_or_default()
                         ),
                         bold: None,
                     },
@@ -414,7 +440,12 @@ impl AgentHome {
         cx.notify();
     }
 
-    pub(crate) fn answer_question(&mut self, choice: String, _window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn answer_question(
+        &mut self,
+        choice: String,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(pending) = self.pending_question.as_ref() else {
             return;
         };
@@ -424,36 +455,45 @@ impl AgentHome {
         cx.notify();
     }
 
-    pub(crate) fn pick_mission_option(&mut self, mission_id: usize, index: usize, cx: &mut Context<Self>) {
+    pub(crate) fn pick_mission_option(
+        &mut self,
+        mission_id: usize,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) {
         self.choose_option(mission_id, index);
         cx.notify();
     }
 
     fn choose_option(&mut self, mission_id: usize, index: usize) {
-        let ready = self.missions.iter_mut().find(|mission| mission.id == mission_id).and_then(|mission| {
-            if mission.status != MissionStatus::NeedsYou || mission.picked.is_some() {
-                return None;
-            }
-            mission.picked = Some(index);
-            let title = mission.title.clone();
-            let choice = mission
-                .options
-                .as_ref()
-                .and_then(|options| options.get(index))
-                .map(|option| option.title.clone())
-                .unwrap_or_default();
-            let has_post = !mission.post.is_empty();
-            if has_post {
-                mission.phase = MissionPhase::Post;
-                mission.status = MissionStatus::Running;
-                mission.step_index = 0;
-                mission.elapsed_ms = 0.0;
-                if let Some(step) = mission.post.first_mut() {
-                    step.state = StepState::Active;
+        let ready = self
+            .missions
+            .iter_mut()
+            .find(|mission| mission.id == mission_id)
+            .and_then(|mission| {
+                if mission.status != MissionStatus::NeedsYou || mission.picked.is_some() {
+                    return None;
                 }
-            }
-            Some((title, choice, has_post))
-        });
+                mission.picked = Some(index);
+                let title = mission.title.clone();
+                let choice = mission
+                    .options
+                    .as_ref()
+                    .and_then(|options| options.get(index))
+                    .map(|option| option.title.clone())
+                    .unwrap_or_default();
+                let has_post = !mission.post.is_empty();
+                if has_post {
+                    mission.phase = MissionPhase::Post;
+                    mission.status = MissionStatus::Running;
+                    mission.step_index = 0;
+                    mission.elapsed_ms = 0.0;
+                    if let Some(step) = mission.post.first_mut() {
+                        step.state = StepState::Active;
+                    }
+                }
+                Some((title, choice, has_post))
+            });
         let Some((title, choice, has_post)) = ready else {
             return;
         };
@@ -462,7 +502,12 @@ impl AgentHome {
         } else {
             self.finish_mission(mission_id);
         }
-        self.push_sid(Some("Sid".into()), true, format!("Great choice. {choice}."), None);
+        self.push_sid(
+            Some("Sid".into()),
+            true,
+            format!("Great choice. {choice}."),
+            None,
+        );
         for message in &mut self.messages {
             if let ChatKind::OptionsPrompt {
                 mission_id: id,
@@ -474,12 +519,21 @@ impl AgentHome {
                 *selected = Some(index);
             }
         }
-        self.pulse(PulseEndpoint::Mission(mission_id), PulseEndpoint::Sid, false, 800.0);
+        self.pulse(
+            PulseEndpoint::Mission(mission_id),
+            PulseEndpoint::Sid,
+            false,
+            800.0,
+        );
     }
 
     pub(crate) fn focus_mission(&mut self, mission_id: usize, cx: &mut Context<Self>) {
         let until = self.now_ms() + 1400.0;
-        if let Some(mission) = self.missions.iter_mut().find(|mission| mission.id == mission_id) {
+        if let Some(mission) = self
+            .missions
+            .iter_mut()
+            .find(|mission| mission.id == mission_id)
+        {
             mission.open = true;
             mission.flash_until_ms = until;
         }
@@ -487,26 +541,48 @@ impl AgentHome {
     }
 
     pub(crate) fn toggle_mission_open(&mut self, mission_id: usize, cx: &mut Context<Self>) {
-        if let Some(mission) = self.missions.iter_mut().find(|mission| mission.id == mission_id) {
+        if let Some(mission) = self
+            .missions
+            .iter_mut()
+            .find(|mission| mission.id == mission_id)
+        {
             mission.open = !mission.open;
         }
         cx.notify();
     }
 
     fn load_clips(&self, cx: &mut Context<Self>) {
-        let task = cx.background_executor().spawn(async {
-            SidClip::all()
-                .into_iter()
-                .filter_map(|clip| decode_clip(clip).map(|image| (clip, image)))
-                .collect::<Vec<_>>()
-        });
+        let background = cx.background_executor().clone();
         cx.spawn(async move |this, cx| {
-            let clips = task.await;
-            this.update(cx, |home, cx| {
-                home.clips = clips;
-                cx.notify();
-            })
-            .ok();
+            if let Some(image) = background
+                .spawn(async { decode_clip_first_frame(SidClip::Intro) })
+                .await
+            {
+                let _ = this.update(cx, |home, cx| {
+                    home.clips.push((SidClip::Intro, image));
+                    cx.notify();
+                });
+            }
+            let clips = [SidClip::Intro, SidClip::Idle].into_iter().chain(
+                SidClip::all()
+                    .into_iter()
+                    .filter(|clip| !matches!(clip, SidClip::Intro | SidClip::Idle)),
+            );
+            for clip in clips {
+                let Some(image) = background.spawn(async move { decode_clip(clip) }).await else {
+                    continue;
+                };
+                if this
+                    .update(cx, |home, cx| {
+                        home.clips.retain(|(current, _)| *current != clip);
+                        home.clips.push((clip, image));
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
         })
         .detach();
     }
@@ -521,7 +597,9 @@ impl AgentHome {
 
     fn seed_nodes(&mut self) {
         let count = MEMORIES.len() + SKILLS.len();
-        let phases = (0..count).map(|_| self.rand_unit() * 6.28).collect::<Vec<_>>();
+        let phases = (0..count)
+            .map(|_| self.rand_unit() * 6.28)
+            .collect::<Vec<_>>();
         let mut nodes = Vec::with_capacity(count);
         for (index, memory) in MEMORIES.iter().enumerate() {
             nodes.push(NodeRuntime {
@@ -581,9 +659,27 @@ impl AgentHome {
                 wait_step("Holding 3 best fares", "travel", 5000.0),
             ],
             Some(vec![
-                data::opt_big("Korean Air KE1203", "08:10 · 12A & 12B", "$92", Some("per person"), true),
-                data::opt_big("Jeju Air 7C113", "09:05 · 14F & 14E", "$61", Some("per person"), false),
-                data::opt_big("Asiana OZ8915", "11:20 · 9A & 9B", "$88", Some("per person"), false),
+                data::opt_big(
+                    "Korean Air KE1203",
+                    "08:10 · 12A & 12B",
+                    "$92",
+                    Some("per person"),
+                    true,
+                ),
+                data::opt_big(
+                    "Jeju Air 7C113",
+                    "09:05 · 14F & 14E",
+                    "$61",
+                    Some("per person"),
+                    false,
+                ),
+                data::opt_big(
+                    "Asiana OZ8915",
+                    "11:20 · 9A & 9B",
+                    "$88",
+                    Some("per person"),
+                    false,
+                ),
             ]),
             vec![
                 step("Booking window seats", "travel", 1500.0),
@@ -685,7 +781,11 @@ impl AgentHome {
                 text: step.text,
                 node: step.node,
                 dur_ms: step.dur_ms,
-                state: if index == 0 { StepState::Active } else { StepState::Pending },
+                state: if index == 0 {
+                    StepState::Active
+                } else {
+                    StepState::Pending
+                },
                 at: None,
             })
             .collect::<Vec<_>>();
@@ -743,8 +843,13 @@ impl AgentHome {
     fn finish_question(&mut self, message_id: usize, key: &'static str, choice: String) {
         self.pending_question = None;
         self.answers.insert(key, choice.clone());
-        if let Some(message) = self.messages.iter_mut().find(|message| message.id == message_id)
-            && let ChatKind::Question { selected, active, .. } = &mut message.kind
+        if let Some(message) = self
+            .messages
+            .iter_mut()
+            .find(|message| message.id == message_id)
+            && let ChatKind::Question {
+                selected, active, ..
+            } = &mut message.kind
         {
             *selected = Some(choice.clone());
             *active = false;
@@ -755,20 +860,28 @@ impl AgentHome {
             .as_ref()
             .is_some_and(|plan| self.answers.len() < plan.questions.len());
         if more {
-            self.cues.push_back(Cue::At(self.now_ms() + 350.0, CueKind::Ask));
+            self.cues
+                .push_back(Cue::At(self.now_ms() + 350.0, CueKind::Ask));
         } else {
-            self.cues.push_back(Cue::At(self.now_ms() + 300.0, CueKind::Spawn));
+            self.cues
+                .push_back(Cue::At(self.now_ms() + 300.0, CueKind::Spawn));
         }
     }
 
     fn finish_mission(&mut self, mission_id: usize) {
-        let Some(mission) = self.missions.iter_mut().find(|mission| mission.id == mission_id) else {
+        let Some(mission) = self
+            .missions
+            .iter_mut()
+            .find(|mission| mission.id == mission_id)
+        else {
             return;
         };
         if mission.status == MissionStatus::Done {
             return;
         }
-        let picked = mission.picked.and_then(|index| mission.options.as_ref()?.get(index));
+        let picked = mission
+            .picked
+            .and_then(|index| mission.options.as_ref()?.get(index));
         mission.result_text = Some(mission.result_kind.format(picked));
         mission.status = MissionStatus::Done;
         let title = mission.title.clone();
@@ -777,7 +890,12 @@ impl AgentHome {
         self.set_sid(SidClip::Done, "Done".into(), format!(" · {title}"));
         if foreground && !self.announced.contains(&mission_id) {
             self.announced.push(mission_id);
-            self.push_sid(Some("Mission complete".into()), true, format!("Done ✓ {result}"), None);
+            self.push_sid(
+                Some("Mission complete".into()),
+                true,
+                format!("Done ✓ {result}"),
+                None,
+            );
             self.busy = false;
             self.demo = false;
             self.cue_sid(2200.0, SidClip::Idle, "Idle", " · ready when you are");
@@ -796,7 +914,8 @@ impl AgentHome {
         self.tick_cues(now);
         self.tick_pops(now);
         self.tick_flows(now);
-        self.pulses.retain(|pulse| now - pulse.start_ms < pulse.dur_ms * 1.25);
+        self.pulses
+            .retain(|pulse| now - pulse.start_ms < pulse.dur_ms * 1.25);
         if self.sid_clip == SidClip::Intro && now - self.clip_changed_ms > 6200.0 {
             self.set_sid(SidClip::Idle, "Idle".into(), " · ready when you are".into());
         }
@@ -811,7 +930,10 @@ impl AgentHome {
                 continue;
             }
             let Some(step) = mission.active_steps().get(mission.step_index) else {
-                if mission.phase == MissionPhase::Pre && mission.options.is_some() && mission.picked.is_none() {
+                if mission.phase == MissionPhase::Pre
+                    && mission.options.is_some()
+                    && mission.picked.is_none()
+                {
                     mission.status = MissionStatus::NeedsYou;
                     mission.flash_until_ms = now + 1600.0;
                     needs.push((mission.id, mission.title.clone(), mission.foreground));
@@ -838,7 +960,10 @@ impl AgentHome {
                 mission.elapsed_ms = 0.0;
                 let done_phase = mission.step_index >= mission.active_steps().len();
                 if done_phase {
-                    if mission.phase == MissionPhase::Pre && mission.options.is_some() && mission.picked.is_none() {
+                    if mission.phase == MissionPhase::Pre
+                        && mission.options.is_some()
+                        && mission.picked.is_none()
+                    {
                         mission.status = MissionStatus::NeedsYou;
                         mission.flash_until_ms = now + 1600.0;
                         needs.push((mission.id, mission.title.clone(), mission.foreground));
@@ -860,7 +985,11 @@ impl AgentHome {
             self.mark_node_hot(node, 1800.0);
         }
         for (id, title, foreground) in needs {
-            self.set_sid(SidClip::Present, "Options ready".into(), format!(" · {title}"));
+            self.set_sid(
+                SidClip::Present,
+                "Options ready".into(),
+                format!(" · {title}"),
+            );
             self.pulse(PulseEndpoint::Sid, PulseEndpoint::Mission(id), false, 900.0);
             if foreground && !self.announced.contains(&id) {
                 self.announce_options(id);
@@ -873,19 +1002,30 @@ impl AgentHome {
 
     fn announce_options(&mut self, mission_id: usize) {
         self.announced.push(mission_id);
-        let prepared = self.missions.iter().find(|mission| mission.id == mission_id).map(|mission| {
-            let labels = mission
-                .options
-                .as_ref()
-                .map(|options| {
-                    options
-                        .iter()
-                        .map(|option| option.title.split(" · ").next().unwrap_or(&option.title).to_owned())
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default();
-            (labels, mission.title.clone())
-        });
+        let prepared = self
+            .missions
+            .iter()
+            .find(|mission| mission.id == mission_id)
+            .map(|mission| {
+                let labels = mission
+                    .options
+                    .as_ref()
+                    .map(|options| {
+                        options
+                            .iter()
+                            .map(|option| {
+                                option
+                                    .title
+                                    .split(" · ")
+                                    .next()
+                                    .unwrap_or(&option.title)
+                                    .to_owned()
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                (labels, mission.title.clone())
+            });
         let Some((labels, title)) = prepared else {
             return;
         };
@@ -903,7 +1043,8 @@ impl AgentHome {
         });
         if self.demo {
             let at = self.now_ms() + 1600.0;
-            self.cues.push_back(Cue::At(at, CueKind::User("pick-0".into())));
+            self.cues
+                .push_back(Cue::At(at, CueKind::User("pick-0".into())));
         }
     }
 
@@ -922,7 +1063,9 @@ impl AgentHome {
                         if let Some(id) = self
                             .missions
                             .iter()
-                            .find(|mission| mission.foreground && mission.status == MissionStatus::NeedsYou)
+                            .find(|mission| {
+                                mission.foreground && mission.status == MissionStatus::NeedsYou
+                            })
                             .map(|mission| mission.id)
                         {
                             self.choose_option(id, 0);
@@ -931,12 +1074,19 @@ impl AgentHome {
                         self.handle_input_from_cue(text);
                     }
                 }
-                CueKind::Sid { tag, order, text, bold } => {
-                    self.messages.retain(|message| !matches!(message.kind, ChatKind::Typing));
+                CueKind::Sid {
+                    tag,
+                    order,
+                    text,
+                    bold,
+                } => {
+                    self.messages
+                        .retain(|message| !matches!(message.kind, ChatKind::Typing));
                     self.push_sid(tag, order, text, bold);
                 }
                 CueKind::Typing(on) => {
-                    self.messages.retain(|message| !matches!(message.kind, ChatKind::Typing));
+                    self.messages
+                        .retain(|message| !matches!(message.kind, ChatKind::Typing));
                     if on {
                         let id = self.fresh_id();
                         let born = self.now_ms();
@@ -995,16 +1145,27 @@ impl AgentHome {
                 self.demo = false;
                 self.answers.clear();
                 self.plan = Some(build_plan(info, self.friday_label.clone()));
-                self.set_sid(SidClip::Think, "Analyzing".into(), " · thinking it through".into());
+                self.set_sid(
+                    SidClip::Think,
+                    "Analyzing".into(),
+                    " · thinking it through".into(),
+                );
                 let at = self.now_ms();
-                self.cues.push_back(Cue::At(at + 300.0, CueKind::AnalyzeOpen));
+                self.cues
+                    .push_back(Cue::At(at + 300.0, CueKind::AnalyzeOpen));
                 let rows = self.plan.as_ref().map(|plan| plan.rows.len()).unwrap_or(0);
                 for index in 0..rows {
-                    self.cues
-                        .push_back(Cue::At(at + 700.0 + index as f64 * 500.0, CueKind::AnalyzeRow(index)));
+                    self.cues.push_back(Cue::At(
+                        at + 700.0 + index as f64 * 500.0,
+                        CueKind::AnalyzeRow(index),
+                    ));
                 }
-                self.cues.push_back(Cue::At(at + 800.0 + rows as f64 * 500.0, CueKind::AnalyzeClose));
-                self.cues.push_back(Cue::At(at + 1100.0 + rows as f64 * 500.0, CueKind::Ask));
+                self.cues.push_back(Cue::At(
+                    at + 800.0 + rows as f64 * 500.0,
+                    CueKind::AnalyzeClose,
+                ));
+                self.cues
+                    .push_back(Cue::At(at + 1100.0 + rows as f64 * 500.0, CueKind::Ask));
             }
             _ => {
                 let reply = logic::chat_reply(&text, self.prefs.humor, self.chat_replies);
@@ -1015,7 +1176,12 @@ impl AgentHome {
     }
 
     fn push_analyze_row(&mut self, index: usize) {
-        let Some(row) = self.plan.as_ref().and_then(|plan| plan.rows.get(index)).cloned() else {
+        let Some(row) = self
+            .plan
+            .as_ref()
+            .and_then(|plan| plan.rows.get(index))
+            .cloned()
+        else {
             return;
         };
         if row.key == "Recalled" {
@@ -1029,9 +1195,12 @@ impl AgentHome {
                 self.pulse(PulseEndpoint::Node(id), PulseEndpoint::Sid, false, 1000.0);
             }
         }
-        if let Some(message) = self.messages.iter_mut().rev().find(|message| {
-            matches!(message.kind, ChatKind::Analyze { .. })
-        }) && let ChatKind::Analyze { rows, .. } = &mut message.kind
+        if let Some(message) = self
+            .messages
+            .iter_mut()
+            .rev()
+            .find(|message| matches!(message.kind, ChatKind::Analyze { .. }))
+            && let ChatKind::Analyze { rows, .. } = &mut message.kind
         {
             rows.push(row);
         }
@@ -1048,7 +1217,14 @@ impl AgentHome {
         };
         self.set_sid(SidClip::Think, "Asking".into(), " · a few details".into());
         let id = self.fresh_id();
-        let auto = if self.demo { question.auto.clone().or_else(|| question.choices.first().cloned()) } else { None };
+        let auto = if self.demo {
+            question
+                .auto
+                .clone()
+                .or_else(|| question.choices.first().cloned())
+        } else {
+            None
+        };
         self.messages.push(ChatMessage {
             id,
             born_ms: self.now_ms(),
@@ -1070,7 +1246,10 @@ impl AgentHome {
     }
 
     fn spawn_from_plan(&mut self) {
-        let spec = self.plan.as_ref().map(|plan| plan.build_mission(&self.answers));
+        let spec = self
+            .plan
+            .as_ref()
+            .map(|plan| plan.build_mission(&self.answers));
         let Some(spec) = spec else {
             self.busy = false;
             return;
@@ -1093,7 +1272,12 @@ impl AgentHome {
                 others_count: others,
             },
         });
-        self.pulse(PulseEndpoint::Sid, PulseEndpoint::Mission(id), false, 1000.0);
+        self.pulse(
+            PulseEndpoint::Sid,
+            PulseEndpoint::Mission(id),
+            false,
+            1000.0,
+        );
         self.pending_question = None;
     }
 
@@ -1116,7 +1300,12 @@ impl AgentHome {
             self.set_sid(SidClip::Listen, "New".into(), format!(" · {title}"));
             self.cue_sid(1400.0, SidClip::Idle, "Idle", " · ready when you are");
         }
-        self.pulse(PulseEndpoint::TodayItem(id), PulseEndpoint::Sid, false, 1100.0);
+        self.pulse(
+            PulseEndpoint::TodayItem(id),
+            PulseEndpoint::Sid,
+            false,
+            1100.0,
+        );
         self.next_pop_at = now + 16_000.0;
     }
 
@@ -1174,10 +1363,8 @@ impl AgentHome {
 
     fn cue_sid(&mut self, delay: f64, clip: SidClip, main: &str, sub: &str) {
         let at = self.now_ms() + delay;
-        self.cues.push_back(Cue::At(
-            at,
-            CueKind::SetSid(clip, main.into(), sub.into()),
-        ));
+        self.cues
+            .push_back(Cue::At(at, CueKind::SetSid(clip, main.into(), sub.into())));
     }
 
     fn push_user(&mut self, text: String) {
@@ -1228,27 +1415,37 @@ impl AgentHome {
         (self.rng >> 8) as f32 / 16_777_216.0
     }
 
-    fn layout(&mut self, width: f32) {
-        let side = if width >= 1000.0 {
-            360.0
-        } else {
-            (width * 0.255).clamp(164.0, 360.0)
-        };
-        let hero_w = (width - 48.0 - 40.0 - side * 2.0).max(220.0);
+    fn layout(&mut self, hero_w: f32, compact: bool) {
         let cx = hero_w * 0.5;
-        let cy = hero::PORTAL_CENTER_Y;
+        let cy = if compact {
+            150.0
+        } else {
+            hero::PORTAL_CENTER_Y
+        };
         let narrow = hero_w < 520.0;
-        let rx_m = if narrow { (hero_w * 0.5 - 24.0).min(172.0) } else { (hero_w * 0.5 - 56.0).min(258.0) };
+        let rx_m = if narrow {
+            (hero_w * 0.5 - 24.0).min(172.0)
+        } else {
+            (hero_w * 0.5 - 56.0).min(258.0)
+        };
         let ry_m = if narrow { 132.0 } else { 156.0 };
         let rx_s = if narrow { 124.0 } else { 168.0 };
         let ry_s = if narrow { 104.0 } else { 126.0 };
         let wobble = if self.prefs.calm { 0.0 } else { 1.0 };
         let t = self.now_ms();
         for node in &mut self.nodes {
-            let (rx, ry) = if node.is_skill { (rx_s, ry_s) } else { (rx_m, ry_m) };
+            let (rx, ry) = if node.is_skill {
+                (rx_s, ry_s)
+            } else {
+                (rx_m, ry_m)
+            };
             let angle = node.angle_deg.to_radians();
-            node.x = cx + angle.cos() * rx + ((t * 0.0006) + f64::from(node.phase)).sin() as f32 * 5.0 * wobble;
-            node.y = cy + angle.sin() * ry + ((t * 0.0005) + f64::from(node.phase) * 1.3).cos() as f32 * 4.0 * wobble;
+            node.x = cx
+                + angle.cos() * rx
+                + ((t * 0.0006) + f64::from(node.phase)).sin() as f32 * 5.0 * wobble;
+            node.y = cy
+                + angle.sin() * ry
+                + ((t * 0.0005) + f64::from(node.phase) * 1.3).cos() as f32 * 4.0 * wobble;
         }
         self.hero_cx = cx;
         self.hero_cy = cy;
@@ -1282,96 +1479,5 @@ fn wait_step(text: &str, node: &'static str, dur_ms: f32) -> MissionStep {
         dur_ms,
         state: StepState::Pending,
         at: None,
-    }
-}
-
-impl Render for AgentHome {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some(pending) = &self.pending_question
-            && let Some(at) = pending.auto_at
-            && self.now_ms() >= at
-            && let Some(choice) = pending.auto.clone()
-        {
-            let key = pending.key;
-            let message_id = pending.message_id;
-            self.finish_question(message_id, key, choice);
-        }
-        self.tick();
-        if self.messages.len() != self.scrolled_messages {
-            self.scrolled_messages = self.messages.len();
-            self.chat_scroll.scroll_to_bottom();
-        }
-        let width = window.viewport_size().width.to_f64() as f32;
-        let height = window.viewport_size().height.to_f64() as f32;
-        self.layout(width);
-        window.request_animation_frame();
-        let theme = SfTheme::get(self.prefs.dark);
-        let side = if width >= 1000.0 {
-            360.0
-        } else {
-            (width * 0.255).clamp(164.0, 360.0)
-        };
-        let hovered = if self.pinned_tip_until > self.now_ms() || self.hovered_node.is_some() {
-            self.hovered_node
-        } else {
-            None
-        };
-        div()
-            .relative()
-            .size_full()
-            .flex()
-            .flex_col()
-            .overflow_hidden()
-            .bg(theme.bg)
-            .text_color(theme.ink)
-            .font_family(".SystemUIFont")
-            .text_size(px(13.0))
-            .on_action(cx.listener(|home, _: &PromptSubmit, window, cx| {
-                home.submit_or_focus(window, cx);
-            }))
-            .child(canvas::background_canvas(self.now_ms(), self.prefs.calm, theme))
-            .child(top_bar::render(self, width, theme, window, cx))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .gap(px(20.0))
-                    .px(px(24.0))
-                    .pb(px(22.0))
-                    .child(canvas::stage_neural_canvas(NeuralSnapshot {
-                        now_ms: self.now_ms(),
-                        theme,
-                        hover_id: hovered,
-                        ambient: self.ambient.clone(),
-                        nodes: self.nodes.clone(),
-                        flows: self.flows.clone(),
-                        hero_cx: self.hero_cx,
-                        hero_cy: self.hero_cy,
-                        rects: self.rects.clone(),
-                    }))
-                    .child(today::render(self, side, theme, cx))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .flex()
-                            .flex_col()
-                            .gap(px(20.0))
-                            .child(hero::render(self, (width - side * 2.0 - 88.0).max(240.0), theme, cx))
-                            .child(chat::render(self, (width - side * 2.0 - 88.0).max(240.0), theme, cx)),
-                    )
-                    .child(missions::render(self, side, theme, cx)),
-            )
-            .child(canvas::fx_overlay_canvas(
-                self.now_ms(),
-                theme,
-                self.pulses.clone(),
-                self.nodes.clone(),
-                self.rects.clone(),
-            ))
-            .children(hero::render_tooltip(self, width, height, theme))
     }
 }

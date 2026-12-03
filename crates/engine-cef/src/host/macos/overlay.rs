@@ -54,25 +54,32 @@ extern "C" fn hit_test(view: &Object, _: Sel, point: NSPoint) -> id {
 unsafe extern "C" {
     fn CGPathCreateMutable() -> *mut c_void;
     fn CGPathAddRect(path: *mut c_void, transform: *const c_void, rect: NSRect);
+    fn CGPathAddRoundedRect(
+        path: *mut c_void,
+        transform: *const c_void,
+        rect: NSRect,
+        corner_width: f64,
+        corner_height: f64,
+    );
     fn CGPathRelease(path: *mut c_void);
 }
 
 pub(super) fn apply(container: id, viewport: Viewport, overlay: Option<OverlayRect>) {
-    let hole = overlay
-        .map(|rect| {
-            let left = (rect.x - viewport.x).max(0);
-            let right = (rect.x + rect.width - viewport.x).min(viewport.width);
-            let top = (rect.y - viewport.y).max(0);
-            let bottom = (rect.y + rect.height - viewport.y).min(viewport.height);
-            NSRect::new(
-                NSPoint::new(f64::from(left), f64::from(viewport.height - bottom)),
-                NSSize::new(
-                    f64::from((right - left).max(0)),
-                    f64::from((bottom - top).max(0)),
+    let (hole, radius) = overlay.map_or(
+        (NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.)), 0.),
+        |rect| {
+            (
+                NSRect::new(
+                    NSPoint::new(
+                        f64::from(rect.x - viewport.x),
+                        f64::from(viewport.height - (rect.y - viewport.y) - rect.height),
+                    ),
+                    NSSize::new(f64::from(rect.width), f64::from(rect.height)),
                 ),
+                f64::from(rect.radius),
             )
-        })
-        .unwrap_or_else(|| NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.)));
+        },
+    );
     // SAFETY: The retained container owns its layer and is used on the AppKit thread. The
     // shape layer retains the path and the container layer retains the shape layer.
     unsafe {
@@ -88,7 +95,7 @@ pub(super) fn apply(container: id, viewport: Viewport, overlay: Option<OverlayRe
         }
         let bounds: NSRect = msg_send![container, bounds];
         CGPathAddRect(path, null_mut(), bounds);
-        CGPathAddRect(path, null_mut(), hole);
+        CGPathAddRoundedRect(path, null_mut(), hole, radius, radius);
         let mask: id = msg_send![class!(CAShapeLayer), layer];
         let rule = NSString::alloc(nil).init_str("even-odd");
         let _: () = msg_send![mask, setFrame: bounds];

@@ -40,6 +40,8 @@ pub enum BrowserShortcut {
     Address,
     NewTab,
     CloseTab,
+    ReopenTab,
+    SearchTabs,
     NextTab,
     PreviousTab,
     Back,

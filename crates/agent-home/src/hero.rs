@@ -7,7 +7,7 @@ use gpui::{
 
 use crate::{
     AgentHome,
-    assets::{sf_icon, sf_icon_w, textures},
+    assets::{sf_icon_w, textures},
     canvas::{paint_circle_stroke, paint_conic_ring},
     data::{MEMORIES, SKILLS},
     model::{MissionStatus, NodeRuntime, SidClip},
@@ -21,6 +21,7 @@ pub(crate) const PORTAL_CENTER_Y: f32 = 172.0;
 pub(crate) fn render(
     home: &AgentHome,
     hero_width: f32,
+    compact: bool,
     theme: SfTheme,
     cx: &Context<AgentHome>,
 ) -> Div {
@@ -74,13 +75,15 @@ pub(crate) fn render(
     };
     let done_elapsed = (now_ms - home.clip_changed_ms) as f32;
 
-    let portal_left = (hero_width - PORTAL_DIAM) * 0.5;
-    let portal_top = PORTAL_CENTER_Y - PORTAL_DIAM * 0.5;
+    let diameter = if compact { 168.0 } else { PORTAL_DIAM };
+    let center_y = if compact { 150.0 } else { PORTAL_CENTER_Y };
+    let portal_left = (hero_width - diameter) * 0.5;
+    let portal_top = center_y - diameter * 0.5;
 
     div()
         .relative()
         .w_full()
-        .h(px(HERO_HEIGHT))
+        .h(px(if compact { 330.0 } else { HERO_HEIGHT }))
         .flex_none()
         // Track hero bounds for neural links & comet endpoints
         .child(
@@ -100,7 +103,7 @@ pub(crate) fn render(
                 .absolute()
                 .left(px(portal_left))
                 .top(px(portal_top))
-                .size(px(PORTAL_DIAM))
+                .size(px(diameter))
                 .child(
                     canvas(
                         move |bounds, _, _| {
@@ -109,7 +112,7 @@ pub(crate) fn render(
                         move |bounds, _, window, _| {
                             let cx = (bounds.origin.x + bounds.size.width * 0.5).to_f64() as f32;
                             let cy = (bounds.origin.y + bounds.size.height * 0.5).to_f64() as f32;
-                            let r = PORTAL_DIAM * 0.5; // 107
+                            let r = diameter * 0.5; // 107
                             let t = if calm { 0.0 } else { (now_ms * 0.001) as f32 };
                             let tex = textures();
 
@@ -239,7 +242,8 @@ pub(crate) fn render(
                                     let phase = if calm {
                                         0.5
                                     } else {
-                                        0.5 - 0.5 * (((t + delay) / 0.7) * std::f32::consts::PI).cos()
+                                        0.5 - 0.5
+                                            * (((t + delay) / 0.7) * std::f32::consts::PI).cos()
                                     };
                                     let len = 4.0 + 12.0 * phase;
                                     let op = 0.4 + 0.6 * phase;
@@ -282,17 +286,29 @@ pub(crate) fn render(
                             }
 
                             // 8. Done burst rings (2 expanding 1.4s ripples)
-                            if clip == SidClip::Done && !calm && done_elapsed >= 0.0 && done_elapsed < 2800.0 {
+                            if clip == SidClip::Done
+                                && !calm
+                                && done_elapsed >= 0.0
+                                && done_elapsed < 2800.0
+                            {
                                 let p = (done_elapsed % 1400.0) / 1400.0;
                                 let ease = 1.0 - (1.0 - p).powi(2);
                                 let br = r * (1.0 + 0.7 * ease);
                                 let ba = 0.9 * (1.0 - ease);
-                                paint_circle_stroke(window, cx, cy, br, 2.0, theme.acc_alpha(ba), 56);
+                                paint_circle_stroke(
+                                    window,
+                                    cx,
+                                    cy,
+                                    br,
+                                    2.0,
+                                    theme.acc_alpha(ba),
+                                    56,
+                                );
                             }
 
                             // 9. Real animated 3D Sid character (`#sid`: 226×226, bottom: 6px)
                             if let Some((img, frame_idx)) = sid_image.clone() {
-                                let sw = 226.0 * sid_scale;
+                                let sw = (if compact { 186.0 } else { 226.0 }) * sid_scale;
                                 let sx = cx - sw * 0.5;
                                 let sy = (bounds.origin.y.to_f64() as f32 + PORTAL_DIAM - 6.0) - sw;
                                 // Soft contact shadow under Sid's feet
@@ -304,7 +320,12 @@ pub(crate) fn render(
                                     shadow_bounds,
                                     Corners::all(px(7.0)),
                                     &[BoxShadow {
-                                        color: rgba_hsla(40, 30, 20, if theme.dark { 0.35 } else { 0.16 }),
+                                        color: rgba_hsla(
+                                            40,
+                                            30,
+                                            20,
+                                            if theme.dark { 0.35 } else { 0.16 },
+                                        ),
                                         offset: point(px(0.), px(6.)),
                                         blur_radius: px(14.),
                                         spread_radius: px(0.),
@@ -329,7 +350,7 @@ pub(crate) fn render(
         .children(
             home.nodes
                 .iter()
-                .map(|n| render_node(home, n, now_ms, theme, cx)),
+                .map(|n| render_node(home, n, now_ms, compact, theme, cx)),
         )
         // State pill centered at top: 296px
         .child(
@@ -337,7 +358,7 @@ pub(crate) fn render(
                 .absolute()
                 .left_0()
                 .right_0()
-                .top(px(296.0))
+                .top(px(if compact { 250.0 } else { 296.0 }))
                 .flex()
                 .justify_center()
                 .child(
@@ -380,7 +401,7 @@ pub(crate) fn render(
                 .absolute()
                 .left_0()
                 .right_0()
-                .top(px(336.0))
+                .top(px(if compact { 288.0 } else { 336.0 }))
                 .flex()
                 .justify_center()
                 .gap(px(14.0))
@@ -452,6 +473,7 @@ fn render_node(
     home: &AgentHome,
     n: &NodeRuntime,
     now_ms: f64,
+    compact: bool,
     theme: SfTheme,
     cx: &Context<AgentHome>,
 ) -> impl IntoElement {
@@ -513,11 +535,7 @@ fn render_node(
                         sk.icon,
                         15.0,
                         "1.9",
-                        if is_hot {
-                            hex_rgb(0xffffff)
-                        } else {
-                            theme.acc
-                        },
+                        if is_hot { hex_rgb(0xffffff) } else { theme.acc },
                     )),
             )
             .when(is_hot || is_self_hover, |col| {
@@ -596,6 +614,7 @@ fn render_node(
                     })
                     .text_color(if is_hot { theme.acc } else { theme.ink2 })
                     .text_center()
+                    .opacity(if compact && !is_hot { 0.0 } else { 1.0 })
                     .child(mem.label),
             )
             .into_any_element()
@@ -660,7 +679,12 @@ pub(crate) fn render_tooltip(
         let linked = mem
             .links
             .iter()
-            .filter_map(|lid| SKILLS.iter().find(|s| s.id == *lid).map(|s| (s.label, true)))
+            .filter_map(|lid| {
+                SKILLS
+                    .iter()
+                    .find(|s| s.id == *lid)
+                    .map(|s| (s.label, true))
+            })
             .collect();
         (
             "MEMORY",
@@ -743,24 +767,19 @@ pub(crate) fn render_tooltip(
                     }),
             )
             .when(!linked_chips.is_empty(), |card| {
-                card.child(
-                    div()
-                        .mt(px(8.0))
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(4.0))
-                        .children(linked_chips.into_iter().map(|(label, is_sk)| {
-                            div()
-                                .px(px(8.0))
-                                .py(px(3.0))
-                                .rounded(px(20.0))
-                                .bg(if is_sk { theme.accs } else { theme.hair })
-                                .text_size(px(10.5))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(if is_sk { theme.acc } else { theme.ink2 })
-                                .child(label)
-                        })),
-                )
+                card.child(div().mt(px(8.0)).flex().flex_wrap().gap(px(4.0)).children(
+                    linked_chips.into_iter().map(|(label, is_sk)| {
+                        div()
+                            .px(px(8.0))
+                            .py(px(3.0))
+                            .rounded(px(20.0))
+                            .bg(if is_sk { theme.accs } else { theme.hair })
+                            .text_size(px(10.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(if is_sk { theme.acc } else { theme.ink2 })
+                            .child(label)
+                    }),
+                ))
             }),
     )
 }

@@ -27,13 +27,11 @@ pub(crate) fn render(
     } else {
         0.0
     };
-    let show_subtitle = width >= 1180.0;
-    let show_toggle_labels = width >= 1220.0;
-    let side_width = if width >= 1380.0 {
-        360.0
-    } else {
-        (width * 0.255).clamp(220.0, 360.0)
-    };
+    let compact = width <= 860.0;
+    let show_subtitle = !compact;
+    let show_toggle_labels = width >= 1120.0;
+    let side_width = (width * 0.29).min(360.0);
+    let (padding, gap) = if compact { (14.0, 10.0) } else { (24.0, 20.0) };
 
     let prompt_focused = home.prompt.read(cx).focus_handle(cx).is_focused(window);
     let prompt_text = home.prompt.read(cx).text().to_owned();
@@ -50,78 +48,97 @@ pub(crate) fn render(
         None
     };
 
+    let brand = div()
+        .h(px(44.0))
+        .flex()
+        .items_center()
+        .gap(px(10.0))
+        .window_control_area(WindowControlArea::Drag)
+        .when(compact, |brand| brand.flex_1().min_w_0())
+        .when(!compact, |brand| {
+            brand.w(px(side_width - mac_inset)).flex_none()
+        })
+        .child(brand_orb(now_ms, calm, theme))
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(17.0))
+                .text_color(theme.ink)
+                .child("Sid"),
+        )
+        .when(show_subtitle, |brand| {
+            brand.child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(px(11.5))
+                    .text_color(theme.ink3)
+                    .ml(px(2.0))
+                    .child("· your slow-living agent"),
+            )
+        })
+        .when(home.has_browser_switch(), |brand| {
+            brand.child(browser_mode_button(theme, width >= 1180.0, cx))
+        });
+    let tools = div()
+        .h(px(44.0))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_end()
+        .gap(px(10.0))
+        .when(!compact, |tools| tools.w(px(side_width)))
+        .child(toggles_pill(home, theme, show_toggle_labels, cx))
+        .when(!compact, |tools| tools.child(avatar_badge(theme)));
+    let prompt = || command_bar(home, theme, now_ms, prompt_focused, mode_badge, cx);
+    if compact {
+        return div()
+            .w_full()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap(px(gap))
+            .pb(px(6.0))
+            .pt(px(8.0))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(gap))
+                    .pl(px(padding + mac_inset))
+                    .pr(px(padding))
+                    .child(brand)
+                    .child(tools),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_center()
+                    .px(px(padding))
+                    .child(prompt()),
+            );
+    }
     div()
         .w_full()
         .h(px(72.0))
         .flex_none()
         .flex()
         .items_center()
-        .gap(px(16.0))
-        .pl(px(24.0 + mac_inset))
-        .pr(px(24.0))
-        // Left brand + window drag region
-        .child(
-            div()
-                .w(px((side_width - mac_inset).max(120.0)))
-                .h_full()
-                .flex_none()
-                .flex()
-                .items_center()
-                .gap(px(10.0))
-                .window_control_area(WindowControlArea::Drag)
-                .child(brand_orb(now_ms, calm, theme))
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_size(px(17.0))
-                        .text_color(theme.ink)
-                        .child("Sid"),
-                )
-                .when(show_subtitle, |row| {
-                    row.child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_size(px(11.5))
-                            .text_color(theme.ink3)
-                            .ml(px(2.0))
-                            .truncate()
-                            .child("· your slow-living agent"),
-                    )
-                }),
-        )
-        // Center command pill
+        .gap(px(gap))
+        .pl(px(padding + mac_inset))
+        .pr(px(padding))
+        .child(brand)
         .child(
             div()
                 .flex_1()
                 .min_w_0()
                 .flex()
                 .justify_center()
-                .child(command_bar(
-                    home,
-                    theme,
-                    now_ms,
-                    prompt_focused,
-                    mode_badge,
-                    cx,
-                )),
+                .child(prompt()),
         )
-        // Right tools: Browser mode switch + toggles + AK avatar
-        .child(
-            div()
-                .w(px(side_width))
-                .h_full()
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_end()
-                .gap(px(8.0))
-                .window_control_area(WindowControlArea::Drag)
-                .when(home.has_browser_switch(), |row| {
-                    row.child(browser_mode_button(theme, show_toggle_labels, cx))
-                })
-                .child(toggles_pill(home, theme, show_toggle_labels, cx))
-                .child(avatar_badge(theme)),
-        )
+        .child(tools)
 }
 
 fn brand_orb(now_ms: f64, calm: bool, theme: SfTheme) -> impl IntoElement {
@@ -176,13 +193,7 @@ fn brand_orb(now_ms: f64, calm: bool, theme: SfTheme) -> impl IntoElement {
             .inset_0()
             .size_full(),
         )
-        .child(
-            div()
-                .absolute()
-                .inset(px(5.0))
-                .rounded_full()
-                .bg(bg),
-        )
+        .child(div().absolute().inset(px(5.0)).rounded_full().bg(bg))
 }
 
 fn command_bar(
