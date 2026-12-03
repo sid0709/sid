@@ -62,7 +62,10 @@ impl Startup {
             let result = execute_process(Some(args.as_main_args()), None, windows_sandbox);
             return Ok(Self::Subprocess(result.max(0)));
         }
-        Ok(Self::Browser(StartupArgs { main: args, windows_sandbox }))
+        Ok(Self::Browser(StartupArgs {
+            main: args,
+            windows_sandbox,
+        }))
     }
 }
 
@@ -79,7 +82,9 @@ impl Engine {
     pub fn start(args: StartupArgs, profile: &Path) -> io::Result<Self> {
         std::fs::create_dir_all(profile)?;
         let profile = profile.canonicalize()?;
-        let profile = profile.to_str().ok_or_else(|| io::Error::other("CEF needs a Unicode profile path"))?;
+        let profile = profile
+            .to_str()
+            .ok_or_else(|| io::Error::other("CEF needs a Unicode profile path"))?;
         #[cfg(target_os = "macos")]
         host::macos::install_application_methods()?;
 
@@ -93,11 +98,27 @@ impl Engine {
             persist_session_cookies: 1,
             ..Default::default()
         };
-        if initialize(Some(args.main.as_main_args()), Some(&settings), Some(&mut app), args.windows_sandbox) != 1 {
-            return Err(io::Error::other(format!("CEF initialization exited with status {}", get_exit_code())));
+        if initialize(
+            Some(args.main.as_main_args()),
+            Some(&settings),
+            Some(&mut app),
+            args.windows_sandbox,
+        ) != 1
+        {
+            return Err(io::Error::other(format!(
+                "CEF initialization exited with status {}",
+                get_exit_code()
+            )));
         }
         let (sender, events) = mpsc::channel();
-        Ok(Self { pages: HashMap::new(), events, sender, ready, active: None, _main_thread: Rc::new(()) })
+        Ok(Self {
+            pages: HashMap::new(),
+            events,
+            sender,
+            ready,
+            active: None,
+            _main_thread: Rc::new(()),
+        })
     }
 
     pub fn pump(&mut self) -> Vec<EngineEvent> {
@@ -115,12 +136,19 @@ impl Engine {
         output
     }
 
-    pub fn show(&mut self, id: TabId, address: &str, parent: WindowHandle<'_>, viewport: Viewport) -> io::Result<()> {
+    pub fn show(
+        &mut self,
+        id: TabId,
+        address: &str,
+        parent: WindowHandle<'_>,
+        viewport: Viewport,
+    ) -> io::Result<bool> {
         if !self.ready.load(Ordering::Acquire) {
-            return Ok(());
+            return Ok(false);
         }
         if !self.pages.contains_key(&id) {
-            let target = web_address(address).ok_or_else(|| io::Error::other("Unsupported starting address"))?;
+            let target = web_address(address)
+                .ok_or_else(|| io::Error::other("Unsupported starting address"))?;
             let platform = host::PageHost::new(parent, viewport)?;
             let mut client = client::new(
                 id,
@@ -141,10 +169,12 @@ impl Engine {
                 Some(&settings),
                 None,
                 None,
-            ).ok_or_else(|| io::Error::other("CEF could not create the page"))?;
+            )
+            .ok_or_else(|| io::Error::other("CEF could not create the page"))?;
             self.pages.insert(id, Page::new(browser, platform));
         }
-        if self.active != Some(id) {
+        let changed = self.active != Some(id);
+        if changed {
             if let Some(old) = self.active.and_then(|id| self.pages.get(&id)) {
                 old.set_visible(false);
             }
@@ -156,11 +186,13 @@ impl Engine {
         if let Some(page) = self.pages.get_mut(&id) {
             page.resize(viewport);
         }
-        Ok(())
+        Ok(changed)
     }
 
     pub fn command(&self, id: TabId, command: NavigationCommand) -> bool {
-        self.pages.get(&id).is_some_and(|page| page.command(command))
+        self.pages
+            .get(&id)
+            .is_some_and(|page| page.command(command))
     }
 
     pub fn focus(&self, active: bool) {

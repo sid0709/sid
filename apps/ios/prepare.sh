@@ -12,7 +12,7 @@ case "$cargo_host" in
     *-apple-darwin) ;;
     *) echo "The iOS build requires Xcode on macOS." >&2; exit 1 ;;
 esac
-"$target_dir/debug/sid-bindgen" generate --language swift --library "$target_dir/debug/libsid_mobile.dylib" --out-dir "$generated" --no-format
+"$target_dir/debug/sid-bindgen" generate --metadata-no-deps --language swift "$target_dir/debug/libsid_mobile.dylib" --out-dir "$generated" --no-format
 cp "$generated/sid_mobileFFI.modulemap" "$generated/module.modulemap"
 
 case "${1:-simulator}" in

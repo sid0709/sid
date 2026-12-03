@@ -1,7 +1,9 @@
-use gpui::{App, Bounds, Context, CursorStyle, ElementId, ElementInputHandler, Entity, GlobalElementId,
-    MouseButton, PaintQuad, Pixels, ShapedLine, Style, Styled, TextRun, UnderlineStyle, Window,
-    div, fill, hsla, point, prelude::*, px, relative, rgba, size};
 use super::AddressBar;
+use gpui::{
+    App, Bounds, Context, CursorStyle, ElementId, ElementInputHandler, Entity, GlobalElementId,
+    MouseButton, PaintQuad, Pixels, ShapedLine, Style, Styled, TextRun, UnderlineStyle, Window,
+    div, fill, hsla, point, prelude::*, px, relative, rgba, size,
+};
 
 struct AddressElement {
     input: Entity<AddressBar>,
@@ -206,8 +208,6 @@ impl gpui::Render for AddressBar {
             .rounded(px(8.))
             .text_size(px(14.))
             .text_color(gpui::rgb(0xe8eaed))
-            .child(AddressElement {
-                input: cx.entity(),
-            })
+            .child(AddressElement { input: cx.entity() })
     }
 }

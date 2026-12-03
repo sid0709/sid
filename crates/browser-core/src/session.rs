@@ -1,7 +1,4 @@
-use std::{
-    fs, io,
-    path::Path,
-};
+use std::{fs, io, path::Path};
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Session {
@@ -19,7 +16,10 @@ impl Session {
     }
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
-        let parent = path.parent().filter(|path| !path.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let parent = path
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
         fs::create_dir_all(parent)?;
         let mut file = tempfile::NamedTempFile::new_in(parent)?;
         serde_json::to_writer(file.as_file_mut(), self)?;

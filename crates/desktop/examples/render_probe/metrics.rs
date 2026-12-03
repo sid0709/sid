@@ -42,11 +42,7 @@ pub fn resident_kb() -> Option<u64> {
     if !output.status.success() {
         return None;
     }
-    String::from_utf8(output.stdout)
-        .ok()?
-        .trim()
-        .parse()
-        .ok()
+    String::from_utf8(output.stdout).ok()?.trim().parse().ok()
 }
 
 pub fn percentile(sorted: &[f64], fraction: f64) -> Option<f64> {
@@ -157,7 +153,11 @@ pub fn summarize(
         min_frame_ms: intervals.first().copied(),
         max_frame_ms: intervals.last().copied(),
         max_frame_width: samples.iter().map(|sample| sample.width).max().unwrap_or(0),
-        max_frame_height: samples.iter().map(|sample| sample.height).max().unwrap_or(0),
+        max_frame_height: samples
+            .iter()
+            .map(|sample| sample.height)
+            .max()
+            .unwrap_or(0),
         median_prep_us: preps.get(preps.len() / 2).copied(),
         p95_prep_us: preps
             .get(((preps.len().saturating_sub(1)) as f64 * 0.95).round() as usize)

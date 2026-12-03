@@ -29,7 +29,11 @@ pub fn render_bgra(width: u32, height: u32, scroll: i32, seed: u8) -> RgbaImage 
         let (blue, green, red) = band_color(band.wrapping_add(seed));
         // SAFETY: `pixels` points at width*height RGBA/BGRA bytes owned by `image`.
         unsafe {
-            fill_row(pixels.add(y * stride), width as usize, [blue, green, red, 255]);
+            fill_row(
+                pixels.add(y * stride),
+                width as usize,
+                [blue, green, red, 255],
+            );
         }
     }
 
@@ -89,7 +93,8 @@ pub fn upload_size(width: u32, height: u32) -> (u32, u32, bool) {
     if width <= MAX_WIDTH && height <= MAX_HEIGHT {
         return (width.max(1), height.max(1), false);
     }
-    let scale = (MAX_WIDTH as f32 / width.max(1) as f32).min(MAX_HEIGHT as f32 / height.max(1) as f32);
+    let scale =
+        (MAX_WIDTH as f32 / width.max(1) as f32).min(MAX_HEIGHT as f32 / height.max(1) as f32);
     let width = ((width as f32) * scale).round().max(1.0) as u32;
     let height = ((height as f32) * scale).round().max(1.0) as u32;
     (width, height, true)

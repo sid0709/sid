@@ -369,14 +369,8 @@ impl EntityInputHandler for AddressBar {
         let line = self.last_layout.as_ref()?;
         let range = self.range_from_utf16(&range_utf16);
         Some(Bounds::from_corners(
-            point(
-                bounds.left() + line.x_for_index(range.start),
-                bounds.top(),
-            ),
-            point(
-                bounds.left() + line.x_for_index(range.end),
-                bounds.bottom(),
-            ),
+            point(bounds.left() + line.x_for_index(range.start), bounds.top()),
+            point(bounds.left() + line.x_for_index(range.end), bounds.bottom()),
         ))
     }
 
@@ -608,8 +602,6 @@ impl gpui::Render for AddressBar {
             .rounded(px(8.))
             .text_size(px(14.))
             .text_color(gpui::rgb(0xe8eaed))
-            .child(AddressElement {
-                input: cx.entity(),
-            })
+            .child(AddressElement { input: cx.entity() })
     }
 }

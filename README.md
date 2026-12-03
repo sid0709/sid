@@ -1,33 +1,39 @@
-# SID — GPUI and Chromium feasibility probe
+# SID
 
-A small native window built with [GPUI 0.2.2](https://crates.io/crates/gpui) (the GPU UI toolkit from Zed). It has tabs, an address bar, back / forward / reload, and a suggestion list drawn by GPUI.
+SID is a tabbed browser with a shared Rust core. The desktop app combines GPUI with Chromium Embedded Framework (CEF). Android uses the Chromium-based system WebView. iOS uses WebKit.
 
-The page area is **not Chromium**. This build does not link CEF. The page is a scrolling color field copied into GPUI as a normal image, which is the pixel path GPUI 0.2.2 can actually take from an outside producer. A button can also place a plain macOS view inside the window so the stacking order can be seen.
+The browser supports address and search input, tab creation, switching and closing, back and forward, reload and stop, and restoring open tabs and the selected tab. Chromium owns live page history, cookies, and browsing data on desktop. The Android and iOS apps let their system engines manage page data.
 
-## What you need
+## Build desktop
 
-- Rust 1.96 or newer (`rustc 1.96.0` was used here)
-- macOS with Xcode, so GPUI can compile its Metal shaders
-- Windows and Linux are in the source as far as GPUI itself goes. The native-view probe only creates a view on macOS.
+Install the Rust toolchain in `rust-toolchain.toml`, Python 3, CMake, Ninja, and your platform's native compiler. Cargo fetches and verifies the pinned CEF SDK on the first build. An existing matching SDK can be selected with `--cef-sdk`.
 
-## Build and run
-
-```bash
-cargo test
-cargo run --release
+```sh
+python3 packaging/build.py
 ```
 
-| Command | What it does |
-| --- | --- |
-| `cargo run --release` | Opens the window and leaves it open |
-| `cargo run --release -- --child` | Starts with the blue native strip turned on |
-| `cargo run --release -- --bench` | Animates for 4 seconds, resizes twice, writes `bench-results.json`, then quits |
+| OS | Launch |
+|---|---|
+| macOS | Open `target/SID.app`. The builder includes the framework and helper apps and verifies the ad-hoc signature. |
+| Windows | Run `target/SID-windows/SID.exe`. The package uses CEF's Windows executable to provide its Chromium sandbox broker. |
+| Linux | Run `target/release/sid` from its directory with the accompanying CEF runtime files. Use a graphical Wayland or X11 session with Chromium's sandbox available. |
 
-Keys: Command-L focuses the address bar, Enter navigates, Escape closes suggestions, Command-Left / Command-Right go back and forward, Command-R reloads, Command-Shift-C toggles the native strip.
+On Linux install your distribution's GPUI dependencies for X11/Wayland, Vulkan, ALSA, fontconfig, and xkbcommon, plus the shared libraries required by CEF. On Windows install the MSVC developer tools and Windows SDK. On macOS install Xcode and its Metal toolchain.
 
-The address bar uses GPUI's input handler, so typing, selection, copy and paste, and IME composition go through the same API as GPUI's own text example.
+Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, and **R** to reload. Use **Ctrl+Tab** to cycle tabs.
 
-## Read next
+## Build mobile
 
-- [Feasibility report](docs/FEASIBILITY.md) — what the GPUI 0.2.2 source actually does, the measured run, and the recommendation
-- [bench-results.json](docs/bench-results.json) — the numbers from the release run on this machine
+**iOS** requires Xcode and the applicable Rust target. Run `apps/ios/prepare.sh simulator` for the host's simulator architecture, or `apps/ios/prepare.sh device` for arm64. Open `apps/ios/SID.xcodeproj` and choose the matching destination. Device builds need your normal Xcode signing configuration.
+
+**Android** requires JDK 17, Gradle compatible with AGP 8.11, Android SDK 35, the NDK, and `cargo-ndk`. Install the Rust targets for the ABIs you build. Run `apps/android/prepare.sh arm64-v8a` for a typical device or `apps/android/prepare.sh x86_64` for an x86-64 emulator, then run `gradle -p apps/android :app:assembleDebug`.
+
+## Development
+
+```sh
+cargo test --locked -p browser-core -p mobile-bridge
+cargo fmt --all -- --check
+cargo clippy --locked -p browser-core -p mobile-bridge --all-targets -- -D warnings
+```
+
+Run the historical feasibility example with `cargo run -p desktop --example render_probe`. See [the architecture](docs/architecture.md) for page ownership and [the feasibility notes](docs/FEASIBILITY.md) for the original probe.

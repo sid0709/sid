@@ -2,8 +2,10 @@ mod editing;
 mod element;
 mod ime;
 
+use gpui::{
+    App, Bounds, Context, FocusHandle, Focusable, Pixels, ShapedLine, SharedString, actions,
+};
 use std::ops::Range;
-use gpui::{App, Bounds, Context, FocusHandle, Focusable, Pixels, ShapedLine, SharedString, actions};
 
 actions!(
     address,
@@ -68,7 +70,11 @@ impl AddressBar {
         cx.notify();
     }
 
-    pub(crate) fn select_entire_address(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
+    pub(crate) fn select_entire_address(
+        &mut self,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
         self.select_all(&SelectAll, window, cx);
     }
 }
@@ -78,4 +84,3 @@ impl Focusable for AddressBar {
         self.focus_handle.clone()
     }
 }
-

@@ -32,12 +32,7 @@ impl ChildHost {
         Self { view: None }
     }
 
-    pub fn sync(
-        &mut self,
-        window: &Window,
-        content: Bounds<Pixels>,
-        visible: bool,
-    ) -> ChildSync {
+    pub fn sync(&mut self, window: &Window, content: Bounds<Pixels>, visible: bool) -> ChildSync {
         sync_view(self, window, content, visible)
     }
 }
@@ -55,7 +50,7 @@ fn sync_view(
     content: Bounds<Pixels>,
     visible: bool,
 ) -> ChildSync {
-    use cocoa::base::{id, NO, YES};
+    use cocoa::base::{NO, YES, id};
     use cocoa::foundation::{NSPoint, NSRect, NSSize};
     #[allow(unused_imports)]
     use objc::{class, msg_send, sel, sel_impl};

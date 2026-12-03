@@ -1,3 +1,8 @@
 /target
 /.research
 bench-results.json
+/apps/ios/Generated/
+/apps/ios/**/xcuserdata/
+/apps/android/.gradle/
+/apps/android/local.properties
+/apps/android/**/build/

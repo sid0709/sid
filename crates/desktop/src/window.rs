@@ -1,11 +1,19 @@
+mod view;
+
 use std::{path::PathBuf, time::Duration};
 
 use browser_core::{EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs, resolve_address};
 use engine_cef::Engine;
-use gpui::{Context, Entity, FocusHandle, Focusable as _, Render, SharedString, Timer, Window, div, prelude::*, rgb};
+use gpui::{
+    AppContext as _, Context, Entity, FocusHandle, Focusable as _, SharedString, Timer, Window,
+};
 use raw_window_handle::HasWindowHandle;
 
-use crate::{address_bar::{AddressBar, CancelEdit, Submit}, app, keymap::*, tab_strip, toolbar, viewport::ViewportState};
+use crate::{
+    address_bar::{AddressBar, CancelEdit, Submit},
+    app,
+    viewport::ViewportState,
+};
 
 pub(crate) struct BrowserWindow {
     pub(crate) address: Entity<AddressBar>,
@@ -20,23 +28,46 @@ pub(crate) struct BrowserWindow {
 
 impl BrowserWindow {
     pub(crate) fn new(
-        engine: Engine, tabs: Tabs, session_file: PathBuf, window: &mut Window, cx: &mut Context<Self>,
+        engine: Engine,
+        tabs: Tabs,
+        session_file: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> Self {
         let address = cx.new(|cx| AddressBar::new(cx, visible_address(&tabs)));
         let browser = Self {
-            address, tabs, engine, session_file, closing: false, error: None,
-            viewport: ViewportState::default(), page_focus: cx.focus_handle(),
+            address,
+            tabs,
+            engine,
+            session_file,
+            closing: false,
+            error: None,
+            viewport: ViewportState::default(),
+            page_focus: cx.focus_handle(),
         };
         app::install_window_lifecycle(window, cx);
+        let address_focus = browser.address.read(cx).focus_handle(cx);
+        cx.on_focus(&address_focus, window, |browser, _, _| {
+            browser.engine.focus(false)
+        })
+        .detach();
         cx.spawn_in(window, async move |view, cx| {
             loop {
                 Timer::after(Duration::from_millis(10)).await;
-                if !matches!(view.update_in(cx, |browser, window, cx| browser.poll(window, cx)), Ok(true)) {
+                if !matches!(
+                    view.update_in(cx, |browser, window, cx| browser.poll(window, cx)),
+                    Ok(true)
+                ) {
                     break;
                 }
             }
-        }).detach();
-        if browser.tabs.active().is_some_and(|tab| tab.address == NEW_TAB) {
+        })
+        .detach();
+        if browser
+            .tabs
+            .active()
+            .is_some_and(|tab| tab.address == NEW_TAB)
+        {
             browser.focus_address(window, cx);
         }
         browser
@@ -64,16 +95,31 @@ impl BrowserWindow {
                 }
             }
         }
-        if let (Some(viewport), Some(tab), Ok(parent)) = (self.viewport.bounds(), self.tabs.active(), HasWindowHandle::window_handle(window)) {
-            let error = self.engine.show(tab.id, &tab.address, parent, viewport).err()
-                .map(|error| SharedString::from(error.to_string()));
+        if let (Some(viewport), Some(tab), Ok(parent)) = (
+            self.viewport.bounds(),
+            self.tabs.active(),
+            HasWindowHandle::window_handle(window),
+        ) {
+            let error = match self.engine.show(tab.id, &tab.address, parent, viewport) {
+                Ok(changed) => {
+                    if changed {
+                        let address = self.address.read(cx).focus_handle(cx);
+                        self.engine.focus(!address.is_focused(window));
+                    }
+                    None
+                }
+                Err(error) => Some(SharedString::from(error.to_string())),
+            };
             if self.error != error {
                 self.error = error;
                 cx.notify();
             }
         }
         #[cfg(target_os = "linux")]
-        if self.viewport.update_frames(self.tabs.active().map(|tab| tab.id), &self.engine, window) {
+        if self
+            .viewport
+            .update_frames(self.tabs.active().map(|tab| tab.id), &self.engine, window)
+        {
             cx.notify();
         }
         true
@@ -143,12 +189,18 @@ impl BrowserWindow {
     }
 
     fn submit(&mut self, _: &Submit, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.tabs.active().map(|tab| tab.id) else { return };
+        let Some(id) = self.tabs.active().map(|tab| tab.id) else {
+            return;
+        };
         let address = resolve_address(self.address.read(cx).text());
-        if !self.engine.command(id, NavigationCommand::Load(address.clone())) {
+        if !self
+            .engine
+            .command(id, NavigationCommand::Load(address.clone()))
+        {
             self.tabs.apply(EngineEvent::Address(id, address.clone()));
         }
-        self.address.update(cx, |view, cx| view.set_text(address, cx));
+        self.address
+            .update(cx, |view, cx| view.set_text(address, cx));
         self.focus_page(window);
         cx.notify();
     }
@@ -161,7 +213,8 @@ impl BrowserWindow {
     pub(crate) fn focus_address(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.engine.focus(false);
         window.focus(&self.address.read(cx).focus_handle(cx));
-        self.address.update(cx, |view, cx| view.select_entire_address(window, cx));
+        self.address
+            .update(cx, |view, cx| view.select_entire_address(window, cx));
     }
 
     pub(crate) fn focus_page(&self, window: &mut Window) {
@@ -183,28 +236,9 @@ impl BrowserWindow {
 }
 
 fn visible_address(tabs: &Tabs) -> String {
-    tabs.active().map(|tab| tab.address.as_str())
-        .filter(|address| *address != NEW_TAB).unwrap_or_default().into()
-}
-
-impl Render for BrowserWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        div().key_context("Browser")
-            .on_action(cx.listener(|this, _: &Back, _, _| this.command(NavigationCommand::Back)))
-            .on_action(cx.listener(|this, _: &Forward, _, _| this.command(NavigationCommand::Forward)))
-            .on_action(cx.listener(|this, _: &Refresh, _, _| this.command(NavigationCommand::Reload)))
-            .on_action(cx.listener(|this, _: &FocusAddress, window, cx| this.focus_address(window, cx)))
-            .on_action(cx.listener(|this, _: &NewTab, window, cx| this.new_tab(window, cx)))
-            .on_action(cx.listener(|this, _: &CloseTab, window, cx| {
-                if let Some(tab) = this.tabs.active() { this.close(tab.id, window, cx); }
-            }))
-            .on_action(cx.listener(|this, _: &NextTab, window, cx| this.cycle(false, window, cx)))
-            .on_action(cx.listener(|this, _: &PreviousTab, window, cx| this.cycle(true, window, cx)))
-            .on_action(cx.listener(Self::submit))
-            .on_action(cx.listener(Self::cancel_edit))
-            .size_full().flex().flex_col().bg(rgb(0x192029))
-            .child(tab_strip::render(self, cx))
-            .child(toolbar::render(self, cx))
-            .child(self.viewport.render(self, cx))
-    }
+    tabs.active()
+        .map(|tab| tab.address.as_str())
+        .filter(|address| *address != NEW_TAB)
+        .unwrap_or_default()
+        .into()
 }

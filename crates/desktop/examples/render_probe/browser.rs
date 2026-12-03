@@ -178,7 +178,8 @@ impl Browser {
     fn sync_address(&mut self, cx: &mut Context<Self>) {
         let url = self.tabs[self.active].url.clone();
         self.last_query = url.clone();
-        self.address.update(cx, |address, cx| address.set_text(url, cx));
+        self.address
+            .update(cx, |address, cx| address.set_text(url, cx));
         cx.notify();
     }
 
@@ -204,8 +205,12 @@ impl Browser {
         self.ensure_bench_pump(window, cx);
 
         let scale = window.scale_factor().max(1.0);
-        let logical_w = (bounds.size.width.to_f64() * f64::from(scale)).round().max(1.0) as u32;
-        let logical_h = (bounds.size.height.to_f64() * f64::from(scale)).round().max(1.0) as u32;
+        let logical_w = (bounds.size.width.to_f64() * f64::from(scale))
+            .round()
+            .max(1.0) as u32;
+        let logical_h = (bounds.size.height.to_f64() * f64::from(scale))
+            .round()
+            .max(1.0) as u32;
         let (width, height, capped) = page::upload_size(logical_w, logical_h);
         let url = self.tabs[self.active].url.clone();
         let key = FrameKey {
@@ -252,11 +257,7 @@ impl Browser {
         self.hud_prep_us = prep_us;
         self.hud_frame_us = paint_started.elapsed().as_micros();
         self.hud_frames = self.hud_frames.saturating_add(1);
-        self.hud_size = format!(
-            "{width}×{height}{}",
-            if capped { " capped" } else { "" }
-        )
-        .into();
+        self.hud_size = format!("{width}×{height}{}", if capped { " capped" } else { "" }).into();
         if painted.is_none() {
             self.note = "paint_image failed. The sprite atlas rejected this frame.".into();
         }
@@ -417,7 +418,8 @@ impl Render for Browser {
             self.last_query = query.clone();
         }
         let matches = suggestions(&query);
-        let show_suggestions = self.suggestions_open && !self.suppress_suggestions && !matches.is_empty();
+        let show_suggestions =
+            self.suggestions_open && !self.suppress_suggestions && !matches.is_empty();
         let tab = &self.tabs[self.active];
         let back_enabled = tab.can_go_back();
         let forward_enabled = tab.can_go_forward();
@@ -463,11 +465,9 @@ impl Render for Browser {
                                 canvas(
                                     |_, _, _| (),
                                     move |bounds, _, window, app| {
-                                        entity
-                                            .update(app, |browser, cx| {
-                                                browser.paint_page(bounds, window, cx);
-                                            })
-                                            ;
+                                        entity.update(app, |browser, cx| {
+                                            browser.paint_page(bounds, window, cx);
+                                        });
                                     },
                                 )
                                 .size_full(),
@@ -508,16 +508,8 @@ impl Browser {
                     .items_center()
                     .rounded_tl(px(8.))
                     .rounded_tr(px(8.))
-                    .bg(if active {
-                        rgb(0x0e1014)
-                    } else {
-                        rgb(0x242833)
-                    })
-                    .text_color(if active {
-                        rgb(0xf5f7fb)
-                    } else {
-                        rgb(0xa8b0bd)
-                    })
+                    .bg(if active { rgb(0x0e1014) } else { rgb(0x242833) })
+                    .text_color(if active { rgb(0xf5f7fb) } else { rgb(0xa8b0bd) })
                     .child(title)
                     .cursor_pointer()
                     .on_mouse_down(
@@ -545,7 +537,11 @@ impl Browser {
             .px(px(8.))
             .py(px(8.))
             .bg(rgb(0x0e1014))
-            .child(nav_button("←", back_enabled, cx.listener(Self::go_back_click)))
+            .child(nav_button(
+                "←",
+                back_enabled,
+                cx.listener(Self::go_back_click),
+            ))
             .child(nav_button(
                 "→",
                 forward_enabled,
@@ -554,7 +550,11 @@ impl Browser {
             .child(nav_button("↻", true, cx.listener(Self::reload_click)))
             .child(self.address.clone())
             .child(nav_button(
-                if self.show_child { "Hide child" } else { "Show child" },
+                if self.show_child {
+                    "Hide child"
+                } else {
+                    "Show child"
+                },
                 true,
                 cx.listener(Self::toggle_click),
             ))
@@ -598,7 +598,9 @@ fn nav_button(
         .bg(rgb(0x1c212b))
         .child(label);
     if enabled {
-        button = button.cursor_pointer().on_mouse_down(MouseButton::Left, on_click);
+        button = button
+            .cursor_pointer()
+            .on_mouse_down(MouseButton::Left, on_click);
     } else {
         button = button.text_color(rgb(0x5d6572)).opacity(0.55);
     }

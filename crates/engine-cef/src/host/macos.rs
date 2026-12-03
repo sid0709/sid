@@ -32,17 +32,23 @@ impl PageHost {
             let container: id = msg_send![class!(NSView), alloc];
             let container: id = msg_send![container, initWithFrame: frame(parent, viewport)];
             if container.is_null() {
-                return Err(io::Error::other("AppKit could not create the page viewport"));
+                return Err(io::Error::other(
+                    "AppKit could not create the page viewport",
+                ));
             }
             let _: () = msg_send![container, setAutoresizingMask: 0usize];
             let _: () = msg_send![container, setHidden: YES];
             let _: () = msg_send![parent, addSubview: container];
-            Ok(Self { container, viewport })
+            Ok(Self {
+                container,
+                viewport,
+            })
         }
     }
 
     pub(crate) fn window_info(&self) -> WindowInfo {
-        let mut info = WindowInfo::default().set_as_child(self.container.cast(), &self.viewport.child_rect());
+        let mut info =
+            WindowInfo::default().set_as_child(self.container.cast(), &self.viewport.child_rect());
         info.runtime_style = cef::RuntimeStyle::ALLOY;
         info
     }
@@ -51,6 +57,15 @@ impl PageHost {
         // SAFETY: This is the retained AppKit container, used on the UI thread.
         unsafe {
             let _: () = msg_send![self.container, setHidden: if visible { NO } else { YES }];
+        }
+    }
+
+    pub(crate) fn focus_chrome(&self) {
+        // SAFETY: The retained container belongs to the GPUI window on the AppKit thread.
+        unsafe {
+            let parent: id = msg_send![self.container, superview];
+            let window: id = msg_send![parent, window];
+            let _: cocoa::base::BOOL = msg_send![window, makeFirstResponder: parent];
         }
     }
 
@@ -87,7 +102,13 @@ unsafe fn frame(parent: id, viewport: Viewport) -> NSRect {
     // SAFETY: The caller provides the live parent NSView on the UI thread.
     let bounds: NSRect = unsafe { msg_send![parent, bounds] };
     NSRect::new(
-        NSPoint::new(f64::from(viewport.x), bounds.size.height - f64::from(viewport.y + viewport.height)),
-        NSSize::new(f64::from(viewport.width.max(1)), f64::from(viewport.height.max(1))),
+        NSPoint::new(
+            f64::from(viewport.x),
+            bounds.size.height - f64::from(viewport.y + viewport.height),
+        ),
+        NSSize::new(
+            f64::from(viewport.width.max(1)),
+            f64::from(viewport.height.max(1)),
+        ),
     )
 }

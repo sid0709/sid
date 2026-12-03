@@ -13,3 +13,5 @@ INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.utilities
 OTHER_SWIFT_FLAGS = $(inherited) -I $(SRCROOT)/Generated
 LIBRARY_SEARCH_PATHS = $(inherited) $(SRCROOT)/Generated/$(PLATFORM_NAME)/$(CURRENT_ARCH)
 OTHER_LDFLAGS = $(inherited) -lsid_mobile -lresolv
+
+INFOPLIST_FILE = SID/Info.plist

@@ -2,7 +2,10 @@ use std::{cell::Cell, env, io, path::PathBuf, rc::Rc, sync::mpsc};
 
 use browser_core::{Session, Tabs, resolve_address};
 use engine_cef::{Engine, Startup};
-use gpui::{App, AppContext as _, Application, Bounds, SharedString, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use gpui::{
+    App, AppContext as _, Application, Bounds, SharedString, TitlebarOptions, WindowBounds,
+    WindowOptions, px, size,
+};
 
 use crate::{keymap, window::BrowserWindow};
 
@@ -36,7 +39,10 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         let bounds = Bounds::centered(None, size(px(1120.), px(760.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions { title: Some(SharedString::from("SID")), ..Default::default() }),
+            titlebar: Some(TitlebarOptions {
+                title: Some(SharedString::from("SID")),
+                ..Default::default()
+            }),
             window_min_size: Some(size(px(460.), px(320.))),
             ..Default::default()
         };
@@ -58,16 +64,21 @@ fn data_dir() -> io::Result<PathBuf> {
         return Ok(path.into());
     }
     #[cfg(target_os = "macos")]
-    let data = env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support/SID"));
+    let data =
+        env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support/SID"));
     #[cfg(target_os = "windows")]
     let data = env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join("SID"));
     #[cfg(target_os = "linux")]
-    let data = env::var_os("XDG_DATA_HOME").map(|base| PathBuf::from(base).join("sid"))
+    let data = env::var_os("XDG_DATA_HOME")
+        .map(|base| PathBuf::from(base).join("sid"))
         .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share/sid")));
     data.ok_or_else(|| io::Error::other("SID could not locate the platform app data directory"))
 }
 
-pub(crate) fn install_window_lifecycle(window: &gpui::Window, cx: &mut gpui::Context<BrowserWindow>) {
+pub(crate) fn install_window_lifecycle(
+    window: &gpui::Window,
+    cx: &mut gpui::Context<BrowserWindow>,
+) {
     let closing = Rc::new(Cell::new(false));
     let weak = cx.weak_entity();
     window.on_window_should_close(cx, move |window, cx| {
@@ -81,5 +92,6 @@ pub(crate) fn install_window_lifecycle(window: &gpui::Window, cx: &mut gpui::Con
     cx.on_app_quit(|browser, _| {
         browser.prepare_to_close();
         std::future::ready(())
-    }).detach();
+    })
+    .detach();
 }

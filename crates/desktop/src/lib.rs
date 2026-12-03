@@ -6,7 +6,6 @@ mod toolbar;
 mod viewport;
 mod window;
 
-
 use std::io;
 
 #[cfg(not(target_os = "windows"))]
@@ -16,7 +15,9 @@ pub fn run() -> io::Result<u8> {
 
 #[cfg(target_os = "windows")]
 pub fn run() -> io::Result<u8> {
-    Err(io::Error::other("Start the packaged SID.exe to enable the Chromium sandbox"))
+    Err(io::Error::other(
+        "Start the packaged SID.exe to enable the Chromium sandbox",
+    ))
 }
 
 /// # Safety

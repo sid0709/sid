@@ -1,10 +1,27 @@
-use gpui::{App, KeyBinding, Menu, MenuItem, actions};
 use crate::address_bar::*;
+use gpui::{App, KeyBinding, Menu, MenuItem, actions};
 
-actions!(browser, [Back, Forward, Refresh, FocusAddress, NewTab, CloseTab, NextTab, PreviousTab, Quit]);
+actions!(
+    browser,
+    [
+        Back,
+        Forward,
+        Refresh,
+        FocusAddress,
+        NewTab,
+        CloseTab,
+        NextTab,
+        PreviousTab,
+        Quit
+    ]
+);
 
 pub(crate) fn install(cx: &mut App) {
-    let primary = if cfg!(target_os = "macos") { "cmd" } else { "ctrl" };
+    let primary = if cfg!(target_os = "macos") {
+        "cmd"
+    } else {
+        "ctrl"
+    };
     let address = Some("AddressBar");
     cx.bind_keys([
         KeyBinding::new("backspace", Backspace, address),
@@ -40,8 +57,25 @@ pub(crate) fn install(cx: &mut App) {
     }
     cx.on_action(|_: &Quit, cx| cx.quit());
     cx.set_menus(vec![
-        Menu { name: "SID".into(), items: vec![MenuItem::action("Quit SID", Quit)] },
-        Menu { name: "File".into(), items: vec![MenuItem::action("New Tab", NewTab), MenuItem::action("Close Tab", CloseTab)] },
-        Menu { name: "Navigate".into(), items: vec![MenuItem::action("Focus Address", FocusAddress), MenuItem::action("Back", Back), MenuItem::action("Forward", Forward), MenuItem::action("Reload", Refresh)] },
+        Menu {
+            name: "SID".into(),
+            items: vec![MenuItem::action("Quit SID", Quit)],
+        },
+        Menu {
+            name: "File".into(),
+            items: vec![
+                MenuItem::action("New Tab", NewTab),
+                MenuItem::action("Close Tab", CloseTab),
+            ],
+        },
+        Menu {
+            name: "Navigate".into(),
+            items: vec![
+                MenuItem::action("Focus Address", FocusAddress),
+                MenuItem::action("Back", Back),
+                MenuItem::action("Forward", Forward),
+                MenuItem::action("Reload", Refresh),
+            ],
+        },
     ]);
 }

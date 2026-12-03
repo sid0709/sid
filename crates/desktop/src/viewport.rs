@@ -20,24 +20,39 @@ impl ViewportState {
         self.bounds.get()
     }
 
-    pub(crate) fn render(&self, browser: &BrowserWindow, _cx: &Context<BrowserWindow>) -> impl IntoElement {
+    pub(crate) fn render(
+        &self,
+        browser: &BrowserWindow,
+        _cx: &Context<BrowserWindow>,
+    ) -> impl IntoElement {
         let layout = self.bounds.clone();
         #[cfg(target_os = "linux")]
         let frames = self.frames.clone();
-        let area = canvas(move |bounds, window, _| {
-            layout.set(Some(Viewport {
-                x: bounds.origin.x.to_f64().round() as i32,
-                y: bounds.origin.y.to_f64().round() as i32,
-                width: bounds.size.width.to_f64().round().max(1.) as i32,
-                height: bounds.size.height.to_f64().round().max(1.) as i32,
-                scale: window.scale_factor(),
-            }));
-        }, move |_bounds, _, _window, _cx| {
-            #[cfg(target_os = "linux")]
-            frames.paint(_bounds, _window, _cx);
-        }).absolute().size_full();
-        let mut root = div().relative().flex_1().min_h_0().bg(rgb(0xffffff))
-            .key_context("Page").track_focus(&browser.page_focus).child(area);
+        let area = canvas(
+            move |bounds, window, _| {
+                layout.set(Some(Viewport {
+                    x: bounds.origin.x.to_f64().round() as i32,
+                    y: bounds.origin.y.to_f64().round() as i32,
+                    width: bounds.size.width.to_f64().round().max(1.) as i32,
+                    height: bounds.size.height.to_f64().round().max(1.) as i32,
+                    scale: window.scale_factor(),
+                }));
+            },
+            move |_bounds, _, _window, _cx| {
+                #[cfg(target_os = "linux")]
+                frames.paint(_bounds, _window);
+            },
+        )
+        .absolute()
+        .size_full();
+        let mut root = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .bg(rgb(0xffffff))
+            .key_context("Page")
+            .track_focus(&browser.page_focus)
+            .child(area);
         if let Some(error) = &browser.error {
             root = root.child(div().p_5().text_color(rgb(0x96322c)).child(error.clone()));
         }

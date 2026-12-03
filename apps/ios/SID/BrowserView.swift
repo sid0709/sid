@@ -3,7 +3,6 @@ import WebKit
 
 struct BrowserView: View {
     @StateObject private var browser = BrowserStore()
-    @State private var address = ""
     @FocusState private var editing: Bool
 
     var body: some View {
@@ -62,7 +61,7 @@ struct BrowserView: View {
                 .disabled(browser.state.active?.canGoBack != true)
             Button("Forward", systemImage: "chevron.right", action: browser.forward)
                 .disabled(browser.state.active?.canGoForward != true)
-            TextField("Search or enter address", text: $address)
+            TextField("Search or enter address", text: $browser.address)
                 .textFieldStyle(.roundedBorder)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
@@ -71,7 +70,7 @@ struct BrowserView: View {
                 .focused($editing)
                 .onSubmit {
                     editing = false
-                    browser.navigate(address)
+                    browser.navigate(browser.address)
                 }
             Button(
                 browser.state.active?.loading == true ? "Stop" : "Reload",
@@ -86,7 +85,7 @@ struct BrowserView: View {
 
     private func syncAddress() {
         let value = browser.state.active?.address ?? ""
-        address = value == "about:blank" ? "" : value
+        browser.address = value == "about:blank" ? "" : value
     }
 }
 

@@ -1,5 +1,5 @@
-use std::ops::Range;
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window, point};
+use std::ops::Range;
 
 use super::AddressBar;
 
@@ -136,14 +136,8 @@ impl EntityInputHandler for AddressBar {
         let line = self.last_layout.as_ref()?;
         let range = self.range_from_utf16(&range_utf16);
         Some(Bounds::from_corners(
-            point(
-                bounds.left() + line.x_for_index(range.start),
-                bounds.top(),
-            ),
-            point(
-                bounds.left() + line.x_for_index(range.end),
-                bounds.bottom(),
-            ),
+            point(bounds.left() + line.x_for_index(range.start), bounds.top()),
+            point(bounds.left() + line.x_for_index(range.end), bounds.bottom()),
         ))
     }
 
@@ -165,4 +159,3 @@ impl EntityInputHandler for AddressBar {
         Some(self.offset_to_utf16(utf8))
     }
 }
-

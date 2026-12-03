@@ -26,7 +26,11 @@ impl PageHost {
             RawWindowHandle::Wayland(_) => 0,
             _ => return Err(io::Error::other("CEF needs an X11 or Wayland window")),
         };
-        Ok(Self { bounds, parent, render: RenderState::new(bounds) })
+        Ok(Self {
+            bounds,
+            parent,
+            render: RenderState::new(bounds),
+        })
     }
 
     pub(crate) fn render_state(&self) -> RenderState {

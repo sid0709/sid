@@ -29,12 +29,16 @@ pub(crate) struct RenderState(Arc<Mutex<RenderData>>);
 impl RenderState {
     pub(crate) fn new(view: Viewport) -> Self {
         Self(Arc::new(Mutex::new(RenderData {
-            view, popup_bounds: None, frames: PaintFrames::default(),
+            view,
+            popup_bounds: None,
+            frames: PaintFrames::default(),
         })))
     }
 
     fn data(&self) -> MutexGuard<'_, RenderData> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub(crate) fn set_viewport(&self, viewport: Viewport) {
@@ -44,9 +48,10 @@ impl RenderState {
 
 impl Engine {
     pub fn take_frames(&self) -> PaintFrames {
-        self.active_page().map_or_else(PaintFrames::default, |page| {
-            std::mem::take(&mut page.render_state().data().frames)
-        })
+        self.active_page()
+            .map_or_else(PaintFrames::default, |page| {
+                std::mem::take(&mut page.render_state().data().frames)
+            })
     }
 }
 

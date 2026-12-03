@@ -11,7 +11,11 @@ pub(crate) struct Page {
 
 impl Page {
     pub(crate) fn new(browser: Browser, platform: PageHost) -> Self {
-        Self { browser, platform, closing: false }
+        Self {
+            browser,
+            platform,
+            closing: false,
+        }
     }
 
     pub(crate) fn host(&self) -> Option<BrowserHost> {
@@ -24,7 +28,9 @@ impl Page {
         }
         match command {
             NavigationCommand::Load(address) => {
-                let (Some(address), Some(frame)) = (web_address(&address), self.browser.main_frame()) else {
+                let (Some(address), Some(frame)) =
+                    (web_address(&address), self.browser.main_frame())
+                else {
                     return false;
                 };
                 frame.load_url(Some(&CefString::from(address.as_str())));
@@ -55,6 +61,10 @@ impl Page {
     pub(crate) fn focus(&self, active: bool) {
         if let Some(host) = self.host() {
             host.set_focus(i32::from(active));
+            #[cfg(target_os = "macos")]
+            if !active {
+                self.platform.focus_chrome();
+            }
         }
     }
 

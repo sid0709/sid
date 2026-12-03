@@ -1,4 +1,7 @@
-use cef::{ImplBrowserHost, KeyEvent, KeyEventType, MouseButtonType, MouseEvent, sys::cef_event_flags_t as Flags};
+use cef::{
+    ImplBrowserHost, KeyEvent, KeyEventType, MouseButtonType, MouseEvent,
+    sys::cef_event_flags_t as Flags,
+};
 
 use crate::Engine;
 
@@ -38,9 +41,9 @@ pub struct InputModifiers {
 impl InputModifiers {
     fn flags(self) -> u32 {
         u32::from(self.shift) * Flags::EVENTFLAG_SHIFT_DOWN.0
-        | u32::from(self.control) * Flags::EVENTFLAG_CONTROL_DOWN.0
-        | u32::from(self.alt) * Flags::EVENTFLAG_ALT_DOWN.0
-        | u32::from(self.command) * Flags::EVENTFLAG_COMMAND_DOWN.0
+            | u32::from(self.control) * Flags::EVENTFLAG_CONTROL_DOWN.0
+            | u32::from(self.alt) * Flags::EVENTFLAG_ALT_DOWN.0
+            | u32::from(self.command) * Flags::EVENTFLAG_COMMAND_DOWN.0
     }
 }
 
@@ -53,8 +56,11 @@ pub struct PointerState {
 
 impl PointerState {
     fn event(&self) -> MouseEvent {
-        MouseEvent { x: self.x, y: self.y,
-            modifiers: self.modifiers.flags() | self.pressed.map_or(0, |button| button.flag().0) }
+        MouseEvent {
+            x: self.x,
+            y: self.y,
+            modifiers: self.modifiers.flags() | self.pressed.map_or(0, |button| button.flag().0),
+        }
     }
 }
 
@@ -65,9 +71,20 @@ impl Engine {
         }
     }
 
-    pub fn pointer_click(&self, pointer: PointerState, button: PointerButton, released: bool, count: usize) {
+    pub fn pointer_click(
+        &self,
+        pointer: PointerState,
+        button: PointerButton,
+        released: bool,
+        count: usize,
+    ) {
         if let Some(host) = self.active_page().and_then(crate::page::Page::host) {
-            host.send_mouse_click_event(Some(&pointer.event()), button.cef_button(), i32::from(released), count as i32);
+            host.send_mouse_click_event(
+                Some(&pointer.event()),
+                button.cef_button(),
+                i32::from(released),
+                count as i32,
+            );
         }
     }
 
@@ -78,10 +95,16 @@ impl Engine {
     }
 
     pub fn key(&self, key: &str, text: Option<&str>, modifiers: InputModifiers, released: bool) {
-        let Some(host) = self.active_page().and_then(crate::page::Page::host) else { return };
+        let Some(host) = self.active_page().and_then(crate::page::Page::host) else {
+            return;
+        };
         let code = key_code(key);
         let event = KeyEvent {
-            type_: if released { KeyEventType::KEYUP } else { KeyEventType::RAWKEYDOWN },
+            type_: if released {
+                KeyEventType::KEYUP
+            } else {
+                KeyEventType::RAWKEYDOWN
+            },
             windows_key_code: code,
             modifiers: modifiers.flags(),
             ..Default::default()
@@ -93,8 +116,11 @@ impl Engine {
             let text = if key == "enter" { Some("\r") } else { text };
             for character in text.unwrap_or_default().encode_utf16() {
                 host.send_key_event(Some(&KeyEvent {
-                    type_: KeyEventType::CHAR, character, unmodified_character: character,
-                    windows_key_code: i32::from(character), ..event.clone()
+                    type_: KeyEventType::CHAR,
+                    character,
+                    unmodified_character: character,
+                    windows_key_code: i32::from(character),
+                    ..event.clone()
                 }));
             }
         }
@@ -103,12 +129,32 @@ impl Engine {
 
 fn key_code(key: &str) -> i32 {
     match key {
-        "backspace" => 0x08, "tab" => 0x09, "enter" => 0x0d, "escape" => 0x1b,
-        "space" | " " => 0x20, "pageup" => 0x21, "pagedown" => 0x22,
-        "end" => 0x23, "home" => 0x24, "left" => 0x25, "up" => 0x26,
-        "right" => 0x27, "down" => 0x28, "insert" => 0x2d, "delete" => 0x2e,
-        ";" => 0xba, "=" => 0xbb, "," => 0xbc, "-" => 0xbd, "." => 0xbe, "/" => 0xbf,
-        "`" => 0xc0, "[" => 0xdb, "\\" => 0xdc, "]" => 0xdd, "'" => 0xde,
+        "backspace" => 0x08,
+        "tab" => 0x09,
+        "enter" => 0x0d,
+        "escape" => 0x1b,
+        "space" | " " => 0x20,
+        "pageup" => 0x21,
+        "pagedown" => 0x22,
+        "end" => 0x23,
+        "home" => 0x24,
+        "left" => 0x25,
+        "up" => 0x26,
+        "right" => 0x27,
+        "down" => 0x28,
+        "insert" => 0x2d,
+        "delete" => 0x2e,
+        ";" => 0xba,
+        "=" => 0xbb,
+        "," => 0xbc,
+        "-" => 0xbd,
+        "." => 0xbe,
+        "/" => 0xbf,
+        "`" => 0xc0,
+        "[" => 0xdb,
+        "\\" => 0xdc,
+        "]" => 0xdd,
+        "'" => 0xde,
         key if key.len() == 1 && key.as_bytes()[0].is_ascii_alphanumeric() => {
             i32::from(key.as_bytes()[0].to_ascii_uppercase())
         }

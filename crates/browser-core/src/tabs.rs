@@ -19,10 +19,10 @@ pub struct Tab {
 
 impl Tab {
     pub fn label(&self) -> &str {
-        if !self.title.is_empty() {
-            &self.title
-        } else if self.address == NEW_TAB {
+        if self.address == NEW_TAB {
             "New tab"
+        } else if !self.title.is_empty() {
+            &self.title
         } else {
             &self.address
         }
@@ -110,8 +110,9 @@ impl Tabs {
 
     pub fn apply(&mut self, event: EngineEvent) -> bool {
         let id = match &event {
-            EngineEvent::Address(id, _) | EngineEvent::Title(id, _) |
-            EngineEvent::Navigation(id, _) => *id,
+            EngineEvent::Address(id, _)
+            | EngineEvent::Title(id, _)
+            | EngineEvent::Navigation(id, _) => *id,
             EngineEvent::OpenTab(_) | EngineEvent::Closed(_) => return false,
         };
         let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) else {
@@ -149,7 +150,11 @@ mod tests {
     #[test]
     fn restores_active_position_and_skips_unsupported_addresses() {
         let session = Session {
-            addresses: vec![NEW_TAB.into(), "https://example.org/".into(), "file:///tmp/a".into()],
+            addresses: vec![
+                NEW_TAB.into(),
+                "https://example.org/".into(),
+                "file:///tmp/a".into(),
+            ],
             active: 1,
         };
         let tabs = Tabs::restore(session);

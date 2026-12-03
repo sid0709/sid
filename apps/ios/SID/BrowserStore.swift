@@ -1,9 +1,11 @@
+import Combine
 import Foundation
 import WebKit
 
 @MainActor
 final class BrowserStore: ObservableObject {
     @Published private(set) var state: MobileState
+    @Published var address = ""
 
     private let browser: MobileBrowser
     private var pages: [UInt64: BrowserPage] = [:]

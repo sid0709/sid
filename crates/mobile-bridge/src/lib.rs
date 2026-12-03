@@ -49,13 +49,18 @@ impl MobileBrowser {
     #[uniffi::constructor]
     pub fn new(session: String) -> Self {
         Self {
-            tabs: Mutex::new(Tabs::restore(serde_json::from_str(&session).unwrap_or_default())),
+            tabs: Mutex::new(Tabs::restore(
+                serde_json::from_str(&session).unwrap_or_default(),
+            )),
         }
     }
 
     pub fn state(&self) -> MobileState {
         let tabs = self.tabs();
-        MobileState { tabs: tabs.iter().map(MobileTab::from).collect(), active: tabs.active().map(Into::into) }
+        MobileState {
+            tabs: tabs.iter().map(MobileTab::from).collect(),
+            active: tabs.active().map(Into::into),
+        }
     }
 
     pub fn session(&self) -> String {
@@ -68,14 +73,22 @@ impl MobileBrowser {
 
     pub fn select(&self, id: u64) {
         let mut tabs = self.tabs();
-        if let Some(id) = tabs.iter().find(|tab| tab.id.value() == id).map(|tab| tab.id) {
+        let id = tabs
+            .iter()
+            .find(|tab| tab.id.value() == id)
+            .map(|tab| tab.id);
+        if let Some(id) = id {
             tabs.activate(id);
         }
     }
 
     pub fn close(&self, id: u64) {
         let mut tabs = self.tabs();
-        if let Some(id) = tabs.iter().find(|tab| tab.id.value() == id).map(|tab| tab.id) {
+        let id = tabs
+            .iter()
+            .find(|tab| tab.id.value() == id)
+            .map(|tab| tab.id);
+        if let Some(id) = id {
             tabs.close(id);
         }
         if tabs.active().is_none() {
@@ -83,16 +96,35 @@ impl MobileBrowser {
         }
     }
 
-    pub fn committed(&self, id: u64, address: String, title: String, loading: bool, back: bool, forward: bool) {
+    pub fn committed(
+        &self,
+        id: u64,
+        address: String,
+        title: String,
+        loading: bool,
+        back: bool,
+        forward: bool,
+    ) {
         let mut tabs = self.tabs();
-        let Some(id) = tabs.iter().find(|tab| tab.id.value() == id).map(|tab| tab.id) else {
+        let Some(id) = tabs
+            .iter()
+            .find(|tab| tab.id.value() == id)
+            .map(|tab| tab.id)
+        else {
             return;
         };
         if let Some(address) = web_address(&address) {
             tabs.apply(EngineEvent::Address(id, address));
         }
         tabs.apply(EngineEvent::Title(id, title));
-        tabs.apply(EngineEvent::Navigation(id, Navigation { loading, can_go_back: back, can_go_forward: forward }));
+        tabs.apply(EngineEvent::Navigation(
+            id,
+            Navigation {
+                loading,
+                can_go_back: back,
+                can_go_forward: forward,
+            },
+        ));
     }
 }
 
@@ -115,7 +147,14 @@ mod tests {
         let browser = MobileBrowser::new(String::new());
         let first = browser.state().active.unwrap();
         let second = browser.open("example.org".into());
-        browser.committed(second, "https://example.org/about".into(), "Example".into(), false, true, false);
+        browser.committed(
+            second,
+            "https://example.org/about".into(),
+            "Example".into(),
+            false,
+            true,
+            false,
+        );
         assert_eq!(browser.state().active.unwrap().title, "Example");
         browser.close(first.id);
         let restored = MobileBrowser::new(browser.session());
