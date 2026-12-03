@@ -5,24 +5,56 @@ import os
 import plistlib
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 
 FRAMEWORK = "Chromium Embedded Framework.framework"
+ROOT = Path(__file__).resolve().parents[2]
+# Point size, scale, and the PNG's pixel size in assets/icon.
+ICON_SCALES = (
+    (16, "", 16), (16, "@2x", 32),
+    (32, "", 32), (32, "@2x", 64),
+    (128, "", 128), (128, "@2x", 256),
+    (256, "", 256), (256, "@2x", 512),
+    (512, "", 512), (512, "@2x", 1024),
+)
 
 
 def plist(bundle, name, identifier):
+    info = {
+        "CFBundleExecutable": name,
+        "CFBundleIdentifier": identifier,
+        "CFBundleName": name,
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": "0.1.0",
+        "CFBundleVersion": "1",
+        "LSMinimumSystemVersion": "13.0",
+        "NSHighResolutionCapable": True,
+    }
+    if name == "SID":
+        info["CFBundleIconFile"] = "AppIcon"
     with (bundle / "Contents/Info.plist").open("wb") as output:
-        plistlib.dump({
-            "CFBundleExecutable": name,
-            "CFBundleIdentifier": identifier,
-            "CFBundleName": name,
-            "CFBundlePackageType": "APPL",
-            "CFBundleShortVersionString": "0.1.0",
-            "CFBundleVersion": "1",
-            "LSMinimumSystemVersion": "13.0",
-            "NSHighResolutionCapable": True,
-        }, output)
+        plistlib.dump(info, output)
+
+
+def install_icon(bundle):
+    """Install the S-loop tiles as the bundle icon. Dark mode is applied at runtime."""
+    source_dir = ROOT / "assets/icon"
+    with tempfile.TemporaryDirectory() as temp:
+        iconset = Path(temp) / "AppIcon.iconset"
+        iconset.mkdir()
+        for size, scale, pixels in ICON_SCALES:
+            source = source_dir / f"AppIcon-{pixels}.png"
+            if not source.is_file():
+                raise SystemExit(f"SID app icon is missing: {source}")
+            shutil.copy2(source, iconset / f"icon_{size}x{size}{scale}.png")
+        destination = bundle / "Contents/Resources/AppIcon.icns"
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(
+            ["iconutil", "-c", "icns", str(iconset), "-o", str(destination)],
+            check=True,
+        )
 
 
 def executable(bundle, name, binary):
@@ -48,6 +80,7 @@ def build_bundle(binary, sdk, output):
         shutil.rmtree(staging)
     executable(staging, "SID", binary)
     plist(staging, "SID", "org.sid.browser")
+    install_icon(staging)
     frameworks = staging / "Contents/Frameworks"
     frameworks.mkdir()
     shutil.copytree(framework, frameworks / FRAMEWORK, symlinks=True)

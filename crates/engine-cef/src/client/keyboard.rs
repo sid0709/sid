@@ -1,7 +1,7 @@
 use browser_core::{BrowserShortcut, EngineEvent};
 use cef::{
     Browser, ImplBrowser as _, ImplKeyboardHandler, KeyEvent, KeyEventType, KeyboardHandler,
-    WrapKeyboardHandler, rc, sys::cef_event_flags_t as Flags, wrap_keyboard_handler,
+    WrapKeyboardHandler, rc::Rc as _, sys::cef_event_flags_t as Flags, wrap_keyboard_handler,
 };
 
 use super::Events;

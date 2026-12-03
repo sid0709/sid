@@ -1,5 +1,10 @@
 mod chrome;
 
+#[cfg(target_os = "macos")]
+mod dock;
+#[cfg(target_os = "macos")]
+pub(crate) use dock::sync_dock_icon;
+
 use std::borrow::Cow;
 
 use gpui::{AssetSource, Result, SharedString, Styled, Svg, px, rgb, svg};

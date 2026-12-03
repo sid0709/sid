@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/browser-core", "crates/desktop", "crates/engine-cef", "crates/mobile-bridge"]
+members = ["crates/agent-home", "crates/browser-core", "crates/desktop", "crates/engine-cef", "crates/mobile-bridge"]
 default-members = ["crates/desktop"]
 resolver = "3"
 
@@ -11,6 +11,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
+agent-home = { path = "crates/agent-home" }
 browser-core = { path = "crates/browser-core" }
 engine-cef = { path = "crates/engine-cef" }
 gpui = "=0.2.2"

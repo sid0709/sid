@@ -85,6 +85,14 @@ impl BrowserWindow {
             page_focus: cx.focus_handle(),
         };
         app::install_window_lifecycle(window, cx);
+        #[cfg(target_os = "macos")]
+        {
+            crate::icons::sync_dock_icon(window.appearance());
+            cx.observe_window_appearance(window, |_, window, _| {
+                crate::icons::sync_dock_icon(window.appearance());
+            })
+            .detach();
+        }
         for input in [&browser.address, &browser.home_search, &browser.popup_input] {
             let focus = input.read(cx).focus_handle(cx);
             cx.on_focus(&focus, window, |browser, _, cx| {
