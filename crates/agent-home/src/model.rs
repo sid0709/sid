@@ -357,7 +357,8 @@ pub(crate) fn pt_of_endpoint(
         }
         PulseEndpoint::TodayItem(id) => {
             if let Some(r) = rects.today_items.get(id) {
-                let mut y = r.origin.y.to_f64() as f32 + (r.size.height.to_f64() as f32 * 0.5).min(26.0);
+                let mut y =
+                    r.origin.y.to_f64() as f32 + (r.size.height.to_f64() as f32 * 0.5).min(26.0);
                 if let Some(col) = rects.today_col {
                     let top = col.origin.y.to_f64() as f32 + 60.0;
                     let bot = (col.origin.y + col.size.height).to_f64() as f32 - 20.0;
@@ -370,7 +371,8 @@ pub(crate) fn pt_of_endpoint(
         }
         PulseEndpoint::Mission(id) => {
             if let Some(r) = rects.mission_lanes.get(&id) {
-                let mut y = r.origin.y.to_f64() as f32 + (r.size.height.to_f64() as f32 * 0.5).min(26.0);
+                let mut y =
+                    r.origin.y.to_f64() as f32 + (r.size.height.to_f64() as f32 * 0.5).min(26.0);
                 if let Some(col) = rects.missions_col {
                     let top = col.origin.y.to_f64() as f32 + 60.0;
                     let bot = (col.origin.y + col.size.height).to_f64() as f32 - 20.0;

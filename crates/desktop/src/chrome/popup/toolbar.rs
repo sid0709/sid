@@ -369,25 +369,29 @@ pub(super) fn browser_menu(
                         view.open_url(NEW_TAB.into(), false, window, cx);
                     })),
                 )
-                .child(popup_row(
-                    "bookmarks",
-                    "bookmarks-stack",
-                    "Bookmarks",
-                    Popup::Bookmarks,
-                    palette,
-                    cx,
-                ))
-                .child(popup_row(
-                    "history",
-                    "history",
-                    "History",
-                    Popup::History,
-                    palette,
-                    cx,
-                ))
                 .child(
-                    menu_row("downloads", "download-circle", "Downloads", palette)
-                        .child(chevron(palette)),
+                    actionable(
+                        menu_row("bookmarks", "bookmarks-stack", "Bookmarks", palette),
+                        palette,
+                    )
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        view.open_builtin("sid://bookmarks", window, cx);
+                    })),
+                )
+                .child(
+                    actionable(menu_row("history", "history", "History", palette), palette)
+                        .on_click(cx.listener(|view, _, window, cx| {
+                            view.open_builtin("sid://history", window, cx);
+                        })),
+                )
+                .child(
+                    actionable(
+                        menu_row("downloads", "download-circle", "Downloads", palette),
+                        palette,
+                    )
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        view.open_builtin("sid://downloads", window, cx);
+                    })),
                 )
                 .child(menu_row(
                     "reading-list",
@@ -405,27 +409,35 @@ pub(super) fn browser_menu(
                         cx,
                     ))
                 })
-                .child(popup_row(
-                    "extensions",
-                    "extension",
-                    "Extensions",
-                    Popup::Extensions,
-                    palette,
-                    cx,
-                ))
+                .child(
+                    actionable(
+                        menu_row("extensions", "extension", "Extensions", palette),
+                        palette,
+                    )
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        view.open_builtin("sid://extensions", window, cx);
+                    })),
+                )
                 .child(tabs_layout(browser, palette, cx)),
         ))
         .child(
             div()
                 .flex()
                 .justify_between()
-                .child(footer_button("about-sid", "info", "About Sid", palette))
+                .child(
+                    footer_button("about-sid", "info", "About Sid", palette)
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(rgb(palette.wash)))
+                        .on_click(cx.listener(|view, _, window, cx| {
+                            view.open_builtin("sid://settings/help", window, cx);
+                        })),
+                )
                 .child(
                     footer_button("settings", "gear", "Settings", palette)
                         .cursor_pointer()
                         .hover(move |style| style.bg(rgb(palette.wash)))
                         .on_click(cx.listener(|view, _, window, cx| {
-                            view.toggle_popup(Popup::Settings, window, cx);
+                            view.open_builtin("sid://settings", window, cx);
                         })),
                 ),
         )

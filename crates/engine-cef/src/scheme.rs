@@ -1,0 +1,332 @@
+use std::{
+    cell::Cell,
+    io,
+    os::raw::c_int,
+    sync::{Arc, Mutex},
+};
+
+use cef::*;
+
+use crate::downloads::{Download, Downloads};
+
+pub struct InternalPage {
+    pub status: i32,
+    pub mime: String,
+    pub body: Vec<u8>,
+    pub redirect: Option<String>,
+}
+
+pub struct InternalRequest {
+    pub url: String,
+    pub form: Option<String>,
+    pub form_token: String,
+    pub downloads: Vec<Download>,
+    pub extensions: Vec<Extension>,
+}
+
+#[derive(Clone)]
+pub struct Extension {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+}
+
+pub(crate) type PageProvider = Arc<dyn Fn(InternalRequest) -> InternalPage + Send + Sync>;
+
+pub(crate) fn register_schemes(registrar: &mut SchemeRegistrar) {
+    let name = CefString::from("sid");
+    let options = (SchemeOptions::STANDARD.get_raw()
+        | SchemeOptions::SECURE.get_raw()
+        | SchemeOptions::DISPLAY_ISOLATED.get_raw()) as c_int;
+    if registrar.add_custom_scheme(Some(&name), options) == 0 {
+        eprintln!("SID: could not register the sid:// address scheme");
+    }
+}
+
+pub(crate) struct InternalPages {
+    provider: PageProvider,
+    downloads: Downloads,
+    extensions: Mutex<Vec<Extension>>,
+    form_token: String,
+}
+
+impl InternalPages {
+    pub(crate) fn register(
+        context: &RequestContext,
+        provider: PageProvider,
+        downloads: Downloads,
+    ) -> io::Result<Arc<Self>> {
+        let mut token = [0_u8; 16];
+        getrandom::fill(&mut token).map_err(io::Error::other)?;
+        let pages = Arc::new(Self {
+            provider,
+            downloads,
+            extensions: Mutex::new(Vec::new()),
+            form_token: token.iter().map(|byte| format!("{byte:02x}")).collect(),
+        });
+        let mut factory = SidScheme::new(pages.clone());
+        let scheme = CefString::from("sid");
+        if context.register_scheme_handler_factory(Some(&scheme), None, Some(&mut factory)) == 0 {
+            return Err(io::Error::other(
+                "CEF could not register the sid:// page handler",
+            ));
+        }
+        Ok(pages)
+    }
+
+    pub(crate) fn unregister(context: &RequestContext) {
+        let scheme = CefString::from("sid");
+        context.register_scheme_handler_factory(Some(&scheme), None, None);
+    }
+
+    pub(crate) fn request_handler(self: &Arc<Self>) -> RequestHandler {
+        SidRequests::new(self.clone())
+    }
+
+    fn respond(&self, request: &Request) -> Option<ResourceHandler> {
+        let url = text(request.url());
+        let address = url.strip_prefix("sid://")?;
+        let method = text(request.method());
+        let form = match method.as_str() {
+            "GET" => None,
+            "POST" => read_form(request).filter(|body| self.valid_form(body)),
+            _ => return None,
+        };
+        let host = address.split(['/', '?', '#']).next().unwrap_or("");
+        let downloads = if matches!(host, "downloads" | "download-internals") {
+            self.downloads.snapshot()
+        } else {
+            Vec::new()
+        };
+        let extensions = if is_extensions(&url) {
+            self.extensions
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .clone()
+        } else {
+            Vec::new()
+        };
+        let page = (self.provider)(InternalRequest {
+            url,
+            form,
+            form_token: self.form_token.clone(),
+            downloads,
+            extensions,
+        });
+        Some(SidResource::new(Arc::new(page), Cell::new(0)))
+    }
+
+    fn valid_form(&self, form: &str) -> bool {
+        // Tokens contain only hexadecimal digits, so HTML form encoding leaves them intact.
+        form.split('&')
+            .filter_map(|field| field.strip_prefix("sid_form_token="))
+            .eq(std::iter::once(self.form_token.as_str()))
+    }
+}
+
+fn text(value: CefStringUserfree) -> String {
+    CefString::from(&value).to_string()
+}
+
+wrap_scheme_handler_factory! {
+    struct SidScheme { pages: Arc<InternalPages> }
+    impl SchemeHandlerFactory {
+        fn create(
+            &self,
+            browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            _scheme_name: Option<&CefString>,
+            request: Option<&mut Request>,
+        ) -> Option<ResourceHandler> {
+            browser?;
+            if frame.is_some_and(|frame| frame.is_main() == 0) {
+                return None;
+            }
+            self.pages.respond(request?)
+        }
+    }
+}
+
+wrap_request_handler! {
+    struct SidRequests { pages: Arc<InternalPages> }
+    impl RequestHandler {
+        fn on_before_browse(
+            &self,
+            browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            request: Option<&mut Request>,
+            _gesture: c_int,
+            _redirect: c_int,
+        ) -> c_int {
+            if frame.is_some_and(|frame| frame.is_main() == 1)
+                && request.is_some_and(|request| is_extensions(&text(request.url())))
+                && let Some(context) = browser.and_then(|browser| browser.host()).and_then(|host| host.request_context())
+            {
+                let records = extension_records(&context);
+                *self.pages.extensions.lock().unwrap_or_else(|error| error.into_inner()) = records;
+            }
+            0
+        }
+    }
+}
+
+fn is_extensions(url: &str) -> bool {
+    matches!(
+        url.strip_prefix("sid://")
+            .and_then(|path| path.split(['/', '?', '#']).next()),
+        Some("extensions" | "extensions-internals")
+    )
+}
+
+fn extension_records(context: &RequestContext) -> Vec<Extension> {
+    let Some(extensions) = context
+        .preference(Some(&CefString::from("extensions.settings")))
+        .and_then(|value| value.dictionary())
+    else {
+        return Vec::new();
+    };
+    let mut keys = CefStringList::new();
+    extensions.keys(Some(&mut keys));
+    let mut records: Vec<_> = keys
+        .into_iter()
+        .filter_map(|id| {
+            let entry = extensions.dictionary(Some(&CefString::from(id.as_str())))?;
+            let manifest = entry.dictionary(Some(&CefString::from("manifest")))?;
+            let name = text(manifest.string(Some(&CefString::from("name"))));
+            let version = text(manifest.string(Some(&CefString::from("version"))));
+            let name = if name.is_empty() || name.starts_with("__MSG_") {
+                id.clone()
+            } else {
+                name
+            };
+            Some(Extension { id, name, version })
+        })
+        .collect();
+    records.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    records
+}
+
+fn read_form(request: &Request) -> Option<String> {
+    let mut elements = Vec::new();
+    request.post_data()?.elements(Some(&mut elements));
+    let [Some(element)] = elements.as_slice() else {
+        return None;
+    };
+    let length = element.bytes_count();
+    if element.get_type() != PostdataelementType::BYTES || length > 2048 {
+        return None;
+    }
+    let mut body = vec![0; length];
+    if element.bytes(length, body.as_mut_ptr()) != length {
+        return None;
+    }
+    String::from_utf8(body).ok()
+}
+
+wrap_resource_handler! {
+    struct SidResource {
+        page: Arc<InternalPage>,
+        offset: Cell<usize>,
+    }
+    impl ResourceHandler {
+        fn open(
+            &self,
+            _request: Option<&mut Request>,
+            handle_request: Option<&mut c_int>,
+            _callback: Option<&mut Callback>,
+        ) -> c_int {
+            if let Some(flag) = handle_request {
+                *flag = 1;
+            }
+            1
+        }
+
+        fn response_headers(
+            &self,
+            response: Option<&mut Response>,
+            response_length: Option<&mut i64>,
+            _redirect_url: Option<&mut CefString>,
+        ) {
+            let Some(response) = response else {
+                return;
+            };
+            if let Some(target) = &self.page.redirect {
+                response.set_status(self.page.status);
+                let status_text = if self.page.status == 303 { "See Other" } else { "Found" };
+                response.set_status_text(Some(&CefString::from(status_text)));
+                response.set_header_by_name(
+                    Some(&CefString::from("Location")),
+                    Some(&CefString::from(target.as_str())),
+                    1,
+                );
+                if let Some(length) = response_length {
+                    *length = 0;
+                }
+                return;
+            }
+            response.set_status(self.page.status);
+            let status_text = match self.page.status {
+                400 => "Bad Request",
+                403 => "Forbidden",
+                404 => "Not Found",
+                503 => "Service Unavailable",
+                _ => "OK",
+            };
+            response.set_status_text(Some(&CefString::from(status_text)));
+            response.set_mime_type(Some(&CefString::from(self.page.mime.as_str())));
+            response.set_charset(Some(&CefString::from("utf-8")));
+            let csp = CefString::from(
+                "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action sid:",
+            );
+            response.set_header_by_name(
+                Some(&CefString::from("Content-Security-Policy")),
+                Some(&csp),
+                1,
+            );
+            response.set_header_by_name(
+                Some(&CefString::from("Cache-Control")),
+                Some(&CefString::from("no-store")),
+                1,
+            );
+            response.set_header_by_name(
+                Some(&CefString::from("Referrer-Policy")),
+                Some(&CefString::from("no-referrer")),
+                1,
+            );
+            if let Some(length) = response_length {
+                *length = self.page.body.len() as i64;
+            }
+        }
+
+        fn read(
+            &self,
+            data_out: *mut u8,
+            bytes_to_read: c_int,
+            bytes_read: Option<&mut c_int>,
+            _callback: Option<&mut ResourceReadCallback>,
+        ) -> c_int {
+            if data_out.is_null() || bytes_to_read <= 0 {
+                return 0;
+            }
+            let offset = self.offset.get();
+            let rest = self.page.body.len().saturating_sub(offset);
+            if rest == 0 {
+                if let Some(read) = bytes_read {
+                    *read = 0;
+                }
+                return 0;
+            }
+            let count = rest.min(bytes_to_read as usize);
+            // SAFETY: Chromium hands over a writable buffer of `bytes_to_read` bytes.
+            // `count` is smaller than that buffer and smaller than the unread body.
+            unsafe {
+                std::ptr::copy_nonoverlapping(self.page.body.as_ptr().add(offset), data_out, count);
+            }
+            self.offset.set(offset + count);
+            if let Some(read) = bytes_read {
+                *read = c_int::try_from(count).unwrap_or(0);
+            }
+            1
+        }
+    }
+}

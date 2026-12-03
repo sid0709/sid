@@ -1,4 +1,4 @@
-use browser_core::EngineEvent;
+use browser_core::{EngineEvent, NavigationCommand};
 use gpui::{Context, SharedString, Window};
 use raw_window_handle::HasWindowHandle;
 
@@ -9,6 +9,7 @@ impl BrowserWindow {
         if self.closing {
             return false;
         }
+        self.apply_internal_pages(window, cx);
         for event in self.engine.take_events() {
             match event {
                 EngineEvent::Shortcut(id, shortcut) => {
@@ -33,9 +34,16 @@ impl BrowserWindow {
                         }
                     }
                 }
-                EngineEvent::OpenTab(address) => {
-                    self.tabs.open(address);
-                    self.selection_changed(window, cx);
+                EngineEvent::OpenTab(source, address) => {
+                    if self.sidebar.follows_popup(source)
+                        && self.tabs.active().is_some_and(|tab| tab.id == source)
+                    {
+                        self.engine
+                            .command(source, NavigationCommand::Load(address));
+                    } else {
+                        self.tabs.open(address);
+                        self.selection_changed(window, cx);
+                    }
                 }
                 EngineEvent::Closed(id) => {
                     if self.tabs.close(id) {
@@ -85,6 +93,7 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
+        self.poll_agent(window, cx);
         #[cfg(target_os = "linux")]
         if self
             .viewport

@@ -132,6 +132,9 @@ impl Render for ProfilePicker {
             .font_family(".SystemUIFont")
             .text_size(px(14.))
             .line_height(px(18.))
+            .on_action(cx.listener(|_, _: &crate::keymap::CloseTab, window, _| {
+                window.remove_window();
+            }))
             .on_action(cx.listener(|picker, _: &Submit, window, cx| picker.submit(window, cx)))
             .on_action(cx.listener(|picker, _: &CancelEdit, window, cx| {
                 picker.show(PickerMode::List, window, cx);

@@ -1,5 +1,7 @@
 use url::{Host, Url};
 
+use crate::internal::{Route, route};
+
 pub const NEW_TAB: &str = "about:blank";
 
 pub fn web_address(input: &str) -> Option<String> {
@@ -14,16 +16,39 @@ pub fn web_address(input: &str) -> Option<String> {
     }
 }
 
+pub fn navigation_address(input: &str) -> Option<String> {
+    if let Some(target) = route(input) {
+        return Some(match target {
+            Route::Start => NEW_TAB.into(),
+            Route::Redirect(address) => address,
+            Route::Page(url) => url.address(),
+        });
+    }
+    web_address(input)
+}
+
+pub fn resolve_web_address(input: &str) -> String {
+    resolve_input(input, "https://duckduckgo.com/", web_address)
+}
+
 pub fn resolve_address(input: &str) -> String {
     resolve_address_with_search(input, "https://duckduckgo.com/")
 }
 
 pub fn resolve_address_with_search(input: &str, search_endpoint: &str) -> String {
+    resolve_input(input, search_endpoint, navigation_address)
+}
+
+fn resolve_input(
+    input: &str,
+    search_endpoint: &str,
+    normalize_address: fn(&str) -> Option<String>,
+) -> String {
     let input = input.trim();
     if input.is_empty() {
         return NEW_TAB.into();
     }
-    if let Some(url) = web_address(input) {
+    if let Some(url) = normalize_address(input) {
         return url;
     }
     if Url::parse(input).is_ok_and(|url| has_credentials(&url)) {
@@ -75,5 +100,12 @@ mod tests {
         assert!(web_address("file:///private").is_none());
         assert!(web_address("https://name:secret@example.org").is_none());
         assert_eq!(resolve_address("https://name:secret@example.org"), NEW_TAB);
+        assert_eq!(resolve_address("sid://settings"), "sid://settings");
+        assert_eq!(resolve_address("chrome://extensions"), "sid://extensions");
+        assert_eq!(resolve_address("about:version"), "sid://settings/help");
+        assert_eq!(resolve_address("sid://newtab"), NEW_TAB);
+        assert_eq!(resolve_address("chrome://help"), "sid://settings/help");
+        assert_eq!(resolve_address("sid://versions"), "sid://settings/help");
+        assert_eq!(resolve_address("sid://user:pass@settings"), NEW_TAB);
     }
 }

@@ -1,4 +1,4 @@
-use browser_core::{EditCommand, NavigationCommand, web_address};
+use browser_core::{EditCommand, NavigationCommand, navigation_address};
 use cef::{Browser, BrowserHost, CefString, ImplBrowser, ImplBrowserHost, ImplFrame};
 
 use crate::host::{PageHost, Viewport};
@@ -6,6 +6,7 @@ use crate::host::{PageHost, Viewport};
 pub(crate) struct Page {
     browser: Browser,
     platform: PageHost,
+    dev_tools: Option<crate::automation::DevTools>,
     closing: bool,
 }
 
@@ -14,12 +15,30 @@ impl Page {
         Self {
             browser,
             platform,
+            dev_tools: None,
             closing: false,
         }
     }
 
     pub(crate) fn host(&self) -> Option<BrowserHost> {
         (!self.closing).then(|| self.browser.host()).flatten()
+    }
+
+    pub(crate) fn agent_request(
+        &mut self,
+        request: crate::PageRequest,
+        reply: std::sync::mpsc::Sender<crate::PageReply>,
+    ) {
+        if let Some(host) = self.host() {
+            if self.dev_tools.is_none() {
+                self.dev_tools = crate::automation::DevTools::attach(&host);
+            }
+            if let Some(dev_tools) = &self.dev_tools {
+                dev_tools.send(&host, request, reply);
+                return;
+            }
+        }
+        let _ = reply.send(Err("The browser page is unavailable.".into()));
     }
 
     pub(crate) fn command(&self, command: NavigationCommand) -> bool {
@@ -29,7 +48,7 @@ impl Page {
         match command {
             NavigationCommand::Load(address) => {
                 let (Some(address), Some(frame)) =
-                    (web_address(&address), self.browser.main_frame())
+                    (navigation_address(&address), self.browser.main_frame())
                 else {
                     return false;
                 };

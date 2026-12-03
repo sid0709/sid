@@ -160,6 +160,13 @@ const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<rect x="6" y="6" width="12" height="12" rx="2" fill="black"/>"#,
         ),
     ),
+    (
+        "agent-cursor",
+        (
+            0.,
+            r#"<path d="M2 1l2 19 5-5 5 8 4-3-5-8 8-1z" fill="black"/>"#,
+        ),
+    ),
     ("plus", (2.2, r#"<path d="M12 5v14M5 12h14"/>"#)),
     ("back", (2.1, r#"<path d="M15 18l-6-6 6-6"/>"#)),
     ("forward", (2.1, r#"<path d="M9 18l6-6-6-6"/>"#)),
@@ -239,3 +246,24 @@ const SHAPES: &[(&str, (f32, &str))] = &[
         ),
     ),
 ];
+
+pub(crate) fn web_icon(name: &str, size: u8) -> String {
+    let (stroke, shape) = SHAPES
+        .iter()
+        .chain(chrome::SHAPES)
+        .find_map(|(key, shape)| (*key == name).then_some(*shape))
+        .unwrap_or_else(|| {
+            let shape = match name {
+                "theme" => r#"<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>"#,
+                "video" => r#"<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>"#,
+                "mic" => r#"<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3"/>"#,
+                "chevron-down" => r#"<path d="m7 10 5 5 5-5"/>"#,
+                "chevron-right" => r#"<path d="m10 6 6 6-6 6"/>"#,
+                _ => r#"<circle cx="12" cy="12" r="8"/>"#,
+            };
+            (1.65, shape)
+        });
+    format!(
+        r#"<svg aria-hidden="true" width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round">{shape}</svg>"#,
+    )
+}

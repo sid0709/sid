@@ -11,9 +11,9 @@ pub(crate) struct Palette {
     pub ink: u32,
     pub muted: u32,
     pub subtle: u32,
-    pub mint: u32,
     pub amber: u32,
     pub dark: bool,
+    pub accent: Option<u32>,
 }
 
 pub(crate) const ACCENT: u32 = 0x3d6cf5;
@@ -27,9 +27,9 @@ pub(crate) const LIGHT: Palette = Palette {
     ink: 0x222222,
     muted: 0x6a6a6a,
     subtle: 0x8a8a8a,
-    mint: 0x1f7a4c,
     amber: 0x9a5b00,
     dark: false,
+    accent: None,
 };
 pub(crate) const DARK: Palette = Palette {
     surface: 0x2a2a2f,
@@ -41,9 +41,9 @@ pub(crate) const DARK: Palette = Palette {
     ink: 0xf4f4f5,
     muted: 0xa1a1aa,
     subtle: 0xa1a1aa,
-    mint: 0x86d1a4,
     amber: 0xf2b866,
     dark: true,
+    accent: None,
 };
 
 fn shadow(y: f32, radius: f32, alpha: u8) -> BoxShadow {

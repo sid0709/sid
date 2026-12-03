@@ -5,6 +5,25 @@ use super::BrowserWindow;
 use crate::address_bar::{CancelEdit, Submit};
 
 impl BrowserWindow {
+    pub(crate) fn open_builtin(
+        &mut self,
+        address: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.publish_internal_pages(cx);
+        let existing = self
+            .tabs
+            .visible()
+            .find(|tab| tab.address.trim_end_matches('/') == address)
+            .map(|tab| tab.id);
+        if let Some(id) = existing {
+            self.activate(id, window, cx);
+        } else {
+            self.open_url(address.to_string(), true, window, cx);
+        }
+    }
+
     pub(crate) fn open_url(
         &mut self,
         url: String,
@@ -31,6 +50,16 @@ impl BrowserWindow {
 
     pub(super) fn submit(&mut self, _: &Submit, window: &mut Window, cx: &mut Context<Self>) {
         if self
+            .sidebar
+            .input
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+        {
+            self.submit_agent(window, cx);
+            return;
+        }
+        if self
             .popup_input
             .read(cx)
             .focus_handle(cx)
@@ -51,7 +80,23 @@ impl BrowserWindow {
         };
         let text = input.read(cx).text().trim();
         if !text.is_empty() {
-            let url = resolve_address_with_search(text, "https://www.google.com/search");
+            let local = text
+                .split_once(char::is_whitespace)
+                .map_or((text, ""), |(key, query)| (key, query.trim()));
+            let url = match local.0 {
+                "@tabs" | "@bookmarks" | "@history" => {
+                    let host = if local.0 == "@tabs" {
+                        "inspect"
+                    } else {
+                        &local.0[1..]
+                    };
+                    let query = url::form_urlencoded::Serializer::new(String::new())
+                        .append_pair("q", local.1)
+                        .finish();
+                    format!("sid://{host}?{query}")
+                }
+                _ => resolve_address_with_search(text, self.profile.search_engine.endpoint()),
+            };
             self.home_search
                 .update(cx, |input, cx| input.set_text("", cx));
             self.open_url(url, false, window, cx);
@@ -64,6 +109,16 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self
+            .sidebar
+            .input
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+        {
+            self.focus_page(window);
+            return;
+        }
         self.dismiss_popup();
         self.sync_address(cx);
         self.focus_page(window);

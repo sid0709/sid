@@ -1,4 +1,4 @@
-use browser_core::{Bookmark, Link, NEW_TAB, web_address};
+use browser_core::{Bookmark, Link, NEW_TAB, navigation_address};
 use gpui::Context;
 
 use super::BrowserWindow;
@@ -9,7 +9,7 @@ impl BrowserWindow {
             .tabs
             .visible()
             .filter_map(|tab| {
-                let url = web_address(&tab.address).filter(|url| url != NEW_TAB)?;
+                let url = navigation_address(&tab.address).filter(|url| url != NEW_TAB)?;
                 Some(Link::new(tab.label(), url))
             })
             .collect();
@@ -27,7 +27,7 @@ impl BrowserWindow {
         let Some(tab) = self.tabs.active() else {
             return;
         };
-        let Some(url) = web_address(&tab.address).filter(|url| url != NEW_TAB) else {
+        let Some(url) = navigation_address(&tab.address).filter(|url| url != NEW_TAB) else {
             return;
         };
         let Some(Bookmark::Folder { pages, .. }) = self.profile.bookmarks.get_mut(index) else {

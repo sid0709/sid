@@ -70,6 +70,7 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
             (0x44, false) => Some(Bookmark),
             (0x43, true) => Some(CopyAddress),
             (0x59, false) => Some(History),
+            (0xbc, false) => Some(Settings),
             (0x4b, false) => Some(AgentPanel),
             (0xdb, false) if mac => Some(Back),
             (0xdd, false) if mac => Some(Forward),

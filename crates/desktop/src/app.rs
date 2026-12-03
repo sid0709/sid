@@ -1,6 +1,4 @@
-use std::{
-    cell::Cell, collections::HashMap, env, io, path::PathBuf, rc::Rc, sync::mpsc, time::Duration,
-};
+use std::{collections::HashMap, env, io, path::PathBuf, rc::Rc, sync::mpsc, time::Duration};
 
 use browser_core::{NEW_TAB, Profile, ProfileDirectory, Session, Tabs, resolve_address};
 use engine_cef::{Runtime, Startup, Storage};
@@ -30,6 +28,25 @@ pub(crate) fn directory(cx: &App) -> &ProfileDirectory {
     &cx.global::<Profiles>().directory
 }
 
+pub(crate) fn agent_config_path(cx: &App) -> PathBuf {
+    if let Ok(directory) = env::current_dir() {
+        let local = directory.join("agent.toml");
+        if local.is_file() || directory.join("copy.agent.toml").is_file() {
+            return local;
+        }
+    }
+    // A Finder-launched app may have a working directory outside its checkout.
+    // Look for the workspace around the built executable, without bundling the keys.
+    if let Ok(executable) = env::current_exe()
+        && let Some(workspace) = executable.ancestors().skip(1).find(|directory| {
+            directory.join("copy.agent.toml").is_file() && directory.join("Cargo.toml").is_file()
+        })
+    {
+        return workspace.join("agent.toml");
+    }
+    cx.global::<Profiles>().root.join("agent.toml")
+}
+
 pub(crate) fn update_profiles<T>(
     cx: &mut App,
     update: impl FnOnce(&mut ProfileDirectory) -> io::Result<T>,
@@ -56,6 +73,17 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         .map(|arg| resolve_address(&arg))
         .collect();
     let app = Application::new().with_assets(Icons);
+    #[cfg(target_os = "macos")]
+    app.on_reopen(|cx| {
+        if cx.windows().is_empty()
+            && let Some(state) = cx.try_global::<Profiles>()
+        {
+            let id = state.directory.last_used;
+            if let Err(error) = open_browser(Some(id), Vec::new(), cx) {
+                eprintln!("SID: could not reopen the browser: {error}");
+            }
+        }
+    });
     let (send, receive) = mpsc::channel();
     app.run(move |cx: &mut App| {
         let runtime = match Runtime::start(startup, &root.join("chromium")) {
@@ -93,7 +121,19 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         })
         .detach();
         cx.on_window_closed(|cx| {
-            if cx.windows().is_empty() {
+            let open = cx.windows();
+            let profiles = cx.global_mut::<Profiles>();
+            profiles
+                .windows
+                .retain(|_, window| open.contains(&(*window).into()));
+            if profiles
+                .picker
+                .is_some_and(|window| !open.contains(&window.into()))
+            {
+                profiles.picker = None;
+            }
+            #[cfg(not(target_os = "macos"))]
+            if open.is_empty() {
                 cx.quit();
             }
         })
@@ -140,7 +180,10 @@ pub(crate) fn open_picker(mode: PickerMode, light: bool, cx: &mut App) -> io::Re
                 window_min_size: Some(size(px(480.), px(430.))),
                 ..Default::default()
             },
-            |window, cx| cx.new(|cx| ProfilePicker::new(mode, light, window, cx)),
+            |window, cx| {
+                install_close_handler(window, cx, |_| {});
+                cx.new(|cx| ProfilePicker::new(mode, light, window, cx))
+            },
         )
         .map_err(io::Error::other)?;
     cx.global_mut::<Profiles>().picker = Some(picker);
@@ -188,22 +231,6 @@ pub(crate) fn open_browser(
         }
     });
     let session_file = data.as_ref().map(|path| path.join("session.json"));
-    let mut tabs = if let Some(session) = session_file.as_ref().filter(|path| path.exists()) {
-        Tabs::restore(Session::load(session).unwrap_or_else(|error| {
-            eprintln!("Sid: could not read the session: {error}");
-            Session::default()
-        }))
-    } else if id == Some(0) {
-        initial_tabs(local_now().date().to_julian_day())
-    } else {
-        Tabs::default()
-    };
-    for address in addresses {
-        tabs.open(address);
-    }
-    if tabs.active().is_none() {
-        tabs.open(NEW_TAB.into());
-    }
     let profile = if let Some(path) = data {
         Profile::load(&path.join("browser.json"))
             .unwrap_or_else(|error| {
@@ -220,6 +247,25 @@ pub(crate) fn open_browser(
     } else {
         Profile::default()
     };
+    let mut tabs = if let Some(session) = session_file
+        .as_ref()
+        .filter(|path| profile.restore_session && path.exists())
+    {
+        Tabs::restore(Session::load(session).unwrap_or_else(|error| {
+            eprintln!("Sid: could not read the session: {error}");
+            Session::default()
+        }))
+    } else if id == Some(0) && profile.restore_session {
+        initial_tabs(local_now().date().to_julian_day())
+    } else {
+        Tabs::default()
+    };
+    for address in addresses {
+        tabs.open(address);
+    }
+    if tabs.active().is_none() {
+        tabs.open(NEW_TAB.into());
+    }
     let engine = state.runtime.engine(match id {
         Some(0) => Storage::Default,
         Some(id) => Storage::Profile(id),
@@ -278,18 +324,30 @@ pub(crate) fn install_window_lifecycle(
     window: &gpui::Window,
     cx: &mut gpui::Context<BrowserWindow>,
 ) {
-    let closing = Rc::new(Cell::new(false));
     let weak = cx.weak_entity();
-    window.on_window_should_close(cx, move |window, cx| {
-        if !closing.replace(true) {
-            let _ = weak.update(cx, |browser, _| browser.prepare_to_close());
-            window.remove_window();
-        }
-        false
+    install_close_handler(window, cx, move |cx| {
+        let _ = weak.update(cx, |browser, _| browser.prepare_to_close());
     });
     cx.on_app_quit(|browser, _| {
         browser.prepare_to_close();
         std::future::ready(())
     })
     .detach();
+}
+
+fn install_close_handler(window: &gpui::Window, cx: &App, prepare: impl Fn(&mut App) + 'static) {
+    let prepare = Rc::new(prepare);
+    window.on_window_should_close(cx, move |window, cx| {
+        let prepare = prepare.clone();
+        // Complete the native close callback before GPUI removes the window or CEF closes its views.
+        window
+            .spawn(cx, async move |cx| {
+                let _ = cx.update(|window, cx| {
+                    prepare(cx);
+                    window.remove_window();
+                });
+            })
+            .detach();
+        false
+    });
 }

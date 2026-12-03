@@ -1,6 +1,6 @@
 use std::sync::{Mutex, MutexGuard};
 
-use browser_core::{EngineEvent, NEW_TAB, Navigation, Tab, Tabs, resolve_address, web_address};
+use browser_core::{EngineEvent, NEW_TAB, Navigation, Tab, Tabs, resolve_web_address, web_address};
 
 uniffi::setup_scaffolding!();
 
@@ -68,7 +68,7 @@ impl MobileBrowser {
     }
 
     pub fn open(&self, address: String) -> u64 {
-        self.tabs().open(resolve_address(&address)).value()
+        self.tabs().open(resolve_web_address(&address)).value()
     }
 
     pub fn select(&self, id: u64) {
@@ -130,7 +130,7 @@ impl MobileBrowser {
 
 #[uniffi::export]
 pub fn address_for_input(input: String) -> String {
-    resolve_address(&input)
+    resolve_web_address(&input)
 }
 
 #[uniffi::export]

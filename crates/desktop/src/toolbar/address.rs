@@ -116,7 +116,7 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
         .tabs
         .active()
         .map_or(NEW_TAB, |tab| tab.address.as_str());
-    if browser.profile.show_full_urls && address != NEW_TAB {
+    if address.starts_with("sid://") || (browser.profile.show_full_urls && address != NEW_TAB) {
         return vec![div().min_w_0().truncate().child(address.to_owned())];
     }
     let url = url::Url::parse(address).ok();

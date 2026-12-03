@@ -1,4 +1,5 @@
 /target
+agent.toml
 /.research
 bench-results.json
 /apps/ios/Generated/

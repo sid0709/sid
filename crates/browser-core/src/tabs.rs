@@ -2,7 +2,7 @@ mod organization;
 
 use std::collections::BTreeMap;
 
-use crate::{EngineEvent, NEW_TAB, Navigation, Session, session::TabDetails, web_address};
+use crate::{EngineEvent, NEW_TAB, Navigation, Session, navigation_address, session::TabDetails};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TabId(u64);
@@ -56,7 +56,7 @@ impl Tabs {
             .iter()
             .map(|address| {
                 let detail = details.next().unwrap_or_default();
-                let address = web_address(address)?;
+                let address = navigation_address(address)?;
                 tabs.workspace = detail.workspace;
                 let id = tabs.open_page(address, detail.title, detail.pinned);
                 if let Some(tab) = tabs.pages.last_mut() {

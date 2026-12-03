@@ -17,8 +17,7 @@ pub(crate) fn format_clock(minutes: f64) -> String {
 }
 
 pub(crate) fn today_and_friday_labels() -> (String, String) {
-    let now =
-        time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
     let today_date = now.date();
     let wd_num = today_date.weekday().number_days_from_sunday(); // Sun=0..Fri=5..Sat=6
     let add_days = {
@@ -424,7 +423,11 @@ impl OrderPlan {
                     sub: format!("{where_name} · ≤ {bud} · {cui}"),
                     icon: "fork",
                     steps: vec![
-                        step(format!("Searching 42 places near {where_name}"), "maps", 2200.0),
+                        step(
+                            format!("Searching 42 places near {where_name}"),
+                            "maps",
+                            2200.0,
+                        ),
                         step(format!("Checking {time} availability"), "booking", 2000.0),
                         step(
                             format!("Filtering: veg\u{2011}friendly, quiet, ≤ {bud}"),
@@ -473,7 +476,13 @@ impl OrderPlan {
                         step("Holding top 3", "travel", 1400.0),
                     ],
                     options: Some(vec![
-                        opt_big("Harbor-view hotel", "2 nights · free cancel", "$148", None, true),
+                        opt_big(
+                            "Harbor-view hotel",
+                            "2 nights · free cancel",
+                            "$148",
+                            None,
+                            true,
+                        ),
                         opt_big("Boutique stay", "2 nights · breakfast", "$121", None, false),
                         opt_big("Budget option", "2 nights · 4.4★", "$84", None, false),
                     ]),
