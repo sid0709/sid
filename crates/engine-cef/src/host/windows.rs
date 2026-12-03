@@ -1,9 +1,12 @@
-use std::io;
+use std::{io, ptr};
 
 use cef::{BrowserHost, ImplBrowserHost, WindowInfo};
 use raw_window_handle::{RawWindowHandle, WindowHandle};
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos, ShowWindow,
+use windows_sys::Win32::{
+    Foundation::HWND,
+    UI::WindowsAndMessaging::{
+        SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOZORDER, SetParent, SetWindowPos, ShowWindow,
+    },
 };
 
 use super::{OverlayRect, Viewport};
@@ -26,6 +29,20 @@ impl PageHost {
         })
     }
 
+    pub(crate) fn reparent(&mut self, host: &BrowserHost, parent: WindowHandle<'_>) -> io::Result<()> {
+        let RawWindowHandle::Win32(parent) = parent.as_raw() else {
+            return Err(io::Error::other("CEF requires a Win32 window"));
+        };
+        let parent = cef::sys::HWND(parent.hwnd.get() as _);
+        // SAFETY: Both handles are live HWNDs owned by the same UI thread.
+        let previous = unsafe { SetParent(host.window_handle().0.cast(), parent.0.cast()) };
+        if previous.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        self.parent = parent;
+        Ok(())
+    }
+
     pub(crate) fn window_info(&self) -> WindowInfo {
         let mut info = WindowInfo::default().set_as_child(self.parent, &self.viewport.child_rect());
         info.runtime_style = cef::RuntimeStyle::ALLOY;
@@ -40,6 +57,16 @@ impl PageHost {
                 host.window_handle().0.cast(),
                 if visible { SW_SHOWNA } else { SW_HIDE },
             );
+        }
+    }
+
+    pub(crate) fn detach_for_close(&self, host: &BrowserHost) {
+        let child: HWND = host.window_handle().0.cast();
+        if !child.is_null() {
+            // SAFETY: CEF owns this hidden child HWND on the browser UI thread.
+            unsafe {
+                SetParent(child, ptr::null_mut());
+            }
         }
     }
 

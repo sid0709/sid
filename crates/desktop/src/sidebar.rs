@@ -59,6 +59,10 @@ impl Sidebar {
         }
     }
 
+    pub(crate) fn has_run(&self) -> bool {
+        self.run.is_some()
+    }
+
     pub(crate) fn working(&self) -> bool {
         self.run.is_some() && !self.waiting
     }
@@ -104,6 +108,12 @@ impl Sidebar {
         if self.run.is_some() {
             self.cleanup(engine);
             self.append(Entry::Reply(message.into()));
+        }
+    }
+
+    pub(crate) fn report_load_failure(&mut self, tab: TabId, reason: &str) {
+        if let Some(run) = &mut self.run {
+            run.report_load_failure(tab, reason);
         }
     }
 
@@ -184,7 +194,7 @@ impl BrowserWindow {
                 .join("\n");
             self.dismiss_popup();
             self.sidebar.history_open = false;
-            match Run::start(tab, text.clone(), conversation, &app::agent_config_path(cx)) {
+            match Run::start(tab, text.clone(), conversation, &app::agent_config_path(cx), &self.profile.preferences) {
                 Ok(run) => {
                     self.sidebar.append(Entry::User(text));
                     self.sidebar
@@ -247,7 +257,11 @@ impl BrowserWindow {
     }
 
     pub(crate) fn stop_agent(&mut self, message: &str, cx: &mut Context<Self>) {
+        let elapsed = self.sidebar.run.as_ref().map(Run::elapsed);
         self.sidebar.stop(&mut self.engine, message);
+        if let Some(elapsed) = elapsed {
+            self.record_agent_run(false, browser_core::RunOutcome::Stopped, elapsed);
+        }
         cx.notify();
     }
 
@@ -296,6 +310,10 @@ impl BrowserWindow {
                     updated = true;
                 }
                 Some(Event::Finished(result)) => {
+                    if let Some(run) = &self.sidebar.run {
+                        let outcome = if result.is_ok() { browser_core::RunOutcome::Completed } else { browser_core::RunOutcome::Failed };
+                        self.record_agent_run(false, outcome, run.elapsed());
+                    }
                     let message = result.unwrap_or_else(|error| error);
                     self.sidebar.cleanup(&mut self.engine);
                     if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == &message)

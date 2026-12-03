@@ -43,7 +43,7 @@ pub(super) fn ensure_file(path: &Path) -> io::Result<()> {
     }
 }
 
-pub(super) fn model(path: &Path) -> Result<OpenRouter, String> {
+pub(super) fn model(path: &Path, override_model: &str) -> Result<OpenRouter, String> {
     let settings = load(path)?;
     let openrouter = setting("OPENROUTER_API_KEY", settings.openrouter_api_key);
     let openai = setting("OPENAI_API_KEY", settings.openai_api_key);
@@ -79,8 +79,11 @@ pub(super) fn model(path: &Path) -> Result<OpenRouter, String> {
             path.display()
         )
     })?;
-    let model = setting("SID_AGENT_MODEL", settings.sid_agent_model)
-        .unwrap_or_else(|| default_model.into());
+    let model = if override_model.is_empty() {
+        setting("SID_AGENT_MODEL", settings.sid_agent_model).unwrap_or_else(|| default_model.into())
+    } else {
+        override_model.into()
+    };
     let transport = Box::new(UreqTransport::with_timeout(Duration::from_secs(45)));
     let client = OpenRouter::new(key, model, endpoint, "none", transport);
     Ok(match provider {

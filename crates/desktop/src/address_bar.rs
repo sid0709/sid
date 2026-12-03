@@ -65,6 +65,10 @@ impl AddressBar {
         }
     }
 
+    pub(crate) fn has_selection(&self) -> bool {
+        !self.selected_range.is_empty()
+    }
+
     pub fn text(&self) -> &str {
         self.content.as_ref()
     }

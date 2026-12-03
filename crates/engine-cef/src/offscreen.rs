@@ -37,6 +37,16 @@ impl PageHost {
         self.render.clone()
     }
 
+    pub(crate) fn reparent(&mut self, _host: &BrowserHost, parent: WindowHandle<'_>) -> io::Result<()> {
+        self.parent = match parent.as_raw() {
+            RawWindowHandle::Xlib(handle) => handle.window as _,
+            RawWindowHandle::Xcb(handle) => handle.window.get() as _,
+            RawWindowHandle::Wayland(_) => 0,
+            _ => return Err(io::Error::other("CEF needs an X11 or Wayland window")),
+        };
+        Ok(())
+    }
+
     pub(crate) fn window_info(&self) -> WindowInfo {
         WindowInfo::default().set_as_windowless(self.parent)
     }

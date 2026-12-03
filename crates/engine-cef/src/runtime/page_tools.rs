@@ -1,0 +1,80 @@
+use std::sync::mpsc;
+
+use browser_core::{EditCommand, TabId};
+use cef::{ImplTaskManager as _, TaskInfo, task_manager_get};
+
+use super::Engine;
+
+pub struct BrowserTask {
+    pub id: i64,
+    pub title: String,
+    pub cpu: f64,
+    pub bytes: i64,
+    pub can_end: bool,
+}
+
+impl Engine {
+    pub fn set_audio_muted(&self, id: TabId, muted: bool) {
+        if let Some(page) = self.pages.get(&id) {
+            page.set_audio_muted(muted);
+        }
+    }
+
+    pub fn inspect(&self, id: TabId, x: i32, y: i32) {
+        if let Some(page) = self.pages.get(&id) {
+            page.inspect(x, y);
+        }
+    }
+
+    pub fn run_page_script(&self, id: TabId, script: &str) {
+        if let Some(page) = self.pages.get(&id) {
+            page.run_page_script(script);
+        }
+    }
+
+    pub fn edit_context(&self, id: TabId, frame: &str, command: EditCommand) {
+        if let Some(page) = self.pages.get(&id) {
+            page.edit_context(frame, command);
+        }
+    }
+
+    pub fn page_source(&self, id: TabId) -> Option<mpsc::Receiver<String>> {
+        let (sender, receiver) = mpsc::channel();
+        self.pages.get(&id)?.content(true, sender).then_some(receiver)
+    }
+
+    pub fn download_with_prompt(&self, id: TabId, address: &str) {
+        if let Some(page) = self.pages.get(&id) {
+            self.downloads.prompt_for(address);
+            if !page.download(address) {
+                self.downloads.clear_prompt(address);
+            }
+        }
+    }
+
+    pub fn browser_tasks() -> Vec<BrowserTask> {
+        let Some(manager) = task_manager_get() else {
+            return Vec::new();
+        };
+        let mut ids = vec![0; manager.tasks_count()];
+        if manager.task_ids_list(Some(&mut ids)) == 0 {
+            return Vec::new();
+        }
+        ids.into_iter().filter_map(|id| {
+            let mut info = TaskInfo::default();
+            (manager.task_info(id, Some(&mut info)) != 0).then(|| BrowserTask {
+                id,
+                title: info.title.to_string(),
+                cpu: info.cpu_usage,
+                bytes: info.memory,
+                can_end: info.is_killable != 0,
+            })
+        }).collect()
+    }
+
+    pub fn end_browser_task(id: i64) {
+        if let Some(manager) = task_manager_get() {
+            manager.kill_task(id);
+        }
+    }
+}

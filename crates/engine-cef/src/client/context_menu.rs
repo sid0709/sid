@@ -1,7 +1,7 @@
 use browser_core::{EngineEvent, PageMenu, navigation_address};
 use cef::{
     Browser, CefString, ContextMenuHandler, ContextMenuParams, Frame, ImplContextMenuHandler,
-    ImplContextMenuParams as _, ImplMenuModel as _, MenuModel, WrapContextMenuHandler, rc::Rc as _,
+    ImplContextMenuParams as _, ImplFrame as _, ImplMenuModel as _, MenuModel, WrapContextMenuHandler, rc::Rc as _,
     wrap_context_menu_handler,
 };
 
@@ -17,20 +17,33 @@ wrap_context_menu_handler! {
         fn on_before_context_menu(
             &self,
             _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            frame: Option<&mut Frame>,
             params: Option<&mut ContextMenuParams>,
             model: Option<&mut MenuModel>,
         ) {
             let (Some(params), Some(model)) = (params, model) else { return };
+            let selection = CefString::from(&params.selection_text()).to_string();
+            let flags = *params.edit_state_flags().as_ref();
+            use cef::sys::cef_context_menu_edit_state_flags_t as Edit;
+            let has_flag = |flag| (flags & flag) != Edit::CM_EDITFLAG_NONE;
             let menu = PageMenu {
                 x: params.xcoord(),
                 y: params.ycoord(),
                 link: navigation_address(&CefString::from(&params.link_url()).to_string()),
-                has_selection: !CefString::from(&params.selection_text()).to_string().is_empty(),
+                has_selection: !selection.is_empty(),
+                selection,
+                image: (params.media_type() == cef::ContextMenuMediaType::IMAGE)
+                    .then(|| navigation_address(&CefString::from(&params.source_url()).to_string()))
+                    .flatten(),
+                frame: frame.map(|frame| CefString::from(&frame.identifier()).to_string()).unwrap_or_default(),
+                can_cut: has_flag(Edit::CM_EDITFLAG_CAN_CUT),
+                can_copy: has_flag(Edit::CM_EDITFLAG_CAN_COPY),
+                can_paste: has_flag(Edit::CM_EDITFLAG_CAN_PASTE),
+                can_select_all: has_flag(Edit::CM_EDITFLAG_CAN_SELECT_ALL),
                 editable: params.is_editable() != 0,
             };
             model.clear();
-            self.events.send(EngineEvent::PageMenu(self.events.id, menu));
+            self.events.send(EngineEvent::PageMenu(self.events.id(), menu));
         }
     }
 }

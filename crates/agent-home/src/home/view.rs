@@ -22,6 +22,9 @@ pub(super) enum Pane {
 
 impl Render for AgentHome {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(demo) = &self.demo_view {
+            return demo.clone().into_any_element();
+        }
         if let Some(pending) = &self.pending_question
             && let Some(at) = pending.auto_at
             && self.now_ms() >= at
@@ -80,6 +83,7 @@ impl Render for AgentHome {
                 self.rects.clone(),
             ))
             .children(hero::render_tooltip(self, width, height, theme))
+            .into_any_element()
     }
 }
 
@@ -132,7 +136,7 @@ fn compact_stage(
         Pane::Chat => chat::render(home, width, theme, cx),
         Pane::Today => today::render(home, width, theme, cx),
         Pane::Missions => missions::render(home, width, theme, cx),
-        Pane::Memory => memory_pane(theme),
+        Pane::Memory => memory_pane(home.showing_demo(), theme),
     };
     div()
         .id("compact-agent-stage")
@@ -190,7 +194,7 @@ fn segmented_control(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) 
         )
 }
 
-fn memory_pane(theme: SfTheme) -> Div {
+fn memory_pane(demo: bool, theme: SfTheme) -> Div {
     let entries = MEMORIES
         .iter()
         .map(|memory| (memory.label, memory.desc, memory.src))
@@ -224,7 +228,16 @@ fn memory_pane(theme: SfTheme) -> Div {
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
-                .children(entries.map(|(label, desc, subtitle)| {
+                .when(!demo, |list| {
+                    list.child(
+                        div()
+                            .px(px(20.))
+                            .py(px(8.))
+                            .text_color(theme.ink3)
+                            .child("No saved memories or connected skills."),
+                    )
+                })
+                .children(entries.filter(|_| demo).map(|(label, desc, subtitle)| {
                     div()
                         .px(px(20.))
                         .py(px(8.))

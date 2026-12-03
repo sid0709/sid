@@ -47,8 +47,8 @@ impl RenderState {
 }
 
 impl Engine {
-    pub fn take_frames(&self) -> PaintFrames {
-        self.active_page()
+    pub fn take_frames(&self, tab: browser_core::TabId) -> PaintFrames {
+        self.visible_page(tab)
             .map_or_else(PaintFrames::default, |page| {
                 std::mem::take(&mut page.render_state().data().frames)
             })

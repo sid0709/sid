@@ -144,6 +144,15 @@ pub(crate) fn render(
                 .flex()
                 .flex_col()
                 .gap(px(10.0))
+                .when(home.missions.is_empty(), |list| {
+                    list.child(
+                        div()
+                            .px(px(8.))
+                            .py(px(10.))
+                            .text_color(theme.ink3)
+                            .child("No missions yet."),
+                    )
+                })
                 .children(
                     home.missions
                         .iter()

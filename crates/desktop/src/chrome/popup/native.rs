@@ -1,11 +1,15 @@
+#[cfg(target_os = "macos")]
 mod appkit;
+mod fallback;
+
+pub(super) use fallback::render;
 mod bookmarks;
 mod page;
 mod tabs;
 
 use std::borrow::Cow;
 
-use gpui::{Context, Pixels, Point, Window};
+use gpui::{Context, Window};
 
 use crate::window::BrowserWindow;
 
@@ -42,23 +46,23 @@ impl Entry {
         Self::new(title, Some(Box::new(action)))
     }
 
-    fn preview(title: impl Into<Cow<'static, str>>) -> Self {
-        Self::new(title, None)
+    fn disabled(title: impl Into<Cow<'static, str>>) -> Self {
+        Self::new(title, None).enabled(false)
     }
 
     fn new(title: impl Into<Cow<'static, str>>, action: Option<Action>) -> Self {
         Self::Item(Item {
             title: title.into(),
+            enabled: action.is_some(),
             action,
             shortcut: Shortcut::default(),
-            enabled: true,
             checked: false,
         })
     }
 
     fn enabled(mut self, enabled: bool) -> Self {
         if let Self::Item(item) = &mut self {
-            item.enabled = enabled;
+            item.enabled = enabled && item.action.is_some();
         }
         self
     }
@@ -82,22 +86,34 @@ impl Entry {
     }
 }
 
+fn entries(
+    browser: &BrowserWindow,
+    popup: Popup,
+    window: &Window,
+    cx: &Context<BrowserWindow>,
+) -> Option<Vec<Entry>> {
+    Some(match popup {
+        Popup::Tab(id) => tabs::tab(browser, id, window),
+        Popup::TabBar => tabs::bar(browser, window),
+        Popup::BookmarkItem(index, child) => bookmarks::item(browser, index, child, cx),
+        Popup::BookmarkBar => bookmarks::bar(browser, cx),
+        Popup::Address => page::address(browser, window, cx),
+        Popup::Page => page::web_page(browser),
+        Popup::StartPage => page::start_page(),
+        _ => return None,
+    })
+}
+
+#[cfg(target_os = "macos")]
 pub(crate) fn show(
     browser: &BrowserWindow,
     popup: Popup,
-    position: Point<Pixels>,
+    position: gpui::Point<gpui::Pixels>,
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> bool {
-    let entries = match popup {
-        Popup::Tab(id) => tabs::tab(browser, id, window),
-        Popup::TabBar => tabs::bar(browser, window),
-        Popup::BookmarkItem(index, child) => bookmarks::item(browser, index, child),
-        Popup::BookmarkBar => bookmarks::bar(browser),
-        Popup::Address => page::address(browser),
-        Popup::Page => page::web_page(browser),
-        Popup::StartPage => page::start_page(),
-        _ => return false,
+    let Some(entries) = entries(browser, popup, window, cx) else {
+        return false;
     };
     let Some(anchor) = appkit::Anchor::new(window, position) else {
         return false;

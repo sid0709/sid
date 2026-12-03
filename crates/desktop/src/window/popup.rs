@@ -25,6 +25,13 @@ impl BrowserWindow {
         }
     }
 
+    pub(crate) fn show_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let id = self
+            .profile_id
+            .unwrap_or_else(|| app::directory(cx).last_used);
+        self.show_profile_picker(PickerMode::Import(id), window, cx);
+    }
+
     pub(crate) fn open_profile(
         &mut self,
         id: Option<u64>,
@@ -72,9 +79,12 @@ impl BrowserWindow {
             return;
         }
         self.popup = Some(popup);
+        self.context_submenu = None;
         self.popup_anchor = Some(position);
-        self.engine.focus(false);
-        window.focus(&self.page_focus);
+        if popup != Popup::Address || !self.address.read(cx).focus_handle(cx).is_focused(window) {
+            self.engine.focus(false);
+            window.focus(&self.page_focus);
+        }
         cx.notify();
     }
 
@@ -107,21 +117,39 @@ impl BrowserWindow {
             let query = input.to_lowercase();
             let found = self
                 .tabs
-                .visible()
+                .iter()
                 .find(|tab| {
                     tab.label().to_lowercase().contains(&query)
                         || tab.address.to_lowercase().contains(&query)
                 })
                 .map(|tab| tab.id);
             if let Some(id) = found {
-                self.activate(id, window, cx);
+                self.activate_search_result(id, window, cx);
             }
             return;
+        }
+        match self.popup {
+            Some(Popup::NewBookmark(folder)) => {
+                self.submit_bookmark_editor(None, folder, input, window, cx);
+                return;
+            }
+            Some(Popup::EditBookmark(index, child)) => {
+                self.submit_bookmark_editor(Some((index, child)), None, input, window, cx);
+                return;
+            }
+            Some(Popup::NameWindow) => {
+                self.tabs.set_window_name(input);
+                self.refresh_selected(window, cx);
+                self.close_popup(window, cx);
+                return;
+            }
+            _ => {}
         }
         if input.is_empty() {
             return;
         }
         match self.popup {
+            Some(Popup::BookmarkTabs) => self.bookmark_tabs_named(input, cx),
             Some(Popup::AddFolder) => self.profile.bookmarks.push(Bookmark::Folder {
                 title: input,
                 pages: Vec::new(),

@@ -241,6 +241,9 @@ const PAGES: &[BuiltinPage] = &[
         "Pages you have opened in this profile."
     ),
     page!(Everyday, "bookmarks", "Bookmarks", "Pages you have saved."),
+    page!(Internal, "page-source", "Page Source", "Shows the source of a page."),
+    page!(Internal, "page-qr", "QR Code", "Shares a page address."),
+
     page!(
         Everyday,
         "downloads",

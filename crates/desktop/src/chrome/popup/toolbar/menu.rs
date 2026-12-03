@@ -1,0 +1,191 @@
+use browser_core::NEW_TAB;
+use gpui::{Context, Div, Stateful, div, prelude::*, px, rgb};
+
+use crate::{app::WindowProfile, icons::icon, lively::Palette, window::BrowserWindow};
+
+use super::{
+    Popup,
+    page::page_actions,
+    rows::{actionable, footer_button, menu_row, popup_row, section, tile},
+};
+
+pub(in crate::chrome::popup) fn browser_menu(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .p(px(12.))
+        .child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .child(
+                    actionable(tile("new-tab", "plus-square", "New Tab", palette), palette)
+                        .on_click(cx.listener(|view, _, window, cx| view.new_tab(window, cx))),
+                )
+                .child(
+                    actionable(
+                        tile("new-window", "window-plus", "New Window", palette),
+                        palette,
+                    )
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        view.open_new_window(view.kind, window, cx)
+                    })),
+                )
+                .child(
+                    actionable(tile("incognito", "eye-off", "Incognito", palette), palette)
+                        .on_click(cx.listener(|view, _, window, cx| {
+                            view.open_new_window(WindowProfile::Incognito, window, cx)
+                        })),
+                ),
+        )
+        .child(section(
+            "This page",
+            palette,
+            page_actions(browser, palette, cx),
+        ))
+        .child(section(
+            "Browser",
+            palette,
+            browser_actions(browser, palette, cx),
+        ))
+        .child(
+            div().flex().justify_between().children(
+                [
+                    ("about-sid", "info", "About Sid", "sid://settings/help"),
+                    ("settings", "gear", "Settings", "sid://settings"),
+                ]
+                .map(|(id, glyph, label, address)| {
+                    actionable(footer_button(id, glyph, label, palette), palette).on_click(
+                        cx.listener(move |view, _, window, cx| {
+                            view.open_builtin(address, window, cx)
+                        }),
+                    )
+                }),
+            ),
+        )
+}
+
+fn browser_actions(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    div()
+        .child(
+            actionable(
+                menu_row("start-page", "home", "Start Page", palette),
+                palette,
+            )
+            .on_click(
+                cx.listener(|view, _, window, cx| view.open_url(NEW_TAB.into(), false, window, cx)),
+            ),
+        )
+        .children(
+            [
+                (
+                    "bookmarks",
+                    "bookmarks-stack",
+                    "Bookmarks",
+                    "sid://bookmarks",
+                ),
+                ("history", "history", "History", "sid://history"),
+                (
+                    "downloads",
+                    "download-circle",
+                    "Downloads",
+                    "sid://downloads",
+                ),
+            ]
+            .map(|(id, glyph, label, address)| builtin_row(id, glyph, label, address, palette, cx)),
+        )
+        .child(popup_row(
+            "reading-list",
+            "reading-list",
+            "Reading List",
+            Popup::ReadingList,
+            palette,
+            cx,
+        ))
+        .when_some(browser.tabs.active(), |group, tab| {
+            group.child(popup_row(
+                "tab",
+                "copy",
+                "Tab",
+                Popup::Tab(tab.id),
+                palette,
+                cx,
+            ))
+        })
+        .child(builtin_row(
+            "extensions",
+            "extension",
+            "Extensions",
+            "sid://extensions",
+            palette,
+            cx,
+        ))
+        .child(tabs_layout(browser, palette, cx))
+}
+
+fn builtin_row(
+    id: &'static str,
+    glyph: &'static str,
+    label: &'static str,
+    address: &'static str,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    actionable(menu_row(id, glyph, label, palette), palette)
+        .on_click(cx.listener(move |view, _, window, cx| view.open_builtin(address, window, cx)))
+}
+
+fn tabs_layout(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    menu_row("tabs-layout", "columns", "Tabs", palette)
+        .h(px(34.))
+        .child(
+            div()
+                .flex()
+                .gap(px(2.))
+                .p(px(2.))
+                .rounded_full()
+                .bg(rgb(palette.wash))
+                .children(
+                    [
+                        ("vertical-tabs", "rail", false),
+                        ("horizontal-tabs", "top-tabs", true),
+                    ]
+                    .map(|(id, glyph, horizontal)| {
+                        let selected = browser.profile.horizontal_tabs == horizontal;
+                        div()
+                            .id(id)
+                            .w(px(32.))
+                            .h(px(24.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(rgb(palette.outline)))
+                            .when(selected, |button| {
+                                button.bg(rgb(palette.outline)).shadow(palette.tab_lift())
+                            })
+                            .child(icon(
+                                glyph,
+                                16.,
+                                if selected { palette.ink } else { palette.muted },
+                            ))
+                            .on_click(cx.listener(move |view, _, window, cx| {
+                                view.profile.horizontal_tabs = horizontal;
+                                view.profile.hide_tabs = false;
+                                view.save_profile();
+                                view.close_popup(window, cx);
+                            }))
+                    }),
+                ),
+        )
+}

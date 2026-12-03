@@ -69,6 +69,10 @@ fn resolve_input(
             return url.into();
         }
     }
+    search_address(search_endpoint, input)
+}
+
+pub fn search_address(search_endpoint: &str, input: &str) -> String {
     let Some(mut search) = web_address(search_endpoint)
         .and_then(|url| Url::parse(&url).ok())
         .filter(Url::has_host)

@@ -59,11 +59,20 @@ impl BrowserWindow {
             self.submit_agent(window, cx);
             return;
         }
+        if self.find_input.read(cx).focus_handle(cx).is_focused(window) {
+            self.step_find(true);
+            return;
+        }
         if self
             .popup_input
             .read(cx)
             .focus_handle(cx)
             .is_focused(window)
+            || self
+                .bookmark_url
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
         {
             self.submit_popup(window, cx);
             return;
@@ -95,12 +104,43 @@ impl BrowserWindow {
                         .finish();
                     format!("sid://{host}?{query}")
                 }
-                _ => resolve_address_with_search(text, self.profile.search_engine.endpoint()),
+                _ => self.search_address(text, local),
             };
             self.home_search
                 .update(cx, |input, cx| input.set_text("", cx));
             self.open_url(url, false, window, cx);
         }
+    }
+
+    fn search_address(&self, text: &str, (keyword, query): (&str, &str)) -> String {
+        let preferences = &self.profile.preferences;
+        if !query.is_empty()
+            && let Some(address) = preferences
+                .site_searches
+                .iter()
+                .find(|entry| entry.keyword.eq_ignore_ascii_case(keyword))
+                .and_then(|entry| entry.address(query))
+        {
+            return address;
+        }
+        let endpoint = self.profile.search_engine.endpoint();
+        let address = resolve_address_with_search(text, endpoint);
+        if address == browser_core::search_address(endpoint, text)
+            && let Some(custom) = preferences
+                .site_searches
+                .iter()
+                .find(|entry| entry.keyword == preferences.default_site_search)
+                .and_then(|entry| entry.address(text))
+        {
+            return custom;
+        }
+        address
+    }
+
+    pub(crate) fn open_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let address = browser_core::web_address(&self.profile.preferences.home_url)
+            .unwrap_or_else(|| NEW_TAB.into());
+        self.open_url(address, false, window, cx);
     }
 
     pub(super) fn cancel_edit(
@@ -117,6 +157,12 @@ impl BrowserWindow {
             .is_focused(window)
         {
             self.focus_page(window);
+            return;
+        }
+        if self.find_input.read(cx).focus_handle(cx).is_focused(window) {
+            self.hide_find();
+            self.focus_page(window);
+            cx.notify();
             return;
         }
         self.dismiss_popup();
@@ -156,13 +202,13 @@ impl BrowserWindow {
     }
 
     pub(crate) fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.tabs.open(NEW_TAB.into());
+        self.tabs.open(self.profile.new_tab_address());
         self.selection_changed(window, cx);
         self.focus_address(window, cx);
     }
 
     pub(crate) fn new_tab_after(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
-        self.tabs.open_after(id, NEW_TAB.into());
+        self.tabs.open_after(id, self.profile.new_tab_address());
         self.selection_changed(window, cx);
         self.focus_address(window, cx);
     }
@@ -171,6 +217,14 @@ impl BrowserWindow {
         if self.tabs.reopen().is_some() {
             self.close_popup(window, cx);
             self.selection_changed(window, cx);
+        }
+    }
+
+    pub(crate) fn activate_search_result(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tabs.activate_any(id) {
+            self.dismiss_popup();
+            self.selection_changed(window, cx);
+            self.focus_page(window);
         }
     }
 

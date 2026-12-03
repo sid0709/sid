@@ -1,6 +1,8 @@
+mod bookmark_editor;
 mod context;
 mod menus;
-#[cfg(target_os = "macos")]
+mod task_manager;
+use bookmark_editor::bookmark_editor;
 pub(crate) mod native;
 pub(crate) mod toolbar;
 
@@ -19,14 +21,21 @@ use super::bookmarks;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Popup {
     More,
+    ReadingList,
+    TranslateLanguages,
+    SplitPicker(TabId),
     Page,
     Address,
     StartPage,
     TabBar,
     BookmarkBar,
     TabSearch,
-    MoveTab(TabId),
     AddBookmark,
+    EditBookmark(usize, Option<usize>),
+    NewBookmark(Option<usize>),
+    BookmarkTabs,
+    NameWindow,
+    TaskManager,
     Site,
     Profile,
     Tab(TabId),
@@ -46,7 +55,14 @@ pub(crate) enum Popup {
 
 impl Popup {
     pub(crate) fn toolbar_menu(self) -> bool {
-        matches!(self, Self::More | Self::Profile)
+        matches!(
+            self,
+            Self::More
+                | Self::Profile
+                | Self::ReadingList
+                | Self::TranslateLanguages
+                | Self::SplitPicker(_)
+        )
     }
 
     pub(crate) fn in_rail(self) -> bool {
@@ -79,36 +95,44 @@ pub(crate) fn panel(
     browser: &BrowserWindow,
     popup: Popup,
     palette: Palette,
+    context_window: Option<&gpui::Window>,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
-    let content = match popup {
-        Popup::More => toolbar::browser_menu(browser, palette, cx),
-        Popup::Page => context::page(browser, palette, cx),
-        Popup::Address => context::address(browser, palette, cx),
-        Popup::StartPage => context::start_page(palette, cx),
-        Popup::TabBar => context::tab_bar(browser, palette, cx),
-        Popup::BookmarkBar => context::bookmark_bar(browser, palette, cx),
-        Popup::TabSearch => context::tab_search(browser, palette, cx),
-        Popup::MoveTab(id) => menus::move_tab(browser, id, palette, cx),
-        Popup::AddBookmark => input(browser, "New Bookmark", "Add Address", palette, cx),
-        Popup::Site => menus::site(browser, palette, cx),
-        Popup::Profile => toolbar::profile(browser, palette, cx),
-        Popup::Tab(id) => menus::tab(browser, id, palette, cx),
-        Popup::Workspaces => menus::workspaces(browser, palette, cx),
-        Popup::Bookmarks => bookmarks::manager(browser, palette, cx),
-        Popup::History => bookmarks::history(browser, palette, cx),
-        Popup::Folder(index) => bookmarks::folder(browser, index, palette, cx),
-        Popup::BookmarkItem(index, child) => bookmarks::item(browser, index, child, palette, cx),
-        Popup::MoveBookmark(index, child) => {
-            bookmarks::destinations(browser, index, child, palette, cx)
-        }
-        Popup::RenameBookmark(..) => input(browser, "Rename Bookmark", "Save", palette, cx),
-        Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
-        Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
-        Popup::GroupTab(_) => input(browser, "Tab Group", "Group Tab", palette, cx),
-        Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),
-        Popup::AddShortcut => input(browser, "Add a Shortcut", "Add Address", palette, cx),
-    };
+    let content = context_window
+        .filter(|_| popup.at_pointer())
+        .and_then(|window| native::render(browser, popup, palette, window, cx))
+        .unwrap_or_else(|| match popup {
+            Popup::More => toolbar::browser_menu(browser, palette, cx),
+            Popup::ReadingList => toolbar::reading_list(browser, palette, cx),
+            Popup::TranslateLanguages => toolbar::language_picker(palette, cx),
+            Popup::SplitPicker(id) => toolbar::split_picker(browser, id, palette, cx),
+            Popup::Page | Popup::Address | Popup::StartPage | Popup::TabBar
+            | Popup::BookmarkBar | Popup::Tab(_) | Popup::BookmarkItem(..) => div(),
+            Popup::TabSearch => context::tab_search(browser, palette, cx),
+            Popup::NewBookmark(_) => bookmark_editor(browser, "New Bookmark", palette, cx),
+            Popup::EditBookmark(..) => bookmark_editor(browser, "Edit Bookmark", palette, cx),
+            Popup::BookmarkTabs => {
+                input(browser, "Bookmark All Tabs", "Create Folder", palette, cx)
+            }
+            Popup::NameWindow => input(browser, "Name Window", "Save", palette, cx),
+            Popup::TaskManager => task_manager::panel(palette, cx),
+            Popup::AddBookmark => input(browser, "New Bookmark", "Add Address", palette, cx),
+            Popup::Site => menus::site(browser, palette, cx),
+            Popup::Profile => toolbar::profile(browser, palette, cx),
+            Popup::Workspaces => menus::workspaces(browser, palette, cx),
+            Popup::Bookmarks => bookmarks::manager(browser, palette, cx),
+            Popup::History => bookmarks::history(browser, palette, cx),
+            Popup::Folder(index) => bookmarks::folder(browser, index, palette, cx),
+            Popup::MoveBookmark(index, child) => {
+                bookmarks::destinations(browser, index, child, palette, cx)
+            }
+            Popup::RenameBookmark(..) => input(browser, "Rename Bookmark", "Save", palette, cx),
+            Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
+            Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
+            Popup::GroupTab(_) => input(browser, "Tab Group", "Group Tab", palette, cx),
+            Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),
+            Popup::AddShortcut => input(browser, "Add a Shortcut", "Add Address", palette, cx),
+        });
     div()
         .id("browser-popup")
         .relative()

@@ -1,6 +1,6 @@
 mod menus;
 
-pub(super) use menus::{destinations, folder, history, item, manager};
+pub(super) use menus::{destinations, folder, history, manager};
 
 use browser_core::{Bookmark, BookmarkBar};
 use gpui::{Context, FontWeight, MouseButton, SharedString, div, prelude::*, px, rgb};

@@ -1,0 +1,76 @@
+use super::Profile;
+
+impl Profile {
+    /// Commit only the fields a window changed since it last read the profile.
+    pub fn apply_changes(&mut self, previous: &Self, edited: &Self) -> bool {
+        let mut changed = false;
+        macro_rules! update {
+            ($($($field:ident).+),+ $(,)?) => {
+                $(
+                    if previous.$($field).+ != edited.$($field).+
+                        && self.$($field).+ != edited.$($field).+
+                    {
+                        self.$($field).+ = edited.$($field).+.clone();
+                        changed = true;
+                    }
+                )+
+            };
+        }
+        update!(
+            bookmarks,
+            history,
+            reading_list,
+            muted_sites,
+            shortcuts,
+            workspaces,
+            horizontal_tabs,
+            show_full_urls,
+            hide_tabs,
+            light,
+            follow_system_theme,
+            accent,
+            show_home_button,
+            show_download_button,
+            agent_panel_left,
+            bookmark_bar,
+            start_color,
+            start_clock,
+            start_greeting,
+            start_shortcuts,
+            search_engine,
+            restore_session,
+            site_preferences,
+            preferences.home_url,
+            preferences.open_startup_pages,
+            preferences.startup_pages,
+            preferences.new_tab_url,
+            preferences.two_shortcut_rows,
+            preferences.downloads,
+            preferences.site_searches,
+            preferences.default_site_search,
+            preferences.agent_model,
+            preferences.web.zoom,
+            preferences.web.site_zoom,
+            preferences.web.font_size,
+            preferences.web.minimum_font_size,
+            preferences.web.standard_font,
+            preferences.web.serif_font,
+            preferences.web.sans_serif_font,
+            preferences.web.fixed_font,
+            preferences.web.caret_browsing,
+            preferences.web.languages,
+            preferences.web.spellcheck,
+            preferences.web.do_not_track,
+            preferences.web.block_third_party_cookies,
+            preferences.web.preload_pages,
+            preferences.web.page_translation,
+            preferences.agent.planner,
+            preferences.agent.summarizer,
+            preferences.agent.skills,
+            preferences.agent.notes,
+            preferences.warn_on_quit,
+            diary,
+        );
+        changed
+    }
+}

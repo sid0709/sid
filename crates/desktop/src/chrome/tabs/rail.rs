@@ -141,7 +141,7 @@ pub(crate) fn vertical(
                                 .left(px(12.))
                                 .right(px(8.))
                                 .bottom(px(52.))
-                                .child(popup::panel(browser, popup, palette, cx)),
+                                .child(popup::panel(browser, popup, palette, None, cx)),
                         )
                     },
                 ),

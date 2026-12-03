@@ -11,28 +11,62 @@ impl BrowserWindow {
             return false;
         }
         self.apply_internal_pages(window, cx);
+        self.refresh_shared_profile(cx);
+        if window.is_window_active()
+            && !self.full_agent
+            && self.full_run.is_none()
+            && !self.sidebar.has_run()
+            && self.engine.take_completed_downloads()
+        {
+            self.open_builtin("sid://downloads", window, cx);
+        }
         for event in self.engine.take_events() {
             match event {
+                EngineEvent::FindResult { tab, count, active } => {
+                    self.find_result(tab, count, active, cx);
+                }
+                EngineEvent::Permission(tab, prompt) => {
+                    self.ask_site_permission(tab, prompt, window, cx)
+                }
                 EngineEvent::Shortcut(id, shortcut) => {
                     if self.tabs.active().is_some_and(|tab| tab.id == id) {
                         window.dispatch_action(crate::keymap::action_for(shortcut), cx);
                     }
                 }
+                EngineEvent::Focused(id) => {
+                    if !self.full_agent
+                        && self
+                            .tabs
+                            .active_split()
+                            .is_some_and(|(left, right)| left == id || right == id)
+                        && self.tabs.active().is_some_and(|tab| tab.id != id)
+                    {
+                        self.tabs.activate(id);
+                        self.selection_changed(window, cx);
+                        window.focus(&self.page_focus);
+                    }
+                }
                 EngineEvent::PageMenu(id, menu) => {
-                    if !self.full_agent && self.tabs.active().is_some_and(|tab| tab.id == id) {
+                    let visible = self.tabs.active().is_some_and(|tab| tab.id == id)
+                        || self.visible_split_partner() == Some(id);
+                    let bounds = visible.then(|| self.viewport.bounds_for(id)).flatten();
+                    if !self.full_agent
+                        && let Some(bounds) = bounds
+                    {
+                        if self.tabs.activate(id) {
+                            self.selection_changed(window, cx);
+                        }
                         let location = (menu.x as f32, menu.y as f32);
                         self.page_menu = menu;
-                        if let Some(bounds) = self.viewport.bounds() {
-                            self.show_context(
-                                crate::chrome::popup::Popup::Page,
-                                gpui::point(
-                                    gpui::px(bounds.x as f32 + location.0),
-                                    gpui::px(bounds.y as f32 + location.1),
-                                ),
-                                window,
-                                cx,
-                            );
-                        }
+                        self.show_context(
+                            crate::chrome::popup::Popup::Page,
+                            gpui::point(
+                                gpui::px(bounds.x as f32 + location.0),
+                                gpui::px(bounds.y as f32 + location.1),
+                            ),
+                            window,
+                            cx,
+                        );
                     }
                 }
                 EngineEvent::OpenTab(source, address) => {
@@ -50,7 +84,14 @@ impl BrowserWindow {
                         self.selection_changed(window, cx);
                     }
                 }
+                EngineEvent::LoadFailed(id, reason) => {
+                    self.sidebar.report_load_failure(id, &reason);
+                    if let Some(run) = &mut self.full_run {
+                        run.report_load_failure(id, &reason);
+                    }
+                }
                 EngineEvent::Closed(id) => {
+                    self.forget_translation(id);
                     if self.tabs.close(id) {
                         self.ensure_tab(window, cx);
                     }
@@ -60,11 +101,21 @@ impl BrowserWindow {
                         EngineEvent::Navigation(id, nav) if !nav.loading => Some(*id),
                         _ => None,
                     };
+                    let address_changed = match &event {
+                        EngineEvent::Address(id, _) => Some(*id),
+                        _ => None,
+                    };
                     if self.tabs.apply(event) {
-                        if let Some(id) = visited
-                            && let Some(tab) = self.tabs.iter().find(|tab| tab.id == id)
-                            && self.profile.record_visit(tab.label(), &tab.address)
-                        {
+                        if let Some(id) = address_changed {
+                            self.apply_tab_mute(id);
+                            self.forget_translation(id);
+                        }
+                        let recorded = visited
+                            .and_then(|id| self.tabs.iter().find(|tab| tab.id == id))
+                            .is_some_and(|tab| {
+                                self.profile.record_visit(tab.label(), &tab.address)
+                            });
+                        if recorded {
                             self.save_profile();
                         }
                         self.refresh_selected(window, cx);
@@ -78,13 +129,16 @@ impl BrowserWindow {
                 self.engine.hide_active();
             }
         } else if let (Some(viewport), Some(tab), Ok(parent)) = (
-            self.viewport.bounds(),
+            self.tabs
+                .active()
+                .and_then(|tab| self.viewport.bounds_for(tab.id)),
             self.tabs.active(),
             HasWindowHandle::window_handle(window),
         ) {
             let error = match self.engine.show(tab.id, &tab.address, parent, viewport) {
                 Ok(changed) => {
                     if changed {
+                        self.apply_tab_mute(tab.id);
                         self.engine.focus(self.page_focus.is_focused(window));
                     }
                     None
@@ -98,6 +152,7 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
+        self.sync_split(window);
         if self.full_agent
             && let (Some(run), Some(tab), Ok(parent)) = (
                 &self.full_run,
@@ -105,7 +160,7 @@ impl BrowserWindow {
                 HasWindowHandle::window_handle(window),
             )
             && run.tab == tab.id
-            && tab.address != NEW_TAB
+            && (tab.address != NEW_TAB || self.engine.has_page(tab.id))
         {
             let viewport = self.viewport.bounds().unwrap_or_else(|| {
                 let size = window.viewport_size();
@@ -117,21 +172,29 @@ impl BrowserWindow {
                     scale: window.scale_factor(),
                 }
             });
-            if let Err(error) = self
-                .engine
-                .prepare_page(tab.id, &tab.address, parent, viewport)
+            if let Err(error) =
+                self.engine
+                    .prepare_background(tab.id, &tab.address, parent, viewport)
             {
-                self.finish_full_agent(Err(error.to_string()), cx);
+                self.finish_full_agent(Err(error.to_string()), window, cx);
             }
+        } else {
+            self.engine.hide_background();
         }
         self.poll_full_agent(window, cx);
         self.poll_agent(window, cx);
         #[cfg(target_os = "linux")]
-        if self
-            .viewport
-            .update_frames(self.tabs.active().map(|tab| tab.id), &self.engine, window)
         {
-            cx.notify();
+            let (primary, secondary) = self.tabs.active_split().map_or_else(
+                || (self.tabs.active().map(|tab| tab.id), None),
+                |(left, right)| (Some(left), Some(right)),
+            );
+            if self
+                .viewport
+                .update_frames(primary, secondary, &self.engine, window)
+            {
+                cx.notify();
+            }
         }
         true
     }

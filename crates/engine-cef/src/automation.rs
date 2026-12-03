@@ -1,4 +1,9 @@
 //! In-process CEF DevTools transport. No port or additional browser process is opened.
+
+mod translation;
+
+pub use translation::TranslationRequest;
+
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -15,6 +20,7 @@ pub type PageReply = Result<Value, String>;
 pub enum PageRequest {
     Frame,
     World(String),
+    Translation(TranslationRequest),
     Screenshot,
     Measure(i64),
     Snapshot(i64),
@@ -26,11 +32,15 @@ pub enum PageRequest {
     Mouse(Value),
     Key(Value),
     Type(String),
+    ClearCache,
+    ClearCookies,
+    ClearOrigin(String),
 }
 
 impl PageRequest {
     fn protocol(self) -> (&'static str, Value) {
         match self {
+            Self::Translation(request) => request.protocol(),
             Self::Frame => ("Page.getFrameTree", json!({})),
             Self::World(frame_id) => (
                 "Page.createIsolatedWorld",
@@ -49,6 +59,12 @@ impl PageRequest {
             Self::Choose(world, option) => evaluate(world, "choose", json!(option)),
             Self::Mouse(params) => ("Input.dispatchMouseEvent", params),
             Self::Key(params) => ("Input.dispatchKeyEvent", params),
+            Self::ClearCache => ("Network.clearBrowserCache", json!({})),
+            Self::ClearCookies => ("Network.clearBrowserCookies", json!({})),
+            Self::ClearOrigin(origin) => (
+                "Storage.clearDataForOrigin",
+                json!({ "origin": origin, "storageTypes": "all" }),
+            ),
             Self::Type(text) => ("Input.insertText", json!({ "text": text })),
         }
     }

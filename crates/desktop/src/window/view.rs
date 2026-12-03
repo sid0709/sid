@@ -78,6 +78,7 @@ impl BrowserWindow {
                         self, page_width, horizontal, rail_width, palette, window, cx,
                     ))
                     .children(bookmarks::bar(self, rail_width > 0., palette, cx))
+                    .children(self.find_bar(palette, cx))
                     .child(
                         div()
                             .relative()
@@ -100,7 +101,11 @@ impl BrowserWindow {
                         popup::toolbar::overlay(
                             self,
                             popup,
-                            width - sidebar_width,
+                            if self.profile.agent_panel_left {
+                                width
+                            } else {
+                                width - sidebar_width
+                            },
                             size.height.to_f64() as f32,
                             horizontal,
                             palette,
@@ -108,8 +113,16 @@ impl BrowserWindow {
                         )
                         .into_any_element()
                     } else {
-                        page_overlay(self, popup, width, size.height.to_f64() as f32, palette, cx)
-                            .into_any_element()
+                        page_overlay(
+                            self,
+                            popup,
+                            width,
+                            size.height.to_f64() as f32,
+                            palette,
+                            window,
+                            cx,
+                        )
+                        .into_any_element()
                     })
                     .with_priority(2),
                 )
@@ -130,6 +143,16 @@ impl BrowserWindow {
                 cx.listener(|view, _: &FocusAddress, window, cx| view.focus_address(window, cx)),
             )
             .on_action(cx.listener(|view, _: &NewTab, window, cx| view.new_tab(window, cx)))
+            .on_action(cx.listener(|view, _: &NewWindow, window, cx| {
+                view.open_new_window(view.kind, window, cx);
+            }))
+            .on_action(cx.listener(|view, _: &Incognito, window, cx| {
+                view.open_new_window(crate::app::WindowProfile::Incognito, window, cx);
+            }))
+            .on_action(cx.listener(|view, _: &FindPage, window, cx| view.show_find(window, cx)))
+            .on_action(cx.listener(|view, _: &ZoomIn, _, cx| view.change_zoom(Some(true), cx)))
+            .on_action(cx.listener(|view, _: &ZoomOut, _, cx| view.change_zoom(Some(false), cx)))
+            .on_action(cx.listener(|view, _: &ResetZoom, _, cx| view.change_zoom(None, cx)))
             .on_action(cx.listener(|view, _: &CloseTab, window, cx| {
                 if let Some(tab) = view.tabs.active() {
                     view.close(tab.id, window, cx);
@@ -151,6 +174,7 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &OpenHistory, window, cx| {
                 view.toggle_popup(popup::Popup::History, window, cx)
             }))
+            .on_action(cx.listener(|view, _: &Quit, window, cx| view.request_quit(window, cx)))
             .on_action(cx.listener(|view, _: &OpenSettings, window, cx| {
                 view.open_builtin("sid://settings", window, cx);
             }))
@@ -158,6 +182,9 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &Dismiss, window, cx| {
                 if view.popup.is_some() {
                     view.close_popup(window, cx);
+                } else if view.hide_find() {
+                    view.focus_page(window);
+                    cx.notify();
                 } else if view.start_customize {
                     view.start_customize = false;
                     cx.notify();
@@ -176,6 +203,7 @@ fn page_overlay(
     width: f32,
     height: f32,
     palette: crate::lively::Palette,
+    window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
     let menu_width = (width - 16.).clamp(1., 280.);
@@ -203,5 +231,5 @@ fn page_overlay(
                 .viewport
                 .capture_overlay(if popup.at_pointer() { 12 } else { 20 }),
         )
-        .child(popup::panel(browser, popup, palette, cx))
+        .child(popup::panel(browser, popup, palette, Some(window), cx))
 }

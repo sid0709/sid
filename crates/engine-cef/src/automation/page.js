@@ -265,6 +265,10 @@
         for (const child of children) walk(child, depth + (semantic ? 1 : 0), frame, inControl || labeled);
     }
     if (document.body) walk(document.body, 0, 0);
+    if (!result.load.drawn && nodes.some(node => node.name &&
+        (node.role === "heading" || node.role === "text" && node.name.length >= 32))) {
+        result.load.drawn = true;
+    }
     if (focused) {
         const b = box(focused);
         result.focus = {tag: tag(focused), type: focused.type || "", label: label(focused), value: value(focused),

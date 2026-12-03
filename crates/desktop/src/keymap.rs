@@ -10,6 +10,12 @@ actions!(
         Refresh,
         FocusAddress,
         NewTab,
+        NewWindow,
+        Incognito,
+        FindPage,
+        ZoomIn,
+        ZoomOut,
+        ResetZoom,
         CloseTab,
         ReopenTab,
         SearchTabs,
@@ -54,6 +60,13 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-r"), Refresh, None),
         KeyBinding::new(&format!("{primary}-l"), FocusAddress, None),
         KeyBinding::new(&format!("{primary}-t"), NewTab, None),
+        KeyBinding::new(&format!("{primary}-n"), NewWindow, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-shift-n"), Incognito, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-f"), FindPage, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-="), ZoomIn, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-shift-="), ZoomIn, Some("Browser")),
+        KeyBinding::new(&format!("{primary}--"), ZoomOut, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-0"), ResetZoom, Some("Browser")),
         KeyBinding::new(&format!("{primary}-w"), CloseTab, None),
         KeyBinding::new(&format!("{primary}-shift-t"), ReopenTab, None),
         KeyBinding::new(&format!("{primary}-shift-a"), SearchTabs, None),
@@ -82,7 +95,19 @@ pub(crate) fn install(cx: &mut App) {
             KeyBinding::new("cmd-]", Forward, None),
         ]);
     }
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.on_action(|_: &Quit, cx| {
+        let browser = cx
+            .active_window()
+            .and_then(|handle| handle.downcast::<crate::window::BrowserWindow>());
+        if let Some(browser) = browser
+            && browser
+                .update(cx, |view, window, cx| view.request_quit(window, cx))
+                .is_ok()
+        {
+            return;
+        }
+        cx.quit();
+    });
     cx.set_menus(vec![
         Menu {
             name: "Sid".into(),
@@ -95,6 +120,8 @@ pub(crate) fn install(cx: &mut App) {
             name: "File".into(),
             items: vec![
                 MenuItem::action("New Tab", NewTab),
+                MenuItem::action("New Window", NewWindow),
+                MenuItem::action("New Incognito Window", Incognito),
                 MenuItem::action("Close Tab", CloseTab),
             ],
         },
@@ -119,6 +146,12 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
     match shortcut {
         BrowserShortcut::Address => Box::new(FocusAddress),
         BrowserShortcut::NewTab => Box::new(NewTab),
+        BrowserShortcut::NewWindow => Box::new(NewWindow),
+        BrowserShortcut::Incognito => Box::new(Incognito),
+        BrowserShortcut::Find => Box::new(FindPage),
+        BrowserShortcut::ZoomIn => Box::new(ZoomIn),
+        BrowserShortcut::ZoomOut => Box::new(ZoomOut),
+        BrowserShortcut::ResetZoom => Box::new(ResetZoom),
         BrowserShortcut::CloseTab => Box::new(CloseTab),
         BrowserShortcut::ReopenTab => Box::new(ReopenTab),
         BrowserShortcut::SearchTabs => Box::new(SearchTabs),

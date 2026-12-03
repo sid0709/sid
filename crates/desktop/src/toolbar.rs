@@ -194,11 +194,8 @@ fn trailing(
         .when(!compact, |row| {
             row.when(browser.profile.show_home_button, |row| {
                 row.child(
-                    chrome_button("home", 34., palette, true).on_click(cx.listener(
-                        |view, _, window, cx| {
-                            view.open_url(browser_core::NEW_TAB.into(), false, window, cx)
-                        },
-                    )),
+                    chrome_button("home", 34., palette, true)
+                        .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
                 )
             })
             .when(browser.profile.show_download_button, |row| {
@@ -222,7 +219,7 @@ fn trailing(
                 .when(popup == Some(Popup::Profile), |button| {
                     button.bg(rgb(palette.wash))
                 })
-                .child(popup_toolbar::profile_mark(22., browser.profile_id))
+                .child(popup_toolbar::profile_mark(22., browser.profile_id, cx))
                 .on_click(
                     cx.listener(|view, _, window, cx| {
                         view.toggle_popup(Popup::Profile, window, cx)

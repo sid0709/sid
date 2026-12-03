@@ -49,20 +49,6 @@ struct LiveMission {
 impl EventEmitter<LiveRequest> for AgentHome {}
 
 impl AgentHome {
-    pub fn enable_live_agent(&mut self) {
-        self.live = Some(Live::default());
-        if let Some(ChatMessage {
-            kind: ChatKind::SidText { text, .. },
-            ..
-        }) = self.messages.first_mut()
-        {
-            *text = "Ask me a question or give me a mission. The starter cards and Run demo are examples.".into();
-        }
-        for mission in &mut self.missions {
-            mission.sub = format!("Demo · {}", mission.sub);
-        }
-    }
-
     pub(crate) fn live_running(&self) -> bool {
         self.live.as_ref().is_some_and(|live| live.active.is_some())
     }

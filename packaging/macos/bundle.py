@@ -33,6 +33,14 @@ def plist(bundle, name, identifier):
     if name == "SID":
         info["CFBundleIconFile"] = "AppIcon"
         info["CFBundleDisplayName"] = "Sid"
+        info["NSCameraUsageDescription"] = "Sid uses the camera when you allow a website to access it."
+        info["NSMicrophoneUsageDescription"] = "Sid uses the microphone when you allow a website to access it."
+        info["CFBundleURLTypes"] = [{
+            "CFBundleURLName": identifier,
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "CFBundleURLSchemes": ["http", "https"],
+        }]
     with (bundle / "Contents/Info.plist").open("wb") as output:
         plistlib.dump(info, output)
 

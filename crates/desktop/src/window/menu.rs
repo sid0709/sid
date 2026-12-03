@@ -1,0 +1,74 @@
+use browser_core::site_origin;
+use gpui::{Context, PromptLevel, Window};
+
+use crate::app::{self, WindowProfile};
+
+use super::BrowserWindow;
+
+const ZOOM_STEPS: &[u16] = &[
+    25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500,
+];
+
+impl BrowserWindow {
+    pub(crate) fn open_new_window(
+        &mut self,
+        kind: WindowProfile,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.close_popup(window, cx);
+        if let Err(error) = app::new_browser_window(kind, cx) {
+            drop(window.prompt(
+                PromptLevel::Warning,
+                "Could not open a browser window",
+                Some(&error.to_string()),
+                &["OK"],
+                cx,
+            ));
+        }
+    }
+
+    fn zoom_origin(&self) -> Option<String> {
+        let address = &self.tabs.active()?.address;
+        address
+            .contains("://")
+            .then(|| site_origin(address))
+            .flatten()
+    }
+
+    pub(crate) fn page_zoom(&self) -> Option<u16> {
+        let zoom = &self.profile.preferences.web;
+        Some(
+            zoom.site_zoom
+                .get(&self.zoom_origin()?)
+                .copied()
+                .unwrap_or(zoom.zoom),
+        )
+    }
+
+    pub(crate) fn change_zoom(&mut self, direction: Option<bool>, cx: &mut Context<Self>) {
+        let (Some(origin), Some(current)) = (self.zoom_origin(), self.page_zoom()) else {
+            return;
+        };
+        let zoom = &mut self.profile.preferences.web;
+        let target = match direction {
+            Some(true) => ZOOM_STEPS.iter().copied().find(|step| *step > current),
+            Some(false) => ZOOM_STEPS
+                .iter()
+                .rev()
+                .copied()
+                .find(|step| *step < current),
+            None => Some(zoom.zoom),
+        };
+        if let Some(target) = target {
+            if target == zoom.zoom {
+                zoom.site_zoom.remove(&origin);
+            } else {
+                zoom.site_zoom.insert(origin, target);
+            }
+            self.engine.set_web_preferences(zoom);
+            self.save_profile();
+            cx.notify();
+        }
+    }
+}

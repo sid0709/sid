@@ -5,7 +5,7 @@ mod overlay;
 
 use std::io;
 
-use cef::{BrowserHost, WindowInfo};
+use cef::{BrowserHost, ImplBrowserHost, WindowInfo};
 use cocoa::{
     base::{NO, YES, id},
     foundation::{NSPoint, NSRect, NSSize},
@@ -53,6 +53,20 @@ impl PageHost {
         }
     }
 
+    pub(crate) fn reparent(&mut self, _host: &BrowserHost, parent: WindowHandle<'_>) -> io::Result<()> {
+        let RawWindowHandle::AppKit(parent) = parent.as_raw() else {
+            return Err(io::Error::other("CEF requires an AppKit view"));
+        };
+        // SAFETY: The container owns a retain, and both GPUI views belong to the AppKit thread.
+        unsafe {
+            let _: () = msg_send![self.container, removeFromSuperview];
+            let parent: id = parent.ns_view.as_ptr().cast();
+            let _: () = msg_send![parent, addSubview: self.container];
+            let _: () = msg_send![self.container, setFrame: frame(parent, self.viewport)];
+        }
+        Ok(())
+    }
+
     pub(crate) fn window_info(&self) -> WindowInfo {
         let mut info =
             WindowInfo::default().set_as_child(self.container.cast(), &self.viewport.child_rect());
@@ -64,6 +78,20 @@ impl PageHost {
         // SAFETY: This is the retained AppKit container, used on the UI thread.
         unsafe {
             let _: () = msg_send![self.container, setHidden: if visible { NO } else { YES }];
+        }
+    }
+
+    pub(crate) fn detach_for_close(&self, host: &BrowserHost) {
+        let child: id = host.window_handle().cast();
+        if child.is_null() {
+            return;
+        }
+        // SAFETY: CEF provides the live child view on the AppKit thread. Keep it alive
+        // while removing the superview's ownership, which can trigger native callbacks.
+        unsafe {
+            let _: id = msg_send![child, retain];
+            let _: () = msg_send![child, removeFromSuperview];
+            let _: () = msg_send![child, release];
         }
     }
 
@@ -83,7 +111,6 @@ impl PageHost {
         self.viewport = viewport;
         // SAFETY: The container and its CEF child are live views during this UI-thread call.
         unsafe {
-            use cef::ImplBrowserHost as _;
             let parent: id = msg_send![self.container, superview];
             let _: () = msg_send![self.container, setFrame: frame(parent, viewport)];
             let child: id = host.window_handle().cast();

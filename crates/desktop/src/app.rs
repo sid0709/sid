@@ -1,24 +1,45 @@
-use std::{collections::HashMap, env, io, path::PathBuf, rc::Rc, sync::mpsc, time::Duration};
+mod runtime_preferences;
 
-use browser_core::{NEW_TAB, Profile, ProfileDirectory, Session, Tabs, resolve_address};
-use engine_cef::{Runtime, Startup, Storage};
+pub(crate) use runtime_preferences::RuntimeSettings;
+
+mod browser;
+mod profile_state;
+
+pub(crate) use browser::{
+    WindowProfile, import_profile_data, new_browser_window, open_browser, open_transfer_window,
+    open_window_with_tabs, profile_is_open,
+};
+pub(crate) use profile_state::ProfileWindow;
+
+use std::{
+    collections::HashMap,
+    env, io,
+    path::PathBuf,
+    rc::{Rc, Weak},
+    sync::mpsc,
+    time::Duration,
+};
+
+use browser_core::{ProfileDirectory, resolve_address};
+use engine_cef::{Runtime, Startup};
 use gpui::{
-    App, AppContext as _, Application, Bounds, Global, SharedString, Timer, TitlebarOptions,
-    WindowBounds, WindowHandle, WindowOptions, point, px, size,
+    App, AppContext as _, Application, Bounds, Global, Timer, TitlebarOptions, WindowBounds,
+    WindowHandle, WindowOptions, px, size,
 };
 
 use crate::{
     icons::Icons,
     keymap,
     profile_picker::{PickerMode, ProfilePicker},
-    window::{BrowserWindow, initial_profile, initial_tabs, local_now},
+    window::BrowserWindow,
 };
 
 struct Profiles {
     root: PathBuf,
     directory: ProfileDirectory,
     runtime: Runtime,
-    windows: HashMap<u64, WindowHandle<BrowserWindow>>,
+    windows: HashMap<u64, Vec<WindowHandle<BrowserWindow>>>,
+    stores: HashMap<u64, Weak<profile_state::ProfileStore>>,
     picker: Option<WindowHandle<ProfilePicker>>,
 }
 
@@ -67,12 +88,17 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     };
     let root = data_dir()?;
     let directory = ProfileDirectory::load(&root.join("profiles.json"), default_profile_name())?;
+    let engine_settings = RuntimeSettings::load(root.join("engine.json"))?;
     let addresses: Vec<_> = env::args()
         .skip(1)
         .filter(|arg| !arg.starts_with('-'))
         .map(|arg| resolve_address(&arg))
         .collect();
     let app = Application::new().with_assets(Icons);
+    let (opened, incoming_urls) = mpsc::channel();
+    app.on_open_urls(move |addresses| {
+        let _ = opened.send(addresses);
+    });
     #[cfg(target_os = "macos")]
     app.on_reopen(|cx| {
         if cx.windows().is_empty()
@@ -86,7 +112,11 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     });
     let (send, receive) = mpsc::channel();
     app.run(move |cx: &mut App| {
-        let runtime = match Runtime::start(startup, &root.join("chromium")) {
+        let runtime = match Runtime::start_with_preferences(
+            startup,
+            &root.join("chromium"),
+            engine_settings.preferences(),
+        ) {
             Ok(runtime) => runtime,
             Err(error) => {
                 let _ = send.send(error);
@@ -94,6 +124,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
                 return;
             }
         };
+        cx.set_global(engine_settings);
         keymap::install(cx);
         agent_home::install_keymap(cx);
         let show_picker = directory.show_on_startup && addresses.is_empty();
@@ -108,14 +139,28 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             directory,
             runtime,
             windows: HashMap::new(),
+            stores: HashMap::new(),
             picker: None,
         });
-        cx.spawn(async move |_| {
+        cx.spawn(async move |cx| {
             loop {
                 Timer::after(Duration::from_millis(10)).await;
                 // CEF can dispatch native window events while it pumps its queue.
                 if !pump.run() {
                     break;
+                }
+                let addresses: Vec<_> = incoming_urls
+                    .try_iter()
+                    .flatten()
+                    .filter_map(|address| browser_core::web_address(&address))
+                    .collect();
+                if !addresses.is_empty() {
+                    let _ = cx.update(|cx| {
+                        let id = self::directory(cx).last_used;
+                        if let Err(error) = open_browser(Some(id), addresses, cx) {
+                            eprintln!("Sid: could not open the link: {error}");
+                        }
+                    });
                 }
             }
         })
@@ -123,9 +168,11 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         cx.on_window_closed(|cx| {
             let open = cx.windows();
             let profiles = cx.global_mut::<Profiles>();
-            profiles
-                .windows
-                .retain(|_, window| open.contains(&(*window).into()));
+            profiles.windows.retain(|_, windows| {
+                windows.retain(|window| open.contains(&(*window).into()));
+                !windows.is_empty()
+            });
+            profiles.stores.retain(|_, store| store.strong_count() > 0);
             if profiles
                 .picker
                 .is_some_and(|window| !open.contains(&window.into()))
@@ -190,109 +237,6 @@ pub(crate) fn open_picker(mode: PickerMode, light: bool, cx: &mut App) -> io::Re
     Ok(())
 }
 
-pub(crate) fn profile_is_open(id: u64, cx: &App) -> bool {
-    cx.global::<Profiles>()
-        .windows
-        .get(&id)
-        .is_some_and(|window| cx.windows().contains(&(*window).into()))
-}
-
-pub(crate) fn open_browser(
-    id: Option<u64>,
-    addresses: Vec<String>,
-    cx: &mut App,
-) -> io::Result<()> {
-    if let Some(id) = id {
-        if directory(cx).get(id).is_none() {
-            return Err(io::Error::other("This profile is no longer available"));
-        }
-        if directory(cx).last_used != id {
-            update_profiles(cx, |directory| {
-                directory.last_used = id;
-                Ok(())
-            })?;
-        }
-        let existing = cx.global::<Profiles>().windows.get(&id).copied();
-        if let Some(existing) = existing
-            && existing
-                .update(cx, |_, window, _| window.activate_window())
-                .is_ok()
-        {
-            return Ok(());
-        }
-    }
-
-    let state = cx.global::<Profiles>();
-    let data = id.map(|id| {
-        if id == 0 {
-            state.root.clone()
-        } else {
-            state.root.join("profiles").join(id.to_string())
-        }
-    });
-    let session_file = data.as_ref().map(|path| path.join("session.json"));
-    let profile = if let Some(path) = data {
-        Profile::load(&path.join("browser.json"))
-            .unwrap_or_else(|error| {
-                eprintln!("Sid: could not read browser profile: {error}");
-                Some(Profile::default())
-            })
-            .unwrap_or_else(|| {
-                if id == Some(0) {
-                    initial_profile()
-                } else {
-                    Profile::default()
-                }
-            })
-    } else {
-        Profile::default()
-    };
-    let mut tabs = if let Some(session) = session_file
-        .as_ref()
-        .filter(|path| profile.restore_session && path.exists())
-    {
-        Tabs::restore(Session::load(session).unwrap_or_else(|error| {
-            eprintln!("Sid: could not read the session: {error}");
-            Session::default()
-        }))
-    } else if id == Some(0) && profile.restore_session {
-        initial_tabs(local_now().date().to_julian_day())
-    } else {
-        Tabs::default()
-    };
-    for address in addresses {
-        tabs.open(address);
-    }
-    if tabs.active().is_none() {
-        tabs.open(NEW_TAB.into());
-    }
-    let engine = state.runtime.engine(match id {
-        Some(0) => Storage::Default,
-        Some(id) => Storage::Profile(id),
-        None => Storage::Guest,
-    })?;
-    let bounds = Bounds::centered(None, size(px(1280.), px(880.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(TitlebarOptions {
-            title: Some(SharedString::from("Sid")),
-            appears_transparent: cfg!(target_os = "macos"),
-            traffic_light_position: Some(point(px(16.), px(22.))),
-        }),
-        window_min_size: Some(size(px(620.), px(420.))),
-        ..Default::default()
-    };
-    let window = cx
-        .open_window(options, |window, cx| {
-            cx.new(|cx| BrowserWindow::new(engine, tabs, session_file, profile, id, window, cx))
-        })
-        .map_err(io::Error::other)?;
-    if let Some(id) = id {
-        cx.global_mut::<Profiles>().windows.insert(id, window);
-    }
-    Ok(())
-}
-
 fn data_dir() -> io::Result<PathBuf> {
     if let Some(path) = env::var_os("SID_DATA_DIR") {
         return Ok(path.into());
@@ -326,10 +270,10 @@ pub(crate) fn install_window_lifecycle(
 ) {
     let weak = cx.weak_entity();
     install_close_handler(window, cx, move |cx| {
-        let _ = weak.update(cx, |browser, _| browser.prepare_to_close());
+        let _ = weak.update(cx, |browser, _| browser.prepare_to_close(false));
     });
     cx.on_app_quit(|browser, _| {
-        browser.prepare_to_close();
+        browser.prepare_to_close(true);
         std::future::ready(())
     })
     .detach();

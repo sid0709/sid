@@ -1,4 +1,5 @@
 mod browser;
+mod options;
 mod input;
 
 use std::{
@@ -18,14 +19,12 @@ use engine_cef::{Engine, PageReply, PageRequest};
 use serde_json::{Value, json};
 use sid_harness::{
     ports::Browser,
-    profile::Profile,
     run::{Agent, Config, Question, Status},
     task::{Mode, Task},
 };
 
 use browser::TabBrowser;
 
-use super::settings;
 
 pub(crate) enum Command {
     Message(String),
@@ -47,13 +46,17 @@ pub(crate) enum Event {
     Paused(String),
     Finished(Result<String, String>),
     TabChanged,
+    Observed,
 }
 
 pub(crate) struct Run {
     pub tab: TabId,
+    started: Instant,
     cursor_world: Option<i64>,
     pressed_mouse: Option<Value>,
     last_input: Option<Instant>,
+    load_failure: Option<String>,
+    navigating: bool,
     pub events: Receiver<Event>,
     commands: Sender<Command>,
     cancelled: Arc<AtomicBool>,
@@ -65,8 +68,9 @@ impl Run {
         goal: String,
         conversation: String,
         config_path: &Path,
+        preferences: &browser_core::BrowserPreferences,
     ) -> Result<Self, String> {
-        let model = settings::model(config_path)?;
+        let options = options::RunOptions::new(config_path, preferences)?;
         let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -85,8 +89,8 @@ impl Run {
                         .into(),
                 );
                 let config = Config { answer_waits: true, ..Config::default() };
-                let agent = Agent::new(config, Box::new(model));
-                let id = agent.start(task, Profile::default());
+                let (agent, profile) = options.configure(config, &mut task);
+                let id = agent.start(task, profile);
                 let mut browser = TabBrowser::new(events.clone(), stop);
                 let result = run(&agent, &id, &mut browser, &commands_rx);
                 browser.hide_cursor();
@@ -96,13 +100,20 @@ impl Run {
             .map_err(|err| format!("Could not start the agent: {err}"))?;
         Ok(Self {
             tab,
+            started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,
             last_input: None,
+            load_failure: None,
+            navigating: false,
             events: events_rx,
             commands,
             cancelled,
         })
+    }
+
+    pub(crate) fn elapsed(&self) -> u64 {
+        self.started.elapsed().as_secs()
     }
 
     pub(crate) fn send(&self, command: Command) -> Result<(), SendError<Command>> {
@@ -132,6 +143,12 @@ impl Run {
         }
     }
 
+    pub(crate) fn report_load_failure(&mut self, tab: TabId, reason: &str) {
+        if self.tab == tab {
+            self.load_failure = Some(reason.to_owned());
+        }
+    }
+
     pub(crate) fn dispatch(
         &mut self,
         event: Event,
@@ -140,11 +157,18 @@ impl Run {
         visible: bool,
     ) -> Option<Event> {
         match event {
-            Event::Page(PageRequest::Frame, reply)
-                if tabs.active().is_some_and(|tab| tab.address == NEW_TAB) =>
-            {
-                let _ = reply.send(Ok(json!({ "startPage": true })));
+            Event::Page(PageRequest::Frame, reply) => {
+                if let Some(reason) = self.load_failure.take() {
+                    let _ = reply.send(Ok(json!({ "loadFailure": reason })));
+                } else if !self.navigating
+                    && tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
+                {
+                    let _ = reply.send(Ok(json!({ "startPage": true })));
+                } else {
+                    engine.agent_request(self.tab, PageRequest::Frame, reply);
+                }
             }
+            Event::Observed => self.navigating = false,
             Event::Page(PageRequest::Screenshot, reply) if !visible => {
                 let _ = reply.send(Err("The page is running in the background.".into()));
             }
@@ -165,6 +189,14 @@ impl Run {
                 engine.agent_request(self.tab, request, reply);
             }
             Event::Navigate(command, reply) => {
+                if matches!(command, NavigationCommand::Back)
+                    && tabs.active().is_none_or(|tab| !tab.navigation.can_go_back)
+                {
+                    let _ = reply.send(Err("The tab has no page to go back to.".into()));
+                    return None;
+                }
+                self.load_failure = None;
+                self.navigating = matches!(command, NavigationCommand::Load(_));
                 if engine.command(self.tab, command.clone()) {
                     let _ = reply.send(Ok(json!({})));
                 } else if let NavigationCommand::Load(url) = command {
@@ -208,8 +240,18 @@ fn run(
         while let Ok(command) = commands.try_recv() {
             apply(agent, id, command, &mut permissions)?;
         }
-        browser.survey_focus = std::mem::take(&mut focus);
-        let mut observation = browser.observe(survey).map_err(|error| error.message)?;
+        browser.survey_focus.clone_from(&focus);
+        let mut observation = match browser.observe(survey) {
+            Ok(observation) => observation,
+            Err(error) => {
+                browser.check()?;
+                browser.hide_cursor();
+                browser.event(Event::Paused(error.message));
+                let command = commands.recv().map_err(|_| "Stopped.".to_owned())?;
+                apply(agent, id, command, &mut permissions)?;
+                continue;
+            }
+        };
         observation.results = std::mem::take(&mut results);
         let step = agent
             .step(id, observation)

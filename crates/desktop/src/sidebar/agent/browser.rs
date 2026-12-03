@@ -23,12 +23,25 @@ use sid_harness::{
 
 use super::{Event, input};
 
+enum ObservationError {
+    Retry(String),
+    LoadFailed(String),
+}
+
+impl From<String> for ObservationError {
+    fn from(error: String) -> Self {
+        Self::Retry(error)
+    }
+}
+
 pub(super) struct TabBrowser {
     events: Sender<Event>,
     cancelled: Arc<AtomicBool>,
     world: Option<i64>,
     last_cursor: Option<(f64, f64)>,
     observation: Option<(String, Viewport)>,
+    last_document: Option<(String, String)>,
+    waiting_for_document: bool,
     layout_revision: u64,
     pub(super) survey_focus: Vec<f64>,
 }
@@ -41,6 +54,8 @@ impl TabBrowser {
             world: None,
             last_cursor: None,
             observation: None,
+            last_document: None,
+            waiting_for_document: false,
             layout_revision: 0,
             survey_focus: Vec::new(),
         }
@@ -203,12 +218,17 @@ impl TabBrowser {
         result
     }
 
-    fn observe_once(&mut self, survey: bool) -> Result<Observation, String> {
+    fn observe_once(&mut self, survey: bool) -> Result<Observation, ObservationError> {
         self.hide_cursor();
         let frame = self.frame()?;
+        if let Some(reason) = frame["loadFailure"].as_str() {
+            return Err(ObservationError::LoadFailed(reason.to_owned()));
+        }
         if frame.get("startPage").is_some() {
             self.world = None;
             self.last_cursor = None;
+            self.last_document = None;
+            self.waiting_for_document = false;
             let viewport = Viewport {
                 width: 800,
                 height: 600,
@@ -230,12 +250,26 @@ impl TabBrowser {
                 ..Observation::default()
             });
         }
+        let loader = frame["frameTree"]["frame"]["loaderId"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
         let world = self.open_world(frame)?;
         let result: Result<Observation, String> = (|| {
             let snapshot = self.evaluate(PageRequest::Snapshot(world))?;
             self.layout_revision = snapshot["revision"].as_u64().unwrap_or_default();
             let mut observation: Observation =
                 serde_json::from_value(snapshot).map_err(|err| err.to_string())?;
+            if self.waiting_for_document
+                && self
+                    .last_document
+                    .as_ref()
+                    .is_some_and(|(previous_loader, url)| {
+                        *previous_loader == loader && *url == observation.url
+                    })
+            {
+                return Err("Waiting for Chromium to commit the navigation.".into());
+            }
             if web_address(&observation.url).is_none() {
                 return Err("Sid needs a regular web page to continue.".into());
             }
@@ -268,6 +302,8 @@ impl TabBrowser {
             Ok(observation)
         })();
         if let Ok(look) = &result {
+            self.last_document = Some((loader, look.url.clone()));
+            self.waiting_for_document = false;
             let w = f64::from(look.viewport.width);
             let h = f64::from(look.viewport.height);
             let (x, y) = self.last_cursor.unwrap_or((w - 38., h - 42.));
@@ -277,7 +313,7 @@ impl TabBrowser {
                 false,
             );
         }
-        result
+        result.map_err(ObservationError::Retry)
     }
 
     fn measured(&self, world: i64) -> PageReply {
@@ -396,12 +432,21 @@ impl TabBrowser {
                 let url = web_address(url)
                     .filter(|url| url != NEW_TAB)
                     .ok_or_else(|| "Sid can navigate to HTTP and HTTPS addresses.".to_owned())?;
+                if self
+                    .observation
+                    .as_ref()
+                    .is_some_and(|(current, _)| *current == url)
+                {
+                    return Ok(String::new());
+                }
                 self.call(|reply| Event::Navigate(NavigationCommand::Load(url), reply))?;
+                self.waiting_for_document = true;
                 self.wait(Duration::from_millis(450))?;
                 return Ok(String::new());
             }
             Kind::Back => {
                 self.call(|reply| Event::Navigate(NavigationCommand::Back, reply))?;
+                self.waiting_for_document = true;
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
             }
@@ -409,7 +454,16 @@ impl TabBrowser {
                 let mut url = url::Url::parse("https://www.google.com/search")
                     .map_err(|err| err.to_string())?;
                 url.query_pairs_mut().append_pair("q", query);
-                self.call(|reply| Event::Navigate(NavigationCommand::Load(url.into()), reply))?;
+                let url = url.to_string();
+                if self
+                    .observation
+                    .as_ref()
+                    .is_some_and(|(current, _)| *current == url)
+                {
+                    return Ok(String::new());
+                }
+                self.call(|reply| Event::Navigate(NavigationCommand::Load(url), reply))?;
+                self.waiting_for_document = true;
                 self.wait(Duration::from_millis(450))?;
                 return Ok("Opened the search results in this tab.".into());
             }
@@ -566,20 +620,36 @@ impl TabBrowser {
 
 impl Browser for TabBrowser {
     fn observe(&mut self, survey: bool) -> Result<Observation, Error> {
-        let mut last = String::new();
-        // The main frame can be replaced between DevTools calls during navigation.
-        for _ in 0..6 {
+        let started = Instant::now();
+        let mut announced = false;
+        loop {
             match self.observe_once(survey) {
                 Ok(observation) => {
                     self.observation = Some((observation.url.clone(), observation.viewport));
+                    self.event(Event::Observed);
                     return Ok(observation);
                 }
-                Err(error) => last = error,
+                Err(ObservationError::LoadFailed(reason)) => {
+                    return Err(browser_error(format!(
+                        "Chromium could not open the page ({reason})."
+                    )));
+                }
+                Err(ObservationError::Retry(error))
+                    if started.elapsed() >= Duration::from_secs(20) =>
+                {
+                    return Err(browser_error(format!(
+                        "Timed out waiting for a readable page. {error}"
+                    )));
+                }
+                Err(ObservationError::Retry(_)) => {}
+            }
+            if !announced && started.elapsed() >= Duration::from_secs(1) {
+                self.event(Event::Progress("Waiting for the page to load".into()));
+                announced = true;
             }
             self.wait(Duration::from_millis(250))
                 .map_err(browser_error)?;
         }
-        Err(browser_error(last))
     }
 
     fn act(&mut self, actions: &[Action]) -> Result<Vec<ActionResult>, Error> {

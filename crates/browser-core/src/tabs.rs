@@ -1,4 +1,5 @@
 mod organization;
+mod split;
 
 use std::collections::BTreeMap;
 
@@ -13,7 +14,7 @@ impl TabId {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Tab {
     pub id: TabId,
     pub address: String,
@@ -21,6 +22,7 @@ pub struct Tab {
     pub navigation: Navigation,
     pub workspace: usize,
     pub pinned: bool,
+    pub muted: bool,
     pub group: Option<String>,
     pub last_viewed_day: Option<i32>,
 }
@@ -45,6 +47,8 @@ pub struct Tabs {
     next_id: u64,
     closed: Vec<Tab>,
     collapsed_groups: Vec<(usize, String)>,
+    splits: Vec<(TabId, TabId)>,
+    window_name: String,
 }
 
 impl Tabs {
@@ -61,6 +65,7 @@ impl Tabs {
                 let id = tabs.open_page(address, detail.title, detail.pinned);
                 if let Some(tab) = tabs.pages.last_mut() {
                     tab.group = detail.group;
+                    tab.muted = detail.muted;
                     tab.last_viewed_day = detail.last_viewed_day;
                 }
                 Some(id)
@@ -71,6 +76,12 @@ impl Tabs {
                 tabs.selected.insert(workspace, id);
             }
         }
+        for (left, right) in session.splits {
+            if let (Some(Some(left)), Some(Some(right))) = (ids.get(left), ids.get(right)) {
+                tabs.pair(*left, *right);
+            }
+        }
+        tabs.window_name = session.window_name;
         tabs.workspace = session.workspace;
         tabs.collapsed_groups = session.collapsed_groups;
         let active = session.active.min(ids.len().saturating_sub(1));
@@ -117,11 +128,14 @@ impl Tabs {
                     title: tab.title.clone(),
                     workspace: tab.workspace,
                     pinned: tab.pinned,
+                    muted: tab.muted,
                     group: tab.group.clone(),
                     last_viewed_day: tab.last_viewed_day,
                 })
                 .collect(),
             workspace: self.workspace,
+            window_name: self.window_name.clone(),
+            splits: self.splits.iter().filter_map(|&(left, right)| Some((index(left)?, index(right)?))).collect(),
             collapsed_groups: self.collapsed_groups.clone(),
             selections: self
                 .selected
@@ -145,6 +159,7 @@ impl Tabs {
             navigation: Navigation::default(),
             workspace: self.workspace,
             pinned,
+            muted: false,
             group: None,
             last_viewed_day: None,
         });
@@ -174,34 +189,13 @@ impl Tabs {
     }
 
     pub fn toggle_pin(&mut self, id: TabId) {
+        self.remove_split(id);
         let workspace = self.workspace;
         if let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) {
             tab.pinned = !tab.pinned;
             tab.group = None;
             tab.workspace = workspace;
         }
-    }
-
-    pub fn close(&mut self, id: TabId) -> bool {
-        let Some(index) = self.pages.iter().position(|tab| tab.id == id) else {
-            return false;
-        };
-        let was_active = self.active().is_some_and(|tab| tab.id == id);
-        self.closed.push(self.pages.remove(index));
-        if self.closed.len() > 20 {
-            self.closed.remove(0);
-        }
-        self.selected.retain(|_, selected| *selected != id);
-        if was_active
-            && let Some(fallback) = self.pages[index..]
-                .iter()
-                .chain(self.pages[..index].iter().rev())
-                .find(|tab| tab.workspace == self.workspace && !tab.pinned)
-                .map(|tab| tab.id)
-        {
-            self.activate(fallback);
-        }
-        true
     }
 
     fn ensure_active(&mut self) {

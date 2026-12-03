@@ -1,12 +1,16 @@
+mod changes;
+mod import;
+mod reading;
+
 use std::{io, path::Path};
 
 use crate::{
-    NEW_TAB, navigation_address,
+    BrowserPreferences, DiaryEntry, NEW_TAB, SitePreferences, navigation_address,
     session::{load_json, save_json},
     web_address,
 };
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Link {
     pub title: String,
     pub url: String,
@@ -21,7 +25,7 @@ impl Link {
     }
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Bookmark {
     Page(Link),
     Folder { title: String, pages: Vec<Link> },
@@ -35,11 +39,13 @@ pub enum BookmarkBar {
     Hidden,
 }
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Profile {
     pub bookmarks: Vec<Bookmark>,
+    pub muted_sites: Vec<String>,
     pub history: Vec<Link>,
+    pub reading_list: Vec<Link>,
     pub shortcuts: Vec<Link>,
     pub workspaces: Vec<String>,
     pub horizontal_tabs: bool,
@@ -59,13 +65,17 @@ pub struct Profile {
     pub search_engine: SearchEngine,
     pub restore_session: bool,
     pub site_preferences: SitePreferences,
+    pub preferences: BrowserPreferences,
+    pub diary: Vec<DiaryEntry>,
 }
 
 impl Default for Profile {
     fn default() -> Self {
         Self {
             bookmarks: Vec::new(),
+            muted_sites: Vec::new(),
             history: Vec::new(),
+            reading_list: Vec::new(),
             shortcuts: Vec::new(),
             workspaces: Vec::new(),
             horizontal_tabs: false,
@@ -85,6 +95,8 @@ impl Default for Profile {
             search_engine: SearchEngine::default(),
             restore_session: true,
             site_preferences: SitePreferences::default(),
+            preferences: BrowserPreferences::default(),
+            diary: Vec::new(),
         }
     }
 }
@@ -96,6 +108,10 @@ impl Profile {
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
         save_json(self, path)
+    }
+
+    pub fn new_tab_address(&self) -> String {
+        web_address(&self.preferences.new_tab_url).unwrap_or_else(|| NEW_TAB.into())
     }
 
     pub fn is_bookmarked(&self, url: &str) -> bool {
@@ -220,34 +236,4 @@ impl SearchEngine {
             Self::Kagi => "https://kagi.com/search",
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-pub struct SitePreferences {
-    pub javascript: bool,
-    pub images: bool,
-    pub popups: bool,
-    pub download_pdf: bool,
-    pub rules: std::collections::BTreeMap<String, SiteRule>,
-}
-
-impl Default for SitePreferences {
-    fn default() -> Self {
-        Self {
-            javascript: true,
-            images: true,
-            popups: false,
-            download_pdf: false,
-            rules: Default::default(),
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-pub struct SiteRule {
-    pub javascript: Option<bool>,
-    pub images: Option<bool>,
-    pub popups: Option<bool>,
 }

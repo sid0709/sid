@@ -16,6 +16,12 @@ pub enum NavigationCommand {
     Stop,
     Edit(EditCommand),
     Print,
+    Find {
+        text: String,
+        forward: bool,
+        next: bool,
+    },
+    StopFinding,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -33,12 +39,25 @@ pub struct PageMenu {
     pub link: Option<String>,
     pub has_selection: bool,
     pub editable: bool,
+    pub frame: String,
+    pub selection: String,
+    pub image: Option<String>,
+    pub can_cut: bool,
+    pub can_copy: bool,
+    pub can_paste: bool,
+    pub can_select_all: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum BrowserShortcut {
     Address,
     NewTab,
+    NewWindow,
+    Incognito,
+    Find,
+    ZoomIn,
+    ZoomOut,
+    ResetZoom,
     CloseTab,
     ReopenTab,
     SearchTabs,
@@ -61,8 +80,19 @@ pub enum EngineEvent {
     Address(TabId, String),
     Title(TabId, String),
     Navigation(TabId, Navigation),
+    LoadFailed(TabId, String),
     OpenTab(TabId, String),
     Closed(TabId),
     Shortcut(TabId, BrowserShortcut),
     PageMenu(TabId, PageMenu),
+    FindResult { tab: TabId, count: i32, active: i32 },
+    Focused(TabId),
+    Permission(TabId, PermissionPrompt),
+}
+
+#[derive(Debug)]
+pub struct PermissionPrompt {
+    pub id: u64,
+    pub origin: String,
+    pub description: String,
 }

@@ -21,12 +21,21 @@ struct Images {
 impl ViewportState {
     pub(crate) fn update_frames(
         &self,
-        tab: Option<TabId>,
+        primary: Option<TabId>,
+        secondary: Option<TabId>,
         engine: &Engine,
         window: &mut Window,
     ) -> bool {
-        let updates = engine.take_frames();
-        let mut images = self.frames.0.borrow_mut();
+        let first = self.frames.update(primary, engine, window);
+        let second = self.split_frames.update(secondary, engine, window);
+        first || second
+    }
+}
+
+impl ViewFrames {
+    fn update(&self, tab: Option<TabId>, engine: &Engine, window: &mut Window) -> bool {
+        let updates = tab.map_or_else(Default::default, |id| engine.take_frames(id));
+        let mut images = self.0.borrow_mut();
         let switched = images.tab != tab;
         let changed =
             switched || updates.page.is_some() || updates.popup.is_some() || updates.popup_closed;

@@ -1,37 +1,26 @@
 const search = document.querySelector('#find');
-const sections = document.querySelector('#sections');
+const section = document.querySelector('#sections');
 const results = document.querySelector('#matches');
-const pages = [...sections.querySelectorAll('[data-page]')];
+const entries = [...document.querySelectorAll('.nav .item')];
 
 function findSettings() {
   const query = search.value.trim().toLocaleLowerCase();
   results.replaceChildren();
   results.hidden = !query;
-  sections.hidden = !!query;
+  section.hidden = !!query;
   if (!query) return;
 
-  const title = document.createElement('h2');
-  title.textContent = 'Search results';
-  results.append(title);
-  for (const page of pages) {
-    const section = page.dataset.title;
-    const rows = [...page.querySelectorAll('.row')];
-    const matches = rows.filter(row => row.textContent.toLocaleLowerCase().includes(query));
-    if (!matches.length && !section.toLocaleLowerCase().includes(query)) continue;
+  const heading = document.createElement('h2');
+  heading.textContent = 'Search results';
+  results.append(heading);
+  for (const entry of entries) {
+    const text = (entry.textContent + ' ' + entry.dataset.terms).toLocaleLowerCase();
+    if (!query.split(/\s+/).every(word => text.includes(word))) continue;
 
-    const heading = document.createElement('a');
-    heading.className = 'result-row';
-    heading.href = 'sid://settings/' + page.dataset.page;
-    const label = document.createElement('strong');
-    label.textContent = section;
-    heading.append(label);
-    results.append(heading);
-    if (matches.length) {
-      const card = document.createElement('div');
-      card.className = 'card';
-      for (const row of matches) card.append(row.cloneNode(true));
-      results.append(card);
-    }
+    const link = entry.cloneNode(true);
+    link.className = 'result-row';
+    link.removeAttribute('aria-current');
+    results.append(link);
   }
   if (results.childElementCount === 1) {
     const message = document.createElement('p');
@@ -45,6 +34,18 @@ search.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     search.value = '';
     findSettings();
+  } else if (event.key === 'Enter') {
+    results.querySelector('a')?.click();
   }
 });
+
+const siteFilter = document.querySelector('[data-filter-sites]');
+siteFilter?.addEventListener('input', () => {
+  const query = siteFilter.value.trim().toLocaleLowerCase();
+  for (const row of document.querySelector('[data-site-list]').children) {
+    row.hidden = !row.textContent.toLocaleLowerCase().includes(query);
+  }
+});
+
+document.querySelector('.nav [aria-current="page"]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
 findSettings();

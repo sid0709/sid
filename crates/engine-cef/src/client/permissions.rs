@@ -1,0 +1,227 @@
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+use browser_core::{EngineEvent, PermissionPrompt, TabId, site_origin};
+use cef::*;
+
+use super::Events;
+
+#[derive(Clone, Default)]
+pub(crate) struct Permissions(Rc<State>);
+
+#[derive(Default)]
+struct State {
+    next: Cell<u64>,
+    pending: RefCell<Option<Pending>>,
+}
+
+struct Pending {
+    id: u64,
+    tab: TabId,
+    callback: Callback,
+}
+
+enum Callback {
+    Media(MediaAccessCallback, u32),
+    Prompt(u64, PermissionPromptCallback),
+}
+
+impl Callback {
+    fn respond(self, allow: bool) {
+        match self {
+            Self::Media(callback, types) => {
+                if allow {
+                    callback.cont(types);
+                } else {
+                    callback.cancel();
+                }
+            }
+            Self::Prompt(_, callback) => callback.cont(if allow {
+                PermissionRequestResult::ACCEPT
+            } else {
+                PermissionRequestResult::DISMISS
+            }),
+        }
+    }
+}
+
+impl Permissions {
+    pub(crate) fn answer(&self, id: u64, allow: bool) {
+        let pending = self.take_if(|pending| pending.id == id);
+        if let Some(pending) = pending {
+            pending.callback.respond(allow);
+        }
+    }
+
+    pub(crate) fn cancel(&self, tab: TabId) {
+        if let Some(pending) = self.take_if(|pending| pending.tab == tab) {
+            pending.callback.respond(false);
+        }
+    }
+
+    fn take_if(&self, yes: impl FnOnce(&Pending) -> bool) -> Option<Pending> {
+        let mut pending = self.0.pending.borrow_mut();
+        if pending.as_ref().is_some_and(yes) {
+            pending.take()
+        } else {
+            None
+        }
+    }
+
+    fn ask(&self, events: &Events, origin: String, description: String, callback: Callback) {
+        if self.0.pending.borrow().is_some() {
+            callback.respond(false);
+            return;
+        }
+        let id = self.0.next.get();
+        self.0.next.set(id + 1);
+        self.0.pending.replace(Some(Pending {
+            id,
+            tab: events.id(),
+            callback,
+        }));
+        events.send(EngineEvent::Permission(
+            events.id(),
+            PermissionPrompt {
+                id,
+                origin,
+                description,
+            },
+        ));
+    }
+}
+
+pub(super) fn handler(events: Events, foreground: Arc<AtomicBool>) -> PermissionHandler {
+    Handler::new(events, foreground)
+}
+
+wrap_permission_handler! {
+    struct Handler {
+        events: Events,
+        foreground: Arc<AtomicBool>,
+    }
+
+    impl PermissionHandler {
+        fn on_request_media_access_permission(
+            &self, browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+            requesting_origin: Option<&CefString>, requested: u32, callback: Option<&mut MediaAccessCallback>,
+        ) -> i32 {
+            use MediaAccessPermissionTypes as Media;
+            let Some(callback) = callback else { return 0; };
+            let callback = Callback::Media(callback.clone(), requested);
+            let kinds = [(Media::DEVICE_AUDIO_CAPTURE.get_raw(), "use your microphone"),
+                         (Media::DEVICE_VIDEO_CAPTURE.get_raw(), "use your camera")];
+            let context = browser.as_ref().and_then(|browser| browser.host()).and_then(|host| host.request_context());
+            let origin = visible_origin(browser, requesting_origin, &self.foreground);
+            let requested_kinds = description(requested, &kinds);
+            if frame.is_some_and(|frame| frame.is_main() != 0)
+                && let (Some(origin), Some(label)) = (origin, requested_kinds)
+            {
+                match media_setting(context.as_ref(), &origin, requested) {
+                    ContentSettingValues::BLOCK => callback.respond(false),
+                    ContentSettingValues::ALLOW => callback.respond(true),
+                    _ => self.events.permissions().ask(&self.events, origin, label, callback),
+                }
+            } else {
+                callback.respond(false);
+            }
+            1
+        }
+
+        fn on_show_permission_prompt(
+            &self, browser: Option<&mut Browser>, prompt_id: u64, requesting_origin: Option<&CefString>,
+            requested: u32, callback: Option<&mut PermissionPromptCallback>,
+        ) -> i32 {
+            use PermissionRequestTypes as Kind;
+            let choices = [
+                (Kind::CAMERA_STREAM.get_raw(), "use your camera"),
+                (Kind::MIC_STREAM.get_raw(), "use your microphone"),
+                (Kind::GEOLOCATION.get_raw(), "know your location"),
+                (Kind::NOTIFICATIONS.get_raw(), "show notifications"),
+                (Kind::CLIPBOARD.get_raw(), "read your clipboard"),
+                (Kind::MULTIPLE_DOWNLOADS.get_raw(), "download multiple files"),
+                (Kind::LOCAL_FONTS.get_raw(), "see your local fonts"),
+                (Kind::MIDI_SYSEX.get_raw(), "use your MIDI devices"),
+                (Kind::WINDOW_MANAGEMENT.get_raw(), "manage its windows"),
+                (Kind::FILE_SYSTEM_ACCESS.get_raw(), "edit a file or folder you selected"),
+                (Kind::IDLE_DETECTION.get_raw(), "detect when your device is idle"),
+                (Kind::STORAGE_ACCESS.get_raw(), "access cookies and site data across sites"),
+            ];
+            let (Some(origin), Some(description), Some(callback)) = (
+                visible_origin(browser, requesting_origin, &self.foreground), description(requested, &choices), callback,
+            ) else { return 0; };
+            self.events.permissions().ask(&self.events, origin, description, Callback::Prompt(prompt_id, callback.clone()));
+            1
+        }
+
+        fn on_dismiss_permission_prompt(&self, _browser: Option<&mut Browser>, prompt: u64, _result: PermissionRequestResult) {
+            self.events.permissions().take_if(|pending| matches!(&pending.callback, Callback::Prompt(id, _) if *id == prompt));
+        }
+    }
+}
+
+fn description(requested: u32, choices: &[(u32, &str)]) -> Option<String> {
+    let supported = choices.iter().fold(0, |mask, (bit, _)| mask | bit);
+    if requested == 0 || requested & !supported != 0 {
+        return None;
+    }
+    let labels: Vec<_> = choices
+        .iter()
+        .filter(|(bit, _)| requested & bit != 0)
+        .map(|(_, label)| *label)
+        .collect();
+    Some(labels.join(" and "))
+}
+
+fn visible_origin(
+    browser: Option<&mut Browser>,
+    requesting: Option<&CefString>,
+    foreground: &AtomicBool,
+) -> Option<String> {
+    if !foreground.load(Ordering::Acquire) {
+        return None;
+    }
+    let requesting = site_origin(&requesting?.to_string())?;
+    let address = CefString::from(&browser?.main_frame()?.url()).to_string();
+    let origin = address
+        .contains("://")
+        .then(|| site_origin(&address))
+        .flatten()?;
+    (requesting == origin).then_some(origin)
+}
+
+fn media_setting(
+    context: Option<&RequestContext>,
+    origin: &str,
+    requested: u32,
+) -> ContentSettingValues {
+    use ContentSettingTypes as Kind;
+    use ContentSettingValues as Value;
+    use MediaAccessPermissionTypes as Media;
+    let Some(context) = context else {
+        return Value::BLOCK;
+    };
+    let origin = CefString::from(origin);
+    let mut decision = Value::ALLOW;
+    for (flag, kind) in [
+        (Media::DEVICE_AUDIO_CAPTURE, Kind::MEDIASTREAM_MIC),
+        (Media::DEVICE_VIDEO_CAPTURE, Kind::MEDIASTREAM_CAMERA),
+    ] {
+        if requested & flag.get_raw() != 0 {
+            let value = context.content_setting(Some(&origin), Some(&origin), kind);
+            if value == Value::BLOCK {
+                return Value::BLOCK;
+            }
+            if value != Value::ALLOW {
+                decision = Value::ASK;
+            }
+        }
+    }
+    decision
+}

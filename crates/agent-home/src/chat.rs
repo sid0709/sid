@@ -21,7 +21,8 @@ pub(crate) fn render(
 ) -> Div {
     let now_ms = home.now_ms();
     let calm = home.prefs.calm;
-    let show_key_pills = center_width >= 480.0;
+    let demo = home.showing_demo();
+    let show_key_pills = center_width >= if demo { 565.0 } else { 480.0 };
     let demo_disabled = home.busy;
 
     let (demo_bg, demo_fg) = if theme.dark {
@@ -79,28 +80,47 @@ pub(crate) fn render(
                 })
                 .child(
                     div()
-                        .id("sf-run-demo")
+                        .id("sf-toggle-demo")
                         .flex_none()
                         .h(px(28.0))
                         .px(px(12.0))
                         .rounded(px(14.0))
-                        .bg(demo_bg)
-                        .text_color(demo_fg)
+                        .bg(if demo { theme.hair } else { demo_bg })
+                        .text_color(if demo { theme.ink2 } else { demo_fg })
                         .text_size(px(11.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .flex()
                         .items_center()
-                        .gap(px(6.0))
-                        .opacity(if demo_disabled { 0.4 } else { 1.0 })
-                        .when(!demo_disabled, |btn| {
-                            btn.cursor_pointer()
-                                .on_click(cx.listener(|view, _, window, cx| {
-                                    view.run_demo(window, cx);
-                                }))
-                        })
-                        .child(sf_icon("play", 12.0, demo_fg))
-                        .child("Run demo"),
-                ),
+                        .cursor_pointer()
+                        .on_click(cx.listener(|home, _, window, cx| home.toggle_demo(window, cx)))
+                        .child(if demo { "Hide demo" } else { "Show demo" }),
+                )
+                .when(demo, |row| {
+                    row.child(
+                        div()
+                            .id("sf-run-demo")
+                            .flex_none()
+                            .h(px(28.0))
+                            .px(px(12.0))
+                            .rounded(px(14.0))
+                            .bg(demo_bg)
+                            .text_color(demo_fg)
+                            .text_size(px(11.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .opacity(if demo_disabled { 0.4 } else { 1.0 })
+                            .when(!demo_disabled, |btn| {
+                                btn.cursor_pointer()
+                                    .on_click(cx.listener(|view, _, window, cx| {
+                                        view.run_demo(window, cx);
+                                    }))
+                            })
+                            .child(sf_icon("play", 12.0, demo_fg))
+                            .child("Run demo"),
+                    )
+                }),
         )
         // Scrollable chat messages
         .child(
@@ -122,44 +142,46 @@ pub(crate) fn render(
                         .map(|msg| render_message(home, msg, now_ms, calm, theme, cx)),
                 ),
         )
-        // Quick suggestion chips
-        .child(
-            div()
-                .flex_none()
-                .px(px(14.0))
-                .pt(px(8.0))
-                .pb(px(14.0))
-                .flex()
-                .flex_wrap()
-                .gap(px(6.0))
-                .children(
-                    SUGGESTIONS
-                        .iter()
-                        .enumerate()
-                        .map(|(i, &(kind, label, full))| {
-                            div()
-                                .id(("sugg", i))
-                                .h(px(28.0))
-                                .px(px(11.0))
-                                .rounded(px(14.0))
-                                .bg(theme.glass2)
-                                .border_1()
-                                .border_color(theme.hair)
-                                .flex()
-                                .items_center()
-                                .gap(px(5.0))
-                                .text_size(px(11.5))
-                                .text_color(theme.ink2)
-                                .cursor_pointer()
-                                .hover(move |s| s.bg(theme.accs).border_color(theme.accm))
-                                .child(div().text_color(theme.ink3).child(kind))
-                                .child(label)
-                                .on_click(cx.listener(move |view, _, window, cx| {
-                                    view.handle_input(full.to_string(), false, window, cx);
-                                }))
-                        }),
-                ),
-        )
+        // Sample prompts belong to the demo workspace.
+        .when(demo, |panel| {
+            panel.child(
+                div()
+                    .flex_none()
+                    .px(px(14.0))
+                    .pt(px(8.0))
+                    .pb(px(14.0))
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(6.0))
+                    .children(
+                        SUGGESTIONS
+                            .iter()
+                            .enumerate()
+                            .map(|(i, &(kind, label, full))| {
+                                div()
+                                    .id(("sugg", i))
+                                    .h(px(28.0))
+                                    .px(px(11.0))
+                                    .rounded(px(14.0))
+                                    .bg(theme.glass2)
+                                    .border_1()
+                                    .border_color(theme.hair)
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(5.0))
+                                    .text_size(px(11.5))
+                                    .text_color(theme.ink2)
+                                    .cursor_pointer()
+                                    .hover(move |s| s.bg(theme.accs).border_color(theme.accm))
+                                    .child(div().text_color(theme.ink3).child(kind))
+                                    .child(label)
+                                    .on_click(cx.listener(move |view, _, window, cx| {
+                                        view.handle_input(full.to_string(), false, window, cx);
+                                    }))
+                            }),
+                    ),
+            )
+        })
 }
 
 fn pill(text: &'static str, accent: bool, theme: SfTheme) -> Div {

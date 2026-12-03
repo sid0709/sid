@@ -5,9 +5,13 @@ use super::BrowserWindow;
 
 impl BrowserWindow {
     pub(crate) fn bookmark_all(&mut self, cx: &mut Context<Self>) {
+        self.bookmark_tabs_named("Bookmarked Tabs".into(), cx);
+    }
+
+    pub(super) fn bookmark_tabs_named(&mut self, title: String, cx: &mut Context<Self>) {
         let pages: Vec<_> = self
             .tabs
-            .visible()
+            .iter()
             .filter_map(|tab| {
                 let url = navigation_address(&tab.address).filter(|url| url != NEW_TAB)?;
                 Some(Link::new(tab.label(), url))
@@ -15,7 +19,7 @@ impl BrowserWindow {
             .collect();
         if !pages.is_empty() {
             self.profile.bookmarks.push(Bookmark::Folder {
-                title: "Bookmarked Tabs".into(),
+                title,
                 pages,
             });
             self.save_profile();

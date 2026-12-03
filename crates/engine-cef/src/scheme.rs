@@ -1,5 +1,6 @@
 use std::{
     cell::Cell,
+    collections::HashMap,
     io,
     os::raw::c_int,
     sync::{Arc, Mutex},
@@ -50,28 +51,19 @@ pub(crate) struct InternalPages {
     form_token: String,
 }
 
-impl InternalPages {
-    pub(crate) fn register(
-        context: &RequestContext,
-        provider: PageProvider,
-        downloads: Downloads,
-    ) -> io::Result<Arc<Self>> {
-        let mut token = [0_u8; 16];
-        getrandom::fill(&mut token).map_err(io::Error::other)?;
-        let pages = Arc::new(Self {
-            provider,
-            downloads,
-            extensions: Mutex::new(Vec::new()),
-            form_token: token.iter().map(|byte| format!("{byte:02x}")).collect(),
-        });
-        let mut factory = SidScheme::new(pages.clone());
+#[derive(Default)]
+pub(crate) struct SchemeRoutes(Mutex<HashMap<i32, Arc<InternalPages>>>);
+
+impl SchemeRoutes {
+    pub(crate) fn register(self: &Arc<Self>, context: &RequestContext) -> io::Result<()> {
+        let mut factory = SidScheme::new(self.clone());
         let scheme = CefString::from("sid");
         if context.register_scheme_handler_factory(Some(&scheme), None, Some(&mut factory)) == 0 {
             return Err(io::Error::other(
                 "CEF could not register the sid:// page handler",
             ));
         }
-        Ok(pages)
+        Ok(())
     }
 
     pub(crate) fn unregister(context: &RequestContext) {
@@ -79,8 +71,33 @@ impl InternalPages {
         context.register_scheme_handler_factory(Some(&scheme), None, None);
     }
 
+    pub(crate) fn attach(&self, browser: &Browser, pages: Arc<InternalPages>) {
+        self.routes().insert(browser.identifier(), pages);
+    }
+
     pub(crate) fn request_handler(self: &Arc<Self>) -> RequestHandler {
         SidRequests::new(self.clone())
+    }
+
+    pub(crate) fn detach(&self, browser: &Browser) {
+        self.routes().remove(&browser.identifier());
+    }
+
+    fn routes(&self) -> std::sync::MutexGuard<'_, HashMap<i32, Arc<InternalPages>>> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
+    }
+}
+
+impl InternalPages {
+    pub(crate) fn new(provider: PageProvider, downloads: Downloads) -> io::Result<Arc<Self>> {
+        let mut token = [0_u8; 16];
+        getrandom::fill(&mut token).map_err(io::Error::other)?;
+        Ok(Arc::new(Self {
+            provider,
+            downloads,
+            extensions: Mutex::new(Vec::new()),
+            form_token: token.iter().map(|byte| format!("{byte:02x}")).collect(),
+        }))
     }
 
     fn respond(&self, request: &Request) -> Option<ResourceHandler> {
@@ -129,7 +146,7 @@ fn text(value: CefStringUserfree) -> String {
 }
 
 wrap_scheme_handler_factory! {
-    struct SidScheme { pages: Arc<InternalPages> }
+    struct SidScheme { routes: Arc<SchemeRoutes> }
     impl SchemeHandlerFactory {
         fn create(
             &self,
@@ -138,17 +155,18 @@ wrap_scheme_handler_factory! {
             _scheme_name: Option<&CefString>,
             request: Option<&mut Request>,
         ) -> Option<ResourceHandler> {
-            browser?;
+            let id = browser?.identifier();
             if frame.is_some_and(|frame| frame.is_main() == 0) {
                 return None;
             }
-            self.pages.respond(request?)
+            let pages = self.routes.routes().get(&id).cloned()?;
+            pages.respond(request?)
         }
     }
 }
 
 wrap_request_handler! {
-    struct SidRequests { pages: Arc<InternalPages> }
+    struct SidRequests { routes: Arc<SchemeRoutes> }
     impl RequestHandler {
         fn on_before_browse(
             &self,
@@ -160,10 +178,12 @@ wrap_request_handler! {
         ) -> c_int {
             if frame.is_some_and(|frame| frame.is_main() == 1)
                 && request.is_some_and(|request| is_extensions(&text(request.url())))
-                && let Some(context) = browser.and_then(|browser| browser.host()).and_then(|host| host.request_context())
+                && let Some(browser) = browser
+                && let Some(context) = browser.host().and_then(|host| host.request_context())
+                && let Some(pages) = self.routes.routes().get(&browser.identifier()).cloned()
             {
                 let records = extension_records(&context);
-                *self.pages.extensions.lock().unwrap_or_else(|error| error.into_inner()) = records;
+                *pages.extensions.lock().unwrap_or_else(|error| error.into_inner()) = records;
             }
             0
         }

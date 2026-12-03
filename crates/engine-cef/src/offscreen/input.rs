@@ -1,3 +1,5 @@
+use browser_core::TabId;
+
 use cef::{
     ImplBrowserHost, KeyEvent, KeyEventType, MouseButtonType, MouseEvent,
     sys::cef_event_flags_t as Flags,
@@ -65,20 +67,21 @@ impl PointerState {
 }
 
 impl Engine {
-    pub fn pointer_move(&self, pointer: PointerState, outside: bool) {
-        if let Some(host) = self.active_page().and_then(crate::page::Page::host) {
+    pub fn pointer_move(&self, target: TabId, pointer: PointerState, outside: bool) {
+        if let Some(host) = self.visible_page(target).and_then(crate::page::Page::host) {
             host.send_mouse_move_event(Some(&pointer.event()), i32::from(outside));
         }
     }
 
     pub fn pointer_click(
         &self,
+        target: TabId,
         pointer: PointerState,
         button: PointerButton,
         released: bool,
         count: usize,
     ) {
-        if let Some(host) = self.active_page().and_then(crate::page::Page::host) {
+        if let Some(host) = self.visible_page(target).and_then(crate::page::Page::host) {
             host.send_mouse_click_event(
                 Some(&pointer.event()),
                 button.cef_button(),
@@ -88,8 +91,8 @@ impl Engine {
         }
     }
 
-    pub fn pointer_scroll(&self, pointer: PointerState, x: i32, y: i32) {
-        if let Some(host) = self.active_page().and_then(crate::page::Page::host) {
+    pub fn pointer_scroll(&self, target: TabId, pointer: PointerState, x: i32, y: i32) {
+        if let Some(host) = self.visible_page(target).and_then(crate::page::Page::host) {
             host.send_mouse_wheel_event(Some(&pointer.event()), x, y);
         }
     }

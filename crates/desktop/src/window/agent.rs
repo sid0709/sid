@@ -38,6 +38,7 @@ impl BrowserWindow {
                     goal.clone(),
                     conversation.clone(),
                     &app::agent_config_path(cx),
+                    &self.profile.preferences,
                 ) {
                     Ok(run) => {
                         self.full_run = Some(run);
@@ -47,7 +48,7 @@ impl BrowserWindow {
                         if existing.is_none() {
                             self.tabs.close(tab);
                         }
-                        self.finish_full_agent(Err(error), cx);
+                        self.finish_full_agent(Err(error), window, cx);
                     }
                 }
                 return;
@@ -61,7 +62,7 @@ impl BrowserWindow {
             LiveRequest::Continue => Command::Continue,
             LiveRequest::Stop => {
                 if self.full_run.is_some() {
-                    self.finish_full_agent(Err("Stopped.".into()), cx);
+                    self.finish_full_agent(Err("Stopped.".into()), window, cx);
                 }
                 return;
             }
@@ -69,7 +70,11 @@ impl BrowserWindow {
         if let Some(run) = &self.full_run
             && run.send(command).is_err()
         {
-            self.finish_full_agent(Err("Sid’s connection to the task closed.".into()), cx);
+            self.finish_full_agent(
+                Err("Sid’s connection to the task closed.".into()),
+                window,
+                cx,
+            );
         }
     }
 
@@ -78,6 +83,7 @@ impl BrowserWindow {
             if self.tabs.active().is_none_or(|tab| tab.id != run.tab) {
                 self.finish_full_agent(
                     Err("The mission stopped when the active tab changed.".into()),
+                    window,
                     cx,
                 );
                 break;
@@ -86,7 +92,11 @@ impl BrowserWindow {
                 Ok(event) => event,
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    self.finish_full_agent(Err("Sid’s connection to the task closed.".into()), cx);
+                    self.finish_full_agent(
+                        Err("Sid’s connection to the task closed.".into()),
+                        window,
+                        cx,
+                    );
                     break;
                 }
             };
@@ -130,7 +140,7 @@ impl BrowserWindow {
                     }
                 }
                 Event::Finished(result) => {
-                    self.finish_full_agent(result, cx);
+                    self.finish_full_agent(result, window, cx);
                     break;
                 }
                 _ => unreachable!("browser events are handled by the run"),
@@ -141,13 +151,27 @@ impl BrowserWindow {
     pub(super) fn finish_full_agent(
         &mut self,
         result: Result<String, String>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if let Some(run) = self.full_run.take() {
+            let elapsed = run.elapsed();
             run.cleanup(&mut self.engine);
+            let outcome = match &result {
+                Ok(_) => browser_core::RunOutcome::Completed,
+                Err(reason) if reason == "Stopped." => browser_core::RunOutcome::Stopped,
+                Err(_) => browser_core::RunOutcome::Failed,
+            };
+            self.record_agent_run(true, outcome, elapsed);
         }
+        self.engine.hide_background();
         if let Some(home) = &self.agent {
-            home.update(cx, |home, cx| home.live_finished(result, cx));
+            home.update(cx, |home, cx| {
+                home.live_finished(result, cx);
+                if self.full_agent {
+                    home.focus_live_prompt(window, cx);
+                }
+            });
         }
         cx.notify();
     }
