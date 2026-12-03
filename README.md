@@ -22,7 +22,18 @@ On Linux install your distribution's GPUI dependencies for X11/Wayland, Vulkan, 
 
 Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, and **R** to reload. Use **Ctrl+Tab** to cycle tabs.
 
-The desktop Agent Panel uses `sid-harness` from crates.io. Set `OPENROUTER_API_KEY` or `OPENAI_API_KEY` in Sid’s launch environment before starting the app. `SID_AGENT_MODEL` optionally overrides the default GPT-4.1 mini model with a vision-capable model that supports structured output. When you send a task, Sid sends the current page’s observation and your prompt to that provider. The panel shows progress and requests for your input while the agent works in the selected tab.
+### Agent Panel configuration
+
+Copy `copy.agent.toml` to `agent.toml` in the project directory. Sid finds it when launched from the project directory or from an app built inside the checkout, including `target/SID.app` opened in Finder. The template is safe to commit and Git ignores `agent.toml`. Click **Settings** in the Agent Panel to create and reveal the file Sid uses. An app installed outside the checkout uses Sid’s data directory by default (`~/Library/Application Support/SID` on macOS, or the directory set by `SID_DATA_DIR`). Sid reads the file each time you start a task.
+
+```toml
+openrouter_api_key = ""
+openai_api_key = ""
+sid_agent_model = ""
+# provider = "openai"  # or "openrouter"
+```
+
+Fill in either API key. If both are set, Sid defaults to OpenRouter unless you select a `provider`. Leave the model empty to use GPT-4.1 mini, or enter a model ID for your provider that supports vision and structured output. The existing `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, and `SID_AGENT_MODEL` environment variables override the matching settings when set. The Agent Panel uses `sid-harness` and sends your prompt and the current page’s observation to the selected provider.
 
 ## Build mobile
 

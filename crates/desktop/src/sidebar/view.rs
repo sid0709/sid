@@ -82,6 +82,11 @@ impl Sidebar {
             .child(div().flex_1())
             .when(self.run.is_none(), |row| {
                 row.child(
+                    text_button("sid-agent-settings".into(), "Settings".into(), palette).on_click(
+                        cx.listener(|browser, _, _, cx| browser.reveal_agent_settings(cx)),
+                    ),
+                )
+                .child(
                     glyph_button("sid-history", "history", palette).on_click(cx.listener(
                         |browser, _, _, cx| {
                             browser.sidebar.history_open = !browser.sidebar.history_open;

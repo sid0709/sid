@@ -30,6 +30,25 @@ pub(crate) fn directory(cx: &App) -> &ProfileDirectory {
     &cx.global::<Profiles>().directory
 }
 
+pub(crate) fn agent_config_path(cx: &App) -> PathBuf {
+    if let Ok(directory) = env::current_dir() {
+        let local = directory.join("agent.toml");
+        if local.is_file() || directory.join("copy.agent.toml").is_file() {
+            return local;
+        }
+    }
+    // A Finder-launched app may have a working directory outside its checkout.
+    // Look for the workspace around the built executable, without bundling the keys.
+    if let Ok(executable) = env::current_exe()
+        && let Some(workspace) = executable.ancestors().skip(1).find(|directory| {
+            directory.join("copy.agent.toml").is_file() && directory.join("Cargo.toml").is_file()
+        })
+    {
+        return workspace.join("agent.toml");
+    }
+    cx.global::<Profiles>().root.join("agent.toml")
+}
+
 pub(crate) fn update_profiles<T>(
     cx: &mut App,
     update: impl FnOnce(&mut ProfileDirectory) -> io::Result<T>,

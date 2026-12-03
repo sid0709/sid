@@ -3,6 +3,7 @@ mod input;
 
 use std::{
     collections::HashSet,
+    path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -15,7 +16,6 @@ use std::{
 use browser_core::{NavigationCommand, TabId};
 use engine_cef::{PageReply, PageRequest};
 use sid_harness::{
-    openrouter::{OpenRouter, UreqTransport},
     ports::Browser,
     profile::Profile,
     run::{Agent, Config, Question, Status},
@@ -23,6 +23,8 @@ use sid_harness::{
 };
 
 use browser::TabBrowser;
+
+use super::settings;
 
 pub(super) enum Command {
     Message(String),
@@ -54,8 +56,13 @@ pub(super) struct Run {
 }
 
 impl Run {
-    pub(super) fn start(tab: TabId, goal: String, conversation: String) -> Result<Self, String> {
-        let model = model()?;
+    pub(super) fn start(
+        tab: TabId,
+        goal: String,
+        conversation: String,
+        config_path: &Path,
+    ) -> Result<Self, String> {
+        let model = settings::model(config_path)?;
         let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -98,36 +105,6 @@ impl Drop for Run {
     fn drop(&mut self) {
         self.cancelled.store(true, Ordering::Release);
     }
-}
-
-fn model() -> Result<OpenRouter, String> {
-    let configured = |key| {
-        std::env::var(key)
-            .ok()
-            .filter(|value| !value.trim().is_empty())
-    };
-    let transport = || Box::new(UreqTransport::with_timeout(Duration::from_secs(45)));
-    if let Some(key) = configured("OPENROUTER_API_KEY") {
-        let model = configured("SID_AGENT_MODEL").unwrap_or_else(|| "openai/gpt-4.1-mini".into());
-        return Ok(OpenRouter::new(
-            key,
-            model,
-            "https://openrouter.ai/api/v1",
-            "none",
-            transport(),
-        ));
-    }
-    if let Some(key) = configured("OPENAI_API_KEY") {
-        let model = configured("SID_AGENT_MODEL").unwrap_or_else(|| "gpt-4.1-mini".into());
-        return Ok(
-            OpenRouter::new(key, model, "https://api.openai.com/v1", "none", transport())
-                .for_openai(),
-        );
-    }
-    Err(
-        "Set OPENROUTER_API_KEY or OPENAI_API_KEY in Sid’s launch environment to run a task."
-            .into(),
-    )
 }
 
 fn run(

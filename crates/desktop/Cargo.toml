@@ -21,15 +21,16 @@ engine-cef.workspace = true
 gpui.workspace = true
 image.workspace = true
 raw-window-handle.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 sid-harness.workspace = true
 time = { version = "0.3", features = ["local-offset"] }
+toml = "0.8"
 unicode-segmentation = "1"
 url.workspace = true
 
 [dev-dependencies]
 libc = "0.2"
-serde.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 cocoa = "=0.26.0"

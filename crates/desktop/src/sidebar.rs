@@ -1,4 +1,5 @@
 mod agent;
+mod settings;
 mod view;
 
 use std::{sync::mpsc, time::Instant};
@@ -9,7 +10,7 @@ use gpui::{AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Windo
 use serde_json::json;
 use sid_harness::run::Question;
 
-use crate::{address_bar::AddressBar, window::BrowserWindow};
+use crate::{address_bar::AddressBar, app, window::BrowserWindow};
 
 use agent::{Command, Event, Run};
 
@@ -133,6 +134,19 @@ impl Sidebar {
 }
 
 impl BrowserWindow {
+    fn reveal_agent_settings(&mut self, cx: &mut Context<Self>) {
+        let path = app::agent_config_path(cx);
+        match settings::ensure_file(&path).and_then(|()| path.canonicalize()) {
+            Ok(path) => cx.reveal_path(&path),
+            Err(error) => {
+                self.sidebar.append(Entry::Reply(format!(
+                    "Could not open agent.toml in the file manager. {error}"
+                )));
+                cx.notify();
+            }
+        }
+    }
+
     pub(crate) fn submit_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.sidebar.input.read(cx).text().trim().to_owned();
         if text.is_empty() {
@@ -184,7 +198,7 @@ impl BrowserWindow {
                 .join("\n");
             self.dismiss_popup();
             self.sidebar.history_open = false;
-            match Run::start(tab, text.clone(), conversation) {
+            match Run::start(tab, text.clone(), conversation, &app::agent_config_path(cx)) {
                 Ok(run) => {
                     self.sidebar.append(Entry::User(text));
                     self.sidebar
@@ -192,7 +206,10 @@ impl BrowserWindow {
                     self.sidebar.run = Some(run);
                 }
                 Err(error) => {
-                    self.sidebar.append(Entry::Reply(error));
+                    if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous)) if previous == &error)
+                    {
+                        self.sidebar.append(Entry::Reply(error));
+                    }
                     cx.notify();
                     return;
                 }
