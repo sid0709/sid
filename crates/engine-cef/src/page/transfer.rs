@@ -1,14 +1,25 @@
-use std::{io, sync::{Arc, mpsc::Sender}};
+use std::{
+    io,
+    sync::{Arc, mpsc::Sender},
+};
 
 use browser_core::{EngineEvent, TabId};
 use raw_window_handle::WindowHandle;
 
-use crate::{Viewport, client::permissions::Permissions, scheme::{InternalPages, SchemeRoutes}};
+use crate::{
+    Viewport,
+    client::permissions::Permissions,
+    scheme::{InternalPages, SchemeRoutes},
+};
 
 use super::Page;
 
 impl Page {
-    pub(crate) fn move_to(&mut self, parent: WindowHandle<'_>, viewport: Viewport) -> io::Result<()> {
+    pub(crate) fn move_to(
+        &mut self,
+        parent: WindowHandle<'_>,
+        viewport: Viewport,
+    ) -> io::Result<()> {
         let Some(host) = self.host() else {
             return Err(io::Error::other("The tab has already closed"));
         };

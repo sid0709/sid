@@ -106,8 +106,13 @@ pub(crate) fn panel(
             Popup::ReadingList => toolbar::reading_list(browser, palette, cx),
             Popup::TranslateLanguages => toolbar::language_picker(palette, cx),
             Popup::SplitPicker(id) => toolbar::split_picker(browser, id, palette, cx),
-            Popup::Page | Popup::Address | Popup::StartPage | Popup::TabBar
-            | Popup::BookmarkBar | Popup::Tab(_) | Popup::BookmarkItem(..) => div(),
+            Popup::Page
+            | Popup::Address
+            | Popup::StartPage
+            | Popup::TabBar
+            | Popup::BookmarkBar
+            | Popup::Tab(_)
+            | Popup::BookmarkItem(..) => div(),
             Popup::TabSearch => context::tab_search(browser, palette, cx),
             Popup::NewBookmark(_) => bookmark_editor(browser, "New Bookmark", palette, cx),
             Popup::EditBookmark(..) => bookmark_editor(browser, "Edit Bookmark", palette, cx),

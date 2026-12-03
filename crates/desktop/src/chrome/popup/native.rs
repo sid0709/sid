@@ -119,13 +119,36 @@ pub(crate) fn show(
         return false;
     };
     if !entries.is_empty() {
+        let bookmark = if let Popup::BookmarkItem(index, _) = popup {
+            browser
+                .profile
+                .bookmarks
+                .get(index)
+                .cloned()
+                .map(|item| (index, item))
+        } else {
+            None
+        };
         // AppKit tracks menus in a nested event loop. Release GPUI's window borrow first.
         cx.spawn_in(window, async move |view, cx| {
             if let Some(action) = anchor.show(entries) {
                 let _ = view.update_in(cx, |browser, window, cx| {
-                    if !browser.full_agent {
-                        action(browser, window, cx);
+                    if browser.full_agent {
+                        return;
                     }
+                    browser.refresh_shared_profile(cx);
+                    if let Some((index, original)) = bookmark
+                        && browser.profile.bookmarks.get(index) != Some(&original)
+                    {
+                        browser.context_error(
+                            "The bookmark changed",
+                            "Open its menu again.",
+                            window,
+                            cx,
+                        );
+                        return;
+                    }
+                    action(browser, window, cx);
                 });
             }
         })

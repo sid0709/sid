@@ -1,8 +1,8 @@
 use browser_core::{EngineEvent, PageMenu, navigation_address};
 use cef::{
     Browser, CefString, ContextMenuHandler, ContextMenuParams, Frame, ImplContextMenuHandler,
-    ImplContextMenuParams as _, ImplFrame as _, ImplMenuModel as _, MenuModel, WrapContextMenuHandler, rc::Rc as _,
-    wrap_context_menu_handler,
+    ImplContextMenuParams as _, ImplFrame as _, ImplMenuModel as _, MenuModel,
+    WrapContextMenuHandler, rc::Rc as _, wrap_context_menu_handler,
 };
 
 use super::Events;

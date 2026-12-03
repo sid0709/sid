@@ -53,7 +53,11 @@ impl PageHost {
         }
     }
 
-    pub(crate) fn reparent(&mut self, _host: &BrowserHost, parent: WindowHandle<'_>) -> io::Result<()> {
+    pub(crate) fn reparent(
+        &mut self,
+        _host: &BrowserHost,
+        parent: WindowHandle<'_>,
+    ) -> io::Result<()> {
         let RawWindowHandle::AppKit(parent) = parent.as_raw() else {
             return Err(io::Error::other("CEF requires an AppKit view"));
         };

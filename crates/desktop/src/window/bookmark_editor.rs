@@ -16,8 +16,14 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         let (popup, title, address) = if let Some((index, child)) = target {
-            let Some(bookmark) = self.bookmark_link(index, child) else { return };
-            (Popup::EditBookmark(index, child), bookmark.title.clone(), bookmark.url.clone())
+            let Some(bookmark) = self.bookmark_link(index, child) else {
+                return;
+            };
+            (
+                Popup::EditBookmark(index, child),
+                bookmark.title.clone(),
+                bookmark.url.clone(),
+            )
         } else {
             let tab = self.tabs.active().filter(|tab| tab.address != NEW_TAB);
             (
@@ -26,7 +32,8 @@ impl BrowserWindow {
                 tab.map_or_else(String::new, |tab| tab.address.clone()),
             )
         };
-        self.bookmark_url.update(cx, |input, cx| input.set_text(address, cx));
+        self.bookmark_url
+            .update(cx, |input, cx| input.set_text(address, cx));
         self.begin_input(popup, &title, window, cx);
     }
 
@@ -43,16 +50,28 @@ impl BrowserWindow {
             .or_else(|| navigation_address(&format!("https://{input}")))
             .filter(|address| address != NEW_TAB);
         let Some(address) = address else {
-            drop(window.prompt(PromptLevel::Warning, "Enter a valid bookmark address", None, &["OK"], cx));
+            drop(window.prompt(
+                PromptLevel::Warning,
+                "Enter a valid bookmark address",
+                None,
+                &["OK"],
+                cx,
+            ));
             return;
         };
-        let title = if title.is_empty() { address.clone() } else { title };
+        let title = if title.is_empty() {
+            address.clone()
+        } else {
+            title
+        };
         let page = Link::new(title, address);
         if let Some((index, child)) = target {
             match (self.profile.bookmarks.get_mut(index), child) {
                 (Some(Bookmark::Page(target)), None) => *target = page,
                 (Some(Bookmark::Folder { pages, .. }), Some(index)) => {
-                    let Some(target) = pages.get_mut(index) else { return };
+                    let Some(target) = pages.get_mut(index) else {
+                        return;
+                    };
                     *target = page;
                 }
                 _ => return,
@@ -81,7 +100,10 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         let item = match child {
-            Some(_) => self.bookmark_link(index, child).cloned().map(Bookmark::Page),
+            Some(_) => self
+                .bookmark_link(index, child)
+                .cloned()
+                .map(Bookmark::Page),
             None => self.profile.bookmarks.get(index).cloned(),
         };
         let Some(item) = item else { return };
@@ -90,7 +112,10 @@ impl BrowserWindow {
             Bookmark::Folder { title, .. } => title.clone(),
         };
         if let Ok(json) = serde_json::to_string(&item) {
-            cx.write_to_clipboard(ClipboardItem::new_string_with_metadata(text, format!("{MIME}{json}")));
+            cx.write_to_clipboard(ClipboardItem::new_string_with_metadata(
+                text,
+                format!("{MIME}{json}"),
+            ));
             if cut {
                 self.remove_bookmark(index, child);
                 self.save_profile();
@@ -101,17 +126,24 @@ impl BrowserWindow {
 
     pub(crate) fn bookmark_clipboard(cx: &gpui::App) -> Option<Bookmark> {
         let item = cx.read_from_clipboard()?;
-        if let Some(bookmark) = item.metadata()
+        if let Some(bookmark) = item
+            .metadata()
             .and_then(|metadata| metadata.strip_prefix(MIME))
             .and_then(|json| serde_json::from_str(json).ok())
         {
             return normalize_bookmark(bookmark);
         }
-        let address = navigation_address(item.text()?.trim()).filter(|address| address != NEW_TAB)?;
+        let address =
+            navigation_address(item.text()?.trim()).filter(|address| address != NEW_TAB)?;
         Some(Bookmark::Page(Link::new(address.clone(), address)))
     }
 
-    pub(crate) fn paste_bookmark(&mut self, folder: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn paste_bookmark(
+        &mut self,
+        folder: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(bookmark) = Self::bookmark_clipboard(cx)
             && self.insert_bookmark(bookmark, folder)
         {
@@ -123,7 +155,8 @@ impl BrowserWindow {
     fn insert_bookmark(&mut self, bookmark: Bookmark, folder: Option<usize>) -> bool {
         match (folder, bookmark) {
             (Some(index), Bookmark::Page(page)) => {
-                let Some(Bookmark::Folder { pages, .. }) = self.profile.bookmarks.get_mut(index) else {
+                let Some(Bookmark::Folder { pages, .. }) = self.profile.bookmarks.get_mut(index)
+                else {
                     return false;
                 };
                 pages.push(page);

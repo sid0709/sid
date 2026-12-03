@@ -64,7 +64,9 @@ impl ViewportState {
         cx: &Context<BrowserWindow>,
     ) -> impl IntoElement {
         if let Some((left, right)) = browser.tabs.active_split() {
-            return self.render_split(browser, left, right, palette, cx).into_any_element();
+            return self
+                .render_split(browser, left, right, palette, cx)
+                .into_any_element();
         }
         self.split_bounds.set(Default::default());
         let layout = self.bounds.clone();

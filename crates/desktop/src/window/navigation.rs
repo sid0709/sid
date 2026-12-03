@@ -220,7 +220,12 @@ impl BrowserWindow {
         }
     }
 
-    pub(crate) fn activate_search_result(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn activate_search_result(
+        &mut self,
+        id: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.tabs.activate_any(id) {
             self.dismiss_popup();
             self.selection_changed(window, cx);

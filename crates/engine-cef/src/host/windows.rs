@@ -29,7 +29,11 @@ impl PageHost {
         })
     }
 
-    pub(crate) fn reparent(&mut self, host: &BrowserHost, parent: WindowHandle<'_>) -> io::Result<()> {
+    pub(crate) fn reparent(
+        &mut self,
+        host: &BrowserHost,
+        parent: WindowHandle<'_>,
+    ) -> io::Result<()> {
         let RawWindowHandle::Win32(parent) = parent.as_raw() else {
             return Err(io::Error::other("CEF requires a Win32 window"));
         };

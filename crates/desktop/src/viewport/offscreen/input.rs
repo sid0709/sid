@@ -33,7 +33,13 @@ impl ViewportState {
                             }
                             window.focus(&browser.page_focus);
                             browser.engine.focus_visible_page(id);
-                            browser.engine.pointer_click(id, state, button, false, event.click_count);
+                            browser.engine.pointer_click(
+                                id,
+                                state,
+                                button,
+                                false,
+                                event.click_count,
+                            );
                         }
                     }),
                 )
@@ -47,28 +53,38 @@ impl ViewportState {
                                 .pointer(pane, event.position, event.modifiers, None),
                             convert_button(event.button),
                         ) {
-                            browser
-                                .engine
-                                .pointer_click(id, state, button, true, event.click_count);
+                            browser.engine.pointer_click(
+                                id,
+                                state,
+                                button,
+                                true,
+                                event.click_count,
+                            );
                         }
                     }),
                 );
         }
-        view.on_mouse_move(cx.listener(move |browser, event: &gpui::MouseMoveEvent, _, _| {
-            if let Some(id) = pane.or_else(|| browser.tabs.active().map(|tab| tab.id))
-                && let Some(state) = browser
-                    .viewport
-                    .pointer(pane, event.position, event.modifiers, event.pressed_button)
-            {
-                browser.engine.pointer_move(id, state, false);
-            }
-        }))
+        view.on_mouse_move(
+            cx.listener(move |browser, event: &gpui::MouseMoveEvent, _, _| {
+                if let Some(id) = pane.or_else(|| browser.tabs.active().map(|tab| tab.id))
+                    && let Some(state) = browser.viewport.pointer(
+                        pane,
+                        event.position,
+                        event.modifiers,
+                        event.pressed_button,
+                    )
+                {
+                    browser.engine.pointer_move(id, state, false);
+                }
+            }),
+        )
         .on_scroll_wheel(
             cx.listener(move |browser, event: &gpui::ScrollWheelEvent, _, _| {
                 if let Some(id) = pane.or_else(|| browser.tabs.active().map(|tab| tab.id))
-                    && let Some(state) = browser
-                    .viewport
-                    .pointer(pane, event.position, event.modifiers, None)
+                    && let Some(state) =
+                        browser
+                            .viewport
+                            .pointer(pane, event.position, event.modifiers, None)
                 {
                     let delta = event.delta.pixel_delta(px(40.));
                     browser.engine.pointer_scroll(
@@ -80,16 +96,18 @@ impl ViewportState {
                 }
             }),
         )
-        .on_key_down(cx.listener(move |browser, event: &gpui::KeyDownEvent, _, cx| {
-            let key = &event.keystroke;
-            browser.engine.key(
-                &key.key,
-                key.key_char.as_deref(),
-                modifiers(key.modifiers),
-                false,
-            );
-            cx.stop_propagation();
-        }))
+        .on_key_down(
+            cx.listener(move |browser, event: &gpui::KeyDownEvent, _, cx| {
+                let key = &event.keystroke;
+                browser.engine.key(
+                    &key.key,
+                    key.key_char.as_deref(),
+                    modifiers(key.modifiers),
+                    false,
+                );
+                cx.stop_propagation();
+            }),
+        )
         .on_key_up(cx.listener(move |browser, event: &gpui::KeyUpEvent, _, _| {
             let key = &event.keystroke;
             browser
@@ -105,7 +123,11 @@ impl ViewportState {
         keys: Modifiers,
         pressed: Option<MouseButton>,
     ) -> Option<PointerState> {
-        let bounds = if let Some(id) = pane { self.bounds_for(id) } else { self.bounds() }?;
+        let bounds = if let Some(id) = pane {
+            self.bounds_for(id)
+        } else {
+            self.bounds()
+        }?;
         Some(PointerState {
             x: position.x.to_f64() as i32 - bounds.x,
             y: position.y.to_f64() as i32 - bounds.y,

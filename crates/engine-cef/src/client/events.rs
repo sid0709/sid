@@ -15,11 +15,24 @@ struct Target {
 
 impl Events {
     pub(crate) fn new(tab: TabId, sender: Sender<EngineEvent>, permissions: Permissions) -> Self {
-        Self(Rc::new(RefCell::new(Target { tab, sender, permissions })))
+        Self(Rc::new(RefCell::new(Target {
+            tab,
+            sender,
+            permissions,
+        })))
     }
 
-    pub(crate) fn retarget(&self, tab: TabId, sender: Sender<EngineEvent>, permissions: Permissions) {
-        *self.0.borrow_mut() = Target { tab, sender, permissions };
+    pub(crate) fn retarget(
+        &self,
+        tab: TabId,
+        sender: Sender<EngineEvent>,
+        permissions: Permissions,
+    ) {
+        *self.0.borrow_mut() = Target {
+            tab,
+            sender,
+            permissions,
+        };
     }
 
     pub(super) fn id(&self) -> TabId {

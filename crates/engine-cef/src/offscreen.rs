@@ -37,7 +37,11 @@ impl PageHost {
         self.render.clone()
     }
 
-    pub(crate) fn reparent(&mut self, _host: &BrowserHost, parent: WindowHandle<'_>) -> io::Result<()> {
+    pub(crate) fn reparent(
+        &mut self,
+        _host: &BrowserHost,
+        parent: WindowHandle<'_>,
+    ) -> io::Result<()> {
         self.parent = match parent.as_raw() {
             RawWindowHandle::Xlib(handle) => handle.window as _,
             RawWindowHandle::Xcb(handle) => handle.window.get() as _,

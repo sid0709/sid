@@ -5,7 +5,12 @@ use crate::{app::WindowProfile, chrome::popup::Popup, window::BrowserWindow};
 
 use super::{Entry, Entry::Separator};
 
-pub(super) fn item(browser: &BrowserWindow, index: usize, child: Option<usize>, cx: &Context<BrowserWindow>) -> Vec<Entry> {
+pub(super) fn item(
+    browser: &BrowserWindow,
+    index: usize,
+    child: Option<usize>,
+    cx: &Context<BrowserWindow>,
+) -> Vec<Entry> {
     let Some(bookmark) = browser.profile.bookmarks.get(index) else {
         return Vec::new();
     };
@@ -17,8 +22,18 @@ pub(super) fn item(browser: &BrowserWindow, index: usize, child: Option<usize>, 
                 view.edit_bookmark(Some((index, child)), None, window, cx);
             }),
         ]);
-        entries.extend(edit_commands(Some((index, child)), child.map(|_| index), cx));
-        if child.is_some() || browser.profile.bookmarks.iter().any(|bookmark| matches!(bookmark, Bookmark::Folder { .. })) {
+        entries.extend(edit_commands(
+            Some((index, child)),
+            child.map(|_| index),
+            cx,
+        ));
+        if child.is_some()
+            || browser
+                .profile
+                .bookmarks
+                .iter()
+                .any(|bookmark| matches!(bookmark, Bookmark::Folder { .. }))
+        {
             entries.push(Entry::item("Move to Folder...", move |view, window, cx| {
                 view.dismiss_popup();
                 view.toggle_popup(Popup::MoveBookmark(index, child), window, cx);
@@ -44,10 +59,14 @@ pub(super) fn item(browser: &BrowserWindow, index: usize, child: Option<usize>, 
 }
 
 pub(super) fn bar(browser: &BrowserWindow, cx: &Context<BrowserWindow>) -> Vec<Entry> {
-    let pages = browser.profile.bookmarks.iter().flat_map(|bookmark| match bookmark {
-        Bookmark::Page(page) => std::slice::from_ref(page),
-        Bookmark::Folder { pages, .. } => pages.as_slice(),
-    });
+    let pages = browser
+        .profile
+        .bookmarks
+        .iter()
+        .flat_map(|bookmark| match bookmark {
+            Bookmark::Page(page) => std::slice::from_ref(page),
+            Bookmark::Folder { pages, .. } => pages.as_slice(),
+        });
     let mut entries = open_all(browser, pages, "Bookmarks");
     entries.extend([Separator, Entry::disabled("Rename...")]);
     entries.extend(edit_commands(None, None, cx));
@@ -71,12 +90,16 @@ fn page_menu(browser: &BrowserWindow, page: &Link) -> Vec<Entry> {
             if let Some(tab) = view.tabs.active() {
                 view.open_split(tab.id, split, window, cx);
             }
-        }).enabled(browser.tabs.active().is_some_and(|tab| !tab.pinned)),
+        })
+        .enabled(browser.tabs.active().is_some_and(|tab| !tab.pinned)),
     ];
     if !matches!(browser.kind, WindowProfile::Incognito) {
-        entries.push(Entry::item("Open in Incognito Window", move |view, window, cx| {
-            view.open_urls_in_window(vec![private], true, window, cx);
-        }));
+        entries.push(Entry::item(
+            "Open in Incognito Window",
+            move |view, window, cx| {
+                view.open_urls_in_window(vec![private], true, window, cx);
+            },
+        ));
     }
     entries
 }
@@ -93,19 +116,36 @@ fn open_all<'a>(
     let mut entries = vec![
         Entry::item(format!("Open All ({count})"), move |view, window, cx| {
             view.open_bookmark_tabs(new_tab, None, window, cx);
-        }).enabled(count > 0),
-        Entry::item(format!("Open All ({count}) in New Window"), move |view, window, cx| {
-            view.open_urls_in_window(new_window, false, window, cx);
-        }).enabled(count > 0),
+        })
+        .enabled(count > 0),
+        Entry::item(
+            format!("Open All ({count}) in New Window"),
+            move |view, window, cx| {
+                view.open_urls_in_window(new_window, false, window, cx);
+            },
+        )
+        .enabled(count > 0),
     ];
     if !matches!(browser.kind, WindowProfile::Incognito) {
-        entries.push(Entry::item(format!("Open All ({count}) in Incognito Window"), move |view, window, cx| {
-            view.open_urls_in_window(incognito, true, window, cx);
-        }).enabled(count > 0));
+        entries.push(
+            Entry::item(
+                format!("Open All ({count}) in Incognito Window"),
+                move |view, window, cx| {
+                    view.open_urls_in_window(incognito, true, window, cx);
+                },
+            )
+            .enabled(count > 0),
+        );
     }
-    entries.push(Entry::item(format!("Open All ({count}) in New Tab Group"), move |view, window, cx| {
-        view.open_bookmark_tabs(urls, Some(group), window, cx);
-    }).enabled(count > 0));
+    entries.push(
+        Entry::item(
+            format!("Open All ({count}) in New Tab Group"),
+            move |view, window, cx| {
+                view.open_bookmark_tabs(urls, Some(group), window, cx);
+            },
+        )
+        .enabled(count > 0),
+    );
     entries
 }
 
@@ -121,7 +161,11 @@ fn edit_commands(
         edit_item("Copy", target, false),
         Entry::item("Paste", move |view, window, cx| {
             view.paste_bookmark(folder, window, cx);
-        }).enabled(clipboard.is_some() && (folder.is_none() || matches!(clipboard, Some(Bookmark::Page(_))))),
+        })
+        .enabled(
+            clipboard.is_some()
+                && (folder.is_none() || matches!(clipboard, Some(Bookmark::Page(_)))),
+        ),
         Separator,
         Entry::item("Delete", move |view, window, cx| {
             if let Some((index, child)) = target
@@ -130,7 +174,8 @@ fn edit_commands(
                 view.save_profile();
             }
             view.close_popup(window, cx);
-        }).enabled(target.is_some()),
+        })
+        .enabled(target.is_some()),
     ]
 }
 
@@ -139,7 +184,8 @@ fn edit_item(title: &'static str, target: Option<(usize, Option<usize>)>, cut: b
         if let Some((index, child)) = target {
             view.copy_bookmark(index, child, cut, window, cx);
         }
-    }).enabled(target.is_some())
+    })
+    .enabled(target.is_some())
 }
 
 fn common(browser: &BrowserWindow, folder: Option<usize>) -> [Entry; 6] {
@@ -147,12 +193,15 @@ fn common(browser: &BrowserWindow, folder: Option<usize>) -> [Entry; 6] {
         ("Always", BookmarkBar::Always),
         ("On Start Page", BookmarkBar::StartPage),
         ("Never", BookmarkBar::Hidden),
-    ].into_iter().map(|(label, mode)| {
+    ]
+    .into_iter()
+    .map(|(label, mode)| {
         Entry::item(label, move |view, window, cx| {
             view.profile.bookmark_bar = mode;
             view.save_profile();
             view.close_popup(window, cx);
-        }).checked(mode == browser.profile.bookmark_bar)
+        })
+        .checked(mode == browser.profile.bookmark_bar)
     });
     [
         Separator,

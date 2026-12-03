@@ -1,4 +1,4 @@
-use super::{TabId, Tabs};
+use super::{Tab, TabId, Tabs};
 
 impl Tabs {
     pub fn can_reopen(&self) -> bool {
@@ -138,7 +138,10 @@ impl Tabs {
             if !used(&base) {
                 return base;
             }
-            (2..).map(|index| format!("{base} ({index})")).find(|name| !used(name)).unwrap_or(base)
+            (2..)
+                .map(|index| format!("{base} ({index})"))
+                .find(|name| !used(name))
+                .unwrap_or(base)
         });
         let mut first = None;
         for address in addresses {
@@ -201,11 +204,19 @@ impl Tabs {
         let Some(index) = tabs.iter().position(|tab| tab.id == id) else {
             return Vec::new();
         };
-        let start = if !to_right || tabs[index].pinned { 0 } else { index + 1 };
-        tabs[start..].iter().filter(|tab| !tab.pinned && tab.id != id).map(|tab| tab.id).collect()
+        let start = if !to_right || tabs[index].pinned {
+            0
+        } else {
+            index + 1
+        };
+        tabs[start..]
+            .iter()
+            .filter(|tab| !tab.pinned && tab.id != id)
+            .map(|tab| tab.id)
+            .collect()
     }
 
-    pub fn receive(&mut self, tab: &super::Tab) -> TabId {
+    pub fn receive(&mut self, tab: &Tab) -> TabId {
         let id = self.open_page(tab.address.clone(), tab.title.clone(), tab.pinned);
         if let Some(added) = self.pages.last_mut() {
             added.navigation = tab.navigation;

@@ -3,7 +3,10 @@ use super::{TabId, Tabs};
 impl Tabs {
     pub fn active_split(&self) -> Option<(TabId, TabId)> {
         let id = self.active()?.id;
-        self.splits.iter().copied().find(|&(left, right)| left == id || right == id)
+        self.splits
+            .iter()
+            .copied()
+            .find(|&(left, right)| left == id || right == id)
     }
 
     pub fn split_partner(&self, id: TabId) -> Option<TabId> {
@@ -17,7 +20,10 @@ impl Tabs {
     }
 
     pub fn pair(&mut self, left: TabId, right: TabId) {
-        let mut pair = self.pages.iter().filter(|tab| tab.id == left || tab.id == right);
+        let mut pair = self
+            .pages
+            .iter()
+            .filter(|tab| tab.id == left || tab.id == right);
         let (Some(first), Some(second)) = (pair.next(), pair.next()) else {
             return;
         };
@@ -30,6 +36,7 @@ impl Tabs {
     }
 
     pub fn remove_split(&mut self, id: TabId) {
-        self.splits.retain(|&(left, right)| left != id && right != id);
+        self.splits
+            .retain(|&(left, right)| left != id && right != id);
     }
 }

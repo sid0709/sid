@@ -135,7 +135,11 @@ impl Tabs {
                 .collect(),
             workspace: self.workspace,
             window_name: self.window_name.clone(),
-            splits: self.splits.iter().filter_map(|&(left, right)| Some((index(left)?, index(right)?))).collect(),
+            splits: self
+                .splits
+                .iter()
+                .filter_map(|&(left, right)| Some((index(left)?, index(right)?)))
+                .collect(),
             collapsed_groups: self.collapsed_groups.clone(),
             selections: self
                 .selected

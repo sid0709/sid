@@ -15,7 +15,8 @@ impl Page {
     pub(crate) fn inspect(&self, x: i32, y: i32) {
         if let Some(host) = self.host() {
             #[cfg(target_os = "windows")]
-            let mut window = WindowInfo::default().set_as_popup(Default::default(), "Developer Tools");
+            let mut window =
+                WindowInfo::default().set_as_popup(Default::default(), "Developer Tools");
             #[cfg(not(target_os = "windows"))]
             let mut window = WindowInfo::default();
             window.runtime_style = RuntimeStyle::ALLOY;
@@ -35,14 +36,18 @@ impl Page {
     }
 
     pub(crate) fn run_page_script(&self, script: &str) {
-        if !self.closing && let Some(frame) = self.browser.main_frame() {
+        if !self.closing
+            && let Some(frame) = self.browser.main_frame()
+        {
             frame.execute_java_script(Some(&CefString::from(script)), None, 0);
         }
     }
 
     pub(crate) fn edit_context(&self, frame: &str, command: EditCommand) {
         if !self.closing
-            && let Some(frame) = self.browser.frame_by_identifier(Some(&CefString::from(frame)))
+            && let Some(frame) = self
+                .browser
+                .frame_by_identifier(Some(&CefString::from(frame)))
         {
             match command {
                 EditCommand::Cut => frame.cut(),
@@ -53,7 +58,7 @@ impl Page {
         }
     }
 
-    pub(crate) fn content(&self, source: bool, send: std::sync::mpsc::Sender<String>) -> bool {
+    pub(crate) fn source(&self, send: std::sync::mpsc::Sender<String>) -> bool {
         if self.closing {
             return false;
         }
@@ -61,11 +66,7 @@ impl Page {
             return false;
         };
         let mut visitor = Contents::new(send);
-        if source {
-            frame.source(Some(&mut visitor));
-        } else {
-            frame.text(Some(&mut visitor));
-        }
+        frame.source(Some(&mut visitor));
         true
     }
 }

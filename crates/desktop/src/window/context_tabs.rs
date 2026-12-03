@@ -26,7 +26,12 @@ impl BrowserWindow {
         }
     }
 
-    pub(crate) fn separate_split(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn separate_split(
+        &mut self,
+        id: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.tabs.remove_split(id);
         self.close_popup(window, cx);
     }
@@ -44,8 +49,17 @@ impl BrowserWindow {
         self.selection_changed(window, cx);
     }
 
-    pub(crate) fn toggle_tab_mute(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
-        let muted = self.tabs.iter().find(|tab| tab.id == id).map(|tab| !tab.muted);
+    pub(crate) fn toggle_tab_mute(
+        &mut self,
+        id: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let muted = self
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id)
+            .map(|tab| !tab.muted);
         if let Some(muted) = muted {
             self.tabs.set_muted(id, muted);
             self.apply_tab_mute(id);
@@ -53,7 +67,12 @@ impl BrowserWindow {
         self.close_popup(window, cx);
     }
 
-    pub(crate) fn toggle_site_mute(&mut self, site: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_site_mute(
+        &mut self,
+        site: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.profile.muted_sites.contains(&site) {
             self.profile.muted_sites.retain(|host| host != &site);
         } else {
@@ -68,13 +87,22 @@ impl BrowserWindow {
 
     pub(super) fn apply_tab_mute(&self, id: TabId) {
         if let Some(tab) = self.tabs.iter().find(|tab| tab.id == id) {
-            let site_muted = site(&tab.address).is_some_and(|host| self.profile.muted_sites.contains(&host));
+            let site_muted =
+                site(&tab.address).is_some_and(|host| self.profile.muted_sites.contains(&host));
             self.engine.set_audio_muted(id, tab.muted || site_muted);
         }
     }
 
-    pub(crate) fn add_to_reading_list(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
-        let saved = self.tabs.iter().find(|tab| tab.id == id && tab.address != NEW_TAB)
+    pub(crate) fn add_to_reading_list(
+        &mut self,
+        id: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let saved = self
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id && tab.address != NEW_TAB)
             .is_some_and(|tab| self.profile.save_to_reading_list(tab.label(), &tab.address));
         if saved {
             self.save_profile();
@@ -97,9 +125,14 @@ impl BrowserWindow {
     }
 
     pub(super) fn sync_split(&mut self, window: &Window) {
-        if let (Some(id), Ok(parent)) = (self.visible_split_partner(), raw_window_handle::HasWindowHandle::window_handle(window))
-            && let Some(bounds) = self.viewport.bounds_for(id)
-            && let Some(tab) = self.tabs.iter().find(|tab| tab.id == id && tab.address != NEW_TAB)
+        if let (Some(id), Ok(parent)) = (
+            self.visible_split_partner(),
+            raw_window_handle::HasWindowHandle::window_handle(window),
+        ) && let Some(bounds) = self.viewport.bounds_for(id)
+            && let Some(tab) = self
+                .tabs
+                .iter()
+                .find(|tab| tab.id == id && tab.address != NEW_TAB)
         {
             if let Ok(changed) = self.engine.show_secondary(id, &tab.address, parent, bounds) {
                 if changed {
@@ -124,14 +157,29 @@ impl BrowserWindow {
     ) {
         let mut tabs = browser_core::Tabs::default();
         tabs.open_batch(addresses, None, true);
-        let kind = if private { crate::app::WindowProfile::Incognito } else { self.kind };
+        let kind = if private {
+            crate::app::WindowProfile::Incognito
+        } else {
+            self.kind
+        };
         self.close_popup(window, cx);
         if let Err(error) = crate::app::open_window_with_tabs(kind, tabs, cx) {
-            self.context_error("Could not open a new window", &error.to_string(), window, cx);
+            self.context_error(
+                "Could not open a new window",
+                &error.to_string(),
+                window,
+                cx,
+            );
         }
     }
 
-    pub(crate) fn context_error(&self, title: &str, detail: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn context_error(
+        &self,
+        title: &str,
+        detail: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         drop(window.prompt(gpui::PromptLevel::Warning, title, Some(detail), &["OK"], cx));
     }
 }

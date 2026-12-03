@@ -10,7 +10,7 @@ impl BrowserWindow {
         }
     }
 
-    pub(super) fn refresh_shared_profile(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn refresh_shared_profile(&mut self, cx: &mut Context<Self>) {
         if let (Some(disk), Some((revision, _))) = (&self.disk, &self.profile_baseline)
             && *revision != disk.revision()
         {

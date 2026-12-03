@@ -206,6 +206,9 @@ impl BrowserWindow {
         })
         .detach();
         browser.publish_internal_pages(cx);
+        if !browser.tabs.window_name().is_empty() {
+            browser.refresh_selected(window, cx);
+        }
         window.focus(&browser.page_focus);
         browser
     }

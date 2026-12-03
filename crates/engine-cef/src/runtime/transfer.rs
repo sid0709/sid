@@ -25,11 +25,15 @@ impl Engine {
             return Ok(());
         }
         if !Rc::ptr_eq(&self.group, &target.group) || target.pages.contains_key(&target_id) {
-            return Err(io::Error::other("The tab cannot be transferred to this browser"));
+            return Err(io::Error::other(
+                "The tab cannot be transferred to this browser",
+            ));
         }
         target.ensure_context()?;
         self.permissions.cancel(id);
-        let Some(page) = self.pages.get_mut(&id) else { return Ok(()) };
+        let Some(page) = self.pages.get_mut(&id) else {
+            return Ok(());
+        };
         page.move_to(parent, viewport)?;
         page.retarget(
             target_id,

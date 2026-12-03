@@ -3,7 +3,10 @@ use std::collections::VecDeque;
 use browser_core::InternalUrl;
 use engine_cef::InternalPage;
 
-use super::{Pages, frame::{document, esc}};
+use super::{
+    Pages,
+    frame::{document, esc},
+};
 
 #[derive(Default)]
 pub(super) struct Documents {
@@ -13,8 +16,14 @@ pub(super) struct Documents {
 
 impl Pages {
     pub(crate) fn show_page_source(&self, address: &str, source: &str) -> String {
-        let content = format!("<h1>Page Source</h1><p>{}</p><pre style=\"white-space:pre-wrap;overflow-wrap:anywhere\">{}</pre>", esc(address), esc(source));
-        self.lock().context_documents.insert("page-source", "Page Source", content)
+        let content = format!(
+            "<h1>Page Source</h1><p>{}</p><pre style=\"white-space:pre-wrap;overflow-wrap:anywhere\">{}</pre>",
+            esc(address),
+            esc(source)
+        );
+        self.lock()
+            .context_documents
+            .insert("page-source", "Page Source", content)
     }
 
     #[cfg(target_os = "macos")]
@@ -28,7 +37,9 @@ impl Pages {
             "<h1>QR Code</h1><img alt=\"QR code for this page\" style=\"width:min(320px,100%);height:auto;image-rendering:pixelated;background:white;padding:20px\" src=\"data:image/png,{data}\"><p style=\"overflow-wrap:anywhere\">{}</p>",
             esc(address),
         );
-        self.lock().context_documents.insert("page-qr", "QR Code", content)
+        self.lock()
+            .context_documents
+            .insert("page-qr", "QR Code", content)
     }
 }
 
@@ -44,7 +55,10 @@ impl Documents {
     }
 
     pub(super) fn render(&self, url: &InternalUrl, light: bool) -> InternalPage {
-        let record = url.path.parse::<u64>().ok()
+        let record = url
+            .path
+            .parse::<u64>()
+            .ok()
             .and_then(|id| self.pages.iter().find(|(key, _, _)| *key == id));
         let (status, title, content) = record.map_or(
             (404, "Sid", "<h1>This page is no longer available</h1>"),

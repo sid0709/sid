@@ -40,7 +40,7 @@ impl Engine {
 
     pub fn page_source(&self, id: TabId) -> Option<mpsc::Receiver<String>> {
         let (sender, receiver) = mpsc::channel();
-        self.pages.get(&id)?.content(true, sender).then_some(receiver)
+        self.pages.get(&id)?.source(sender).then_some(receiver)
     }
 
     pub fn download_with_prompt(&self, id: TabId, address: &str) {
@@ -60,21 +60,26 @@ impl Engine {
         if manager.task_ids_list(Some(&mut ids)) == 0 {
             return Vec::new();
         }
-        ids.into_iter().filter_map(|id| {
-            let mut info = TaskInfo::default();
-            (manager.task_info(id, Some(&mut info)) != 0).then(|| BrowserTask {
-                id,
-                title: info.title.to_string(),
-                cpu: info.cpu_usage,
-                bytes: info.memory,
-                can_end: info.is_killable != 0,
+        ids.into_iter()
+            .filter_map(|id| {
+                let mut info = TaskInfo::default();
+                (manager.task_info(id, Some(&mut info)) != 0).then(|| BrowserTask {
+                    id,
+                    title: info.title.to_string(),
+                    cpu: info.cpu_usage,
+                    bytes: info.memory,
+                    can_end: info.is_killable != 0,
+                })
             })
-        }).collect()
+            .collect()
     }
 
     pub fn end_browser_task(id: i64) {
         if let Some(manager) = task_manager_get() {
-            manager.kill_task(id);
+            let mut info = TaskInfo::default();
+            if manager.task_info(id, Some(&mut info)) != 0 && info.is_killable != 0 {
+                manager.kill_task(id);
+            }
         }
     }
 }
