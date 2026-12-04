@@ -76,15 +76,37 @@ pub(super) fn startup(snap: &PageSnapshot) -> String {
     card(&start) + &pages + &card(&quit)
 }
 
-pub(super) fn default_browser() -> String {
-    card(&row(
-        "Default web browser",
-        "Choose the browser that opens links from other apps.",
-        &submit(
-            "default-browser",
-            "open",
-            "defaultBrowser",
-            "Open system settings",
-        ),
-    ))
+pub(super) fn default_browser(snap: &PageSnapshot) -> String {
+    let status = snap.default_browser;
+    let heading = match status {
+        Some(true) => "Sid is your default browser",
+        Some(false) => "Sid isn’t your default browser",
+        None => "Default web browser",
+    };
+    let button = if snap.guest || status == Some(true) {
+        String::new()
+    } else {
+        submit("default-browser", "open", "defaultBrowser", "Make Default")
+    };
+    let entry = row(
+        heading,
+        "Choose which browser opens links from other apps.",
+        &button,
+    );
+    if snap.guest || status == Some(true) {
+        return card(&entry);
+    }
+    card(
+        &(entry
+            + &row(
+                "Ask at launch",
+                "A bar offers to make Sid the default browser when you open a window.",
+                &switch(
+                    "default-browser-ask",
+                    "defaultBrowser",
+                    "Ask at launch",
+                    !snap.preferences.default_browser_dismissed,
+                ),
+            )),
+    )
 }

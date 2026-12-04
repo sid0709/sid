@@ -266,6 +266,24 @@ fn render_message(
             )
             .into_any_element(),
 
+        ChatKind::Picture(image, path) => {
+            let address = url::Url::from_file_path(path).ok();
+            div()
+                .w_full()
+                .id(gpui::SharedString::from(path.display().to_string()))
+                .child(
+                    gpui::img(image.clone())
+                        .max_w(px(460.))
+                        .w_full()
+                        .max_h(px(345.))
+                        .object_fit(ObjectFit::Contain),
+                )
+                .when_some(address, |view, address| {
+                    view.cursor_pointer()
+                        .on_click(move |_, _, cx| cx.open_url(address.as_str()))
+                })
+                .into_any_element()
+        }
         ChatKind::SidText {
             tag,
             is_order,

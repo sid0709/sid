@@ -235,6 +235,7 @@ pub(crate) struct ChatMessage {
 
 pub(crate) enum ChatKind {
     User(String),
+    Picture(std::sync::Arc<gpui::RenderImage>, std::path::PathBuf),
     SidText {
         tag: Option<String>,
         is_order: bool,

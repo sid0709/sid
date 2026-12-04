@@ -25,6 +25,7 @@ pub enum PageRequest {
     Translation(TranslationRequest),
     Interact(PageInteraction),
     Screenshot,
+    SearchDescription,
     Measure(i64),
     Snapshot(i64),
     Cursor(i64, Option<(f64, f64, bool)>),
@@ -39,6 +40,7 @@ pub enum PageRequest {
     ClearCookies,
     ClearOrigin(String),
     IsIdle,
+    CollectGarbage,
 }
 
 impl PageRequest {
@@ -50,6 +52,17 @@ impl PageRequest {
             Self::World(frame_id) => (
                 "Page.createIsolatedWorld",
                 json!({ "frameId": frame_id, "worldName": "Sid Agent Panel" }),
+            ),
+            Self::SearchDescription => (
+                "Runtime.evaluate",
+                json!({
+                    "expression": r#"(() => {
+                        const link = document.head?.querySelector('link[rel~="search" i][type="application/opensearchdescription+xml" i][href]');
+                        return link ? {page: location.href, href: link.href.slice(0, 2049), name: (link.title || document.title).slice(0, 100)} : null;
+                    })()"#,
+                    "returnByValue": true,
+                    "silent": true
+                }),
             ),
             Self::Screenshot => (
                 "Page.captureScreenshot",
@@ -68,6 +81,7 @@ impl PageRequest {
                 "Runtime.evaluate",
                 json!({"expression": "document.visibilityState === 'hidden' && navigator.mediaSession?.playbackState !== 'playing' && ![...document.querySelectorAll('audio, video')].some(media => !media.paused && !media.ended)", "returnByValue": true, "silent": true}),
             ),
+            Self::CollectGarbage => ("HeapProfiler.collectGarbage", json!({})),
             Self::ClearCache => ("Network.clearBrowserCache", json!({})),
             Self::ClearCookies => ("Network.clearBrowserCookies", json!({})),
             Self::ClearOrigin(origin) => (

@@ -17,14 +17,14 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-pub use agent::{AgentNote, AgentPreferences, DiaryEntry, RunOutcome};
+pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
 pub use autofill::AutofillPreferences;
 pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::LassoPreferences;
 pub use performance::PerformancePreferences;
 pub use runtime::{RuntimePreferences, SecureDns};
-pub use search::SiteSearch;
+pub use search::{InactiveSearch, SiteSearch};
 pub use shields::{ShieldPreferences, shield_host};
 pub use site::{SitePermission, SitePreferences, SiteRule};
 pub use theme::{ThemeTint, TintColor};
@@ -43,15 +43,35 @@ pub struct BrowserPreferences {
     pub web: WebPreferences,
     pub site_searches: Vec<SiteSearch>,
     pub site_searches_initialized: bool,
+    pub inactive_searches: Vec<InactiveSearch>,
+    pub dismissed_search_sites: Vec<String>,
     pub default_site_search: String,
     pub search_suggestions: bool,
     pub agent_model: String,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
+    pub default_browser_dismissed: bool,
     pub autofill: AutofillPreferences,
     pub lasso: LassoPreferences,
     pub performance: PerformancePreferences,
     pub theme_tint: Option<ThemeTint>,
+    pub tab_previews: TabPreviewPreferences,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TabPreviewPreferences {
+    pub images: bool,
+    pub memory: bool,
+}
+
+impl Default for TabPreviewPreferences {
+    fn default() -> Self {
+        Self {
+            images: true,
+            memory: true,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +127,7 @@ pub struct WebPreferences {
     pub https_only: bool,
     pub block_third_party_cookies: bool,
     pub preload_pages: bool,
+    pub extended_preload: bool,
     pub shields: ShieldPreferences,
 }
 
@@ -130,6 +151,7 @@ impl Default for WebPreferences {
             https_only: false,
             block_third_party_cookies: false,
             preload_pages: true,
+            extended_preload: false,
             shields: ShieldPreferences::default(),
         }
     }

@@ -287,6 +287,23 @@ impl AgentHome {
         true
     }
 
+    pub fn live_picture(
+        &mut self,
+        image: std::sync::Arc<gpui::RenderImage>,
+        path: std::path::PathBuf,
+        cx: &mut Context<Self>,
+    ) {
+        if self.live.as_ref().is_some_and(|live| live.active.is_some()) {
+            let id = self.fresh_id();
+            self.messages.push(ChatMessage {
+                id,
+                born_ms: self.now_ms(),
+                kind: ChatKind::Picture(image, path),
+            });
+            cx.notify();
+        }
+    }
+
     pub fn live_finished(&mut self, result: Result<String, String>, cx: &mut Context<Self>) {
         let Some(active) = self.live.as_mut().and_then(|live| live.active.take()) else {
             return;

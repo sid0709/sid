@@ -1,4 +1,5 @@
 pub(crate) mod bookmarks;
+pub(crate) mod motion;
 pub(crate) mod popup;
 pub(crate) mod tabs;
 

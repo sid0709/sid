@@ -93,7 +93,7 @@ impl BrowserWindow {
             self.reveal_agent_settings(cx);
         }
         let agent_changed = self.sidebar.open != update.agent_open;
-        self.sidebar.open = update.agent_open;
+        self.sidebar.set_open(update.agent_open);
         if agent_changed
             && !self.sidebar.open
             && self

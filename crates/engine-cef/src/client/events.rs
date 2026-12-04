@@ -43,6 +43,10 @@ impl Events {
         let _ = self.0.borrow().sender.send(event);
     }
 
+    pub(crate) fn inactive(&self, paused: bool) {
+        self.send(EngineEvent::Inactive(self.id(), paused));
+    }
+
     pub(super) fn permissions(&self) -> Permissions {
         self.0.borrow().permissions.clone()
     }

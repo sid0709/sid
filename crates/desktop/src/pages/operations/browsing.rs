@@ -32,6 +32,12 @@ impl PageSnapshot {
                 }
                 _ => return false,
             },
+            "default-browser-ask" if !self.guest => {
+                let Some(ask) = toggle(value) else {
+                    return false;
+                };
+                prefs.default_browser_dismissed = !ask;
+            }
             "new-tab-mode" => match value {
                 "search" => prefs.new_tab_search = true,
                 "start" => prefs.new_tab_search = false,
@@ -102,6 +108,16 @@ impl PageSnapshot {
                 prefs.downloads.auto_open_types.insert(value.into());
             }
             "download-auto-clear" if value == "clear" => prefs.downloads.auto_open_types.clear(),
+            "preview-images" | "preview-memory" => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                if action == "preview-images" {
+                    prefs.tab_previews.images = enabled;
+                } else {
+                    prefs.tab_previews.memory = enabled;
+                }
+            }
             "search-suggestions" if !self.guest => {
                 let Some(enabled) = toggle(value) else {
                     return false;

@@ -53,6 +53,16 @@ impl Engine {
         }
     }
 
+    pub fn tab_memory(&self, id: TabId) -> Option<u64> {
+        let browser = self.pages.get(&id)?.browser_id();
+        let manager = task_manager_get()?;
+        let task = manager.task_id_for_browser_id(browser);
+        let mut info = TaskInfo::default();
+        (manager.task_info(task, Some(&mut info)) != 0)
+            .then(|| u64::try_from(info.memory).ok())
+            .flatten()
+    }
+
     pub fn browser_tasks() -> Vec<BrowserTask> {
         let Some(manager) = task_manager_get() else {
             return Vec::new();

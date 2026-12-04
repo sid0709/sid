@@ -9,10 +9,14 @@ use crate::{
 use super::{Command, Entry, Sidebar};
 
 impl Sidebar {
-    pub(crate) fn render(&self, width: f32, light: bool, cx: &Context<BrowserWindow>) -> Div {
-        if !self.open {
-            return div();
-        }
+    pub(crate) fn render(
+        &self,
+        width: f32,
+        expanded: f32,
+        left: bool,
+        light: bool,
+        cx: &Context<BrowserWindow>,
+    ) -> Div {
         let palette = if light { LIGHT } else { DARK };
         let mut panel = palette
             .card()
@@ -42,8 +46,21 @@ impl Sidebar {
             .flex_none()
             .w(px(width))
             .h_full()
-            .p(px(8.))
-            .child(panel)
+            .relative()
+            .overflow_hidden()
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(expanded))
+                    .when(left, |panel| panel.right_0().pr(px(2.)))
+                    .when(!left, |panel| panel.left_0().pl(px(2.)))
+                    .py(px(8.))
+                    .when(left, |panel| panel.pl(px(8.)))
+                    .when(!left, |panel| panel.pr(px(8.)))
+                    .child(panel),
+            )
     }
 
     fn header(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
@@ -160,6 +177,24 @@ impl Sidebar {
                                 .line_height(px(20.))
                                 .child(gpui::SharedString::from(line.to_owned()))
                         }))
+                }
+                Entry::Picture(picture) => {
+                    let address = url::Url::from_file_path(&picture.path).ok();
+                    div().child(
+                        div()
+                            .id(gpui::SharedString::from(picture.path.display().to_string()))
+                            .child(
+                                gpui::img(picture.image.clone())
+                                    .w_full()
+                                    .max_h(px(300.))
+                                    .object_fit(gpui::ObjectFit::Contain),
+                            )
+                            .when_some(address, |image, address| {
+                                image
+                                    .cursor_pointer()
+                                    .on_click(move |_, _, cx| cx.open_url(address.as_str()))
+                            }),
+                    )
                 }
                 Entry::Activity(message) => div()
                     .flex()

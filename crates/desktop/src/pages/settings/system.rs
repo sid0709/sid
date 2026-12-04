@@ -23,35 +23,6 @@ pub(super) fn accessibility(snap: &PageSnapshot) -> String {
     )
 }
 
-pub(super) fn performance(snap: &PageSnapshot) -> String {
-    super::performance::pause(snap)
-        + &card(
-            &[
-                row(
-                    "Preload pages",
-                    "Let Chromium predict and load pages you may visit next.",
-                    &switch(
-                        "preload",
-                        "performance",
-                        "Preload pages",
-                        snap.preferences.web.preload_pages,
-                    ),
-                ),
-                row_link(
-                    "Graphics",
-                    "View Chromium’s rendering information.",
-                    "sid://settings/system/gpu",
-                ),
-                row_link(
-                    "Tab lifecycle",
-                    "View tab diagnostics.",
-                    "sid://settings/system/discards",
-                ),
-            ]
-            .concat(),
-        )
-}
-
 pub(super) fn system(snap: &PageSnapshot) -> String {
     let folder = if snap.guest {
         String::new()

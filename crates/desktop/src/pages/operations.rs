@@ -47,6 +47,7 @@ pub(crate) enum Operation {
     CheckForUpdates,
     AddDictionaryWord(String),
     UpdateShields,
+    ActivateSearch(browser_core::InactiveSearch),
     AgentCredentials(crate::sidebar::settings::Change),
 }
 
@@ -78,7 +79,7 @@ impl State {
                     Operation::EditProfile(id)
                 }
             }
-            ("default-browser", "open") => Operation::OpenDefaultApps,
+            ("default-browser", "open") if !self.snapshot.guest => Operation::OpenDefaultApps,
             ("network-settings", "open") => Operation::OpenNetworkSettings,
             ("graphics-acceleration", value) if !self.snapshot.guest => {
                 let Some(enabled) = toggle(value) else {
@@ -125,6 +126,21 @@ impl State {
             }
             ("check-updates", "check") => Operation::CheckForUpdates,
             ("shields-update", "update") => Operation::UpdateShields,
+            ("site-search-activate", host) if !self.snapshot.guest => {
+                let Some(entry) = self
+                    .snapshot
+                    .preferences
+                    .inactive_searches
+                    .iter()
+                    .find(|entry| entry.host == host)
+                else {
+                    return false;
+                };
+                Operation::ActivateSearch(entry.clone())
+            }
+            ("site-search-dismiss", host) if !self.snapshot.guest => {
+                return self.snapshot.preferences.dismiss_search(host);
+            }
             ("spellcheck-add", word) => {
                 let word = word.trim();
                 if word.is_empty()
@@ -177,7 +193,7 @@ impl State {
                 Operation::Private(change)
             }
             _ => {
-                return self.snapshot.change_performance(action, value)
+                return self.snapshot.change_performance(action, &field)
                     || self.snapshot.change_lasso(action, value)
                     || self.snapshot.change_autofill(action, value)
                     || self.snapshot.change_agent(action, &field)

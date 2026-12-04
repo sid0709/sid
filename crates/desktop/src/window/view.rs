@@ -2,7 +2,7 @@ use browser_core::NavigationCommand;
 use gpui::{Context, Div, Render, Window, div, prelude::*, px, rgb};
 
 use crate::{
-    address_bar::{NextSuggestion, PreviousSuggestion},
+    address_bar::{NextSuggestion, PreviousSuggestion, SiteSearchShortcut},
     chrome::{self, GUTTER, bookmarks, popup, tabs},
     keymap::*,
     toolbar,
@@ -30,7 +30,9 @@ impl BrowserWindow {
     fn browser_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let size = window.viewport_size();
         let width = size.width.to_f64() as f32;
-        let sidebar_width = self.sidebar.width(width);
+        let (sidebar_progress, sidebar_moving) = self.sidebar.motion();
+        let sidebar_expanded = self.sidebar.expanded_width(width);
+        let sidebar_width = sidebar_expanded * sidebar_progress;
         let mut palette = chrome::palette(self.is_light());
         palette.accent = self.profile.accent;
         if let Some(tint) = &self.profile.preferences.theme_tint {
@@ -44,14 +46,17 @@ impl BrowserWindow {
             self.horizontal_tab_scroll.hide();
             self.rail.width(rail_visible)
         };
-        if moving {
+        if moving || sidebar_moving || self.tab_transitions.sync(&self.tabs) {
             window.request_animation_frame();
         }
         let page_width = width - sidebar_width - rail_width;
         let page_popup = self
             .popup
             .filter(|popup| rail_width == 0. || !popup.in_rail());
-        if page_popup.is_none() {
+        let preview = self.tab_preview().and_then(|preview| {
+            super::tab_preview_card::render(self, preview, window, palette, horizontal)
+        });
+        if page_popup.is_none() && preview.is_none() {
             self.viewport.clear_overlay();
         }
         self.key_handlers(cx)
@@ -66,9 +71,18 @@ impl BrowserWindow {
             .when(rail_width > 0., |root| {
                 root.child(tabs::vertical(self, rail_width, palette, window, cx))
             })
-            .when(self.profile.agent_panel_left, |root| {
-                root.child(self.sidebar.render(sidebar_width, self.is_light(), cx))
-            })
+            .when(
+                sidebar_width > 0. && self.profile.agent_panel_left,
+                |root| {
+                    root.child(self.sidebar.render(
+                        sidebar_width,
+                        sidebar_expanded,
+                        true,
+                        self.is_light(),
+                        cx,
+                    ))
+                },
+            )
             .child(
                 div()
                     .flex_1()
@@ -84,6 +98,7 @@ impl BrowserWindow {
                     ))
                     .children(bookmarks::bar(self, rail_width > 0., palette, cx))
                     .children(self.find_bar(palette, cx))
+                    .children(self.default_browser_bar(palette, cx))
                     .child(
                         div()
                             .relative()
@@ -97,8 +112,20 @@ impl BrowserWindow {
                             .child(self.viewport.render(self, page_width, palette, window, cx)),
                     ),
             )
-            .when(!self.profile.agent_panel_left, |root| {
-                root.child(self.sidebar.render(sidebar_width, self.is_light(), cx))
+            .when(
+                sidebar_width > 0. && !self.profile.agent_panel_left,
+                |root| {
+                    root.child(self.sidebar.render(
+                        sidebar_width,
+                        sidebar_expanded,
+                        false,
+                        self.is_light(),
+                        cx,
+                    ))
+                },
+            )
+            .when_some(preview, |root, preview| {
+                root.child(gpui::deferred(preview).with_priority(2))
             })
             .when_some(page_popup, |root, popup| {
                 root.child(
@@ -205,6 +232,7 @@ impl BrowserWindow {
                 }
             }))
             .on_action(cx.listener(Self::submit))
+            .on_action(cx.listener(Self::site_search_shortcut))
             .on_action(
                 cx.listener(|view, _: &NextSuggestion, _, cx| view.select_suggestion(true, cx)),
             )

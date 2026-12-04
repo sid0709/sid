@@ -25,6 +25,7 @@ actions!(
         Copy,
         Submit,
         CancelEdit,
+        SiteSearchShortcut,
         NextSuggestion,
         PreviousSuggestion,
     ]

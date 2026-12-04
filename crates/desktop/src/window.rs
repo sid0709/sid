@@ -4,11 +4,14 @@ mod bookmark_editor;
 mod bookmarks;
 mod context_page;
 pub(crate) mod context_tabs;
+mod default_browser;
 mod diary;
 mod engine;
 mod find;
 mod lasso;
 mod menu;
+mod tab_preview_card;
+mod tab_previews;
 mod tab_transfer;
 
 mod navigation;
@@ -18,6 +21,7 @@ mod page_interaction;
 mod profile;
 mod profile_state;
 mod settings;
+mod site_search;
 mod suggestions;
 mod translation;
 mod view;
@@ -52,7 +56,10 @@ pub(crate) struct BrowserWindow {
     find: find::FindState,
     translation: translation::Translations,
     suggestions: suggestions::Suggestions,
+    tab_previews: tab_previews::TabPreviews,
     address_new_tab: bool,
+    default_browser_status: Option<bool>,
+    default_browser_check: bool,
     pub(crate) tabs: Tabs,
     pub(crate) profile: Profile,
     pub(crate) popup: Option<Popup>,
@@ -106,7 +113,7 @@ impl BrowserWindow {
         engine.set_site_preferences(&profile.site_preferences);
         engine.set_web_preferences(&profile.preferences.web);
         engine.set_download_preferences(&profile.preferences.downloads);
-        let browser = Self {
+        let mut browser = Self {
             home_search: cx
                 .new(|cx| AddressBar::with_placeholder(cx, "", "Search or enter an address")),
             popup_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "")),
@@ -115,7 +122,10 @@ impl BrowserWindow {
             find: Default::default(),
             translation: Default::default(),
             suggestions: Default::default(),
+            tab_previews: Default::default(),
             address_new_tab: false,
+            default_browser_status: None,
+            default_browser_check: false,
             profile_baseline: disk.as_ref().map(|disk| (disk.revision(), profile.clone())),
             disk,
             kind,
@@ -147,6 +157,13 @@ impl BrowserWindow {
             page_focus: cx.focus_handle(),
         };
         app::install_window_lifecycle(window, cx);
+        browser.refresh_default_browser(window, cx);
+        cx.observe_window_activation(window, |browser, window, cx| {
+            if window.is_window_active() {
+                browser.refresh_default_browser(window, cx);
+            }
+        })
+        .detach();
         cx.observe(&browser.find_input, |view, _, cx| view.query_find(cx))
             .detach();
         cx.observe_in(&browser.address, window, |view, _, window, cx| {
@@ -254,6 +271,7 @@ impl BrowserWindow {
     }
 
     pub(crate) fn selection_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.hide_tab_preview(cx);
         self.hide_find();
         self.start_customize = false;
         self.tabs.mark_viewed(self.clock.date().to_julian_day());

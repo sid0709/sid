@@ -1,4 +1,5 @@
 pub(crate) mod command_line;
+pub(crate) mod default_browser;
 mod runtime_preferences;
 
 pub(crate) use runtime_preferences::RuntimeSettings;

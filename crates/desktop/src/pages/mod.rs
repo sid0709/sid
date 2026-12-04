@@ -115,6 +115,7 @@ impl Pages {
             let status = state.snapshot.status.take();
             let google_pending = state.snapshot.google_pending;
             let agent_credentials = state.snapshot.agent_credentials;
+            let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
             state.snapshot = snapshot(
                 profile,
@@ -128,6 +129,7 @@ impl Pages {
             state.snapshot.private_rows = records;
             state.snapshot.google_pending = google_pending;
             state.snapshot.agent_credentials = agent_credentials;
+            state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
             state.snapshot.secure_dns = secure_dns;
             state.snapshot.profile_id = profile_info.id;
@@ -183,6 +185,10 @@ impl Pages {
 
     pub(crate) fn google_pending(&self, pending: bool) {
         self.lock().snapshot.google_pending = pending;
+    }
+
+    pub(crate) fn set_default_browser(&self, status: Option<bool>) {
+        self.lock().snapshot.default_browser = status;
     }
 
     pub(crate) fn agent_credentials(&self, status: crate::sidebar::settings::Credentials) {

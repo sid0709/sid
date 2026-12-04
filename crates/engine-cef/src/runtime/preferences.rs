@@ -143,8 +143,15 @@ pub(super) fn apply_web_preferences(
         (
             "page preloading",
             "net.network_prediction_options",
-            previous.is_none_or(|old| old.preload_pages != next.preload_pages),
-            if next.preload_pages { 0 } else { 2 },
+            previous.is_none_or(|old| {
+                old.preload_pages != next.preload_pages
+                    || old.extended_preload != next.extended_preload
+            }),
+            match (next.preload_pages, next.extended_preload) {
+                (true, true) => 3,
+                (true, false) => 0,
+                (false, _) => 2,
+            },
         ),
     ] {
         if changed

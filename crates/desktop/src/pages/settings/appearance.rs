@@ -102,6 +102,17 @@ fn layout(snap: &PageSnapshot) -> String {
                     on(snap.agent_panel_left),
                 ),
             ),
+            row("Tab hover preview card", "", ""),
+            row(
+                "Show tab preview images",
+                "A picture of the page as you last saw it.",
+                &switch("preview-images", "appearance", "Show tab preview images", snap.preferences.tab_previews.images),
+            ),
+            row(
+                "Show tab memory usage",
+                "The memory reported by Chromium’s Task Manager. The card always shows usage over 800 MB.",
+                &switch("preview-memory", "appearance", "Show tab memory usage", snap.preferences.tab_previews.memory),
+            ),
             row(
                 "Always show full addresses",
                 "Show the whole URL in the toolbar.",

@@ -22,11 +22,11 @@ pub use omnibox::{
     search_address, web_address,
 };
 pub use preferences::{
-    AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AutofillPreferences, BrowserPreferences,
-    DiaryEntry, DownloadPreferences, RunOutcome, RuntimePreferences, SecureDns, ShieldPreferences,
-    SitePermission, SitePreferences, SiteRule, SiteSearch, StartMotion, TRANSLATION_LANGUAGES,
-    ThemeTint, TintColor, WebPreferences, automatic_download_type, shield_host, site_origin,
-    translation_language,
+    AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentViewMode, AnswerDepth,
+    AutofillPreferences, BrowserPreferences, DiaryEntry, DownloadPreferences, InactiveSearch,
+    RunOutcome, RuntimePreferences, SecureDns, ShieldPreferences, SitePermission, SitePreferences,
+    SiteRule, SiteSearch, StartMotion, TRANSLATION_LANGUAGES, ThemeTint, TintColor, WebPreferences,
+    automatic_download_type, shield_host, site_origin, translation_language,
 };
 pub use profile::{Bookmark, BookmarkBar, Link, Profile, ProfileTransfer, SearchEngine, Theme};
 pub use profiles::{ProfileDirectory, ProfileIdentity};

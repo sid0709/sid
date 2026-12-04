@@ -33,6 +33,7 @@ impl Page {
         self.idle.since.set(None);
         if self.idle.paused.get() && self.set_lifecycle(false) {
             self.idle.paused.set(false);
+            self.events.inactive(false);
         }
     }
 
@@ -61,7 +62,12 @@ impl Page {
                         .and_then(serde_json::Value::as_bool)
                         == Some(true) =>
                 {
-                    self.idle.paused.set(self.set_lifecycle(true));
+                    if self.set_lifecycle(true) {
+                        self.idle.paused.set(true);
+                        self.events.inactive(true);
+                        let (sender, _) = mpsc::channel();
+                        self.devtools(PageRequest::CollectGarbage, sender);
+                    }
                 }
                 Err(TryRecvError::Empty) if at.elapsed() < Duration::from_secs(3) => {
                     self.idle.probe.replace(Some((at, reply)));

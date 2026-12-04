@@ -9,7 +9,7 @@ pub(super) fn search(snap: &PageSnapshot) -> String {
     let address = default_engine(snap.search_engine, &searches, current);
     let mut rows = row(
         "Site search",
-        "Type a shortcut in the address bar, a space, and your search. %s in the address is where your words go.",
+        "Type a shortcut in the address bar and press Tab to search that site. %s in the address is where your words go.",
         &editor(None),
     );
     for (name, keyword, href) in [
@@ -39,10 +39,43 @@ pub(super) fn search(snap: &PageSnapshot) -> String {
         card(&row(
             "Search suggestions",
             "Send what you type in the address bar to Google, DuckDuckGo or Bing for suggestions. Guest and private windows keep it local.",
-            &switch("search-suggestions", "search", "Search suggestions", preferences.search_suggestions),
+            &switch(
+                "search-suggestions",
+                "search",
+                "Search suggestions",
+                preferences.search_suggestions,
+            ),
         ))
     };
-    address + &suggestions + &card(&rows)
+    let discovered = if !snap.guest && !preferences.inactive_searches.is_empty() {
+        let mut rows = row(
+            "Inactive shortcuts",
+            "Sites you visited that have a search of their own.",
+            "",
+        );
+        for entry in &preferences.inactive_searches {
+            rows.push_str(&row(
+                &entry.name,
+                &entry.host,
+                &format!(
+                    r#"<div class="form-controls">{}{}</div>"#,
+                    submit("site-search-activate", &entry.host, "search", "Activate"),
+                    icon_submit(
+                        "site-search-dismiss",
+                        &entry.host,
+                        "search",
+                        "Delete",
+                        "xmark",
+                        false
+                    ),
+                ),
+            ));
+        }
+        card(&rows)
+    } else {
+        String::new()
+    };
+    address + &suggestions + &card(&rows) + &discovered
 }
 
 fn default_engine(engine: SearchEngine, searches: &[SiteSearch], current: &str) -> String {
@@ -142,7 +175,7 @@ fn editor(search: Option<&SiteSearch>) -> String {
             "Shortcut",
             keyword,
             "",
-            "The shortcut you type before the search.",
+            "The shortcut you type before Tab.",
         ),
         field(
             "value",

@@ -23,8 +23,9 @@ impl SiteSearch {
         if name.is_empty() || name.len() > 80 || !valid_keyword || template.len() > 1000 {
             return None;
         }
-        let (base, query) = template.split_once('?')?;
-        if base.contains("%s") || !query.split('#').next()?.contains("%s") {
+        let (_, content) = template.split_once("://")?;
+        let (authority, suffix) = content.split_at(content.find(['/', '?', '#'])?);
+        if authority.contains("%s") || !suffix.split('#').next()?.contains("%s") {
             return None;
         }
         let search = Self {
@@ -74,3 +75,6 @@ impl crate::BrowserPreferences {
         &mut self.site_searches
     }
 }
+mod discovery;
+
+pub use discovery::InactiveSearch;

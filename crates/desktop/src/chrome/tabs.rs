@@ -53,6 +53,7 @@ fn favorite(
 fn row(
     tab: &Tab,
     active: Option<TabId>,
+    show_ring: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
@@ -66,9 +67,28 @@ fn row(
         .pl(px(10.))
         .pr(px(4.))
         .gap(px(8.))
-        .child(site_icon(&tab.address, 16., palette.muted, palette.dark))
+        .child(tab_icon(tab, 16., palette.muted, palette, show_ring))
         .child(tab_title(tab, selected, palette).flex_1().min_w_0())
         .child(tab_close(tab.id, selected, group, palette, cx))
+}
+
+fn tab_icon(tab: &Tab, size: f32, color: u32, palette: Palette, show_ring: bool) -> Div {
+    div()
+        .relative()
+        .size(px(size))
+        .flex_none()
+        .child(site_icon(&tab.address, size, color, palette.dark))
+        .when(tab.inactive && show_ring, |icon| {
+            icon.child(
+                div()
+                    .absolute()
+                    .inset(px(-3.))
+                    .rounded_full()
+                    .border_1()
+                    .border_dashed()
+                    .border_color(rgb(palette.subtle)),
+            )
+        })
 }
 
 fn tab_hover(id: TabId) -> SharedString {
@@ -126,6 +146,9 @@ fn tab_control(
         .when(!selected, |row| {
             row.hover(move |style| style.bg(rgb(palette.wash)))
         })
+        .on_hover(
+            cx.listener(move |view, hovered, window, cx| view.hover_tab(id, *hovered, window, cx)),
+        )
         .on_click(cx.listener(move |view, _, window, cx| view.activate(id, window, cx)))
         .on_mouse_up(
             MouseButton::Middle,

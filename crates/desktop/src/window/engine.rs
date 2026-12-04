@@ -104,6 +104,7 @@ impl BrowserWindow {
                 }
                 EngineEvent::Closed(id) => {
                     self.forget_translation(id);
+                    self.discard_tab_preview(id, window);
                     if self.tabs.close(id) {
                         self.ensure_tab(window, cx);
                     }
@@ -121,9 +122,12 @@ impl BrowserWindow {
                         if let Some(id) = address_changed {
                             self.apply_tab_mute(id);
                             self.forget_translation(id);
+                            self.discard_tab_preview(id, window);
                         }
                         if let Some(id) = visited {
                             self.engine.update_internal_appearance(id, self.is_light());
+                            self.discover_search(id, window, cx);
+                            self.capture_tab_preview(id, window, cx);
                         }
                         let recorded = visited
                             .and_then(|id| self.tabs.iter().find(|tab| tab.id == id))

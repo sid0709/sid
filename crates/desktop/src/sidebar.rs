@@ -17,10 +17,12 @@ enum Entry {
     User(String),
     Activity(String),
     Reply(String),
+    Picture(agent::Picture),
 }
 
 pub(crate) struct Sidebar {
     pub open: bool,
+    reveal: crate::chrome::motion::Reveal,
     pub input: Entity<AddressBar>,
     run: Option<Run>,
     transcript: Vec<Entry>,
@@ -35,6 +37,7 @@ impl Sidebar {
     pub(crate) fn new(cx: &mut Context<BrowserWindow>) -> Self {
         Self {
             open: false,
+            reveal: Default::default(),
             input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Ask Sid to work in this tab")),
             run: None,
             transcript: Vec::new(),
@@ -46,17 +49,26 @@ impl Sidebar {
         }
     }
 
-    pub(crate) fn toggle(&mut self) {
-        self.open = !self.open;
-        self.history_open = false;
+    pub(crate) fn set_open(&mut self, open: bool) {
+        if self.open != open {
+            self.reveal.set(open, std::time::Instant::now(), 0.26);
+            self.open = open;
+            self.history_open = false;
+        }
     }
 
     pub(crate) fn width(&self, window_width: f32) -> f32 {
-        if self.open {
-            (window_width - 320.).clamp(296., 396.)
-        } else {
-            0.
-        }
+        self.expanded_width(window_width) * self.motion().0
+    }
+
+    pub(crate) fn expanded_width(&self, window_width: f32) -> f32 {
+        (window_width - 320.)
+            .clamp(296., 388.)
+            .min(window_width * 0.65)
+    }
+
+    pub(crate) fn motion(&self) -> (f32, bool) {
+        self.reveal.sample(std::time::Instant::now(), 0.26)
     }
 
     pub(crate) fn has_run(&self) -> bool {
@@ -184,7 +196,7 @@ impl BrowserWindow {
                         "Sid: {}",
                         text.chars().take(2000).collect::<String>()
                     )),
-                    Entry::Activity(_) => None,
+                    Entry::Activity(_) | Entry::Picture(_) => None,
                 })
                 .take(6)
                 .collect::<Vec<_>>()
@@ -314,6 +326,10 @@ impl BrowserWindow {
                     if !message.is_empty() {
                         self.sidebar.append(Entry::Reply(message));
                     }
+                    updated = true;
+                }
+                Some(Event::Picture(picture)) => {
+                    self.sidebar.append(Entry::Picture(picture));
                     updated = true;
                 }
                 Some(Event::Finished(result)) => {

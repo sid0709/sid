@@ -140,6 +140,13 @@ impl BrowserWindow {
                         home.update(cx, |home, cx| home.live_paused(message, cx));
                     }
                 }
+                Event::Picture(picture) => {
+                    if let Some(home) = &self.agent {
+                        home.update(cx, |home, cx| {
+                            home.live_picture(picture.image, picture.path, cx)
+                        });
+                    }
+                }
                 Event::Finished(result) => {
                     self.finish_full_agent(result, window, cx);
                     break;

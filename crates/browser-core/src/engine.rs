@@ -83,6 +83,7 @@ pub enum EngineEvent {
     Address(TabId, String),
     Title(TabId, String),
     Navigation(TabId, Navigation),
+    Inactive(TabId, bool),
     LoadFailed(TabId, String),
     OpenTab(TabId, String),
     Closed(TabId),

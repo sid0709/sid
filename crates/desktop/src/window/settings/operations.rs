@@ -33,6 +33,9 @@ impl BrowserWindow {
                 }
                 Operation::CheckForUpdates => self.check_release(window, cx),
                 Operation::UpdateShields => self.update_shields(window, cx),
+                Operation::ActivateSearch(entry) => {
+                    self.activate_discovered_search(entry, window, cx)
+                }
                 Operation::AddDictionaryWord(word) => {
                     let added = self.engine.add_dictionary_word(&word);
                     self.internal_pages.status(
@@ -80,7 +83,7 @@ impl BrowserWindow {
                         .map(PathBuf::from);
                     self.reveal_settings_directory(directory, cx);
                 }
-                Operation::OpenDefaultApps => open_system_settings(true, cx),
+                Operation::OpenDefaultApps => self.make_default_browser(window, cx),
                 Operation::OpenNetworkSettings => open_system_settings(false, cx),
                 Operation::SetGraphicsAcceleration(enabled) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()

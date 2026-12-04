@@ -56,6 +56,7 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-x"), Cut, address),
         KeyBinding::new(&format!("{primary}-v"), Paste, address),
         KeyBinding::new("enter", Submit, address),
+        KeyBinding::new("tab", SiteSearchShortcut, address),
         KeyBinding::new("down", NextSuggestion, address),
         KeyBinding::new("up", PreviousSuggestion, address),
         KeyBinding::new("escape", Dismiss, None),

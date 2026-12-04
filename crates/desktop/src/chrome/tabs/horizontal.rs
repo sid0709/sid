@@ -67,6 +67,7 @@ pub(crate) fn horizontal(
             tabs,
             layout,
             active,
+            browser.profile.preferences.performance.show_inactive_ring,
             &browser.horizontal_tab_scroll.handle,
             palette,
             cx,
@@ -82,6 +83,7 @@ fn strip<'a>(
     tabs: impl Iterator<Item = &'a Tab>,
     layout: StripLayout,
     active: Option<TabId>,
+    show_ring: bool,
     scroll: &ScrollHandle,
     palette: Palette,
     cx: &Context<BrowserWindow>,
@@ -101,7 +103,7 @@ fn strip<'a>(
             if tab.pinned {
                 tab::pinned(tab, active, PIN_WIDTH, palette, cx)
             } else {
-                tab::page(tab, active, layout.page_width, palette, cx)
+                tab::page(tab, active, show_ring, layout.page_width, palette, cx)
             }
         }))
 }

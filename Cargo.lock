@@ -61,6 +61,7 @@ dependencies = [
  "image",
  "time",
  "unicode-segmentation",
+ "url",
 ]
 
 [[package]]

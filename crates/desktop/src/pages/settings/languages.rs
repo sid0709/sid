@@ -46,7 +46,30 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         ),
     ]
     .concat();
-    preferred(&web.languages) + &card(&translation) + &card(&spellcheck)
+    let current = &snap.preferences.agent.answer_language;
+    let mut choices = vec![("", "The language you write in")];
+    choices.extend(
+        web.languages
+            .iter()
+            .filter_map(|code| translation_language(code)),
+    );
+    if let Some(choice) = translation_language(current)
+        && !choices.contains(&choice)
+    {
+        choices.push(choice);
+    }
+    let answers = card(&row(
+        "Answers in",
+        "The language Sid uses for its replies.",
+        &popup(
+            "agent-answer-language",
+            "languages",
+            "Answers in",
+            &choices,
+            current,
+        ),
+    ));
+    preferred(&web.languages) + &answers + &card(&translation) + &card(&spellcheck)
 }
 
 fn preferred(languages: &[String]) -> String {

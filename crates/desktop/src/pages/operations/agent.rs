@@ -1,4 +1,4 @@
-use browser_core::AgentNote;
+use browser_core::{AgentNote, AgentViewMode, AnswerDepth};
 
 use super::{Field, toggle};
 use crate::pages::PageSnapshot;
@@ -9,20 +9,60 @@ impl PageSnapshot {
         let preferences = &mut self.preferences;
         let agent = &mut preferences.agent;
         match action {
-            "agent-model" | "agent-planner" | "agent-summarizer" => {
+            "agent-model" | "agent-planner" | "agent-summarizer" | "agent-quick" | "agent-deep"
+            | "agent-image" | "agent-check" | "agent-search" => {
                 if value.len() > 150
                     || !value
                         .bytes()
-                        .all(|byte| byte.is_ascii_alphanumeric() || b"-_./:@".contains(&byte))
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"-_./:@~".contains(&byte))
                 {
                     return false;
                 }
                 let model = match action {
                     "agent-model" => &mut preferences.agent_model,
                     "agent-planner" => &mut agent.planner,
+                    "agent-quick" => &mut agent.quick_model,
+                    "agent-deep" => &mut agent.deep_model,
+                    "agent-image" => &mut agent.image_model,
+                    "agent-check" => &mut agent.check_model,
+                    "agent-search" => &mut agent.search_model,
                     _ => &mut agent.summarizer,
                 };
                 *model = value.into();
+            }
+            "agent-depth" => {
+                let Some((depth, _, _)) = AnswerDepth::OPTIONS
+                    .into_iter()
+                    .find(|(_, key, _)| *key == value)
+                else {
+                    return false;
+                };
+                agent.answer_depth = depth;
+            }
+            "agent-view-mode" => {
+                let Some((mode, _, _)) = AgentViewMode::OPTIONS
+                    .into_iter()
+                    .find(|(_, key, _)| *key == value)
+                else {
+                    return false;
+                };
+                agent.view_mode = mode;
+            }
+            "agent-autonomy" => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                agent.decide_actions = enabled;
+            }
+            "agent-answer-language" => {
+                agent.answer_language = if value.is_empty() {
+                    String::new()
+                } else {
+                    let Some((code, _)) = browser_core::translation_language(value) else {
+                        return false;
+                    };
+                    code.into()
+                };
             }
             "agent-skill" => {
                 let name = field("skill");

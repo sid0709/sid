@@ -1,12 +1,9 @@
 use browser_core::{Tab, TabId};
-use gpui::{
-    AppContext as _, Context, Div, Render, SharedString, Stateful, Window, div, prelude::*, px,
-    rgb, rgba,
-};
+use gpui::{Context, Div, Stateful, prelude::*, px, rgb, rgba};
 
 use crate::{icons::site_icon, lively::Palette, toolbar::CLOSE_BUTTON_SIZE, window::BrowserWindow};
 
-use super::super::{tab_close, tab_control, tab_hover, tab_title};
+use super::super::{tab_close, tab_control, tab_hover, tab_icon, tab_title};
 
 const ICON_SIZE: f32 = 16.;
 const CONTENT_GAP: f32 = 6.;
@@ -34,6 +31,7 @@ pub(super) fn pinned(
 pub(super) fn page(
     tab: &Tab,
     active: Option<TabId>,
+    show_ring: bool,
     width: f32,
     palette: Palette,
     cx: &Context<BrowserWindow>,
@@ -51,12 +49,7 @@ pub(super) fn page(
     control(tab, active, width, palette, cx)
         .group(group.clone())
         .gap(px(CONTENT_GAP))
-        .child(site_icon(
-            &tab.address,
-            ICON_SIZE,
-            palette.muted,
-            palette.dark,
-        ))
+        .child(tab_icon(tab, ICON_SIZE, palette.muted, palette, show_ring))
         .when(title_width >= 28., |row| {
             row.pl(px(INSET_LEFT)).pr(px(INSET_RIGHT)).child(
                 tab_title(tab, selected, palette)
@@ -79,7 +72,6 @@ fn control(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    let title = SharedString::from(tab.label().to_owned());
     tab_control(tab, active, palette, cx)
         .flex_none()
         .w(px(width))
@@ -91,23 +83,4 @@ fn control(
         } else {
             rgba(0)
         })
-        .tooltip(move |_, cx| cx.new(|_| TitleTooltip(title.clone(), palette)).into())
-}
-
-struct TitleTooltip(SharedString, Palette);
-
-impl Render for TitleTooltip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .max_w(px(360.))
-            .rounded(px(7.))
-            .px(px(8.))
-            .py(px(4.))
-            .border_1()
-            .border_color(rgb(self.1.outline))
-            .bg(rgb(self.1.surface))
-            .text_color(rgb(self.1.ink))
-            .text_size(px(12.))
-            .child(self.0.clone())
-    }
 }

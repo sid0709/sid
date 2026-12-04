@@ -20,6 +20,7 @@ pub struct Tab {
     pub address: String,
     pub title: String,
     pub navigation: Navigation,
+    pub inactive: bool,
     pub workspace: usize,
     pub pinned: bool,
     pub muted: bool,
@@ -161,6 +162,7 @@ impl Tabs {
             address,
             title,
             navigation: Navigation::default(),
+            inactive: false,
             workspace: self.workspace,
             pinned,
             muted: false,
@@ -221,7 +223,8 @@ impl Tabs {
         let id = match &event {
             EngineEvent::Address(id, _)
             | EngineEvent::Title(id, _)
-            | EngineEvent::Navigation(id, _) => *id,
+            | EngineEvent::Navigation(id, _)
+            | EngineEvent::Inactive(id, _) => *id,
             _ => return false,
         };
         let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) else {
@@ -231,6 +234,7 @@ impl Tabs {
             EngineEvent::Address(_, address) => tab.address = address,
             EngineEvent::Title(_, title) => tab.title = title,
             EngineEvent::Navigation(_, navigation) => tab.navigation = navigation,
+            EngineEvent::Inactive(_, inactive) => tab.inactive = inactive,
             _ => return false,
         }
         true

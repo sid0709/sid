@@ -1,31 +1,8 @@
+use browser_core::{AgentViewMode, AnswerDepth};
+
 use super::{PageSnapshot, controls::*};
 
 pub(super) fn agent(snap: &PageSnapshot) -> String {
-    let preferences = &snap.preferences;
-    let configuration = super::credentials::page(snap);
-    let models = card(
-        &[
-            model(
-                "Model that drives the page",
-                "agent-model",
-                &preferences.agent_model,
-                "Provider default",
-            ),
-            model(
-                "Model that plans",
-                "agent-planner",
-                &preferences.agent.planner,
-                "Use the driving model",
-            ),
-            model(
-                "Summaries",
-                "agent-summarizer",
-                &preferences.agent.summarizer,
-                "Use the driving model",
-            ),
-        ]
-        .concat(),
-    );
     let runs = card(
         &[
             row_link(
@@ -41,13 +18,120 @@ pub(super) fn agent(snap: &PageSnapshot) -> String {
         ]
         .concat(),
     );
-    [configuration, models, runs].concat()
+    super::credentials::page(snap) + &models(snap) + &runs
 }
 
-fn model(label: &str, key: &str, value: &str, placeholder: &str) -> String {
+fn models(snap: &PageSnapshot) -> String {
+    let preferences = &snap.preferences;
+    let agent = &preferences.agent;
+    let mode = AgentViewMode::OPTIONS.map(|(_, key, label)| (key, label));
+    let depth = AnswerDepth::OPTIONS.map(|(_, key, label)| (key, label));
+    let mut rows = [
+        model(
+            "Model that drives the page",
+            "The provider model that reads and works with pages.",
+            "agent-model",
+            &preferences.agent_model,
+            "Provider default",
+        ),
+        row(
+            "How it sees the page",
+            "Use the page map, pictures, or both.",
+            &popup(
+                "agent-view-mode",
+                "agent",
+                "How it sees the page",
+                &mode,
+                selected(agent.view_mode, AgentViewMode::OPTIONS),
+            ),
+        ),
+        row(
+            "What it decides for you",
+            "Choose whether Sid asks before actions such as sending or posting.",
+            &segment(
+                "agent-autonomy",
+                "agent",
+                "What it decides for you",
+                &[("off", "Ask me"), ("on", "Decide")],
+                on(agent.decide_actions),
+                false,
+            ),
+        ),
+        model(
+            "Model that plans",
+            "Writes the plan before Sid drives the page.",
+            "agent-planner",
+            &agent.planner,
+            "The driving model",
+        ),
+        row(
+            "Answers in words",
+            "Use automatic routing or choose an answer depth.",
+            &segment(
+                "agent-depth",
+                "agent",
+                "Answers in words",
+                &depth,
+                selected(agent.answer_depth, AnswerDepth::OPTIONS),
+                false,
+            ),
+        ),
+        model(
+            "Quick answers",
+            "Answers in words that need no page.",
+            "agent-quick",
+            &agent.quick_model,
+            "As before",
+        ),
+        model(
+            "Deep answers",
+            "Answers that need careful thought or several steps of reasoning.",
+            "agent-deep",
+            &agent.deep_model,
+            "As before",
+        ),
+    ]
+    .concat();
+    if snap.agent_credentials.provider == crate::sidebar::settings::Provider::OpenRouter {
+        rows.push_str(&model("Pictures", "Draw a picture in chat and save it in Downloads. Choose a model that can output images.", "agent-image", &agent.image_model, "None"));
+    }
+    rows.push_str(&model(
+        "Summaries",
+        "Summarizes a long run’s history when it is folded.",
+        "agent-summarizer",
+        &agent.summarizer,
+        "The driving model",
+    ));
+    rows.push_str(&model(
+        "Checks",
+        "Use a Decisions API model to route requests and check the page between actions.",
+        "agent-check",
+        &agent.check_model,
+        "Automatic routing",
+    ));
+    if snap.agent_credentials.provider == crate::sidebar::settings::Provider::OpenRouter {
+        rows.push_str(&model(
+            "Web search",
+            "Find sources for public questions through OpenRouter.",
+            "agent-search",
+            &agent.search_model,
+            "Off",
+        ));
+    }
+    card(&rows)
+}
+
+fn selected<T: PartialEq>(value: T, options: [(T, &'static str, &'static str); 3]) -> &'static str {
+    options
+        .into_iter()
+        .find(|(variant, _, _)| *variant == value)
+        .map_or("", |(_, key, _)| key)
+}
+
+fn model(label: &str, detail: &str, key: &str, value: &str, placeholder: &str) -> String {
     row(
         label,
-        "",
+        detail,
         &form(
             key,
             "agent",
