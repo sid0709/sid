@@ -9,6 +9,11 @@ pub(super) fn about_sid() -> String {
     .into_iter()
     .map(|(label, version)| row(label, version, ""))
     .collect();
+    let updates = card(&row(
+        "Check for updates",
+        "Look for the latest published Sid release.",
+        &submit("check-updates", "check", "help", "Check"),
+    ));
     let resources = [
         row_link(
             "Components",
@@ -18,5 +23,5 @@ pub(super) fn about_sid() -> String {
         row_link("Open-source notices", "", "sid://credits"),
     ]
     .concat();
-    group("Version", "", &versions) + &group("Resources", "", &resources)
+    group("Version", "", &versions) + &updates + &group("Resources", "", &resources)
 }

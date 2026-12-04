@@ -39,6 +39,7 @@ impl BrowserWindow {
                     conversation.clone(),
                     &app::agent_config_path(cx),
                     &self.profile.preferences,
+                    self.private_store(),
                 ) {
                     Ok(run) => {
                         self.full_run = Some(run);

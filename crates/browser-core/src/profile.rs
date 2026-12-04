@@ -1,6 +1,9 @@
 mod changes;
 mod import;
 mod reading;
+mod transfer;
+
+pub use transfer::ProfileTransfer;
 
 use std::{io, path::Path};
 

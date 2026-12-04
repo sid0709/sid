@@ -8,12 +8,14 @@ use crate::session::{load_json, save_json};
 #[serde(default)]
 pub struct RuntimePreferences {
     pub graphics_acceleration: bool,
+    pub secure_dns: SecureDns,
 }
 
 impl Default for RuntimePreferences {
     fn default() -> Self {
         Self {
             graphics_acceleration: true,
+            secure_dns: SecureDns::System,
         }
     }
 }
@@ -25,5 +27,34 @@ impl RuntimePreferences {
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
         save_json(self, path)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SecureDns {
+    #[default]
+    System,
+    Off,
+    Automatic,
+    Cloudflare,
+    Google,
+    Quad9,
+}
+
+impl SecureDns {
+    pub const OPTIONS: [(Self, &'static str, &'static str); 6] = [
+        (Self::System, "system", "Chromium default"),
+        (Self::Off, "off", "Off"),
+        (Self::Automatic, "automatic", "Automatic"),
+        (Self::Cloudflare, "cloudflare", "Cloudflare"),
+        (Self::Google, "google", "Google"),
+        (Self::Quad9, "quad9", "Quad9"),
+    ];
+
+    pub fn key(self) -> &'static str {
+        Self::OPTIONS
+            .iter()
+            .find(|(mode, _, _)| *mode == self)
+            .map_or("system", |entry| entry.1)
     }
 }

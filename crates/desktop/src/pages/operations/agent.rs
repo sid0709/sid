@@ -29,7 +29,9 @@ impl PageSnapshot {
                 let Some(enabled) = toggle(value) else {
                     return false;
                 };
-                if sid_harness::skill::built_in(name).is_none() {
+                if sid_harness::skill::built_in(name).is_none()
+                    && !agent.custom_skills.contains_key(name)
+                {
                     return false;
                 }
                 if enabled {
@@ -37,6 +39,16 @@ impl PageSnapshot {
                 } else {
                     agent.skills.remove(name);
                 }
+            }
+            "agent-share-vault" if !self.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                agent.share_vault = enabled;
+            }
+            "remove-custom-skill" => {
+                agent.custom_skills.remove(value);
+                agent.skills.remove(value);
             }
             "agent-note" if !self.guest => {
                 let title = field("title").trim();

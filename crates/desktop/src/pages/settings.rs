@@ -1,17 +1,24 @@
 mod about;
 mod agent;
 mod appearance;
+mod autofill;
 mod browsing;
+mod command_line;
+mod connections;
 mod content;
 mod controls;
 mod diary;
 mod display;
+mod lasso;
 mod navigation;
+mod performance;
 mod privacy;
 mod search;
 mod sections;
 mod start_page;
 mod system;
+mod transfer;
+mod vault;
 
 use browser_core::InternalUrl;
 

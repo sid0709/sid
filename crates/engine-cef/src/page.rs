@@ -1,3 +1,4 @@
+mod idle;
 mod tools;
 mod transfer;
 
@@ -18,6 +19,7 @@ pub(crate) struct Page {
     events: crate::client::Events,
     dev_tools: Option<crate::automation::DevTools>,
     closing: bool,
+    idle: idle::Idle,
 }
 
 impl Page {
@@ -34,6 +36,7 @@ impl Page {
             events,
             dev_tools: None,
             closing: false,
+            idle: idle::Idle::default(),
         }
     }
 
@@ -48,6 +51,15 @@ impl Page {
     }
 
     pub(crate) fn agent_request(
+        &mut self,
+        request: crate::PageRequest,
+        reply: std::sync::mpsc::Sender<crate::PageReply>,
+    ) {
+        self.resume();
+        self.devtools(request, reply);
+    }
+
+    fn devtools(
         &mut self,
         request: crate::PageRequest,
         reply: std::sync::mpsc::Sender<crate::PageReply>,
@@ -68,6 +80,7 @@ impl Page {
         if self.closing {
             return false;
         }
+        self.resume();
         match command {
             NavigationCommand::Load(address) => {
                 let (Some(address), Some(frame)) =
@@ -135,11 +148,13 @@ impl Page {
     }
 
     pub(crate) fn set_foreground(&self, visible: bool) {
+        self.observe_visibility(visible);
         self.accepts_focus.store(visible, Ordering::Release);
         self.set_visible(visible);
     }
 
     pub(crate) fn set_background(&self, visible: bool) {
+        self.observe_visibility(visible);
         self.accepts_focus.store(false, Ordering::Release);
         self.set_visible(visible);
         self.focus(false);

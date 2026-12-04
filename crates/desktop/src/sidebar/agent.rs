@@ -1,6 +1,6 @@
 mod browser;
-mod options;
 mod input;
+mod options;
 
 use std::{
     collections::HashSet,
@@ -24,7 +24,6 @@ use sid_harness::{
 };
 
 use browser::TabBrowser;
-
 
 pub(crate) enum Command {
     Message(String),
@@ -69,8 +68,10 @@ impl Run {
         conversation: String,
         config_path: &Path,
         preferences: &browser_core::BrowserPreferences,
+        store: Option<crate::private_data::Store>,
     ) -> Result<Self, String> {
-        let options = options::RunOptions::new(config_path, preferences)?;
+        let config_path = config_path.to_path_buf();
+        let preferences = preferences.clone();
         let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -78,6 +79,10 @@ impl Run {
         thread::Builder::new()
             .name("sid-agent".into())
             .spawn(move || {
+                let options = match options::RunOptions::new(&config_path, &preferences, store) {
+                    Ok(options) => options,
+                    Err(error) => { let _ = events.send(Event::Finished(Err(error))); return; }
+                };
                 let mut task = Task::new(goal);
                 task.mode = Mode::Hybrid;
                 task.conversation = conversation;

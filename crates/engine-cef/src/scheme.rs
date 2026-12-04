@@ -1,8 +1,11 @@
+mod https;
+
 use std::{
     cell::Cell,
     collections::HashMap,
     io,
     os::raw::c_int,
+    sync::atomic::AtomicBool,
     sync::{Arc, Mutex},
 };
 
@@ -75,8 +78,8 @@ impl SchemeRoutes {
         self.routes().insert(browser.identifier(), pages);
     }
 
-    pub(crate) fn request_handler(self: &Arc<Self>) -> RequestHandler {
-        SidRequests::new(self.clone())
+    pub(crate) fn request_handler(self: &Arc<Self>, https_only: Arc<AtomicBool>) -> RequestHandler {
+        SidRequests::new(self.clone(), https_only)
     }
 
     pub(crate) fn detach(&self, browser: &Browser) {
@@ -166,8 +169,17 @@ wrap_scheme_handler_factory! {
 }
 
 wrap_request_handler! {
-    struct SidRequests { routes: Arc<SchemeRoutes> }
+    struct SidRequests { routes: Arc<SchemeRoutes>, https_only: Arc<AtomicBool> }
     impl RequestHandler {
+        fn resource_request_handler(
+            &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+            _request: Option<&mut Request>, is_navigation: c_int, _is_download: c_int,
+            _initiator: Option<&CefString>, _disable_default: Option<&mut c_int>,
+        ) -> Option<ResourceRequestHandler> {
+            (is_navigation != 0 && frame.is_some_and(|frame| frame.is_main() != 0))
+                .then(|| https::handler(self.https_only.clone()))
+        }
+
         fn on_before_browse(
             &self,
             browser: Option<&mut Browser>,
@@ -233,7 +245,7 @@ fn read_form(request: &Request) -> Option<String> {
         return None;
     };
     let length = element.bytes_count();
-    if element.get_type() != PostdataelementType::BYTES || length > 2048 {
+    if element.get_type() != PostdataelementType::BYTES || length > 16 * 1024 {
         return None;
     }
     let mut body = vec![0; length];

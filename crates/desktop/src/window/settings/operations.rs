@@ -15,6 +15,26 @@ impl BrowserWindow {
         let mut clearing = Vec::new();
         for operation in operations {
             match operation {
+                Operation::Transfer(transfer) => self.transfer_profile(transfer, window, cx),
+                Operation::ImportAgentFile { skill } => self.import_agent_file(skill, window, cx),
+                Operation::ViewNote(id) => self.view_saved_note(id, window, cx),
+                Operation::SetSecureDns(mode) => {
+                    match self.engine.set_secure_dns(mode) {
+                        Ok(()) => {
+                            cx.global_mut::<crate::app::RuntimeSettings>()
+                                .set_secure_dns(mode);
+                            self.publish_internal_pages(cx);
+                            self.internal_pages
+                                .status("Secure DNS updated for Sid.", false);
+                        }
+                        Err(error) => self.internal_pages.status(error, true),
+                    }
+                    self.refresh_settings_page();
+                }
+                Operation::CheckForUpdates => self.check_release(window, cx),
+                Operation::InstallCommand => self.install_user_command(window, cx),
+                Operation::Service(action) => self.run_service(action, window, cx),
+                Operation::Private(change) => self.update_private_data(change, window, cx),
                 Operation::ChooseDownloads => self.choose_downloads(window, cx),
                 Operation::RevealDownloads => {
                     let directory = self

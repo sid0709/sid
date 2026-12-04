@@ -131,6 +131,7 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
     };
     if menu.editable {
         return vec![
+            Entry::item("Autofill…", BrowserWindow::fill_page).enabled(browser.can_fill_page()),
             edit("Cut", EditCommand::Cut, menu.can_cut),
             edit("Copy", EditCommand::Copy, menu.can_copy),
             edit("Paste", EditCommand::Paste, menu.can_paste),
@@ -145,7 +146,11 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             query.query_pairs_mut().append_pair("q", &selected);
         }
         return vec![
-            copy("Copy", selected),
+            copy("Copy", selected.clone()),
+            Entry::item("Ask Sid About Selection", move |view, window, cx| {
+                view.compose_selection(false, &selected, window, cx);
+            })
+            .enabled(browser.profile.preferences.lasso.selection),
             Entry::item("Search for Selected Text", move |view, window, cx| {
                 if let Some(query) = query {
                     view.open_url(query.into(), true, window, cx);

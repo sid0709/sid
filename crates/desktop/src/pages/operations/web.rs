@@ -60,7 +60,8 @@ impl PageSnapshot {
             | "dnt"
             | "third-party-cookies"
             | "preload"
-            | "page-translation" => {
+            | "page-translation"
+            | "https-only" => {
                 let Some(enabled) = toggle(value) else {
                     return false;
                 };
@@ -69,6 +70,7 @@ impl PageSnapshot {
                     "spellcheck" => web.spellcheck = enabled,
                     "page-translation" => web.page_translation = enabled,
                     "dnt" => web.do_not_track = enabled,
+                    "https-only" => web.https_only = enabled,
                     "third-party-cookies" => web.block_third_party_cookies = enabled,
                     _ => web.preload_pages = enabled,
                 }

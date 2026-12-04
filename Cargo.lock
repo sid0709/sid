@@ -1590,10 +1590,12 @@ name = "desktop"
 version = "0.1.0"
 dependencies = [
  "agent-home",
+ "base64 0.22.1",
  "browser-core",
  "cocoa 0.26.0",
  "dirs 5.0.1",
  "engine-cef",
+ "getrandom 0.4.3",
  "gpui",
  "image",
  "libc",
@@ -1601,7 +1603,10 @@ dependencies = [
  "plist",
  "quick-xml 0.38.4",
  "raw-window-handle",
+ "ring",
  "rusqlite",
+ "security-framework",
+ "semver",
  "serde",
  "serde_json",
  "sid-harness",
@@ -1610,6 +1615,8 @@ dependencies = [
  "unicode-segmentation",
  "ureq",
  "url",
+ "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]
@@ -1843,6 +1850,7 @@ dependencies = [
  "objc",
  "raw-window-handle",
  "serde_json",
+ "url",
  "windows-sys 0.61.2",
 ]
 

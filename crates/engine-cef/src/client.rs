@@ -30,11 +30,12 @@ pub(crate) fn new(
     route: Option<PageRoute>,
     downloads: crate::downloads::Downloads,
     accepts_focus: Arc<AtomicBool>,
+    https_only: Arc<AtomicBool>,
     #[cfg(target_os = "linux")] render: RenderState,
 ) -> Client {
     #[cfg(not(target_os = "linux"))]
     let render = ();
-    ClientHandlers::new(events, render, route, downloads, accepts_focus)
+    ClientHandlers::new(events, render, route, downloads, accepts_focus, https_only)
 }
 
 wrap_client! {
@@ -44,6 +45,7 @@ wrap_client! {
         route: Option<PageRoute>,
         downloads: crate::downloads::Downloads,
         accepts_focus: Arc<AtomicBool>,
+        https_only: Arc<AtomicBool>,
     }
     impl Client {
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
@@ -76,7 +78,7 @@ wrap_client! {
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
-            self.route.as_ref().map(|(routes, _)| routes.request_handler())
+            self.route.as_ref().map(|(routes, _)| routes.request_handler(self.https_only.clone()))
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {

@@ -1,7 +1,9 @@
 mod context;
 mod data;
+mod dns;
 mod page_tools;
 mod pages;
+mod performance;
 mod preferences;
 mod split;
 mod startup;
@@ -45,6 +47,8 @@ pub struct Engine {
     internal_pages: Option<Arc<InternalPages>>,
     site_preferences: SitePreferences,
     web_preferences: WebPreferences,
+    https_only: Arc<AtomicBool>,
+    last_idle_check: Instant,
     permissions: client::permissions::Permissions,
     guest: bool,
     downloads: crate::downloads::Downloads,
@@ -82,6 +86,8 @@ impl Engine {
             internal_pages: None,
             site_preferences: SitePreferences::default(),
             web_preferences: WebPreferences::default(),
+            https_only: Arc::new(AtomicBool::new(false)),
+            last_idle_check: Instant::now(),
             permissions: Default::default(),
             guest,
             downloads: group.downloads.clone(),

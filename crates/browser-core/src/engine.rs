@@ -71,6 +71,9 @@ pub enum BrowserShortcut {
     History,
     Settings,
     AgentPanel,
+    Autofill,
+    Lasso,
+    SelectText,
     TabSidebar,
     Stop,
 }

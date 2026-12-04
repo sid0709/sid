@@ -175,6 +175,13 @@ impl BrowserWindow {
                 view.toggle_popup(popup::Popup::History, window, cx)
             }))
             .on_action(cx.listener(|view, _: &Quit, window, cx| view.request_quit(window, cx)))
+            .on_action(cx.listener(|view, _: &LassoPage, window, cx| {
+                view.select_for_agent(true, window, cx)
+            }))
+            .on_action(cx.listener(|view, _: &AskSelection, window, cx| {
+                view.select_for_agent(false, window, cx)
+            }))
+            .on_action(cx.listener(|view, _: &FillPage, window, cx| view.fill_page(window, cx)))
             .on_action(cx.listener(|view, _: &OpenSettings, window, cx| {
                 view.open_builtin("sid://settings", window, cx);
             }))

@@ -43,8 +43,29 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
         ]
         .concat(),
     );
+    let dns = snap
+        .secure_dns
+        .filter(|_| !snap.guest)
+        .map_or_else(String::new, |mode| {
+            let options: Vec<_> = browser_core::SecureDns::OPTIONS
+                .iter()
+                .map(|(_, key, label)| (*key, *label))
+                .collect();
+            let select = select("value", "Secure DNS provider", &options, mode.key());
+            row(
+                "Secure DNS",
+                "Choose how Chromium resolves names across Sid.",
+                &form("secure-dns", "privacy", &select, "Save"),
+            )
+        });
     let privacy = card(
         &[
+            dns,
+            row(
+                "Always use HTTPS",
+                "Upgrade top-level web requests to HTTPS. Localhost remains available for local development.",
+                &switch("https-only", "privacy", "Always use HTTPS", web.https_only),
+            ),
             row(
                 "Send a “Do Not Track” request",
                 "Websites decide how to respond to the request.",
@@ -86,9 +107,38 @@ fn clear_data(snap: &PageSnapshot) -> String {
         )
     })
     .collect();
+    let private_fields: String = if snap.guest {
+        String::new()
+    } else {
+        [
+            (
+                "saved-logins",
+                "Saved sign-ins",
+                "Remove passwords and usernames from this profile.",
+            ),
+            (
+                "saved-cards",
+                "Payment methods",
+                "Remove the cards saved by Sid.",
+            ),
+            (
+                "saved-addresses",
+                "Addresses",
+                "Remove addresses saved for Autofill.",
+            ),
+        ]
+        .into_iter()
+        .map(|(key, label, detail)| {
+            format!(
+                r#"<label class="row">{}<input type="checkbox" name="{key}"></label>"#,
+                description(label, detail)
+            )
+        })
+        .collect()
+    };
     let action = action("clear-data", "privacy");
     format!(
-        r#"<section class="section"><div class="section-head"><h2>Clear browsing data</h2><p>Choose the data to remove from this profile across all time.</p></div><div class="card"><form action="{}" method="post"><!--sid-form-token-->{fields}<div class="row"><details class="confirm"><summary class="button">Clear data…</summary><div><p>Clear the selected data?</p><button class="button" name="value" value="confirm">Clear data</button></div></details></div></form></div></section>"#,
+        r#"<section class="section"><div class="section-head"><h2>Clear browsing data</h2><p>Choose the data to remove from this profile across all time.</p></div><div class="card"><form action="{}" method="post"><!--sid-form-token-->{fields}{private_fields}<div class="row"><details class="confirm"><summary class="button">Clear data…</summary><div><p>Clear the selected data?</p><button class="button" name="value" value="confirm">Clear data</button></div></details></div></form></div></section>"#,
         esc(&action),
     )
 }

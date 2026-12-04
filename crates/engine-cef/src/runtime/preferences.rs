@@ -26,6 +26,8 @@ impl Engine {
         let rejected = self.context.as_ref().map_or_else(Vec::new, |context| {
             apply_web_preferences(context, Some(&self.web_preferences), preferences)
         });
+        self.https_only
+            .store(preferences.https_only, std::sync::atomic::Ordering::Relaxed);
         self.web_preferences = preferences.clone();
         for page in self.pages.values() {
             self.apply_zoom(page, &page.address());

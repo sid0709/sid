@@ -48,47 +48,6 @@ pub(super) fn agent(snap: &PageSnapshot) -> String {
     [configuration, models, runs].concat()
 }
 
-pub(super) fn memory(snap: &PageSnapshot) -> String {
-    if snap.guest {
-        return card(&row(
-            "Guest session",
-            "Saved agent notes belong to regular profiles.",
-            "",
-        ));
-    }
-    let notes: String = snap
-        .preferences
-        .agent
-        .notes
-        .iter()
-        .map(|note| {
-            row(
-                &note.title,
-                &note.text,
-                &confirm(
-                    "agent-note-remove",
-                    &note.title,
-                    "memory",
-                    "Delete",
-                    "Delete this note?",
-                ),
-            )
-        })
-        .collect();
-    let fields = input("title", "Note title", "", "Title")
-        + r#"<textarea class="field" name="value" rows="3" maxlength="700" aria-label="Note text" placeholder="A preference or detail for Sid"></textarea>"#;
-    let add = row(
-        "Add or update a note",
-        "Use the same title to update an existing note.",
-        &form("agent-note", "memory", &fields, "Save"),
-    );
-    group(
-        "Memory Vault",
-        "Notes are shared with your configured model when you start a run.",
-        &(notes + &add),
-    )
-}
-
 pub(super) fn plugins(snap: &PageSnapshot) -> String {
     let skills: String = sid_harness::skill::built_in_names()
         .filter_map(|key| sid_harness::skill::built_in(key).map(|skill| (key, skill)))
@@ -101,12 +60,57 @@ pub(super) fn plugins(snap: &PageSnapshot) -> String {
             );
             row(&label, &skill.description, &button)
         }).collect();
-    group("Skills", "Available to the agent on the next run.", &skills)
-        + &card(&row_link(
-            "Extensions",
-            "See the Chromium extensions in this profile.",
-            "sid://extensions",
-        ))
+    let custom: String = snap
+        .preferences
+        .agent
+        .custom_skills
+        .iter()
+        .filter_map(|(key, body)| {
+            sid_harness::skill::Skill::parse(body)
+                .ok()
+                .map(|skill| (key, skill))
+        })
+        .map(|(key, skill)| {
+            let enabled = snap.preferences.agent.skills.contains(key);
+            let fields = hidden("skill", key) + &hidden("value", on(!enabled));
+            let toggle = form(
+                "agent-skill",
+                "plugins",
+                &fields,
+                if enabled { "Disable" } else { "Enable" },
+            );
+            let remove = confirm(
+                "remove-custom-skill",
+                key,
+                "plugins",
+                "Remove",
+                "Remove this imported skill?",
+            );
+            row(
+                key,
+                &skill.description,
+                &format!(r#"<div class="form-controls">{toggle}{remove}</div>"#),
+            )
+        })
+        .collect();
+    let import = if snap.guest {
+        String::new()
+    } else {
+        row(
+            "Import a skill",
+            "Choose a SKILL.md file. Enable it to use its instructions in future runs.",
+            &submit("agent-import", "skill", "plugins", "Import…"),
+        )
+    };
+    group(
+        "Skills",
+        "Available to the agent on the next run.",
+        &(import + &skills + &custom),
+    ) + &card(&row_link(
+        "Extensions",
+        "See the Chromium extensions in this profile.",
+        "sid://extensions",
+    ))
 }
 
 fn model(label: &str, key: &str, value: &str, placeholder: &str) -> String {

@@ -1,10 +1,11 @@
 mod mutations;
 mod operations;
 
-pub(crate) use operations::Operation;
+pub(crate) use operations::{Operation, Transfer};
 mod builtin;
 mod context_documents;
 mod frame;
+mod response;
 mod settings;
 mod snapshot;
 
@@ -12,13 +13,8 @@ use snapshot::{PageSnapshot, snapshot};
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use browser_core::{
-    BookmarkBar, BrowserPreferences, InternalUrl, Profile, Route, SearchEngine, SitePreferences,
-    route,
-};
-use engine_cef::{Engine, InternalPage, InternalRequest};
-
-use frame::esc;
+use browser_core::{BookmarkBar, BrowserPreferences, Profile, SearchEngine, SitePreferences};
+use engine_cef::Engine;
 
 const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
 // Match the Chromium and CEF runtime in third_party/cef/manifest.toml.
@@ -59,6 +55,7 @@ struct State {
     open_profiles: bool,
     reveal_agent_config: bool,
     operations: Vec<Operation>,
+    private_requested: bool,
 }
 
 #[derive(Clone)]
@@ -81,6 +78,7 @@ impl Pages {
             open_profiles: false,
             reveal_agent_config: false,
             operations: Vec::new(),
+            private_requested: false,
         })));
         let provider = pages.clone();
         engine.set_internal_pages(move |request| provider.respond(request));
@@ -96,10 +94,13 @@ impl Pages {
         system_light: bool,
         tabs: &browser_core::Tabs,
         graphics: (bool, bool),
+        secure_dns: Option<browser_core::SecureDns>,
     ) {
         let mut state = self.lock();
         if !state.pending {
             let status = state.snapshot.status.take();
+            let google_pending = state.snapshot.google_pending;
+            let records = std::mem::take(&mut state.snapshot.private_rows);
             state.snapshot = snapshot(
                 profile,
                 agent_open,
@@ -109,7 +110,10 @@ impl Pages {
                 system_light,
             );
             state.snapshot.status = status;
+            state.snapshot.private_rows = records;
+            state.snapshot.google_pending = google_pending;
             state.snapshot.graphics = graphics;
+            state.snapshot.secure_dns = secure_dns;
             state.snapshot.tabs = tabs
                 .iter()
                 .map(|tab| (tab.label().into(), tab.address.clone()))
@@ -158,114 +162,15 @@ impl Pages {
         self.lock().snapshot.status = Some((message.into(), error));
     }
 
+    pub(crate) fn google_pending(&self, pending: bool) {
+        self.lock().snapshot.google_pending = pending;
+    }
+
+    pub(crate) fn update_private_rows(&self, rows: Vec<crate::private_data::Summary>) {
+        self.lock().snapshot.private_rows = rows;
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.0.lock().unwrap_or_else(|error| error.into_inner())
     }
-
-    fn respond(&self, request: InternalRequest) -> InternalPage {
-        let Some(routed) = route(&request.url) else {
-            return html(404, "Sid", missing_html(&request.url), false);
-        };
-        match routed {
-            Route::Start => redirect("about:blank", 302),
-            Route::Redirect(target) => redirect(&target, 302),
-            Route::Page(url) => {
-                if url.host == "settings"
-                    && let Some(action) = url.path.strip_prefix("apply/")
-                {
-                    let mut state = self.lock();
-                    let Some(form) = request.form.as_deref() else {
-                        return html(403, "Settings", "<h1>Open Settings to change this preference</h1><p><a href=\"sid://settings\">Settings</a></p>".into(), state.snapshot.light);
-                    };
-                    state.snapshot.status = None;
-                    if !state.mutate(action, form) {
-                        state.snapshot.status =
-                            Some(("Check the values and try again.".into(), true));
-                    }
-                    return redirect(&back_target(&url.query), 303);
-                }
-                let state = self.lock();
-                if matches!(url.host.as_str(), "page-source" | "page-qr") {
-                    return state.context_documents.render(&url, state.snapshot.light);
-                }
-                let snapshot = state.snapshot.clone();
-                drop(state);
-                render_page(url, &snapshot, &request)
-            }
-        }
-    }
-}
-
-fn render_page(url: InternalUrl, snap: &PageSnapshot, request: &InternalRequest) -> InternalPage {
-    let (body, status) = if url.host == "settings" {
-        settings::page(&url, snap)
-    } else {
-        builtin::render(&url, snap, request)
-    };
-    // This marker is emitted only by built-in forms. User data is HTML-escaped.
-    let form_token = format!(
-        r#"<input type="hidden" name="sid_form_token" value="{}">"#,
-        esc(&request.form_token),
-    );
-    let body = body.replace("<!--sid-form-token-->", &form_token);
-    InternalPage {
-        status,
-        mime: "text/html".into(),
-        body: body.into_bytes(),
-        redirect: None,
-    }
-}
-
-fn back_target(query: &str) -> String {
-    let mut query = url::form_urlencoded::parse(query.as_bytes());
-    let value = query
-        .by_ref()
-        .find(|(key, _)| key == "back")
-        .map_or_else(String::new, |(_, value)| value.into_owned());
-    let safe = !value.is_empty()
-        && value.split('/').all(|segment| {
-            !segment.is_empty()
-                && segment
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-        });
-    if !safe {
-        return "sid://settings".into();
-    }
-    if value == "content/site"
-        && let Some(origin) = query
-            .find(|(key, _)| key == "origin")
-            .and_then(|(_, value)| browser_core::site_origin(&value))
-    {
-        let args = url::form_urlencoded::Serializer::new(String::new())
-            .append_pair("origin", &origin)
-            .finish();
-        return format!("sid://settings/content/site?{args}");
-    }
-    format!("sid://settings/{value}")
-}
-
-fn redirect(url: &str, status: i32) -> InternalPage {
-    InternalPage {
-        status,
-        mime: "text/html".into(),
-        body: format!(r#"<!DOCTYPE html><meta charset="utf-8"><title>Sid</title><p><a href="{}">Continue</a></p>"#, esc(url)).into_bytes(),
-        redirect: Some(url.to_string()),
-    }
-}
-
-fn html(status: i32, title: &str, body: String, light: bool) -> InternalPage {
-    InternalPage {
-        status,
-        mime: "text/html".into(),
-        body: frame::document(light, title, "", &body, "").into_bytes(),
-        redirect: None,
-    }
-}
-
-fn missing_html(raw: &str) -> String {
-    format!(
-        r#"<h1>Page not available</h1><p class="note"><code>{}</code> is not a Sid address.</p><p><a href="sid://settings">Open Settings</a></p>"#,
-        esc(raw)
-    )
 }

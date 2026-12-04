@@ -47,6 +47,15 @@ impl RuntimeSettings {
 
     pub(crate) fn set_graphics_acceleration(&mut self, enabled: bool) {
         self.preferences.graphics_acceleration = enabled;
+        self.persist();
+    }
+
+    pub(crate) fn set_secure_dns(&mut self, dns: browser_core::SecureDns) {
+        self.preferences.secure_dns = dns;
+        self.persist();
+    }
+
+    fn persist(&self) {
         if let Some(writer) = &self.save {
             let _ = writer.send(self.preferences);
         }

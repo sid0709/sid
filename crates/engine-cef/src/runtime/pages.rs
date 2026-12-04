@@ -118,6 +118,7 @@ impl Engine {
                     .map(|pages| (self.group.routes.clone(), pages.clone())),
                 self.downloads.clone(),
                 accepts_focus.clone(),
+                self.https_only.clone(),
                 #[cfg(target_os = "linux")]
                 platform.render_state(),
             );

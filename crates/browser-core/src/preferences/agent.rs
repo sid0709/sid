@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -9,6 +9,8 @@ pub struct AgentPreferences {
     pub summarizer: String,
     pub skills: BTreeSet<String>,
     pub notes: Vec<AgentNote>,
+    pub share_vault: bool,
+    pub custom_skills: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

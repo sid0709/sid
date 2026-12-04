@@ -1,7 +1,9 @@
 //! In-process CEF DevTools transport. No port or additional browser process is opened.
 
+mod interaction;
 mod translation;
 
+pub use interaction::PageInteraction;
 pub use translation::TranslationRequest;
 
 use std::{
@@ -21,6 +23,7 @@ pub enum PageRequest {
     Frame,
     World(String),
     Translation(TranslationRequest),
+    Interact(PageInteraction),
     Screenshot,
     Measure(i64),
     Snapshot(i64),
@@ -35,12 +38,14 @@ pub enum PageRequest {
     ClearCache,
     ClearCookies,
     ClearOrigin(String),
+    IsIdle,
 }
 
 impl PageRequest {
     fn protocol(self) -> (&'static str, Value) {
         match self {
             Self::Translation(request) => request.protocol(),
+            Self::Interact(request) => request.protocol(),
             Self::Frame => ("Page.getFrameTree", json!({})),
             Self::World(frame_id) => (
                 "Page.createIsolatedWorld",
@@ -59,6 +64,10 @@ impl PageRequest {
             Self::Choose(world, option) => evaluate(world, "choose", json!(option)),
             Self::Mouse(params) => ("Input.dispatchMouseEvent", params),
             Self::Key(params) => ("Input.dispatchKeyEvent", params),
+            Self::IsIdle => (
+                "Runtime.evaluate",
+                json!({"expression": "document.visibilityState === 'hidden' && navigator.mediaSession?.playbackState !== 'playing' && ![...document.querySelectorAll('audio, video')].some(media => !media.paused && !media.ended)", "returnByValue": true, "silent": true}),
+            ),
             Self::ClearCache => ("Network.clearBrowserCache", json!({})),
             Self::ClearCookies => ("Network.clearBrowserCookies", json!({})),
             Self::ClearOrigin(origin) => (
@@ -114,7 +123,7 @@ impl DevTools {
             let _ = reply.send(Err(format!("Chromium could not start {method}.")));
         } else {
             let mut pending = self.pending.borrow_mut();
-            pending.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(15));
+            pending.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(40));
             pending.insert(id, (Instant::now(), reply));
         }
     }

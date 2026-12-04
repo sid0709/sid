@@ -1,7 +1,6 @@
 use super::{
     InternalUrl, PageSnapshot, about::about_sid, agent, appearance::appearance, browsing,
-    content::site_settings, controls::*, privacy::privacy, search::search, start_page::start_page,
-    system,
+    content::site_settings, privacy::privacy, search::search, start_page::start_page, system,
 };
 
 pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> (&'static str, String) {
@@ -9,38 +8,32 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> (&'st
         "agent" => ("How Sid works for you.", agent::agent(snap)),
         "profiles" => (
             "Each profile keeps its own browsing data and choices.",
-            browsing::profiles(snap),
+            browsing::profiles(snap) + &super::transfer::page(snap),
         ),
-        "memory" => ("What Sid remembers for future runs.", agent::memory(snap)),
+        "memory" => (
+            "What Sid remembers for future runs.",
+            super::vault::page(snap),
+        ),
         "sign-in" => (
             "Saved passwords and accounts.",
-            capability(
-                "Saved passwords",
-                "A password store is unavailable in this build.",
-            ),
+            super::autofill::sign_in(snap),
         ),
         "autofill" => (
             "Manage information used in forms.",
-            capability(
-                "Payment methods and addresses",
-                "Storage and autofill for payments and addresses are unavailable in this build.",
-            ),
+            super::autofill::autofill(snap),
         ),
         "connected-apps" => (
             "Accounts Sid may use for you.",
-            capability(
-                "Connected accounts",
-                "Account connections are unavailable in this build.",
-            ),
+            super::connections::apps(snap),
         ),
-        "plugins" => ("Skills and integrations.", agent::plugins(snap)),
-        "command-line" => ("Open Sid from a terminal.", command_line()),
+        "plugins" => (
+            "Skills and integrations.",
+            agent::plugins(snap) + &super::connections::mcp(snap),
+        ),
+        "command-line" => ("Open Sid from a terminal.", super::command_line::page()),
         "lasso" => (
             "Select part of a page to ask Sid about it.",
-            capability(
-                "Lasso",
-                "Page selection shortcuts are unavailable in this build.",
-            ),
+            super::lasso::page(snap),
         ),
         "diary" => ("What Sid did, day by day.", super::diary::page(snap)),
         "appearance" => (
@@ -92,21 +85,4 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> (&'st
         "help" => ("Sid’s version and open-source notices.", about_sid()),
         _ => ("", String::new()),
     }
-}
-
-fn capability(title: &str, message: &str) -> String {
-    card(&row(title, message, ""))
-}
-
-fn command_line() -> String {
-    let example = if cfg!(target_os = "macos") {
-        "open -a SID https://example.com"
-    } else {
-        "sid https://example.com"
-    };
-    card(&row(
-        "Open a website",
-        "Pass the website address when launching Sid.",
-        &format!("<code>{example}</code>"),
-    ))
 }

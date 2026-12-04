@@ -194,7 +194,14 @@ impl BrowserWindow {
                 .join("\n");
             self.dismiss_popup();
             self.sidebar.history_open = false;
-            match Run::start(tab, text.clone(), conversation, &app::agent_config_path(cx), &self.profile.preferences) {
+            match Run::start(
+                tab,
+                text.clone(),
+                conversation,
+                &app::agent_config_path(cx),
+                &self.profile.preferences,
+                self.private_store(),
+            ) {
                 Ok(run) => {
                     self.sidebar.append(Entry::User(text));
                     self.sidebar
@@ -311,7 +318,11 @@ impl BrowserWindow {
                 }
                 Some(Event::Finished(result)) => {
                     if let Some(run) = &self.sidebar.run {
-                        let outcome = if result.is_ok() { browser_core::RunOutcome::Completed } else { browser_core::RunOutcome::Failed };
+                        let outcome = if result.is_ok() {
+                            browser_core::RunOutcome::Completed
+                        } else {
+                            browser_core::RunOutcome::Failed
+                        };
                         self.record_agent_run(false, outcome, run.elapsed());
                     }
                     let message = result.unwrap_or_else(|error| error);

@@ -1,5 +1,13 @@
+mod agent_files;
+mod command_line;
 mod operations;
 mod prompts;
+mod services;
+mod transfer;
+mod update;
+
+pub(super) use services::GoogleSignIn;
+mod private_data;
 
 use gpui::{Context, Focusable as _, Window};
 
@@ -34,6 +42,9 @@ impl BrowserWindow {
                 runtime.preferences().graphics_acceleration,
                 runtime.requires_restart(),
             ),
+            self.engine
+                .can_set_secure_dns()
+                .then(|| runtime.preferences().secure_dns),
         );
     }
 

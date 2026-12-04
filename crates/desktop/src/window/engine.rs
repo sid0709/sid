@@ -181,6 +181,16 @@ impl BrowserWindow {
         } else {
             self.engine.hide_background();
         }
+        let performance = &self.profile.preferences.performance;
+        self.engine
+            .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
+                self.tabs
+                    .iter()
+                    .find(|tab| tab.id == id)
+                    .is_some_and(|tab| tab.pinned)
+                    || browser_core::site_origin(address)
+                        .is_some_and(|origin| performance.keep_active.contains(&origin))
+            });
         self.poll_full_agent(window, cx);
         self.poll_agent(window, cx);
         #[cfg(target_os = "linux")]

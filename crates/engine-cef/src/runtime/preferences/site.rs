@@ -134,7 +134,8 @@ fn content_type(permission: SitePermission) -> Kind {
         SitePermission::Notifications => Kind::NOTIFICATIONS,
         SitePermission::Clipboard => Kind::CLIPBOARD_READ_WRITE,
         SitePermission::AutomaticDownloads => Kind::AUTOMATIC_DOWNLOADS,
-        SitePermission::Midi => Kind::MIDI,
+        // CEF presents MIDI device access through its SysEx permission prompt.
+        SitePermission::Midi => Kind::MIDI_SYSEX,
         SitePermission::FileEditing => Kind::FILE_SYSTEM_WRITE_GUARD,
         SitePermission::LocalFonts => Kind::LOCAL_FONTS,
         SitePermission::WindowManagement => Kind::WINDOW_MANAGEMENT,

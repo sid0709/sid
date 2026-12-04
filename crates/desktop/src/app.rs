@@ -1,3 +1,4 @@
+pub(crate) mod command_line;
 mod runtime_preferences;
 
 pub(crate) use runtime_preferences::RuntimeSettings;

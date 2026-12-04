@@ -6,12 +6,14 @@ pub(crate) mod context_tabs;
 mod diary;
 mod engine;
 mod find;
+mod lasso;
 mod menu;
 mod tab_transfer;
 
 mod navigation;
 mod popup;
 
+mod page_interaction;
 mod profile;
 mod profile_state;
 mod settings;
@@ -71,6 +73,7 @@ pub(crate) struct BrowserWindow {
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,
     closing: bool,
+    google_sign_in: Option<settings::GoogleSignIn>,
     system_light: bool,
     internal_pages: crate::pages::Pages,
 }
@@ -125,6 +128,7 @@ impl BrowserWindow {
             engine,
             session_file,
             closing: false,
+            google_sign_in: None,
             system_light: light_appearance(window),
             internal_pages,
             error: None,

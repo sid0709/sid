@@ -62,6 +62,9 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
         (0x1b, false, false, false, false, false) if loading => Some(Stop),
         (code, true, _, _, false, shift) if control != command => match (code, shift) {
             (0x4c, false) => Some(Address),
+            (0x4c, true) => Some(Lasso),
+            (0x45, true) => Some(SelectText),
+            (0x4a, true) => Some(Autofill),
             (0x4e, false) => Some(NewWindow),
             (0x4e, true) => Some(Incognito),
             (0x46, false) => Some(Find),

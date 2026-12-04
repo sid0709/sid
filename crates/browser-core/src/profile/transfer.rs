@@ -1,0 +1,106 @@
+use std::collections::HashSet;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Bookmark, Link, NEW_TAB, Profile, web_address};
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProfileTransfer {
+    bookmarks: Vec<Bookmark>,
+    history: Vec<Link>,
+    reading_list: Vec<Link>,
+    shortcuts: Vec<Link>,
+}
+
+impl ProfileTransfer {
+    pub fn capture(profile: &Profile) -> Self {
+        let mut transfer = Self::default();
+        transfer.merge(&Self {
+            bookmarks: profile.bookmarks.clone(),
+            history: profile.history.clone(),
+            reading_list: profile.reading_list.clone(),
+            shortcuts: profile.shortcuts.clone(),
+        });
+        transfer
+    }
+
+    pub fn merge(&mut self, other: &Self) {
+        merge_bookmarks(&mut self.bookmarks, &other.bookmarks);
+        merge_links(&mut self.history, &other.history, 1_000);
+        merge_links(&mut self.reading_list, &other.reading_list, 1_000);
+        merge_links(&mut self.shortcuts, &other.shortcuts, 100);
+    }
+
+    pub fn apply(&self, profile: &mut Profile) {
+        merge_bookmarks(&mut profile.bookmarks, &self.bookmarks);
+        merge_links(&mut profile.history, &self.history, 1_000);
+        merge_links(&mut profile.reading_list, &self.reading_list, 1_000);
+        merge_links(&mut profile.shortcuts, &self.shortcuts, 100);
+    }
+}
+
+fn merge_bookmarks(target: &mut Vec<Bookmark>, incoming: &[Bookmark]) {
+    for bookmark in incoming.iter().take(2_000) {
+        match bookmark {
+            Bookmark::Page(link) => {
+                let Some(link) = validate(link) else {
+                    continue;
+                };
+                if target
+                    .iter()
+                    .any(|entry| matches!(entry, Bookmark::Page(page) if page.url == link.url))
+                {
+                    continue;
+                }
+                if target.len() < 2_000 {
+                    target.push(Bookmark::Page(link));
+                }
+            }
+            Bookmark::Folder { title, pages } => {
+                if title.is_empty() || title.len() > 400 {
+                    continue;
+                }
+                if let Some(Bookmark::Folder {
+                    pages: existing, ..
+                }) = target.iter_mut().find(
+                    |entry| matches!(entry, Bookmark::Folder { title: name, .. } if name == title),
+                ) {
+                    merge_links(existing, pages, 2_000);
+                } else if target.len() < 2_000 {
+                    let mut folder = Vec::new();
+                    merge_links(&mut folder, pages, 2_000);
+                    if !folder.is_empty() {
+                        target.push(Bookmark::Folder {
+                            title: title.clone(),
+                            pages: folder,
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn merge_links(target: &mut Vec<Link>, source: &[Link], limit: usize) {
+    let mut seen: HashSet<String> = target.iter().map(|link| link.url.clone()).collect();
+    for link in source.iter().filter_map(validate) {
+        if target.len() >= limit {
+            break;
+        }
+        if seen.insert(link.url.clone()) {
+            target.push(link);
+        }
+    }
+}
+
+fn validate(link: &Link) -> Option<Link> {
+    if link.url.len() > 4096 || link.title.len() > 1000 {
+        return None;
+    }
+    let url = web_address(&link.url)?;
+    (url != NEW_TAB).then(|| Link {
+        title: link.title.clone(),
+        url,
+    })
+}

@@ -55,7 +55,10 @@ impl Startup {
         };
         let _ = api_hash(cef::sys::CEF_API_VERSION_LAST, 0);
         if helper {
-            let mut app = SidApp::new(Arc::new(AtomicBool::new(false)), true);
+            let mut app = SidApp::new(
+                Arc::new(AtomicBool::new(false)),
+                browser_core::RuntimePreferences::default(),
+            );
             let result =
                 execute_process(Some(args.as_main_args()), Some(&mut app), windows_sandbox);
             return Ok(Self::Subprocess(result.max(0)));
@@ -98,7 +101,7 @@ impl Runtime {
         host::macos::install_application_methods()?;
 
         let ready = Arc::new(AtomicBool::new(false));
-        let mut app = SidApp::new(ready.clone(), preferences.graphics_acceleration);
+        let mut app = SidApp::new(ready.clone(), preferences);
         let settings = Settings {
             cache_path: CefString::from(profile),
             root_cache_path: CefString::from(profile),
@@ -168,21 +171,24 @@ impl Drop for RuntimeState {
 }
 
 wrap_browser_process_handler! {
-    struct SidProcess { ready: Arc<AtomicBool> }
+    struct SidProcess { ready: Arc<AtomicBool>, dns: browser_core::SecureDns }
     impl BrowserProcessHandler {
         fn on_context_initialized(&self) {
+            if self.dns != browser_core::SecureDns::System && let Err(error) = super::dns::apply(self.dns) {
+                eprintln!("Sid: {error}");
+            }
             self.ready.store(true, Ordering::Release);
         }
     }
 }
 
 wrap_app! {
-    struct SidApp { ready: Arc<AtomicBool>, graphics_acceleration: bool }
+    struct SidApp { ready: Arc<AtomicBool>, preferences: browser_core::RuntimePreferences }
     impl App {
         fn on_before_command_line_processing(
             &self, process_type: Option<&CefString>, command_line: Option<&mut CommandLine>,
         ) {
-            if !self.graphics_acceleration
+            if !self.preferences.graphics_acceleration
                 && process_type.is_none_or(|kind| kind.to_string().is_empty())
                 && let Some(command_line) = command_line
             {
@@ -197,7 +203,7 @@ wrap_app! {
         }
 
         fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {
-            Some(SidProcess::new(self.ready.clone()))
+            Some(SidProcess::new(self.ready.clone(), self.preferences.secure_dns))
         }
     }
 }

@@ -1,4 +1,7 @@
 mod agent;
+mod autofill;
+mod lasso;
+mod performance;
 mod runtime;
 mod search;
 mod site;
@@ -8,7 +11,10 @@ use std::{collections::BTreeMap, path::PathBuf};
 use serde::{Deserialize, Serialize};
 
 pub use agent::{AgentNote, AgentPreferences, DiaryEntry, RunOutcome};
-pub use runtime::RuntimePreferences;
+pub use autofill::AutofillPreferences;
+pub use lasso::LassoPreferences;
+pub use performance::PerformancePreferences;
+pub use runtime::{RuntimePreferences, SecureDns};
 pub use search::SiteSearch;
 pub use site::{SitePermission, SitePreferences, SiteRule};
 
@@ -27,6 +33,9 @@ pub struct BrowserPreferences {
     pub agent_model: String,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
+    pub autofill: AutofillPreferences,
+    pub lasso: LassoPreferences,
+    pub performance: PerformancePreferences,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,6 +62,7 @@ pub struct WebPreferences {
     pub spellcheck: bool,
     pub page_translation: bool,
     pub do_not_track: bool,
+    pub https_only: bool,
     pub block_third_party_cookies: bool,
     pub preload_pages: bool,
 }
@@ -73,6 +83,7 @@ impl Default for WebPreferences {
             spellcheck: true,
             page_translation: true,
             do_not_track: false,
+            https_only: false,
             block_third_party_cookies: false,
             preload_pages: true,
         }

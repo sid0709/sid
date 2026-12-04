@@ -22,11 +22,11 @@ pub use omnibox::{
     search_address, web_address,
 };
 pub use preferences::{
-    AgentNote, AgentPreferences, BrowserPreferences, DiaryEntry, DownloadPreferences, RunOutcome,
-    RuntimePreferences, SitePermission, SitePreferences, SiteRule, SiteSearch, WebPreferences,
-    site_origin,
+    AgentNote, AgentPreferences, AutofillPreferences, BrowserPreferences, DiaryEntry,
+    DownloadPreferences, RunOutcome, RuntimePreferences, SecureDns, SitePermission,
+    SitePreferences, SiteRule, SiteSearch, WebPreferences, site_origin,
 };
-pub use profile::{Bookmark, BookmarkBar, Link, Profile, SearchEngine};
+pub use profile::{Bookmark, BookmarkBar, Link, Profile, ProfileTransfer, SearchEngine};
 pub use profiles::{ProfileDirectory, ProfileIdentity};
 
 pub use session::Session;

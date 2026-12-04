@@ -20,15 +20,25 @@ pub(super) struct RunOptions {
 }
 
 impl RunOptions {
-    pub(super) fn new(path: &Path, preferences: &BrowserPreferences) -> Result<Self, String> {
+    pub(super) fn new(
+        path: &Path,
+        preferences: &BrowserPreferences,
+        store: Option<crate::private_data::Store>,
+    ) -> Result<Self, String> {
         let agent = &preferences.agent;
         let optional = |name: &str| {
             (!name.is_empty())
                 .then(|| settings::model(path, name))
                 .transpose()
         };
-        let notes = agent
-            .notes
+        let mut notes = Vec::new();
+        if agent.share_vault {
+            notes.extend(agent.notes.iter().cloned());
+            if let Some(store) = store {
+                notes.extend(store.notes()?);
+            }
+        }
+        let notes = notes
             .iter()
             .map(|note| format!("{}\n{}", note.title, note.text))
             .collect::<Vec<_>>()
@@ -40,7 +50,9 @@ impl RunOptions {
             skills: agent
                 .skills
                 .iter()
-                .filter_map(|name| built_in(name))
+                .filter_map(|name| {
+                    built_in(name).or_else(|| Skill::parse(agent.custom_skills.get(name)?).ok())
+                })
                 .collect(),
             profile: Profile::new(notes),
         })

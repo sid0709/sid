@@ -5,7 +5,10 @@ mod icons;
 mod keymap;
 mod lively;
 mod pages;
+mod private_data;
 mod profile_picker;
+mod profile_transfer;
+mod services;
 mod sidebar;
 mod toolbar;
 mod viewport;
@@ -15,6 +18,9 @@ use std::io;
 
 #[cfg(not(target_os = "windows"))]
 pub fn run() -> io::Result<u8> {
+    if let Some(code) = app::command_line::early_action() {
+        return Ok(code);
+    }
     app::run(engine_cef::Startup::detect()?)
 }
 
@@ -36,6 +42,9 @@ pub unsafe extern "C" fn RunWinMain(
     sandbox: *mut std::ffi::c_void,
     _version: *const std::ffi::c_void,
 ) -> i32 {
+    if let Some(code) = app::command_line::early_action() {
+        return i32::from(code);
+    }
     // SAFETY: The CEF bootstrap owns the broker until this entry point returns.
     match unsafe { engine_cef::Startup::from_windows_bootstrap(sandbox) }.and_then(app::run) {
         Ok(code) => i32::from(code),
