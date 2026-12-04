@@ -56,6 +56,8 @@ pub(crate) enum Popup {
     AddFavorite,
     AddWorkspace,
     GroupTab(TabId),
+    /// Renames the group the tab is in.
+    RenameGroup(TabId),
     AddShortcut,
     /// The menus that hang from the agent panel's composer.
     SidOptions,
@@ -91,6 +93,7 @@ impl Popup {
                 | Self::AddFavorite
                 | Self::AddWorkspace
                 | Self::GroupTab(_)
+                | Self::RenameGroup(_)
         )
     }
 
@@ -161,6 +164,7 @@ pub(crate) fn panel(
             Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
             Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
             Popup::GroupTab(_) => input(browser, "Tab Group", "Group Tab", palette, cx),
+            Popup::RenameGroup(_) => input(browser, "Tab Group", "Rename Group", palette, cx),
             Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),
             Popup::AddShortcut => input(browser, "Add a Shortcut", "Add Address", palette, cx),
         });

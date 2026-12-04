@@ -153,11 +153,6 @@ impl ProfileWindow {
         }
     }
 
-    /// Whether the last run of this profile ended without closing its windows.
-    pub(crate) fn crashed(&self) -> bool {
-        self.store.crashed()
-    }
-
     /// Records the window's session as it is now, so that the windows survive a crash.
     pub(crate) fn checkpoint(&self, session: Session) {
         let Some(id) = self.id else { return };

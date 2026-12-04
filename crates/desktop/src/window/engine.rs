@@ -137,7 +137,7 @@ impl BrowserWindow {
                     self.favicons.remove(id, window);
                     self.forget_translation(id);
                     self.discard_tab_preview(id, window);
-                    if self.tabs.close(id) {
+                    if self.change_tabs(|tabs| tabs.close(id)) {
                         self.ensure_tab(window, cx);
                     }
                 }

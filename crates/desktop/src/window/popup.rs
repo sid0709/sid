@@ -61,6 +61,7 @@ impl BrowserWindow {
         if self.popup == Some(popup) {
             self.close_popup(window, cx);
         } else {
+            self.load_recently_closed();
             self.popup = Some(popup);
             self.popup_anchor = Some(window.mouse_position());
             self.engine.focus(false);
@@ -76,6 +77,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.load_recently_closed();
         #[cfg(target_os = "macos")]
         if crate::chrome::popup::native::show(self, popup, position, window, cx) {
             return;
@@ -163,6 +165,7 @@ impl BrowserWindow {
                 self.switch_workspace(workspace, window, cx);
             }
             Some(Popup::GroupTab(id)) => self.group_targets(id, &input),
+            Some(Popup::RenameGroup(id)) => self.rename_group_of(id, &input),
             Some(Popup::AddFavorite | Popup::AddShortcut | Popup::AddBookmark) => {
                 let address = if input.contains("://") {
                     web_address(&input)

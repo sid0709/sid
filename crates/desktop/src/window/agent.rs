@@ -50,7 +50,7 @@ impl BrowserWindow {
                     }
                     Err(error) => {
                         if existing.is_none() {
-                            self.tabs.close(tab);
+                            self.change_tabs(|tabs| tabs.close(tab));
                         }
                         self.finish_full_agent(Err(error), window, cx);
                     }

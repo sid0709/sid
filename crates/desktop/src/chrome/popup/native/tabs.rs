@@ -190,9 +190,15 @@ fn group_entries(browser: &BrowserWindow, group: &str) -> Vec<Entry> {
         .checked(color == current)
     });
     let (close, save, ungroup) = (group.to_owned(), group.to_owned(), group.to_owned());
+    let (rename, first) = (group.to_owned(), browser.tabs.group_ids(group).first().copied());
     let private = browser.kind.is_private();
     vec![
         Entry::Submenu("Color", colors.collect()),
+        Entry::item("Rename Group...", move |view, window, cx| {
+            if let Some(first) = first {
+                view.begin_input(Popup::RenameGroup(first), &rename, window, cx);
+            }
+        }),
         Separator,
         Entry::item("Close Group", move |view, window, cx| {
             view.close_group(&close, false, window, cx)
