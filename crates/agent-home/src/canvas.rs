@@ -14,6 +14,15 @@ use crate::{
     theme::{SfTheme, rgba_f},
 };
 
+/// A memory-to-skill link: its two ends' ids and the Bezier's start, control and end.
+type FlowCurve = (
+    &'static str,
+    &'static str,
+    (f32, f32),
+    (f32, f32),
+    (f32, f32),
+);
+
 fn qpt(p0: (f32, f32), c: (f32, f32), p1: (f32, f32), t: f32) -> (f32, f32) {
     let u = 1.0 - t;
     (
@@ -257,13 +266,7 @@ pub(crate) fn stage_neural_canvas(snap: NeuralSnapshot) -> impl IntoElement {
             }
 
             // Memory -> Skill curved links (also collect Bezier triples for ambient flow dots)
-            let mut flow_curves: Vec<(
-                &'static str,
-                &'static str,
-                (f32, f32),
-                (f32, f32),
-                (f32, f32),
-            )> = Vec::with_capacity(16);
+            let mut flow_curves: Vec<FlowCurve> = Vec::with_capacity(16);
             for mdef in MEMORIES {
                 let Some(mn) = snap.nodes.iter().find(|n| n.id == NodeId::Demo(mdef.id)) else {
                     continue;
@@ -365,6 +368,7 @@ pub(crate) fn paint_circle_stroke(
 }
 
 /// Paints a smooth spinning conic ring (`brand .orb` or `portal .ring`).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn paint_conic_ring(
     window: &mut Window,
     cx: f32,

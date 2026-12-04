@@ -70,7 +70,7 @@ pub(crate) fn render(
     let sid_image = home.active_sid_frame();
     let sid_scale = {
         let dt = (now_ms - home.clip_changed_ms) as f32;
-        if calm || dt >= 280.0 || dt < 0.0 {
+        if calm || !(0.0..280.0).contains(&dt) {
             1.0
         } else {
             let t = (dt / 280.0).clamp(0.0, 1.0);
@@ -226,7 +226,7 @@ pub(crate) fn render(
                                         || (0.33..0.41).contains(&f)
                                         || (0.66..0.74).contains(&f);
                                     if on { alpha_mult } else { 0.0 }
-                                } else if f >= 0.62 && f <= 0.92 {
+                                } else if (0.62..=0.92).contains(&f) {
                                     let k = if f <= 0.80 {
                                         (f - 0.62) / 0.18
                                     } else {
@@ -293,8 +293,7 @@ pub(crate) fn render(
                             // 8. Done burst rings (2 expanding 1.4s ripples)
                             if clip == SidClip::Done
                                 && !calm
-                                && done_elapsed >= 0.0
-                                && done_elapsed < 2800.0
+                                && (0.0..2800.0).contains(&done_elapsed)
                             {
                                 let p = (done_elapsed % 1400.0) / 1400.0;
                                 let ease = 1.0 - (1.0 - p).powi(2);

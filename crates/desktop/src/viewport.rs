@@ -31,10 +31,13 @@ pub(crate) fn capture(overlay: Rc<Cell<Option<OverlayRect>>>, radius: i32) -> im
     .size_full()
 }
 
+/// Each side of a split view: its tab and where its page is drawn.
+type SplitBounds = [(Option<browser_core::TabId>, Option<Viewport>); 2];
+
 #[derive(Default)]
 pub(crate) struct ViewportState {
     bounds: Rc<Cell<Option<Viewport>>>,
-    split_bounds: Rc<Cell<[(Option<browser_core::TabId>, Option<Viewport>); 2]>>,
+    split_bounds: Rc<Cell<SplitBounds>>,
     overlay: Rc<Cell<Option<OverlayRect>>>,
     #[cfg(target_os = "linux")]
     frames: offscreen::ViewFrames,

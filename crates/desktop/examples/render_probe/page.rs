@@ -23,7 +23,7 @@ pub fn seed_for(url: &str) -> u8 {
 pub fn render_bgra(width: u32, height: u32, scroll: i32, seed: u8) -> RgbaImage {
     let mut image = RgbaImage::new(width, height);
     let stride = width as usize * 4;
-    let pixels = image.as_mut_ptr() as *mut u8;
+    let pixels = image.as_mut_ptr();
     for y in 0..height as usize {
         let band = ((y as i32 + scroll).div_euclid(36)).rem_euclid(5) as u8;
         let (blue, green, red) = band_color(band.wrapping_add(seed));

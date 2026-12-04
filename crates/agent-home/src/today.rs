@@ -285,7 +285,7 @@ fn today_row(
 ) -> impl IntoElement {
     let id = item.id;
     let age_ms = (now_ms - item.born_ms) as f32;
-    let enter_t = if age_ms < 0.0 || age_ms >= 800.0 {
+    let enter_t = if !(0.0..800.0).contains(&age_ms) {
         1.0
     } else {
         (age_ms / 800.0).clamp(0.0, 1.0)

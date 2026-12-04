@@ -195,7 +195,7 @@ wrap_load_handler! {
             message: Option<&CefString>,
             failed_url: Option<&CefString>,
         ) {
-            if error == Errorcode::ABORTED || !frame.is_some_and(|frame| frame.is_main() == 1) {
+            if error == Errorcode::ABORTED || frame.is_none_or(|frame| frame.is_main() != 1) {
                 return;
             }
             if failed_url.is_some_and(|url| url.to_string().starts_with("sid://")) {

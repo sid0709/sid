@@ -90,15 +90,14 @@ impl BrowserWindow {
                 browser.lasso_watch.retry_after = result
                     .is_err()
                     .then(|| Instant::now() + Duration::from_secs(1));
-                if page.is_current(browser) && window.is_window_active() {
-                    if let Ok(Some(event)) = result {
-                        match event {
-                            Gesture::Area => browser.select_for_agent(true, window, cx),
-                            Gesture::Text(text) => browser.show_lasso_actions(
-                                super::Selection::text(&text),
-                                window,
-                                cx,
-                            ),
+                if page.is_current(browser)
+                    && window.is_window_active()
+                    && let Ok(Some(event)) = result
+                {
+                    match event {
+                        Gesture::Area => browser.select_for_agent(true, window, cx),
+                        Gesture::Text(text) => {
+                            browser.show_lasso_actions(super::Selection::text(&text), window, cx)
                         }
                     }
                 }

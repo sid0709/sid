@@ -110,6 +110,7 @@ impl Pages {
         pages
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn publish(
         &self,
         profile: &Profile,

@@ -73,7 +73,7 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
 }
 
 fn preferred(languages: &[String]) -> String {
-    let mut codes: Vec<_> = TRANSLATION_LANGUAGES.iter().copied().collect();
+    let mut codes = TRANSLATION_LANGUAGES.to_vec();
     codes.extend([
         ("en-US", "English (United States)"),
         ("en-GB", "English (United Kingdom)"),

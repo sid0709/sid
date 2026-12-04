@@ -142,7 +142,7 @@ impl Resolver for PublicResolver {
                         && !ip.is_link_local()
                         && a != 0
                         && a < 224
-                        && !(a == 100 && (64..128).contains(&b))
+                        && (a != 100 || !(64..128).contains(&b))
                 }
                 IpAddr::V6(ip) => {
                     matches!(ip.segments(), [first, second, ..] if (0x2000..0x4000).contains(&first)

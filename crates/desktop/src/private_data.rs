@@ -10,6 +10,8 @@ pub(crate) use presence::confirm_card_use;
 pub(crate) use records::{Address, Login, Record, RecordKind, Summary};
 pub(crate) use store::Store;
 
+// Short-lived: a change is made, handed to the store and dropped.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum Change {
     Refresh,
     Clear(Vec<RecordKind>),
