@@ -109,6 +109,7 @@ pub(super) fn mark(
     window_height: f32,
     spin: usize,
     focused: bool,
+    motion: browser_core::StartMotion,
 ) -> impl IntoElement {
     let width = height * 0.8256;
     div()
@@ -127,38 +128,54 @@ pub(super) fn mark(
                     .shadow(vec![shadow(0., height * 0.5, (color << 8) | 0x43)]),
             )
         })
-        .child(
-            gpui::svg()
-                .path("sid-glow.svg")
-                .absolute()
-                .left(px(-height * 0.32))
-                .top(px(-height * 0.32))
-                .w(px(width + height * 0.64))
-                .h(px(height * 1.64))
-                .text_color(rgb(color))
-                .with_animation(
-                    ("start-glow", spin),
-                    Animation::new(Duration::from_millis(900))
-                        .with_easing(|t| 1. - (1. - t).powi(4)),
-                    |glow, t| glow.opacity(0.42 * t),
-                ),
-        )
-        .child(
-            gpui::svg()
-                .path("sid-mark")
-                .w(px(width))
-                .h(px(height))
-                .text_color(rgb(color))
-                .with_animation(
-                    ("start-mark", spin),
-                    Animation::new(Duration::from_millis(900))
-                        .with_easing(|t| 1. - (1. - t).powi(4)),
-                    |logo, t| {
-                        logo.opacity(t).with_transformation(
-                            Transformation::rotate(radians(-PI * (1. - t)))
-                                .with_scaling(size(0.55 + 0.45 * t, 0.55 + 0.45 * t)),
-                        )
-                    },
-                ),
-        )
+        .children(mark_layers(width, height, color, spin, motion))
+}
+
+fn mark_layers(
+    width: f32,
+    height: f32,
+    color: u32,
+    spin: usize,
+    motion: browser_core::StartMotion,
+) -> [gpui::AnyElement; 2] {
+    use browser_core::StartMotion;
+
+    let glow = gpui::svg()
+        .path("sid-glow.svg")
+        .absolute()
+        .left(px(-height * 0.32))
+        .top(px(-height * 0.32))
+        .w(px(width + height * 0.64))
+        .h(px(height * 1.64))
+        .text_color(rgb(color));
+    let logo = gpui::svg()
+        .path("sid-mark")
+        .w(px(width))
+        .h(px(height))
+        .text_color(rgb(color));
+    let (duration, rotation) = match motion {
+        StartMotion::Cinematic => (900, PI),
+        StartMotion::Quick => (280, 0.),
+        StartMotion::Still => {
+            return [
+                glow.opacity(0.42).into_any_element(),
+                logo.into_any_element(),
+            ];
+        }
+    };
+    let animation =
+        || Animation::new(Duration::from_millis(duration)).with_easing(|t| 1. - (1. - t).powi(4));
+    [
+        glow.with_animation(("start-glow", spin), animation(), |glow, t| {
+            glow.opacity(0.42 * t)
+        })
+        .into_any_element(),
+        logo.with_animation(("start-mark", spin), animation(), move |logo, t| {
+            logo.opacity(t).with_transformation(
+                Transformation::rotate(radians(-rotation * (1. - t)))
+                    .with_scaling(size(0.55 + 0.45 * t, 0.55 + 0.45 * t)),
+            )
+        })
+        .into_any_element(),
+    ]
 }

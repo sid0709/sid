@@ -1,7 +1,7 @@
 use super::esc;
 
 pub(super) fn icon(name: &str, size: u8) -> String {
-    crate::icons::web_icon(name, size)
+    super::icons::icon(name, size, 1.8)
 }
 
 pub(super) fn group(title: &str, detail: &str, rows: &str) -> String {
@@ -22,7 +22,10 @@ pub(super) fn description(title: &str, detail: &str) -> String {
     } else {
         format!(r#"<span class="detail">{}</span>"#, esc(detail))
     };
-    format!("<div><strong>{}</strong>{detail}</div>", esc(title))
+    format!(
+        r#"<div class="texts"><strong>{}</strong>{detail}</div>"#,
+        esc(title)
+    )
 }
 
 pub(super) fn row(title: &str, detail: &str, control: &str) -> String {
@@ -52,7 +55,7 @@ pub(super) fn on(enabled: bool) -> &'static str {
 pub(super) fn switch(key: &str, back: &str, label: &str, enabled: bool) -> String {
     format!(
         r#"<form class="inline-form" method="post" action="{}"><!--sid-form-token--><button class="switch" role="switch" type="submit" name="value" value="{}" aria-label="{}" aria-checked="{enabled}"></button></form>"#,
-        action(key, back),
+        esc(&action(key, back)),
         on(!enabled),
         esc(label),
     )
@@ -61,7 +64,7 @@ pub(super) fn switch(key: &str, back: &str, label: &str, enabled: bool) -> Strin
 pub(super) fn submit(key: &str, value: &str, back: &str, label: &str) -> String {
     format!(
         r#"<form class="inline-form" method="post" action="{}"><!--sid-form-token--><button class="button" type="submit" name="value" value="{value}">{}</button></form>"#,
-        action(key, back),
+        esc(&action(key, back)),
         esc(label),
         value = esc(value),
     )
@@ -91,7 +94,7 @@ pub(super) fn segment(
     format!(
         r#"<form class="segment" aria-label="{}" method="post" action="{}"><!--sid-form-token-->{buttons}</form>"#,
         esc(name),
-        action(key, back)
+        esc(&action(key, back))
     )
 }
 
@@ -139,10 +142,83 @@ pub(super) fn select(name: &str, label: &str, choices: &[(&str, &str)], selected
 }
 
 pub(super) fn confirm(key: &str, value: &str, back: &str, label: &str, question: &str) -> String {
-    let form = submit(key, value, back, label);
-    format!(
-        r#"<details class="confirm"><summary class="button">{}</summary><div><p>{}</p>{form}</div></details>"#,
+    let action = esc(&action(key, back));
+    let form = format!(
+        r#"<form class="inline-form" method="post" action="{action}"><!--sid-form-token--><button class="button primary" name="value" value="{}">{}</button></form>"#,
+        esc(value),
         esc(label),
-        esc(question),
+    );
+    let actions = format!(
+        r#"<div class="sheet-actions">{}{form}</div>"#,
+        cancel_button()
+    );
+    sheet(label, label, question, &actions, None)
+}
+
+pub(super) fn popup(
+    key: &str,
+    back: &str,
+    label: &str,
+    choices: &[(&str, &str)],
+    selected: &str,
+) -> String {
+    format!(
+        r#"<form class="inline-form auto-select" method="post" action="{}"><!--sid-form-token-->{}<button type="submit" hidden>Save</button></form>"#,
+        esc(&action(key, back)),
+        select("value", label, choices, selected),
+    )
+}
+
+pub(super) fn sheet(
+    button: &str,
+    title: &str,
+    detail: &str,
+    content: &str,
+    glyph: Option<&str>,
+) -> String {
+    let trigger = match glyph {
+        Some(glyph) => format!(
+            r#"<button type="button" class="icon-button" data-open-sheet aria-label="{}" title="{}">{}</button>"#,
+            esc(button),
+            esc(button),
+            icon(glyph, 15)
+        ),
+        None => format!(
+            r#"<button type="button" class="button" data-open-sheet>{}</button>"#,
+            esc(button)
+        ),
+    };
+    let description = if detail.is_empty() {
+        String::new()
+    } else {
+        format!("<p>{}</p>", esc(detail))
+    };
+    format!(
+        r#"<span class="sheet-control">{trigger}<dialog class="sheet" aria-label="{}"><h2>{}</h2>{description}{content}</dialog></span>"#,
+        esc(title),
+        esc(title),
+    )
+}
+
+pub(super) fn cancel_button() -> &'static str {
+    r#"<button type="button" class="button" data-close-sheet>Cancel</button>"#
+}
+
+pub(super) fn icon_submit(
+    key: &str,
+    value: &str,
+    back: &str,
+    label: &str,
+    glyph: &str,
+    disabled: bool,
+) -> String {
+    format!(
+        r#"<form class="inline-form" method="post" action="{}"><!--sid-form-token--><button class="icon-button" name="value" value="{}" aria-label="{}" title="{}" {}>{}</button></form>"#,
+        esc(&action(key, back)),
+        esc(value),
+        esc(label),
+        esc(label),
+        if disabled { "disabled" } else { "" },
+        icon(glyph, 15),
     )
 }

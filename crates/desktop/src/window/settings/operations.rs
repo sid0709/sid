@@ -1,7 +1,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use engine_cef::{PageReply, PageRequest};
-use gpui::{AppContext as _, Context, PathPromptOptions, Window};
+use gpui::{AppContext as _, Context, Window};
 
 use crate::{pages::Operation, window::BrowserWindow};
 
@@ -32,6 +32,22 @@ impl BrowserWindow {
                     self.refresh_settings_page();
                 }
                 Operation::CheckForUpdates => self.check_release(window, cx),
+                Operation::UpdateShields => self.update_shields(window, cx),
+                Operation::AddDictionaryWord(word) => {
+                    let added = self.engine.add_dictionary_word(&word);
+                    self.internal_pages.status(
+                        if added {
+                            "Word sent to the browser’s dictionary."
+                        } else {
+                            "The browser’s dictionary is unavailable."
+                        },
+                        !added,
+                    );
+                    self.refresh_settings_page();
+                }
+                Operation::AgentCredentials(change) => {
+                    self.update_agent_credentials(change, window, cx)
+                }
                 Operation::InstallCommand => self.install_user_command(window, cx),
                 Operation::Service(action) => self.run_service(action, window, cx),
                 Operation::Private(change) => self.update_private_data(change, window, cx),
@@ -47,6 +63,15 @@ impl BrowserWindow {
                     self.reveal_settings_directory(directory, cx);
                 }
                 Operation::ImportProfile => self.show_import(window, cx),
+                Operation::OpenProfile(id) => self.open_profile(Some(id), window, cx),
+                Operation::EditProfile(id) => self.show_profile_picker(
+                    crate::profile_picker::PickerMode::Rename(id),
+                    window,
+                    cx,
+                ),
+                Operation::AddProfile => {
+                    self.show_profile_picker(crate::profile_picker::PickerMode::Add, window, cx)
+                }
                 Operation::RevealProfile => {
                     let directory = self
                         .session_file
@@ -93,49 +118,6 @@ impl BrowserWindow {
         }
         if !clearing.is_empty() {
             self.finish_clearing(clearing, window, cx);
-        }
-    }
-
-    fn choose_downloads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let chooser = cx.prompt_for_paths(PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: Some("Choose download folder".into()),
-        });
-        cx.spawn_in(window, async move |view, cx| {
-            let Ok(Ok(Some(mut paths))) = chooser.await else {
-                return;
-            };
-            let Some(path) = paths.pop() else {
-                return;
-            };
-            let _ = view.update_in(cx, |browser, _, cx| {
-                if path.to_str().is_some() {
-                    browser.profile.preferences.downloads.directory = Some(path);
-                    browser
-                        .engine
-                        .set_download_preferences(&browser.profile.preferences.downloads);
-                    browser.save_profile();
-                    browser.publish_internal_pages(cx);
-                } else {
-                    browser
-                        .internal_pages
-                        .status("Choose a folder with a Unicode path.", true);
-                }
-                browser.refresh_settings_page();
-            });
-        })
-        .detach();
-    }
-
-    fn reveal_settings_directory(&self, directory: Option<PathBuf>, cx: &mut Context<Self>) {
-        if let Some(path) = directory.filter(|path| path.is_dir()) {
-            cx.reveal_path(&path);
-        } else {
-            self.internal_pages
-                .status("This folder is unavailable.", true);
-            self.refresh_settings_page();
         }
     }
 

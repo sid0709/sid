@@ -51,11 +51,16 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
                 .iter()
                 .map(|(_, key, label)| (*key, *label))
                 .collect();
-            let select = select("value", "Secure DNS provider", &options, mode.key());
             row(
                 "Secure DNS",
                 "Choose how Chromium resolves names across Sid.",
-                &form("secure-dns", "privacy", &select, "Save"),
+                &popup(
+                    "secure-dns",
+                    "privacy",
+                    "Secure DNS provider",
+                    &options,
+                    mode.key(),
+                ),
             )
         });
     let privacy = card(
@@ -76,69 +81,89 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
                 "Manage permissions and site exceptions.",
                 "sid://settings/content",
             ),
-            row_link("Browsing history", "", "sid://history"),
+            row_link("Browsing history", "", "sid://settings/history"),
         ]
         .concat(),
     );
-    [clear, cookies, privacy].concat()
+    [super::shields::page(snap), clear, cookies, privacy].concat()
 }
 
 fn clear_data(snap: &PageSnapshot) -> String {
     let history = format!("{} pages remembered by this profile.", snap.history.len());
-    let fields: String = [
-        ("history", "Browsing history", history.as_str()),
+    let mut fields = [
+        ("history", "Browsing history", history.as_str(), true),
         (
             "downloads",
             "Download history",
-            "Remove entries from the Downloads page. Downloaded files are kept.",
+            "Remove the list of downloads. Files stay on this computer.",
+            true,
         ),
-        ("cookies", "Cookies", "You may be signed out of websites."),
+        (
+            "cookies",
+            "Cookies and other site data",
+            "You may be signed out of websites.",
+            false,
+        ),
         (
             "cache",
             "Cached images and files",
             "Some pages may load more slowly on your next visit.",
+            true,
         ),
     ]
-    .into_iter()
-    .map(|(key, label, detail)| {
-        format!(
-            r#"<label class="row">{}<input type="checkbox" name="{key}"></label>"#,
-            description(label, detail)
-        )
-    })
-    .collect();
-    let private_fields: String = if snap.guest {
-        String::new()
-    } else {
-        [
+    .map(|(key, title, detail, checked)| check(key, title, detail, checked))
+    .concat();
+    if !snap.guest {
+        for (key, label, detail) in [
             (
                 "saved-logins",
-                "Saved sign-ins",
+                "Saved passwords",
                 "Remove passwords and usernames from this profile.",
             ),
             (
                 "saved-cards",
                 "Payment methods",
-                "Remove the cards saved by Sid.",
+                "Remove cards saved for Autofill.",
             ),
             (
                 "saved-addresses",
                 "Addresses",
                 "Remove addresses saved for Autofill.",
             ),
-        ]
-        .into_iter()
-        .map(|(key, label, detail)| {
-            format!(
-                r#"<label class="row">{}<input type="checkbox" name="{key}"></label>"#,
-                description(label, detail)
-            )
-        })
-        .collect()
-    };
-    let action = action("clear-data", "privacy");
+            (
+                "site-permissions",
+                "Site permissions",
+                "Reset each site’s choices to the profile defaults.",
+            ),
+        ] {
+            fields.push_str(&check(key, label, detail, false));
+        }
+    }
+    let heading = row(
+        "Clear browsing data",
+        "",
+        r#"<span class="detail">All time</span>"#,
+    );
+    let button = sheet(
+        "Clear data…",
+        "Clear browsing data?",
+        "This removes the selected data from this profile.",
+        &format!(
+            r#"<div class="sheet-actions">{}<button class="button primary" type="submit" name="value" value="confirm">Clear data</button></div>"#,
+            cancel_button(),
+        ),
+        None,
+    );
+    let action = esc(&action("clear-data", "privacy"));
+    card(&format!(
+        r#"<form action="{action}" method="post" data-clear-data><!--sid-form-token-->{heading}{fields}<div class="row row-end">{button}</div></form>"#,
+    ))
+}
+
+fn check(key: &str, title: &str, detail: &str, checked: bool) -> String {
+    let checked = if checked { " checked" } else { "" };
     format!(
-        r#"<section class="section"><div class="section-head"><h2>Clear browsing data</h2><p>Choose the data to remove from this profile across all time.</p></div><div class="card"><form action="{}" method="post"><!--sid-form-token-->{fields}{private_fields}<div class="row"><details class="confirm"><summary class="button">Clear data…</summary><div><p>Clear the selected data?</p><button class="button" name="value" value="confirm">Clear data</button></div></details></div></form></div></section>"#,
-        esc(&action),
+        r#"<label class="row">{}<input type="checkbox" name="{key}"{checked}></label>"#,
+        description(title, detail)
     )
 }

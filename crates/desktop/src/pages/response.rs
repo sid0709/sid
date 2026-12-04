@@ -1,27 +1,28 @@
 use browser_core::{InternalUrl, Route, route};
 use engine_cef::{InternalPage, InternalRequest};
 
-use super::{Operation, PageSnapshot, Pages, builtin, frame, frame::esc, settings};
+use super::{Operation, PageSnapshot, Pages, frame, frame::esc, settings};
 
 impl Pages {
     pub(super) fn respond(&self, request: InternalRequest) -> InternalPage {
         let Some(routed) = route(&request.url) else {
-            return html(404, "Sid", missing_html(&request.url), false);
+            return html(
+                404,
+                "Sid",
+                missing_html(&request.url),
+                self.lock().snapshot.is_light(),
+            );
         };
         match routed {
             Route::Start => redirect("about:blank", 302),
             Route::Redirect(target) => redirect(&target, 302),
-            Route::Page(mut url) => {
-                if url.host == "password-manager" {
-                    url.host = "settings".into();
-                    url.path = "sign-in".into();
-                }
+            Route::Page(url) => {
                 if url.host == "settings"
                     && let Some(action) = url.path.strip_prefix("apply/")
                 {
                     let mut state = self.lock();
                     let Some(form) = request.form.as_deref() else {
-                        return html(403, "Settings", "<h1>Open Settings to change this preference</h1><p><a href=\"sid://settings\">Settings</a></p>".into(), state.snapshot.light);
+                        return html(403, "Settings", "<h1>Open Settings to change this preference</h1><p><a href=\"sid://settings\">Settings</a></p>".into(), state.snapshot.is_light());
                     };
                     state.snapshot.status = None;
                     if !state.mutate(action, form) {
@@ -31,6 +32,17 @@ impl Pages {
                     return redirect(&back_target(&url.query), 303);
                 }
                 let mut state = self.lock();
+                if url.host == "settings"
+                    && matches!(url.path.as_str(), "" | "agent")
+                    && !state.snapshot.guest
+                    && !state.agent_credentials_requested
+                {
+                    state.agent_credentials_requested = true;
+                    state.pending = true;
+                    state.operations.push(Operation::AgentCredentials(
+                        crate::sidebar::settings::Change::Inspect,
+                    ));
+                }
                 if request.form.is_none()
                     && url.host == "settings"
                     && matches!(
@@ -57,7 +69,9 @@ impl Pages {
                         .push(Operation::Private(crate::private_data::Change::Refresh));
                 }
                 if matches!(url.host.as_str(), "page-source" | "page-qr") {
-                    return state.context_documents.render(&url, state.snapshot.light);
+                    return state
+                        .context_documents
+                        .render(&url, state.snapshot.is_light());
                 }
                 let snapshot = state.snapshot.clone();
                 drop(state);
@@ -68,11 +82,7 @@ impl Pages {
 }
 
 fn render_page(url: InternalUrl, snap: &PageSnapshot, request: &InternalRequest) -> InternalPage {
-    let (body, status) = if url.host == "settings" {
-        settings::page(&url, snap)
-    } else {
-        builtin::render(&url, snap, request)
-    };
+    let (body, status) = settings::page(&url, snap, request);
     // This marker is emitted only by built-in forms. User data is HTML-escaped.
     let form_token = format!(
         r#"<input type="hidden" name="sid_form_token" value="{}">"#,
@@ -129,7 +139,7 @@ fn html(status: i32, title: &str, body: String, light: bool) -> InternalPage {
     InternalPage {
         status,
         mime: "text/html".into(),
-        body: frame::document(light, title, "", &body, "").into_bytes(),
+        body: frame::document(light, title, &body).into_bytes(),
         redirect: None,
     }
 }

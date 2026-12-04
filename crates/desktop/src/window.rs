@@ -1,4 +1,5 @@
 mod agent;
+mod appearance;
 mod bookmark_editor;
 mod bookmarks;
 mod context_page;
@@ -17,6 +18,7 @@ mod page_interaction;
 mod profile;
 mod profile_state;
 mod settings;
+mod suggestions;
 mod translation;
 mod view;
 
@@ -36,7 +38,7 @@ use agent_home::{AgentHome, LiveRequest};
 use crate::{
     address_bar::AddressBar,
     app,
-    chrome::{RailMotion, WORKSPACES, popup::Popup},
+    chrome::{RailMotion, WORKSPACES, popup::Popup, tabs::HorizontalTabScroll},
     sidebar::{Sidebar, agent::Run},
     viewport::ViewportState,
 };
@@ -49,6 +51,8 @@ pub(crate) struct BrowserWindow {
     find_input: Entity<AddressBar>,
     find: find::FindState,
     translation: translation::Translations,
+    suggestions: suggestions::Suggestions,
+    address_new_tab: bool,
     pub(crate) tabs: Tabs,
     pub(crate) profile: Profile,
     pub(crate) popup: Option<Popup>,
@@ -56,6 +60,7 @@ pub(crate) struct BrowserWindow {
     pub(crate) popup_anchor: Option<gpui::Point<gpui::Pixels>>,
     pub(crate) page_menu: PageMenu,
     pub(crate) rail: RailMotion,
+    pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) start_spin: usize,
     pub(crate) start_customize: bool,
     pub(crate) clock: time::OffsetDateTime,
@@ -89,16 +94,15 @@ impl BrowserWindow {
     ) -> Self {
         let profile_id = kind.id();
         let session_file = disk.as_ref().map(|disk| disk.path().to_path_buf());
-        let mut profile = disk
+        let profile = disk
             .as_ref()
             .map(|disk| disk.snapshot().1)
             .unwrap_or_default();
         let address = cx.new(|cx| AddressBar::new(cx, visible_address(&tabs)));
         let sidebar = Sidebar::new(cx);
-        if profile.follow_system_theme {
-            profile.light = light_appearance(window);
-        }
-        let internal_pages = crate::pages::Pages::new(&mut engine, &profile, profile_id.is_none());
+        let system_light = crate::appearance::system_is_light(window);
+        let internal_pages =
+            crate::pages::Pages::new(&mut engine, &profile, profile_id.is_none(), system_light);
         engine.set_site_preferences(&profile.site_preferences);
         engine.set_web_preferences(&profile.preferences.web);
         engine.set_download_preferences(&profile.preferences.downloads);
@@ -110,6 +114,8 @@ impl BrowserWindow {
             find_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Find in page")),
             find: Default::default(),
             translation: Default::default(),
+            suggestions: Default::default(),
+            address_new_tab: false,
             profile_baseline: disk.as_ref().map(|disk| (disk.revision(), profile.clone())),
             disk,
             kind,
@@ -119,6 +125,7 @@ impl BrowserWindow {
             popup_anchor: None,
             page_menu: PageMenu::default(),
             rail: RailMotion::default(),
+            horizontal_tab_scroll: HorizontalTabScroll::default(),
             start_spin: 0,
             start_customize: false,
             clock: local_now(),
@@ -129,7 +136,7 @@ impl BrowserWindow {
             session_file,
             closing: false,
             google_sign_in: None,
-            system_light: light_appearance(window),
+            system_light,
             internal_pages,
             error: None,
             viewport: ViewportState::default(),
@@ -142,6 +149,19 @@ impl BrowserWindow {
         app::install_window_lifecycle(window, cx);
         cx.observe(&browser.find_input, |view, _, cx| view.query_find(cx))
             .detach();
+        cx.observe_in(&browser.address, window, |view, _, window, cx| {
+            view.request_suggestions(window, cx);
+        })
+        .detach();
+        cx.on_blur(
+            &browser.address.read(cx).focus_handle(cx),
+            window,
+            |view, _, cx| {
+                view.address_new_tab = false;
+                view.clear_suggestions(cx);
+            },
+        )
+        .detach();
         cx.observe(&browser.popup_input, |view, _, cx| {
             if view.popup == Some(Popup::TabSearch) {
                 cx.notify();
@@ -150,18 +170,8 @@ impl BrowserWindow {
         .detach();
         #[cfg(target_os = "macos")]
         crate::icons::sync_dock_icon(window.appearance());
-        cx.observe_window_appearance(window, |browser, window, cx| {
-            #[cfg(target_os = "macos")]
-            crate::icons::sync_dock_icon(window.appearance());
-            browser.system_light = light_appearance(window);
-            if browser.profile.follow_system_theme {
-                browser.profile.light = browser.system_light;
-                browser.publish_internal_pages(cx);
-                browser.refresh_settings_page();
-                cx.notify();
-            }
-        })
-        .detach();
+        cx.observe_window_appearance(window, Self::system_appearance_changed)
+            .detach();
         for input in [
             &browser.address,
             &browser.home_search,
@@ -239,9 +249,7 @@ impl BrowserWindow {
             if let Some(disk) = &self.disk {
                 disk.close(self.tabs.snapshot(), quitting);
             }
-            for tab in self.tabs.iter() {
-                self.engine.close(tab.id);
-            }
+            self.engine.close_all();
         }
     }
 
@@ -362,13 +370,6 @@ impl BrowserWindow {
 
 pub(crate) fn local_now() -> time::OffsetDateTime {
     time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
-}
-
-fn light_appearance(window: &Window) -> bool {
-    matches!(
-        window.appearance(),
-        gpui::WindowAppearance::Light | gpui::WindowAppearance::VibrantLight
-    )
 }
 
 fn visible_address(tabs: &Tabs) -> String {

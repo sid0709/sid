@@ -7,7 +7,7 @@ pub use interaction::PageInteraction;
 pub use translation::TranslationRequest;
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
     rc::Rc,
     sync::mpsc::Sender,
@@ -91,6 +91,12 @@ fn evaluate(world: i64, operation: &str, args: Value) -> (&'static str, Value) {
 
 type Pending = Rc<RefCell<HashMap<i32, (Instant, Sender<PageReply>)>>>;
 
+pub(crate) fn next_id(counter: &Cell<i32>) -> i32 {
+    let id = counter.get().checked_add(1).unwrap_or(1);
+    counter.set(id);
+    id
+}
+
 pub(crate) struct DevTools {
     _registration: Registration,
     pending: Pending,
@@ -106,7 +112,13 @@ impl DevTools {
         })
     }
 
-    pub(crate) fn send(&self, host: &BrowserHost, request: PageRequest, reply: Sender<PageReply>) {
+    pub(crate) fn send(
+        &self,
+        host: &BrowserHost,
+        id: i32,
+        request: PageRequest,
+        reply: Sender<PageReply>,
+    ) {
         let (method, params) = request.protocol();
         let encoded = params.to_string();
         let parsed = parse_json_buffer(Some(encoded.as_bytes()), JsonParserOptions::RFC);
@@ -118,7 +130,7 @@ impl DevTools {
         };
         // CEF assigns an ID synchronously and delivers its result on the UI thread asynchronously.
         let id =
-            host.execute_dev_tools_method(0, Some(&CefString::from(method)), Some(&mut params));
+            host.execute_dev_tools_method(id, Some(&CefString::from(method)), Some(&mut params));
         if id == 0 {
             let _ = reply.send(Err(format!("Chromium could not start {method}.")));
         } else {

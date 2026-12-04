@@ -12,7 +12,8 @@ impl Page {
         }
     }
 
-    pub(crate) fn inspect(&self, x: i32, y: i32) {
+    #[cfg(not(target_os = "macos"))]
+    pub(crate) fn inspect(&self, x: i32, y: i32) -> std::io::Result<()> {
         if let Some(host) = self.host() {
             #[cfg(target_os = "windows")]
             let mut window =
@@ -22,6 +23,7 @@ impl Page {
             window.runtime_style = RuntimeStyle::ALLOY;
             host.show_dev_tools(Some(&window), None, None, Some(&Point { x, y }));
         }
+        Ok(())
     }
 
     pub(crate) fn download(&self, address: &str) -> bool {

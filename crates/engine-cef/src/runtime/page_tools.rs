@@ -20,10 +20,11 @@ impl Engine {
         }
     }
 
-    pub fn inspect(&self, id: TabId, x: i32, y: i32) {
-        if let Some(page) = self.pages.get(&id) {
-            page.inspect(x, y);
+    pub fn inspect(&mut self, id: TabId, x: i32, y: i32) -> std::io::Result<()> {
+        if let Some(page) = self.pages.get_mut(&id) {
+            page.inspect(x, y)?;
         }
+        Ok(())
     }
 
     pub fn run_page_script(&self, id: TabId, script: &str) {

@@ -2,6 +2,7 @@ use browser_core::NavigationCommand;
 use gpui::{Context, Div, Render, Window, div, prelude::*, px, rgb};
 
 use crate::{
+    address_bar::{NextSuggestion, PreviousSuggestion},
     chrome::{self, GUTTER, bookmarks, popup, tabs},
     keymap::*,
     toolbar,
@@ -30,13 +31,17 @@ impl BrowserWindow {
         let size = window.viewport_size();
         let width = size.width.to_f64() as f32;
         let sidebar_width = self.sidebar.width(width);
-        let mut palette = chrome::palette(self.profile.light);
+        let mut palette = chrome::palette(self.is_light());
         palette.accent = self.profile.accent;
+        if let Some(tint) = &self.profile.preferences.theme_tint {
+            palette.canvas = tint.canvas_color(palette.canvas, self.is_light());
+        }
         let horizontal = self.uses_horizontal_tabs(width);
         let rail_visible = !horizontal && !self.profile.hide_tabs;
         let (rail_width, moving) = if horizontal {
             (0., false)
         } else {
+            self.horizontal_tab_scroll.hide();
             self.rail.width(rail_visible)
         };
         if moving {
@@ -62,7 +67,7 @@ impl BrowserWindow {
                 root.child(tabs::vertical(self, rail_width, palette, window, cx))
             })
             .when(self.profile.agent_panel_left, |root| {
-                root.child(self.sidebar.render(sidebar_width, self.profile.light, cx))
+                root.child(self.sidebar.render(sidebar_width, self.is_light(), cx))
             })
             .child(
                 div()
@@ -93,7 +98,7 @@ impl BrowserWindow {
                     ),
             )
             .when(!self.profile.agent_panel_left, |root| {
-                root.child(self.sidebar.render(sidebar_width, self.profile.light, cx))
+                root.child(self.sidebar.render(sidebar_width, self.is_light(), cx))
             })
             .when_some(page_popup, |root, popup| {
                 root.child(
@@ -142,7 +147,7 @@ impl BrowserWindow {
             .on_action(
                 cx.listener(|view, _: &FocusAddress, window, cx| view.focus_address(window, cx)),
             )
-            .on_action(cx.listener(|view, _: &NewTab, window, cx| view.new_tab(window, cx)))
+            .on_action(cx.listener(|view, _: &NewTab, window, cx| view.request_new_tab(window, cx)))
             .on_action(cx.listener(|view, _: &NewWindow, window, cx| {
                 view.open_new_window(view.kind, window, cx);
             }))
@@ -172,7 +177,7 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &ToggleTabRail, _, cx| view.toggle_rail(cx)))
             .on_action(cx.listener(|view, _: &BookmarkPage, _, cx| view.toggle_bookmark(cx)))
             .on_action(cx.listener(|view, _: &OpenHistory, window, cx| {
-                view.toggle_popup(popup::Popup::History, window, cx)
+                view.open_builtin("sid://settings/history", window, cx)
             }))
             .on_action(cx.listener(|view, _: &Quit, window, cx| view.request_quit(window, cx)))
             .on_action(cx.listener(|view, _: &LassoPage, window, cx| {
@@ -200,6 +205,14 @@ impl BrowserWindow {
                 }
             }))
             .on_action(cx.listener(Self::submit))
+            .on_action(
+                cx.listener(|view, _: &NextSuggestion, _, cx| view.select_suggestion(true, cx)),
+            )
+            .on_action(
+                cx.listener(|view, _: &PreviousSuggestion, _, cx| {
+                    view.select_suggestion(false, cx)
+                }),
+            )
             .on_action(cx.listener(Self::cancel_edit))
     }
 }

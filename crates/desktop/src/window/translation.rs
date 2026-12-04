@@ -21,6 +21,11 @@ struct Translation {
 }
 
 impl BrowserWindow {
+    pub(crate) fn translation_target(&self) -> (&'static str, &'static str) {
+        browser_core::translation_language(&self.profile.preferences.web.translation_target)
+            .unwrap_or(("ko", "Korean"))
+    }
+
     pub(crate) fn can_translate(&self) -> bool {
         self.profile.preferences.web.page_translation
             && self

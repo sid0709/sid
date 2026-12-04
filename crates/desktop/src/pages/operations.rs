@@ -1,8 +1,11 @@
 mod agent;
 mod browsing;
+mod clear;
+mod credentials;
 mod lasso;
 mod performance;
 mod private;
+mod search;
 mod services;
 mod site;
 mod transfer;
@@ -26,6 +29,9 @@ pub(crate) enum Operation {
     ClearSite(String),
     RevealProfile,
     ImportProfile,
+    OpenProfile(u64),
+    EditProfile(u64),
+    AddProfile,
     OpenDefaultApps,
     OpenNetworkSettings,
     SetGraphicsAcceleration(bool),
@@ -39,6 +45,9 @@ pub(crate) enum Operation {
     InstallCommand,
     SetSecureDns(browser_core::SecureDns),
     CheckForUpdates,
+    AddDictionaryWord(String),
+    UpdateShields,
+    AgentCredentials(crate::sidebar::settings::Change),
 }
 
 impl State {
@@ -50,6 +59,25 @@ impl State {
             ("downloads-folder", "reveal") => Operation::RevealDownloads,
             ("reveal-profile", "open") if !self.snapshot.guest => Operation::RevealProfile,
             ("import-profile", "open") if !self.snapshot.guest => Operation::ImportProfile,
+            ("profile-add", "open") if !self.snapshot.guest => Operation::AddProfile,
+            ("profile-open" | "profile-edit", id) if !self.snapshot.guest => {
+                let Ok(id) = id.parse::<u64>() else {
+                    return false;
+                };
+                if !self
+                    .snapshot
+                    .profiles
+                    .iter()
+                    .any(|profile| profile.id == id)
+                {
+                    return false;
+                }
+                if action == "profile-open" {
+                    Operation::OpenProfile(id)
+                } else {
+                    Operation::EditProfile(id)
+                }
+            }
             ("default-browser", "open") => Operation::OpenDefaultApps,
             ("network-settings", "open") => Operation::OpenNetworkSettings,
             ("graphics-acceleration", value) if !self.snapshot.guest => {
@@ -96,6 +124,26 @@ impl State {
                 Operation::SetSecureDns(mode)
             }
             ("check-updates", "check") => Operation::CheckForUpdates,
+            ("shields-update", "update") => Operation::UpdateShields,
+            ("spellcheck-add", word) => {
+                let word = word.trim();
+                if word.is_empty()
+                    || word.len() > 99
+                    || !word.chars().any(char::is_alphabetic)
+                    || !word.chars().all(|character| {
+                        character.is_alphabetic() || matches!(character, '\'' | '’' | '-')
+                    })
+                {
+                    return false;
+                }
+                Operation::AddDictionaryWord(word.into())
+            }
+            (action, _) if action.starts_with("agent-credentials-") && !self.snapshot.guest => {
+                let Some(change) = credentials::change(action, &field) else {
+                    return false;
+                };
+                Operation::AgentCredentials(change)
+            }
             ("reset-shortcuts", "confirm") => Operation::ResetShortcuts,
             ("diary-delete", day) if self.snapshot.diary.iter().any(|entry| entry.day == day) => {
                 self.snapshot.diary.retain(|entry| entry.day != day);
@@ -133,6 +181,7 @@ impl State {
                     || self.snapshot.change_lasso(action, value)
                     || self.snapshot.change_autofill(action, value)
                     || self.snapshot.change_agent(action, &field)
+                    || search::change(&mut self.snapshot.preferences, action, &field)
                     || self.snapshot.change_browsing(action, &field)
                     || self.snapshot.change_web(action, value)
                     || self.snapshot.change_site(action, &field);
@@ -140,46 +189,6 @@ impl State {
         };
         self.operations.push(command);
         true
-    }
-
-    fn clear_data(&mut self, field: Field<'_>) -> bool {
-        let mut selected = false;
-        if field("history") == "on" {
-            self.snapshot.history.clear();
-            self.clear_history = true;
-            selected = true;
-        }
-        for (field_name, operation) in [
-            ("downloads", Operation::ClearDownloads),
-            ("cookies", Operation::ClearCookies),
-            ("cache", Operation::ClearCache),
-        ] {
-            if field(field_name) == "on" {
-                self.operations.push(operation);
-                selected = true;
-            }
-        }
-        if !self.snapshot.guest {
-            use crate::private_data::{Change, RecordKind};
-            let kinds: Vec<_> = [
-                ("saved-logins", RecordKind::Login),
-                ("saved-cards", RecordKind::Card),
-                ("saved-addresses", RecordKind::Address),
-            ]
-            .into_iter()
-            .filter(|(name, _)| field(name) == "on")
-            .map(|(_, kind)| kind)
-            .collect();
-            if !kinds.is_empty() {
-                self.operations
-                    .push(Operation::Private(Change::Clear(kinds)));
-                selected = true;
-            }
-        }
-        if selected && self.operations.is_empty() {
-            self.snapshot.status = Some(("Browsing history cleared.".into(), false));
-        }
-        selected
     }
 }
 

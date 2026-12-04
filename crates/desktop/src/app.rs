@@ -4,7 +4,11 @@ mod runtime_preferences;
 pub(crate) use runtime_preferences::RuntimeSettings;
 
 mod browser;
+mod lifecycle;
 mod profile_state;
+
+pub(crate) use lifecycle::request_quit;
+use lifecycle::{install_close_handler, poll_engine};
 
 pub(crate) use browser::{
     WindowProfile, import_profile_data, new_browser_window, open_browser, open_transfer_window,
@@ -12,20 +16,13 @@ pub(crate) use browser::{
 };
 pub(crate) use profile_state::ProfileWindow;
 
-use std::{
-    collections::HashMap,
-    env, io,
-    path::PathBuf,
-    rc::{Rc, Weak},
-    sync::mpsc,
-    time::Duration,
-};
+use std::{collections::HashMap, env, io, path::PathBuf, rc::Weak, sync::mpsc};
 
 use browser_core::{ProfileDirectory, resolve_address};
 use engine_cef::{Runtime, Startup};
 use gpui::{
-    App, AppContext as _, Application, Bounds, Global, Timer, TitlebarOptions, WindowBounds,
-    WindowHandle, WindowOptions, px, size,
+    App, AppContext as _, Application, Bounds, Global, TitlebarOptions, WindowBounds, WindowHandle,
+    WindowOptions, px, size,
 };
 
 use crate::{
@@ -48,6 +45,10 @@ impl Global for Profiles {}
 
 pub(crate) fn directory(cx: &App) -> &ProfileDirectory {
     &cx.global::<Profiles>().directory
+}
+
+pub(crate) fn shield_directory(cx: &App) -> PathBuf {
+    cx.global::<Profiles>().root.join("Shields")
 }
 
 pub(crate) fn agent_config_path(cx: &App) -> PathBuf {
@@ -104,6 +105,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     app.on_reopen(|cx| {
         if cx.windows().is_empty()
             && let Some(state) = cx.try_global::<Profiles>()
+            && !state.runtime.is_quitting()
         {
             let id = state.directory.last_used;
             if let Err(error) = open_browser(Some(id), Vec::new(), cx) {
@@ -143,29 +145,11 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             stores: HashMap::new(),
             picker: None,
         });
-        cx.spawn(async move |cx| {
-            loop {
-                Timer::after(Duration::from_millis(10)).await;
-                // CEF can dispatch native window events while it pumps its queue.
-                if !pump.run() {
-                    break;
-                }
-                let addresses: Vec<_> = incoming_urls
-                    .try_iter()
-                    .flatten()
-                    .filter_map(|address| browser_core::web_address(&address))
-                    .collect();
-                if !addresses.is_empty() {
-                    let _ = cx.update(|cx| {
-                        let id = self::directory(cx).last_used;
-                        if let Err(error) = open_browser(Some(id), addresses, cx) {
-                            eprintln!("Sid: could not open the link: {error}");
-                        }
-                    });
-                }
-            }
-        })
-        .detach();
+        let shields = shield_directory(cx);
+        cx.background_spawn(async move { engine_cef::shields::load_and_refresh(&shields) })
+            .detach();
+        cx.spawn(async move |cx| poll_engine(pump, incoming_urls, cx).await)
+            .detach();
         cx.on_window_closed(|cx| {
             let open = cx.windows();
             let profiles = cx.global_mut::<Profiles>();
@@ -182,18 +166,18 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             }
             #[cfg(not(target_os = "macos"))]
             if open.is_empty() {
-                cx.quit();
+                request_quit(cx);
             }
         })
         .detach();
         let result = if show_picker {
-            open_picker(PickerMode::List, false, cx)
+            open_picker(PickerMode::List, browser_core::Theme::System, cx)
         } else {
             open_browser(Some(selected), addresses, cx)
         };
         if let Err(error) = result {
             let _ = send.send(error);
-            cx.quit();
+            request_quit(cx);
             return;
         }
         cx.activate(true);
@@ -201,11 +185,16 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     receive.try_recv().map_or(Ok(0), Err)
 }
 
-pub(crate) fn open_picker(mode: PickerMode, light: bool, cx: &mut App) -> io::Result<()> {
+pub(crate) fn open_picker(
+    mode: PickerMode,
+    theme: browser_core::Theme,
+    cx: &mut App,
+) -> io::Result<()> {
     let picker = cx.global::<Profiles>().picker;
     if let Some(picker) = picker
         && picker
             .update(cx, |picker, window, cx| {
+                picker.set_theme(theme);
                 picker.show(mode, window, cx);
                 window.activate_window();
             })
@@ -230,7 +219,7 @@ pub(crate) fn open_picker(mode: PickerMode, light: bool, cx: &mut App) -> io::Re
             },
             |window, cx| {
                 install_close_handler(window, cx, |_| {});
-                cx.new(|cx| ProfilePicker::new(mode, light, window, cx))
+                cx.new(|cx| ProfilePicker::new(mode, theme, window, cx))
             },
         )
         .map_err(io::Error::other)?;
@@ -271,28 +260,7 @@ pub(crate) fn install_window_lifecycle(
 ) {
     let weak = cx.weak_entity();
     install_close_handler(window, cx, move |cx| {
-        let _ = weak.update(cx, |browser, _| browser.prepare_to_close(false));
-    });
-    cx.on_app_quit(|browser, _| {
-        browser.prepare_to_close(true);
-        std::future::ready(())
-    })
-    .detach();
-}
-
-fn install_close_handler(window: &gpui::Window, cx: &App, prepare: impl Fn(&mut App) + 'static) {
-    let prepare = Rc::new(prepare);
-    window.on_window_should_close(cx, move |window, cx| {
-        let prepare = prepare.clone();
-        // Complete the native close callback before GPUI removes the window or CEF closes its views.
-        window
-            .spawn(cx, async move |cx| {
-                let _ = cx.update(|window, cx| {
-                    prepare(cx);
-                    window.remove_window();
-                });
-            })
-            .detach();
-        false
+        let quitting = cx.global::<Profiles>().runtime.is_quitting();
+        let _ = weak.update(cx, |browser, _| browser.prepare_to_close(quitting));
     });
 }

@@ -32,7 +32,7 @@ impl BrowserWindow {
 
     pub(crate) fn reading_mode(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
         self.close_popup(window, cx);
-        let dark = !self.profile.light;
+        let dark = !self.is_light();
         let readability = include_str!("context_page/Readability.js");
         let reader = include_str!("context_page/sid-reader.js");
         self.engine.run_page_script(id, &format!(

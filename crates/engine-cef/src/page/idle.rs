@@ -90,7 +90,7 @@ impl Page {
             return false;
         };
         host.execute_dev_tools_method(
-            0,
+            crate::automation::next_id(&self.protocol_id),
             Some(&CefString::from("Page.setWebLifecycleState")),
             Some(&mut params),
         ) != 0

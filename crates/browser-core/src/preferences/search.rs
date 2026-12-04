@@ -41,3 +41,36 @@ impl SiteSearch {
         web_address(&self.template.replace("%s", &query))
     }
 }
+
+impl crate::BrowserPreferences {
+    pub fn site_searches(&self) -> std::borrow::Cow<'_, [SiteSearch]> {
+        if self.site_searches_initialized {
+            std::borrow::Cow::Borrowed(&self.site_searches)
+        } else {
+            let mut searches = self.site_searches.clone();
+            for engine in crate::SearchEngine::ALL {
+                let Ok(url) = url::Url::parse(engine.endpoint()) else {
+                    continue;
+                };
+                let Some(host) = url.host_str().map(|host| host.trim_start_matches("www.")) else {
+                    continue;
+                };
+                if !searches.iter().any(|search| search.keyword == host)
+                    && let Some(search) =
+                        SiteSearch::new(engine.name(), host, &format!("{}?q=%s", engine.endpoint()))
+                {
+                    searches.push(search);
+                }
+            }
+            std::borrow::Cow::Owned(searches)
+        }
+    }
+
+    pub fn edit_site_searches(&mut self) -> &mut Vec<SiteSearch> {
+        if !self.site_searches_initialized {
+            self.site_searches = self.site_searches().into_owned();
+            self.site_searches_initialized = true;
+        }
+        &mut self.site_searches
+    }
+}

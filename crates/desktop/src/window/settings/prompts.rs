@@ -38,7 +38,7 @@ impl BrowserWindow {
     pub(crate) fn request_quit(&self, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
         if !self.profile.preferences.warn_on_quit {
-            cx.quit();
+            crate::app::request_quit(cx);
             return;
         }
         let response = window.prompt(
@@ -50,7 +50,7 @@ impl BrowserWindow {
         );
         cx.spawn_in(window, async move |view, cx| {
             if response.await == Ok(1) {
-                let _ = view.update_in(cx, |_, _, cx| cx.quit());
+                let _ = view.update_in(cx, |_, _, cx| crate::app::request_quit(cx));
             }
         })
         .detach();

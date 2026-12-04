@@ -25,7 +25,9 @@ pub(in crate::chrome::popup) fn browser_menu(
                 .gap(px(8.))
                 .child(
                     actionable(tile("new-tab", "plus-square", "New Tab", palette), palette)
-                        .on_click(cx.listener(|view, _, window, cx| view.new_tab(window, cx))),
+                        .on_click(
+                            cx.listener(|view, _, window, cx| view.request_new_tab(window, cx)),
+                        ),
                 )
                 .child(
                     actionable(
@@ -87,14 +89,14 @@ fn browser_actions(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
                     "bookmarks",
                     "bookmarks-stack",
                     "Bookmarks",
-                    "sid://bookmarks",
+                    "sid://settings/bookmarks",
                 ),
-                ("history", "history", "History", "sid://history"),
+                ("history", "history", "History", "sid://settings/history"),
                 (
                     "downloads",
                     "download-circle",
                     "Downloads",
-                    "sid://downloads",
+                    "sid://settings/downloads/history",
                 ),
             ]
             .map(|(id, glyph, label, address)| builtin_row(id, glyph, label, address, palette, cx)),
@@ -121,7 +123,7 @@ fn browser_actions(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
             "extensions",
             "extension",
             "Extensions",
-            "sid://extensions",
+            "sid://settings/extensions",
             palette,
             cx,
         ))

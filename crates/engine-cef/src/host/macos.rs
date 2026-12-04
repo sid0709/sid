@@ -1,7 +1,9 @@
 #![allow(unexpected_cfgs)]
 
 mod application;
+mod inspector;
 mod overlay;
+mod termination;
 
 use std::io;
 
@@ -16,11 +18,13 @@ use raw_window_handle::{RawWindowHandle, WindowHandle};
 use super::{OverlayRect, Viewport};
 
 pub(crate) use application::{install_application_methods, load_framework};
+pub(crate) use termination::{allow_quit, arm_quit, install_quit_handler, quit_requested};
 
 pub(crate) struct PageHost {
     container: id,
     viewport: Viewport,
     overlay: Option<OverlayRect>,
+    inspector_docked: bool,
 }
 
 impl PageHost {
@@ -49,6 +53,7 @@ impl PageHost {
                 container,
                 viewport,
                 overlay: None,
+                inspector_docked: false,
             })
         }
     }
@@ -86,17 +91,7 @@ impl PageHost {
     }
 
     pub(crate) fn detach_for_close(&self, host: &BrowserHost) {
-        let child: id = host.window_handle().cast();
-        if child.is_null() {
-            return;
-        }
-        // SAFETY: CEF provides the live child view on the AppKit thread. Keep it alive
-        // while removing the superview's ownership, which can trigger native callbacks.
-        unsafe {
-            let _: id = msg_send![child, retain];
-            let _: () = msg_send![child, removeFromSuperview];
-            let _: () = msg_send![child, release];
-        }
+        detach_view(host);
     }
 
     pub(crate) fn focus_chrome(&self) {
@@ -108,30 +103,40 @@ impl PageHost {
         }
     }
 
-    pub(crate) fn resize(&mut self, host: &BrowserHost, viewport: Viewport) {
+    pub(crate) fn resize(&mut self, viewport: Viewport) -> bool {
         if self.viewport == viewport {
-            return;
+            return false;
         }
         self.viewport = viewport;
-        // SAFETY: The container and its CEF child are live views during this UI-thread call.
+        // SAFETY: The container and its parent are live views during this UI-thread call.
         unsafe {
             let parent: id = msg_send![self.container, superview];
             let _: () = msg_send![self.container, setFrame: frame(parent, viewport)];
-            let child: id = host.window_handle().cast();
-            if !child.is_null() {
-                let bounds: NSRect = msg_send![self.container, bounds];
-                let _: () = msg_send![child, setFrame: bounds];
-            }
         }
         if self.overlay.is_some() {
             overlay::apply(self.container, self.viewport, self.overlay);
         }
+        true
     }
     pub(crate) fn set_overlay(&mut self, _host: &BrowserHost, rect: Option<OverlayRect>) {
         if self.overlay != rect {
             self.overlay = rect;
             overlay::apply(self.container, self.viewport, self.overlay);
         }
+    }
+}
+
+pub(crate) fn detach_view(host: &BrowserHost) {
+    let child: id = host.window_handle().cast();
+    if child.is_null() {
+        return;
+    }
+    // SAFETY: CEF provides the live child view on the AppKit thread. Keep it alive
+    // while removing the superview's ownership, which can trigger native callbacks.
+    unsafe {
+        let _: id = msg_send![child, retain];
+        let _: () = msg_send![child, removeFromSuperview];
+        let _: () = msg_send![child, release];
     }
 }
 

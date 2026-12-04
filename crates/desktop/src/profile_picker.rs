@@ -30,7 +30,7 @@ pub(crate) struct ProfilePicker {
     menu: Option<u64>,
     input: Entity<AddressBar>,
     error: Option<SharedString>,
-    light: bool,
+    theme: browser_core::Theme,
     focus: FocusHandle,
     color: Option<u8>,
     imports: import::Imports,
@@ -39,7 +39,7 @@ pub(crate) struct ProfilePicker {
 impl ProfilePicker {
     pub(crate) fn new(
         mode: PickerMode,
-        light: bool,
+        theme: browser_core::Theme,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -48,13 +48,19 @@ impl ProfilePicker {
             menu: None,
             input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Profile name")),
             error: None,
-            light,
+            theme,
             focus: cx.focus_handle(),
             color: None,
             imports: Default::default(),
         };
+        cx.observe_window_appearance(window, |_, _, cx| cx.notify())
+            .detach();
         picker.show(mode, window, cx);
         picker
+    }
+
+    pub(crate) fn set_theme(&mut self, theme: browser_core::Theme) {
+        self.theme = theme;
     }
 
     pub(crate) fn show(&mut self, mode: PickerMode, window: &mut Window, cx: &mut Context<Self>) {
@@ -148,7 +154,10 @@ impl ProfilePicker {
 
 impl Render for ProfilePicker {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = chrome::palette(self.light);
+        let palette = chrome::palette(
+            self.theme
+                .is_light(crate::appearance::system_is_light(window)),
+        );
         div()
             .track_focus(&self.focus)
             .size_full()

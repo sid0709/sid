@@ -120,14 +120,15 @@ fn translation_rows(
 ) -> [gpui::Stateful<Div>; 2] {
     let enabled = browser.can_translate();
     let translating = browser.is_translating();
+    let (code, language) = browser.translation_target();
     [
         menu_row(
             "translate",
             "translate",
             if translating {
-                "Show Original"
+                "Show Original".to_string()
             } else {
-                "Translate to Korean"
+                format!("Translate to {language}")
             },
             palette,
         )
@@ -137,7 +138,7 @@ fn translation_rows(
                 if translating {
                     view.restore_original_page(window, cx);
                 } else {
-                    view.translate_page("ko", window, cx);
+                    view.translate_page(code, window, cx);
                 }
             }))
         }),

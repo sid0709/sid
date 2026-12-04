@@ -41,7 +41,7 @@ pub(crate) fn vertical(
             .children((0..4).map(|column| {
                 let i = line * 4 + column;
                 if let Some(tab) = pinned.get(i) {
-                    favorite(tab, active, 44., palette, cx).into_any_element()
+                    favorite(tab, active, palette, cx).into_any_element()
                 } else if i == pinned.len() {
                     add_favorite(palette, cx).into_any_element()
                 } else {
@@ -209,7 +209,7 @@ fn new_tab(palette: Palette, cx: &Context<BrowserWindow>) -> impl gpui::IntoElem
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
         .hover(move |style| style.bg(rgb(palette.wash)))
-        .on_click(cx.listener(|view, _, window, cx| view.new_tab(window, cx)))
+        .on_click(cx.listener(|view, _, window, cx| view.request_new_tab(window, cx)))
         .child(icon("plus", 14., palette.muted))
         .child("New Tab")
 }

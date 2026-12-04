@@ -1,15 +1,33 @@
-use std::sync::mpsc::{self, Receiver};
+use std::{
+    path::PathBuf,
+    sync::mpsc::{self, Receiver},
+};
+
+use cef::{CefString, ImplBrowserHost};
 
 use super::Engine;
 use crate::{PageReply, PageRequest};
 
 impl Engine {
+    pub fn add_dictionary_word(&self, word: &str) -> bool {
+        let Some(host) = self
+            .active
+            .and_then(|id| self.pages.get(&id))
+            .and_then(|page| page.host())
+        else {
+            return false;
+        };
+        host.add_word_to_dictionary(Some(&CefString::from(word)));
+        true
+    }
+
     pub fn clear_download_history(&self) {
         self.downloads.clear_history();
     }
 
-    pub fn take_completed_downloads(&self) -> bool {
-        self.downloads.take_completed()
+    pub fn take_completed_downloads(&self) -> (bool, Vec<PathBuf>) {
+        self.downloads
+            .take_completed(|id| self.pages.values().any(|page| page.browser_id() == id))
     }
 
     pub fn clear_web_data(&mut self, request: PageRequest) -> Receiver<PageReply> {

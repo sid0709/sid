@@ -40,9 +40,10 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         Separator,
         qr_entry(address).enabled(web),
         Separator,
-        Entry::item("Translate to Korean", |view, window, cx| {
-            view.translate_page("ko", window, cx)
-        })
+        Entry::item(
+            format!("Translate to {}", browser.translation_target().1),
+            |view, window, cx| view.translate_page(view.translation_target().0, window, cx),
+        )
         .enabled(web),
         Separator,
         Entry::item("View Page Source", move |view, window, cx| {
@@ -52,7 +53,14 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         .enabled(available),
         Entry::item("Inspect", move |view, window, cx| {
             view.close_popup(window, cx);
-            view.engine.inspect(id, x, y);
+            if let Err(error) = view.engine.inspect(id, x, y) {
+                view.context_error(
+                    "Could not open Developer Tools",
+                    &error.to_string(),
+                    window,
+                    cx,
+                );
+            }
         })
         .enabled(available),
     ]);

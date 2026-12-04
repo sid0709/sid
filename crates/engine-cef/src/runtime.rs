@@ -1,3 +1,4 @@
+mod appearance;
 mod context;
 mod data;
 mod dns;
@@ -5,6 +6,7 @@ mod page_tools;
 mod pages;
 mod performance;
 mod preferences;
+mod shutdown;
 mod split;
 mod startup;
 mod transfer;
@@ -21,18 +23,19 @@ use std::{
         atomic::AtomicBool,
         mpsc::{self, Receiver, Sender},
     },
-    thread,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use browser_core::{EngineEvent, NavigationCommand, SitePreferences, TabId, WebPreferences};
-use cef::{RequestContext, do_message_loop_work};
+use cef::RequestContext;
 
 use crate::{
     InternalPage, InternalRequest, client,
     page::Page,
     scheme::{InternalPages, PageProvider},
 };
+
+pub use shutdown::MessagePump;
 
 pub struct Engine {
     pages: HashMap<TabId, Page>,
@@ -48,6 +51,7 @@ pub struct Engine {
     site_preferences: SitePreferences,
     web_preferences: WebPreferences,
     https_only: Arc<AtomicBool>,
+    shields: crate::scheme::Shields,
     last_idle_check: Instant,
     permissions: client::permissions::Permissions,
     guest: bool,
@@ -60,7 +64,10 @@ pub struct Runtime(Rc<RuntimeState>);
 
 struct RuntimeState {
     ready: Arc<AtomicBool>,
-    can_shutdown: Cell<bool>,
+    quitting: Cell<bool>,
+    stopped: Cell<bool>,
+    live_engines: Cell<usize>,
+    retired: RefCell<Vec<shutdown::ClosingPages>>,
     root: std::path::PathBuf,
     contexts: RefCell<HashMap<u64, Rc<context::ContextGroup>>>,
 }
@@ -74,6 +81,7 @@ pub enum Storage {
 impl Engine {
     fn with_context(runtime: Runtime, group: Rc<context::ContextGroup>, guest: bool) -> Self {
         let (sender, events) = mpsc::channel();
+        runtime.0.live_engines.set(runtime.0.live_engines.get() + 1);
         Self {
             pages: HashMap::new(),
             events,
@@ -87,6 +95,7 @@ impl Engine {
             site_preferences: SitePreferences::default(),
             web_preferences: WebPreferences::default(),
             https_only: Arc::new(AtomicBool::new(false)),
+            shields: Default::default(),
             last_idle_check: Instant::now(),
             permissions: Default::default(),
             guest,
@@ -108,7 +117,11 @@ impl Engine {
         for event in self.events.try_iter() {
             if let EngineEvent::Closed(id) = event {
                 self.permissions.cancel(id);
-                self.pages.remove(&id);
+                if let Some(page) = self.pages.remove(&id)
+                    && !page.is_closed()
+                {
+                    self.runtime.retire(vec![page], self.group.clone());
+                }
                 if self.active == Some(id) {
                     self.active = None;
                 }
@@ -187,6 +200,12 @@ impl Engine {
         }
     }
 
+    pub fn close_all(&mut self) {
+        for page in self.pages.values_mut() {
+            page.close();
+        }
+    }
+
     #[cfg(target_os = "linux")]
     pub(crate) fn active_page(&self) -> Option<&Page> {
         self.active.and_then(|id| self.pages.get(&id))
@@ -195,18 +214,11 @@ impl Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        for page in self.pages.values_mut() {
-            page.close();
-        }
-        let deadline = Instant::now() + Duration::from_secs(4);
-        while !self.pages.is_empty() && Instant::now() < deadline {
-            do_message_loop_work();
-            self.take_events();
-            thread::sleep(Duration::from_millis(5));
-        }
-        if !self.pages.is_empty() {
-            self.runtime.0.can_shutdown.set(false);
-            eprintln!("SID: Chromium did not close all pages before shutdown");
-        }
+        self.runtime.retire(
+            self.pages.drain().map(|(_, page)| page).collect(),
+            self.group.clone(),
+        );
+        let count = &self.runtime.0.live_engines;
+        count.set(count.get() - 1);
     }
 }

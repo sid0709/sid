@@ -28,6 +28,12 @@ impl Engine {
         });
         self.https_only
             .store(preferences.https_only, std::sync::atomic::Ordering::Relaxed);
+        if preferences.shields != self.web_preferences.shields {
+            *self
+                .shields
+                .write()
+                .unwrap_or_else(|error| error.into_inner()) = preferences.shields.clone();
+        }
         self.web_preferences = preferences.clone();
         for page in self.pages.values() {
             self.apply_zoom(page, &page.address());

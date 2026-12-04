@@ -1,4 +1,4 @@
-use browser_core::{BookmarkBar, Profile, SearchEngine, site_origin};
+use browser_core::{BookmarkBar, Profile, SearchEngine, Theme, site_origin};
 
 use super::State;
 
@@ -15,27 +15,21 @@ impl State {
         let toggle = matches!(value, "on" | "off");
         let snap = &mut self.snapshot;
         match action {
-            "theme" => match value {
-                "system" => {
-                    snap.follow_system_theme = true;
-                    snap.light = snap.system_light;
-                }
-                "light" | "dark" => {
-                    snap.follow_system_theme = false;
-                    snap.light = value == "light";
-                }
-                _ => return false,
-            },
+            "theme" => {
+                let Some(theme) = Theme::from_key(value) else {
+                    return false;
+                };
+                snap.theme = theme;
+            }
             "profiles" if value == "open" => self.open_profiles = true,
             "agent-config" if value == "open" => self.reveal_agent_config = true,
             "reset" if value == "confirm" => {
                 let profile = Profile::default();
-                snap.light = snap.system_light;
+                snap.theme = profile.theme;
                 snap.accent = profile.accent;
                 snap.show_home_button = profile.show_home_button;
                 snap.show_download_button = profile.show_download_button;
                 snap.agent_panel_left = profile.agent_panel_left;
-                snap.follow_system_theme = true;
                 snap.search_engine = profile.search_engine;
                 snap.restore_session = profile.restore_session;
                 snap.site = profile.site_preferences;
@@ -65,6 +59,7 @@ impl State {
                     };
                     Some(color)
                 };
+                snap.preferences.theme_tint = None;
             }
             "home-button" if toggle => snap.show_home_button = enabled,
             "download-button" if toggle => snap.show_download_button = enabled,
@@ -72,6 +67,7 @@ impl State {
             "full-urls" if toggle => snap.show_full_urls = enabled,
             "horizontal-tabs" if toggle => snap.horizontal_tabs = enabled,
             "hide-tabs" if toggle => snap.hide_tabs = enabled,
+            "show-tabs" if toggle => snap.hide_tabs = !enabled,
             "start-clock" if toggle => snap.start_clock = enabled,
             "start-greeting" if toggle => snap.start_greeting = enabled,
             "start-shortcuts" if toggle => snap.start_shortcuts = enabled,
@@ -90,6 +86,19 @@ impl State {
                 };
             }
             "search-engine" => {
+                if let Some(keyword) = value.strip_prefix("site:") {
+                    if !snap
+                        .preferences
+                        .site_searches()
+                        .iter()
+                        .any(|entry| entry.keyword == keyword)
+                    {
+                        return false;
+                    }
+                    snap.preferences.default_site_search = keyword.into();
+                    self.pending = true;
+                    return true;
+                }
                 let Some(engine) = SearchEngine::ALL
                     .into_iter()
                     .find(|engine| engine.key() == value)

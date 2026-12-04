@@ -1,5 +1,3 @@
-mod languages;
-
 use browser_core::{NEW_TAB, TabId};
 use gpui::{Context, Div, FontWeight, div, prelude::*, px, rgb};
 
@@ -38,24 +36,32 @@ pub(in crate::chrome::popup) fn language_picker(
                 .text_color(rgb(palette.muted))
                 .child("Page text is sent to Google Translate."),
         )
-        .children(languages::LANGUAGES.iter().map(|&(code, label)| {
-            let code = match code {
-                "he" => "iw",
-                "jv" => "jw",
-                "fil" => "tl",
-                code => code,
-            };
-            actionable(
-                menu_row(
-                    gpui::SharedString::from(format!("translation-language-{code}")),
-                    "globe",
-                    label,
-                    palette,
-                ),
-                palette,
-            )
-            .on_click(cx.listener(move |view, _, window, cx| view.translate_page(code, window, cx)))
-        }))
+        .children(
+            browser_core::TRANSLATION_LANGUAGES
+                .iter()
+                .map(|&(code, label)| {
+                    let code = match code {
+                        "he" => "iw",
+                        "jv" => "jw",
+                        "fil" => "tl",
+                        code => code,
+                    };
+                    actionable(
+                        menu_row(
+                            gpui::SharedString::from(format!("translation-language-{code}")),
+                            "globe",
+                            label,
+                            palette,
+                        ),
+                        palette,
+                    )
+                    .on_click(
+                        cx.listener(move |view, _, window, cx| {
+                            view.translate_page(code, window, cx)
+                        }),
+                    )
+                }),
+        )
 }
 
 pub(in crate::chrome::popup) fn split_picker(

@@ -6,16 +6,23 @@ use super::{PageSnapshot, controls::*};
 
 pub(super) fn site_settings(url: &InternalUrl, snap: &PageSnapshot) -> String {
     let origin = url::form_urlencoded::parse(url.query.as_bytes())
-        .find(|(key, _)| key == "origin")
+        .find(|(key, _)| key == "origin" || key == "site")
         .and_then(|(_, value)| site_origin(&value));
-    if url.path == "content/site"
-        && let Some(origin) = origin
-    {
+    if let Some(origin) = origin {
         return inventory::site(snap, &origin);
     }
-    let profile = card(&row("Choices of this profile", &snap.profile_name, ""));
+    let profile = card(&row(
+        &format!("Choices of the profile {}", snap.profile_name),
+        "Each profile keeps its own site choices.",
+        "",
+    ));
     let devices = card(
         &[
+            row(
+                "Camera and microphone",
+                "Sites can choose a device when they ask for access.",
+                "",
+            ),
             row(
                 "Camera",
                 "Sites can choose a device when they ask for access.",
@@ -52,7 +59,7 @@ pub(super) fn site_settings(url: &InternalUrl, snap: &PageSnapshot) -> String {
     .collect();
     defaults.push_str(&row(
         "PDF documents",
-        "",
+        "Download saves a PDF to your download folder instead of showing it in the tab.",
         &segment(
             "pdf",
             "content",
@@ -69,12 +76,24 @@ pub(super) fn site_settings(url: &InternalUrl, snap: &PageSnapshot) -> String {
             "",
         ))
     } else {
-        group("When a site asks", "", &permission_defaults(snap))
+        card(
+            &(row(
+                "When a site asks",
+                "Ask each time or block without asking. A site with its own choice keeps it.",
+                "",
+            ) + &permission_defaults(snap)),
+        )
     };
     [
         profile,
         devices,
-        group("On every page", "", &defaults),
+        card(
+            &(row(
+                "On every page",
+                "What sites may do without asking. A site with its own choice keeps it.",
+                "",
+            ) + &defaults),
+        ),
         permissions,
         inventory::exceptions(snap),
         inventory::zoom(snap),

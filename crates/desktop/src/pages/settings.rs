@@ -7,27 +7,43 @@ mod command_line;
 mod connections;
 mod content;
 mod controls;
+mod credentials;
+mod diagnostics;
 mod diary;
 mod display;
+mod downloads;
+mod find;
+mod icons;
+mod languages;
 mod lasso;
+mod library;
 mod navigation;
 mod performance;
+mod plugins;
 mod privacy;
+mod profiles;
 mod search;
 mod sections;
+mod shields;
 mod start_page;
 mod system;
+pub(super) mod theme;
 mod transfer;
 mod vault;
 
 use browser_core::InternalUrl;
 
 use super::{CEF_VERSION, CHROMIUM_VERSION, PageSnapshot, SID_VERSION, frame::esc};
-use controls::icon;
+use icons::icon;
 
-pub(super) fn page(url: &InternalUrl, snap: &PageSnapshot) -> (String, i32) {
+pub(super) fn page(
+    url: &InternalUrl,
+    snap: &PageSnapshot,
+    request: &engine_cef::InternalRequest,
+) -> (String, i32) {
     let path = match url.path.as_str() {
-        "" | "content/all" | "site-settings" => "content",
+        "" => "agent",
+        "content/all" | "site-settings" => "content",
         "people" => "profiles",
         "vault" => "memory",
         "signin" => "sign-in",
@@ -44,28 +60,62 @@ pub(super) fn page(url: &InternalUrl, snap: &PageSnapshot) -> (String, i32) {
         path => path.split('/').next().unwrap_or(path),
     };
     let (nav, current) = navigation::navigation(path);
-    let (title, pages, response) = if let Some((label, glyph)) = current {
-        let (description, body) = sections::section(path, url, snap);
-        let page = format!(
-            r#"<article class="panel"><div class="intro"><span class="badge">{}</span><div><h1>{}</h1><p>{}</p></div></div>{body}</article>"#,
-            icon(glyph, 23),
-            esc(label),
-            esc(description),
-        );
-        (label, page, 200)
+    let (title, pages, response, extra_script) = if url.host != "settings" {
+        ("Settings", unavailable(), 404, "")
+    } else if let Some(detail) = diagnostics::detail(url, snap) {
+        (
+            detail.title,
+            panel(detail.title, detail.icon, detail.description, &detail.body),
+            200,
+            detail.script,
+        )
+    } else if let Some(entry) = current {
+        let body = match (path, url.path.as_str()) {
+            ("downloads", "downloads/history") => {
+                library::downloads(&request.downloads, &snap.preferences.downloads)
+            }
+            ("extensions", _) => library::extensions(&request.extensions),
+            _ => sections::section(path, url, snap),
+        };
+        (
+            entry.title,
+            panel(entry.title, entry.icon, entry.detail, &body),
+            200,
+            "",
+        )
     } else {
-        ("Settings", r#"<article class="panel"><div class="intro"><div><h1>Setting unavailable</h1><p><a href="sid://settings">Open Settings</a></p></div></div></article>"#.into(), 404)
+        ("Settings", unavailable(), 404, "")
     };
-    let query = url::form_urlencoded::parse(url.query.as_bytes())
-        .find(|(key, _)| key == "q")
-        .map(|(_, value)| value)
-        .unwrap_or_default();
-    let theme = if snap.light { "light" } else { "dark" };
+    let query = |name: &str| {
+        url::form_urlencoded::parse(url.query.as_bytes())
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value)
+            .unwrap_or_default()
+    };
+    let local_search = matches!(path, "history" | "bookmarks")
+        || matches!(url.path.as_str(), "system/inspect" | "system/discards");
+    let global_query = if local_search {
+        Default::default()
+    } else {
+        query("q")
+    };
+    let theme = if snap.is_light() { "light" } else { "dark" };
+    let diagnostic_css = include_str!("settings/diagnostics.css");
     let css = include_str!("settings.css");
+    let controls = include_str!("settings/controls.css");
+    let find_css = include_str!("settings/find.css");
+    let theme_css = include_str!("settings/theme.css");
+    let theme_script = include_str!("settings/theme.js");
     let accent = snap.accent.map_or_else(String::new, |color| {
-        format!(":root[data-theme] {{--accent:#{color:06x};--accent-strong:#{color:06x};--accent-wash:color-mix(in srgb,var(--accent) 17%,var(--bg));}}")
+        format!(r#":root[data-theme="light"]{{--tint-base:#f7f7f7}}
+:root[data-theme="dark"]{{--tint-base:#161618}}
+:root[data-theme]{{--accent:color-mix(in srgb, #{color:06x} 68%, var(--ink));--accent-strong:#{color:06x};--bg:color-mix(in srgb, #{color:06x} 6%, var(--tint-base));}}"#)
     });
+    let canvas = theme::canvas(snap)
+        .map_or_else(String::new, |canvas| format!(":root{{--canvas:{canvas};}}"));
     let script = include_str!("settings.js");
+    let find_script = include_str!("settings/find.js");
+    let index = find::index();
     let status = snap
         .status
         .as_ref()
@@ -79,14 +129,39 @@ pub(super) fn page(url: &InternalUrl, snap: &PageSnapshot) -> (String, i32) {
     let html = format!(
         r#"<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{} · Settings</title><style>{css}{accent}</style></head><body>
+<title>Settings · {}</title><style>{css}{controls}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}">
 <div class="app"><nav class="nav" aria-label="Settings sections">{nav}</nav>
-<main><div class="search-bar"><label class="search">{}<input id="find" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" value="{}"></label></div>
-<div class="content" id="sections">{status}{pages}</div><div class="content" id="matches" aria-live="polite" hidden></div>
-</main></div><script>{script}</script></body></html>"#,
+<main><div class="search-bar"><div class="search">{}<input id="find" type="text" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false" value="{}"><button class="erase" type="button" aria-label="Clear the search" hidden>{}</button></div></div>
+<div class="scroll"><div class="content" id="sections" data-find="{}">{status}{pages}</div><div class="content" id="matches" aria-live="polite" hidden></div></div>
+</main></div><template id="settings-index">{index}</template><script>{script}</script><script>{find_script}</script><script>{theme_script}</script><script>{extra_script}</script></body></html>"#,
         esc(title),
-        icon("search", 16),
-        esc(&query)
+        icon("search", 15, 2.0),
+        esc(&global_query),
+        icon("xmark", 9, 3.2),
+        esc(&query("find")),
+        path = esc(path),
     );
     (html, response)
+}
+
+fn panel(title: &str, glyph: &str, detail: &str, body: &str) -> String {
+    let description = if detail.is_empty() {
+        String::new()
+    } else {
+        format!("<p>{}</p>", esc(detail))
+    };
+    format!(
+        r#"<article class="panel"><div class="intro"><span class="badge">{}</span><div><h1>{}</h1>{description}</div></div>{body}</article>"#,
+        icon(glyph, 21, 1.8),
+        esc(title),
+    )
+}
+
+fn unavailable() -> String {
+    panel(
+        "Page unavailable",
+        "info",
+        "",
+        r#"<p><a href="sid://settings">Open Settings</a></p>"#,
+    )
 }

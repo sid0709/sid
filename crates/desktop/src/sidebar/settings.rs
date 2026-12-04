@@ -8,6 +8,9 @@ use std::{
 use serde::Deserialize;
 use sid_harness::openrouter::{OpenRouter, UreqTransport};
 
+mod credentials;
+pub(crate) use credentials::{Change, Credentials, update_credentials};
+
 const TEMPLATE: &str = include_str!("../../../../copy.agent.toml");
 
 #[derive(Deserialize)]
@@ -21,11 +24,50 @@ struct Settings {
     provider: Option<Provider>,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Provider {
+pub(crate) enum Provider {
+    #[default]
     OpenRouter,
     OpenAi,
+}
+
+impl Provider {
+    pub(crate) fn from_key(value: &str) -> Option<Self> {
+        match value {
+            "openrouter" => Some(Self::OpenRouter),
+            "openai" => Some(Self::OpenAi),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "openrouter",
+            Self::OpenAi => "openai",
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "OpenRouter",
+            Self::OpenAi => "OpenAI",
+        }
+    }
+
+    fn field(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "openrouter_api_key",
+            Self::OpenAi => "openai_api_key",
+        }
+    }
+
+    fn variable(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "OPENROUTER_API_KEY",
+            Self::OpenAi => "OPENAI_API_KEY",
+        }
+    }
 }
 
 pub(super) fn ensure_file(path: &Path) -> io::Result<()> {

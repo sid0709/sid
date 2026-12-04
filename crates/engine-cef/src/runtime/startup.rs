@@ -2,7 +2,7 @@ use std::{
     cell::{Cell, RefCell},
     io,
     path::Path,
-    rc::{Rc, Weak},
+    rc::Rc,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -70,18 +70,6 @@ impl Startup {
     }
 }
 
-pub struct MessagePump(Weak<RuntimeState>);
-
-impl MessagePump {
-    pub fn run(&self) -> bool {
-        if self.0.strong_count() == 0 {
-            return false;
-        }
-        do_message_loop_work();
-        true
-    }
-}
-
 impl Runtime {
     pub fn start(args: StartupArgs, profile: &Path) -> io::Result<Self> {
         Self::start_with_preferences(args, profile, browser_core::RuntimePreferences::default())
@@ -98,7 +86,10 @@ impl Runtime {
             .to_str()
             .ok_or_else(|| io::Error::other("CEF needs a Unicode profile path"))?;
         #[cfg(target_os = "macos")]
-        host::macos::install_application_methods()?;
+        {
+            host::macos::install_application_methods()?;
+            host::macos::install_quit_handler()?;
+        }
 
         let ready = Arc::new(AtomicBool::new(false));
         let mut app = SidApp::new(ready.clone(), preferences);
@@ -122,19 +113,23 @@ impl Runtime {
                 get_exit_code()
             )));
         }
+        #[cfg(target_os = "macos")]
+        host::macos::arm_quit();
         Ok(Self(Rc::new(RuntimeState {
             ready,
-            can_shutdown: Cell::new(true),
+            quitting: Cell::new(false),
+            stopped: Cell::new(false),
+            live_engines: Cell::new(0),
+            retired: RefCell::default(),
             root,
             contexts: RefCell::default(),
         })))
     }
 
-    pub fn message_pump(&self) -> MessagePump {
-        MessagePump(Rc::downgrade(&self.0))
-    }
-
     pub fn engine(&self, storage: Storage) -> io::Result<Engine> {
+        if self.is_quitting() {
+            return Err(io::Error::other("Sid is shutting down"));
+        }
         let guest = matches!(storage, Storage::Guest);
         let group = match storage {
             Storage::Default => self.profile_context(0)?,
@@ -158,15 +153,6 @@ impl Runtime {
         });
         contexts.insert(id, group.clone());
         Ok(group)
-    }
-}
-
-impl Drop for RuntimeState {
-    fn drop(&mut self) {
-        self.contexts.get_mut().clear();
-        if self.can_shutdown.get() {
-            shutdown();
-        }
     }
 }
 
@@ -204,6 +190,11 @@ wrap_app! {
 
         fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {
             Some(SidProcess::new(self.ready.clone(), self.preferences.secure_dns))
+        }
+
+        #[cfg(target_os = "macos")]
+        fn render_process_handler(&self) -> Option<RenderProcessHandler> {
+            Some(crate::inspector::render_handler())
         }
     }
 }

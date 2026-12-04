@@ -36,7 +36,7 @@ pub(super) fn sections(
                 );
             }
         } else {
-            children.push(row(tab, active, None, palette, cx).into_any_element());
+            children.push(row(tab, active, palette, cx).into_any_element());
         }
     }
     if !earlier.is_empty() {
@@ -44,7 +44,7 @@ pub(super) fn sections(
         children.extend(
             earlier
                 .into_iter()
-                .map(|tab| row(tab, active, None, palette, cx).into_any_element()),
+                .map(|tab| row(tab, active, palette, cx).into_any_element()),
         );
     }
     children
@@ -135,7 +135,7 @@ fn group_rows(
                     .flex()
                     .flex_col()
                     .gap(px(2.))
-                    .children(members().map(|tab| row(tab, active, None, palette, cx))),
+                    .children(members().map(|tab| row(tab, active, palette, cx))),
             )
         })
         .when(

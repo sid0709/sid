@@ -1,3 +1,4 @@
+mod horizontal;
 mod list;
 mod rail;
 
@@ -10,81 +11,14 @@ use gpui::{
 use crate::{
     icons::{icon, site_icon},
     lively::Palette,
-    toolbar::{chrome_button, close_button},
+    toolbar::close_button,
     window::BrowserWindow,
 };
 
-use super::{drag_region, popup::Popup, window_inset, workspace_style};
+use super::{popup::Popup, workspace_style};
 
+pub(crate) use horizontal::{HORIZONTAL_HEIGHT, HorizontalTabScroll, horizontal};
 pub(crate) use rail::vertical;
-
-pub(crate) const HORIZONTAL_HEIGHT: f32 = 44.;
-
-pub(crate) fn horizontal(
-    browser: &BrowserWindow,
-    width: f32,
-    palette: Palette,
-    window: &Window,
-    cx: &Context<BrowserWindow>,
-) -> Div {
-    let inset = window_inset(window);
-    let pinned = browser.tabs.visible().filter(|tab| tab.pinned);
-    let pinned_count = browser.tabs.visible().filter(|tab| tab.pinned).count();
-    let pages = browser.tabs.visible().filter(|tab| !tab.pinned);
-    let page_count = browser
-        .tabs
-        .visible()
-        .filter(|tab| !tab.pinned)
-        .count()
-        .max(1) as f32;
-    let available = width - inset - 31. - 78. - 40. * pinned_count as f32;
-    let tab_width = (available / page_count - 4.).clamp(72., 216.);
-    let active = browser.tabs.active().map(|tab| tab.id);
-    let workspace = browser.tabs.workspace();
-    div()
-        .h(px(HORIZONTAL_HEIGHT))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(4.))
-        .pr(px(10.))
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
-                view.show_context(Popup::TabBar, event.position, window, cx);
-            }),
-        )
-        .child(drag_region(inset))
-        .child(
-            chrome_button("rail", 28., palette, true)
-                .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
-        )
-        .child(workspace_badge(workspace, 20.))
-        .child(
-            div()
-                .id("horizontal-tabs")
-                .h_full()
-                .min_w_0()
-                .flex()
-                .items_center()
-                .gap(px(4.))
-                .px(px(4.))
-                .overflow_x_scroll()
-                .children(pinned.map(|tab| favorite(tab, active, 34., palette, cx)))
-                .children(pages.map(|tab| row(tab, active, Some(tab_width), palette, cx))),
-        )
-        .child(
-            chrome_button("plus", 30., palette, true)
-                .on_click(cx.listener(|view, _, window, cx| view.new_tab(window, cx))),
-        )
-        .child(
-            div()
-                .flex_1()
-                .h_full()
-                .min_w(px(12.))
-                .window_control_area(gpui::WindowControlArea::Drag),
-        )
-}
 
 fn workspace_badge(index: usize, size: f32) -> Div {
     let (glyph, tone) = workspace_style(index);
@@ -102,71 +36,75 @@ fn workspace_badge(index: usize, size: f32) -> Div {
 fn favorite(
     tab: &Tab,
     active: Option<TabId>,
-    height: f32,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     tab_control(tab, active, palette, cx)
-        .h(px(height))
-        .when(height == 34., |tile| tile.w(px(34.)).flex_none())
-        .when(height != 34., |tile| tile.flex_1().min_w_0())
+        .h(px(44.))
+        .flex_1()
+        .min_w_0()
         .justify_center()
-        .rounded(px(if height == 34. { 10. } else { 14. }))
-        .when(Some(tab.id) != active && height != 34., |tile| {
-            tile.bg(rgb(palette.surface)).shadow(palette.tab_lift())
-        })
-        .child(site_icon(
-            &tab.address,
-            if height == 34. { 16. } else { 22. },
-            palette.ink,
-            palette.dark,
-        ))
+        .rounded(px(14.))
+        .bg(rgb(palette.surface))
+        .shadow(palette.tab_lift())
+        .child(site_icon(&tab.address, 22., palette.ink, palette.dark))
 }
 
 fn row(
     tab: &Tab,
     active: Option<TabId>,
-    width: Option<f32>,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let selected = Some(tab.id) == active;
-    let id = tab.id;
-    let group = SharedString::from(format!("tab-hover-{}", id.value()));
-    let close = close_button(palette)
-        .when(!selected, |button| {
-            button
-                .opacity(0.)
-                .group_hover(group.clone(), |style| style.opacity(1.))
-        })
-        .on_click(cx.listener(move |view, _, window, cx| {
-            cx.stop_propagation();
-            view.close(id, window, cx);
-        }));
+    let group = tab_hover(tab.id);
     tab_control(tab, active, palette, cx)
-        .group(group)
+        .group(group.clone())
         .h(px(34.))
         .flex_none()
-        .when_some(width, |row, width| row.w(px(width)).rounded(px(12.)))
+        .when(selected, |row| row.shadow(palette.tab_lift()))
         .pl(px(10.))
         .pr(px(4.))
         .gap(px(8.))
         .child(site_icon(&tab.address, 16., palette.muted, palette.dark))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_size(px(13.))
-                .text_color(rgb(if selected { palette.ink } else { palette.muted }))
-                .font_weight(if selected {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::MEDIUM
-                })
-                .child(SharedString::from(tab.label().to_owned())),
-        )
-        .child(close)
+        .child(tab_title(tab, selected, palette).flex_1().min_w_0())
+        .child(tab_close(tab.id, selected, group, palette, cx))
+}
+
+fn tab_hover(id: TabId) -> SharedString {
+    format!("tab-hover-{}", id.value()).into()
+}
+
+fn tab_title(tab: &Tab, selected: bool, palette: Palette) -> Div {
+    div()
+        .truncate()
+        .text_size(px(13.))
+        .text_color(rgb(if selected { palette.ink } else { palette.muted }))
+        .font_weight(if selected {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::MEDIUM
+        })
+        .child(SharedString::from(tab.label().to_owned()))
+}
+
+fn tab_close(
+    id: TabId,
+    selected: bool,
+    group: SharedString,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    close_button(palette)
+        .when(!selected, |button| {
+            button
+                .opacity(0.)
+                .group_hover(group, |style| style.opacity(1.))
+        })
+        .on_click(cx.listener(move |view, _, window, cx| {
+            cx.stop_propagation();
+            view.close(id, window, cx);
+        }))
 }
 
 fn tab_control(
@@ -184,9 +122,7 @@ fn tab_control(
         .items_center()
         .rounded(px(10.))
         .cursor_pointer()
-        .when(selected, |row| {
-            row.bg(rgb(palette.surface)).shadow(palette.tab_lift())
-        })
+        .when(selected, |row| row.bg(rgb(palette.surface)))
         .when(!selected, |row| {
             row.hover(move |style| style.bg(rgb(palette.wash)))
         })

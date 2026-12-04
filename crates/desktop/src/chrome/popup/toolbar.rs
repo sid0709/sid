@@ -1,4 +1,6 @@
 mod extras;
+mod suggestions;
+pub(super) use suggestions::suggestions;
 mod menu;
 mod page;
 mod profile;

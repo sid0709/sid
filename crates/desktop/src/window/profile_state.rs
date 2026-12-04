@@ -14,17 +14,18 @@ impl BrowserWindow {
         if let (Some(disk), Some((revision, _))) = (&self.disk, &self.profile_baseline)
             && *revision != disk.revision()
         {
+            let old_theme = self.profile.theme;
             self.read_profile();
+            if self.profile.theme != old_theme {
+                self.engine.set_internal_appearance(self.is_light());
+            }
             cx.notify();
         }
     }
 
     fn read_profile(&mut self) {
         let Some(disk) = &self.disk else { return };
-        let (revision, mut profile) = disk.snapshot();
-        if profile.follow_system_theme {
-            profile.light = self.system_light;
-        }
+        let (revision, profile) = disk.snapshot();
         if self.profile.site_preferences != profile.site_preferences {
             self.engine.set_site_preferences(&profile.site_preferences);
         }

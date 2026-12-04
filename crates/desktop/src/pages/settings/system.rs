@@ -1,22 +1,5 @@
 use super::{PageSnapshot, controls::*};
 
-pub(super) fn languages(snap: &PageSnapshot) -> String {
-    let web = &snap.preferences.web;
-    card(&[
-        row(
-            "Your languages",
-            "Websites receive this ordered list. Use comma-separated language tags, such as en-US, ko. Leave it empty to use Chromium’s default.",
-            &form("languages", "languages", &input("value", "Website languages", &web.languages.join(", "), "Chromium default"), "Save"),
-        ),
-        row(
-            "Use Google Translate",
-            "Enable the Translate command. It sends page text to Google when you use it.",
-            &switch("page-translation", "languages", "Use Google Translate", web.page_translation),
-        ),
-        row("Spell check", "Check spelling as you type in web pages.", &switch("spellcheck", "languages", "Spell check", web.spellcheck)),
-    ].concat())
-}
-
 pub(super) fn accessibility(snap: &PageSnapshot) -> String {
     card(
         &[
@@ -57,9 +40,13 @@ pub(super) fn performance(snap: &PageSnapshot) -> String {
                 row_link(
                     "Graphics",
                     "View Chromium’s rendering information.",
-                    "sid://gpu",
+                    "sid://settings/system/gpu",
                 ),
-                row_link("Tab lifecycle", "View tab diagnostics.", "sid://discards"),
+                row_link(
+                    "Tab lifecycle",
+                    "View tab diagnostics.",
+                    "sid://settings/system/discards",
+                ),
             ]
             .concat(),
         )
@@ -106,13 +93,17 @@ pub(super) fn system(snap: &PageSnapshot) -> String {
             row_link(
                 "System information",
                 "View this build and profile.",
-                "sid://system",
+                "sid://settings/system/information",
             ),
-            row_link("Graphics", "View rendering information.", "sid://gpu"),
+            row_link(
+                "Graphics",
+                "View rendering information.",
+                "sid://settings/system/gpu",
+            ),
             row_link(
                 "Sandbox",
                 "View process isolation information.",
-                "sid://sandbox",
+                "sid://settings/system/sandbox",
             ),
         ]
         .concat(),

@@ -12,13 +12,25 @@ impl BrowserWindow {
         }
         self.apply_internal_pages(window, cx);
         self.refresh_shared_profile(cx);
-        if window.is_window_active()
-            && !self.full_agent
-            && self.full_run.is_none()
-            && !self.sidebar.has_run()
-            && self.engine.take_completed_downloads()
-        {
-            self.open_builtin("sid://downloads", window, cx);
+        if self.full_run.is_some() || self.sidebar.has_run() {
+            let _ = self.engine.take_completed_downloads();
+        } else if window.is_window_active() && !self.full_agent {
+            let (show, files) = self.engine.take_completed_downloads();
+            for path in files {
+                if path.is_file()
+                    && self
+                        .profile
+                        .preferences
+                        .downloads
+                        .opens_automatically(&path)
+                    && let Ok(address) = url::Url::from_file_path(path)
+                {
+                    cx.open_url(address.as_str());
+                }
+            }
+            if show && self.profile.preferences.downloads.show_on_completion {
+                self.open_builtin("sid://settings/downloads/history", window, cx);
+            }
         }
         for event in self.engine.take_events() {
             match event {
@@ -109,6 +121,9 @@ impl BrowserWindow {
                         if let Some(id) = address_changed {
                             self.apply_tab_mute(id);
                             self.forget_translation(id);
+                        }
+                        if let Some(id) = visited {
+                            self.engine.update_internal_appearance(id, self.is_light());
                         }
                         let recorded = visited
                             .and_then(|id| self.tabs.iter().find(|tab| tab.id == id))

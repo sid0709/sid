@@ -1,4 +1,6 @@
 mod idle;
+#[cfg(target_os = "macos")]
+mod inspector;
 mod tools;
 mod transfer;
 
@@ -18,6 +20,9 @@ pub(crate) struct Page {
     accepts_focus: Arc<AtomicBool>,
     events: crate::client::Events,
     dev_tools: Option<crate::automation::DevTools>,
+    protocol_id: std::rc::Rc<std::cell::Cell<i32>>,
+    #[cfg(target_os = "macos")]
+    inspector: Option<crate::inspector::Inspector>,
     closing: bool,
     idle: idle::Idle,
 }
@@ -35,6 +40,9 @@ impl Page {
             accepts_focus,
             events,
             dev_tools: None,
+            protocol_id: Default::default(),
+            #[cfg(target_os = "macos")]
+            inspector: None,
             closing: false,
             idle: idle::Idle::default(),
         }
@@ -44,8 +52,27 @@ impl Page {
         (!self.closing).then(|| self.browser.host()).flatten()
     }
 
+    pub(crate) fn browser_id(&self) -> i32 {
+        self.browser.identifier()
+    }
+
+    pub(crate) fn is_closed(&self) -> bool {
+        if self.browser.is_valid() != 0 {
+            return false;
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(inspector) = &self.inspector {
+            return inspector.is_closed();
+        }
+        true
+    }
+
+    pub(crate) fn main_frame(&self) -> Option<cef::Frame> {
+        self.browser.main_frame()
+    }
+
     pub(crate) fn address(&self) -> String {
-        self.browser.main_frame().map_or_else(String::new, |frame| {
+        self.main_frame().map_or_else(String::new, |frame| {
             CefString::from(&frame.url()).to_string()
         })
     }
@@ -69,7 +96,12 @@ impl Page {
                 self.dev_tools = crate::automation::DevTools::attach(&host);
             }
             if let Some(dev_tools) = &self.dev_tools {
-                dev_tools.send(&host, request, reply);
+                dev_tools.send(
+                    &host,
+                    crate::automation::next_id(&self.protocol_id),
+                    request,
+                    reply,
+                );
                 return;
             }
         }
@@ -134,6 +166,13 @@ impl Page {
     }
 
     pub(crate) fn close(&mut self) {
+        #[cfg(target_os = "macos")]
+        if let Some(inspector) = &mut self.inspector {
+            inspector.close();
+        }
+        if self.browser.is_valid() == 0 {
+            return;
+        }
         let Some(host) = self.host() else {
             return;
         };
@@ -178,7 +217,13 @@ impl Page {
 
     pub(crate) fn resize(&mut self, viewport: Viewport) {
         if let Some(host) = self.host() {
+            #[cfg(not(target_os = "macos"))]
             self.platform.resize(&host, viewport);
+            #[cfg(target_os = "macos")]
+            {
+                let resized = self.platform.resize(viewport);
+                self.layout_inspector(&host, resized);
+            }
         }
     }
 

@@ -14,6 +14,7 @@ use crate::{
 };
 
 pub(crate) const HEIGHT: f32 = 56.;
+pub(crate) const CLOSE_BUTTON_SIZE: f32 = 24.;
 pub(crate) const MENU_BUTTON_SIZE: f32 = 34.;
 pub(crate) const MENU_BUTTON_GAP: f32 = 2.;
 
@@ -201,15 +202,19 @@ fn trailing(
             .when(browser.profile.show_download_button, |row| {
                 row.child(
                     chrome_button("download-circle", 34., palette, true).on_click(cx.listener(
-                        |view, _, window, cx| view.open_builtin("sid://downloads", window, cx),
+                        |view, _, window, cx| {
+                            view.open_builtin("sid://settings/downloads/history", window, cx)
+                        },
                     )),
                 )
             })
-            .child(chrome_button("extension", 34., palette, true).on_click(
-                cx.listener(|view, _, window, cx| {
-                    view.open_builtin("sid://extensions", window, cx)
-                }),
-            ))
+            .child(
+                chrome_button("extension", 34., palette, true).on_click(cx.listener(
+                    |view, _, window, cx| {
+                        view.open_builtin("sid://settings/extensions", window, cx)
+                    },
+                )),
+            )
             .child(chrome_button("shield", 34., palette, true).on_click(
                 cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)),
             ))
@@ -239,5 +244,9 @@ fn trailing(
 }
 
 pub(crate) fn close_button(palette: Palette) -> Stateful<Div> {
-    round_button("close-tab", 24., palette, true).child(icon("close", 11., palette.muted))
+    round_button("close-tab", CLOSE_BUTTON_SIZE, palette, true).child(icon(
+        "close",
+        11.,
+        palette.muted,
+    ))
 }

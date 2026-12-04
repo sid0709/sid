@@ -1,4 +1,4 @@
-pub(super) const LANGUAGES: &[(&str, &str)] = &[
+pub const TRANSLATION_LANGUAGES: &[(&str, &str)] = &[
     ("af", "Afrikaans"),
     ("sq", "Albanian"),
     ("am", "Amharic"),
@@ -133,3 +133,10 @@ pub(super) const LANGUAGES: &[(&str, &str)] = &[
     ("yo", "Yoruba"),
     ("zu", "Zulu"),
 ];
+
+pub fn translation_language(code: &str) -> Option<(&'static str, &'static str)> {
+    TRANSLATION_LANGUAGES
+        .iter()
+        .copied()
+        .find(|(value, _)| value.eq_ignore_ascii_case(code))
+}

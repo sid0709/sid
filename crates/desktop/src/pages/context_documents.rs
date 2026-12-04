@@ -67,7 +67,7 @@ impl Documents {
         InternalPage {
             status,
             mime: "text/html".into(),
-            body: document(light, title, "", content, "").into_bytes(),
+            body: document(light, title, content).into_bytes(),
             redirect: None,
         }
     }

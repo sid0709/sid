@@ -56,6 +56,8 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-x"), Cut, address),
         KeyBinding::new(&format!("{primary}-v"), Paste, address),
         KeyBinding::new("enter", Submit, address),
+        KeyBinding::new("down", NextSuggestion, address),
+        KeyBinding::new("up", PreviousSuggestion, address),
         KeyBinding::new("escape", Dismiss, None),
         KeyBinding::new("escape", CancelEdit, address),
         KeyBinding::new("alt-left", Back, None),
@@ -112,7 +114,7 @@ pub(crate) fn install(cx: &mut App) {
         {
             return;
         }
-        cx.quit();
+        crate::app::request_quit(cx);
     });
     cx.set_menus(vec![
         Menu {

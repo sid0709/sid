@@ -16,7 +16,7 @@ use std::sync::{
 use browser_core::{EngineEvent, Navigation, navigation_address};
 use cef::*;
 
-use crate::scheme::{InternalPages, SchemeRoutes};
+use crate::scheme::{InternalPages, SchemeRoutes, Shields};
 
 type PageRoute = (Arc<SchemeRoutes>, Arc<InternalPages>);
 
@@ -31,11 +31,20 @@ pub(crate) fn new(
     downloads: crate::downloads::Downloads,
     accepts_focus: Arc<AtomicBool>,
     https_only: Arc<AtomicBool>,
+    shields: Shields,
     #[cfg(target_os = "linux")] render: RenderState,
 ) -> Client {
     #[cfg(not(target_os = "linux"))]
     let render = ();
-    ClientHandlers::new(events, render, route, downloads, accepts_focus, https_only)
+    ClientHandlers::new(
+        events,
+        render,
+        route,
+        downloads,
+        accepts_focus,
+        https_only,
+        shields,
+    )
 }
 
 wrap_client! {
@@ -46,6 +55,7 @@ wrap_client! {
         downloads: crate::downloads::Downloads,
         accepts_focus: Arc<AtomicBool>,
         https_only: Arc<AtomicBool>,
+        shields: Shields,
     }
     impl Client {
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
@@ -78,7 +88,7 @@ wrap_client! {
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
-            self.route.as_ref().map(|(routes, _)| routes.request_handler(self.https_only.clone()))
+            self.route.as_ref().map(|(routes, _)| routes.request_handler(self.https_only.clone(), self.shields.clone()))
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {

@@ -47,7 +47,7 @@ pub(super) fn apps(snap: &PageSnapshot) -> String {
     ) + &card(&row_link(
         "MCP servers",
         "Connect additional tools from Plugins & MCPs.",
-        "sid://settings/plugins",
+        "sid://settings/plugins?tab=mcps",
     ))
 }
 

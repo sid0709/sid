@@ -1,5 +1,6 @@
 mod address_bar;
 mod app;
+mod appearance;
 mod chrome;
 mod icons;
 mod keymap;

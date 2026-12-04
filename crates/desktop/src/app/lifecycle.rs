@@ -1,0 +1,91 @@
+use std::{
+    rc::Rc,
+    sync::mpsc::Receiver,
+    time::{Duration, Instant},
+};
+
+use engine_cef::MessagePump;
+use gpui::{App, AsyncApp, Timer, Window};
+
+use super::{Profiles, directory, open_browser};
+use crate::window::BrowserWindow;
+
+pub(crate) fn request_quit(cx: &App) {
+    if let Some(profiles) = cx.try_global::<Profiles>() {
+        profiles.runtime.request_quit();
+    } else {
+        cx.quit();
+    }
+}
+
+pub(super) async fn poll_engine(
+    pump: MessagePump,
+    incoming_urls: Receiver<Vec<String>>,
+    cx: &mut AsyncApp,
+) {
+    loop {
+        Timer::after(Duration::from_millis(10)).await;
+        if pump.quit_requested() {
+            break;
+        }
+        // CEF may deliver AppKit callbacks while pumping, outside the GPUI borrow.
+        pump.run();
+        let addresses: Vec<_> = incoming_urls
+            .try_iter()
+            .flatten()
+            .filter_map(|address| browser_core::web_address(&address))
+            .collect();
+        if !addresses.is_empty() {
+            let _ = cx.update(|cx| {
+                let id = directory(cx).last_used;
+                if let Err(error) = open_browser(Some(id), addresses, cx) {
+                    eprintln!("Sid: could not open the link: {error}");
+                }
+            });
+        }
+    }
+    let _ = cx.update(close_windows);
+    let deadline = Instant::now() + Duration::from_secs(4);
+    loop {
+        pump.run();
+        if pump.finish_shutdown(Instant::now() >= deadline) {
+            break;
+        }
+        Timer::after(Duration::from_millis(10)).await;
+    }
+    let _ = cx.update(|cx| cx.quit());
+}
+
+fn close_windows(cx: &mut App) {
+    for handle in cx.windows() {
+        if let Some(browser) = handle.downcast::<BrowserWindow>() {
+            let _ = browser.update(cx, |browser, window, _| {
+                browser.prepare_to_close(true);
+                window.remove_window();
+            });
+        } else {
+            let _ = handle.update(cx, |_, window, _| window.remove_window());
+        }
+    }
+}
+
+pub(super) fn install_close_handler(
+    window: &Window,
+    cx: &App,
+    prepare: impl Fn(&mut App) + 'static,
+) {
+    let prepare = Rc::new(prepare);
+    window.on_window_should_close(cx, move |window, cx| {
+        let prepare = prepare.clone();
+        // Return to AppKit before removing the GPUI window.
+        window
+            .spawn(cx, async move |cx| {
+                let _ = cx.update(|window, cx| {
+                    prepare(cx);
+                    window.remove_window();
+                });
+            })
+            .detach();
+        false
+    });
+}

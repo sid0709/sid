@@ -1,4 +1,5 @@
 mod https;
+mod shields;
 
 use std::{
     cell::Cell,
@@ -6,12 +7,14 @@ use std::{
     io,
     os::raw::c_int,
     sync::atomic::AtomicBool,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, RwLock},
 };
 
 use cef::*;
 
 use crate::downloads::{Download, Downloads};
+
+pub(crate) type Shields = Arc<RwLock<browser_core::ShieldPreferences>>;
 
 pub struct InternalPage {
     pub status: i32,
@@ -78,8 +81,12 @@ impl SchemeRoutes {
         self.routes().insert(browser.identifier(), pages);
     }
 
-    pub(crate) fn request_handler(self: &Arc<Self>, https_only: Arc<AtomicBool>) -> RequestHandler {
-        SidRequests::new(self.clone(), https_only)
+    pub(crate) fn request_handler(
+        self: &Arc<Self>,
+        https_only: Arc<AtomicBool>,
+        shields: Shields,
+    ) -> RequestHandler {
+        SidRequests::new(self.clone(), https_only, shields)
     }
 
     pub(crate) fn detach(&self, browser: &Browser) {
@@ -105,15 +112,14 @@ impl InternalPages {
 
     fn respond(&self, request: &Request) -> Option<ResourceHandler> {
         let url = text(request.url());
-        let address = url.strip_prefix("sid://")?;
+        url.strip_prefix("sid://")?;
         let method = text(request.method());
         let form = match method.as_str() {
             "GET" => None,
             "POST" => read_form(request).filter(|body| self.valid_form(body)),
             _ => return None,
         };
-        let host = address.split(['/', '?', '#']).next().unwrap_or("");
-        let downloads = if matches!(host, "downloads" | "download-internals") {
+        let downloads = if internal_address(&url) == "sid://settings/downloads/history" {
             self.downloads.snapshot()
         } else {
             Vec::new()
@@ -169,15 +175,20 @@ wrap_scheme_handler_factory! {
 }
 
 wrap_request_handler! {
-    struct SidRequests { routes: Arc<SchemeRoutes>, https_only: Arc<AtomicBool> }
+    struct SidRequests { routes: Arc<SchemeRoutes>, https_only: Arc<AtomicBool>, shields: Shields }
     impl RequestHandler {
         fn resource_request_handler(
-            &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
-            _request: Option<&mut Request>, is_navigation: c_int, _is_download: c_int,
-            _initiator: Option<&CefString>, _disable_default: Option<&mut c_int>,
+            &self, browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+            request: Option<&mut Request>, is_navigation: c_int, is_download: c_int,
+            initiator: Option<&CefString>, _disable_default: Option<&mut c_int>,
         ) -> Option<ResourceRequestHandler> {
-            (is_navigation != 0 && frame.is_some_and(|frame| frame.is_main() != 0))
-                .then(|| https::handler(self.https_only.clone()))
+            if is_navigation != 0 && frame.as_ref().is_some_and(|frame| frame.is_main() != 0) {
+                return Some(https::handler(self.https_only.clone()));
+            }
+            if is_download != 0 {
+                return None;
+            }
+            shields::handler(&self.shields, browser, request?, initiator)
         }
 
         fn on_before_browse(
@@ -202,12 +213,15 @@ wrap_request_handler! {
     }
 }
 
+fn internal_address(url: &str) -> &str {
+    url.split(['?', '#'])
+        .next()
+        .unwrap_or(url)
+        .trim_end_matches('/')
+}
+
 fn is_extensions(url: &str) -> bool {
-    matches!(
-        url.strip_prefix("sid://")
-            .and_then(|path| path.split(['/', '?', '#']).next()),
-        Some("extensions" | "extensions-internals")
-    )
+    internal_address(url) == "sid://settings/extensions"
 }
 
 fn extension_records(context: &RequestContext) -> Vec<Extension> {

@@ -1,8 +1,10 @@
 mod changes;
 mod import;
 mod reading;
+mod theme;
 mod transfer;
 
+pub use theme::Theme;
 pub use transfer::ProfileTransfer;
 
 use std::{io, path::Path};
@@ -54,8 +56,7 @@ pub struct Profile {
     pub horizontal_tabs: bool,
     pub show_full_urls: bool,
     pub hide_tabs: bool,
-    pub light: bool,
-    pub follow_system_theme: bool,
+    pub theme: Theme,
     pub accent: Option<u32>,
     pub show_home_button: bool,
     pub show_download_button: bool,
@@ -84,8 +85,7 @@ impl Default for Profile {
             horizontal_tabs: false,
             show_full_urls: false,
             hide_tabs: false,
-            light: false,
-            follow_system_theme: false,
+            theme: Theme::default(),
             accent: None,
             show_home_button: false,
             show_download_button: false,
@@ -106,7 +106,7 @@ impl Default for Profile {
 
 impl Profile {
     pub fn load(path: &Path) -> io::Result<Option<Self>> {
-        load_json(path)
+        Ok(load_json::<theme::StoredProfile>(path)?.map(theme::StoredProfile::into_profile))
     }
 
     pub fn save(&self, path: &Path) -> io::Result<()> {

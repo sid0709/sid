@@ -30,6 +30,7 @@ pub(crate) enum Popup {
     TabBar,
     BookmarkBar,
     TabSearch,
+    SearchSuggestions,
     AddBookmark,
     EditBookmark(usize, Option<usize>),
     NewBookmark(Option<usize>),
@@ -114,6 +115,7 @@ pub(crate) fn panel(
             | Popup::Tab(_)
             | Popup::BookmarkItem(..) => div(),
             Popup::TabSearch => context::tab_search(browser, palette, cx),
+            Popup::SearchSuggestions => toolbar::suggestions(browser, palette, cx),
             Popup::NewBookmark(_) => bookmark_editor(browser, "New Bookmark", palette, cx),
             Popup::EditBookmark(..) => bookmark_editor(browser, "Edit Bookmark", palette, cx),
             Popup::BookmarkTabs => {

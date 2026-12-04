@@ -1,93 +1,164 @@
-use browser_core::SearchEngine;
+use browser_core::{SearchEngine, SiteSearch};
 
 use super::{PageSnapshot, controls::*};
 
 pub(super) fn search(snap: &PageSnapshot) -> String {
-    let defaults: Vec<_> = SearchEngine::ALL
-        .into_iter()
-        .map(|engine| (engine.key(), engine.name()))
-        .collect();
-    let address = card(&row(
-        "Search engine used in the address bar",
-        "Sid sends searches from the address bar to this service.",
-        &form(
-            "search-engine",
+    let preferences = &snap.preferences;
+    let searches = preferences.site_searches();
+    let current = preferences.default_site_search.as_str();
+    let address = default_engine(snap.search_engine, &searches, current);
+    let mut rows = row(
+        "Site search",
+        "Type a shortcut in the address bar, a space, and your search. %s in the address is where your words go.",
+        &editor(None),
+    );
+    for (name, keyword, href) in [
+        ("Tabs", "@tabs", "sid://settings/system/inspect"),
+        ("Bookmarks", "@bookmarks", "sid://settings/bookmarks"),
+        ("History", "@history", "sid://settings/history"),
+    ] {
+        rows.push_str(&row_link(name, keyword, href));
+    }
+    for search in searches.iter() {
+        rows.push_str(&search_row(search, current == search.keyword));
+    }
+    rows.push_str(&row(
+        "Put back the ones Sid starts with",
+        "",
+        &confirm(
+            "site-search-reset",
+            "confirm",
             "search",
-            &select(
-                "value",
-                "Search engine",
-                &defaults,
-                snap.search_engine.key(),
-            ),
-            "Save",
+            "Reset",
+            "Replace your site searches with Sid’s defaults?",
         ),
     ));
-    let preferences = &snap.preferences;
-    let locals = [
-        row_link("Tabs", "@tabs", "sid://inspect"),
-        row_link("Bookmarks", "@bookmarks", "sid://bookmarks"),
-        row_link("History", "@history", "sid://history"),
-    ]
-    .concat();
-    let options: String = preferences
-        .site_searches
-        .iter()
-        .map(|search| {
-            let is_default = preferences.default_site_search == search.keyword;
-            let make_default = if is_default {
-                r#"<span class="detail">Default search engine</span>"#.into()
-            } else {
-                submit(
-                    "site-search-default",
-                    &search.keyword,
-                    "search",
-                    "Make default",
-                )
-            };
-            row(
-                &search.name,
-                &format!("{} · {}", search.keyword, search.template),
-                &format!(
-                    r#"<div class="form-controls">{make_default}{}</div>"#,
-                    submit("site-search-remove", &search.keyword, "search", "Remove"),
-                ),
-            )
-        })
-        .collect();
-    let add = row(
-        "Add or update a shortcut",
-        "Use the same keyword to update a shortcut. Use %s in the query string to insert your search.",
-        &form(
-            "site-search",
-            "search",
-            &[
-                input("title", "Name", "", "Name"),
-                input("keyword", "Shortcut", "", "@example"),
-                input("value", "Search URL", "", "https://example.com/?q=%s"),
-            ]
-            .concat(),
-            "Save",
-        ),
-    );
-    let reset = if preferences.site_searches.is_empty() {
+    let suggestions = if snap.guest {
         String::new()
     } else {
-        row(
-            "Reset site searches",
-            "",
-            &confirm(
-                "site-search-reset",
-                "confirm",
-                "search",
-                "Reset",
-                "Remove all custom search shortcuts?",
-            ),
+        card(&row(
+            "Search suggestions",
+            "Send what you type in the address bar to Google, DuckDuckGo or Bing for suggestions. Guest and private windows keep it local.",
+            &switch("search-suggestions", "search", "Search suggestions", preferences.search_suggestions),
+        ))
+    };
+    address + &suggestions + &card(&rows)
+}
+
+fn default_engine(engine: SearchEngine, searches: &[SiteSearch], current: &str) -> String {
+    let mut options: Vec<_> = SearchEngine::ALL
+        .into_iter()
+        .map(|engine| (engine.key().to_owned(), engine.name()))
+        .collect();
+    options.extend(
+        searches
+            .iter()
+            .filter(|search| {
+                search.keyword == current
+                    || !SearchEngine::ALL
+                        .into_iter()
+                        .any(|engine| search.template == format!("{}?q=%s", engine.endpoint()))
+            })
+            .map(|search| (format!("site:{}", search.keyword), search.name.as_str())),
+    );
+    let options: Vec<_> = options
+        .iter()
+        .map(|(key, label)| (key.as_str(), *label))
+        .collect();
+    let custom = format!("site:{current}");
+    let selected = if options.iter().any(|(key, _)| *key == custom) {
+        &custom
+    } else {
+        engine.key()
+    };
+    let label = "Search engine used in the address bar";
+    card(&row(
+        label,
+        "What you type that is not an address is searched for here. Any site search below can be the default.",
+        &popup("search-engine", "search", label, &options, selected),
+    ))
+}
+
+fn search_row(search: &SiteSearch, default: bool) -> String {
+    let detail = format!(
+        "{}{} — {}",
+        if default { "Default · " } else { "" },
+        search.keyword,
+        search.template
+    );
+    let make_default = if default {
+        String::new()
+    } else {
+        submit(
+            "site-search-default",
+            &search.keyword,
+            "search",
+            "Make Default",
         )
     };
-    address
-        + &group(
-            "Site search",
-            "Type a keyword and your search in the address bar.",
-            &(locals + &options + &add + &reset),
+    row(
+        &search.name,
+        &detail,
+        &format!(
+            r#"<div class="form-controls">{make_default}{}{}</div>"#,
+            editor(Some(search)),
+            icon_submit(
+                "site-search-remove",
+                &search.keyword,
+                "search",
+                "Delete",
+                "trash",
+                default
+            ),
+        ),
+    )
+}
+
+fn editor(search: Option<&SiteSearch>) -> String {
+    let (button, title, glyph) = if search.is_some() {
+        ("Edit…", "Edit site search", Some("pencil"))
+    } else {
+        ("Add…", "Add a site search", None)
+    };
+    let field = |name, label, value, placeholder, hint| {
+        format!(
+            r#"<label>{label}{}</label><small>{hint}</small>"#,
+            input(name, label, value, placeholder)
         )
+    };
+    let name = search.map_or("", |entry| entry.name.as_str());
+    let keyword = search.map_or("", |entry| entry.keyword.as_str());
+    let template = search.map_or("", |entry| entry.template.as_str());
+    let fields = [
+        field(
+            "title",
+            "Name",
+            name,
+            "",
+            "Its name, as the address shows it.",
+        ),
+        field(
+            "keyword",
+            "Shortcut",
+            keyword,
+            "",
+            "The shortcut you type before the search.",
+        ),
+        field(
+            "value",
+            "Address",
+            template,
+            "https://",
+            "The search address, with %s where your words go.",
+        ),
+    ]
+    .concat();
+    let action = action("site-search", "search");
+    let content = format!(
+        r#"<form method="post" action="{action}" data-search-edit><!--sid-form-token-->{}<div class="sheet-fields">{fields}</div><div class="sheet-actions">{}<button class="button primary" type="submit">{}</button></div></form>"#,
+        hidden("original", keyword),
+        cancel_button(),
+        if search.is_some() { "Save" } else { "Add" },
+    );
+    sheet(button, title, "", &content, glyph)
 }

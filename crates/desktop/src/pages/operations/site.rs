@@ -7,6 +7,21 @@ impl PageSnapshot {
     pub(super) fn change_site(&mut self, action: &str, field: Field<'_>) -> bool {
         let value = field("value");
         match action {
+            "shields-enabled" => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.preferences.web.shields.enabled = enabled;
+            }
+            "shields-allow-site" => {
+                let Some(site) = browser_core::shield_host(value) else {
+                    return false;
+                };
+                self.preferences.web.shields.allowed_sites.insert(site);
+            }
+            "shields-block-site" => {
+                self.preferences.web.shields.allowed_sites.remove(value);
+            }
             "site-default" => {
                 let (Some(kind), Some(allowed)) =
                     (SitePermission::from_key(field("kind")), toggle(value))

@@ -1,5 +1,5 @@
 pub(crate) mod agent;
-mod settings;
+pub(crate) mod settings;
 mod view;
 
 use std::sync::mpsc;

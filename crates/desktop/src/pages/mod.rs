@@ -2,7 +2,6 @@ mod mutations;
 mod operations;
 
 pub(crate) use operations::{Operation, Transfer};
-mod builtin;
 mod context_documents;
 mod frame;
 mod response;
@@ -13,7 +12,9 @@ use snapshot::{PageSnapshot, snapshot};
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use browser_core::{BookmarkBar, BrowserPreferences, Profile, SearchEngine, SitePreferences};
+use browser_core::{
+    BookmarkBar, BrowserPreferences, Profile, SearchEngine, SitePreferences, Theme,
+};
 use engine_cef::Engine;
 
 const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -22,8 +23,7 @@ const CHROMIUM_VERSION: &str = "156.0.8078.100";
 const CEF_VERSION: &str = "156.0.31";
 
 pub(crate) struct PageUpdate {
-    pub light: bool,
-    pub follow_system_theme: bool,
+    pub theme: Theme,
     pub agent_panel_left: bool,
     pub show_download_button: bool,
     pub show_home_button: bool,
@@ -56,13 +56,26 @@ struct State {
     reveal_agent_config: bool,
     operations: Vec<Operation>,
     private_requested: bool,
+    agent_credentials_requested: bool,
 }
 
 #[derive(Clone)]
 pub(crate) struct Pages(Arc<Mutex<State>>);
 
+pub(crate) struct ProfileInfo<'a> {
+    pub name: &'a str,
+    pub path: &'a str,
+    pub id: Option<u64>,
+    pub profiles: &'a [browser_core::ProfileIdentity],
+}
+
 impl Pages {
-    pub(crate) fn new(engine: &mut Engine, profile: &Profile, guest: bool) -> Self {
+    pub(crate) fn new(
+        engine: &mut Engine,
+        profile: &Profile,
+        guest: bool,
+        system_light: bool,
+    ) -> Self {
         let pages = Self(Arc::new(Mutex::new(State {
             snapshot: snapshot(
                 profile,
@@ -70,7 +83,7 @@ impl Pages {
                 "Guest",
                 "Guest session",
                 guest,
-                profile.light,
+                system_light,
             ),
             context_documents: context_documents::Documents::default(),
             pending: false,
@@ -79,6 +92,7 @@ impl Pages {
             reveal_agent_config: false,
             operations: Vec::new(),
             private_requested: false,
+            agent_credentials_requested: false,
         })));
         let provider = pages.clone();
         engine.set_internal_pages(move |request| provider.respond(request));
@@ -89,31 +103,37 @@ impl Pages {
         &self,
         profile: &Profile,
         agent_open: bool,
-        name: &str,
-        path: &str,
+        profile_info: ProfileInfo<'_>,
         system_light: bool,
         tabs: &browser_core::Tabs,
         graphics: (bool, bool),
         secure_dns: Option<browser_core::SecureDns>,
     ) {
         let mut state = self.lock();
+        state.snapshot.system_light = system_light;
         if !state.pending {
             let status = state.snapshot.status.take();
             let google_pending = state.snapshot.google_pending;
+            let agent_credentials = state.snapshot.agent_credentials;
             let records = std::mem::take(&mut state.snapshot.private_rows);
             state.snapshot = snapshot(
                 profile,
                 agent_open,
-                name,
-                path,
+                profile_info.name,
+                profile_info.path,
                 state.snapshot.guest,
                 system_light,
             );
             state.snapshot.status = status;
             state.snapshot.private_rows = records;
             state.snapshot.google_pending = google_pending;
+            state.snapshot.agent_credentials = agent_credentials;
             state.snapshot.graphics = graphics;
             state.snapshot.secure_dns = secure_dns;
+            state.snapshot.profile_id = profile_info.id;
+            if !state.snapshot.guest {
+                state.snapshot.profiles = profile_info.profiles.to_vec();
+            }
             state.snapshot.tabs = tabs
                 .iter()
                 .map(|tab| (tab.label().into(), tab.address.clone()))
@@ -132,8 +152,7 @@ impl Pages {
         let operations = std::mem::take(&mut state.operations);
         let snap = &state.snapshot;
         Some(PageUpdate {
-            light: snap.light,
-            follow_system_theme: snap.follow_system_theme,
+            theme: snap.theme,
             agent_panel_left: snap.agent_panel_left,
             show_download_button: snap.show_download_button,
             show_home_button: snap.show_home_button,
@@ -164,6 +183,10 @@ impl Pages {
 
     pub(crate) fn google_pending(&self, pending: bool) {
         self.lock().snapshot.google_pending = pending;
+    }
+
+    pub(crate) fn agent_credentials(&self, status: crate::sidebar::settings::Credentials) {
+        self.lock().snapshot.agent_credentials = status;
     }
 
     pub(crate) fn update_private_rows(&self, rows: Vec<crate::private_data::Summary>) {

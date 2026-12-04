@@ -1,12 +1,11 @@
 use browser_core::{
     Bookmark, BookmarkBar, BrowserPreferences, DiaryEntry, Link, Profile, SearchEngine,
-    SitePreferences,
+    SitePreferences, Theme,
 };
 
 #[derive(Clone)]
 pub(crate) struct PageSnapshot {
-    pub(super) light: bool,
-    pub(super) follow_system_theme: bool,
+    pub(super) theme: Theme,
     pub(super) agent_panel_left: bool,
     pub(super) show_download_button: bool,
     pub(super) show_home_button: bool,
@@ -20,6 +19,7 @@ pub(crate) struct PageSnapshot {
     pub(super) status: Option<(String, bool)>,
     pub(super) diary: Vec<DiaryEntry>,
     pub(super) google_pending: bool,
+    pub(super) agent_credentials: crate::sidebar::settings::Credentials,
     pub(super) private_rows: Vec<crate::private_data::Summary>,
     pub(super) secure_dns: Option<browser_core::SecureDns>,
     pub(super) graphics: (bool, bool),
@@ -34,9 +34,17 @@ pub(crate) struct PageSnapshot {
     pub(super) agent_open: bool,
     pub(super) profile_name: String,
     pub(super) profile_path: String,
+    pub(super) profiles: Vec<browser_core::ProfileIdentity>,
+    pub(super) profile_id: Option<u64>,
     pub(super) history: Vec<(String, String)>,
     pub(super) bookmarks: Vec<(String, String)>,
     pub(super) tabs: Vec<(String, String)>,
+}
+
+impl PageSnapshot {
+    pub(super) fn is_light(&self) -> bool {
+        self.theme.is_light(self.system_light)
+    }
 }
 
 pub(super) fn snapshot(
@@ -48,8 +56,7 @@ pub(super) fn snapshot(
     system_light: bool,
 ) -> PageSnapshot {
     PageSnapshot {
-        light: profile.light,
-        follow_system_theme: profile.follow_system_theme,
+        theme: profile.theme,
         agent_panel_left: profile.agent_panel_left,
         show_download_button: profile.show_download_button,
         show_home_button: profile.show_home_button,
@@ -63,6 +70,7 @@ pub(super) fn snapshot(
         status: None,
         diary: profile.diary.clone(),
         google_pending: false,
+        agent_credentials: Default::default(),
         private_rows: Vec::new(),
         secure_dns: None,
         graphics: (true, false),
@@ -77,6 +85,8 @@ pub(super) fn snapshot(
         agent_open,
         profile_name: name.into(),
         profile_path: path.into(),
+        profiles: Vec::new(),
+        profile_id: None,
         history: pairs(&profile.history),
         bookmarks: bookmark_pairs(&profile.bookmarks),
         tabs: Vec::new(),

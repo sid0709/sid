@@ -1,22 +1,33 @@
 mod agent;
 mod autofill;
+mod downloads;
+mod languages;
 mod lasso;
 mod performance;
 mod runtime;
 mod search;
+mod shields;
 mod site;
+mod theme;
 
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 use serde::{Deserialize, Serialize};
 
 pub use agent::{AgentNote, AgentPreferences, DiaryEntry, RunOutcome};
 pub use autofill::AutofillPreferences;
+pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
+pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::LassoPreferences;
 pub use performance::PerformancePreferences;
 pub use runtime::{RuntimePreferences, SecureDns};
 pub use search::SiteSearch;
+pub use shields::{ShieldPreferences, shield_host};
 pub use site::{SitePermission, SitePreferences, SiteRule};
+pub use theme::{ThemeTint, TintColor};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -25,17 +36,46 @@ pub struct BrowserPreferences {
     pub open_startup_pages: bool,
     pub startup_pages: Vec<String>,
     pub new_tab_url: String,
+    pub new_tab_search: bool,
+    pub start_motion: StartMotion,
     pub two_shortcut_rows: bool,
     pub downloads: DownloadPreferences,
     pub web: WebPreferences,
     pub site_searches: Vec<SiteSearch>,
+    pub site_searches_initialized: bool,
     pub default_site_search: String,
+    pub search_suggestions: bool,
     pub agent_model: String,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
     pub autofill: AutofillPreferences,
     pub lasso: LassoPreferences,
     pub performance: PerformancePreferences,
+    pub theme_tint: Option<ThemeTint>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartMotion {
+    Cinematic,
+    #[default]
+    Quick,
+    Still,
+}
+
+impl StartMotion {
+    pub const OPTIONS: [(Self, &'static str, &'static str); 3] = [
+        (Self::Cinematic, "cinematic", "Cinematic"),
+        (Self::Quick, "quick", "Quick"),
+        (Self::Still, "still", "Still"),
+    ];
+
+    pub fn key(self) -> &'static str {
+        Self::OPTIONS
+            .iter()
+            .find(|(motion, _, _)| *motion == self)
+            .map_or("quick", |(_, key, _)| *key)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,6 +84,7 @@ pub struct DownloadPreferences {
     pub directory: Option<PathBuf>,
     pub prompt: bool,
     pub show_on_completion: bool,
+    pub auto_open_types: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,10 +102,12 @@ pub struct WebPreferences {
     pub languages: Vec<String>,
     pub spellcheck: bool,
     pub page_translation: bool,
+    pub translation_target: String,
     pub do_not_track: bool,
     pub https_only: bool,
     pub block_third_party_cookies: bool,
     pub preload_pages: bool,
+    pub shields: ShieldPreferences,
 }
 
 impl Default for WebPreferences {
@@ -82,10 +125,12 @@ impl Default for WebPreferences {
             languages: Vec::new(),
             spellcheck: true,
             page_translation: true,
+            translation_target: "ko".into(),
             do_not_track: false,
             https_only: false,
             block_third_party_cookies: false,
             preload_pages: true,
+            shields: ShieldPreferences::default(),
         }
     }
 }

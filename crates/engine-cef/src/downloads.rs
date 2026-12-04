@@ -1,3 +1,5 @@
+mod completion;
+
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -31,7 +33,7 @@ struct State {
     entries: BTreeMap<u32, Download>,
     targets: BTreeMap<u32, PathBuf>,
     preferences: DownloadPreferences,
-    completed: bool,
+    completed: completion::Completions,
     prompt_urls: BTreeMap<String, std::time::Instant>,
 }
 
@@ -53,14 +55,12 @@ impl Downloads {
         });
     }
 
-    pub(crate) fn take_completed(&self) -> bool {
-        std::mem::take(
-            &mut self
-                .0
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .completed,
-        )
+    pub(crate) fn take_completed(&self, owns: impl Fn(i32) -> bool) -> (bool, Vec<PathBuf>) {
+        self.0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .completed
+            .take(owns)
     }
 
     pub(crate) fn prompt_for(&self, address: &str) {
@@ -137,7 +137,7 @@ impl Downloads {
             .collect()
     }
 
-    fn update(&self, item: &DownloadItem, suggested: Option<&CefString>) {
+    fn update(&self, browser: i32, item: &DownloadItem, suggested: Option<&CefString>) {
         if item.is_valid() == 0 {
             return;
         }
@@ -160,7 +160,7 @@ impl Downloads {
             .or_insert_with(|| Download {
                 name: String::new(),
                 path: String::new(),
-                state,
+                state: DownloadState::Pending,
             });
         let name = suggested.map(ToString::to_string).or_else(|| {
             let name = CefString::from(&item.suggested_file_name()).to_string();
@@ -172,7 +172,9 @@ impl Downloads {
         if !path.is_empty() {
             entry.path = path;
         }
-        let completed = state == DownloadState::Complete && entry.state != DownloadState::Complete;
+        let completed = (state == DownloadState::Complete
+            && entry.state != DownloadState::Complete)
+            .then(|| PathBuf::from(&entry.path));
         entry.state = state;
         if matches!(
             state,
@@ -180,7 +182,10 @@ impl Downloads {
         ) {
             records.targets.remove(&item.id());
         }
-        records.completed |= completed && records.preferences.show_on_completion;
+        if let Some(path) = completed {
+            let settings = records.preferences.clone();
+            records.completed.push(browser, path, &settings);
+        }
         while records.entries.len() > 200 {
             records.entries.pop_first();
         }
@@ -205,13 +210,13 @@ wrap_download_handler! {
 
         fn on_before_download(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             item: Option<&mut DownloadItem>,
             name: Option<&CefString>,
             callback: Option<&mut BeforeDownloadCallback>,
         ) -> i32 {
             if let (Some(item), Some(callback)) = (item, callback) {
-                self.downloads.update(item, name);
+                self.downloads.update(browser.map_or(0, |browser| browser.identifier()), item, name);
                 let name = name.map(ToString::to_string).unwrap_or_default();
                 let (path, prompt) = self.downloads.destination(item.id(), &name, &CefString::from(&item.original_url()).to_string());
                 callback.cont(path.as_ref(), i32::from(prompt));
@@ -221,12 +226,12 @@ wrap_download_handler! {
 
         fn on_download_updated(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             item: Option<&mut DownloadItem>,
             _callback: Option<&mut DownloadItemCallback>,
         ) {
             if let Some(item) = item {
-                self.downloads.update(item, None);
+                self.downloads.update(browser.map_or(0, |browser| browser.identifier()), item, None);
             }
         }
     }

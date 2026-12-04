@@ -17,18 +17,19 @@ pub(super) fn startup(snap: &PageSnapshot) -> String {
         "start"
     };
     let choices = [
-        ("start", "Open the start page"),
+        ("start", "Open the Start Page"),
         ("resume", "Continue where you left off"),
-        ("pages", "Open a specific set of pages"),
+        ("pages", "Open a specific page or set of pages"),
     ];
-    let mode = row(
+    let start = row(
         "When Sid starts",
-        "",
-        &form(
+        "Continue where you left off opens the windows and tabs you had open when you quit.",
+        &popup(
             "startup-mode",
             "onStartup",
-            &select("value", "When Sid starts", &choices, mode),
-            "Save",
+            "When Sid starts",
+            &choices,
+            mode,
         ),
     );
     let mut pages: String = preferences
@@ -67,68 +68,12 @@ pub(super) fn startup(snap: &PageSnapshot) -> String {
             preferences.warn_on_quit,
         ),
     );
-    card(&(mode + &quit)) + &group("Startup pages", "", &pages)
-}
-
-pub(super) fn downloads(snap: &PageSnapshot) -> String {
-    let prefs = &snap.preferences.downloads;
-    let directory = prefs
-        .directory
-        .clone()
-        .or_else(dirs::download_dir)
-        .map_or_else(
-            || "Platform default".into(),
-            |path| path.display().to_string(),
-        );
-    let location_controls = [
-        submit("downloads-folder", "choose", "downloads", "Change…"),
-        if prefs.directory.is_some() {
-            submit("download-directory", "default", "downloads", "Use default")
-        } else {
-            String::new()
-        },
-    ]
-    .concat();
-    card(
-        &[
-            row(
-                "Location",
-                &directory,
-                &format!(r#"<div class="form-controls">{location_controls}</div>"#),
-            ),
-            row(
-                "Ask where to save each file before downloading",
-                "",
-                &switch(
-                    "download-prompt",
-                    "downloads",
-                    "Ask where to save each file",
-                    prefs.prompt,
-                ),
-            ),
-            row(
-                "Show downloads when they’re done",
-                "Open Downloads after a file finishes in the browser.",
-                &switch(
-                    "download-completion",
-                    "downloads",
-                    "Show completed downloads",
-                    prefs.show_on_completion,
-                ),
-            ),
-            row(
-                "Open the folder",
-                "",
-                &submit("downloads-folder", "reveal", "downloads", "Show folder"),
-            ),
-            row_link(
-                "Download history",
-                "See the files downloaded during this session.",
-                "sid://downloads",
-            ),
-        ]
-        .concat(),
-    )
+    let pages = if mode == "pages" {
+        card(&pages)
+    } else {
+        String::new()
+    };
+    card(&start) + &pages + &card(&quit)
 }
 
 pub(super) fn default_browser() -> String {
@@ -142,28 +87,4 @@ pub(super) fn default_browser() -> String {
             "Open system settings",
         ),
     ))
-}
-
-pub(super) fn profiles(snap: &PageSnapshot) -> String {
-    let import = if snap.guest {
-        String::new()
-    } else {
-        row(
-            "Import browsing data",
-            "Bring bookmarks and history from another browser into this profile.",
-            &submit("import-profile", "open", "profiles", "Import…"),
-        )
-    };
-    card(
-        &[
-            row("Current profile", &snap.profile_name, ""),
-            row(
-                "Manage profiles",
-                "Open, add, rename, or remove a local profile.",
-                &submit("profiles", "open", "profiles", "Open profiles"),
-            ),
-            import,
-        ]
-        .concat(),
-    )
 }

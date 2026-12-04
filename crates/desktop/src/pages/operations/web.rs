@@ -55,6 +55,31 @@ impl PageSnapshot {
                 }
                 web.languages = languages;
             }
+            "language-add" if valid_language(value.trim()) && web.languages.len() < 20 => {
+                let value = value.trim();
+                if !web
+                    .languages
+                    .iter()
+                    .any(|code| code.eq_ignore_ascii_case(value))
+                {
+                    web.languages.push(value.into());
+                }
+            }
+            "language-remove" => web.languages.retain(|code| code != value),
+            "language-earlier" => {
+                let Some(index) = web.languages.iter().position(|code| code == value) else {
+                    return false;
+                };
+                if index > 0 {
+                    web.languages.swap(index - 1, index);
+                }
+            }
+            "translation-target" => {
+                let Some((code, _)) = browser_core::translation_language(value) else {
+                    return false;
+                };
+                web.translation_target = code.into();
+            }
             "caret"
             | "spellcheck"
             | "dnt"

@@ -14,7 +14,7 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         self.close_popup(window, cx);
-        if let Err(error) = app::open_picker(mode, self.profile.light, cx) {
+        if let Err(error) = app::open_picker(mode, self.profile.theme, cx) {
             drop(window.prompt(
                 PromptLevel::Warning,
                 "Could not open the profile picker",

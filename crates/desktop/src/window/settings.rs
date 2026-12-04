@@ -1,8 +1,11 @@
 mod agent_files;
 mod command_line;
+mod credentials;
+mod folders;
 mod operations;
 mod prompts;
 mod services;
+mod shields;
 mod transfer;
 mod update;
 
@@ -34,8 +37,12 @@ impl BrowserWindow {
         self.internal_pages.publish(
             &self.profile,
             self.sidebar.open,
-            &self.profile_name(cx),
-            &path,
+            crate::pages::ProfileInfo {
+                name: &self.profile_name(cx),
+                path: &path,
+                id: self.profile_id,
+                profiles: crate::app::directory(cx).profiles(),
+            },
             self.system_light,
             &self.tabs,
             (
@@ -52,12 +59,8 @@ impl BrowserWindow {
         let Some(update) = self.internal_pages.take_update() else {
             return;
         };
-        self.profile.follow_system_theme = update.follow_system_theme;
-        self.profile.light = if update.follow_system_theme {
-            self.system_light
-        } else {
-            update.light
-        };
+        let old_theme = self.profile.theme;
+        self.profile.theme = update.theme;
         self.profile.accent = update.accent;
         self.profile.show_home_button = update.show_home_button;
         self.profile.show_download_button = update.show_download_button;
@@ -104,6 +107,9 @@ impl BrowserWindow {
         }
         self.save_profile();
         self.publish_internal_pages(cx);
+        if self.profile.theme != old_theme {
+            self.engine.set_internal_appearance(self.is_light());
+        }
         if !rejected.is_empty() {
             self.internal_pages.status(
                 format!("Chromium could not apply {}.", rejected.join(", ")),

@@ -25,6 +25,8 @@ actions!(
         Copy,
         Submit,
         CancelEdit,
+        NextSuggestion,
+        PreviousSuggestion,
     ]
 );
 
