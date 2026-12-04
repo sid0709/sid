@@ -99,7 +99,12 @@ impl BrowserWindow {
     }
 
     /// Closes tabs and releases their pages. Each one goes to the recently closed list.
-    pub(crate) fn close_tabs(&mut self, ids: &[TabId], window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn close_tabs(
+        &mut self,
+        ids: &[TabId],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.dismiss_popup();
         self.tabs.clear_selection();
         if self.change_tabs(|tabs| tabs.close_tabs(ids)) > 0 {
@@ -140,7 +145,13 @@ impl BrowserWindow {
         self.close_popup(window, cx);
     }
 
-    pub(crate) fn mute_tabs(&mut self, ids: &[TabId], muted: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn mute_tabs(
+        &mut self,
+        ids: &[TabId],
+        muted: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         for id in ids {
             self.tabs.set_muted(*id, muted);
             self.apply_tab_mute(*id);
@@ -149,7 +160,12 @@ impl BrowserWindow {
         self.close_popup(window, cx);
     }
 
-    pub(crate) fn ungroup_tabs(&mut self, ids: &[TabId], window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn ungroup_tabs(
+        &mut self,
+        ids: &[TabId],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.tabs.ungroup_tabs(ids);
         self.tabs.clear_selection();
         self.close_popup(window, cx);
@@ -179,7 +195,12 @@ impl BrowserWindow {
     }
 
     /// Opens a saved group in this window. It leaves the saved list, as it is open again.
-    pub(crate) fn open_saved_group(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_saved_group(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if index >= self.profile.saved_groups.len() {
             return;
         }
@@ -191,7 +212,12 @@ impl BrowserWindow {
         }
     }
 
-    pub(crate) fn delete_saved_group(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn delete_saved_group(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if index < self.profile.saved_groups.len() {
             self.profile.saved_groups.remove(index);
             self.save_profile();
@@ -200,7 +226,12 @@ impl BrowserWindow {
     }
 
     /// Reopens an entry of the recently closed list.
-    pub(crate) fn reopen_closed(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn reopen_closed(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.change_tabs(|tabs| tabs.reopen_at(index)).is_some() {
             self.close_popup(window, cx);
             self.selection_changed(window, cx);
@@ -227,7 +258,12 @@ impl BrowserWindow {
         self.selection_changed(window, cx);
     }
 
-    pub(crate) fn new_container_tab(&mut self, container: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn new_container_tab(
+        &mut self,
+        container: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let id = self
             .tabs
             .open_in_container(self.profile.new_tab_address(), container);
@@ -237,7 +273,12 @@ impl BrowserWindow {
     }
 
     /// Loads a crashed page again.
-    pub(crate) fn reload_crashed(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn reload_crashed(
+        &mut self,
+        id: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.tabs.clear_crashed(id);
         self.engine.command(id, NavigationCommand::Reload);
         self.focus_page(window);
@@ -293,11 +334,17 @@ impl BrowserWindow {
             });
         }
         let days = performance.archive_after_days;
-        if days == 0 || self.last_archive_check.is_some_and(|at| at.elapsed() < ARCHIVE_CHECK) {
+        if days == 0
+            || self
+                .last_archive_check
+                .is_some_and(|at| at.elapsed() < ARCHIVE_CHECK)
+        {
             return;
         }
         self.last_archive_check = Some(Instant::now());
-        let stale = self.tabs.stale_tabs(self.clock.date().to_julian_day(), days);
+        let stale = self
+            .tabs
+            .stale_tabs(self.clock.date().to_julian_day(), days);
         if !stale.is_empty() && self.change_tabs(|tabs| tabs.close_tabs(&stale)) > 0 {
             self.release_tabs(&stale, window, cx);
         }

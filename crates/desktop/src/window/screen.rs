@@ -89,10 +89,7 @@ mod macos {
         let top = primary_height() - frame.origin.y - frame.size.height;
         Some(Bounds::new(
             point(px(frame.origin.x as f32), px(top as f32)),
-            size(
-                px(frame.size.width as f32),
-                px(frame.size.height as f32),
-            ),
+            size(px(frame.size.width as f32), px(frame.size.height as f32)),
         ))
     }
 }

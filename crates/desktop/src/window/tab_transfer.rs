@@ -4,7 +4,7 @@ use browser_core::{TabId, Tabs};
 use engine_cef::Viewport;
 use gpui::{
     AnyElement, App, Context, DispatchPhase, IntoElement as _, MouseUpEvent, Pixels, Point,
-    Window, WeakEntity, canvas, prelude::*,
+    WeakEntity, Window, canvas, prelude::*,
 };
 use raw_window_handle::HasWindowHandle as _;
 
@@ -126,12 +126,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.kind.is_private()
-            || !self
-                .tabs
-                .iter()
-                .any(|tab| tab.id == id && !tab.pinned)
-        {
+        if self.kind.is_private() || !self.tabs.iter().any(|tab| tab.id == id && !tab.pinned) {
             return;
         }
         let current = gpui::Window::window_handle(window).window_id();
@@ -146,8 +141,7 @@ impl BrowserWindow {
                             (browser.profile_id == self.profile_id
                                 && !browser.kind.is_private()
                                 && !browser.closing
-                                && window_frame(window)
-                                    .is_some_and(|frame| frame.contains(&point)))
+                                && window_frame(window).is_some_and(|frame| frame.contains(&point)))
                             .then_some(())
                         })
                         .ok()

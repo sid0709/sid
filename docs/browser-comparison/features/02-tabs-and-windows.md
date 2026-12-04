@@ -9,28 +9,28 @@
 | [Horizontal tab strip](#tab-strip) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Vertical tabs / tab sidebar](#tab-vertical) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Pinned tabs](#tab-pinned) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Named/colored, collapsible tab groups](#tab-groups) | 🟡 | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
-| [Close a group and reopen it later](#tab-saved_groups) | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ |
+| [Named/colored, collapsible tab groups](#tab-groups) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
+| [Close a group and reopen it later](#tab-saved_groups) | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Separate named sets of tabs switchable within a window](#tab-workspaces) | ✅ | ✅ | — | ✅ | ✅ | — | — | ✅ |
 | [Search among open tabs](#tab-search) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Hover card with title / thumbnail / memory](#tab-hover_card) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
-| [Select several tabs and act on them together](#tab-multiselect) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Select several tabs and act on them together](#tab-multiselect) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Reorder tabs by dragging](#tab-drag_reorder) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Drag a tab out to a new window or into another window](#tab-tear_off) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Drag a tab out to a new window or into another window](#tab-tear_off) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Duplicate tab](#tab-duplicate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Audio indicator and mute tab/site](#tab-mute) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Audio indicator and mute tab/site](#tab-mute) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Reopen closed tab or window](#tab-reopen) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Recently closed list](#tab-recently_closed) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Recently closed list](#tab-recently_closed) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Close other tabs / tabs to the right](#tab-close_bulk) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Discard/sleep inactive tabs](#tab-sleep) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Discard/sleep inactive tabs](#tab-sleep) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Two pages side by side in one window](#tab-split) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
-| [Auto-close or archive inactive tabs](#tab-auto_archive) | 🟡 | — | — | — | ✅ | — | — | 🟡 |
-| [AI suggests or creates tab groups](#tab-ai_organize) | — | — | — | ✅ | ✅ | 🟡 | ✅ | ✅ |
-| [Per-tab isolated cookie containers](#tab-containers) | — | — | — | — | — | ✅ | ✅ | ❔ |
+| [Auto-close or archive inactive tabs](#tab-auto_archive) | ✅ | — | — | — | ✅ | — | — | 🟡 |
+| [AI suggests or creates tab groups](#tab-ai_organize) | ✅ | — | — | ✅ | ✅ | 🟡 | ✅ | ✅ |
+| [Per-tab isolated cookie containers](#tab-containers) | ✅ | — | — | — | — | ✅ | ✅ | ❔ |
 | [Restore previous windows and tabs at launch](#tab-session_restore) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Restore after browser crash; crashed-page screen with reload](#tab-crash_restore) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Cmd/middle/shift-click opens link in background tab / new window](#tab-link_modifiers) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **60** | **88** | **83** | **90** | **88** | **90** | **92** | **92** |
+| [Restore after browser crash; crashed-page screen with reload](#tab-crash_restore) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Cmd/middle/shift-click opens link in background tab / new window](#tab-link_modifiers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Score** | **100** | **88** | **83** | **90** | **88** | **90** | **92** | **92** |
 
 ## Details
 
@@ -87,7 +87,7 @@
 
 `tab.groups`
 
-- **Sid** 🟡 Partial: Name-only groups, collapsible. No color assignment ([`crates/browser-core/src/tabs/organization.rs:70`](../../../crates/browser-core/src/tabs/organization.rs#L70))
+- **Sid** ✅ Yes: Named groups in one of eight colors. Tab Group ▸ Color in the tab menu sets it for the whole group, and a new group takes a color no other group here uses. Tab Group ▸ Rename Group... renames the group and keeps its tabs, color and collapsed state ([`crates/browser-core/src/tabs/groups.rs:61`](../../../crates/browser-core/src/tabs/groups.rs#L61), [`crates/desktop/src/chrome/popup/native/tabs.rs:183`](../../../crates/desktop/src/chrome/popup/native/tabs.rs#L183))
 - **sid-browser** ✅ Yes: Groups with color and name, collapse, group right-click menu (`apps/macos/Sources/App/Browser/UI/TabStrip.swift:667@ff2938f8`)
 - **Chrome** ✅ Yes: Assign a name and color, click to collapse. Groups can also be managed in vertical tabs ([blog.google](<https://blog.google/products-and-platforms/products/chrome/new-chrome-productivity-features/>))
 - **Edge** ✅ Yes: Name, color, collapse. AI suggestions for group names and labels expanded from 155 ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -102,7 +102,7 @@
 
 `tab.saved_groups`
 
-- **Sid** — No: No feature to close and save a group (only opening a bookmark folder as a new tab group) ([`crates/desktop/src/window/context_tabs.rs:39`](../../../crates/desktop/src/window/context_tabs.rs#L39))
+- **Sid** ✅ Yes: Tab Group ▸ Save and Close Group keeps the group's pages in the profile. Saved Groups in the tab bar menu opens one again, and Delete Saved Group removes it ([`crates/browser-core/src/tabs/groups.rs:126`](../../../crates/browser-core/src/tabs/groups.rs#L126), [`crates/desktop/src/window/tab_actions.rs:114`](../../../crates/desktop/src/window/tab_actions.rs#L114)). Private windows do not save
 - **sid-browser** ✅ Yes: Save while closing a group (Close and Save), reopen from Saved Tab Groups in the Tab menu (`apps/macos/Sources/App/Browser/TabStore.swift:1315@ff2938f8`)
 - **Chrome** ✅ Yes: Saved tab groups: reopen from the bookmarks bar or menu after closing, synced across devices †
 - **Edge** 🟡 Partial: Keep and resume sets of tabs with Workspaces. After Collections was retired, standalone storage of groups is limited †
@@ -162,7 +162,7 @@
 
 `tab.multiselect`
 
-- **Sid** — No: No multi-select of tabs with shift/⌘ click ([`crates/desktop/src/chrome/tabs.rs:195`](../../../crates/desktop/src/chrome/tabs.rs#L195))
+- **Sid** ✅ Yes: ⌘ click (Ctrl click on Windows and Linux) adds or removes a tab from the selection, and ⇧ click selects the range from the active tab. The tab menu of a picked tab acts on all of them: close, group, ungroup, container and mute ([`crates/browser-core/src/tabs/selection.rs:28`](../../../crates/browser-core/src/tabs/selection.rs#L28), [`crates/desktop/src/chrome/popup/native/tabs.rs:134`](../../../crates/desktop/src/chrome/popup/native/tabs.rs#L134))
 - **sid-browser** ✅ Yes: Select with ⌘/⇧ click, then batch actions from the right-click menu (`apps/macos/Sources/App/Browser/TabStore.swift:1297@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘/Shift+click to select multiple tabs, then move, group, close, or mute them in bulk †
 - **Edge** ✅ Yes: ⌘/Shift+click to select, then group, move, or close †
@@ -192,7 +192,7 @@
 
 `tab.tear_off`
 
-- **Sid** 🟡 Partial: Tab menu 'Move Tab to New Window' (moves the live page). No drag-out or drag between windows ([`crates/desktop/src/window/tab_transfer.rs:12`](../../../crates/desktop/src/window/tab_transfer.rs#L12))
+- **Sid** ✅ Yes: A tab released outside its window opens in a new window with its live page, and one released over another window of the same profile moves there. Released on the page of its own window, nothing happens. On macOS the positions come from AppKit, so a window on another display is found. On Wayland a client is not told where its windows are, so a release outside the window always opens a new one ([`crates/desktop/src/window/screen.rs:1`](../../../crates/desktop/src/window/screen.rs#L1), [`crates/desktop/src/window/tab_transfer.rs:76`](../../../crates/desktop/src/window/tab_transfer.rs#L76), [`crates/desktop/src/window/tab_transfer.rs:118`](../../../crates/desktop/src/window/tab_transfer.rs#L118))
 - **sid-browser** ✅ Yes: Dragging out makes a new window follow the pointer. Also a Move Tab to New Window menu (`apps/macos/Sources/App/Browser/UI/TabDrag.swift:286@ff2938f8`)
 - **Chrome** ✅ Yes: Drag a tab out to create a new window, reattach it to another window †
 - **Edge** ✅ Yes: Drag a tab out to move it to a new window or another window †
@@ -222,7 +222,7 @@
 
 `tab.mute`
 
-- **Sid** 🟡 Partial: Mute tab or site from the tab menu (site is saved). No audio-playing or muted icon on the tab ([`crates/desktop/src/window/context_tabs.rs:52`](../../../crates/desktop/src/window/context_tabs.rs#L52))
+- **Sid** ✅ Yes: A speaker icon marks a tab that plays sound or is muted, and clicking it mutes or unmutes the tab. Playing is seen through audio and video elements, so sound from Web Audio alone is not shown ([`crates/desktop/src/chrome/tabs.rs:176`](../../../crates/desktop/src/chrome/tabs.rs#L176), [`crates/engine-cef/src/page/sound.rs`](../../../crates/engine-cef/src/page/sound.rs))
 - **sid-browser** ✅ Yes: Click the sound icon or Mute Tab. Detects only video/audio elements (excludes Web Audio) (`apps/macos/Sources/App/Browser/UI/TabStrip.swift:710@ff2938f8`)
 - **Chrome** ✅ Yes: Speaker indicator on tabs playing audio, right-click > Mute site †
 - **Edge** ✅ Yes: Click the tab speaker icon to mute †
@@ -252,7 +252,7 @@
 
 `tab.recently_closed`
 
-- **Sid** — No: No list UI. The History popup shows visit history only; ⇧⌘T restores sequentially ([`crates/desktop/src/chrome/bookmarks/menus.rs:90`](../../../crates/desktop/src/chrome/bookmarks/menus.rs#L90))
+- **Sid** ✅ Yes: Recently Closed in the tab bar and tab menus lists the newest 12 closed tabs and groups. The list is kept in the profile, so it survives quitting and relaunching. A private window's list lasts only while it is open. ⇧⌘T reopens the newest ([`crates/desktop/src/chrome/popup/native/tabs.rs:315`](../../../crates/desktop/src/chrome/popup/native/tabs.rs#L315), [`crates/browser-core/src/tabs/organization.rs:39`](../../../crates/browser-core/src/tabs/organization.rs#L39))
 - **sid-browser** ✅ Yes: History menu Recently Closed has tabs, windows and groups, kept after relaunch (`apps/macos/Sources/App/App/SidBrowserApp.swift:318@ff2938f8`)
 - **Chrome** ✅ Yes: Recently closed items in the History menu and in Tab search †
 - **Edge** ✅ Yes: 'Recently closed' in the history window, closed tabs in Tab search ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -282,7 +282,7 @@
 
 `tab.sleep`
 
-- **Sid** 🟡 Partial: Memory Saver (off by default) freezes pages after 60/30/5 minutes. Not a discard; pinned, playing and split tabs are excluded ([`crates/engine-cef/src/page/idle.rs`](../../../crates/engine-cef/src/page/idle.rs))
+- **Sid** ✅ Yes: Performance > Discard inactive tabs after 2, 4 or 6 hours (off by default). The page is freed and loaded again when the tab is opened. Pinned, split and kept-active tabs stay loaded, and nothing is discarded while an agent run is going ([`crates/desktop/src/window/tab_actions.rs:233`](../../../crates/desktop/src/window/tab_actions.rs#L233), [`crates/engine-cef/src/runtime/discard.rs:19`](../../../crates/engine-cef/src/runtime/discard.rs#L19))
 - **sid-browser** ✅ Yes: Memory Saver 6/4/2 hours (off by default). Pinned, split, playing, input, downloading and agent tabs excluded (`apps/macos/Sources/App/Browser/TabSleeper.swift:16@ff2938f8`)
 - **Chrome** ✅ Yes: Settings > Performance > Memory Saver: choose intensity, exceptions for always-active sites †
 - **Edge** ✅ Yes: Sleeping tabs: default timer from 2 hours to 15 minutes (152), exception sites and savings display ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -312,7 +312,7 @@
 
 `tab.auto_archive`
 
-- **Sid** 🟡 Partial: The vertical rail only separates tabs last viewed before yesterday into an 'Earlier' section; it does not close or archive them ([`crates/desktop/src/chrome/tabs/list.rs:16`](../../../crates/desktop/src/chrome/tabs/list.rs#L16))
+- **Sid** ✅ Yes: Performance > Close inactive tabs after 1 day, 1 week or 1 month (off by default). Tabs nobody has viewed for that long move to the recently closed list. Pinned, playing and shown tabs are kept ([`crates/browser-core/src/tabs/archive.rs:6`](../../../crates/browser-core/src/tabs/archive.rs#L6))
 - **sid-browser** — No: No automatic archiving or closing of old tabs (power saving only)
 - **Chrome** — No: No automatic closing or archiving of old tabs. Memory Saver only puts them to sleep †
 - **Edge** — No: No auto-close or archiving. Fading tabs were also removed in 153~157 ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -327,7 +327,7 @@
 
 `tab.ai_organize`
 
-- **Sid** — No: No AI tab group suggestions
+- **Sid** ✅ Yes: Group Tabs with AI in the tab bar menu sends each ungrouped tab's title and host to the agent's quick model, and applies the groups it returns ([`crates/desktop/src/window/ai_groups.rs:21`](../../../crates/desktop/src/window/ai_groups.rs#L21))
 - **sid-browser** — No: No AI tab organization. The agent can only new/switch/close/park (`crates/harness/src/llm/model.rs:795`)
 - **Chrome** — No: AI 'Organize similar tabs' (Tab organizer) was discontinued (policy support ~136). Gemini only reads tabs ([dev.to](<https://dev.to/tabzipsa/chrome-sunset-its-ai-tab-organizer-so-i-built-my-own-15pa>))
 - **Edge** ✅ Yes: Tab organization AI suggests groups. Expanded suggestions for group and Workspace names and visual elements in 155 ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -342,7 +342,7 @@
 
 `tab.containers`
 
-- **Sid** — No: No per-tab cookie containers (separation by profile only)
+- **Sid** ✅ Yes: Four containers (Personal, Work, Banking, Shopping), each with its own cookies and storage. Set from the tab menu's Container submenu, or with New Tab in Container. The engine gives each container its own context ([`crates/engine-cef/src/runtime/containers.rs:17`](../../../crates/engine-cef/src/runtime/containers.rs#L17), [`crates/browser-core/src/tabs/containers.rs:19`](../../../crates/browser-core/src/tabs/containers.rs#L19)). Containers use the profile's proxy, but this was not run
 - **sid-browser** — No: No container tabs. Substituted by profile separation and per-profile proxies
 - **Chrome** — No: No container tabs. Substituted by separate profiles and Incognito windows †
 - **Edge** — No: No container tabs. Substituted by separate profiles and automatic profile switching †
@@ -372,7 +372,7 @@
 
 `tab.crash_restore`
 
-- **Sid** — No: The session is saved only when the last window is closed or on quit, so it is lost on abnormal exit. No crash page or reload screen ([`crates/desktop/src/app/profile_state.rs:95`](../../../crates/desktop/src/app/profile_state.rs#L95))
+- **Sid** ✅ Yes: The session is written as tabs change, at most every 2 seconds, and after an abnormal exit (a run that ends without closing its windows) the next launch asks whether to restore the windows and tabs of that session, whatever the startup setting ([`crates/desktop/src/app/profile_state.rs:100`](../../../crates/desktop/src/app/profile_state.rs#L100)). A tab whose renderer ends shows This page stopped working with a Reload button ([`crates/desktop/src/viewport.rs:153`](../../../crates/desktop/src/viewport.rs#L153), [`crates/engine-cef/src/client/navigation.rs:37`](../../../crates/engine-cef/src/client/navigation.rs#L37))
 - **sid-browser** ✅ Yes: Detects abnormal exit with a run flag and offers restore. Tab renderer crash page (`apps/macos/Sources/App/Browser/SessionStore.swift:126@ff2938f8`)
 - **Chrome** ✅ Yes: 'Restore pages' prompt after an abnormal exit, reload from the tab crash screen †
 - **Edge** ✅ Yes: Page restore prompt after an abnormal exit, refresh from the error screen †
@@ -387,7 +387,7 @@
 
 `tab.link_modifiers`
 
-- **Sid** — No: OnOpenURLFromTab not implemented: ⌘/middle click is presumed to open in the current tab (execution unverified) ([`crates/engine-cef/src/client.rs:206`](../../../crates/engine-cef/src/client.rs#L206))
+- **Sid** ✅ Yes: ⌘ or middle click opens the link in a background tab after the current one, ⇧⌘ in the foreground, and ⇧ in a new window. A background tab starts loading at once, while the current page stays in front ([`crates/engine-cef/src/client/navigation.rs:31`](../../../crates/engine-cef/src/client/navigation.rs#L31), [`crates/desktop/src/window/tab_actions.rs:14`](../../../crates/desktop/src/window/tab_actions.rs#L14))
 - **sid-browser** ✅ Yes: Wires Chromium behaviors such as ⌘click and middle click background tab, ⇧ new window (`apps/macos/Sources/App/Browser/UI/MiddleClick.swift:11@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘+click background tab, ⌘⇧ foreground tab, Shift new window, wheel click new tab †
 - **Edge** ✅ Yes: ⌘+click new tab (background), Shift new window, wheel click new tab †

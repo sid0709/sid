@@ -171,7 +171,11 @@ pub(crate) fn open_window_with_tabs(
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
     if matches!(kind, WindowProfile::Incognito(_))
-        && !cx.global::<super::RuntimeSettings>().policy().policy.allows_incognito()
+        && !cx
+            .global::<super::RuntimeSettings>()
+            .policy()
+            .policy
+            .allows_incognito()
     {
         return Err(io::Error::other(
             "Private windows are turned off by your organization.",
@@ -295,11 +299,14 @@ fn show_window(
             cx,
         ))),
         titlebar: Some(TitlebarOptions {
-            title: Some(match kind {
-                WindowProfile::Regular(_) => "Sid",
-                WindowProfile::Incognito(_) => "Start Page — Sid Incognito",
-                WindowProfile::Guest => "Start Page — Sid Guest",
-            }.into()),
+            title: Some(
+                match kind {
+                    WindowProfile::Regular(_) => "Sid",
+                    WindowProfile::Incognito(_) => "Start Page — Sid Incognito",
+                    WindowProfile::Guest => "Start Page — Sid Guest",
+                }
+                .into(),
+            ),
             appears_transparent: cfg!(target_os = "macos"),
             traffic_light_position: super::window_buttons::position(),
         }),

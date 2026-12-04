@@ -2,7 +2,9 @@ use super::{ClosedEntry, Tab, TabId, Tabs};
 use crate::Link;
 
 /// The colors a tab group can take, in the order a new group is given one.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum GroupColor {
     #[default]
     Blue,
@@ -126,7 +128,11 @@ impl Tabs {
     pub fn group_tabs(&mut self, ids: &[TabId], title: &str, color: GroupColor) -> bool {
         let mut changed = false;
         for id in ids {
-            if let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == *id && !tab.pinned) {
+            if let Some(tab) = self
+                .pages
+                .iter_mut()
+                .find(|tab| tab.id == *id && !tab.pinned)
+            {
                 tab.group = Some(title.into());
                 tab.group_color = color;
                 changed = true;
@@ -207,7 +213,11 @@ impl Tabs {
             let color = self.group_color(&name).unwrap_or(color);
             (name, color)
         });
-        if let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id && !tab.pinned) {
+        if let Some(tab) = self
+            .pages
+            .iter_mut()
+            .find(|tab| tab.id == id && !tab.pinned)
+        {
             match group {
                 Some((name, color)) => {
                     tab.group = Some(name);

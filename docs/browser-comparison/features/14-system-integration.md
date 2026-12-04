@@ -7,15 +7,15 @@
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
 | [Can be set as default browser](#sys-default_browser) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Dock / taskbar menu and shortcuts](#sys-dock) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Dock / taskbar menu and shortcuts](#sys-dock) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Web notifications / web push](#sys-notifications) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Media keys and OS Now Playing](#sys-media_keys) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [OS share sheet / share page](#sys-share) | — | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
+| [OS share sheet / share page](#sys-share) | 🟡 | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Hold-to-quit or confirm before quitting](#sys-hold_quit) | ✅ | ✅ | ✅ | 🟡 | — | ✅ | ✅ | ❔ |
-| [Uses OS keychain / Touch ID / Windows Hello](#sys-keychain) | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
+| [Uses OS keychain / Touch ID / Windows Hello](#sys-keychain) | 🟡 | 🟡 | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
 | [Keeps running after the last window closes / background apps](#sys-background) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Exclude browser window from screen capture](#sys-capture_hide) | 🟡 | ✅ | — | 🟡 | — | — | 🟡 | ❔ |
-| [Managed / enterprise policies](#sys-policies) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
+| [Managed / enterprise policies](#sys-policies) | 🟡 | — | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [Reset settings to defaults](#sys-reset) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ❔ |
 | **Score** | **45** | **59** | **86** | **91** | **73** | **86** | **95** | **59** |
 
@@ -44,7 +44,7 @@
 
 `sys.dock`
 
-- **Sid** — No: No Dock/taskbar menu (only the Dock icon color matches the theme) ([`crates/desktop/src/window/appearance.rs:15`](../../../crates/desktop/src/window/appearance.rs#L15))
+- **Sid** 🟡 Partial: Dock menu with New Window and New Private Window, for the last-used profile, on macOS ([`crates/desktop/src/keymap.rs`](../../../crates/desktop/src/keymap.rs)). No Windows taskbar menu or jump list yet
 - **sid-browser** ✅ Yes: Dock menu (new window, private window etc.) (`apps/macos/Sources/App/App/SidBrowserApp.swift:496@ff2938f8`)
 - **Chrome** ✅ Yes: Dock menu: new window, Incognito, profile. Jump list on Windows †
 - **Edge** ✅ Yes: Dock menu (new window, InPrivate), Windows jump list and taskbar pinning †
@@ -89,7 +89,7 @@
 
 `sys.share`
 
-- **Sid** — No: No system share sheet
+- **Sid** 🟡 Partial: File > Share Page… opens the macOS share sheet for the active web page; other pages are refused ([`crates/desktop/src/window/menu.rs`](../../../crates/desktop/src/window/menu.rs)). No Windows share UI yet
 - **sid-browser** — No: No macOS share sheet integration (substituted by link copy and QR)
 - **Chrome** 🟡 Partial: 'Cast, save, and share' menu (copy link, QR, send to devices, Cast). OS share sheet integration is limited †
 - **Edge** ✅ Yes: Copy link and OS share from the toolbar share button †
@@ -119,7 +119,7 @@
 
 `sys.keychain`
 
-- **Sid** ✅ Yes: Stores the per-profile encryption key (32 bytes) and proxy password in the OS credential store. Touch ID not used ([`crates/desktop/src/private_data/keychain.rs:56`](../../../crates/desktop/src/private_data/keychain.rs#L56))
+- **Sid** 🟡 Partial: Stores the per-profile encryption key (32 bytes) and proxy password in the OS credential store. On macOS, Touch ID or the Mac password is required before a saved card is filled ([`crates/desktop/src/private_data/presence.rs`](../../../crates/desktop/src/private_data/presence.rs)). Windows Hello is not used ([`crates/desktop/src/private_data/keychain.rs:56`](../../../crates/desktop/src/private_data/keychain.rs#L56))
 - **sid-browser** 🟡 Partial: Password, card and Vault secrets in Keychain, Touch ID before viewing. Cookie encryption uses mock keychain (`apps/macos/Sources/App/Profiles/OwnerCheck.swift:12@ff2938f8`, `apps/macos/Sources/Chromium/ChromiumEngine.mm:316@ff2938f8`, `apps/macos/Sources/App/App/SidBrowserApp.swift:401@ff2938f8`)
 - **Chrome** ✅ Yes: macOS Keychain (Safe Storage) and Touch ID, Windows Hello integration †
 - **Edge** ✅ Yes: macOS Keychain and Touch ID, Windows Hello (authentication for saved password access) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -164,7 +164,7 @@
 
 `sys.policies`
 
-- **Sid** — No: No managed policy support (sid://policy is an empty notice) ([`crates/desktop/src/pages/settings/diagnostics.rs:45`](../../../crates/desktop/src/pages/settings/diagnostics.rs#L45))
+- **Sid** 🟡 Partial: Reads a policy an administrator deploys: a managed preferences plist at `/Library/Managed Preferences/com.sid.browser.plist` on macOS, `%ProgramData%\Sid\policy.json` on Windows, `/etc/sid/policy.json` on Linux. Four settings: private windows, screen-capture hiding, keep running after the last window closes, and secure DNS. A set policy overrides the user's choice, and the capture and background rows say so on the settings page. Nothing else is managed ([`crates/browser-core/src/preferences/policy.rs`](../../../crates/browser-core/src/preferences/policy.rs), [`crates/desktop/src/app/policy.rs`](../../../crates/desktop/src/app/policy.rs), Policy page at [`sid://policy`](../../../crates/desktop/src/pages/settings/diagnostics.rs))
 - **sid-browser** — No: No code handling enterprise policy (Managed Preferences)
 - **Chrome** ✅ Yes: Chrome Enterprise policies and cloud management (chrome://policy) †
 - **Edge** ✅ Yes: Extensive group policies and the Edge management service ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))

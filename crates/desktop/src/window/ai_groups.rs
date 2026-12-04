@@ -40,7 +40,9 @@ impl BrowserWindow {
         }
         let settings = cx.global::<AgentHub>().settings();
         let client = match cx.global::<AgentHub>().provider() {
-            Ok(provider) => provider.model(model_id(&settings.quick).unwrap_or(DEFAULT_AGENT_MODEL)),
+            Ok(provider) => {
+                provider.model(model_id(&settings.quick).unwrap_or(DEFAULT_AGENT_MODEL))
+            }
             Err(error) => {
                 self.context_error("Could not group the tabs", &error, window, cx);
                 return;

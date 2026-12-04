@@ -158,7 +158,8 @@ impl ProfileWindow {
         let Some(id) = self.id else { return };
         let mut checkpoints = self.store.checkpoints.borrow_mut();
         checkpoints.insert(id, session);
-        if let Err(error) = Session::save_windows(&self.store.session, checkpoints.values().cloned())
+        if let Err(error) =
+            Session::save_windows(&self.store.session, checkpoints.values().cloned())
         {
             eprintln!("SID: could not save session: {error}");
         }

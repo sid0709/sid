@@ -1,6 +1,6 @@
 # Browser comparison guide
 
-Sid compared with sid-browser, Chrome, Edge, Safari, Firefox, Brave and Aside across 203 features. Snapshot of 2026-12-04: Sid at commit `3805e53`, sid-browser at 2.121.0 (`ff2938f8`).
+Sid compared with sid-browser, Chrome, Edge, Safari, Firefox, Brave and Aside across 203 features. Snapshot of 2026-12-04: Sid judged at commit `3805e53`, with the tabs, address bar and system integration rows updated for that day's work; sid-browser at 2.121.0 (`ff2938f8`).
 
 Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Firefox, Brave and Aside across 203 items. The two Sids were judged by reading source code, and the rest are based on official documentation, press coverage and some background knowledge. None of the browsers were run for testing.
 
@@ -19,9 +19,9 @@ Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Fire
 ## Key findings
 
 1. **Sid's weapon is its AI agent.** Its AI category score is 64, higher than Chrome (60), Edge (57), Brave (55), Firefox (36) and Safari (31). The core is asking directly with Lasso, a Memory Vault that does not give secret values to the model, approval and asking back, and your own API key. Aside (95) and sid-browser (78) are further ahead. Outside AI, built-in ad blocking (partial only in Chrome and Edge, extensions in Safari and Firefox) and the newly added per-profile proxy stand out.
-2. **The biggest gap is everyday fundamentals.** The overall score excluding platforms is 48 for Sid and 70–80 for the other five major browsers. There are 29 items that 4 or more of them support but Sid lacks, and 37 that it only half supports. Passwords and autofill (22), page tools (36) and address bar (38) are especially low.
-3. **Fix first: translation bypass, links, popups and sessions.** Even in profiles with a proxy assigned, for page translation the app requests Google directly, exposing the real IP. There is no code handling ⌘/middle click, and page popups become new tabs with the opener severed, which can break login and payment popups. Open tabs are saved only when the last window is closed or on quit. Confirmed in code; not run.
-4. **sid-browser is the closest shortcut.** Of the 29 basics missing from Sid, 14 already exist in sid-browser. The gap list notes the implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
+2. **The biggest gap is everyday fundamentals.** The overall score excluding platforms is 59 for Sid and 70–80 for the other five major browsers. There are 17 items that 4 or more of them support but Sid lacks, and 32 that it only half supports. Passwords and autofill (22) and page tools (36) are especially low.
+3. **Fix first: translation bypass and popups.** Even in profiles with a proxy assigned, for page translation the app requests Google directly, exposing the real IP. Page popups still become new tabs with the opener severed, which can break login and payment popups. Link modifiers, tab sessions saved as tabs change, and the crashed-page screen were added on 2026-12-04 (see [tabs and windows](features/02-tabs-and-windows.md)). Confirmed in code; not run.
+4. **sid-browser is the closest shortcut.** Of the 17 basics missing from Sid, 5 already exist in sid-browser. The gap list notes the implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
 5. **Check the version before referring to sid-browser.** The latest commit e4b2a110 (2.124.0) deletes the Swift app and is moving to a Rust shell, so this comparison is based on the preceding 2.121.0 (ff2938f8). Even in 2.121.0 the service address is empty, so sync, dangerous site list and in-app update do not work, and mock keychain is used for cookie encryption.
 6. **The market's topic is how to control AI.** Firefox added a switch to turn AI off, Safari 27 added tab Topics, page watching and an MCP server, and Chrome's auto browse is paid and region-limited. Edge removed Copilot Mode and Collections, and ChatGPT Atlas (August 9) and Arc (December 22) are shutting down.
 
@@ -31,7 +31,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 | Browser | ✅ Yes | 🟡 Partial | 🧩 Extension | 🖼️ UI only | — No | ❔ Unknown | Score |
 |---|---|---|---|---|---|---|---|
-| Sid | 68 | 51 | 0 | 1 | 66 | 8 | 48 |
+| Sid | 91 | 45 | 0 | 1 | 49 | 8 | 59 |
 | sid-browser | 126 | 24 | 0 | 3 | 36 | 5 | 71 |
 | Chrome | 133 | 36 | 7 | 0 | 18 | 0 | 80 |
 | Edge | 133 | 38 | 5 | 0 | 13 | 5 | 80 |
@@ -45,8 +45,8 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 | Category (features) | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
 | [Platform and basics](features/01-platform-and-basics.md) (9) | 44 | 39 | 94 | 89 | 56 | 100 | 100 | 44 |
-| [Tabs and windows](features/02-tabs-and-windows.md) (24) | 60 | 88 | 83 | 90 | 88 | 90 | 92 | 92 |
-| [Address bar and search](features/03-address-bar-and-search.md) (16) | 38 | 84 | 88 | 88 | 63 | 97 | 97 | 69 |
+| [Tabs and windows](features/02-tabs-and-windows.md) (24) | 100 | 88 | 83 | 90 | 88 | 90 | 92 | 92 |
+| [Address bar and search](features/03-address-bar-and-search.md) (16) | 97 | 84 | 88 | 88 | 63 | 97 | 97 | 69 |
 | [Page tools](features/04-page-tools.md) (25) | 36 | 70 | 86 | 90 | 90 | 80 | 78 | 64 |
 | [Bookmarks, history and downloads](features/05-bookmarks-history-and-downloads.md) (13) | 46 | 65 | 88 | 81 | 85 | 81 | 88 | 77 |
 | [Profiles and sync](features/06-profiles-and-sync.md) (10) | 65 | 55 | 85 | 75 | 75 | 90 | 80 | 65 |
@@ -57,17 +57,17 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 | [Developer tools](features/11-developer-tools.md) (8) | 38 | 75 | 94 | 88 | 75 | 88 | 75 | 75 |
 | [Performance and media](features/12-performance-and-media.md) (6) | 58 | 75 | 83 | 92 | 42 | 50 | 67 | 50 |
 | [Accessibility and language](features/13-accessibility-and-language.md) (8) | 38 | 50 | 100 | 88 | 81 | 69 | 63 | 50 |
-| [System integration](features/14-system-integration.md) (11) | 45 | 59 | 86 | 91 | 73 | 86 | 95 | 59 |
+| [System integration](features/14-system-integration.md) (11) | 55 | 59 | 86 | 91 | 73 | 86 | 95 | 59 |
 
 ## What to fix first
 
 1. [Keep translation from bypassing the profile proxy](sid-gaps.md#suggested-order) (Small)
-2. [Fix link opening behavior](sid-gaps.md#suggested-order) (Small)
+2. ~~[Fix link opening behavior](sid-gaps.md#suggested-order) (Small)~~ done 2026-12-04
 3. [Revive login and payment popups](sid-gaps.md#suggested-order) (Medium)
-4. [Save tabs frequently and restore after a crash](sid-gaps.md#suggested-order) (Small–medium)
+4. ~~[Save tabs frequently and restore after a crash](sid-gaps.md#suggested-order) (Small–medium)~~ done 2026-12-04
 5. [Clean up first-run data and history limit](sid-gaps.md#suggested-order) (Small)
 6. [Actually wire up the displayed shortcuts](sid-gaps.md#suggested-order) (Small)
-7. [Complete address bar suggestions](sid-gaps.md#suggested-order) (Small–medium)
+7. ~~[Complete address bar suggestions](sid-gaps.md#suggested-order) (Small–medium)~~ done 2026-12-04
 8. [Download controls and warnings](sid-gaps.md#suggested-order) (Medium)
 9. [Complete the password flow](sid-gaps.md#suggested-order) (Medium–large)
 10. [Distribution trust: updates, signing, dangerous site warnings](sid-gaps.md#suggested-order) (Large)

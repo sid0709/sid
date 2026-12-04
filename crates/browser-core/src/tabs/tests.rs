@@ -147,9 +147,8 @@ fn stale_tabs_skip_shown_pinned_and_playing_tabs() {
         detail.last_viewed_day = Some(10);
     }
     let mut tabs = Tabs::restore(session);
-    let id_of = |tabs: &Tabs, address: &str| {
-        tabs.iter().find(|tab| tab.address == address).unwrap().id
-    };
+    let id_of =
+        |tabs: &Tabs, address: &str| tabs.iter().find(|tab| tab.address == address).unwrap().id;
     let playing = id_of(&tabs, "https://example.info/");
     tabs.apply(EngineEvent::Audible(playing, true));
     let stale = tabs.stale_tabs(20, 7);
@@ -178,7 +177,11 @@ fn closed_tabs_round_trip_through_the_profile_newest_last() {
     let mut tabs = Tabs::default();
     let kept = tabs.open("https://example.net/".into());
     tabs.open("https://example.org/".into());
-    let org = tabs.iter().find(|tab| tab.address.ends_with("org/")).unwrap().id;
+    let org = tabs
+        .iter()
+        .find(|tab| tab.address.ends_with("org/"))
+        .unwrap()
+        .id;
     tabs.close(org);
     let group = tabs.open("https://example.com/".into());
     tabs.group_tabs(&[group], "Shop", GroupColor::Green);
@@ -212,5 +215,8 @@ fn profile_keeps_only_the_newest_closed_records() {
     let mut restored = Tabs::default();
     restored.set_closed_records(&records);
     assert_eq!(restored.recently_closed().len(), 20);
-    assert_eq!(restored.recently_closed()[19].label(), "https://example.org/24");
+    assert_eq!(
+        restored.recently_closed()[19].label(),
+        "https://example.org/24"
+    );
 }

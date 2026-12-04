@@ -4,25 +4,27 @@
 
 16 features. ✅ Yes · 🟡 Partial · 🧩 Extension · 🖼️ UI only · — No · ❔ Unknown
 
+Sid's column reflects the address bar work of 2026-12-04. It was judged from source and compiled, not run.
+
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
 | [One box for URL and search](#addr-omnibox) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Live suggestions from the search engine](#addr-search_suggest) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Suggestions from history, bookmarks, open tabs](#addr-local_suggest) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| ['Switch to tab' from a suggestion](#addr-switch_tab) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Typed prefix completes inline](#addr-inline_complete) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Calculator / unit conversion answers in the box](#addr-instant_answer) | — | 🟡 | ✅ | ✅ | ❔ | ✅ | ✅ | ❔ |
+| [Live suggestions from the search engine](#addr-search_suggest) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Suggestions from history, bookmarks, open tabs](#addr-local_suggest) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| ['Switch to tab' from a suggestion](#addr-switch_tab) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Typed prefix completes inline](#addr-inline_complete) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Calculator / unit conversion answers in the box](#addr-instant_answer) | ✅ | 🟡 | ✅ | ✅ | ❔ | ✅ | ✅ | ❔ |
 | [Custom engines and keyword site search](#addr-custom_engine) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
-| [@tabs/@bookmarks/@history style scopes](#addr-scopes) | 🟡 | ✅ | ✅ | ✅ | — | ✅ | ✅ | 🟡 |
-| [Run browser actions from the bar / command palette](#addr-actions) | — | ✅ | 🟡 | 🟡 | — | ✅ | 🟡 | 🟡 |
+| [@tabs/@bookmarks/@history style scopes](#addr-scopes) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | 🟡 |
+| [Run browser actions from the bar / command palette](#addr-actions) | ✅ | ✅ | 🟡 | 🟡 | — | ✅ | 🟡 | 🟡 |
 | [Choose the default search engine](#addr-default_engine) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Different default engine in private windows](#addr-private_engine) | — | — | — | — | ✅ | ✅ | ✅ | ❔ |
+| [Different default engine in private windows](#addr-private_engine) | ✅ | — | — | — | ✅ | ✅ | ✅ | ❔ |
 | [Lock/tune icon panel: permissions, cookies, certificate](#addr-site_info) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Generate a QR code for the page](#addr-qr) | 🟡 | ✅ | ✅ | ✅ | — | ✅ | ✅ | ❔ |
-| [Copy a link with tracking parameters stripped](#addr-clean_link) | — | — | 🧩 | 🧩 | 🟡 | ✅ | ✅ | ❔ |
-| [Paste and Go / Paste and Search](#addr-paste_go) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Ask AI directly from the address bar](#addr-ai_entry) | 🟡 | ✅ | ✅ | ✅ | ❔ | 🟡 | ✅ | ✅ |
-| **Score** | **38** | **84** | **88** | **88** | **63** | **97** | **97** | **69** |
+| [Generate a QR code for the page](#addr-qr) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ❔ |
+| [Copy a link with tracking parameters stripped](#addr-clean_link) | ✅ | — | 🧩 | 🧩 | 🟡 | ✅ | ✅ | ❔ |
+| [Paste and Go / Paste and Search](#addr-paste_go) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Ask AI directly from the address bar](#addr-ai_entry) | ✅ | ✅ | ✅ | ✅ | ❔ | 🟡 | ✅ | ✅ |
+| **Score** | **97** | **84** | **88** | **88** | **63** | **97** | **97** | **69** |
 
 ## Details
 
@@ -49,7 +51,7 @@
 
 `addr.search_suggest`
 
-- **Sid** 🟡 Partial: Must be enabled in settings (off by default). Google/DuckDuckGo/Bing suggestions (250ms). Kagi, private windows and proxy profiles are excluded ([`crates/desktop/src/window/suggestions.rs:34`](../../../crates/desktop/src/window/suggestions.rs#L34))
+- **Sid** ✅ Yes: Must be enabled in settings (off by default), as in sid-browser. Google/DuckDuckGo/Bing suggestions (250ms). Kagi, private windows and proxy profiles are excluded on purpose ([`crates/desktop/src/window/suggestions.rs:34`](../../../crates/desktop/src/window/suggestions.rs#L34))
 - **sid-browser** ✅ Yes: Must be enabled in settings (off by default). Not requested in private, proxy or identity-value profiles, or with a user search engine (`crates/core/src/settings/keys_browser.rs:80`, `apps/macos/Sources/App/Browser/AddressTyping.swift:146@ff2938f8`)
 - **Chrome** ✅ Yes: Real-time search engine suggestions (including images and descriptions), can be turned off in settings †
 - **Edge** ✅ Yes: Search engine suggestions (Bing by default), turn off in settings †
@@ -64,7 +66,7 @@
 
 `addr.local_suggest`
 
-- **Sid** 🟡 Partial: Normal windows have no history, bookmark or tab suggestions. Only private windows suggest up to 7 bookmarks and history entries ([`crates/desktop/src/window/suggestions.rs:71`](../../../crates/desktop/src/window/suggestions.rs#L71))
+- **Sid** ✅ Yes: Open tabs, bookmarks and history are suggested in every window; private windows use the history copied into them (`crates/desktop/src/window/suggestions.rs`)
 - **sid-browser** ✅ Yes: Open tab, bookmark and history suggestions (ranking is shared Rust) (`crates/core/src/suggest_rank.rs:333`)
 - **Chrome** ✅ Yes: Suggestions from history, bookmarks, open tabs, and tabs on other devices †
 - **Edge** ✅ Yes: History, favorites, and tab suggestions + clipboard suggestions for copied text and links (151) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -79,7 +81,7 @@
 
 `addr.switch_tab`
 
-- **Sid** — No: No 'switch to open tab' item in the suggestion list (@tabs search is separate) ([`crates/desktop/src/window/suggestions.rs:17`](../../../crates/desktop/src/window/suggestions.rs#L17))
+- **Sid** ✅ Yes: Open tabs appear as 'Switch to tab' rows in the suggestion list and activate the tab (`crates/desktop/src/window/suggestions.rs`)
 - **sid-browser** ✅ Yes: Switch to tab row in suggestions (`crates/core/src/suggest_rank.rs:333`)
 - **Chrome** ✅ Yes: 'Switch to this tab' button on suggestion items †
 - **Edge** ✅ Yes: Switch to an open tab from suggestions †
@@ -94,7 +96,7 @@
 
 `addr.inline_complete`
 
-- **Sid** — No: No inline autocomplete in its own address bar ([`crates/desktop/src/address_bar.rs`](../../../crates/desktop/src/address_bar.rs))
+- **Sid** ✅ Yes: Typed text completes inline with the rest of a bookmarked or visited address, selected so typing or Right accepts it (`crates/desktop/src/address_bar.rs`, `crates/desktop/src/window/suggestions.rs`)
 - **sid-browser** ✅ Yes: Inline address autocomplete (open with Enter), delete history suggestion with ⇧fn⌫ (`apps/macos/Sources/App/Browser/Suggestions.swift:58@ff2938f8`, `apps/macos/Sources/App/App/WindowChrome.swift:833@ff2938f8`)
 - **Chrome** ✅ Yes: Inline completion of visited URLs, unwanted suggestions can be removed from the list †
 - **Edge** ✅ Yes: URL inline completion †
@@ -109,7 +111,7 @@
 
 `addr.instant_answer`
 
-- **Sid** — No: No instant answers for calculations or unit conversion
+- **Sid** ✅ Yes: Arithmetic (`+ - * / ^ %`, parentheses, `sqrt`, `pi`) and unit conversion (length, mass, volume, data, time, temperature) answers; Enter copies the answer. No currency conversion (`crates/browser-core/src/calc.rs`)
 - **sid-browser** 🟡 Partial: Instant answers only for arithmetic and powers (copy with Enter). No unit or currency conversion (`crates/core/src/suggest.rs:153`)
 - **Chrome** ✅ Yes: Answers for calculations, currency, units, and weather shown instantly in the suggestion list †
 - **Edge** ✅ Yes: Instant search answers such as calculations and conversions †
@@ -139,7 +141,7 @@
 
 `addr.scopes`
 
-- **Sid** 🟡 Partial: Typing @tabs/@bookmarks/@history opens the corresponding list (not live filtering inside the address bar) ([`crates/desktop/src/window/navigation.rs:120`](../../../crates/desktop/src/window/navigation.rs#L120))
+- **Sid** ✅ Yes: Typing @tabs, @bookmarks or @history lists only that kind, filtered live by the text after it; Enter on the bare keyword opens the full list page (`crates/desktop/src/window/suggestions.rs`)
 - **sid-browser** ✅ Yes: @tabs @bookmarks @history scoped search (`apps/macos/Sources/App/Browser/AddressTyping.swift:4@ff2938f8`, `crates/core/src/pages/search.rs:97`)
 - **Chrome** ✅ Yes: Type @tabs, @bookmarks, @history, or @gemini, then press Tab to set the scope ([support.google.com](<https://support.google.com/chrome/answer/14886647>))
 - **Edge** ✅ Yes: Scoped search with @tabs, @favorites, @history, and others †
@@ -154,7 +156,7 @@
 
 `addr.actions`
 
-- **Sid** — No: No command palette or address bar commands (only @ scopes) ([`crates/desktop/src/window/navigation.rs:120`](../../../crates/desktop/src/window/navigation.rs#L120))
+- **Sid** ✅ Yes: Browser commands matched by name in the suggestion list, such as New Window, Zoom In, Find in Page and Settings (`crates/desktop/src/window/address_actions.rs`)
 - **sid-browser** ✅ Yes: Run browser commands from the address bar or ⌘K-style command bar (`crates/core/src/suggest_rank/commands.rs:6`)
 - **Chrome** 🟡 Partial: Typing phrases such as 'delete browsing history' shows an action chip (Chrome Actions). No general-purpose command palette †
 - **Edge** 🟡 Partial: Some settings and action shortcuts in address bar suggestions. No general-purpose command palette †
@@ -184,7 +186,7 @@
 
 `addr.private_engine`
 
-- **Sid** — No: No separate default search engine setting for private windows ([`crates/desktop/src/pages/settings/search.rs`](../../../crates/desktop/src/pages/settings/search.rs))
+- **Sid** ✅ Yes: Settings > Search > 'Search engine in private windows', which follows the address bar's engine by default (`crates/browser-core/src/profile.rs`, `crates/desktop/src/pages/settings/search.rs`)
 - **sid-browser** — No: No private-only search engine setting
 - **Chrome** — No: No setting for an Incognito-only default search engine †
 - **Edge** — No: No InPrivate-only search engine †
@@ -199,7 +201,7 @@
 
 `addr.site_info`
 
-- **Sid** 🟡 Partial: Address bar site icon: only HTTPS/HTTP indication and Copy Address. Permissions are in the settings page ([`crates/desktop/src/chrome/popup/menus.rs:55`](../../../crates/desktop/src/chrome/popup/menus.rs#L55))
+- **Sid** 🟡 Partial: The site panel shows the connection, Copy Address, Copy Clean Link, Create QR Code, per-site permissions (ask, allow, block) and third-party cookie exceptions. No certificate details (`crates/desktop/src/chrome/popup/menus.rs`)
 - **sid-browser** ✅ Yes: Address bar lock → connection, permissions and cookies panel (shared web page) (`apps/views/ui/shell/site-info.js:105`, `apps/macos/Sources/App/Web/SiteInfoPage.swift:7@ff2938f8`)
 - **Chrome** ✅ Yes: Icon at the left of the address bar: connection, certificate, cookies, permission toggles, site settings †
 - **Edge** ✅ Yes: Site information and permissions panel from the address bar icon (permissions UI redesigned in 156) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -214,7 +216,7 @@
 
 `addr.qr`
 
-- **Sid** 🟡 Partial: Page right-click 'Create QR Code' (macOS CoreImage). Disabled on other OSes ([`crates/desktop/src/window/context_page.rs:54`](../../../crates/desktop/src/window/context_page.rs#L54))
+- **Sid** ✅ Yes: Create QR Code from the page menu, the address bar menu and the site panel, encoded with the `qrcode` crate on every OS (`crates/desktop/src/window/context_page/qr.rs`)
 - **sid-browser** ✅ Yes: Generate QR code from the page menu (`apps/macos/Sources/App/Browser/UI/PageMenu.swift:252@ff2938f8`)
 - **Chrome** ✅ Yes: ⋮ > Cast, save, and share > Create QR code, download the image ([support.google.com](<https://support.google.com/chrome/answer/9979877>))
 - **Edge** ✅ Yes: Generate a page QR code from the share menu or address bar †
@@ -229,7 +231,7 @@
 
 `addr.clean_link`
 
-- **Sid** — No: Copy Link copies the URL as is. No option to strip tracking parameters ([`crates/desktop/src/chrome/popup/toolbar/page.rs:106`](../../../crates/desktop/src/chrome/popup/toolbar/page.rs#L106))
+- **Sid** ✅ Yes: 'Copy Clean Link' in the address bar menu and the site panel removes utm_*, fbclid, gclid and similar parameters; Copy Link is unchanged (`crates/browser-core/src/tracking.rs`)
 - **sid-browser** — No: No copy with tracking parameters removed
 - **Chrome** 🧩 Extension: No copy with tracking parameters removed (extension required). The 'Copy Link(s)' reported in October is multi-tab copy ([piunikaweb.com](<https://piunikaweb.com/2026/10/15/google-chrome-native-copy-links-feature/>))
 - **Edge** 🧩 Extension: No option to copy with tracking parameters removed (extension required) †
@@ -244,7 +246,7 @@
 
 `addr.paste_go`
 
-- **Sid** — No: No Paste and Go in the address bar context menu ([`crates/desktop/src/chrome/popup/native/page.rs:193`](../../../crates/desktop/src/chrome/popup/native/page.rs#L193))
+- **Sid** ✅ Yes: 'Paste and Go' in the address bar's right-click menu (`crates/desktop/src/chrome/popup/native/page.rs`)
 - **sid-browser** ✅ Yes: Address bar right-click Paste and Go / Paste and Search (`apps/macos/Sources/App/App/WindowChrome.swift:641@ff2938f8`)
 - **Chrome** ✅ Yes: Right-click address bar > Paste and go/search †
 - **Edge** ✅ Yes: Right-click address bar > Paste and go/search †
@@ -259,7 +261,7 @@
 
 `addr.ai_entry`
 
-- **Sid** 🟡 Partial: 'Ask ⌘K' on the right of the address bar opens the agent panel. The typed text is not sent straight to AI ([`crates/desktop/src/toolbar/address.rs:193`](../../../crates/desktop/src/toolbar/address.rs#L193))
+- **Sid** ✅ Yes: A typed question goes straight to the agent from 'Ask Sid:' at the end of the suggestions, or from the Ask ⌘K button; with nothing typed the button opens the agent panel (`crates/desktop/src/window/suggestions.rs`)
 - **sid-browser** ✅ Yes: Ask directly with Ask the agent at the end of address bar suggestions (`crates/core/src/suggest_rank.rs:353`)
 - **Chrome** ✅ Yes: AI Mode icon in the address bar or Tab+Enter; use + to attach tabs and files or ask about the current page. Expanding gradually by region and language ([support.google.com](<https://support.google.com/chrome/answer/16704170>))
 - **Edge** ✅ Yes: Copilot suggestion and summary entry points in the address bar (144~145), unified box on the new tab ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
