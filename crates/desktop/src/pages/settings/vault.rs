@@ -1,4 +1,4 @@
-//! Settings > Memory Vault: the page. Its script (`vault.js`) draws the vault from what the
+//! Settings > Memory Vault: the page. Its script draws the vault from what the
 //! window last showed of it, and again as the window tells it of changes; what the person does
 //! there goes back to the window as forms (`sid://settings/apply/vault`), which leave the page
 //! where it is.
@@ -31,7 +31,16 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         "Show in Folder"
     };
     let css = include_str!("vault.css");
-    let script = include_str!("vault.js");
+    // The fragments share the page state within a single closure.
+    let script = concat!(
+        "(() => {\n",
+        include_str!("vault/setup.js"),
+        include_str!("vault/rows.js"),
+        include_str!("vault/menus.js"),
+        include_str!("vault/dialogs.js"),
+        include_str!("vault.js"),
+        "})();\n",
+    );
     format!(
         r#"<style>{css}</style>
 <div id="vault" data-reveal="{reveal}">

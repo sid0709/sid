@@ -1,25 +1,28 @@
 //! The field a task is written in, with the tab the task goes to over it, and under it how the
 //! agent works: how it sees the page, the model that drives, how much it asks, and Send.
 
+mod buttons;
 mod menus;
 mod picker;
 
 pub(crate) use menus::overlay;
 pub(crate) use picker::Picker;
 
+use buttons::{send_button, stop_button, tab_chip};
+
 use std::{cell::Cell, rc::Rc};
 
-use browser_core::{AgentViewMode, Tab};
+use browser_core::AgentViewMode;
 use gpui::{
     AnyView, App, AppContext as _, Bounds, Context, Div, Focusable as _, FontWeight, IntoElement,
-    Pixels, Render, SharedString, Stateful, TextRun, Window, canvas, div, img, prelude::*, px, rgb,
+    Pixels, Render, SharedString, Stateful, TextRun, Window, canvas, div, prelude::*, px, rgb,
 };
 
 use crate::{
     agent_settings::{AgentHub, CatalogModel},
     chrome::popup::Popup,
     icons::icon,
-    lively::{ACCENT, MEDIUM, Palette},
+    lively::{MEDIUM, Palette},
     window::BrowserWindow,
 };
 
@@ -393,140 +396,6 @@ impl BrowserWindow {
     }
 }
 
-/// Stop: ink, apart from Sid's blue, so that it is never pressed for Send beside it.
-fn stop_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
-    div()
-        .id("sid-stop")
-        .size(px(32.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_full()
-        .bg(rgb(palette.ink))
-        .shadow(palette.button_lift(0x000000, 0.18))
-        .cursor_pointer()
-        .child(
-            div()
-                .size(px(10.))
-                .rounded(px(2.5))
-                .bg(rgb(palette.surface)),
-        )
-        .tooltip(tip("Stop Sid", palette))
-        .on_click(cx.listener(|browser, _, _, cx| browser.stop_agent("Stopped.", cx)))
-}
-
-/// Send: Sid's blue on its own shadow when there is a task to send; flat grey until then, so it
-/// never looks pressable.
-fn send_button(
-    palette: Palette,
-    ready: bool,
-    working: bool,
-    cx: &Context<BrowserWindow>,
-) -> Stateful<Div> {
-    let help = if working {
-        "Send to Sid while it works"
-    } else {
-        "Send"
-    };
-    div()
-        .id("sid-send")
-        .size(px(32.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_full()
-        .map(|button| {
-            if ready {
-                button
-                    .bg(rgb(ACCENT))
-                    .shadow(palette.button_lift(ACCENT, 0.30))
-                    .cursor_pointer()
-                    .child(icon("send", 15., 0xffffff))
-                    .on_click(
-                        cx.listener(|browser, _, window, cx| browser.submit_agent(window, cx)),
-                    )
-            } else {
-                button
-                    .bg(rgb(palette.hover()))
-                    .opacity(HELD)
-                    .child(icon("send", 15., palette.tertiary()).opacity(0.7))
-            }
-        })
-        .tooltip(tip(help, palette))
-}
-
-/// The tab a task goes to, by its site; none for a page that is not of the web.
-fn tab_chip(browser: &BrowserWindow, tab: &Tab, working: bool, palette: Palette) -> Option<Div> {
-    let site = site_name(&tab.address)?;
-    let mark = match browser.favicon(tab) {
-        Some(image) => img(image)
-            .size(px(14.))
-            .flex_none()
-            .rounded(px(3.))
-            .into_any_element(),
-        None => div()
-            .size(px(14.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .bg(rgb(palette.ink))
-            .text_color(rgb(palette.surface))
-            .text_size(px(8.))
-            .font_weight(FontWeight::EXTRA_BOLD)
-            .child(
-                site.chars()
-                    .next()
-                    .map(|first| first.to_uppercase().to_string())
-                    .unwrap_or_default(),
-            )
-            .into_any_element(),
-    };
-    let help = if tab.title.is_empty() {
-        tab.address.clone()
-    } else {
-        tab.title.clone()
-    };
-    let label = if working {
-        format!("Working in {site}")
-    } else {
-        site
-    };
-    Some(
-        div().flex().child(
-            div()
-                .id("sid-tab-chip")
-                .h(px(24.))
-                .min_w_0()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .pl(px(6.))
-                .pr(px(9.))
-                .rounded_full()
-                .bg(if working {
-                    palette.tint(0.10)
-                } else {
-                    rgb(palette.wash)
-                })
-                .child(mark)
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .text_size(px(12.))
-                        .font_weight(MEDIUM)
-                        .text_color(rgb(palette.ink))
-                        .child(label),
-                )
-                .tooltip(tip(help, palette)),
-        ),
-    )
-}
-
 /// What a sidebar's width leaves to the controls: the margins and padding round them.
 const COMPOSER_INSET: f32 = 58.;
 
@@ -627,38 +496,4 @@ pub(crate) fn tip(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_tab_and_a_model_are_named_shortly() {
-        assert_eq!(
-            site_name("https://www.example.com/a?b"),
-            Some("example.com".into())
-        );
-        assert_eq!(
-            site_name("http://127.0.0.1:8000/"),
-            Some("127.0.0.1".into())
-        );
-        assert_eq!(site_name("sid://settings/agent"), None);
-        assert_eq!(site_name("sid:newtab"), None);
-        assert_eq!(short_name("openai/gpt-6-luna"), "gpt-6-luna");
-        assert_eq!(short_name("typed/"), "typed");
-        assert_eq!(short_name("bare"), "bare");
-    }
-
-    #[test]
-    fn a_run_adds_stop_and_drops_the_chevrons() {
-        // A name of 100 makes a chip of 149.6, an asking of 50 a pill of 97.5; a run takes the
-        // chevrons' 14 from each.
-        let close = |width: f32, expected: f32| (width - expected).abs() < 0.01;
-        assert!(close(
-            row_width(100., 50., false),
-            28. + 149.6 + 97.5 + 32. + 16.
-        ));
-        assert!(close(
-            row_width(100., 50., true),
-            28. + 135.6 + 83.5 + 32. + 32. + 20.
-        ));
-    }
-}
+mod tests;

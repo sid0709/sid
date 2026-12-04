@@ -1,0 +1,136 @@
+use std::sync::mpsc;
+
+use gpui::{Context, Window};
+
+use super::{Entry, Event, ask};
+use crate::window::BrowserWindow;
+
+impl BrowserWindow {
+    pub(crate) fn poll_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab_id) = self.sidebar.run.as_ref().map(|run| run.tab) else {
+            return;
+        };
+        if self.full_agent || self.tabs.active().is_none_or(|tab| tab.id != tab_id) {
+            self.stop_agent("Stopped because the active tab changed.", cx);
+            return;
+        }
+        let mut updated = false;
+        while let Some(run) = &mut self.sidebar.run {
+            let event = match run.events.try_recv() {
+                Ok(event) => event,
+                Err(mpsc::TryRecvError::Empty) => break,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.stop_agent("Sid’s connection to the task closed.", cx);
+                    break;
+                }
+            };
+            match run.dispatch(event, &mut self.engine, &mut self.tabs, true) {
+                None => {}
+                Some(Event::TabChanged) => self.selection_changed(window, cx),
+                Some(Event::Progress(message) | Event::Action(message)) => {
+                    self.sidebar.append(Entry::Activity(message));
+                    updated = true;
+                }
+                Some(Event::Resources(events)) => {
+                    for event in events {
+                        self.sidebar.append(Entry::Activity(format!(
+                            "{} · {}",
+                            event.title,
+                            match event.status {
+                                sid_harness::resource::ResourceStatus::Opened => "Opened",
+                                sid_harness::resource::ResourceStatus::Started => "Running",
+                                sid_harness::resource::ResourceStatus::Succeeded => "Succeeded",
+                                sid_harness::resource::ResourceStatus::Failed => "Failed",
+                            }
+                        )));
+                    }
+                    updated = true;
+                }
+                Some(Event::Plan(_)) => {}
+                Some(Event::Question(question)) if ask::asks_detail(&question) => {
+                    updated |= self.sidebar.add_ask(question, cx);
+                }
+                Some(Event::Question(question)) => {
+                    if !self
+                        .sidebar
+                        .questions
+                        .iter()
+                        .any(|item| item.id == question.id)
+                    {
+                        self.sidebar.questions.push(question);
+                        self.sidebar.scroll.scroll_to_bottom();
+                        updated = true;
+                    }
+                }
+                Some(Event::Awaiting(question)) => {
+                    self.sidebar.await_answer(&question);
+                    updated = true;
+                }
+                Some(Event::Resumed) => {
+                    self.sidebar.waiting = false;
+                    self.sidebar.awaiting = false;
+                    updated = true;
+                }
+                Some(Event::Proposals(proposals)) => {
+                    // A window with no vault keeps nothing, and is offered nothing to keep.
+                    if self.keeps_vault() {
+                        self.sidebar.add_offer(proposals);
+                        updated = true;
+                    }
+                }
+                Some(Event::Fact(question)) => {
+                    self.sidebar.add_fact(question);
+                    updated = true;
+                }
+                Some(Event::Paused(message)) => {
+                    self.sidebar.waiting = true;
+                    self.sidebar.awaiting = false;
+                    if !message.is_empty() {
+                        self.sidebar.append(Entry::Reply(message));
+                    }
+                    updated = true;
+                }
+                Some(Event::Picture(picture)) => {
+                    self.sidebar.append(Entry::Picture(picture));
+                    updated = true;
+                }
+                Some(Event::Note(note)) => {
+                    self.sidebar.append(Entry::Note {
+                        text: note.text,
+                        detail: note.detail,
+                    });
+                    updated = true;
+                }
+                Some(Event::Draft(note)) => {
+                    self.sidebar.show_draft(note);
+                    updated = true;
+                }
+                Some(Event::Finished(result)) => {
+                    if let Some(run) = &self.sidebar.run {
+                        let outcome = if result.is_ok() {
+                            browser_core::RunOutcome::Completed
+                        } else {
+                            browser_core::RunOutcome::Failed
+                        };
+                        self.record_agent_run(false, outcome, run.elapsed());
+                    }
+                    let done = result.is_ok();
+                    let message = result.unwrap_or_else(|error| error);
+                    let confirmed = self.sidebar.confirmed.take().filter(|_| done);
+                    self.sidebar.cleanup(&mut self.engine);
+                    if confirmed.is_some_and(|index| self.sidebar.confirm_draft(index, &message)) {
+                        // The page holds the answer already shown: it is not told again.
+                    } else if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == &message)
+                    {
+                        self.sidebar.append(Entry::Reply(message));
+                    }
+                    updated = true;
+                }
+                Some(_) => unreachable!("browser events are handled by the run"),
+            }
+        }
+        if updated {
+            cx.notify();
+        }
+    }
+}
