@@ -18,9 +18,30 @@ impl CapturePolicy {
         let RawWindowHandle::Win32(handle) = handle.as_raw() else {
             return Err(io::Error::other("The window has no Win32 handle."));
         };
-        let hwnd = handle.hwnd.get() as windows_sys::Win32::Foundation::HWND;
+        self.apply_hwnd(
+            handle.hwnd.get() as windows_sys::Win32::Foundation::HWND,
+            exclude,
+        )
+    }
+
+    pub(crate) fn apply_cef(&mut self, window: &cef::Window, exclude: bool) -> io::Result<()> {
+        use cef::ImplWindow as _;
+        let hwnd = window.window_handle() as windows_sys::Win32::Foundation::HWND;
+        if hwnd.is_null() {
+            return Err(io::Error::other(
+                "The extensions window has no Win32 handle.",
+            ));
+        }
+        self.apply_hwnd(hwnd, exclude)
+    }
+
+    fn apply_hwnd(
+        &mut self,
+        hwnd: windows_sys::Win32::Foundation::HWND,
+        exclude: bool,
+    ) -> io::Result<()> {
         let mut current = 0;
-        // SAFETY: The live GPUI window lends its HWND until this call returns.
+        // SAFETY: The caller holds the live window until this call returns.
         // GetWindowDisplayAffinity writes to the supplied stack DWORD.
         if unsafe { GetWindowDisplayAffinity(hwnd, &mut current) } == 0 {
             return Err(io::Error::last_os_error());

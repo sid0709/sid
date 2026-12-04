@@ -41,7 +41,7 @@ pub(crate) fn vertical(
             .children((0..4).map(|column| {
                 let i = line * 4 + column;
                 if let Some(tab) = pinned.get(i) {
-                    favorite(tab, active, palette, cx).into_any_element()
+                    favorite(tab, active, browser, palette, cx).into_any_element()
                 } else if i == pinned.len() {
                     add_favorite(palette, cx).into_any_element()
                 } else {

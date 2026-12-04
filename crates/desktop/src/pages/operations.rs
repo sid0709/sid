@@ -23,30 +23,39 @@ type Field<'a> = &'a dyn Fn(&str) -> &'a str;
 pub(crate) enum Operation {
     ChooseDownloads,
     RevealDownloads,
-    ClearDownloads,
+    ClearHistory(Option<u64>),
+    ClearDownloads(Option<u64>),
     ClearCookies,
     ClearCache,
     ClearSite(String),
     RevealProfile,
+    RevealEngineLog,
     ImportProfile,
     OpenProfile(u64),
     EditProfile(u64),
     AddProfile,
     OpenDefaultApps,
+    OpenIncognito,
     OpenNetworkSettings,
+    OpenSystemPane(&'static str),
+    SetBackgroundApps(bool),
     SetGraphicsAcceleration(bool),
     ResetShortcuts,
     DeleteDiary(String),
     Private(crate::private_data::Change),
     Service(crate::services::Action),
     Transfer(Transfer),
-    ImportAgentFile { skill: bool },
+    ImportAgentFile {
+        skill: bool,
+    },
     ViewNote(String),
     InstallCommand,
     SetSecureDns(browser_core::SecureDns),
     CheckForUpdates,
     AddDictionaryWord(String),
     UpdateShields,
+    OpenExtensions(engine_cef::ExtensionsPage),
+    RefreshModelCatalog,
     #[cfg(target_os = "windows")]
     SetCaptureExcluded(bool),
     ActivateSearch(browser_core::InactiveSearch),
@@ -58,8 +67,24 @@ impl State {
         let field = |name: &str| form.get(name).map_or("", |value| value.as_ref());
         let value = field("value");
         let command = match (action, value) {
+            ("open-incognito", "open") => Operation::OpenIncognito,
+            ("system-pane", key) => {
+                let Some(address) = crate::app::system_pane::SystemPane::from_key(key)
+                    .and_then(crate::app::system_pane::SystemPane::address)
+                else {
+                    return false;
+                };
+                Operation::OpenSystemPane(address)
+            }
+            ("background-apps", value) if cfg!(target_os = "macos") && !self.snapshot.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                Operation::SetBackgroundApps(enabled)
+            }
             ("downloads-folder", "choose") => Operation::ChooseDownloads,
             ("downloads-folder", "reveal") => Operation::RevealDownloads,
+            ("reveal-engine-log", "open") if !self.snapshot.guest => Operation::RevealEngineLog,
             ("reveal-profile", "open") if !self.snapshot.guest => Operation::RevealProfile,
             ("import-profile", "open") if !self.snapshot.guest => Operation::ImportProfile,
             ("profile-add", "open") if !self.snapshot.guest => Operation::AddProfile,
@@ -127,10 +152,27 @@ impl State {
                 Operation::SetSecureDns(mode)
             }
             ("check-updates", "check") => Operation::CheckForUpdates,
+            ("agent-model-catalog", "") if !self.snapshot.guest => Operation::RefreshModelCatalog,
+            ("open-extensions", target) if !self.snapshot.guest => {
+                let page = match target {
+                    "manager" => engine_cef::ExtensionsPage::Manager,
+                    "store" => engine_cef::ExtensionsPage::Store,
+                    "shortcuts" => engine_cef::ExtensionsPage::Shortcuts,
+                    id if id.len() == 32
+                        && id.bytes().all(|byte| (b'a'..=b'p').contains(&byte)) =>
+                    {
+                        engine_cef::ExtensionsPage::Details(id.into())
+                    }
+                    _ => return false,
+                };
+                Operation::OpenExtensions(page)
+            }
             ("shields-update", "update") => Operation::UpdateShields,
             #[cfg(target_os = "windows")]
             ("capture-exclusion", value) if !self.snapshot.guest => {
-                let Some(exclude) = toggle(value) else { return false };
+                let Some(exclude) = toggle(value) else {
+                    return false;
+                };
                 Operation::SetCaptureExcluded(exclude)
             }
             ("site-search-activate", host) if !self.snapshot.guest => {
@@ -201,7 +243,7 @@ impl State {
             }
             _ => {
                 return self.snapshot.change_performance(action, &field)
-                    || self.snapshot.change_lasso(action, value)
+                    || self.snapshot.change_lasso(action, &field)
                     || self.snapshot.change_autofill(action, value)
                     || self.snapshot.change_agent(action, &field)
                     || search::change(&mut self.snapshot.preferences, action, &field)

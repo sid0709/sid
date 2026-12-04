@@ -25,6 +25,7 @@ actions!(
         FillPage,
         LassoPage,
         AskSelection,
+        ToggleCaretBrowsing,
         ToggleTabRail,
         BookmarkPage,
         CopyAddress,
@@ -61,6 +62,7 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new("up", PreviousSuggestion, address),
         KeyBinding::new("escape", Dismiss, None),
         KeyBinding::new("escape", CancelEdit, address),
+        KeyBinding::new("f7", ToggleCaretBrowsing, Some("Browser")),
         KeyBinding::new("alt-left", Back, None),
         KeyBinding::new("alt-right", Forward, None),
         KeyBinding::new(&format!("{primary}-r"), Refresh, None),
@@ -177,6 +179,7 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
         BrowserShortcut::Autofill => Box::new(FillPage),
         BrowserShortcut::Lasso => Box::new(LassoPage),
         BrowserShortcut::SelectText => Box::new(AskSelection),
+        BrowserShortcut::CaretBrowsing => Box::new(ToggleCaretBrowsing),
         BrowserShortcut::TabSidebar => Box::new(ToggleTabRail),
         BrowserShortcut::Stop => Box::new(Dismiss),
     }

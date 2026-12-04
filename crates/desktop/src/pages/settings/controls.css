@@ -53,7 +53,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-strong)
 .transfer-forms, .transfer-form { display: grid; gap: 8px; }
 .transfer-form + .transfer-form { padding-top: 10px; border-top: 1px solid var(--line); }
 .transfer-form .button { justify-self: end; }
-.key-body { display: grid; gap: 10px; padding: 14px 16px; }
+.key-body { display: grid; gap: 12px; padding: 16px 20px; }
 .key-header, .key-entry { display: flex; align-items: center; gap: 8px; }
 .key-header { justify-content: space-between; }
 .key-entry .field { flex: 1; }
@@ -70,3 +70,21 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-strong)
 .about-version { font-variant-numeric: tabular-nums; }
 .row-end { justify-content: flex-end; }
 .row > input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
+.sheet-fields .check-row { display: flex; gap: 8px; }
+.clear-range-note { padding: 0 14px; }
+[data-clear-data] .row:has(input:disabled) { opacity: .55; }
+[data-section="lasso"] .section { margin-top: 0; gap: 8px; }
+[data-section="lasso"] .section-head { padding: 0; }
+[data-section="lasso"] .section-head h2 { color: var(--muted); font-size: 11.5px; }
+.lasso-shortcut, .lasso-add { min-height: 47px; padding-block: 5px; }
+.lasso-shortcut > svg { color: var(--muted); }
+.lasso-shortcut .sheet-control { margin-inline-start: auto; color: var(--accent-strong); }
+.lasso-shortcut .icon-button { color: inherit; }
+.lasso-add .button[data-open-sheet] { padding: 0; background: transparent; box-shadow: none; color: var(--muted); font-weight: 500; }
+.lasso-add .button[data-open-sheet]::before { content: "+"; font-size: 19px; }
+.lasso-preview { position: relative; flex: none; width: 128px; height: 80px; border-radius: 8px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--card-line); }
+.lasso-preview > i { position: absolute; top: 10px; left: 9px; width: 70px; height: 4px; border-radius: 4px; color: var(--line); background: currentColor; box-shadow: -5px 11px 0 -1px, -6px 42px 0 -1px, -12px 52px 0 -1px; }
+.lasso-preview::after { content: ""; position: absolute; top: 22px; left: 9px; width: 56px; height: 38px; border: 2px solid var(--accent); border-radius: 50%; background: var(--accent-wash); }
+.lasso-preview > b { position: absolute; z-index: 1; top: 39px; right: 2px; width: 63px; height: 38px; border-radius: 6px; background: var(--control); box-shadow: 0 2px 4px #0003; }
+.lasso-preview > b::after { content: ""; position: absolute; top: 8px; left: 7px; width: 43px; height: 5px; border-radius: 3px; color: var(--subtle); opacity: .75; background: currentColor; box-shadow: -5px 10px 0 -1px, 2px 20px 0 -1px; }
+.lasso-prompts { color: var(--muted); font-size: 13px; }

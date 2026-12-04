@@ -96,6 +96,7 @@ impl Runtime {
         let settings = Settings {
             cache_path: CefString::from(profile),
             root_cache_path: CefString::from(profile),
+            log_file: CefString::from(root.join("debug.log").to_string_lossy().as_ref()),
             windowless_rendering_enabled: i32::from(cfg!(target_os = "linux")),
             command_line_args_disabled: 1,
             persist_session_cookies: 1,
@@ -121,9 +122,14 @@ impl Runtime {
             stopped: Cell::new(false),
             live_engines: Cell::new(0),
             retired: RefCell::default(),
+            retired_extensions: RefCell::default(),
             root,
             contexts: RefCell::default(),
         })))
+    }
+
+    pub fn log_path(&self) -> std::path::PathBuf {
+        self.0.root.join("debug.log")
     }
 
     pub fn engine(&self, storage: Storage) -> io::Result<Engine> {

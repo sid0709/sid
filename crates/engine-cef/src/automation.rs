@@ -25,6 +25,12 @@ pub enum PageRequest {
     Translation(TranslationRequest),
     Interact(PageInteraction),
     Screenshot,
+    LassoPicture {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+    },
     SearchDescription,
     Measure(i64),
     Snapshot(i64),
@@ -62,6 +68,18 @@ impl PageRequest {
                     })()"#,
                     "returnByValue": true,
                     "silent": true
+                }),
+            ),
+            Self::LassoPicture {
+                x,
+                y,
+                width,
+                height,
+            } => (
+                "Page.captureScreenshot",
+                json!({
+                    "format": "jpeg", "quality": 80, "fromSurface": true, "captureBeyondViewport": false,
+                    "clip": { "x": x, "y": y, "width": width, "height": height, "scale": (1200.0 / width.max(height)).min(1.0) }
                 }),
             ),
             Self::Screenshot => (

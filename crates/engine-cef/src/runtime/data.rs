@@ -21,8 +21,12 @@ impl Engine {
         true
     }
 
-    pub fn clear_download_history(&self) {
-        self.downloads.clear_history();
+    pub fn clear_download_history(&self, since: Option<u64>) {
+        self.downloads.clear_history(since);
+    }
+
+    pub fn download_toolbar_visible(&self) -> bool {
+        self.downloads.toolbar_visible()
     }
 
     pub fn take_completed_downloads(&self) -> (bool, Vec<PathBuf>) {

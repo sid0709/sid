@@ -1,5 +1,7 @@
 use std::rc::Rc;
 
+use cef::ImplWindow as _;
+
 use super::{Runtime, context::ContextGroup};
 use crate::page::Page;
 
@@ -58,7 +60,15 @@ impl MessagePump {
                 page.close();
             }
         }
+        let mut extensions = state.retired_extensions.take();
+        for (window, _) in &extensions {
+            if window.is_closed() == 0 {
+                window.close();
+            }
+        }
         cef::do_message_loop_work();
+        extensions.retain(|(window, _)| window.is_closed() == 0);
+        state.retired_extensions.borrow_mut().extend(extensions);
         retired.retain_mut(|batch| {
             batch.pages.retain(|page| !page.is_closed());
             !batch.pages.is_empty()
@@ -69,7 +79,9 @@ impl MessagePump {
     /// Call between application updates, after all browser windows have been removed.
     pub fn finish_shutdown(&self, timed_out: bool) -> bool {
         let state = &self.runtime.0;
-        let drained = state.live_engines.get() == 0 && state.retired.borrow().is_empty();
+        let drained = state.live_engines.get() == 0
+            && state.retired.borrow().is_empty()
+            && state.retired_extensions.borrow().is_empty();
         if !drained && !timed_out {
             return false;
         }

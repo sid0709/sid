@@ -8,6 +8,7 @@ use crate::session::{load_json, save_json};
 #[serde(default)]
 pub struct RuntimePreferences {
     pub graphics_acceleration: bool,
+    pub background_apps: bool,
     pub exclude_from_capture: bool,
     pub secure_dns: SecureDns,
 }
@@ -16,6 +17,7 @@ impl Default for RuntimePreferences {
     fn default() -> Self {
         Self {
             graphics_acceleration: true,
+            background_apps: cfg!(target_os = "macos"),
             exclude_from_capture: false,
             secure_dns: SecureDns::System,
         }

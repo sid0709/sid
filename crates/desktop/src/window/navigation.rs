@@ -267,6 +267,7 @@ impl BrowserWindow {
     pub(crate) fn close(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
         if self.tabs.close(id) {
+            self.favicons.remove(id, window);
             self.discard_tab_preview(id, window);
             self.engine.close(id);
             self.ensure_tab(window, cx);

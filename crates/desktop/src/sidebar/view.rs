@@ -79,7 +79,7 @@ impl Sidebar {
                     .font_weight(FontWeight::BOLD)
                     .child("Sid"),
             )
-            .when(self.run.is_some(), |row| {
+            .when(self.has_run(), |row| {
                 let (label, color) = if self.waiting {
                     ("Needs your input", palette.amber)
                 } else {
@@ -97,7 +97,7 @@ impl Sidebar {
                 )
             })
             .child(div().flex_1())
-            .when(self.run.is_none(), |row| {
+            .when(!self.has_run(), |row| {
                 row.child(
                     text_button("sid-agent-settings".into(), "Settings".into(), palette).on_click(
                         cx.listener(|browser, _, _, cx| browser.reveal_agent_settings(cx)),
@@ -271,7 +271,7 @@ impl Sidebar {
     }
 
     fn composer(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
-        let has_text = !self.input.read(cx).text().trim().is_empty();
+        let has_text = self.selection.is_none() && !self.input.read(cx).text().trim().is_empty();
         div()
             .m(px(10.))
             .px(px(9.))
@@ -284,7 +284,7 @@ impl Sidebar {
             .items_center()
             .gap(px(5.))
             .child(self.input.clone())
-            .when(self.run.is_some(), |row| {
+            .when(self.has_run(), |row| {
                 row.child(
                     glyph_button("sid-stop", "stop", palette).on_click(
                         cx.listener(|browser, _, _, cx| browser.stop_agent("Stopped.", cx)),

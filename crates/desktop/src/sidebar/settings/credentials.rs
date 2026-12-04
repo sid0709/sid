@@ -27,6 +27,9 @@ pub(crate) struct Credentials {
 static EDIT: Mutex<()> = Mutex::new(());
 
 pub(crate) fn update_credentials(path: &Path, change: Change) -> Result<Credentials, String> {
+    if let Change::Save(provider, key) = &change {
+        super::key_check::verify(*provider, key)?;
+    }
     let _edit = EDIT.lock().map_err(|_| "Could not lock agent.toml.")?;
     let mut document = read(path)?;
     match change {

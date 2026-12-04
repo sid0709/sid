@@ -2,14 +2,33 @@ use super::{Field, Operation, State};
 
 impl State {
     pub(super) fn clear_data(&mut self, field: Field<'_>) -> bool {
+        let Ok(since) = crate::pages::data_range::cutoff(field("range")) else {
+            return false;
+        };
+        if since.is_some()
+            && [
+                "cookies",
+                "cache",
+                "site-permissions",
+                "saved-logins",
+                "saved-cards",
+                "saved-addresses",
+            ]
+            .iter()
+            .any(|name| field(name) == "on")
+        {
+            return false;
+        }
         let mut selected = false;
         if field("history") == "on" {
-            self.snapshot.history.clear();
-            self.clear_history = true;
+            if since.is_none() {
+                self.snapshot.history.clear();
+            }
+            self.operations.push(Operation::ClearHistory(since));
             selected = true;
         }
         for (field_name, operation) in [
-            ("downloads", Operation::ClearDownloads),
+            ("downloads", Operation::ClearDownloads(since)),
             ("cookies", Operation::ClearCookies),
             ("cache", Operation::ClearCache),
         ] {

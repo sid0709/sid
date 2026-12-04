@@ -110,7 +110,8 @@ impl State {
             }
             "clear-history" if value == "confirm" => {
                 snap.history.clear();
-                self.clear_history = true;
+                self.operations
+                    .push(super::Operation::ClearHistory(None));
             }
             "start-color" => {
                 let Ok(color @ 0..=3) = value.parse::<usize>() else {

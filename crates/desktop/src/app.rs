@@ -3,6 +3,7 @@ pub(crate) mod capture;
 pub(crate) mod command_line;
 pub(crate) mod default_browser;
 mod runtime_preferences;
+pub(crate) mod system_pane;
 
 pub(crate) use runtime_preferences::RuntimeSettings;
 
@@ -48,6 +49,10 @@ impl Global for Profiles {}
 
 pub(crate) fn directory(cx: &App) -> &ProfileDirectory {
     &cx.global::<Profiles>().directory
+}
+
+pub(crate) fn engine_log_path(cx: &App) -> PathBuf {
+    cx.global::<Profiles>().runtime.log_path()
 }
 
 pub(crate) fn shield_directory(cx: &App) -> PathBuf {
@@ -167,8 +172,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             {
                 profiles.picker = None;
             }
-            #[cfg(not(target_os = "macos"))]
-            if open.is_empty() {
+            if open.is_empty() && !cx.global::<RuntimeSettings>().preferences().background_apps {
                 request_quit(cx);
             }
         })

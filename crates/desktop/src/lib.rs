@@ -5,6 +5,7 @@ mod chrome;
 mod icons;
 mod keymap;
 mod lively;
+mod model_catalog;
 mod pages;
 mod private_data;
 mod profile_picker;

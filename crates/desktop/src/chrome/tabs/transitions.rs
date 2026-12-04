@@ -36,7 +36,9 @@ impl TabTransitions {
         let mut moving = false;
         let mut live = pages.into_iter();
         self.slots.retain_mut(|slot| {
-            if !slot.closing && let Some(tab) = live.next() {
+            if !slot.closing
+                && let Some(tab) = live.next()
+            {
                 slot.tab.clone_from(tab);
                 slot.selected = Some(tab.id) == active;
             }
@@ -53,12 +55,19 @@ impl TabTransitions {
     }
 
     fn same_order(&self, pages: &[&Tab]) -> bool {
-        self.slots.iter().filter(|slot| !slot.closing).map(|slot| slot.tab.id)
+        self.slots
+            .iter()
+            .filter(|slot| !slot.closing)
+            .map(|slot| slot.tab.id)
             .eq(pages.iter().map(|tab| tab.id))
     }
 
     fn reconcile(&mut self, pages: &[&Tab], now: Instant) {
-        let indices: HashMap<_, _> = pages.iter().enumerate().map(|(i, tab)| (tab.id, i)).collect();
+        let indices: HashMap<_, _> = pages
+            .iter()
+            .enumerate()
+            .map(|(i, tab)| (tab.id, i))
+            .collect();
         let mut existing = HashMap::<TabId, VisualTab>::new();
         let mut leaving = HashMap::<usize, Vec<VisualTab>>::new();
         let mut next = pages.len();

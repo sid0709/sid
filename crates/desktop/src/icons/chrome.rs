@@ -108,6 +108,13 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5.5 5.5M10 7v6m-3-3h6"/>"#,
         ),
     ),
+    (
+        "shield-off",
+        (
+            1.9,
+            r#"<path d="m3 3 18 18M5.1 7v4.7c0 4.3 2.9 7.6 6.9 9.3a16 16 0 0 0 4.5-2.8M9 4.3l3-1.3 7 3v5.7c0 1.2-.2 2.3-.6 3.4"/>"#,
+        ),
+    ),
     ("minus", (2., r#"<path d="M5 12h14"/>"#)),
     (
         "expand",
@@ -272,6 +279,19 @@ pub(crate) fn embedded(asset: &'static str) -> Img {
 }
 
 pub(crate) fn site_icon(address: &str, size: f32, ink: u32, dark: bool) -> AnyElement {
+    if let Some(route) = browser_core::route(address)
+        && let browser_core::Route::Page(page) = route
+    {
+        let glyph = match (page.host.as_str(), page.path.as_str()) {
+            ("settings", "extensions") => "extension",
+            ("settings", "bookmarks") | ("bookmarks", _) => "bookmark",
+            ("settings", "history") | ("history", _) => "history",
+            ("settings", "downloads/history") | ("downloads", _) => "download-circle",
+            ("settings", _) => "gear",
+            _ => "globe",
+        };
+        return icon(glyph, size, ink).into_any_element();
+    }
     let host = Url::parse(address)
         .ok()
         .and_then(|url| url.host_str().map(str::to_owned));

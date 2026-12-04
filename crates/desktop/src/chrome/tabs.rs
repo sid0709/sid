@@ -39,6 +39,7 @@ fn workspace_badge(index: usize, size: f32) -> Div {
 fn favorite(
     tab: &Tab,
     active: Option<TabId>,
+    browser: &BrowserWindow,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
@@ -50,11 +51,12 @@ fn favorite(
         .rounded(px(14.))
         .bg(rgb(palette.surface))
         .shadow(palette.tab_lift())
-        .child(site_icon(&tab.address, 22., palette.ink, palette.dark))
+        .child(tab_icon(tab, browser, 22., palette.ink, palette, false))
 }
 
 fn row(
     slot: &VisualTab,
+    browser: &BrowserWindow,
     show_ring: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
@@ -70,7 +72,14 @@ fn row(
         .pl(px(10.))
         .pr(px(4.))
         .gap(px(8.))
-        .child(tab_icon(tab, 16., palette.muted, palette, show_ring))
+        .child(tab_icon(
+            tab,
+            browser,
+            16.,
+            palette.muted,
+            palette,
+            show_ring,
+        ))
         .child(tab_title(tab, selected, palette).flex_1().min_w_0())
         .when(!slot.closing, |row| {
             row.child(tab_close(tab.id, selected, group, palette, cx))
@@ -78,16 +87,30 @@ fn row(
     div()
         .h(px(34. * slot.extent))
         .flex_none()
-        .when(slot.extent < 1., |clip| clip.overflow_hidden().opacity(slot.extent))
+        .when(slot.extent < 1., |clip| {
+            clip.overflow_hidden().opacity(slot.extent)
+        })
         .child(row)
 }
 
-fn tab_icon(tab: &Tab, size: f32, color: u32, palette: Palette, show_ring: bool) -> Div {
+fn tab_icon(
+    tab: &Tab,
+    browser: &BrowserWindow,
+    size: f32,
+    color: u32,
+    palette: Palette,
+    show_ring: bool,
+) -> Div {
+    let glyph = if let Some(image) = browser.favicon(tab) {
+        gpui::img(image).size(px(size)).into_any_element()
+    } else {
+        site_icon(&tab.address, size, color, palette.dark)
+    };
     div()
         .relative()
         .size(px(size))
         .flex_none()
-        .child(site_icon(&tab.address, size, color, palette.dark))
+        .child(glyph)
         .when(tab.inactive && show_ring, |icon| {
             icon.child(
                 div()
@@ -155,7 +178,8 @@ fn tab_control(
         return control;
     }
     let label = SharedString::from(tab.label().to_owned());
-    control.cursor_pointer()
+    control
+        .cursor_pointer()
         .when(!selected, |row| {
             row.hover(move |style| style.bg(rgb(palette.wash)))
         })

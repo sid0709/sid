@@ -2,7 +2,7 @@ use browser_core::NavigationCommand;
 use gpui::{Context, Div, Render, Window, div, prelude::*, px, rgb};
 
 use crate::{
-    address_bar::{NextSuggestion, PreviousSuggestion, SiteSearchShortcut},
+    address_bar::{NextSuggestion, PreviousSuggestion},
     chrome::{self, GUTTER, bookmarks, popup, tabs},
     keymap::*,
     toolbar,
@@ -210,6 +210,9 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &Quit, window, cx| view.request_quit(window, cx)))
             .on_action(cx.listener(|view, _: &LassoPage, window, cx| {
                 view.select_for_agent(true, window, cx)
+            }))
+            .on_action(cx.listener(|view, _: &ToggleCaretBrowsing, _, cx| {
+                view.toggle_caret_browsing(cx)
             }))
             .on_action(cx.listener(|view, _: &AskSelection, window, cx| {
                 view.select_for_agent(false, window, cx)

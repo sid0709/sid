@@ -1,7 +1,9 @@
+mod accessibility;
 mod agent_files;
 mod command_line;
 mod credentials;
 mod folders;
+mod model_catalog;
 mod operations;
 mod prompts;
 mod services;
@@ -52,7 +54,7 @@ impl BrowserWindow {
             self.engine
                 .can_set_secure_dns()
                 .then(|| runtime.preferences().secure_dns),
-            runtime.preferences().exclude_from_capture,
+            runtime.preferences(),
         );
     }
 
@@ -84,9 +86,6 @@ impl BrowserWindow {
         self.profile.start_clock = update.start_clock;
         self.profile.start_greeting = update.start_greeting;
         self.profile.start_shortcuts = update.start_shortcuts;
-        if update.clear_history {
-            self.profile.history.clear();
-        }
         if update.open_profiles {
             self.show_profile_picker(crate::profile_picker::PickerMode::List, window, cx);
         }

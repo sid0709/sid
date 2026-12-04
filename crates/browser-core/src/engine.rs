@@ -74,6 +74,7 @@ pub enum BrowserShortcut {
     Autofill,
     Lasso,
     SelectText,
+    CaretBrowsing,
     TabSidebar,
     Stop,
 }
@@ -82,6 +83,11 @@ pub enum BrowserShortcut {
 pub enum EngineEvent {
     Address(TabId, String),
     Title(TabId, String),
+    Favicon {
+        tab: TabId,
+        address: String,
+        png: Vec<u8>,
+    },
     Navigation(TabId, Navigation),
     Inactive(TabId, bool),
     LoadFailed(TabId, String),
@@ -89,7 +95,11 @@ pub enum EngineEvent {
     Closed(TabId),
     Shortcut(TabId, BrowserShortcut),
     PageMenu(TabId, PageMenu),
-    FindResult { tab: TabId, count: i32, active: i32 },
+    FindResult {
+        tab: TabId,
+        count: i32,
+        active: i32,
+    },
     Focused(TabId),
     Permission(TabId, PermissionPrompt),
 }

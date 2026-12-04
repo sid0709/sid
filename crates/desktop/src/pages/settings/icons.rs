@@ -74,6 +74,7 @@ pub(super) fn icon(name: &str, size: u8, weight: f32) -> String {
         "chevron-down" => r#"<path d="M6 9l6 6 6-6"/>"#,
         "chevron-right" => r#"<path d="M9 6l6 6-6 6"/>"#,
         "plus" => r#"<path d="M12 5v14M5 12h14"/>"#,
+        "ellipsis" => r#"<path d="M5 12h.1M12 12h.1M19 12h.1"/>"#,
         "minus" => r#"<path d="M5 12h14"/>"#,
         "pencil" => {
             r#"<path d="M5 19l1-4.2L15.6 5.2a1.8 1.8 0 0 1 2.6 0l.6.6a1.8 1.8 0 0 1 0 2.6L9.2 18 5 19z"/>"#

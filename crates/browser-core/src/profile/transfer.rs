@@ -102,5 +102,6 @@ fn validate(link: &Link) -> Option<Link> {
     (url != NEW_TAB).then(|| Link {
         title: link.title.clone(),
         url,
+        visited_at: link.visited_at,
     })
 }

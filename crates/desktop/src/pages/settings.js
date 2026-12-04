@@ -52,7 +52,12 @@ libraryFilter?.addEventListener('input', () => {
   document.querySelector('[data-library-empty]').hidden = visible;
 });
 
-const activeSection = document.querySelector('.nav [aria-current="page"]');
+const settingsNav = document.querySelector('.nav');
+try { settingsNav.scrollTop = Number(sessionStorage.getItem('settings-nav-scroll')) || 0; } catch {}
+settingsNav.addEventListener('scroll', () => {
+  try { sessionStorage.setItem('settings-nav-scroll', settingsNav.scrollTop); } catch {}
+}, {passive: true});
+const activeSection = settingsNav.querySelector('[aria-current="page"]');
 activeSection?.scrollIntoView({block: 'nearest', inline: 'nearest'});
 
 const pluginTabs = [...document.querySelectorAll('[data-plugin-tab]')];
@@ -101,6 +106,16 @@ const userAgent = document.querySelector('[data-user-agent]');
 if (userAgent) userAgent.textContent = navigator.userAgent;
 
 const clearData = document.querySelector('[data-clear-data]');
-clearData?.addEventListener('change', () => {
-  clearData.querySelector('[data-open-sheet]').disabled = !clearData.querySelector('input:checked');
-});
+if (clearData) {
+  const range = clearData.querySelector('select[name="range"]');
+  const note = clearData.querySelector('[data-clear-range-note]');
+  const apply = clearData.querySelector('[data-open-sheet]');
+  const syncRange = () => {
+    const recent = range.value !== '0';
+    note.hidden = !recent;
+    for (const box of clearData.querySelectorAll('[data-all-time]')) box.disabled = recent;
+    apply.disabled = !clearData.querySelector('input:checked:enabled');
+  };
+  clearData.addEventListener('change', syncRange);
+  syncRange();
+}

@@ -4,12 +4,7 @@ mod trailing;
 use browser_core::NavigationCommand;
 use gpui::{Context, Div, Stateful, Window, div, prelude::*, px, rgb};
 
-use crate::{
-    chrome,
-    icons::icon,
-    lively::Palette,
-    window::BrowserWindow,
-};
+use crate::{chrome, icons::icon, lively::Palette, window::BrowserWindow};
 
 pub(crate) const HEIGHT: f32 = 56.;
 pub(crate) const CLOSE_BUTTON_SIZE: f32 = 24.;
@@ -74,7 +69,8 @@ pub(crate) fn render(
     let padding = if horizontal { 12. } else { 4. };
     let trailing_inset = trailing_inset(horizontal);
     let nav_buttons = 3 + u8::from(hidden_tabs) + u8::from(browser.profile.show_home_button);
-    let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP) - MENU_BUTTON_GAP;
+    let navigation_width =
+        inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP) - MENU_BUTTON_GAP;
     let compact_agent = page_width < navigation_width + 412.;
     let trailing_width = trailing::width(browser, compact_agent);
     let inner = page_width - padding - trailing_inset - 16.;
@@ -92,7 +88,7 @@ pub(crate) fn render(
         .items_center()
         .gap(px(8.))
         .pl(px(if rail_width > 0. { 4. } else { padding }))
-        .pr(px(trailing_inset(horizontal)))
+        .pr(px(trailing_inset))
         .child(
             div()
                 .flex()
@@ -159,10 +155,12 @@ fn navigation(
             )
             .on_click(cx.listener(|view, _, _, _| view.reload(true))),
         )
-        .when(browser.profile.show_home_button, |row| row.child(
-            chrome_button("home", MENU_BUTTON_SIZE, palette, true)
-                .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
-        ))
+        .when(browser.profile.show_home_button, |row| {
+            row.child(
+                chrome_button("home", MENU_BUTTON_SIZE, palette, true)
+                    .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
+            )
+        })
 }
 
 pub(crate) fn close_button(palette: Palette) -> Stateful<Div> {

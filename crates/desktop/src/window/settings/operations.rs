@@ -32,11 +32,14 @@ impl BrowserWindow {
                     self.refresh_settings_page();
                 }
                 Operation::CheckForUpdates => self.check_release(window, cx),
+                Operation::RefreshModelCatalog => self.refresh_model_catalog(window, cx),
+                Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
                 Operation::UpdateShields => self.update_shields(window, cx),
                 #[cfg(target_os = "windows")]
                 Operation::SetCaptureExcluded(exclude) => {
                     if let Err(error) = crate::app::capture::set_excluded(exclude, cx) {
-                        self.internal_pages.status(format!("Could not change capture exclusion. {error}"), true);
+                        self.internal_pages
+                            .status(format!("Could not change capture exclusion. {error}"), true);
                     }
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
@@ -83,6 +86,14 @@ impl BrowserWindow {
                 Operation::AddProfile => {
                     self.show_profile_picker(crate::profile_picker::PickerMode::Add, window, cx)
                 }
+                Operation::RevealEngineLog => {
+                    let path = crate::app::engine_log_path(cx);
+                    if path.is_file() {
+                        cx.reveal_path(&path);
+                    } else {
+                        self.reveal_settings_directory(path.parent().map(PathBuf::from), cx);
+                    }
+                }
                 Operation::RevealProfile => {
                     let directory = self
                         .session_file
@@ -92,7 +103,17 @@ impl BrowserWindow {
                     self.reveal_settings_directory(directory, cx);
                 }
                 Operation::OpenDefaultApps => self.make_default_browser(window, cx),
+                Operation::OpenIncognito => {
+                    self.open_new_window(crate::app::WindowProfile::Incognito, window, cx);
+                }
                 Operation::OpenNetworkSettings => open_system_settings(false, cx),
+                Operation::OpenSystemPane(address) => cx.open_url(address),
+                Operation::SetBackgroundApps(enabled) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_background_apps(enabled);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
                 Operation::SetGraphicsAcceleration(enabled) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()
                         .set_graphics_acceleration(enabled);
@@ -111,10 +132,18 @@ impl BrowserWindow {
                         .status("Start page shortcuts reset.", false);
                     self.refresh_settings_page();
                 }
-                Operation::ClearDownloads => {
-                    self.engine.clear_download_history();
+                Operation::ClearHistory(since) => {
+                    self.profile.clear_history(since);
+                    self.save_profile();
                     self.internal_pages
-                        .status("Download history cleared.", false);
+                        .status("Selected browser data cleared.", false);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
+                Operation::ClearDownloads(since) => {
+                    self.engine.clear_download_history(since);
+                    self.internal_pages
+                        .status("Selected browser data cleared.", false);
                 }
                 Operation::ClearCookies => {
                     clearing.push(self.engine.clear_web_data(PageRequest::ClearCookies))

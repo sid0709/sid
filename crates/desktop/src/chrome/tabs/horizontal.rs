@@ -34,18 +34,26 @@ pub(crate) fn horizontal(
     cx: &Context<BrowserWindow>,
 ) -> Div {
     let inset = window_inset(window);
-    let (pinned, pages): (Vec<_>, Vec<_>) = browser.tab_transitions.iter().partition(|slot| slot.tab.pinned);
+    let (pinned, pages): (Vec<_>, Vec<_>) = browser
+        .tab_transitions
+        .iter()
+        .partition(|slot| slot.tab.pinned);
     let controls = inset + RAIL_BUTTON + WORKSPACE_BADGE + NEW_TAB_BUTTON + DRAG_WIDTH;
     let limit = (width - controls - GAP * 5. - TRAILING_INSET).max(0.);
     let slots = pinned.into_iter().chain(pages);
     let (viewport, content, widths) = measure(slots.clone(), limit);
     let mut start = 0.;
-    let selected = slots.clone().zip(widths.iter().copied()).find_map(|(slot, (width, gap))| {
-        let left = start;
-        start += width + gap;
-        (!slot.closing && slot.selected).then_some((slot.tab.id, left, left + width))
-    });
-    browser.horizontal_tab_scroll.reveal(selected, viewport, content);
+    let selected = slots
+        .clone()
+        .zip(widths.iter().copied())
+        .find_map(|(slot, (width, gap))| {
+            let left = start;
+            start += width + gap;
+            (!slot.closing && slot.selected).then_some((slot.tab.id, left, left + width))
+        });
+    browser
+        .horizontal_tab_scroll
+        .reveal(selected, viewport, content);
 
     let show_ring = browser.profile.preferences.performance.show_inactive_ring;
     div()
@@ -68,9 +76,13 @@ pub(crate) fn horizontal(
                 .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
         )
         .child(
-            div().id("tab-workspaces").cursor_pointer()
+            div()
+                .id("tab-workspaces")
+                .cursor_pointer()
                 .child(workspace_badge(browser.tabs.workspace(), WORKSPACE_BADGE))
-                .on_click(cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Workspaces, window, cx))),
+                .on_click(cx.listener(|view, _, window, cx| {
+                    view.toggle_popup(Popup::Workspaces, window, cx)
+                })),
         )
         .child(
             div()
@@ -84,7 +96,7 @@ pub(crate) fn horizontal(
                 .overflow_x_scroll()
                 .track_scroll(&browser.horizontal_tab_scroll.handle)
                 .children(slots.zip(widths).map(|(slot, (width, gap))| {
-                    tab::render(slot, show_ring, width, palette, cx).mr(px(gap))
+                    tab::render(slot, browser, show_ring, width, palette, cx).mr(px(gap))
                 })),
         )
         .child(
@@ -98,35 +110,43 @@ fn measure<'a>(
     slots: impl Iterator<Item = &'a VisualTab> + Clone,
     limit: f32,
 ) -> (f32, f32, Vec<(f32, f32)>) {
-    let (pinned, pages, selected) = slots.clone().fold((0., 0., 0.), |(pinned, pages, selected), slot| {
-        if slot.tab.pinned {
-            (pinned + slot.extent, pages, selected)
-        } else {
-            (pinned, pages + slot.extent, selected + if slot.selected { slot.extent } else { 0. })
-        }
-    });
+    let (pinned, pages, selected) =
+        slots
+            .clone()
+            .fold((0., 0., 0.), |(pinned, pages, selected), slot| {
+                if slot.tab.pinned {
+                    (pinned + slot.extent, pages, selected)
+                } else {
+                    (
+                        pinned,
+                        pages + slot.extent,
+                        selected + if slot.selected { slot.extent } else { 0. },
+                    )
+                }
+            });
     let all_gaps = (pinned + pages - 1.).max(0.) * GAP;
     let available = limit - 2. * STRIP_PADDING - all_gaps - pinned * PIN_WIDTH;
     let page_width = if available < pages * MIN_ACTIVE_WIDTH {
-        ((available - selected * MIN_ACTIVE_WIDTH) / (pages - selected).max(1.))
-            .max(MIN_TAB_WIDTH)
+        ((available - selected * MIN_ACTIVE_WIDTH) / (pages - selected).max(1.)).max(MIN_TAB_WIDTH)
     } else {
         (available / pages.max(1.)).clamp(MIN_TAB_WIDTH, MAX_TAB_WIDTH)
     };
 
     let mut gaps_left = all_gaps;
-    let widths: Vec<_> = slots.map(|slot| {
-        let base = if slot.tab.pinned {
-            PIN_WIDTH
-        } else if slot.selected {
-            page_width.max(MIN_ACTIVE_WIDTH)
-        } else {
-            page_width
-        };
-        let gap = (GAP * slot.extent).min(gaps_left);
-        gaps_left -= gap;
-        (base * slot.extent, gap)
-    }).collect();
+    let widths: Vec<_> = slots
+        .map(|slot| {
+            let base = if slot.tab.pinned {
+                PIN_WIDTH
+            } else if slot.selected {
+                page_width.max(MIN_ACTIVE_WIDTH)
+            } else {
+                page_width
+            };
+            let gap = (GAP * slot.extent).min(gaps_left);
+            gaps_left -= gap;
+            (base * slot.extent, gap)
+        })
+        .collect();
     let content = 2. * STRIP_PADDING + widths.iter().map(|(width, gap)| width + gap).sum::<f32>();
     (content.min(limit), content, widths)
 }
@@ -154,7 +174,12 @@ impl HorizontalTabScroll {
         let max_offset = content - viewport;
         let offset = (-self.handle.offset().x.to_f64() as f32).clamp(0., max_offset);
         let visible = (viewport - 2. * STRIP_PADDING).max(0.);
-        let offset = if start < offset { start } else { offset.max(end - visible) };
-        self.handle.set_offset(point(px(-offset.clamp(0., max_offset)), px(0.)));
+        let offset = if start < offset {
+            start
+        } else {
+            offset.max(end - visible)
+        };
+        self.handle
+            .set_offset(point(px(-offset.clamp(0., max_offset)), px(0.)));
     }
 }

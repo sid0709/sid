@@ -8,6 +8,15 @@ pub enum PageInteraction {
         origin: String,
         values: BTreeMap<String, String>,
     },
+    WatchLasso {
+        world: i64,
+        origin: String,
+        hotkey: &'static str,
+        text: bool,
+    },
+    StopLassoWatch {
+        world: i64,
+    },
     Select {
         world: i64,
         origin: String,
@@ -23,6 +32,21 @@ impl PageInteraction {
                 origin,
                 values,
             } => (world, include_str!("fill.js"), json!([origin, values])),
+            Self::WatchLasso {
+                world,
+                origin,
+                hotkey,
+                text,
+            } => (
+                world,
+                include_str!("lasso_watch.js"),
+                json!([origin, hotkey, text]),
+            ),
+            Self::StopLassoWatch { world } => (
+                world,
+                "() => { globalThis.sidStopLassoWatch?.(); }",
+                json!([]),
+            ),
             Self::Select {
                 world,
                 origin,

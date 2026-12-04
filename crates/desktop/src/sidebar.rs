@@ -1,4 +1,5 @@
 pub(crate) mod agent;
+mod selection;
 pub(crate) mod settings;
 mod view;
 
@@ -25,6 +26,7 @@ pub(crate) struct Sidebar {
     reveal: crate::chrome::motion::Reveal,
     pub input: Entity<AddressBar>,
     run: Option<Run>,
+    selection: Option<gpui::Task<()>>,
     transcript: Vec<Entry>,
     questions: Vec<Question>,
     waiting: bool,
@@ -40,6 +42,7 @@ impl Sidebar {
             reveal: Default::default(),
             input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Ask Sid to work in this tab")),
             run: None,
+            selection: None,
             transcript: Vec::new(),
             questions: Vec::new(),
             waiting: false,
@@ -72,11 +75,11 @@ impl Sidebar {
     }
 
     pub(crate) fn has_run(&self) -> bool {
-        self.run.is_some()
+        self.run.is_some() || self.selection.is_some()
     }
 
     pub(crate) fn working(&self) -> bool {
-        self.run.is_some() && !self.waiting
+        self.has_run() && !self.waiting
     }
 
     fn append(&mut self, entry: Entry) {
@@ -100,7 +103,7 @@ impl Sidebar {
     }
 
     fn restore_chat(&mut self, index: usize) {
-        if self.run.is_none() && index < self.history.len() {
+        if !self.has_run() && index < self.history.len() {
             let selected = self.history.remove(index);
             self.new_chat();
             self.transcript = selected;
@@ -109,6 +112,7 @@ impl Sidebar {
     }
 
     fn cleanup(&mut self, engine: &mut engine_cef::Engine) {
+        self.selection.take();
         if let Some(run) = self.run.take() {
             run.cleanup(engine);
         }
@@ -117,7 +121,7 @@ impl Sidebar {
     }
 
     pub(crate) fn stop(&mut self, engine: &mut engine_cef::Engine, message: &str) {
-        if self.run.is_some() {
+        if self.has_run() {
             self.cleanup(engine);
             self.append(Entry::Reply(message.into()));
         }
@@ -150,7 +154,7 @@ impl BrowserWindow {
 
     pub(crate) fn submit_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.sidebar.input.read(cx).text().trim().to_owned();
-        if text.is_empty() {
+        if text.is_empty() || self.sidebar.selection.is_some() {
             return;
         }
         if self.full_run.is_some() {

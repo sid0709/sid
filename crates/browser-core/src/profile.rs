@@ -7,7 +7,11 @@ mod transfer;
 pub use theme::Theme;
 pub use transfer::ProfileTransfer;
 
-use std::{io, path::Path};
+use std::{
+    io,
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use crate::{
     BrowserPreferences, DiaryEntry, NEW_TAB, SitePreferences, navigation_address,
@@ -19,6 +23,8 @@ use crate::{
 pub struct Link {
     pub title: String,
     pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visited_at: Option<u64>,
 }
 
 impl Link {
@@ -26,6 +32,7 @@ impl Link {
         Self {
             title: title.into(),
             url: url.into(),
+            visited_at: None,
         }
     }
 }
@@ -146,17 +153,24 @@ impl Profile {
         let Some(url) = web_address(url).filter(|url| url != NEW_TAB) else {
             return false;
         };
-        if self
-            .history
-            .first()
-            .is_some_and(|page| page.url == url && page.title == title)
-        {
+        let mut visit = Link::new(title, url);
+        visit.visited_at = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .ok()
+            .map(|duration| duration.as_secs());
+        if self.history.first() == Some(&visit) {
             return false;
         }
-        self.history.retain(|page| page.url != url);
-        self.history.insert(0, Link::new(title, url));
+        self.history.retain(|page| page.url != visit.url);
+        self.history.insert(0, visit);
         self.history.truncate(200);
         true
+    }
+
+    pub fn clear_history(&mut self, since: Option<u64>) {
+        self.history.retain(|page| {
+            since.is_some_and(|cutoff| page.visited_at.is_none_or(|time| time < cutoff))
+        });
     }
 }
 

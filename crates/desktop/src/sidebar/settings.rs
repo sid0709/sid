@@ -9,6 +9,7 @@ use serde::Deserialize;
 use sid_harness::openrouter::{OpenRouter, UreqTransport};
 
 mod credentials;
+mod key_check;
 pub(crate) use credentials::{Change, Credentials, update_credentials};
 
 const TEMPLATE: &str = include_str!("../../../../copy.agent.toml");

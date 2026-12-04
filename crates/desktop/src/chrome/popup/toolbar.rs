@@ -1,4 +1,6 @@
+mod extensions;
 mod extras;
+mod shields;
 mod suggestions;
 pub(super) use suggestions::suggestions;
 mod menu;
@@ -6,10 +8,13 @@ mod page;
 mod profile;
 mod rows;
 
+pub(super) use extensions::extensions;
 pub(super) use extras::{language_picker, reading_list, split_picker};
 pub(super) use menu::browser_menu;
 pub(super) use profile::profile;
 pub(crate) use profile::{PROFILE_COLORS, profile_mark};
+pub(super) use shields::shields;
+pub(crate) use shields::shields_glyph;
 
 use gpui::{Context, MouseButton, MouseDownEvent, div, prelude::*, px};
 
@@ -42,8 +47,14 @@ pub(crate) fn overlay(
     let button_size = toolbar::MENU_BUTTON_SIZE;
     let stride = button_size + toolbar::MENU_BUTTON_GAP;
     let buttons_right = page_right - toolbar::trailing_inset(horizontal);
-    let buttons_left = buttons_right - stride - button_size;
-    let center_x = buttons_right - button_size / 2. - if profile { stride } else { 0. };
+    let buttons_left = buttons_right - stride * 3. - button_size;
+    let slot = match popup {
+        Popup::Extensions => 3.,
+        Popup::Shields => 2.,
+        Popup::Profile => 1.,
+        _ => 0.,
+    };
+    let center_x = buttons_right - button_size / 2. - slot * stride;
     let center_y = toolbar::HEIGHT / 2. + if horizontal { HORIZONTAL_HEIGHT } else { 0. };
     let buttons_bottom = center_y + button_size / 2.;
     let width = (page_right - 16.).clamp(1., if profile { 340. } else { 300. });

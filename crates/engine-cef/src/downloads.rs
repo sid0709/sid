@@ -4,6 +4,7 @@ use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use browser_core::DownloadPreferences;
@@ -14,6 +15,8 @@ pub struct Download {
     pub name: String,
     pub path: String,
     pub state: DownloadState,
+    started_at: Option<u64>,
+    finished_at: Option<u64>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -45,13 +48,13 @@ impl Downloads {
             .preferences = preferences.clone();
     }
 
-    pub(crate) fn clear_history(&self) {
+    pub(crate) fn clear_history(&self, since: Option<u64>) {
         let mut state = self.0.lock().unwrap_or_else(|error| error.into_inner());
         state.entries.retain(|_, entry| {
             matches!(
                 entry.state,
                 DownloadState::Pending | DownloadState::Receiving(_)
-            )
+            ) || since.is_some_and(|cutoff| entry.started_at.is_none_or(|time| time < cutoff))
         });
     }
 
@@ -125,6 +128,21 @@ impl Downloads {
         (target.to_str().map(CefString::from), true)
     }
 
+    pub(crate) fn toolbar_visible(&self) -> bool {
+        let cutoff = unix_seconds().unwrap_or(0).saturating_sub(24 * 60 * 60);
+        self.0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .entries
+            .values()
+            .any(|entry| {
+                matches!(
+                    entry.state,
+                    DownloadState::Pending | DownloadState::Receiving(_)
+                ) || entry.finished_at.is_some_and(|time| time >= cutoff)
+            })
+    }
+
     pub(crate) fn snapshot(&self) -> Vec<Download> {
         self.0
             .lock()
@@ -161,6 +179,8 @@ impl Downloads {
                 name: String::new(),
                 path: String::new(),
                 state: DownloadState::Pending,
+                started_at: unix_seconds(),
+                finished_at: None,
             });
         let name = suggested.map(ToString::to_string).or_else(|| {
             let name = CefString::from(&item.suggested_file_name()).to_string();
@@ -175,6 +195,14 @@ impl Downloads {
         let completed = (state == DownloadState::Complete
             && entry.state != DownloadState::Complete)
             .then(|| PathBuf::from(&entry.path));
+        if entry.state != state
+            && matches!(
+                state,
+                DownloadState::Complete | DownloadState::Canceled | DownloadState::Interrupted
+            )
+        {
+            entry.finished_at = unix_seconds();
+        }
         entry.state = state;
         if matches!(
             state,
@@ -190,6 +218,13 @@ impl Downloads {
             records.entries.pop_first();
         }
     }
+}
+
+fn unix_seconds() -> Option<u64> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .map(|elapsed| elapsed.as_secs())
 }
 
 pub(crate) fn handler(downloads: Downloads) -> DownloadHandler {

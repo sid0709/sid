@@ -54,6 +54,11 @@ impl RuntimeSettings {
         self.persist();
     }
 
+    pub(crate) fn set_background_apps(&mut self, enabled: bool) {
+        self.preferences.background_apps = enabled;
+        self.persist();
+    }
+
     pub(crate) fn set_secure_dns(&mut self, dns: browser_core::SecureDns) {
         self.preferences.secure_dns = dns;
         self.persist();

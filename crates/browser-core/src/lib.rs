@@ -24,8 +24,9 @@ pub use omnibox::{
 pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentViewMode, AnswerDepth,
     AutofillPreferences, BrowserPreferences, DiaryEntry, DownloadPreferences, InactiveSearch,
-    RunOutcome, RuntimePreferences, SecureDns, ShieldPreferences, SitePermission, SitePreferences,
-    SiteRule, SiteSearch, StartMotion, TRANSLATION_LANGUAGES, ThemeTint, TintColor, WebPreferences,
+    LassoHotkey, LassoMode, LassoPreferences, LassoShortcut, RunOutcome, RuntimePreferences,
+    SecureDns, ShieldPreferences, SitePermission, SitePreferences, SiteRule, SiteSearch,
+    StartMotion, TRANSLATION_LANGUAGES, ThemeTint, TintColor, WebPreferences,
     automatic_download_type, shield_host, site_origin, translation_language,
 };
 pub use profile::{Bookmark, BookmarkBar, Link, Profile, ProfileTransfer, SearchEngine, Theme};

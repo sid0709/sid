@@ -12,6 +12,19 @@ impl BrowserWindow {
         }
         self.apply_internal_pages(window, cx);
         self.refresh_shared_profile(cx);
+        #[cfg(target_os = "windows")]
+        if let Err(error) = self.engine.update_extensions_capture(
+            cx.global::<crate::app::RuntimeSettings>().preferences().exclude_from_capture,
+        ) {
+            eprintln!("Sid: Could not update extensions window capture exclusion: {error}");
+        }
+        let recent_downloads = self.engine.download_toolbar_visible();
+        if recent_downloads != self.recent_downloads {
+            self.recent_downloads = recent_downloads;
+            if !self.full_agent {
+                cx.notify();
+            }
+        }
         if self.full_run.is_some() || self.sidebar.has_run() {
             let _ = self.engine.take_completed_downloads();
         } else if window.is_window_active() && !self.full_agent {
@@ -96,6 +109,13 @@ impl BrowserWindow {
                         self.selection_changed(window, cx);
                     }
                 }
+                EngineEvent::Favicon { tab, address, png } => {
+                    if self.tabs.iter().any(|item| item.id == tab && item.address == address)
+                        && self.favicons.update(tab, address, &png, window)
+                    {
+                        cx.notify();
+                    }
+                }
                 EngineEvent::LoadFailed(id, reason) => {
                     self.sidebar.report_load_failure(id, &reason);
                     if let Some(run) = &mut self.full_run {
@@ -103,6 +123,7 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::Closed(id) => {
+                    self.favicons.remove(id, window);
                     self.forget_translation(id);
                     self.discard_tab_preview(id, window);
                     if self.tabs.close(id) {
@@ -212,6 +233,7 @@ impl BrowserWindow {
             });
         self.poll_full_agent(window, cx);
         self.poll_agent(window, cx);
+        self.sync_lasso_watch(window, cx);
         #[cfg(target_os = "linux")]
         {
             let (primary, secondary) = self.tabs.active_split().map_or_else(

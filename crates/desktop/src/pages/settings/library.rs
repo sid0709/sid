@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use browser_core::{DownloadPreferences, InternalUrl, automatic_download_type};
-use engine_cef::{Download, DownloadState, Extension};
+use engine_cef::{Download, DownloadState};
 
 use super::{PageSnapshot, controls::*, esc};
 
@@ -133,21 +133,4 @@ fn download_summary(item: &Download) -> (&str, String) {
         &item.name
     };
     (name, status)
-}
-
-pub(super) fn extensions(extensions: &[Extension]) -> String {
-    if extensions.is_empty() {
-        return card(&row("No installed extensions", "", ""));
-    }
-    let rows: String = extensions
-        .iter()
-        .map(|extension| {
-            row(
-                &extension.name,
-                &extension.id,
-                &format!(r#"<span class="detail">{}</span>"#, esc(&extension.version)),
-            )
-        })
-        .collect();
-    group("Installed extensions", "", &rows)
 }

@@ -1,4 +1,5 @@
 mod about;
+mod accessibility;
 mod agent;
 mod appearance;
 mod autofill;
@@ -12,10 +13,12 @@ mod diagnostics;
 mod diary;
 mod display;
 mod downloads;
+mod extensions;
 mod find;
 mod icons;
 mod languages;
 mod lasso;
+mod model_picker;
 mod library;
 mod navigation;
 mod performance;
@@ -74,7 +77,7 @@ pub(super) fn page(
             ("downloads", "downloads/history") => {
                 library::downloads(&request.downloads, &snap.preferences.downloads)
             }
-            ("extensions", _) => library::extensions(&request.extensions),
+            ("extensions", _) => extensions::page(&request.extensions, snap.guest),
             _ => sections::section(path, url, snap),
         };
         (
@@ -99,6 +102,10 @@ pub(super) fn page(
     } else {
         query("q")
     };
+    let window_title = match (path, url.path.as_str()) {
+        ("extensions", _) | ("bookmarks", _) | ("history", _) | ("downloads", "downloads/history") => title,
+        _ => "Settings",
+    };
     let theme = if snap.is_light() { "light" } else { "dark" };
     let diagnostic_css = include_str!("settings/diagnostics.css");
     let css = include_str!("settings.css");
@@ -116,6 +123,13 @@ pub(super) fn page(
     let script = include_str!("settings.js");
     let find_script = include_str!("settings/find.js");
     let index = find::index();
+    let model_picker = if path == "agent" && !snap.guest {
+        model_picker::dialog(&snap.model_catalog)
+    } else {
+        String::new()
+    };
+    let model_css = include_str!("settings/model_picker.css");
+    let model_script = include_str!("settings/model_picker.js");
     let status = snap
         .status
         .as_ref()
@@ -129,12 +143,12 @@ pub(super) fn page(
     let html = format!(
         r#"<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Settings · {}</title><style>{css}{controls}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}">
+<title>{}</title><style>{css}{controls}{model_css}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}">
 <div class="app"><nav class="nav" aria-label="Settings sections">{nav}</nav>
 <main><div class="search-bar"><div class="search">{}<input id="find" type="text" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false" value="{}"><button class="erase" type="button" aria-label="Clear the search" hidden>{}</button></div></div>
 <div class="scroll"><div class="content" id="sections" data-find="{}">{status}{pages}</div><div class="content" id="matches" aria-live="polite" hidden></div></div>
-</main></div><template id="settings-index">{index}</template><script>{script}</script><script>{find_script}</script><script>{theme_script}</script><script>{extra_script}</script></body></html>"#,
-        esc(title),
+</main></div>{model_picker}<template id="settings-index">{index}</template><script>{script}</script><script>{find_script}</script><script>{theme_script}</script><script>{model_script}</script><script>{extra_script}</script></body></html>"#,
+        esc(window_title),
         icon("search", 15, 2.0),
         esc(&global_query),
         icon("xmark", 9, 3.2),

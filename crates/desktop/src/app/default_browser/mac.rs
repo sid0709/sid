@@ -1,6 +1,6 @@
 use cocoa::{
     base::{id, nil},
-    foundation::NSString,
+    foundation::{NSAutoreleasePool, NSString},
 };
 use objc::{class, msg_send, sel, sel_impl};
 

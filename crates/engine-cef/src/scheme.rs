@@ -224,7 +224,7 @@ fn is_extensions(url: &str) -> bool {
     internal_address(url) == "sid://settings/extensions"
 }
 
-fn extension_records(context: &RequestContext) -> Vec<Extension> {
+pub(crate) fn extension_records(context: &RequestContext) -> Vec<Extension> {
     let Some(extensions) = context
         .preference(Some(&CefString::from("extensions.settings")))
         .and_then(|value| value.dictionary())

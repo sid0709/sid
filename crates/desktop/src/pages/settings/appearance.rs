@@ -27,7 +27,7 @@ fn toolbar(snap: &PageSnapshot) -> String {
             ),
             row(
                 "Downloads",
-                "Always in the toolbar. Off, it shows when a download is active.",
+                "Always in the toolbar. When off, it shows during a download and for a day afterward.",
                 &switch(
                     "download-button",
                     "appearance",

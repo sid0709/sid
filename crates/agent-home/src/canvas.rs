@@ -1,8 +1,7 @@
 use std::f32::consts::TAU;
 
 use gpui::{
-    Bounds, Corners, IntoElement, PathBuilder, Pixels, Rgba, Styled, Window, canvas, fill, point,
-    prelude::*, px, size,
+    Bounds, Corners, IntoElement, PathBuilder, Rgba, Styled, Window, canvas, fill, point, px, size,
 };
 
 use crate::{

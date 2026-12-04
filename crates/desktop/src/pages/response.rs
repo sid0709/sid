@@ -29,6 +29,9 @@ impl Pages {
                         state.snapshot.status =
                             Some(("Check the values and try again.".into(), true));
                     }
+                    if action == "agent-model-catalog" {
+                        return html(200, "Model catalog", String::new(), state.snapshot.is_light());
+                    }
                     return redirect(&back_target(&url.query), 303);
                 }
                 let mut state = self.lock();

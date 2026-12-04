@@ -2,6 +2,7 @@ mod appearance;
 mod context;
 mod data;
 mod dns;
+mod extensions;
 mod page_tools;
 mod pages;
 mod performance;
@@ -11,6 +12,7 @@ mod split;
 mod startup;
 mod transfer;
 
+pub use extensions::ExtensionsPage;
 pub use page_tools::BrowserTask;
 pub use startup::Startup;
 
@@ -27,7 +29,7 @@ use std::{
 };
 
 use browser_core::{EngineEvent, NavigationCommand, SitePreferences, TabId, WebPreferences};
-use cef::RequestContext;
+use cef::{ImplWindow as _, RequestContext};
 
 use crate::{
     InternalPage, InternalRequest, client,
@@ -46,6 +48,11 @@ pub struct Engine {
     background: Option<TabId>,
     group: Rc<context::ContextGroup>,
     context: Option<RequestContext>,
+    extensions_window: Option<cef::Window>,
+    #[cfg(target_os = "windows")]
+    extensions_capture: crate::CapturePolicy,
+    #[cfg(target_os = "windows")]
+    extensions_excluded: bool,
     page_provider: Option<PageProvider>,
     internal_pages: Option<Arc<InternalPages>>,
     site_preferences: SitePreferences,
@@ -68,6 +75,7 @@ struct RuntimeState {
     stopped: Cell<bool>,
     live_engines: Cell<usize>,
     retired: RefCell<Vec<shutdown::ClosingPages>>,
+    retired_extensions: RefCell<Vec<(cef::Window, Rc<context::ContextGroup>)>>,
     root: std::path::PathBuf,
     contexts: RefCell<HashMap<u64, Rc<context::ContextGroup>>>,
 }
@@ -90,6 +98,11 @@ impl Engine {
             secondary: None,
             background: None,
             context: None,
+            extensions_window: None,
+            #[cfg(target_os = "windows")]
+            extensions_capture: Default::default(),
+            #[cfg(target_os = "windows")]
+            extensions_excluded: false,
             page_provider: None,
             internal_pages: None,
             site_preferences: SitePreferences::default(),
@@ -201,6 +214,7 @@ impl Engine {
     }
 
     pub fn close_all(&mut self) {
+        self.retire_extensions();
         for page in self.pages.values_mut() {
             page.close();
         }
@@ -212,8 +226,23 @@ impl Engine {
     }
 }
 
+impl Engine {
+    fn retire_extensions(&mut self) {
+        if let Some(window) = self.extensions_window.take()
+            && window.is_closed() == 0
+        {
+            self.runtime
+                .0
+                .retired_extensions
+                .borrow_mut()
+                .push((window, self.group.clone()));
+        }
+    }
+}
+
 impl Drop for Engine {
     fn drop(&mut self) {
+        self.retire_extensions();
         self.runtime.retire(
             self.pages.drain().map(|(_, page)| page).collect(),
             self.group.clone(),

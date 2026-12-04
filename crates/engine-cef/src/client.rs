@@ -1,5 +1,6 @@
 mod context_menu;
 mod events;
+mod favicon;
 mod find;
 pub(crate) mod permissions;
 
@@ -125,6 +126,10 @@ wrap_focus_handler! {
 wrap_display_handler! {
     struct Display { events: Events }
     impl DisplayHandler {
+        fn on_favicon_urlchange(&self, browser: Option<&mut Browser>, icons: Option<&mut CefStringList>) {
+            favicon::request(&self.events, browser, icons);
+        }
+
         fn on_address_change(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, url: Option<&CefString>) {
             if frame.is_some_and(|frame| frame.is_main() == 1) && let Some(url) = url {
                 self.events.send(EngineEvent::Address(self.events.id(), url.to_string()));

@@ -1,3 +1,4 @@
+mod data_range;
 mod mutations;
 mod operations;
 
@@ -44,14 +45,12 @@ pub(crate) struct PageUpdate {
     pub start_greeting: bool,
     pub start_shortcuts: bool,
     pub agent_open: bool,
-    pub clear_history: bool,
 }
 
 struct State {
     snapshot: PageSnapshot,
     context_documents: context_documents::Documents,
     pending: bool,
-    clear_history: bool,
     open_profiles: bool,
     reveal_agent_config: bool,
     operations: Vec<Operation>,
@@ -87,7 +86,6 @@ impl Pages {
             ),
             context_documents: context_documents::Documents::default(),
             pending: false,
-            clear_history: false,
             open_profiles: false,
             reveal_agent_config: false,
             operations: Vec::new(),
@@ -108,7 +106,7 @@ impl Pages {
         tabs: &browser_core::Tabs,
         graphics: (bool, bool),
         secure_dns: Option<browser_core::SecureDns>,
-        exclude_from_capture: bool,
+        runtime: browser_core::RuntimePreferences,
     ) {
         let mut state = self.lock();
         state.snapshot.system_light = system_light;
@@ -116,6 +114,7 @@ impl Pages {
             let status = state.snapshot.status.take();
             let google_pending = state.snapshot.google_pending;
             let agent_credentials = state.snapshot.agent_credentials;
+            let model_catalog = state.snapshot.model_catalog.clone();
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
             state.snapshot = snapshot(
@@ -130,10 +129,12 @@ impl Pages {
             state.snapshot.private_rows = records;
             state.snapshot.google_pending = google_pending;
             state.snapshot.agent_credentials = agent_credentials;
+            state.snapshot.model_catalog = model_catalog;
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
             state.snapshot.secure_dns = secure_dns;
-            state.snapshot.exclude_from_capture = exclude_from_capture;
+            state.snapshot.exclude_from_capture = runtime.exclude_from_capture;
+            state.snapshot.background_apps = runtime.background_apps;
             state.snapshot.profile_id = profile_info.id;
             if !state.snapshot.guest {
                 state.snapshot.profiles = profile_info.profiles.to_vec();
@@ -145,12 +146,15 @@ impl Pages {
         }
     }
 
+    pub(crate) fn set_model_catalog(&self, models: Arc<Vec<crate::model_catalog::Model>>) {
+        self.lock().snapshot.model_catalog = models;
+    }
+
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();
         if !std::mem::take(&mut state.pending) {
             return None;
         }
-        let clear_history = std::mem::take(&mut state.clear_history);
         let open_profiles = std::mem::take(&mut state.open_profiles);
         let reveal_agent_config = std::mem::take(&mut state.reveal_agent_config);
         let operations = std::mem::take(&mut state.operations);
@@ -177,7 +181,6 @@ impl Pages {
             start_greeting: snap.start_greeting,
             start_shortcuts: snap.start_shortcuts,
             agent_open: snap.agent_open,
-            clear_history,
         })
     }
 

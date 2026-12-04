@@ -7,6 +7,8 @@ pub(crate) mod context_tabs;
 mod default_browser;
 mod diary;
 mod engine;
+mod extensions;
+mod favicons;
 mod find;
 mod lasso;
 mod menu;
@@ -31,7 +33,7 @@ pub(crate) use profile::{DIALS, initial_profile, initial_tabs};
 
 use std::{path::PathBuf, time::Duration};
 
-use browser_core::{NEW_TAB, PageMenu, Profile, Tabs};
+use browser_core::{NEW_TAB, PageMenu, Profile, TabId, Tabs};
 use engine_cef::Engine;
 use gpui::{
     AppContext as _, Context, Entity, FocusHandle, Focusable as _, SharedString, Timer, Window,
@@ -42,7 +44,11 @@ use agent_home::{AgentHome, LiveRequest};
 use crate::{
     address_bar::AddressBar,
     app,
-    chrome::{RailMotion, WORKSPACES, popup::Popup, tabs::{HorizontalTabScroll, TabTransitions}},
+    chrome::{
+        RailMotion, WORKSPACES,
+        popup::Popup,
+        tabs::{HorizontalTabScroll, TabTransitions},
+    },
     sidebar::{Sidebar, agent::Run},
     viewport::ViewportState,
 };
@@ -56,6 +62,8 @@ pub(crate) struct BrowserWindow {
     find: find::FindState,
     translation: translation::Translations,
     suggestions: suggestions::Suggestions,
+    favicons: favicons::Favicons,
+    recent_downloads: bool,
     tab_previews: tab_previews::TabPreviews,
     address_new_tab: bool,
     default_browser_status: Option<bool>,
@@ -88,6 +96,10 @@ pub(crate) struct BrowserWindow {
     closing: bool,
     google_sign_in: Option<settings::GoogleSignIn>,
     system_light: bool,
+    lasso_watch: lasso::LiveWatch,
+    lasso_selection: Option<(TabId, String, lasso::Selection)>,
+    lasso_selecting: Option<(TabId, String)>,
+    model_catalog_loading: bool,
     internal_pages: crate::pages::Pages,
 }
 
@@ -123,6 +135,8 @@ impl BrowserWindow {
             find: Default::default(),
             translation: Default::default(),
             suggestions: Default::default(),
+            favicons: Default::default(),
+            recent_downloads: false,
             tab_previews: Default::default(),
             address_new_tab: false,
             default_browser_status: None,
@@ -149,6 +163,10 @@ impl BrowserWindow {
             closing: false,
             google_sign_in: None,
             system_light,
+            lasso_watch: Default::default(),
+            lasso_selection: None,
+            lasso_selecting: None,
+            model_catalog_loading: false,
             internal_pages,
             error: None,
             viewport: ViewportState::default(),
@@ -253,6 +271,14 @@ impl BrowserWindow {
             .chain(self.profile.workspaces.iter().map(String::as_str))
     }
 
+    pub(crate) fn favicon(&self, tab: &browser_core::Tab) -> Option<std::sync::Arc<gpui::RenderImage>> {
+        self.favicons.get(tab)
+    }
+
+    pub(crate) fn shows_download_button(&self) -> bool {
+        self.profile.show_download_button || self.recent_downloads
+    }
+
     pub(crate) fn shows_start_page(&self) -> bool {
         self.tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
     }
@@ -323,6 +349,7 @@ impl BrowserWindow {
 
     pub(crate) fn dismiss_popup(&mut self) {
         self.popup = None;
+        self.lasso_selection = None;
         self.context_submenu = None;
         self.popup_anchor = None;
         self.viewport.clear_overlay();

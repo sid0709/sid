@@ -30,33 +30,19 @@ pub(super) fn sections(
     for tab in &today {
         if let Some(group) = tab.tab.group.as_deref() {
             if groups.insert(group) {
-                children.push(
-                    group_rows(group, &today, browser, palette, cx).into_any_element(),
-                );
+                children.push(group_rows(group, &today, browser, palette, cx).into_any_element());
             }
         } else {
-            children.push(
-                row(
-                    tab,
-                    show_ring,
-                    palette,
-                    cx,
-                )
-                .into_any_element(),
-            );
+            children.push(row(tab, browser, show_ring, palette, cx).into_any_element());
         }
     }
     if !earlier.is_empty() {
         children.push(section("Earlier", 16., palette).into_any_element());
-        children.extend(earlier.into_iter().map(|tab| {
-            row(
-                tab,
-                show_ring,
-                palette,
-                cx,
-            )
-            .into_any_element()
-        }));
+        children.extend(
+            earlier
+                .into_iter()
+                .map(|tab| row(tab, browser, show_ring, palette, cx).into_any_element()),
+        );
     }
     children
 }
@@ -148,6 +134,7 @@ fn group_rows(
                     .children(members().map(|tab| {
                         row(
                             tab,
+                            browser,
                             browser.profile.preferences.performance.show_inactive_ring,
                             palette,
                             cx,

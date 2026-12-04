@@ -1,5 +1,6 @@
 mod bookmark_editor;
 mod context;
+mod lasso;
 mod menus;
 mod task_manager;
 use bookmark_editor::bookmark_editor;
@@ -31,6 +32,7 @@ pub(crate) enum Popup {
     BookmarkBar,
     TabSearch,
     SearchSuggestions,
+    LassoActions,
     AddBookmark,
     EditBookmark(usize, Option<usize>),
     NewBookmark(Option<usize>),
@@ -38,6 +40,8 @@ pub(crate) enum Popup {
     NameWindow,
     TaskManager,
     Site,
+    Shields,
+    Extensions,
     Profile,
     Tab(TabId),
     Workspaces,
@@ -60,6 +64,8 @@ impl Popup {
             self,
             Self::More
                 | Self::Profile
+                | Self::Shields
+                | Self::Extensions
                 | Self::ReadingList
                 | Self::TranslateLanguages
                 | Self::SplitPicker(_)
@@ -82,6 +88,7 @@ impl Popup {
         matches!(
             self,
             Self::Page
+                | Self::LassoActions
                 | Self::Address
                 | Self::StartPage
                 | Self::Tab(_)
@@ -116,6 +123,7 @@ pub(crate) fn panel(
             | Popup::BookmarkItem(..) => div(),
             Popup::TabSearch => context::tab_search(browser, palette, cx),
             Popup::SearchSuggestions => toolbar::suggestions(browser, palette, cx),
+            Popup::LassoActions => lasso::panel(browser, palette, cx),
             Popup::NewBookmark(_) => bookmark_editor(browser, "New Bookmark", palette, cx),
             Popup::EditBookmark(..) => bookmark_editor(browser, "Edit Bookmark", palette, cx),
             Popup::BookmarkTabs => {
@@ -125,6 +133,8 @@ pub(crate) fn panel(
             Popup::TaskManager => task_manager::panel(palette, cx),
             Popup::AddBookmark => input(browser, "New Bookmark", "Add Address", palette, cx),
             Popup::Site => menus::site(browser, palette, cx),
+            Popup::Shields => toolbar::shields(browser, palette, cx),
+            Popup::Extensions => toolbar::extensions(browser, palette, cx),
             Popup::Profile => toolbar::profile(browser, palette, cx),
             Popup::Workspaces => menus::workspaces(browser, palette, cx),
             Popup::Bookmarks => bookmarks::manager(browser, palette, cx),

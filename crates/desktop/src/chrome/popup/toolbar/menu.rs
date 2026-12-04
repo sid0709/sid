@@ -119,11 +119,11 @@ fn browser_actions(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
                 cx,
             ))
         })
-        .child(builtin_row(
+        .child(popup_row(
             "extensions",
             "extension",
             "Extensions",
-            "sid://settings/extensions",
+            Popup::Extensions,
             palette,
             cx,
         ))

@@ -59,12 +59,18 @@ pub(super) fn site(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
     if tab.address == NEW_TAB {
         return body("Sid Start Page", palette).child(detail("Built into Sid", palette));
     }
-    let https = tab.address.starts_with("https://");
+    let security = if tab.address.starts_with("sid://") {
+        "Built into Sid"
+    } else if tab.address.starts_with("https://") {
+        "HTTPS"
+    } else {
+        "HTTP"
+    };
     let host = url::Url::parse(&tab.address)
         .ok()
         .and_then(|url| url.host_str().map(str::to_owned));
     body(host.unwrap_or_else(|| "Site Information".into()), palette)
-        .child(detail(if https { "HTTPS" } else { "HTTP" }, palette))
+        .child(detail(security, palette))
         .child(
             row("site-copy-address", "link", "Copy Address", palette).on_click(cx.listener(
                 |view, _, window, cx| {

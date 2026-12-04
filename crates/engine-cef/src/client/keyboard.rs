@@ -53,6 +53,9 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
         alt,
         shift,
     ) {
+        (0x76, false, false, false, false, false) if !down(Flags::EVENTFLAG_IS_REPEAT) => {
+            Some(CaretBrowsing)
+        }
         (0x09, _, true, false, false, false) => Some(NextTab),
         (0x09, _, true, false, false, true) => Some(PreviousTab),
         (0x53, true, true, true, false, false) if mac => Some(TabSidebar),

@@ -21,7 +21,7 @@ pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEn
 pub use autofill::AutofillPreferences;
 pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
-pub use lasso::LassoPreferences;
+pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
 pub use performance::PerformancePreferences;
 pub use runtime::{RuntimePreferences, SecureDns};
 pub use search::{InactiveSearch, SiteSearch};

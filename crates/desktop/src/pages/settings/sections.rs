@@ -27,7 +27,7 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> Strin
         "performance" => super::performance::page(snap),
         "downloads" => super::downloads::page(snap),
         "languages" => super::languages::page(snap),
-        "accessibility" => system::accessibility(snap),
+        "accessibility" => super::accessibility::page(snap),
         "system" => system::system(snap),
         "reset" => system::reset(),
         "help" => about_sid(),
