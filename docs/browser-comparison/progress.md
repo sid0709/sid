@@ -1,0 +1,167 @@
+# Gap-closing progress
+
+[← Guide](README.md) · [Gaps](sid-gaps.md)
+
+Work on [sid-gaps.md](sid-gaps.md) on the `feat/gap-closing` branch (from `feat/fill-gaps-ai`). Updated after each item so another session can pick up from here.
+
+Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run), **blocked** (with what is needed), **won't do** (with the reason). Nothing here was run: the app was not launched for any item.
+
+## Branch notes
+
+- The base branch did not compile: `app/instance.rs` and the `launches` argument of `poll_engine` were committed without the module declaration or the call. Fixed first (`fix(desktop): wire the single-instance launch handoff`). The main checkout had the same fix uncommitted.
+- The base branch was not `cargo fmt` clean; formatted in its own commit.
+- `score.py` recounts the tables; `score.py --gaps` lists the basics.
+
+## Documentation fixes
+
+| Item | Status | Notes |
+|---|---|---|
+| System integration Sid score 45 → 55, as README.md | done | `features/14-system-integration.md` |
+| `sys.keychain` missing from partial basics (32 → 33) | done | `sid-gaps.md`, guide README |
+
+## Suggested order
+
+| # | Item | Status | Notes |
+|---|---|---|---|
+| 1 | Translation must not bypass the profile proxy | in progress | |
+| 2 | Link opening behavior | done | Before this branch (2026-12-04) |
+| 3 | Login and payment popups keep `window.opener` | todo | |
+| 4 | Save tabs often, restore after a crash | done | Before this branch (2026-12-04) |
+| 5 | First-run demo data, 200-entry history cap | todo | |
+| 6 | Shortcuts shown but not bound; hard reload, ⌘1–9, back/forward list | todo | |
+| 7 | Address bar suggestions | done | Before this branch (2026-12-04) |
+| 8 | Download pause/resume/cancel and warnings | todo | |
+| 9 | Password save and generate flow | todo | |
+| 10 | Updates, signing, safe browsing | todo | |
+| 11 | AI off switch and permission modes | todo | |
+| 12 | Korean UI | todo | |
+| 13 | Parallel agents and external control | todo | |
+
+## Screens that are not wired up
+
+| Item | Status | Notes |
+|---|---|---|
+| sid:// pages that show only "A live panel is unavailable in this build" | todo | |
+| Help and credits pages of a few static lines | todo | |
+| Camera/Microphone "System default" rows with no control | todo | |
+| Settings search terms for features that do not exist | todo | |
+| ⌘P and ⌘U menu labels with no binding | todo | |
+| ⇧⌘D, ⇧⌘B and ⇧Esc menu labels with no binding | todo | |
+| Bookmark "Rename…" always disabled | todo | |
+| Full Agent microphone button outside the demo | todo | |
+| Full Agent "Sound" toggle that nothing reads | todo | |
+| Full Agent "Today" panel empty outside the demo | todo | |
+| "Show demo" missions and memories are fixed fake data | todo | |
+
+## Missing basics (17)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Updates itself | todo | |
+| Interface in Korean | todo | Same as suggested 12 |
+| Back/forward history list | todo | Same as suggested 6 |
+| Hard reload | todo | Same as suggested 6 |
+| Copy link to highlighted text | todo | |
+| Install a site as an app | todo | |
+| Block or limit autoplay | todo | |
+| Dangerous download warnings | todo | Same as suggested 8 |
+| Drag a finished download into other apps | todo | Same as suggested 8 |
+| Suggest strong passwords | todo | Same as suggested 9 |
+| Breach / weak password alerts | todo | |
+| Safe browsing | todo | Same as suggested 10 |
+| Own add-on store | todo | |
+| Pin extension buttons to the toolbar | todo | |
+| Remote debugging protocol | todo | |
+| WebDriver / BiDi | todo | |
+| H.264/AAC and DRM | todo | |
+
+## Partial basics (33)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Windows desktop app | todo | |
+| Linux desktop app | todo | |
+| iOS/iPadOS app | todo | |
+| Android app | todo | |
+| Site info panel: certificate | todo | |
+| Translate selected text | todo | |
+| Save page to disk | todo | |
+| Context menus: media items, spelling suggestions | todo | |
+| Bookmark folders: nesting | todo | |
+| Bookmark manager: tree, edit, move | todo | |
+| Bookmark HTML export | todo | |
+| History grouped by day, more than 200 | todo | Same as suggested 5 |
+| Clear cookies and cache by time range | todo | |
+| Download pause/resume/cancel/retry, open item | todo | Same as suggested 8 |
+| Account sync | todo | |
+| Import passwords, cookies, Firefox | todo | |
+| Export HTML/CSV, passwords | todo | |
+| Offer to save passwords | todo | Same as suggested 9 |
+| View / export saved passwords | todo | |
+| Address autofill suggestions | todo | |
+| Payment card autofill | todo | |
+| HTTPS-first fallback and warning | todo | |
+| Manage extensions in the browser | todo | |
+| Choose toolbar buttons | todo | |
+| AI off switch | todo | Same as suggested 11 |
+| sid:// diagnostic pages | todo | Same as the unwired screens |
+| Spelling suggestions | todo | |
+| Reduced motion in native UI | todo | |
+| Dock menu / Windows jump list | todo | |
+| Share sheet on Windows | todo | |
+| OS keychain / Windows Hello | todo | |
+| Keep running after the last window closes | todo | |
+| Managed policies | todo | |
+
+## Available in sid-browser, missing or partial in Sid (14)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Visual search on an image | todo | |
+| Media controls across tabs | todo | |
+| Per-profile user agent / fingerprint | todo | |
+| Chrome Web Store extensions in normal tabs | todo | |
+| Side panel for tools / bookmarks | todo | |
+| Parallel agent tasks in background tabs | todo | Same as suggested 13 |
+| Image generation | todo | |
+| Gmail / Calendar connectors | todo | |
+| Task history with steps and screenshots | todo | |
+| Citations in answers | todo | |
+| First-party CLI | todo | Same as suggested 13 |
+| HTTP API / MCP server | todo | Same as suggested 13 |
+| Energy saver | todo | |
+| Exclude window from screen capture | todo | |
+
+## Other differentiators (16)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Capture visible area / full page | todo | |
+| Link preview | todo | |
+| Hide page elements | todo | |
+| Send a tab to another device | todo | |
+| One-time codes | todo | |
+| Anti-fingerprinting | todo | |
+| Delete data on exit | todo | |
+| Masked email aliases | todo | |
+| Lock with Touch ID | todo | |
+| Remap keyboard shortcuts | todo | |
+| Several tabs as agent context | todo | |
+| Local models | todo | |
+| Voice input | todo | |
+| Live captions | todo | |
+| Highlight focused object | todo | |
+| Image descriptions | todo | |
+
+## Needs a run to verify (8)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Annotate / fill / sign PDF | todo | |
+| Picture-in-picture | todo | |
+| Passkeys | todo | |
+| 1Password / Bitwarden extensions | todo | |
+| Device emulation in DevTools | todo | |
+| Screen readers | todo | |
+| Web notifications / push | todo | |
+| Media keys / Now Playing | todo | |

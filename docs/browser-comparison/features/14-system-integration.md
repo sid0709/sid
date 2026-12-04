@@ -17,7 +17,7 @@
 | [Exclude browser window from screen capture](#sys-capture_hide) | 🟡 | ✅ | — | 🟡 | — | — | 🟡 | ❔ |
 | [Managed / enterprise policies](#sys-policies) | 🟡 | — | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [Reset settings to defaults](#sys-reset) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ❔ |
-| **Score** | **45** | **59** | **86** | **91** | **73** | **86** | **95** | **59** |
+| **Score** | **55** | **59** | **86** | **91** | **73** | **86** | **95** | **59** |
 
 ## Details
 
