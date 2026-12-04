@@ -3,6 +3,7 @@
 
 use gpui::{Context, Div, FontWeight, Stateful, div, prelude::*, px, rgb};
 
+use super::composer::symbol;
 use crate::{
     icons::icon,
     lively::{ACCENT, Palette},
@@ -29,7 +30,7 @@ pub(super) fn key_card(
         .justify_center()
         .rounded_full()
         .bg(palette.faded(palette.accent_ink(), if palette.dark { 0.2 } else { 0.12 }))
-        .child(icon("key-fill", 18., palette.accent_ink()));
+        .child(icon("key-fill", 22., palette.accent_ink()));
     let head = div().flex().items_center().gap(px(10.)).child(badge).child(
         div()
             .flex_1()
@@ -86,7 +87,7 @@ pub(super) fn key_card(
         .cursor_pointer()
         .active(|style| style.opacity(0.6))
         .child(div().underline().child("Where keys come from"))
-        .child(icon("external", 11., palette.ink))
+        .child(symbol("arrow-up-right-bold", 11., 9., palette.ink))
         .on_click(
             cx.listener(|view, _, window, cx| view.open_url(KEYS_PAGE.into(), true, window, cx)),
         );

@@ -341,7 +341,7 @@ impl Sidebar {
 
 /// A symbol in the room the reference gives it, which is not the width of the square it is drawn
 /// in. (A margin would say the same, but a chip then measures itself too narrow.)
-fn symbol(name: &'static str, size: f32, room: f32, color: u32) -> Div {
+pub(super) fn symbol(name: &'static str, size: f32, room: f32, color: u32) -> Div {
     div()
         .w(px(room))
         .flex_none()
@@ -647,10 +647,16 @@ mod tests {
 
     #[test]
     fn a_run_adds_stop_and_drops_the_chevrons() {
-        assert_eq!(row_width(100., 50., false), 28. + 148. + 98. + 32. + 16.);
-        assert_eq!(
+        // A name of 100 makes a chip of 149.6, an asking of 50 a pill of 97.5; a run takes the
+        // chevrons' 14 from each.
+        let close = |width: f32, expected: f32| (width - expected).abs() < 0.01;
+        assert!(close(
+            row_width(100., 50., false),
+            28. + 149.6 + 97.5 + 32. + 16.
+        ));
+        assert!(close(
             row_width(100., 50., true),
-            28. + 134. + 84. + 32. + 32. + 20.
-        );
+            28. + 135.6 + 83.5 + 32. + 32. + 20.
+        ));
     }
 }
