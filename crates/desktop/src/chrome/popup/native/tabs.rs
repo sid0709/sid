@@ -1,4 +1,7 @@
-use browser_core::{BookmarkBar, NEW_TAB, NavigationCommand, TabId, web_address};
+use browser_core::{
+    BookmarkBar, CONTAINERS, ClosedEntry, GroupColor, NEW_TAB, NavigationCommand, TabId,
+    web_address,
+};
 use gpui::Window;
 
 use crate::window::{BrowserWindow, context_tabs::site};
@@ -10,6 +13,10 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
     let Some(tab) = browser.tabs.iter().find(|tab| tab.id == id) else {
         return Vec::new();
     };
+    let targets = browser.tabs.targets(id);
+    if targets.len() > 1 {
+        return selection(browser, targets);
+    }
     let host = site(&tab.address);
     let web = tab.address != NEW_TAB && web_address(&tab.address).is_some();
     let paired = browser.tabs.split_partner(id).is_some();
@@ -29,7 +36,7 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
         })
         .enabled(!tab.pinned && index != tab.workspace)
     });
-    vec![
+    let mut entries = vec![
         Entry::item("New Tab to the Right", move |view, window, cx| {
             view.new_tab_after(id, window, cx)
         }),
@@ -48,10 +55,16 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
             view.begin_input(Popup::GroupTab(id), "", window, cx)
         })
         .enabled(!tab.pinned),
+    ];
+    if let Some(group) = tab.group.clone() {
+        entries.push(Entry::Submenu("Tab Group", group_entries(browser, &group)));
+    }
+    entries.extend([
         Entry::item("Move Tab to New Window", move |view, window, cx| {
             view.move_tab_to_window(id, window, cx);
         }),
         Entry::Submenu("Move to Workspace", workspaces.collect()),
+        Entry::Submenu("Container", container_entries(browser, vec![id])),
         Separator,
         Entry::item("Reload", move |view, window, cx| {
             if !view.engine.command(id, NavigationCommand::Reload) {
@@ -112,14 +125,154 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
         })
         .enabled(!browser.tabs.related_to_close(id, true).is_empty()),
         reopen(browser),
+        Entry::Submenu("Recently Closed", recently_closed(browser)),
+    ]);
+    entries
+}
+
+/// The menu for a tab that is part of a multi-selection: its actions apply to every picked tab.
+fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
+    let count = ids.len();
+    let first = ids[0];
+    let muted = ids.iter().all(|id| {
+        browser
+            .tabs
+            .iter()
+            .find(|tab| tab.id == *id)
+            .is_some_and(|tab| tab.muted)
+    });
+    let grouped = ids.iter().any(|id| {
+        browser
+            .tabs
+            .iter()
+            .find(|tab| tab.id == *id)
+            .is_some_and(|tab| tab.group.is_some())
+    });
+    let (close, mute, ungroup) = (ids.clone(), ids.clone(), ids.clone());
+    vec![
+        Entry::item(format!("Close {count} Tabs"), move |view, window, cx| {
+            view.close_tabs(&close, window, cx)
+        }),
+        Entry::item(
+            format!("Add {count} Tabs to New Group…"),
+            move |view, window, cx| view.begin_input(Popup::GroupTab(first), "", window, cx),
+        ),
+        Entry::item("Ungroup", move |view, window, cx| {
+            view.ungroup_tabs(&ungroup, window, cx)
+        })
+        .enabled(grouped),
+        Entry::Submenu("Container", container_entries(browser, ids)),
+        Separator,
+        Entry::item(
+            if muted {
+                format!("Unmute {count} Tabs")
+            } else {
+                format!("Mute {count} Tabs")
+            },
+            move |view, window, cx| view.mute_tabs(&mute, !muted, window, cx),
+        ),
+        Separator,
+        Entry::item("Clear Selection", |view, window, cx| {
+            view.tabs.clear_selection();
+            view.close_popup(window, cx);
+        }),
     ]
+}
+
+/// The actions for the group a tab belongs to.
+fn group_entries(browser: &BrowserWindow, group: &str) -> Vec<Entry> {
+    let current = browser.tabs.group_color(group).unwrap_or_default();
+    let colors = GroupColor::ALL.into_iter().map(|color| {
+        let title = group.to_owned();
+        Entry::item(color.name(), move |view, window, cx| {
+            view.set_group_color(&title, color, window, cx)
+        })
+        .checked(color == current)
+    });
+    let (close, save, ungroup) = (group.to_owned(), group.to_owned(), group.to_owned());
+    let (rename, first) = (
+        group.to_owned(),
+        browser.tabs.group_ids(group).first().copied(),
+    );
+    let private = browser.kind.is_private();
+    vec![
+        Entry::Submenu("Color", colors.collect()),
+        Entry::item("Rename Group...", move |view, window, cx| {
+            if let Some(first) = first {
+                view.begin_input(Popup::RenameGroup(first), &rename, window, cx);
+            }
+        }),
+        Separator,
+        Entry::item("Close Group", move |view, window, cx| {
+            view.close_group(&close, false, window, cx)
+        }),
+        Entry::item("Save and Close Group", move |view, window, cx| {
+            view.close_group(&save, true, window, cx)
+        })
+        .enabled(!private),
+        Entry::item("Ungroup", move |view, window, cx| {
+            let ids = view.tabs.group_ids(&ungroup);
+            view.ungroup_tabs(&ids, window, cx)
+        }),
+    ]
+}
+
+/// Where the tabs go: No Container, or one of the containers. Checked is the container the
+/// first of the tabs is in.
+fn container_entries(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
+    let current = ids.first().and_then(|id| {
+        browser
+            .tabs
+            .iter()
+            .find(|tab| tab.id == *id)
+            .and_then(|tab| tab.container.clone())
+    });
+    let (none, names) = (ids.clone(), ids);
+    let mut entries = vec![
+        Entry::item("No Container", move |view, window, cx| {
+            view.set_tab_container(&none, None, window, cx)
+        })
+        .checked(current.is_none()),
+    ];
+    entries.extend(CONTAINERS.into_iter().map(|name| {
+        let ids = names.clone();
+        Entry::item(name, move |view, window, cx| {
+            view.set_tab_container(&ids, Some(name), window, cx)
+        })
+        .checked(current.as_deref() == Some(name))
+    }));
+    entries
 }
 
 pub(super) fn bar(browser: &BrowserWindow, window: &Window) -> Vec<Entry> {
     let shown = browser.profile.bookmark_bar == BookmarkBar::Always;
     vec![
         Entry::item("New Tab", BrowserWindow::new_tab).shortcut("t", true, false),
+        Entry::Submenu(
+            "New Tab in Container",
+            CONTAINERS
+                .into_iter()
+                .map(|name| {
+                    Entry::item(name, move |view, window, cx| {
+                        view.new_container_tab(name, window, cx)
+                    })
+                })
+                .collect(),
+        ),
         reopen(browser),
+        Entry::Submenu("Recently Closed", recently_closed(browser)),
+        Entry::Submenu("Saved Groups", saved_groups(browser)),
+        Entry::item("Group Tabs with AI", |view, window, cx| {
+            view.group_tabs_with_ai(window, cx)
+        })
+        .enabled(
+            browser
+                .tabs
+                .visible()
+                .filter(|tab| !tab.pinned && tab.group.is_none())
+                .count()
+                > 1,
+        ),
         Entry::item("Search Tabs...", |view, window, cx| {
             view.begin_input(Popup::TabSearch, "", window, cx)
         })
@@ -165,6 +318,69 @@ fn reopen(browser: &BrowserWindow) -> Entry {
     Entry::item("Reopen Closed Tab", BrowserWindow::reopen_tab)
         .shortcut("t", true, true)
         .enabled(browser.tabs.can_reopen())
+}
+
+/// The newest twelve entries of the recently closed list, newest first.
+fn recently_closed(browser: &BrowserWindow) -> Vec<Entry> {
+    let entries: Vec<Entry> = browser
+        .tabs
+        .recently_closed()
+        .iter()
+        .enumerate()
+        .rev()
+        .take(12)
+        .map(|(index, entry)| {
+            let label = match entry {
+                ClosedEntry::Tab(_) => entry.label().to_owned(),
+                ClosedEntry::Group { tabs, .. } => {
+                    format!("{} ({} tabs)", entry.label(), tabs.len())
+                }
+            };
+            Entry::item(label, move |view, window, cx| {
+                view.reopen_closed(index, window, cx)
+            })
+        })
+        .collect();
+    if entries.is_empty() {
+        vec![Entry::disabled("No Recently Closed Tabs")]
+    } else {
+        entries
+    }
+}
+
+/// Saved groups open again in this window, and can be deleted.
+fn saved_groups(browser: &BrowserWindow) -> Vec<Entry> {
+    if browser.profile.saved_groups.is_empty() {
+        return vec![Entry::disabled("No Saved Groups")];
+    }
+    let mut entries: Vec<Entry> = browser
+        .profile
+        .saved_groups
+        .iter()
+        .enumerate()
+        .map(|(index, group)| {
+            Entry::item(
+                format!("{} ({} tabs)", group.title, group.tabs.len()),
+                move |view, window, cx| view.open_saved_group(index, window, cx),
+            )
+        })
+        .collect();
+    entries.push(Separator);
+    entries.push(Entry::Submenu(
+        "Delete Saved Group",
+        browser
+            .profile
+            .saved_groups
+            .iter()
+            .enumerate()
+            .map(|(index, group)| {
+                Entry::item(group.title.clone(), move |view, window, cx| {
+                    view.delete_saved_group(index, window, cx)
+                })
+            })
+            .collect(),
+    ));
+    entries
 }
 
 fn layout(browser: &BrowserWindow, window: &Window) -> Entry {

@@ -39,6 +39,9 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
             r#"<canvas class="diagnostic-game" id="game" width="640" height="180"></canvas><p id="score">Score 0</p>"#.into(),
             include_str!("diagnostics/dino.js"),
         ),
+        "policy" => make(
+            "Policy", "info", "Enterprise policies applied to this browser.", policy_page(snap), "",
+        ),
         "untrusted" if CHROMIUM_EMBEDDED_PAGES.contains(&suffix) => make(
             "Embedded Chromium page", "info", "", card(&row("Chromium interface frame", suffix, "")), "",
         ),
@@ -54,6 +57,19 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
         }
     };
     Some(detail)
+}
+
+fn policy_page(snap: &PageSnapshot) -> String {
+    let entries = snap.policy.policy.entries();
+    let mut rows: Vec<String> = entries
+        .iter()
+        .map(|(name, value)| row(name, value, ""))
+        .collect();
+    if entries.is_empty() {
+        rows.push(row("No policies are set", "", ""));
+    }
+    rows.push(row("Where Sid reads its policy", &snap.policy.note, ""));
+    card(&rows.concat())
 }
 
 fn make(

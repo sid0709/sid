@@ -160,7 +160,7 @@
 
 `priv.permissions`
 
-- **Sid** ✅ Yes: Global defaults (Ask/Don't allow) + 13 types per site, app prompt on request ([`crates/desktop/src/pages/settings/content.rs:105`](../../../crates/desktop/src/pages/settings/content.rs#L105))
+- **Sid** ✅ Yes: Global defaults (Ask/Don't allow) + 13 types per site, app prompt on request. The address bar's site panel can also set Location, Camera, Microphone and Notifications per site ([`crates/desktop/src/pages/settings/content.rs:105`](../../../crates/desktop/src/pages/settings/content.rs#L105))
 - **sid-browser** ✅ Yes: Site settings: camera, microphone, location, notifications etc., list of storage, zoom and mute for all sites (`apps/views/ui/shell/settings/content.js:63`)
 - **Chrome** ✅ Yes: Settings > Site settings + address bar panel, allow location, camera, etc. just this once †
 - **Edge** ✅ Yes: Per-site permissions and global defaults, Omnibox and settings UI unified in 156 ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))

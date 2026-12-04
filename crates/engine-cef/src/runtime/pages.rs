@@ -61,6 +61,29 @@ impl Engine {
         Ok(())
     }
 
+    /// Starts a link opened in the background so that it loads now. The page is parked outside
+    /// the window, as the background run page is, so the current page stays in front. Only a
+    /// page that does not exist yet is started; the background slot and open pages are left alone.
+    pub fn preload(
+        &mut self,
+        id: TabId,
+        address: &str,
+        parent: WindowHandle<'_>,
+        mut viewport: Viewport,
+    ) -> io::Result<()> {
+        if self.pages.contains_key(&id) {
+            return Ok(());
+        }
+        viewport.x = -viewport.width.max(1) - 1;
+        viewport.y = 0;
+        if self.ensure_page(id, address, parent, viewport)?
+            && let Some(page) = self.pages.get(&id)
+        {
+            page.set_background(true);
+        }
+        Ok(())
+    }
+
     pub fn hide_background(&mut self) {
         if let Some(page) = self.background.take().and_then(|id| self.pages.get(&id)) {
             page.set_background(false);
@@ -125,9 +148,9 @@ impl Engine {
             return Ok(false);
         }
         if !self.pages.contains_key(&id) {
-            if !self.context_ready()? {
+            let Some((mut context, routes)) = self.page_context(id)? else {
                 return Ok(false);
-            }
+            };
             let target = navigation_address(address)
                 .ok_or_else(|| io::Error::other("Unsupported starting address"))?;
             let platform = host::PageHost::new(parent, viewport)?;
@@ -138,7 +161,7 @@ impl Engine {
                 events.clone(),
                 self.internal_pages
                     .as_ref()
-                    .map(|pages| (self.group.routes.clone(), pages.clone())),
+                    .map(|pages| (routes, pages.clone())),
                 self.downloads.clone(),
                 accepts_focus.clone(),
                 crate::scheme::PageRules {
@@ -169,7 +192,7 @@ impl Engine {
                 Some(&CefString::from(target.as_str())),
                 Some(&settings),
                 None,
-                self.context.as_mut(),
+                Some(&mut context),
             )
             .ok_or_else(|| io::Error::other("CEF could not create the page"))?;
             let page = Page::new(browser, platform, accepts_focus, events, counts);

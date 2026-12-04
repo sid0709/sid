@@ -31,6 +31,7 @@ impl Engine {
         }
         target.ensure_context()?;
         self.permissions.cancel(id);
+        let routes = self.routes_for(id);
         let Some(page) = self.pages.get_mut(&id) else {
             return Ok(());
         };
@@ -39,7 +40,7 @@ impl Engine {
             target_id,
             target.sender.clone(),
             target.permissions.clone(),
-            &target.group.routes,
+            &routes,
             target.internal_pages.clone(),
         );
         if self.active == Some(id) {
@@ -53,6 +54,9 @@ impl Engine {
         }
         if let Some(page) = self.pages.remove(&id) {
             target.pages.insert(target_id, page);
+            if let Some(name) = self.containers.remove(&id) {
+                target.containers.insert(target_id, name);
+            }
         }
         Ok(())
     }

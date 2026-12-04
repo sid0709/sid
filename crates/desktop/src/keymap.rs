@@ -33,9 +33,13 @@ actions!(
         OpenHistory,
         OpenSettings,
         Dismiss,
-        Quit
+        Quit,
+        SharePage
     ]
 );
+
+#[cfg(target_os = "macos")]
+actions!(browser, [DockNewWindow, DockNewPrivateWindow]);
 
 pub(crate) fn install(cx: &mut App) {
     let primary = if cfg!(target_os = "macos") {
@@ -123,6 +127,29 @@ pub(crate) fn install(cx: &mut App) {
         }
         crate::app::request_quit(cx);
     });
+    let mut file_items = vec![
+        MenuItem::action("New Tab", NewTab),
+        MenuItem::action("New Window", NewWindow),
+        MenuItem::action("New Incognito Window", Incognito),
+        MenuItem::action("Close Tab", CloseTab),
+        MenuItem::action("Close Window", CloseWindow),
+    ];
+    file_items.push(MenuItem::action("Share Page…", SharePage));
+    #[cfg(target_os = "macos")]
+    {
+        cx.on_action(|_: &DockNewWindow, cx| crate::app::open_dock_window(false, cx));
+        cx.on_action(|_: &DockNewPrivateWindow, cx| crate::app::open_dock_window(true, cx));
+        let mut dock = vec![MenuItem::action("New Window", DockNewWindow)];
+        if cx
+            .global::<crate::app::RuntimeSettings>()
+            .policy()
+            .policy
+            .allows_incognito()
+        {
+            dock.push(MenuItem::action("New Private Window", DockNewPrivateWindow));
+        }
+        cx.set_dock_menu(dock);
+    }
     cx.set_menus(vec![
         Menu {
             name: "Sid".into(),
@@ -133,13 +160,7 @@ pub(crate) fn install(cx: &mut App) {
         },
         Menu {
             name: "File".into(),
-            items: vec![
-                MenuItem::action("New Tab", NewTab),
-                MenuItem::action("New Window", NewWindow),
-                MenuItem::action("New Incognito Window", Incognito),
-                MenuItem::action("Close Tab", CloseTab),
-                MenuItem::action("Close Window", CloseWindow),
-            ],
+            items: file_items,
         },
         Menu {
             name: "Navigate".into(),

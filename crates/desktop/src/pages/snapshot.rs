@@ -25,6 +25,8 @@ pub(crate) struct PageSnapshot {
     pub(super) default_browser: Option<bool>,
     pub(super) exclude_from_capture: bool,
     pub(super) background_apps: bool,
+    /// The enterprise policy in force, shown on the Policy page and locking the settings it sets.
+    pub(super) policy: crate::app::policy::PolicySource,
     pub(super) private_rows: Vec<crate::private_data::Summary>,
     /// The memory vault as its page draws it.
     pub(super) vault: Option<std::sync::Arc<str>>,
@@ -83,6 +85,7 @@ pub(super) fn snapshot(
         default_browser: None,
         exclude_from_capture: false,
         background_apps: false,
+        policy: Default::default(),
         private_rows: Vec::new(),
         vault: None,
         energy_saver: None,

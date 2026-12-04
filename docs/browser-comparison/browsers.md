@@ -35,12 +35,13 @@
 - Encrypted sync without an account
 - Workspaces, shared pinned tabs and split view
 - Auto-discovery of keyword site searches
+- Address bar with tab, bookmark and history suggestions, inline completion, calculator answers and commands
 
 ### Weak points
 
-- Link handling: there is no background tab for ⌘/middle click (presumed from code to navigate the current tab), and all page popups are turned into foreground new tabs with window.opener severed, so there is a risk of breaking OAuth and payment popups.
-- Gaps in everyday basics: no hard reload, ⌘1–9, back history list, recently closed list, tab multi-select, or history/bookmark autocomplete in normal windows (only in private windows, and search suggestions are off by default). The ⌘P, ⌘U, ⇧⌘D and ⇧⌘B labels in context menus have no bindings, and there is also no macOS Edit/View/Window menu.
-- Data safety: the session is saved only when the last window is closed or on quit, so tabs are lost on a crash, and there is no crash page. Visit history is capped at 200, and demo tabs and bookmarks are seeded on first run.
+- Link handling: page popups are still turned into foreground new tabs with window.opener severed, so there is a risk of breaking OAuth and payment popups. ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run.
+- Gaps in everyday basics: no hard reload, ⌘1–9 or back history list. Search suggestions are off by default. The ⌘P, ⌘U, ⇧⌘D and ⇧⌘B labels in context menus have no bindings, and there is also no macOS Edit/View/Window menu.
+- Data safety: the session is written as tabs change (at most every 2 seconds), and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history is capped at 200, and demo tabs and bookmarks are seeded on first run.
 - Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or auto-update. Even in proxy profiles, for page translation the app requests Google directly, exposing the real IP. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
 - Passwords and extensions: no save prompt, generation or TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.

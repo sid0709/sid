@@ -58,7 +58,7 @@
 
 `sync.private`
 
-- **Sid** ✅ Yes: ⇧⌘N private window (stored in memory, third-party cookies blocked, AI hidden). Reads the profile's bookmarks and history and also follows its proxy ([`crates/engine-cef/src/runtime/startup.rs:154`](../../../crates/engine-cef/src/runtime/startup.rs#L154))
+- **Sid** ✅ Yes: ⇧⌘N private window (stored in memory, third-party cookies blocked, AI hidden). Reads the profile's bookmarks and history, follows its proxy, and can use its own search engine (Settings > Search) ([`crates/engine-cef/src/runtime/startup.rs:154`](../../../crates/engine-cef/src/runtime/startup.rs#L154))
 - **sid-browser** ✅ Yes: Private window (New Incognito Window) (`apps/macos/Sources/App/App/SidBrowserApp.swift:138@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘⇧N Incognito window. Third-party cookies blocked by default †
 - **Edge** ✅ Yes: InPrivate (⌘⇧N). From 153, same tracking prevention level as normal windows ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

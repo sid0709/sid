@@ -33,6 +33,17 @@ impl Engine {
         }
     }
 
+    /// What this window's pages reported through the page bridge since the last call. Reports
+    /// of other windows' pages stay queued for them.
+    pub fn take_page_events(&self) -> Vec<(TabId, crate::PageEvent)> {
+        crate::page_bridge::take(|browser| {
+            self.pages
+                .iter()
+                .find(|(_, page)| page.browser_id() == browser)
+                .map(|(id, _)| *id)
+        })
+    }
+
     pub fn edit_context(&self, id: TabId, frame: &str, command: EditCommand) {
         if let Some(page) = self.pages.get(&id) {
             page.edit_context(frame, command);

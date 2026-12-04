@@ -66,3 +66,157 @@ fn reordering_keeps_the_selected_tab_and_workspace_order() {
         [third, first, second]
     );
 }
+
+#[test]
+fn closing_a_group_keeps_it_for_reopening_with_its_color() {
+    let mut tabs = Tabs::default();
+    let first = tabs.open("https://example.org/".into());
+    let second = tabs.open("https://example.com/".into());
+    let other = tabs.open("https://example.net/".into());
+    assert!(tabs.group_tabs(&[first, second], "Research", GroupColor::Red));
+
+    let saved = tabs.saved_group("Research").unwrap();
+    assert_eq!(saved.color, GroupColor::Red);
+    assert_eq!(saved.tabs.len(), 2);
+
+    assert!(tabs.close_group("Research"));
+    assert!(tabs.iter().all(|tab| tab.id != first && tab.id != second));
+    assert_eq!(tabs.active().unwrap().id, other);
+
+    let reopened = tabs.reopen().unwrap();
+    assert_eq!(tabs.active().unwrap().id, reopened);
+    let group: Vec<_> = tabs
+        .iter()
+        .filter(|tab| tab.group.as_deref() == Some("Research"))
+        .collect();
+    assert_eq!(group.len(), 2);
+    assert!(group.iter().all(|tab| tab.group_color == GroupColor::Red));
+}
+
+#[test]
+fn a_new_group_gets_a_color_no_other_group_uses() {
+    let mut tabs = Tabs::default();
+    let first = tabs.open("https://example.org/".into());
+    let second = tabs.open("https://example.com/".into());
+    tabs.set_group(first, Some("One".into()));
+    tabs.set_group(second, Some("Two".into()));
+    let one = tabs.group_color("One").unwrap();
+    let two = tabs.group_color("Two").unwrap();
+    assert_ne!(one, two);
+}
+
+#[test]
+fn selection_toggles_and_extends_in_tab_order() {
+    let mut tabs = Tabs::default();
+    let first = tabs.open("https://example.org/".into());
+    let second = tabs.open("https://example.com/".into());
+    let third = tabs.open("https://example.net/".into());
+    tabs.activate(first);
+
+    tabs.toggle_selection(third);
+    assert_eq!(tabs.selection(), vec![first, third]);
+    tabs.clear_selection();
+
+    tabs.extend_selection(third);
+    assert_eq!(tabs.selection(), vec![first, second, third]);
+    assert_eq!(tabs.targets(second), vec![first, second, third]);
+    assert_eq!(tabs.close_tabs(&tabs.selection()), 3);
+    assert!(tabs.selection().is_empty());
+}
+
+#[test]
+fn containers_are_limited_to_the_offered_names() {
+    let mut tabs = Tabs::default();
+    let id = tabs.open("https://example.org/".into());
+    assert!(!tabs.set_container(id, Some("Unknown".into())));
+    assert!(tabs.set_container(id, Some("Work".into())));
+    let session = tabs.snapshot();
+    assert_eq!(session.details[0].container.as_deref(), Some("Work"));
+}
+
+#[test]
+fn stale_tabs_skip_shown_pinned_and_playing_tabs() {
+    let mut tabs = Tabs::default();
+    let shown = tabs.open_page("https://example.org/".into(), String::new(), false);
+    tabs.open_page("https://example.com/".into(), String::new(), false);
+    tabs.open_page("https://example.net/".into(), String::new(), true);
+    tabs.open_page("https://example.info/".into(), String::new(), false);
+    tabs.activate(shown);
+    let mut session = tabs.snapshot();
+    for detail in session.details.iter_mut().skip(1) {
+        detail.last_viewed_day = Some(10);
+    }
+    let mut tabs = Tabs::restore(session);
+    let id_of =
+        |tabs: &Tabs, address: &str| tabs.iter().find(|tab| tab.address == address).unwrap().id;
+    let playing = id_of(&tabs, "https://example.info/");
+    tabs.apply(EngineEvent::Audible(playing, true));
+    let stale = tabs.stale_tabs(20, 7);
+    assert_eq!(stale, vec![id_of(&tabs, "https://example.com/")]);
+}
+
+#[test]
+fn renaming_a_group_keeps_its_tabs_color_and_collapsed_state() {
+    let mut tabs = Tabs::default();
+    let first = tabs.open("https://example.org/".into());
+    let second = tabs.open("https://example.com/".into());
+    assert!(tabs.group_tabs(&[first, second], "Work", GroupColor::Red));
+    tabs.toggle_group("Work");
+
+    assert!(tabs.rename_group("Work", "  Job  "));
+    assert_eq!(tabs.group_ids("Job"), vec![first, second]);
+    assert_eq!(tabs.group_color("Job"), Some(GroupColor::Red));
+    assert!(tabs.group_collapsed("Job"));
+    assert!(tabs.group_ids("Work").is_empty());
+    assert!(!tabs.rename_group("Job", "   "));
+    assert!(!tabs.rename_group("Job", "Job"));
+}
+
+#[test]
+fn closed_tabs_round_trip_through_the_profile_newest_last() {
+    let mut tabs = Tabs::default();
+    let kept = tabs.open("https://example.net/".into());
+    tabs.open("https://example.org/".into());
+    let org = tabs
+        .iter()
+        .find(|tab| tab.address.ends_with("org/"))
+        .unwrap()
+        .id;
+    tabs.close(org);
+    let group = tabs.open("https://example.com/".into());
+    tabs.group_tabs(&[group], "Shop", GroupColor::Green);
+    tabs.close_group("Shop");
+    tabs.activate(kept);
+
+    let records = tabs.closed_records();
+    assert_eq!(records.len(), 2);
+    let json = serde_json::to_string(&records).unwrap();
+    let parsed: Vec<ClosedRecord> = serde_json::from_str(&json).unwrap();
+    assert_eq!(parsed, records);
+
+    let mut restored = Tabs::default();
+    restored.set_closed_records(&parsed);
+    assert_eq!(restored.closed_records(), records);
+    let reopened = restored.reopen().unwrap();
+    assert_eq!(restored.iter().last().unwrap().id, reopened);
+    assert_eq!(restored.group_color("Shop"), Some(GroupColor::Green));
+    assert_eq!(restored.recently_closed().len(), 1);
+}
+
+#[test]
+fn profile_keeps_only_the_newest_closed_records() {
+    let mut tabs = Tabs::default();
+    for index in 0..25 {
+        let id = tabs.open(format!("https://example.org/{index}"));
+        tabs.close(id);
+    }
+    let records = tabs.closed_records();
+    assert_eq!(records.len(), 20);
+    let mut restored = Tabs::default();
+    restored.set_closed_records(&records);
+    assert_eq!(restored.recently_closed().len(), 20);
+    assert_eq!(
+        restored.recently_closed()[19].label(),
+        "https://example.org/24"
+    );
+}

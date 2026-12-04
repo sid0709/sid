@@ -109,6 +109,19 @@ impl State {
                 snap.search_engine = engine;
                 snap.preferences.default_site_search.clear();
             }
+            "private-search-engine" => {
+                snap.preferences.private_search_engine = if value == "same" {
+                    None
+                } else {
+                    let Some(engine) = SearchEngine::ALL
+                        .into_iter()
+                        .find(|engine| engine.key() == value)
+                    else {
+                        return false;
+                    };
+                    Some(engine)
+                };
+            }
             "clear-history" if value == "confirm" => {
                 snap.history.clear();
                 self.operations.push(super::Operation::ClearHistory(None));

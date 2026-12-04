@@ -1,8 +1,10 @@
-use gpui::{Context, Div, Stateful, prelude::*, px, rgb};
+use gpui::{Context, Div, Stateful, div, prelude::*, px, rgb};
 
 use crate::{lively::Palette, toolbar::close_button, window::BrowserWindow};
 
-use super::super::{VisualTab, tab_close, tab_control, tab_hover, tab_icon, tab_title};
+use super::super::{
+    VisualTab, audio_button, group_tone, tab_close, tab_control, tab_hover, tab_icon, tab_title,
+};
 
 pub(super) fn render(
     slot: &VisualTab,
@@ -18,9 +20,16 @@ pub(super) fn render(
     let title = !tab.pinned && width >= if close { 85. } else { 44. };
     let hover = tab_hover(tab.id);
     let glyph = tab_icon(tab, browser, 15., palette.muted, palette, show_ring);
-    tab_control(tab, selected, slot.closing, palette, cx)
-        .group(hover.clone())
-        .flex_none()
+    tab_control(
+        tab,
+        selected,
+        slot.closing,
+        browser.tabs.is_selected(tab.id),
+        palette,
+        cx,
+    )
+    .group(hover.clone())
+    .flex_none()
         .w(px(width))
         .h(px(34.))
         .rounded(px(12.))
@@ -38,8 +47,23 @@ pub(super) fn render(
             row.pl(px(10.)).pr(px(if close { 4. } else { 10. }))
         })
         .child(glyph)
+        .when(tab.audible || tab.muted, |row| {
+            row.child(audio_button(tab, palette, cx))
+        })
         .when(title, |row| {
             row.child(tab_title(tab, selected, palette).flex_1().min_w_0())
+        })
+        .when_some(tab.group.as_ref(), |row, _| {
+            row.child(
+                div()
+                    .absolute()
+                    .left(px(10.))
+                    .right(px(10.))
+                    .bottom(px(0.))
+                    .h(px(3.))
+                    .rounded(px(2.))
+                    .bg(rgb(group_tone(tab.group_color))),
+            )
         })
         .when(close, |row| {
             if slot.closing {

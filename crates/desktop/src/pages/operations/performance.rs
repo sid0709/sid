@@ -33,6 +33,24 @@ impl PageSnapshot {
                 }
                 perf.pause_after_minutes = minutes;
             }
+            "discard-tabs" => {
+                let Ok(hours) = value.parse::<u16>() else {
+                    return false;
+                };
+                if !matches!(hours, 0 | 2 | 4 | 6) {
+                    return false;
+                }
+                perf.discard_after_hours = hours;
+            }
+            "archive-tabs" => {
+                let Ok(days) = value.parse::<u16>() else {
+                    return false;
+                };
+                if !matches!(days, 0 | 1 | 7 | 30) {
+                    return false;
+                }
+                perf.archive_after_days = days;
+            }
             "keep-site-active" => {
                 let Some(origin) = browser_core::site_origin(value) else {
                     return false;

@@ -107,6 +107,9 @@ async fn fill(
     let Some(entry) = index.checked_sub(1).and_then(|index| matching.get(index)) else {
         return Ok(());
     };
+    if matches!(entry.kind, RecordKind::Card) {
+        crate::private_data::confirm_card_use().await?;
+    }
     let id = entry.id.clone();
     let expected = origin.clone();
     let values = cx

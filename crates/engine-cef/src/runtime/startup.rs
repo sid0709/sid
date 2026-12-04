@@ -174,9 +174,15 @@ impl Runtime {
             return Ok(group.clone());
         }
         let group = Rc::new(if id == 0 {
-            context::ContextGroup::global(network, self.0.ready.clone())
+            context::ContextGroup::global(
+                network,
+                self.0.ready.clone(),
+                self.0.root.join("containers"),
+            )
         } else {
-            context::ContextGroup::persistent(&self.0.root.join(format!("profile-{id}")), network)?
+            let path = self.0.root.join(format!("profile-{id}"));
+            let containers = path.join("containers");
+            context::ContextGroup::persistent(&path, network, Some(containers))?
         });
         contexts.insert(id, group.clone());
         Ok(group)

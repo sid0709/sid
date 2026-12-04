@@ -10,10 +10,18 @@ pub(super) fn system(snap: &PageSnapshot) -> String {
             &submit("reveal-profile", "open", "system", "Show folder"),
         )
     };
-    let background = if cfg!(target_os = "macos") && !snap.guest {
+    // GPUI on Linux ends its event loop with the last window, so Sid cannot stay open there.
+    let background = if cfg!(any(target_os = "macos", target_os = "windows")) && !snap.guest {
+        let mut detail = String::from("Keep Sid running after closing the last window.");
+        if cfg!(target_os = "windows") {
+            detail.push_str(" Start Sid again to open a window.");
+        }
+        if snap.policy.policy.background_apps.is_some() {
+            detail.push_str(" Set by your organization.");
+        }
         row(
             "Continue running background apps when Sid is closed",
-            "Keep Sid running after closing the last window.",
+            &detail,
             &switch(
                 "background-apps",
                 "system",

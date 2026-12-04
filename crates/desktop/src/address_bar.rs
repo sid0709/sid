@@ -55,6 +55,10 @@ pub struct AddressBar {
     selecting: bool,
     /// What is typed is hidden behind dots, as in a secure field.
     masked: bool,
+    /// Where an inline completion begins: what follows it is offered, not typed.
+    completion: Option<usize>,
+    /// Set by typing text, until the window has looked at it once.
+    typed_now: bool,
 }
 
 impl AddressBar {
@@ -82,6 +86,8 @@ impl AddressBar {
             last_bounds: None,
             selecting: false,
             masked: false,
+            completion: None,
+            typed_now: false,
         }
     }
 
@@ -107,6 +113,26 @@ impl AddressBar {
 
     pub fn text(&self) -> &str {
         self.content.as_ref()
+    }
+
+    /// The text as typed: an inline completion that is still offered is left out.
+    pub(crate) fn typed(&self) -> &str {
+        &self.content[..self.completion.unwrap_or(self.content.len())]
+    }
+
+    /// Whether text was typed since this was last asked, so that it may be completed inline.
+    pub(crate) fn take_typed(&mut self) -> bool {
+        std::mem::take(&mut self.typed_now)
+    }
+
+    /// Offers `suffix` after the typed text, selected, so that typing over it or Right takes it.
+    pub(crate) fn complete(&mut self, suffix: &str, cx: &mut Context<Self>) {
+        let at = self.content.len();
+        self.content = format!("{}{suffix}", self.content).into();
+        self.completion = Some(at);
+        self.selected_range = at..self.content.len();
+        self.selection_reversed = false;
+        cx.notify();
     }
 
     pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {

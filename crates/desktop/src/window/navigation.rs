@@ -250,7 +250,7 @@ impl BrowserWindow {
     }
 
     pub(crate) fn reopen_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tabs.reopen().is_some() {
+        if self.change_tabs(|tabs| tabs.reopen()).is_some() {
             self.close_popup(window, cx);
             self.selection_changed(window, cx);
         }
@@ -287,7 +287,7 @@ impl BrowserWindow {
         let closed = if private_start {
             self.tabs.detach(id).is_some()
         } else {
-            self.tabs.close(id)
+            self.change_tabs(|tabs| tabs.close(id))
         };
         if closed {
             self.favicons.remove(id, window);

@@ -1,7 +1,9 @@
 use std::{
     cell::{Cell, RefCell},
+    collections::HashMap,
     io,
-    path::Path,
+    path::{Path, PathBuf},
+    rc::Rc,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -32,6 +34,12 @@ pub(super) struct ContextGroup {
     configured: Cell<bool>,
     /// The profile's own choice of page preloading, which a proxy overrides.
     prediction: Cell<Option<i32>>,
+    /// Where this profile's containers keep their data, one folder each. None when the
+    /// containers are kept in memory, or when this group is a container itself.
+    containers_path: Option<PathBuf>,
+    /// The containers of this profile, by name. Each has its own context, which goes out
+    /// over this profile's network and so follows its proxy.
+    containers: RefCell<HashMap<String, Rc<ContextGroup>>>,
 }
 
 impl ContextGroup {
@@ -40,6 +48,7 @@ impl ContextGroup {
         network: ProfileNetwork,
         private: bool,
         initialized: Arc<AtomicBool>,
+        containers_path: Option<PathBuf>,
     ) -> Self {
         Self {
             settings,
@@ -52,12 +61,19 @@ impl ContextGroup {
             initialized,
             configured: Cell::new(false),
             prediction: Cell::new(None),
+            containers_path,
+            containers: RefCell::default(),
         }
     }
 
     /// Chromium's own context, the Default profile's, set up once `ready` says Chromium is.
-    pub(super) fn global(network: ProfileNetwork, ready: Arc<AtomicBool>) -> Self {
-        Self::new(None, network, false, ready)
+    /// Its containers are kept under `containers`.
+    pub(super) fn global(
+        network: ProfileNetwork,
+        ready: Arc<AtomicBool>,
+        containers: PathBuf,
+    ) -> Self {
+        Self::new(None, network, false, ready, Some(containers))
     }
 
     /// A context kept in memory, for private windows.
@@ -67,10 +83,16 @@ impl ContextGroup {
             network,
             true,
             Arc::default(),
+            None,
         )
     }
 
-    pub(super) fn persistent(path: &Path, network: ProfileNetwork) -> io::Result<Self> {
+    /// A profile's context, kept at `path`, with its containers under `containers` when given.
+    pub(super) fn persistent(
+        path: &Path,
+        network: ProfileNetwork,
+        containers: Option<PathBuf>,
+    ) -> io::Result<Self> {
         std::fs::create_dir_all(path)?;
         let path = path
             .to_str()
@@ -84,6 +106,7 @@ impl ContextGroup {
             network,
             false,
             Arc::default(),
+            containers,
         ))
     }
 
@@ -107,6 +130,42 @@ impl ContextGroup {
         self.routes.register(&context)?;
         *stored = Some(context.clone());
         Ok(context)
+    }
+
+    /// The container of this profile with this name, made on first use. In a private
+    /// profile it is kept in memory; otherwise it is kept in its own folder.
+    pub(super) fn container(&self, name: &str) -> io::Result<Rc<ContextGroup>> {
+        if let Some(group) = self.containers.borrow().get(name) {
+            return Ok(group.clone());
+        }
+        let group = Rc::new(match &self.containers_path {
+            Some(base) if !self.private => {
+                ContextGroup::persistent(&base.join(name), self.network.clone(), None)?
+            }
+            _ => ContextGroup::private(self.network.clone()),
+        });
+        self.containers
+            .borrow_mut()
+            .insert(name.to_owned(), group.clone());
+        Ok(group)
+    }
+
+    /// The container with this name, if one has been made.
+    pub(super) fn existing_container(&self, name: &str) -> Option<Rc<ContextGroup>> {
+        self.containers.borrow().get(name).cloned()
+    }
+
+    /// Every container of this profile whose settings are in place, with its context.
+    pub(super) fn configured_containers(&self) -> Vec<(Rc<ContextGroup>, RequestContext)> {
+        self.containers
+            .borrow()
+            .values()
+            .filter(|group| group.configured())
+            .filter_map(|group| {
+                let context = group.context.borrow().clone()?;
+                Some((group.clone(), context))
+            })
+            .collect()
     }
 
     pub(super) fn initialized(&self) -> bool {
@@ -152,16 +211,17 @@ impl ContextGroup {
     }
 
     /// Puts a changed route to work, when the context is set up by now; one that is not
-    /// yet takes the route as it is when it is.
+    /// yet takes the route as it is when it is. Containers follow their profile's route.
     pub(super) fn reroute(&self, before: ProxyRoute, route: ProxyRoute) {
-        if !self.initialized() {
-            return;
-        }
-        if let Some(context) = &*self.context.borrow()
+        if self.initialized()
+            && let Some(context) = &*self.context.borrow()
             && !network::change(context, before, route, self.private, self.prediction.get())
         {
             // No further page until the proxy takes: `configure` says why.
             self.configured.set(false);
+        }
+        for container in self.containers.borrow().values() {
+            container.reroute(before, route);
         }
     }
 }

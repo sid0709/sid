@@ -7,7 +7,7 @@ use std::{
 use engine_cef::MessagePump;
 use gpui::{App, AsyncApp, Timer, Window};
 
-use super::{Profiles, directory, open_browser};
+use super::{Profiles, command_line::Launch, directory, open_browser};
 use crate::{agent_settings::AgentHub, window::BrowserWindow};
 
 pub(crate) fn request_quit(cx: &App) {
@@ -21,6 +21,7 @@ pub(crate) fn request_quit(cx: &App) {
 pub(super) async fn poll_engine(
     pump: MessagePump,
     incoming_urls: Receiver<Vec<String>>,
+    launches: Receiver<Launch>,
     cx: &mut AsyncApp,
 ) {
     loop {
@@ -43,7 +44,16 @@ pub(super) async fn poll_engine(
                 }
             });
         }
+        for launch in launches.try_iter() {
+            let _ = cx.update(|cx| {
+                if let Err(error) = launch.open(cx) {
+                    eprintln!("Sid: could not open the window: {error}");
+                }
+            });
+        }
     }
+    // A launch now goes unconfirmed, so it starts on its own once this Sid has quit.
+    drop(launches);
     let _ = cx.update(close_windows);
     let _ = cx.update(|cx| cx.global::<AgentHub>().flush());
     let deadline = Instant::now() + Duration::from_secs(4);

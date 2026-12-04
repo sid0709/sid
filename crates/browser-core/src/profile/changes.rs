@@ -59,6 +59,7 @@ impl Profile {
             preferences.dismissed_search_sites,
             preferences.default_site_search,
             preferences.search_suggestions,
+            preferences.private_search_engine,
             preferences.web.zoom,
             preferences.web.site_zoom,
             preferences.web.font_size,

@@ -220,5 +220,5 @@ fn ask(width: f32, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Di
                     "Ctrl K"
                 }),
         )
-        .on_click(cx.listener(|browser, _, window, cx| browser.toggle_agent(window, cx)))
+        .on_click(cx.listener(|browser, _, window, cx| browser.ask_from_toolbar(window, cx)))
 }

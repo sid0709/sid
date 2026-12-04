@@ -123,7 +123,7 @@ From the researched know-how, items that fit Sid were selected with how to apply
 - **From:** Brave, Firefox
 - **Why it is convenient:** Share without tracking parameters.
 - **How it works:** Offer links with tracking values removed in right-click and copy commands.
-- **Applying it to Sid:** Add an option next to the existing copy address (⇧⌘C).
+- **Applying it to Sid:** Done 2026-12-04: Copy Clean Link is in the address bar menu and the site panel. No ⇧⌘C shortcut yet.
 
 ### 18. Show the effect of power saving
 

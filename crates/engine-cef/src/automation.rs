@@ -46,6 +46,8 @@ pub enum PageRequest {
     ClearCookies,
     ClearOrigin(String),
     IsIdle,
+    /// Whether the page is playing media, or its media session says so.
+    IsAudible,
     CollectGarbage,
     /// Holds back the file pickers the page opens, keeping what the last one asked for, or lets
     /// them show again.
@@ -126,6 +128,10 @@ impl PageRequest {
             Self::IsIdle => (
                 "Runtime.evaluate",
                 json!({"expression": "document.visibilityState === 'hidden' && navigator.mediaSession?.playbackState !== 'playing' && ![...document.querySelectorAll('audio, video')].some(media => !media.paused && !media.ended)", "returnByValue": true, "silent": true}),
+            ),
+            Self::IsAudible => (
+                "Runtime.evaluate",
+                json!({"expression": "[...document.querySelectorAll('audio, video')].some(media => !media.paused && !media.ended && !media.muted) || navigator.mediaSession?.playbackState === 'playing'", "returnByValue": true, "silent": true}),
             ),
             Self::CollectGarbage => ("HeapProfiler.collectGarbage", json!({})),
             Self::ClearCache => ("Network.clearBrowserCache", json!({})),

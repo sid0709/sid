@@ -1,4 +1,3 @@
-#[cfg(target_os = "macos")]
 mod qr;
 
 use std::{sync::mpsc::TryRecvError, time::Duration};
