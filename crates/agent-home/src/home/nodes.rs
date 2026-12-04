@@ -26,7 +26,7 @@ impl AgentHome {
     pub(super) fn seed_nodes(&mut self) {
         let count = MEMORIES.len() + SKILLS.len();
         let phases = (0..count)
-            .map(|_| self.rand_unit() * 6.28)
+            .map(|_| self.rand_unit() * std::f32::consts::TAU)
             .collect::<Vec<_>>();
         let mut nodes = Vec::with_capacity(count);
         for (index, memory) in MEMORIES.iter().enumerate() {
