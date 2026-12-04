@@ -1,9 +1,30 @@
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window, point};
 use std::ops::Range;
 
-use super::AddressBar;
+use super::{AddressBar, multiline::Edit};
 
 impl AddressBar {
+    /// Puts `new` in the place of what is composed or selected, as `edit` would.
+    pub(super) fn put(&mut self, new: &str, edit: Edit, cx: &mut Context<Self>) {
+        let range = self
+            .marked_range
+            .clone()
+            .unwrap_or(self.selected_range.clone());
+        self.replace(range, new, edit, cx);
+    }
+
+    fn replace(&mut self, range: Range<usize>, new: &str, edit: Edit, cx: &mut Context<Self>) {
+        self.about_to_replace(&range, new, edit);
+        self.content =
+            (self.content[..range.start].to_owned() + new + &self.content[range.end..]).into();
+        let cursor = range.start + new.len();
+        self.selected_range = cursor..cursor;
+        self.marked_range = None;
+        self.selection_reversed = false;
+        self.moved();
+        cx.notify();
+    }
+
     fn byte_offset(text: &str, offset: usize) -> usize {
         let mut utf8 = 0;
         let mut utf16 = 0;
@@ -71,6 +92,7 @@ impl EntityInputHandler for AddressBar {
     }
 
     fn unmark_text(&mut self, _: &mut Window, _: &mut Context<Self>) {
+        self.about_to_unmark();
         self.marked_range = None;
     }
 
@@ -86,14 +108,7 @@ impl EntityInputHandler for AddressBar {
             .map(|range| self.range_from_utf16(range))
             .or_else(|| self.marked_range.clone())
             .unwrap_or(self.selected_range.clone());
-        self.content =
-            (self.content[..range.start].to_owned() + new_text + &self.content[range.end..]).into();
-        let cursor = range.start + new_text.len();
-        self.selected_range = cursor..cursor;
-        self.marked_range = None;
-        self.selection_reversed = false;
-        self.moved();
-        cx.notify();
+        self.replace(range, new_text, Edit::Typed, cx);
     }
 
     fn replace_and_mark_text_in_range(
@@ -109,6 +124,7 @@ impl EntityInputHandler for AddressBar {
             .map(|range| self.range_from_utf16(range))
             .or_else(|| self.marked_range.clone())
             .unwrap_or(self.selected_range.clone());
+        self.about_to_compose(&range, new_text);
         self.content =
             (self.content[..range.start].to_owned() + new_text + &self.content[range.end..]).into();
         self.marked_range = if new_text.is_empty() {

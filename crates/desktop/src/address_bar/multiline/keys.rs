@@ -1,10 +1,14 @@
-use gpui::{Context, EntityInputHandler as _, KeyBinding, Window};
+use std::ops::Range;
+
+use gpui::{Context, KeyBinding, Window, actions};
 
 use super::super::{Backspace, Delete, Left, Right};
 use super::{
-    AddressBar,
+    AddressBar, Edit,
     rows::{self, Row},
 };
+
+actions!(field, [Undo, Redo]);
 
 /// Where a key takes the caret, or how far it erases.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,7 +27,65 @@ pub(crate) enum Motion {
     TextEnd,
 }
 
+/// What a motion does to a selection that it takes along.
+#[derive(Clone, Copy, PartialEq)]
+enum Pull {
+    /// The end that moves goes where the motion leads.
+    Moves,
+    /// It goes there too, though no further than the end that stays.
+    Stops,
+    /// The selection grows that way to there, from whichever of its ends lies that way, and never
+    /// gives any of itself up.
+    Grows,
+}
+
+/// The selection once a motion that leads to `to` has taken it along, and whether it is its
+/// start that moved. `reversed` says the same of what moved it before, and `back` the way the
+/// motion goes.
+fn pulled(
+    pull: Pull,
+    selected: &Range<usize>,
+    reversed: bool,
+    back: bool,
+    to: usize,
+) -> (Range<usize>, bool) {
+    if pull == Pull::Grows {
+        let grown = if back {
+            to.min(selected.start)..selected.end
+        } else {
+            selected.start..to.max(selected.end)
+        };
+        return (grown, back);
+    }
+    let (moving, stays) = if reversed {
+        (selected.start, selected.end)
+    } else {
+        (selected.end, selected.start)
+    };
+    let to = match pull {
+        Pull::Stops if moving < stays => to.min(stays),
+        Pull::Stops if moving > stays => to.max(stays),
+        _ => to,
+    };
+    (to.min(stays)..to.max(stays), to < stays)
+}
+
 impl Motion {
+    fn pull(self) -> Pull {
+        match self {
+            Self::Up | Self::Down => Pull::Moves,
+            Self::WordBack | Self::WordForward | Self::ParagraphBack | Self::ParagraphForward => {
+                Pull::Stops
+            }
+            Self::RowStart
+            | Self::RowEnd
+            | Self::ParagraphStart
+            | Self::ParagraphEnd
+            | Self::TextStart
+            | Self::TextEnd => Pull::Grows,
+        }
+    }
+
     fn goes_back(self) -> bool {
         matches!(
             self,
@@ -120,6 +182,8 @@ pub(crate) fn key_bindings() -> Vec<KeyBinding> {
             KeyBinding::new("ctrl-f", Right, field),
             KeyBinding::new("ctrl-h", Backspace, field),
             KeyBinding::new("ctrl-d", Delete, field),
+            KeyBinding::new("cmd-z", Undo, field),
+            KeyBinding::new("cmd-shift-z", Redo, field),
         ]);
     } else {
         bindings.extend(both("ctrl-left", Motion::WordBack));
@@ -131,6 +195,9 @@ pub(crate) fn key_bindings() -> Vec<KeyBinding> {
         bindings.extend([
             erase("ctrl-backspace", Motion::WordBack),
             erase("ctrl-delete", Motion::WordForward),
+            KeyBinding::new("ctrl-z", Undo, field),
+            KeyBinding::new("ctrl-shift-z", Redo, field),
+            KeyBinding::new("ctrl-y", Redo, field),
         ]);
     }
     bindings
@@ -143,17 +210,22 @@ struct Place {
     column: Option<f32>,
 }
 
+impl Place {
+    /// A place the caret holds nothing of.
+    fn at(offset: usize) -> Self {
+        Self {
+            offset,
+            upstream: false,
+            column: None,
+        }
+    }
+}
+
 impl AddressBar {
     fn destination(&self, motion: Motion, from: usize, window: &Window) -> Option<Place> {
         let field = self.multiline.as_ref()?;
         let text = self.content.as_ref();
-        let at = |offset| {
-            Some(Place {
-                offset,
-                upstream: false,
-                column: None,
-            })
-        };
+        let at = |offset| Some(Place::at(offset));
         match motion {
             Motion::WordBack => at(rows::word_before(text, from)),
             Motion::WordForward => at(rows::word_after(text, from)),
@@ -214,8 +286,12 @@ impl AddressBar {
     }
 
     pub(super) fn go(&mut self, action: &Go, window: &mut Window, cx: &mut Context<Self>) {
+        if action.extend {
+            self.take_along(action.motion, window, cx);
+            return;
+        }
         // Without Shift, a motion leaves a selection from the side that lies its way.
-        let from = if action.extend || self.selected_range.is_empty() {
+        let from = if self.selected_range.is_empty() {
             self.cursor_offset()
         } else if action.motion.goes_back() {
             self.selected_range.start
@@ -225,15 +301,74 @@ impl AddressBar {
         let Some(place) = self.destination(action.motion, from, window) else {
             return;
         };
-        if action.extend {
-            self.select_to(place.offset, cx);
+        self.move_to(place.offset, cx);
+        self.stand(&place);
+    }
+
+    /// Takes the selection along with a motion, as Shift does.
+    fn take_along(&mut self, motion: Motion, window: &Window, cx: &mut Context<Self>) {
+        let (pull, back) = (motion.pull(), motion.goes_back());
+        self.lead(back);
+        let selected = self.selected_range.clone();
+        let from = if pull == Pull::Grows && !selected.is_empty() {
+            // The side the motion goes from is told by the letter there: past the last one may
+            // already be the next row.
+            if let Some(field) = &mut self.multiline {
+                field.upstream = false;
+            }
+            if back {
+                selected.start
+            } else {
+                self.previous_boundary(selected.end)
+            }
         } else {
-            self.move_to(place.offset, cx);
-        }
+            self.cursor_offset()
+        };
+        let place = if motion == Motion::ParagraphForward {
+            // With Shift this one goes on to where the next line of the text starts.
+            Some(Place::at(rows::next_paragraph(&self.content, from)))
+        } else {
+            self.destination(motion, from, window)
+        };
+        let Some(mut place) = place else {
+            return;
+        };
+        let (selected, reversed) = pulled(
+            pull,
+            &self.selected_range,
+            self.selection_reversed,
+            back,
+            place.offset,
+        );
+        // The caret ends a wrapped row only if it is the row's end that it stands at.
+        let caret = if reversed {
+            selected.start
+        } else {
+            selected.end
+        };
+        place.upstream &= caret == place.offset;
+        self.selected_range = selected;
+        self.selection_reversed = reversed;
+        self.moved();
+        self.hold();
+        self.stand(&place);
+        cx.notify();
+    }
+
+    /// The caret stands as the motion that took it somewhere leaves it.
+    fn stand(&mut self, place: &Place) {
         if let Some(field) = &mut self.multiline {
             field.upstream = place.upstream;
             field.column = place.column;
         }
+    }
+
+    pub(super) fn undo(&mut self, _: &Undo, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_through(false, cx);
+    }
+
+    pub(super) fn redo(&mut self, _: &Redo, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_through(true, cx);
     }
 
     pub(super) fn erase(&mut self, action: &Erase, window: &mut Window, cx: &mut Context<Self>) {
@@ -254,13 +389,13 @@ impl AddressBar {
             self.selected_range = caret.min(other)..caret.max(other);
             self.selection_reversed = false;
         }
-        self.replace_text_in_range(None, "", window, cx);
+        self.put("", Edit::Alone, cx);
     }
 
-    pub(super) fn insert(&mut self, action: &Insert, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn insert(&mut self, action: &Insert, _: &mut Window, cx: &mut Context<Self>) {
         // A key that comes while an input method still composes is the input method's.
         if self.marked_range.is_none() {
-            self.replace_text_in_range(None, action.text, window, cx);
+            self.put(action.text, Edit::Typed, cx);
         }
     }
 
@@ -310,6 +445,48 @@ mod tests {
         for keys in ["shift-enter", "alt-enter", "ctrl-enter"] {
             assert!(is(done_by(keys), Insert { text: "\n" }), "{keys}");
         }
+    }
+
+    // As the text view of the original composer does with the keys, in a line where
+    // docs is 9..13 and the whole of it 0..30.
+
+    #[test]
+    fn a_word_motion_stops_at_the_end_that_stays() {
+        let on = |selected: Range<usize>, reversed, back, to| {
+            pulled(Pull::Stops, &selected, reversed, back, to)
+        };
+        assert_eq!(on(9..13, true, true, 5), (5..13, true));
+        assert_eq!(on(5..13, true, false, 8), (8..13, true));
+        assert_eq!(on(14..16, true, false, 18), (16..16, false));
+        assert_eq!(on(12..14, false, true, 8), (12..12, false));
+        // With nothing selected there is nothing to stop at.
+        assert_eq!(on(13..13, false, false, 18), (13..18, false));
+    }
+
+    #[test]
+    fn a_motion_up_or_down_may_cross_to_the_other_side() {
+        let on = pulled(Pull::Moves, &(10..13), true, false, 22);
+        assert_eq!(on, (13..22, false));
+    }
+
+    #[test]
+    fn a_motion_to_an_edge_grows_the_selection_and_gives_none_up() {
+        let on = |selected: Range<usize>, back, to| pulled(Pull::Grows, &selected, back, back, to);
+        assert_eq!(on(9..13, true, 0), (0..13, true));
+        assert_eq!(on(0..13, false, 30), (0..30, false));
+        // The newline a selection ends with stays in it, though its line ends before.
+        assert_eq!(on(8..19, false, 18), (8..19, false));
+    }
+
+    #[test]
+    fn the_field_takes_back_and_does_again() {
+        let command = if cfg!(target_os = "macos") {
+            "cmd"
+        } else {
+            "ctrl"
+        };
+        assert!(is(done_by(&format!("{command}-z")), Undo));
+        assert!(is(done_by(&format!("{command}-shift-z")), Redo));
     }
 
     #[test]

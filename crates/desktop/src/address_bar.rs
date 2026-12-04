@@ -110,7 +110,13 @@ impl AddressBar {
     }
 
     pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
-        self.content = text.into();
+        let text = text.into();
+        if self.content != text
+            && let Some(field) = &mut self.multiline
+        {
+            field.forget_changes();
+        }
+        self.content = text;
         let end = self.content.len();
         self.selected_range = end..end;
         self.selection_reversed = false;

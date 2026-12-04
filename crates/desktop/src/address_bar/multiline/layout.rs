@@ -6,6 +6,7 @@ use gpui::{
     LayoutId, MouseMoveEvent, PaintQuad, Pixels, Point, ShapedLine, SharedString, Style, TextRun,
     UnderlineStyle, Window, fill, point, px, relative, rgba, size,
 };
+use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::super::rows::Row;
 use super::{AddressBar, rows};
@@ -155,6 +156,22 @@ impl Laid {
     pub(super) fn caret(&self, offset: usize, upstream: bool) -> (usize, f32) {
         let row = rows::row_of(&self.rows, offset, upstream);
         (row, self.x(row, offset))
+    }
+
+    /// Where the letter under a place across a row starts. Past the end of a wrapped row that is
+    /// the row's last letter, and past the end of a line of the text, where the line ends.
+    pub(super) fn letter_in(&self, text: &str, row: usize, x: f32) -> usize {
+        let Row { range, wraps } = &self.rows[row];
+        let held = &text[range.clone()];
+        let found = rows::under(held, x, |at| self.lines[row].x_for_index(at).into());
+        match found {
+            Some(at) => range.start + at,
+            None if *wraps => held
+                .grapheme_indices(true)
+                .next_back()
+                .map_or(range.end, |(at, _)| range.start + at),
+            None => range.end,
+        }
     }
 
     /// The offset in a row nearest to a place across it, and whether it ends a wrapped row.

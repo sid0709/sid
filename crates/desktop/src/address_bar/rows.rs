@@ -125,21 +125,44 @@ pub(super) fn word_after(text: &str, offset: usize) -> usize {
         .map_or(text.len(), |(at, word)| offset + at + word.len())
 }
 
-/// What a second press at `offset` selects: the word there, or what parts it from the next.
+/// What a second press on the letter at `offset` selects: the word it is of, or what parts that
+/// from the next. Past the last letter of the text, it is that letter's.
 pub(super) fn word_at(text: &str, offset: usize) -> Range<usize> {
-    // Past the last letter of a line, it is that letter's word.
-    let offset = match text[offset..].chars().next() {
-        Some('\n') | None => text[..offset]
-            .grapheme_indices(true)
+    let offset = if offset < text.len() {
+        offset
+    } else {
+        text.grapheme_indices(true)
             .next_back()
-            .filter(|&(_, letter)| letter != "\n")
-            .map_or(offset, |(at, _)| at),
-        _ => offset,
+            .map_or(0, |(at, _)| at)
     };
     text.split_word_bound_indices()
         .map(|(at, part)| at..at + part.len())
         .find(|part| part.contains(&offset))
         .unwrap_or(offset..offset)
+}
+
+/// What a third press there selects: the line of the text, with the newline that ends it.
+pub(super) fn line_at(text: &str, offset: usize) -> Range<usize> {
+    paragraph_start(text, offset)..next_paragraph(text, offset)
+}
+
+/// Where the line of the text after the one that holds `offset` starts, or where the text ends.
+pub(super) fn next_paragraph(text: &str, offset: usize) -> usize {
+    (paragraph_end(text, offset) + 1).min(text.len())
+}
+
+/// Where the letter of a row's text that lies under a place across it starts, or none past the
+/// row's end.
+pub(super) fn under(row: &str, target: f32, x: impl Fn(usize) -> f32) -> Option<usize> {
+    if target >= x(row.len()) {
+        return None;
+    }
+    let before = row
+        .grapheme_indices(true)
+        .map(|(at, _)| at)
+        .take_while(|&at| x(at) <= target)
+        .last();
+    Some(before.unwrap_or(0))
 }
 
 /// The start of the line of the text that holds `offset`: its paragraph, which may take many
@@ -243,6 +266,16 @@ mod tests {
     }
 
     #[test]
+    fn a_place_across_a_row_lies_on_one_letter_or_past_them_all() {
+        let x = even("abc");
+        assert_eq!(under("abc", -5., &x), Some(0));
+        assert_eq!(under("abc", 19., &x), Some(1));
+        assert_eq!(under("abc", 29., &x), Some(2));
+        assert_eq!(under("abc", 30., &x), None);
+        assert_eq!(under("", 0., even("")), None);
+    }
+
+    #[test]
     fn a_selection_runs_to_the_edge_of_the_rows_it_passes() {
         let rows = three_rows();
         let drawn = |selection: Range<usize>| {
@@ -268,8 +301,14 @@ mod tests {
         assert_eq!(word_after(text, 4), 8);
         assert_eq!(word_after(text, text.len()), text.len());
         assert_eq!(&text[word_at(text, 6)], "the");
-        assert_eq!(&text[word_at(text, 13)], "docs");
+        // Past the end of a line it is the newline, and past the end of the text its last word.
+        assert_eq!(word_at(text, 13), 13..14);
         assert_eq!(&text[word_at(text, text.len())], "줘");
+        assert_eq!(word_at("one two\n", 8), 7..8);
+        assert_eq!(word_at("", 0), 0..0);
+        assert_eq!(&text[line_at(text, 2)], "Open the docs\n");
+        assert_eq!(&text[line_at(text, 13)], "Open the docs\n");
+        assert_eq!(&text[line_at(text, 17)], "요약해 줘");
         assert_eq!(paragraph_start(text, 17), 14);
         assert_eq!(paragraph_end(text, 2), 13);
         assert_eq!(paragraph_end(text, 17), text.len());

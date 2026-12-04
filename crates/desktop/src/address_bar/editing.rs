@@ -1,12 +1,11 @@
 use gpui::{
-    ClipboardItem, Context, EntityInputHandler, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, Point, Window,
+    ClipboardItem, Context, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Window,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::{
     AddressBar, Backspace, Copy, Cut, Delete, End, Home, Left, Paste, Right, SelectAll, SelectLeft,
-    SelectRight, ShowCharacterPalette, rows,
+    SelectRight, ShowCharacterPalette, multiline::Edit, rows,
 };
 
 impl AddressBar {
@@ -27,11 +26,15 @@ impl AddressBar {
     }
 
     pub(super) fn select_left(&mut self, _: &SelectLeft, _: &mut Window, cx: &mut Context<Self>) {
+        self.lead(true);
         self.select_to(self.previous_boundary(self.cursor_offset()), cx);
+        self.hold();
     }
 
     pub(super) fn select_right(&mut self, _: &SelectRight, _: &mut Window, cx: &mut Context<Self>) {
+        self.lead(false);
         self.select_to(self.next_boundary(self.cursor_offset()), cx);
+        self.hold();
     }
 
     pub(super) fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
@@ -52,28 +55,31 @@ impl AddressBar {
         self.move_to(self.content.len(), cx);
     }
 
-    pub(super) fn backspace(&mut self, _: &Backspace, window: &mut Window, cx: &mut Context<Self>) {
-        if self.selected_range.is_empty() {
+    pub(super) fn backspace(&mut self, _: &Backspace, _: &mut Window, cx: &mut Context<Self>) {
+        let edit = if self.selected_range.is_empty() {
             self.select_to(self.previous_boundary(self.cursor_offset()), cx);
-        }
-        self.replace_text_in_range(None, "", window, cx);
+            Edit::Backspaced
+        } else {
+            Edit::Typed
+        };
+        self.put("", edit, cx);
     }
 
-    pub(super) fn delete(&mut self, _: &Delete, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn delete(&mut self, _: &Delete, _: &mut Window, cx: &mut Context<Self>) {
         if self.selected_range.is_empty() {
             self.select_to(self.next_boundary(self.selected_range.end), cx);
         }
-        self.replace_text_in_range(None, "", window, cx);
+        self.put("", Edit::Alone, cx);
     }
 
-    pub(super) fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn paste(&mut self, _: &Paste, _: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
             let text = if self.multiline.is_some() {
                 rows::own_lines(&text)
             } else {
                 text.replace(['\n', '\r'], " ")
             };
-            self.replace_text_in_range(None, &text, window, cx);
+            self.put(&text, Edit::Alone, cx);
         }
     }
 
@@ -85,12 +91,12 @@ impl AddressBar {
         }
     }
 
-    pub(super) fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn cut(&mut self, _: &Cut, _: &mut Window, cx: &mut Context<Self>) {
         if !self.selected_range.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
-            self.replace_text_in_range(None, "", window, cx);
+            self.put("", Edit::Alone, cx);
         }
     }
 
