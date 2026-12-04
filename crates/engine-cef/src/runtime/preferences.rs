@@ -19,6 +19,9 @@ impl Engine {
         if let Some(context) = self.configured_context() {
             apply_site_preferences(context, &self.site_preferences, preferences, self.guest);
         }
+        for (_, context) in self.group.configured_containers() {
+            apply_site_preferences(&context, &self.site_preferences, preferences, self.guest);
+        }
         self.site_preferences = preferences.clone();
     }
 
@@ -30,10 +33,17 @@ impl Engine {
         if preferences == self.web_preferences {
             return Vec::new();
         }
-        let rejected = self.configured_context().map_or_else(Vec::new, |context| {
+        let mut rejected = self.configured_context().map_or_else(Vec::new, |context| {
             self.group
                 .apply_web_preferences(context, Some(&self.web_preferences), &preferences)
         });
+        for (container, context) in self.group.configured_containers() {
+            rejected.extend(container.apply_web_preferences(
+                &context,
+                Some(&self.web_preferences),
+                &preferences,
+            ));
+        }
         self.https_only
             .store(preferences.https_only, std::sync::atomic::Ordering::Relaxed);
         self.web_preferences = preferences;

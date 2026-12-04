@@ -22,6 +22,7 @@ impl AddressBar {
         self.marked_range = None;
         self.selection_reversed = false;
         self.moved();
+        self.typed_now = matches!(edit, Edit::Typed) && !new.is_empty();
         cx.notify();
     }
 

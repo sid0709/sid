@@ -1,4 +1,6 @@
-use browser_core::{Bookmark, Link, NEW_TAB, resolve_address, web_address};
+use browser_core::{
+    Bookmark, Link, NEW_TAB, SitePermission, SiteRule, resolve_address, web_address,
+};
 use gpui::{ClipboardItem, Context, Focusable as _, PromptLevel, Window};
 
 use crate::chrome::popup::Popup;
@@ -160,7 +162,7 @@ impl BrowserWindow {
                 self.profile.workspaces.push(input);
                 self.switch_workspace(workspace, window, cx);
             }
-            Some(Popup::GroupTab(id)) => self.tabs.set_group(id, Some(input)),
+            Some(Popup::GroupTab(id)) => self.group_targets(id, &input),
             Some(Popup::AddFavorite | Popup::AddShortcut | Popup::AddBookmark) => {
                 let address = if input.contains("://") {
                     web_address(&input)
@@ -202,6 +204,47 @@ impl BrowserWindow {
         if let Some(tab) = self.tabs.active().filter(|tab| tab.address != NEW_TAB) {
             cx.write_to_clipboard(ClipboardItem::new_string(tab.address.clone()));
         }
+    }
+
+    /// Moves a site's permission on to the next choice: ask, allow, block, and ask again.
+    pub(crate) fn cycle_site_permission(
+        &mut self,
+        origin: String,
+        kind: SitePermission,
+        cx: &mut Context<Self>,
+    ) {
+        let rules = &mut self.profile.site_preferences.rules;
+        let rule = rules.entry(origin.clone()).or_default();
+        match rule.permissions.get(&kind).copied() {
+            None => {
+                rule.permissions.insert(kind, true);
+            }
+            Some(true) => {
+                rule.permissions.insert(kind, false);
+            }
+            Some(false) => {
+                rule.permissions.remove(&kind);
+            }
+        }
+        if *rule == SiteRule::default() {
+            rules.remove(&origin);
+        }
+        self.engine
+            .set_site_preferences(&self.profile.site_preferences);
+        self.save_profile();
+        cx.notify();
+    }
+
+    /// Lets a site's third-party cookies through, or takes that back.
+    pub(crate) fn toggle_cookie_exception(&mut self, origin: String, cx: &mut Context<Self>) {
+        let exceptions = &mut self.profile.site_preferences.cookie_exceptions;
+        if !exceptions.remove(&origin) {
+            exceptions.insert(origin);
+        }
+        self.engine
+            .set_site_preferences(&self.profile.site_preferences);
+        self.save_profile();
+        cx.notify();
     }
 
     pub(crate) fn toggle_full_urls(&mut self, window: &mut Window, cx: &mut Context<Self>) {

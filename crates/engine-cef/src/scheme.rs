@@ -82,8 +82,12 @@ impl SchemeRoutes {
         self.routes().insert(browser.identifier(), pages);
     }
 
-    pub(crate) fn request_handler(self: &Arc<Self>, rules: PageRules) -> RequestHandler {
-        SidRequests::new(self.clone(), rules)
+    pub(crate) fn request_handler(
+        self: &Arc<Self>,
+        rules: PageRules,
+        events: crate::client::Events,
+    ) -> RequestHandler {
+        SidRequests::new(self.clone(), rules, events)
     }
 
     pub(crate) fn detach(&self, browser: &Browser) {
@@ -173,8 +177,29 @@ wrap_scheme_handler_factory! {
 }
 
 wrap_request_handler! {
-    struct SidRequests { routes: Arc<SchemeRoutes>, rules: PageRules }
+    struct SidRequests { routes: Arc<SchemeRoutes>, rules: PageRules, events: crate::client::Events }
     impl RequestHandler {
+        fn on_open_urlfrom_tab(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            target_url: Option<&CefString>,
+            target_disposition: WindowOpenDisposition,
+            user_gesture: c_int,
+        ) -> c_int {
+            crate::client::open_from_tab(&self.events, target_url, target_disposition, user_gesture)
+        }
+
+        fn on_render_process_terminated(
+            &self,
+            _browser: Option<&mut Browser>,
+            _status: TerminationStatus,
+            _error_code: c_int,
+            _error_string: Option<&CefString>,
+        ) {
+            crate::client::render_terminated(&self.events);
+        }
+
         fn resource_request_handler(
             &self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
             _request: Option<&mut Request>, _is_navigation: c_int, _is_download: c_int,

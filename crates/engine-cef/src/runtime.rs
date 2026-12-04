@@ -1,6 +1,8 @@
 mod appearance;
+mod containers;
 mod context;
 mod data;
+mod discard;
 mod dns;
 pub use energy::EnergySaver;
 mod energy;
@@ -69,6 +71,9 @@ pub struct Engine {
     downloads: crate::downloads::Downloads,
     drops: client::drops::Drops,
     runtime: Runtime,
+    /// The container each tab's page is kept in, when it is not the profile's own.
+    containers: HashMap<TabId, String>,
+    last_discard_check: Instant,
 }
 
 #[derive(Clone)]
@@ -136,6 +141,8 @@ impl Engine {
             drops: Default::default(),
             group,
             runtime,
+            containers: HashMap::new(),
+            last_discard_check: Instant::now(),
         }
     }
 
@@ -152,10 +159,12 @@ impl Engine {
     }
 
     pub fn take_events(&mut self) -> Vec<EngineEvent> {
+        self.sample_sound();
         let mut output = Vec::new();
         for event in self.events.try_iter() {
             if let EngineEvent::Closed(id) = event {
                 self.permissions.cancel(id);
+                self.containers.remove(&id);
                 if let Some(page) = self.pages.remove(&id)
                     && !page.is_closed()
                 {

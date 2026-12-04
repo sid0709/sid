@@ -133,9 +133,14 @@ fn capture(snap: &PageSnapshot) -> String {
     } else {
         return String::new();
     };
+    let detail = if snap.policy.policy.exclude_from_capture.is_some() {
+        format!("{detail} Set by your organization.")
+    } else {
+        detail.to_string()
+    };
     card(&row(
         title,
-        detail,
+        &detail,
         &switch(
             "capture-exclusion",
             "privacy",

@@ -14,7 +14,8 @@ use std::{
 };
 
 use crate::{
-    BrowserPreferences, DiaryEntry, NEW_TAB, SitePreferences, navigation_address,
+    BrowserPreferences, DiaryEntry, NEW_TAB, SavedGroup, SitePreferences,
+    navigation_address,
     session::{load_json, save_json},
     web_address,
 };
@@ -78,6 +79,9 @@ pub struct Profile {
     pub site_preferences: SitePreferences,
     pub preferences: BrowserPreferences,
     pub diary: Vec<DiaryEntry>,
+    /// Tab groups closed with their tabs kept, to be opened again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub saved_groups: Vec<SavedGroup>,
 }
 
 impl Default for Profile {
@@ -107,6 +111,7 @@ impl Default for Profile {
             site_preferences: SitePreferences::default(),
             preferences: BrowserPreferences::default(),
             diary: Vec::new(),
+            saved_groups: Vec::new(),
         }
     }
 }
@@ -128,7 +133,10 @@ impl Profile {
             start_clock: self.start_clock,
             start_greeting: self.start_greeting,
             start_shortcuts: self.start_shortcuts,
-            search_engine: self.search_engine,
+            search_engine: self
+                .preferences
+                .private_search_engine
+                .unwrap_or(self.search_engine),
             site_preferences: self.site_preferences.clone(),
             ..Self::default()
         };
@@ -235,6 +243,7 @@ mod tests {
         };
         regular.preferences.new_tab_url = address.into();
         regular.preferences.search_suggestions = true;
+        regular.search_engine = SearchEngine::Kagi;
         let rule = regular
             .site_preferences
             .rules
@@ -259,6 +268,9 @@ mod tests {
         let permissions = &private.site_preferences.rules[origin].permissions;
         assert!(!permissions.contains_key(&SitePermission::Camera));
         assert_eq!(permissions.get(&SitePermission::Microphone), Some(&false));
+        assert_eq!(private.search_engine, SearchEngine::Kagi);
+        regular.preferences.private_search_engine = Some(SearchEngine::DuckDuckGo);
+        assert_eq!(regular.incognito().search_engine, SearchEngine::DuckDuckGo);
     }
 
     #[test]

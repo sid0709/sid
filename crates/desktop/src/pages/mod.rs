@@ -120,6 +120,7 @@ impl Pages {
         graphics: (bool, bool),
         secure_dns: Option<browser_core::SecureDns>,
         runtime: browser_core::RuntimePreferences,
+        policy: crate::app::policy::PolicySource,
         energy_saver: Option<engine_cef::EnergySaver>,
     ) {
         let mut state = self.lock();
@@ -148,6 +149,7 @@ impl Pages {
             state.snapshot.energy_saver = energy_saver;
             state.snapshot.exclude_from_capture = runtime.exclude_from_capture;
             state.snapshot.background_apps = runtime.background_apps;
+            state.snapshot.policy = policy;
             state.snapshot.profile_id = profile_info.id;
             if !state.snapshot.guest {
                 state.snapshot.profiles = profile_info.profiles.to_vec();

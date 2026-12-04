@@ -5,6 +5,7 @@ mod downloads;
 mod languages;
 mod lasso;
 mod performance;
+mod policy;
 mod runtime;
 mod search;
 mod shields;
@@ -25,6 +26,7 @@ pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
 pub use performance::PerformancePreferences;
+pub use policy::ManagedPolicy;
 pub use runtime::{RuntimePreferences, SecureDns};
 pub use search::{InactiveSearch, SiteSearch};
 pub use shields::{ShieldPreferences, shield_host};
@@ -49,6 +51,7 @@ pub struct BrowserPreferences {
     pub dismissed_search_sites: Vec<String>,
     pub default_site_search: String,
     pub search_suggestions: bool,
+    pub private_search_engine: Option<crate::SearchEngine>,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
     pub default_browser_dismissed: bool,

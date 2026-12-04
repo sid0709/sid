@@ -31,6 +31,7 @@ wrap_render_process_handler! {
             context: Option<&mut V8Context>,
         ) {
             let (Some(frame), Some(context)) = (frame, context) else { return; };
+            crate::page_bridge::install(frame, context);
             if !frontend_frame(frame)
                 || !browser.is_some_and(|browser| self.inspectors.borrow().contains(&browser.identifier()))
             {

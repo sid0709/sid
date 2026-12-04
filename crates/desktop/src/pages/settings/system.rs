@@ -13,7 +13,11 @@ pub(super) fn system(snap: &PageSnapshot) -> String {
     let background = if cfg!(target_os = "macos") && !snap.guest {
         row(
             "Continue running background apps when Sid is closed",
-            "Keep Sid running after closing the last window.",
+            if snap.policy.policy.background_apps.is_some() {
+                "Keep Sid running after closing the last window. Set by your organization."
+            } else {
+                "Keep Sid running after closing the last window."
+            },
             &switch(
                 "background-apps",
                 "system",

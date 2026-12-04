@@ -11,6 +11,9 @@ struct Target {
     tab: TabId,
     sender: Sender<EngineEvent>,
     permissions: Permissions,
+    /// Set once the page is discarded: nothing it reports afterwards, its close included, is
+    /// sent, since the tab is still open in the model.
+    silenced: bool,
 }
 
 impl Events {
@@ -19,6 +22,7 @@ impl Events {
             tab,
             sender,
             permissions,
+            silenced: false,
         })))
     }
 
@@ -32,15 +36,23 @@ impl Events {
             tab,
             sender,
             permissions,
+            silenced: false,
         };
     }
 
-    pub(super) fn id(&self) -> TabId {
+    pub(crate) fn silence(&self) {
+        self.0.borrow_mut().silenced = true;
+    }
+
+    pub(crate) fn id(&self) -> TabId {
         self.0.borrow().tab
     }
 
-    pub(super) fn send(&self, event: EngineEvent) {
-        let _ = self.0.borrow().sender.send(event);
+    pub(crate) fn send(&self, event: EngineEvent) {
+        let target = self.0.borrow();
+        if !target.silenced {
+            let _ = target.sender.send(event);
+        }
     }
 
     pub(crate) fn inactive(&self, paused: bool) {

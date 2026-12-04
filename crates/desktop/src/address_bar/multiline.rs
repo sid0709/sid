@@ -448,6 +448,7 @@ impl AddressBar {
 
     /// The text or the selection changed: the caret is to be seen where it now is.
     pub(super) fn moved(&mut self) {
+        self.completion = None;
         if let Some(field) = &mut self.multiline {
             field.forget();
             field.follow = true;

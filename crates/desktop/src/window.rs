@@ -1,4 +1,6 @@
+mod address_actions;
 mod agent;
+mod ai_groups;
 mod appearance;
 mod bookmark_editor;
 mod bookmarks;
@@ -12,6 +14,7 @@ mod favicons;
 mod find;
 mod lasso;
 mod menu;
+mod tab_actions;
 mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
@@ -111,6 +114,10 @@ pub(crate) struct BrowserWindow {
     /// whether a run is on and whether the panel is shown.
     agent_seen: Option<(u64, bool, bool)>,
     vault: Option<settings::VaultWatch>,
+    /// When the inactive tabs were last checked for closing.
+    last_archive_check: Option<std::time::Instant>,
+    /// When the session was last checkpointed, and what it was then.
+    last_checkpoint: Option<(std::time::Instant, String)>,
 }
 
 impl BrowserWindow {
@@ -194,6 +201,8 @@ impl BrowserWindow {
             internal_pages,
             agent_seen: None,
             vault: None,
+            last_archive_check: None,
+            last_checkpoint: None,
             error: None,
             viewport: ViewportState::default(),
             sidebar,
@@ -203,6 +212,15 @@ impl BrowserWindow {
             full_chat: Default::default(),
             page_focus: cx.focus_handle(),
         };
+        // A restored tab keeps its container, which the engine must know before it loads the page.
+        let containers: Vec<_> = browser
+            .tabs
+            .iter()
+            .filter_map(|tab| Some((tab.id, tab.container.clone()?)))
+            .collect();
+        for (id, name) in containers {
+            browser.engine.set_container(id, Some(&name));
+        }
         app::install_window_lifecycle(window, cx);
         browser.refresh_default_browser(window, cx);
         cx.observe_window_activation(window, |browser, window, cx| {

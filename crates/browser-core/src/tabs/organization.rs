@@ -1,17 +1,78 @@
-use super::{Tab, TabId, Tabs};
+use super::{GroupColor, Tab, TabId, Tabs};
+
+/// An entry in the recently closed list: one tab, or a whole group closed together.
+#[derive(Clone, Debug)]
+pub enum ClosedEntry {
+    Tab(Tab),
+    Group {
+        title: String,
+        color: GroupColor,
+        tabs: Vec<Tab>,
+    },
+}
+
+impl ClosedEntry {
+    pub fn label(&self) -> &str {
+        match self {
+            ClosedEntry::Tab(tab) => tab.label(),
+            ClosedEntry::Group { title, .. } => title,
+        }
+    }
+}
 
 impl Tabs {
     pub fn can_reopen(&self) -> bool {
         !self.closed.is_empty()
     }
 
+    /// The recently closed entries, oldest first.
+    pub fn recently_closed(&self) -> &[ClosedEntry] {
+        &self.closed
+    }
+
+    /// Reopens the most recently closed entry.
     pub fn reopen(&mut self) -> Option<TabId> {
-        let tab = self.closed.pop()?;
+        self.reopen_at(self.closed.len().checked_sub(1)?)
+    }
+
+    /// Reopens the entry at this index of [`Tabs::recently_closed`].
+    pub fn reopen_at(&mut self, index: usize) -> Option<TabId> {
+        if index >= self.closed.len() {
+            return None;
+        }
+        match self.closed.remove(index) {
+            ClosedEntry::Tab(tab) => {
+                let group = tab.group.clone().map(|name| (name, tab.group_color));
+                Some(self.restore_tab(tab, group))
+            }
+            ClosedEntry::Group { title, color, tabs } => {
+                let title = self.unique_group_title(&title);
+                let workspace = tabs.first()?.workspace;
+                self.workspace = workspace;
+                let mut first = None;
+                for tab in tabs {
+                    let id = self.restore_tab(tab, Some((title.clone(), color)));
+                    first.get_or_insert(id);
+                }
+                if let Some(id) = first {
+                    self.activate(id);
+                }
+                first
+            }
+        }
+    }
+
+    fn restore_tab(&mut self, tab: Tab, group: Option<(String, GroupColor)>) -> TabId {
         self.workspace = tab.workspace;
         let id = self.open_page(tab.address, tab.title, tab.pinned);
-        self.set_group(id, tab.group);
-        self.set_muted(id, tab.muted);
-        Some(id)
+        if let Some(added) = self.pages.last_mut() {
+            added.navigation = tab.navigation;
+            added.last_viewed_day = tab.last_viewed_day;
+            added.muted = tab.muted;
+            added.container = tab.container;
+        }
+        self.assign_group(id, group);
+        id
     }
 
     pub fn open_after(&mut self, reference: TabId, address: String) -> TabId {
@@ -41,8 +102,10 @@ impl Tabs {
             return false;
         }
         let group = self.pages[destination].group.clone();
+        let color = self.pages[destination].group_color;
         let mut tab = self.pages.remove(source);
         tab.group = group;
+        tab.group_color = color;
         self.pages
             .insert(destination - usize::from(source < destination), tab);
         true
@@ -63,18 +126,16 @@ impl Tabs {
         tab.group = None;
         self.remove_split(id);
         self.selected.retain(|_, selected| *selected != id);
+        self.selection.retain(|selected| *selected != id);
         self.ensure_active();
         true
     }
 
+    /// Puts the tab in a group with this title, or takes it out of its group. It joins an
+    /// existing group of that title in the workspace and keeps that group's color.
     pub fn set_group(&mut self, id: TabId, group: Option<String>) {
-        if let Some(tab) = self
-            .pages
-            .iter_mut()
-            .find(|tab| tab.id == id && !tab.pinned)
-        {
-            tab.group = group;
-        }
+        let group = group.map(|name| (name, self.fresh_group_color()));
+        self.assign_group(id, group);
     }
 
     pub fn group_collapsed(&self, group: &str) -> bool {
@@ -110,6 +171,13 @@ impl Tabs {
         &self.window_name
     }
 
+    /// Forgets that the tab's page crashed, once it is being loaded again.
+    pub fn clear_crashed(&mut self, id: TabId) {
+        if let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) {
+            tab.crashed = false;
+        }
+    }
+
     pub fn set_window_name(&mut self, name: String) {
         self.window_name = name;
     }
@@ -127,22 +195,15 @@ impl Tabs {
         copy.title = tab.title;
         copy.muted = tab.muted;
         copy.group = tab.group;
+        copy.group_color = tab.group_color;
         copy.pinned = tab.pinned;
+        copy.container = tab.container;
         Some(duplicate)
     }
 
     pub fn open_batch(&mut self, addresses: Vec<String>, group: Option<String>, foreground: bool) {
         let selected = self.active().map(|tab| tab.id);
-        let group = group.map(|base| {
-            let used = |name: &str| self.visible().any(|tab| tab.group.as_deref() == Some(name));
-            if !used(&base) {
-                return base;
-            }
-            (2..)
-                .map(|index| format!("{base} ({index})"))
-                .find(|name| !used(name))
-                .unwrap_or(base)
-        });
+        let group = group.map(|base| self.unique_group_title(&base));
         let mut first = None;
         for address in addresses {
             let id = self.open(address);
@@ -160,11 +221,15 @@ impl Tabs {
         let Some(tab) = self.detach(id) else {
             return false;
         };
-        self.closed.push(tab);
+        self.push_closed(ClosedEntry::Tab(tab));
+        true
+    }
+
+    pub(super) fn push_closed(&mut self, entry: ClosedEntry) {
+        self.closed.push(entry);
         if self.closed.len() > 20 {
             self.closed.remove(0);
         }
-        true
     }
 
     pub fn detach(&mut self, id: TabId) -> Option<Tab> {
@@ -174,6 +239,7 @@ impl Tabs {
         let was_active = self.active().is_some_and(|tab| tab.id == id);
         let tab = self.pages.remove(index);
         self.selected.retain(|_, selected| *selected != id);
+        self.selection.retain(|selected| *selected != id);
         if was_active && partner.is_some_and(|other| self.activate(other)) {
             return Some(tab);
         }
@@ -216,14 +282,16 @@ impl Tabs {
             .collect()
     }
 
+    /// Adds a tab moved from another window, keeping its page state, group and container.
     pub fn receive(&mut self, tab: &Tab) -> TabId {
         let id = self.open_page(tab.address.clone(), tab.title.clone(), tab.pinned);
         if let Some(added) = self.pages.last_mut() {
             added.navigation = tab.navigation;
             added.muted = tab.muted;
-            added.group = tab.group.clone();
             added.last_viewed_day = tab.last_viewed_day;
+            added.container = tab.container.clone();
         }
+        self.assign_group(id, tab.group.clone().map(|name| (name, tab.group_color)));
         id
     }
 }

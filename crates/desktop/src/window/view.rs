@@ -137,6 +137,7 @@ impl BrowserWindow {
             .when_some(preview, |root, preview| {
                 root.child(gpui::deferred(preview).with_priority(2))
             })
+            .child(super::tab_transfer::tear_off_listener(cx.weak_entity()))
             .when_some(page_popup, |root, popup| {
                 root.child(
                     gpui::deferred(if popup.composer() {
@@ -246,6 +247,7 @@ impl BrowserWindow {
                 view.open_builtin("sid://settings", window, cx);
             }))
             .on_action(cx.listener(|view, _: &CopyAddress, _, cx| view.copy_address(cx)))
+            .on_action(cx.listener(|view, _: &SharePage, window, cx| view.share_page(window, cx)))
             .on_action(cx.listener(|view, _: &Dismiss, window, cx| {
                 if view.popup.is_some() {
                     view.close_popup(window, cx);

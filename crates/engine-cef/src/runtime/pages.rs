@@ -125,9 +125,9 @@ impl Engine {
             return Ok(false);
         }
         if !self.pages.contains_key(&id) {
-            if !self.context_ready()? {
+            let Some((mut context, routes)) = self.page_context(id)? else {
                 return Ok(false);
-            }
+            };
             let target = navigation_address(address)
                 .ok_or_else(|| io::Error::other("Unsupported starting address"))?;
             let platform = host::PageHost::new(parent, viewport)?;
@@ -138,7 +138,7 @@ impl Engine {
                 events.clone(),
                 self.internal_pages
                     .as_ref()
-                    .map(|pages| (self.group.routes.clone(), pages.clone())),
+                    .map(|pages| (routes, pages.clone())),
                 self.downloads.clone(),
                 accepts_focus.clone(),
                 crate::scheme::PageRules {
@@ -169,7 +169,7 @@ impl Engine {
                 Some(&CefString::from(target.as_str())),
                 Some(&settings),
                 None,
-                self.context.as_mut(),
+                Some(&mut context),
             )
             .ok_or_else(|| io::Error::other("CEF could not create the page"))?;
             let page = Page::new(browser, platform, accepts_focus, events, counts);

@@ -40,6 +40,7 @@ impl AddressBar {
     pub(super) fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
         self.selected_range = 0..self.content.len();
         self.selection_reversed = false;
+        self.completion = None;
         // Selecting everything leaves the rows of a field where they are.
         if let Some(field) = &mut self.multiline {
             field.forget();

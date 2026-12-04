@@ -2,6 +2,7 @@
 pub(crate) mod capture;
 pub(crate) mod command_line;
 pub(crate) mod default_browser;
+pub(crate) mod policy;
 mod runtime_preferences;
 pub(crate) mod system_pane;
 
@@ -22,6 +23,20 @@ pub(crate) use browser::{
     open_window_with_tabs, profile_is_open,
 };
 pub(crate) use profile_state::ProfileWindow;
+
+/// Opens a window in the last-used profile from the Dock menu, which works with no window open.
+#[cfg(target_os = "macos")]
+pub(crate) fn open_dock_window(private: bool, cx: &mut gpui::App) {
+    let id = directory(cx).last_used;
+    let kind = if private {
+        WindowProfile::Incognito(id)
+    } else {
+        WindowProfile::Regular(id)
+    };
+    if let Err(error) = new_browser_window(kind, cx) {
+        eprintln!("Sid: could not open a window from the Dock: {error}");
+    }
+}
 
 use std::{collections::HashMap, env, io, path::PathBuf, rc::Weak, sync::mpsc};
 

@@ -17,6 +17,9 @@ pub(super) struct ProfileStore {
     next_window: Cell<u64>,
     live: RefCell<BTreeSet<u64>>,
     quitting: RefCell<BTreeMap<u64, Session>>,
+    /// The latest session of each open window, written as they change so that a crash loses
+    /// little.
+    checkpoints: RefCell<BTreeMap<u64, Session>>,
 }
 
 impl ProfileStore {
@@ -29,6 +32,7 @@ impl ProfileStore {
             next_window: Cell::new(0),
             live: RefCell::default(),
             quitting: RefCell::default(),
+            checkpoints: RefCell::default(),
         }
     }
 
@@ -92,20 +96,38 @@ impl ProfileWindow {
         }
     }
 
+    /// Records the window's session as it is now, so that the windows survive a crash.
+    pub(crate) fn checkpoint(&self, session: Session) {
+        let Some(id) = self.id else { return };
+        let mut checkpoints = self.store.checkpoints.borrow_mut();
+        checkpoints.insert(id, session);
+        if let Err(error) = Session::save_windows(&self.store.session, checkpoints.values().cloned())
+        {
+            eprintln!("SID: could not save session: {error}");
+        }
+    }
+
     pub(crate) fn close(&self, session: Session, quitting: bool) {
         let Some(id) = self.id else { return };
         let mut live = self.store.live.borrow_mut();
         live.remove(&id);
+        let mut checkpoints = self.store.checkpoints.borrow_mut();
+        checkpoints.remove(&id);
         let mut windows = self.store.quitting.borrow_mut();
         if quitting || live.is_empty() {
             windows.insert(id, session);
         }
-        if live.is_empty()
-            && let Err(error) = Session::save_windows(
+        let result = if live.is_empty() {
+            Session::save_windows(
                 &self.store.session,
                 std::mem::take(&mut *windows).into_values(),
             )
-        {
+        } else if quitting {
+            Ok(())
+        } else {
+            Session::save_windows(&self.store.session, checkpoints.values().cloned())
+        };
+        if let Err(error) = result {
             eprintln!("SID: could not save session: {error}");
         }
     }

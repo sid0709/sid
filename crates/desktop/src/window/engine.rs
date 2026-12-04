@@ -114,6 +114,9 @@ impl BrowserWindow {
                         self.selection_changed(window, cx);
                     }
                 }
+                EngineEvent::OpenLink(source, address, target) => {
+                    self.open_link(source, address, target, window, cx);
+                }
                 EngineEvent::Favicon { tab, address, png } => {
                     if self
                         .tabs
@@ -175,7 +178,7 @@ impl BrowserWindow {
         if self.closing {
             return false;
         }
-        if self.full_agent || self.shows_start_page() {
+        if self.full_agent || self.shows_start_page() || self.shows_crash_page() {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
                 self.engine.hide_active();
@@ -243,6 +246,8 @@ impl BrowserWindow {
                     || browser_core::site_origin(address)
                         .is_some_and(|origin| performance.keep_active.contains(&origin))
             });
+        self.retire_tabs(window, cx);
+        self.checkpoint_session();
         self.poll_full_agent(window, cx);
         self.poll_agent(window, cx);
         self.sync_lasso_watch(window, cx);

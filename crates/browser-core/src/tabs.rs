@@ -1,9 +1,17 @@
+mod archive;
+mod containers;
+mod groups;
 mod organization;
+mod selection;
 mod split;
 
 use std::collections::BTreeMap;
 
 use crate::{EngineEvent, NEW_TAB, Navigation, Session, navigation_address, session::TabDetails};
+
+pub use containers::{CONTAINERS, container_color};
+pub use groups::{GroupColor, SavedGroup};
+pub use organization::ClosedEntry;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TabId(u64);
@@ -25,7 +33,14 @@ pub struct Tab {
     pub pinned: bool,
     pub muted: bool,
     pub group: Option<String>,
+    pub group_color: GroupColor,
     pub last_viewed_day: Option<i32>,
+    /// The container the tab's cookies and storage are kept in, if it is not the profile's own.
+    pub container: Option<String>,
+    /// Whether the page is playing sound right now.
+    pub audible: bool,
+    /// Whether the page's renderer ended unexpectedly and has not loaded again since.
+    pub crashed: bool,
 }
 
 impl Tab {
@@ -46,10 +61,12 @@ pub struct Tabs {
     selected: BTreeMap<usize, TabId>,
     workspace: usize,
     next_id: u64,
-    closed: Vec<Tab>,
+    closed: Vec<ClosedEntry>,
     collapsed_groups: Vec<(usize, String)>,
     splits: Vec<(TabId, TabId)>,
     window_name: String,
+    /// The tabs picked with ⌘ or ⇧ click, in the order they were picked. Not saved.
+    selection: Vec<TabId>,
 }
 
 impl Tabs {
@@ -66,8 +83,12 @@ impl Tabs {
                 let id = tabs.open_page(address, detail.title, detail.pinned);
                 if let Some(tab) = tabs.pages.last_mut() {
                     tab.group = detail.group;
+                    tab.group_color = detail.group_color;
                     tab.muted = detail.muted;
                     tab.last_viewed_day = detail.last_viewed_day;
+                    tab.container = detail
+                        .container
+                        .filter(|name| CONTAINERS.contains(&name.as_str()));
                 }
                 Some(id)
             })
@@ -114,6 +135,7 @@ impl Tabs {
 
     pub fn switch_workspace(&mut self, workspace: usize) {
         self.workspace = workspace;
+        self.selection.clear();
         self.ensure_active();
     }
 
@@ -131,7 +153,9 @@ impl Tabs {
                     pinned: tab.pinned,
                     muted: tab.muted,
                     group: tab.group.clone(),
+                    group_color: tab.group_color,
                     last_viewed_day: tab.last_viewed_day,
+                    container: tab.container.clone(),
                 })
                 .collect(),
             workspace: self.workspace,
@@ -167,7 +191,11 @@ impl Tabs {
             pinned,
             muted: false,
             group: None,
+            group_color: GroupColor::default(),
             last_viewed_day: None,
+            container: None,
+            audible: false,
+            crashed: false,
         });
         self.selected.insert(self.workspace, id);
         id
@@ -202,6 +230,7 @@ impl Tabs {
             tab.group = None;
             tab.workspace = workspace;
         }
+        self.selection.retain(|selected| *selected != id);
     }
 
     fn ensure_active(&mut self) {
@@ -224,7 +253,9 @@ impl Tabs {
             EngineEvent::Address(id, _)
             | EngineEvent::Title(id, _)
             | EngineEvent::Navigation(id, _)
-            | EngineEvent::Inactive(id, _) => *id,
+            | EngineEvent::Inactive(id, _)
+            | EngineEvent::Audible(id, _)
+            | EngineEvent::Crashed(id) => *id,
             _ => return false,
         };
         let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) else {
@@ -233,8 +264,15 @@ impl Tabs {
         match event {
             EngineEvent::Address(_, address) => tab.address = address,
             EngineEvent::Title(_, title) => tab.title = title,
-            EngineEvent::Navigation(_, navigation) => tab.navigation = navigation,
+            EngineEvent::Navigation(_, navigation) => {
+                if navigation.loading {
+                    tab.crashed = false;
+                }
+                tab.navigation = navigation;
+            }
             EngineEvent::Inactive(_, inactive) => tab.inactive = inactive,
+            EngineEvent::Audible(_, audible) => tab.audible = audible,
+            EngineEvent::Crashed(_) => tab.crashed = true,
             _ => return false,
         }
         true

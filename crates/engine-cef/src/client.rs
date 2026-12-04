@@ -3,9 +3,11 @@ pub(crate) mod drops;
 mod events;
 mod favicon;
 mod find;
+mod navigation;
 pub(crate) mod permissions;
 
 pub(crate) use events::Events;
+pub(crate) use navigation::{open_from_tab, render_terminated};
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod keyboard;
@@ -94,7 +96,10 @@ wrap_client! {
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
-            self.route.as_ref().map(|(routes, _)| routes.request_handler(self.rules.clone()))
+            Some(match &self.route {
+                Some((routes, _)) => routes.request_handler(self.rules.clone(), self.events.clone()),
+                None => navigation::handler(self.events.clone()),
+            })
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {
@@ -110,6 +115,18 @@ wrap_client! {
             return Some(crate::offscreen::handler(self.render.clone()));
             #[cfg(not(target_os = "linux"))]
             None
+        }
+
+        fn on_process_message_received(
+            &self, browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+            source: ProcessId, message: Option<&mut ProcessMessage>,
+        ) -> i32 {
+            match (browser, frame, message) {
+                (Some(browser), Some(frame), Some(message)) if source == ProcessId::RENDERER => {
+                    i32::from(crate::page_bridge::receive(browser, frame, message))
+                }
+                _ => 0,
+            }
         }
     }
 }

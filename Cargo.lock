@@ -1627,10 +1627,12 @@ version = "0.1.0"
 dependencies = [
  "agent-home",
  "base64 0.22.1",
+ "block",
  "browser-core",
  "cocoa 0.26.0",
  "dirs 5.0.1",
  "engine-cef",
+ "futures",
  "getrandom 0.4.3",
  "gpui",
  "image",
@@ -1639,6 +1641,7 @@ dependencies = [
  "objc",
  "plist",
  "proxy-relay",
+ "qrcode",
  "quick-xml 0.38.4",
  "raw-window-handle",
  "ring",
@@ -4599,6 +4602,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f6d64c71eb498fe9eae14ce4ec935c555749aef511cca85b5568910d6e48001"
 dependencies = [
  "bytemuck",
+]
+
+[[package]]
+name = "qrcode"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ace1a365f55004297f2cf24acfd96d02966246ca423385273b58a7dc873ee14d"
+dependencies = [
+ "image",
 ]
 
 [[package]]

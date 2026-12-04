@@ -156,6 +156,13 @@ pub(crate) fn open_window_with_tabs(
     tabs: Tabs,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
+    if matches!(kind, WindowProfile::Incognito(_))
+        && !cx.global::<super::RuntimeSettings>().policy().policy.allows_incognito()
+    {
+        return Err(io::Error::other(
+            "Private windows are turned off by your organization.",
+        ));
+    }
     let kind = available_profile(kind, cx);
     let store = kind.source_id().map(|id| profile_store(id, cx));
     open_window(kind, tabs, store.as_ref(), cx)
