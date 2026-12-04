@@ -61,6 +61,29 @@ impl Engine {
         Ok(())
     }
 
+    /// Starts a link opened in the background so that it loads now. The page is parked outside
+    /// the window, as the background run page is, so the current page stays in front. Only a
+    /// page that does not exist yet is started; the background slot and open pages are left alone.
+    pub fn preload(
+        &mut self,
+        id: TabId,
+        address: &str,
+        parent: WindowHandle<'_>,
+        mut viewport: Viewport,
+    ) -> io::Result<()> {
+        if self.pages.contains_key(&id) {
+            return Ok(());
+        }
+        viewport.x = -viewport.width.max(1) - 1;
+        viewport.y = 0;
+        if self.ensure_page(id, address, parent, viewport)?
+            && let Some(page) = self.pages.get(&id)
+        {
+            page.set_background(true);
+        }
+        Ok(())
+    }
+
     pub fn hide_background(&mut self) {
         if let Some(page) = self.background.take().and_then(|id| self.pages.get(&id)) {
             page.set_background(false);

@@ -5,14 +5,20 @@ use std::{
     rc::Rc,
 };
 
-use browser_core::{Profile, Session};
+use browser_core::{ClosedRecord, Profile, Session};
 
 use crate::window::ProfileWriter;
+
+/// The marker left beside the session file while windows are open. It is gone after a clean
+/// close, so finding it at the next launch means the last run ended without closing them.
+const RUNNING_FILE: &str = "running";
 
 pub(super) struct ProfileStore {
     profile: RefCell<Profile>,
     writer: ProfileWriter,
     session: PathBuf,
+    running: PathBuf,
+    crashed: bool,
     revision: Cell<u64>,
     next_window: Cell<u64>,
     live: RefCell<BTreeSet<u64>>,
@@ -24,10 +30,14 @@ pub(super) struct ProfileStore {
 
 impl ProfileStore {
     pub(super) fn new(profile: Profile, session: PathBuf) -> Self {
+        let running = session.with_file_name(RUNNING_FILE);
+        let crashed = running.exists();
         Self {
             profile: RefCell::new(profile),
             writer: ProfileWriter::new(session.with_file_name("browser.json")),
             session,
+            running,
+            crashed,
             revision: Cell::new(0),
             next_window: Cell::new(0),
             live: RefCell::default(),
@@ -38,6 +48,37 @@ impl ProfileStore {
 
     pub(super) fn session_path(&self) -> &Path {
         &self.session
+    }
+
+    /// Whether the last run ended while windows of this profile were open.
+    pub(super) fn crashed(&self) -> bool {
+        self.crashed
+    }
+
+    pub(super) fn closed_records(&self) -> Vec<ClosedRecord> {
+        self.profile.borrow().recently_closed.clone()
+    }
+
+    pub(super) fn set_closed_records(&self, records: Vec<ClosedRecord>) {
+        let mut profile = self.profile.borrow_mut();
+        if profile.recently_closed != records {
+            profile.recently_closed = records;
+            self.writer.save(&profile);
+        }
+    }
+
+    fn mark_running(&self) {
+        if let Err(error) = std::fs::write(&self.running, std::process::id().to_string()) {
+            eprintln!("SID: could not mark the session as running: {error}");
+        }
+    }
+
+    fn clear_running(&self) {
+        if let Err(error) = std::fs::remove_file(&self.running)
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            eprintln!("SID: could not clear the running marker: {error}");
+        }
     }
 
     pub(super) fn profile(&self) -> Profile {
@@ -57,6 +98,7 @@ impl ProfileStore {
             let id = self.next_window.get();
             self.next_window.set(id + 1);
             self.live.borrow_mut().insert(id);
+            self.mark_running();
             id
         });
         ProfileWindow {
@@ -96,6 +138,26 @@ impl ProfileWindow {
         }
     }
 
+    /// The recently closed list the profile keeps. A private window keeps none.
+    pub(crate) fn closed_records(&self) -> Vec<ClosedRecord> {
+        if self.id.is_some() {
+            self.store.closed_records()
+        } else {
+            Vec::new()
+        }
+    }
+
+    pub(crate) fn set_closed_records(&self, records: Vec<ClosedRecord>) {
+        if self.id.is_some() {
+            self.store.set_closed_records(records);
+        }
+    }
+
+    /// Whether the last run of this profile ended without closing its windows.
+    pub(crate) fn crashed(&self) -> bool {
+        self.store.crashed()
+    }
+
     /// Records the window's session as it is now, so that the windows survive a crash.
     pub(crate) fn checkpoint(&self, session: Session) {
         let Some(id) = self.id else { return };
@@ -130,13 +192,20 @@ impl ProfileWindow {
         if let Err(error) = result {
             eprintln!("SID: could not save session: {error}");
         }
+        if live.is_empty() {
+            self.store.clear_running();
+        }
     }
 }
 
 impl Drop for ProfileWindow {
     fn drop(&mut self) {
         if let Some(id) = self.id {
-            self.store.live.borrow_mut().remove(&id);
+            let mut live = self.store.live.borrow_mut();
+            live.remove(&id);
+            if live.is_empty() {
+                self.store.clear_running();
+            }
         }
     }
 }

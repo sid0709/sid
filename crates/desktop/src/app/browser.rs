@@ -112,7 +112,16 @@ pub(crate) fn open_browser(
     let store = profile_store(id, cx);
     let profile = store.profile();
     let path = store.session_path();
-    let mut restored = if profile.restore_session && path.exists() {
+    // After a crash the windows of the last session are offered rather than restored, and the
+    // first window opens with its start tabs until the answer comes.
+    let crash = if store.crashed() && path.exists() {
+        Session::load_windows(path)
+            .ok()
+            .filter(|sessions| !sessions.is_empty())
+    } else {
+        None
+    };
+    let mut restored = if profile.restore_session && crash.is_none() && path.exists() {
         Session::load_windows(path).unwrap_or_else(|error| {
             eprintln!("Sid: could not read the session: {error}");
             vec![Session::default()]
@@ -122,7 +131,7 @@ pub(crate) fn open_browser(
     }
     .into_iter();
     let mut tabs = restored.next().map(Tabs::restore).unwrap_or_else(|| {
-        if id == 0 && profile.restore_session {
+        if id == 0 && profile.restore_session && crash.is_none() {
             initial_tabs(local_now().date().to_julian_day())
         } else {
             startup_tabs(&profile)
@@ -133,6 +142,11 @@ pub(crate) fn open_browser(
     }
     let kind = WindowProfile::Regular(id);
     let first = open_window(kind, tabs, Some(&store), cx)?;
+    if let Some(sessions) = crash {
+        let _ = first.update(cx, |browser, window, cx| {
+            browser.offer_restore(sessions, window, cx)
+        });
+    }
     for session in restored {
         if let Err(error) = open_window(kind, Tabs::restore(session), Some(&store), cx) {
             eprintln!("Sid: could not restore a browser window: {error}");
