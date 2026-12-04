@@ -1,3 +1,4 @@
+mod split;
 mod start_page;
 
 use std::{cell::Cell, rc::Rc};
@@ -13,9 +14,12 @@ mod offscreen;
 #[derive(Default)]
 pub(crate) struct ViewportState {
     bounds: Rc<Cell<Option<Viewport>>>,
+    split_bounds: Rc<Cell<[(Option<browser_core::TabId>, Option<Viewport>); 2]>>,
     overlay: Rc<Cell<Option<OverlayRect>>>,
     #[cfg(target_os = "linux")]
     frames: offscreen::ViewFrames,
+    #[cfg(target_os = "linux")]
+    split_frames: offscreen::ViewFrames,
 }
 
 impl ViewportState {
@@ -59,6 +63,12 @@ impl ViewportState {
         window: &Window,
         cx: &Context<BrowserWindow>,
     ) -> impl IntoElement {
+        if let Some((left, right)) = browser.tabs.active_split() {
+            return self
+                .render_split(browser, left, right, palette, cx)
+                .into_any_element();
+        }
+        self.split_bounds.set(Default::default());
         let layout = self.bounds.clone();
         #[cfg(target_os = "linux")]
         let frames = self.frames.clone();
@@ -120,8 +130,8 @@ impl ViewportState {
         let root = if browser.shows_start_page() {
             root
         } else {
-            self.bind_input(root, cx)
+            self.bind_input(root, None, cx)
         };
-        root
+        root.into_any_element()
     }
 }

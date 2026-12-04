@@ -341,6 +341,7 @@ fn command_bar(
             view.trigger_mic(window, cx);
         }));
 
+    let stop = home.live_running() && home.prompt.read(cx).text().trim().is_empty();
     let send_btn = div()
         .id("sf-send")
         .size(px(36.0))
@@ -353,9 +354,21 @@ fn command_bar(
         .bg(theme.acc)
         .shadow(vec![theme.acc_glow_shadow(6.0, 16.0, 0.45)])
         .hover(move |s| s.bg(theme.acc2))
-        .child(sf_icon("sid", 19.0, hex_rgb(0xffffff)))
-        .on_click(cx.listener(|view, _, window, cx| {
-            view.submit_or_focus(window, cx);
+        .child(if stop {
+            div()
+                .size(px(10.0))
+                .rounded(px(2.0))
+                .bg(hex_rgb(0xffffff))
+                .into_any_element()
+        } else {
+            sf_icon("sid", 19.0, hex_rgb(0xffffff)).into_any_element()
+        })
+        .on_click(cx.listener(move |view, _, window, cx| {
+            if stop {
+                view.stop_live(cx);
+            } else {
+                view.submit_or_focus(window, cx);
+            }
         }));
 
     pill.child(mic_btn).child(send_btn)

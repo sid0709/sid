@@ -1,13 +1,12 @@
-mod agent;
-mod settings;
+pub(crate) mod agent;
+mod selection;
+pub(crate) mod settings;
 mod view;
 
-use std::{sync::mpsc, time::Instant};
+use std::sync::mpsc;
 
-use browser_core::{EngineEvent, TabId};
-use engine_cef::PageRequest;
+use browser_core::TabId;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
-use serde_json::json;
 use sid_harness::run::Question;
 
 use crate::{address_bar::AddressBar, app, window::BrowserWindow};
@@ -19,54 +18,68 @@ enum Entry {
     User(String),
     Activity(String),
     Reply(String),
+    Picture(agent::Picture),
 }
 
 pub(crate) struct Sidebar {
     pub open: bool,
+    reveal: crate::chrome::motion::Reveal,
     pub input: Entity<AddressBar>,
     run: Option<Run>,
+    selection: Option<gpui::Task<()>>,
     transcript: Vec<Entry>,
     questions: Vec<Question>,
     waiting: bool,
     history: Vec<Vec<Entry>>,
     history_open: bool,
     scroll: ScrollHandle,
-    pressed_mouse: Option<serde_json::Value>,
-    last_input: Option<Instant>,
 }
 
 impl Sidebar {
     pub(crate) fn new(cx: &mut Context<BrowserWindow>) -> Self {
         Self {
             open: false,
+            reveal: Default::default(),
             input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Ask Sid to work in this tab")),
             run: None,
+            selection: None,
             transcript: Vec::new(),
             questions: Vec::new(),
             waiting: false,
             history: Vec::new(),
             history_open: false,
             scroll: ScrollHandle::new(),
-            pressed_mouse: None,
-            last_input: None,
         }
     }
 
-    pub(crate) fn toggle(&mut self) {
-        self.open = !self.open;
-        self.history_open = false;
+    pub(crate) fn set_open(&mut self, open: bool) {
+        if self.open != open {
+            self.reveal.set(open, std::time::Instant::now(), 0.26);
+            self.open = open;
+            self.history_open = false;
+        }
     }
 
     pub(crate) fn width(&self, window_width: f32) -> f32 {
-        if self.open {
-            (window_width - 320.).clamp(296., 396.)
-        } else {
-            0.
-        }
+        self.expanded_width(window_width) * self.motion().0
+    }
+
+    pub(crate) fn expanded_width(&self, window_width: f32) -> f32 {
+        (window_width - 320.)
+            .clamp(296., 388.)
+            .min(window_width * 0.65)
+    }
+
+    pub(crate) fn motion(&self) -> (f32, bool) {
+        self.reveal.sample(std::time::Instant::now(), 0.26)
+    }
+
+    pub(crate) fn has_run(&self) -> bool {
+        self.run.is_some() || self.selection.is_some()
     }
 
     pub(crate) fn working(&self) -> bool {
-        self.run.is_some() && !self.waiting
+        self.has_run() && !self.waiting
     }
 
     fn append(&mut self, entry: Entry) {
@@ -90,7 +103,7 @@ impl Sidebar {
     }
 
     fn restore_chat(&mut self, index: usize) {
-        if self.run.is_none() && index < self.history.len() {
+        if !self.has_run() && index < self.history.len() {
             let selected = self.history.remove(index);
             self.new_chat();
             self.transcript = selected;
@@ -99,37 +112,29 @@ impl Sidebar {
     }
 
     fn cleanup(&mut self, engine: &mut engine_cef::Engine) {
+        self.selection.take();
         if let Some(run) = self.run.take() {
-            let tab = run.tab;
-            let world = run.cursor_world;
-            drop(run);
-            if let Some(mut mouse) = self.pressed_mouse.take() {
-                mouse["type"] = json!("mouseReleased");
-                mouse["buttons"] = json!(0);
-                engine.agent_request(tab, PageRequest::Mouse(mouse), mpsc::channel().0);
-            }
-            if let Some(world) = world {
-                engine.agent_request(tab, PageRequest::Cursor(world, None), mpsc::channel().0);
-            }
+            run.cleanup(engine);
         }
         self.waiting = false;
         self.questions.clear();
-        self.last_input = None;
     }
 
     pub(crate) fn stop(&mut self, engine: &mut engine_cef::Engine, message: &str) {
-        if self.run.is_some() {
+        if self.has_run() {
             self.cleanup(engine);
             self.append(Entry::Reply(message.into()));
         }
     }
 
+    pub(crate) fn report_load_failure(&mut self, tab: TabId, reason: &str) {
+        if let Some(run) = &mut self.run {
+            run.report_load_failure(tab, reason);
+        }
+    }
+
     pub(crate) fn follows_popup(&self, tab: TabId) -> bool {
-        self.run.as_ref().is_some_and(|run| run.tab == tab)
-            && !self.waiting
-            && self
-                .last_input
-                .is_some_and(|at| at.elapsed().as_millis() < 650)
+        !self.waiting && self.run.as_ref().is_some_and(|run| run.follows_popup(tab))
     }
 }
 
@@ -149,7 +154,14 @@ impl BrowserWindow {
 
     pub(crate) fn submit_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.sidebar.input.read(cx).text().trim().to_owned();
-        if text.is_empty() {
+        if text.is_empty() || self.sidebar.selection.is_some() {
+            return;
+        }
+        if self.full_run.is_some() {
+            self.sidebar.append(Entry::Activity(
+                "Open Full Agent to reply to or stop its active mission.".into(),
+            ));
+            cx.notify();
             return;
         }
         if self.sidebar.run.is_some()
@@ -188,7 +200,7 @@ impl BrowserWindow {
                         "Sid: {}",
                         text.chars().take(2000).collect::<String>()
                     )),
-                    Entry::Activity(_) => None,
+                    Entry::Activity(_) | Entry::Picture(_) => None,
                 })
                 .take(6)
                 .collect::<Vec<_>>()
@@ -198,7 +210,14 @@ impl BrowserWindow {
                 .join("\n");
             self.dismiss_popup();
             self.sidebar.history_open = false;
-            match Run::start(tab, text.clone(), conversation, &app::agent_config_path(cx)) {
+            match Run::start(
+                tab,
+                text.clone(),
+                conversation,
+                &app::agent_config_path(cx),
+                &self.profile.preferences,
+                self.private_store(),
+            ) {
                 Ok(run) => {
                     self.sidebar.append(Entry::User(text));
                     self.sidebar
@@ -261,7 +280,11 @@ impl BrowserWindow {
     }
 
     pub(crate) fn stop_agent(&mut self, message: &str, cx: &mut Context<Self>) {
+        let elapsed = self.sidebar.run.as_ref().map(Run::elapsed);
         self.sidebar.stop(&mut self.engine, message);
+        if let Some(elapsed) = elapsed {
+            self.record_agent_run(false, browser_core::RunOutcome::Stopped, elapsed);
+        }
         cx.notify();
     }
 
@@ -274,7 +297,7 @@ impl BrowserWindow {
             return;
         }
         let mut updated = false;
-        while let Some(run) = &self.sidebar.run {
+        while let Some(run) = &mut self.sidebar.run {
             let event = match run.events.try_recv() {
                 Ok(event) => event,
                 Err(mpsc::TryRecvError::Empty) => break,
@@ -283,52 +306,14 @@ impl BrowserWindow {
                     break;
                 }
             };
-            match event {
-                Event::Page(PageRequest::Frame, reply) if self.shows_start_page() => {
-                    let _ = reply.send(Ok(json!({ "startPage": true })));
-                }
-                Event::Page(request, reply) => {
-                    if matches!(&request, PageRequest::Mouse(_) | PageRequest::Key(_)) {
-                        self.sidebar.last_input = Some(Instant::now());
-                    }
-                    if let PageRequest::Mouse(mouse) = &request {
-                        match mouse["type"].as_str() {
-                            Some("mousePressed") => {
-                                self.sidebar.pressed_mouse = Some(mouse.clone())
-                            }
-                            Some("mouseReleased") => self.sidebar.pressed_mouse = None,
-                            _ => {}
-                        }
-                    }
-                    self.engine.agent_request(tab_id, request, reply);
-                }
-                Event::Navigate(command, reply) => {
-                    let success = if self.engine.command(tab_id, command.clone()) {
-                        true
-                    } else if let browser_core::NavigationCommand::Load(url) = command {
-                        self.tabs.apply(EngineEvent::Address(tab_id, url));
-                        self.tabs.apply(EngineEvent::Title(tab_id, String::new()));
-                        self.selection_changed(window, cx);
-                        true
-                    } else {
-                        false
-                    };
-                    let _ = reply.send(if success {
-                        Ok(json!({}))
-                    } else {
-                        Err("The tab has no page to go back to.".into())
-                    });
-                }
-                Event::CursorWorld(world) => {
-                    if let Some(run) = &mut self.sidebar.run {
-                        run.cursor_world = Some(world);
-                    }
-                }
-                Event::Progress(message) | Event::Action(message) => {
+            match run.dispatch(event, &mut self.engine, &mut self.tabs, true) {
+                None => {}
+                Some(Event::TabChanged) => self.selection_changed(window, cx),
+                Some(Event::Progress(message) | Event::Action(message)) => {
                     self.sidebar.append(Entry::Activity(message));
                     updated = true;
                 }
-                Event::Question(question) => {
+                Some(Event::Question(question)) => {
                     if !self
                         .sidebar
                         .questions
@@ -340,14 +325,27 @@ impl BrowserWindow {
                         updated = true;
                     }
                 }
-                Event::Paused(message) => {
+                Some(Event::Paused(message)) => {
                     self.sidebar.waiting = true;
                     if !message.is_empty() {
                         self.sidebar.append(Entry::Reply(message));
                     }
                     updated = true;
                 }
-                Event::Finished(message) => {
+                Some(Event::Picture(picture)) => {
+                    self.sidebar.append(Entry::Picture(picture));
+                    updated = true;
+                }
+                Some(Event::Finished(result)) => {
+                    if let Some(run) = &self.sidebar.run {
+                        let outcome = if result.is_ok() {
+                            browser_core::RunOutcome::Completed
+                        } else {
+                            browser_core::RunOutcome::Failed
+                        };
+                        self.record_agent_run(false, outcome, run.elapsed());
+                    }
+                    let message = result.unwrap_or_else(|error| error);
                     self.sidebar.cleanup(&mut self.engine);
                     if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == &message)
                     {
@@ -355,6 +353,7 @@ impl BrowserWindow {
                     }
                     updated = true;
                 }
+                Some(_) => unreachable!("browser events are handled by the run"),
             }
         }
         if updated {

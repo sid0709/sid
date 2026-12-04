@@ -23,7 +23,7 @@ wrap_keyboard_handler! {
             let (Some(browser), Some(event)) = (browser, event) else { return 0 };
             let loading = browser.is_loading() == 1;
             let Some(shortcut) = shortcut(event, loading, cfg!(target_os = "macos")) else { return 0 };
-            self.events.send(EngineEvent::Shortcut(self.events.id, shortcut));
+            self.events.send(EngineEvent::Shortcut(self.events.id(), shortcut));
             1
         }
     }
@@ -53,6 +53,9 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
         alt,
         shift,
     ) {
+        (0x76, false, false, false, false, false) if !down(Flags::EVENTFLAG_IS_REPEAT) => {
+            Some(CaretBrowsing)
+        }
         (0x09, _, true, false, false, false) => Some(NextTab),
         (0x09, _, true, false, false, true) => Some(PreviousTab),
         (0x53, true, true, true, false, false) if mac => Some(TabSidebar),
@@ -62,6 +65,15 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
         (0x1b, false, false, false, false, false) if loading => Some(Stop),
         (code, true, _, _, false, shift) if control != command => match (code, shift) {
             (0x4c, false) => Some(Address),
+            (0x4c, true) => Some(Lasso),
+            (0x45, true) => Some(SelectText),
+            (0x4a, true) => Some(Autofill),
+            (0x4e, false) => Some(NewWindow),
+            (0x4e, true) => Some(Incognito),
+            (0x46, false) => Some(Find),
+            (0xbb, _) | (0x6b, false) => Some(ZoomIn),
+            (0xbd, false) | (0x6d, false) => Some(ZoomOut),
+            (0x30, false) | (0x60, false) => Some(ResetZoom),
             (0x54, false) => Some(NewTab),
             (0x54, true) => Some(ReopenTab),
             (0x41, true) => Some(SearchTabs),

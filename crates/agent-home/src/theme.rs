@@ -22,12 +22,6 @@ pub(crate) fn rgba_hsla(r: u8, g: u8, b: u8, a: f32) -> Hsla {
     rgba_f(r, g, b, a).into()
 }
 
-pub(crate) fn hex_rgba(hex: u32, a: f32) -> Rgba {
-    let mut c = hex_rgb(hex);
-    c.a = a.clamp(0.0, 1.0);
-    c
-}
-
 #[derive(Clone, Copy)]
 pub(crate) struct SfTheme {
     pub dark: bool,

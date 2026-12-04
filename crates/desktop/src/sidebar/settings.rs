@@ -8,6 +8,10 @@ use std::{
 use serde::Deserialize;
 use sid_harness::openrouter::{OpenRouter, UreqTransport};
 
+mod credentials;
+mod key_check;
+pub(crate) use credentials::{Change, Credentials, update_credentials};
+
 const TEMPLATE: &str = include_str!("../../../../copy.agent.toml");
 
 #[derive(Deserialize)]
@@ -21,11 +25,50 @@ struct Settings {
     provider: Option<Provider>,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Provider {
+pub(crate) enum Provider {
+    #[default]
     OpenRouter,
     OpenAi,
+}
+
+impl Provider {
+    pub(crate) fn from_key(value: &str) -> Option<Self> {
+        match value {
+            "openrouter" => Some(Self::OpenRouter),
+            "openai" => Some(Self::OpenAi),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "openrouter",
+            Self::OpenAi => "openai",
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "OpenRouter",
+            Self::OpenAi => "OpenAI",
+        }
+    }
+
+    fn field(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "openrouter_api_key",
+            Self::OpenAi => "openai_api_key",
+        }
+    }
+
+    fn variable(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "OPENROUTER_API_KEY",
+            Self::OpenAi => "OPENAI_API_KEY",
+        }
+    }
 }
 
 pub(super) fn ensure_file(path: &Path) -> io::Result<()> {
@@ -43,7 +86,14 @@ pub(super) fn ensure_file(path: &Path) -> io::Result<()> {
     }
 }
 
-pub(super) fn model(path: &Path) -> Result<OpenRouter, String> {
+#[derive(Clone)]
+pub(super) struct ProviderConfig {
+    pub provider: Provider,
+    key: zeroize::Zeroizing<String>,
+    default_model: String,
+}
+
+pub(super) fn provider_config(path: &Path) -> Result<ProviderConfig, String> {
     let settings = load(path)?;
     let openrouter = setting("OPENROUTER_API_KEY", settings.openrouter_api_key);
     let openai = setting("OPENAI_API_KEY", settings.openai_api_key);
@@ -59,34 +109,47 @@ pub(super) fn model(path: &Path) -> Result<OpenRouter, String> {
     } else {
         Provider::OpenAi
     });
-    let (key, field, default_model, endpoint) = match provider {
-        Provider::OpenRouter => (
-            openrouter,
-            "openrouter_api_key",
-            "openai/gpt-4.1-mini",
-            "https://openrouter.ai/api/v1",
-        ),
-        Provider::OpenAi => (
-            openai,
-            "openai_api_key",
-            "gpt-4.1-mini",
-            "https://api.openai.com/v1",
-        ),
+    let (key, default_model) = match provider {
+        Provider::OpenRouter => (openrouter, "openai/gpt-4.1-mini"),
+        Provider::OpenAi => (openai, "gpt-4.1-mini"),
     };
     let key = key.ok_or_else(|| {
         format!(
-            "Set {field} in {} for the selected provider.",
+            "Set {} in {} for the selected provider.",
+            provider.field(),
             path.display()
         )
     })?;
-    let model = setting("SID_AGENT_MODEL", settings.sid_agent_model)
-        .unwrap_or_else(|| default_model.into());
-    let transport = Box::new(UreqTransport::with_timeout(Duration::from_secs(45)));
-    let client = OpenRouter::new(key, model, endpoint, "none", transport);
-    Ok(match provider {
-        Provider::OpenRouter => client,
-        Provider::OpenAi => client.for_openai(),
+    Ok(ProviderConfig {
+        provider,
+        key: zeroize::Zeroizing::new(key),
+        default_model: setting("SID_AGENT_MODEL", settings.sid_agent_model)
+            .unwrap_or_else(|| default_model.into()),
     })
+}
+
+impl ProviderConfig {
+    pub fn model(&self, name: &str) -> OpenRouter {
+        let (endpoint, reasoning) = match self.provider {
+            Provider::OpenRouter => ("https://openrouter.ai/api/v1", "none"),
+            Provider::OpenAi => ("https://api.openai.com/v1", ""),
+        };
+        let model = if name.is_empty() {
+            &self.default_model
+        } else {
+            name
+        };
+        let transport = Box::new(UreqTransport::with_timeout(Duration::from_secs(45)));
+        let client = OpenRouter::new(self.key.as_str(), model, endpoint, reasoning, transport);
+        match self.provider {
+            Provider::OpenRouter => client,
+            Provider::OpenAi => client.for_openai(),
+        }
+    }
+
+    pub fn bearer(&self) -> zeroize::Zeroizing<String> {
+        zeroize::Zeroizing::new(format!("Bearer {}", self.key.as_str()))
+    }
 }
 
 fn load(path: &Path) -> Result<Settings, String> {

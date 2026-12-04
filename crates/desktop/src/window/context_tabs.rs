@@ -1,0 +1,185 @@
+use browser_core::{NEW_TAB, TabId, web_address};
+use gpui::{Context, Window};
+
+use super::BrowserWindow;
+
+impl BrowserWindow {
+    pub(crate) fn open_split(
+        &mut self,
+        id: TabId,
+        address: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.tabs.visible().any(|tab| tab.id == id && !tab.pinned) {
+            self.open_url(address, true, window, cx);
+            return;
+        }
+        let blank = address == NEW_TAB;
+        let other = self.tabs.open_after(id, address);
+        self.tabs.pair(id, other);
+        self.selection_changed(window, cx);
+        if blank {
+            self.focus_address(window, cx);
+        } else {
+            self.close_popup(window, cx);
+        }
+    }
+
+    pub(crate) fn separate_split(
+        &mut self,
+        id: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.tabs.remove_split(id);
+        self.close_popup(window, cx);
+    }
+
+    pub(crate) fn open_bookmark_tabs(
+        &mut self,
+        addresses: Vec<String>,
+        group: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let foreground = group.is_some();
+        self.tabs.open_batch(addresses, group, foreground);
+        self.close_popup(window, cx);
+        self.selection_changed(window, cx);
+    }
+
+    pub(crate) fn toggle_tab_mute(
+        &mut self,
+        id: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let muted = self
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id)
+            .map(|tab| !tab.muted);
+        if let Some(muted) = muted {
+            self.tabs.set_muted(id, muted);
+            self.apply_tab_mute(id);
+        }
+        self.close_popup(window, cx);
+    }
+
+    pub(crate) fn toggle_site_mute(
+        &mut self,
+        site: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.profile.muted_sites.contains(&site) {
+            self.profile.muted_sites.retain(|host| host != &site);
+        } else {
+            self.profile.muted_sites.push(site);
+        }
+        for tab in self.tabs.iter() {
+            self.apply_tab_mute(tab.id);
+        }
+        self.save_profile();
+        self.close_popup(window, cx);
+    }
+
+    pub(super) fn apply_tab_mute(&self, id: TabId) {
+        if let Some(tab) = self.tabs.iter().find(|tab| tab.id == id) {
+            let site_muted =
+                site(&tab.address).is_some_and(|host| self.profile.muted_sites.contains(&host));
+            self.engine.set_audio_muted(id, tab.muted || site_muted);
+        }
+    }
+
+    pub(crate) fn add_to_reading_list(
+        &mut self,
+        id: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let saved = self
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id && tab.address != NEW_TAB)
+            .is_some_and(|tab| self.profile.save_to_reading_list(tab.label(), &tab.address));
+        if saved {
+            self.save_profile();
+        }
+        self.close_popup(window, cx);
+    }
+}
+
+pub(crate) fn site(address: &str) -> Option<String> {
+    let url = url::Url::parse(&web_address(address)?).ok()?;
+    url.host_str().map(str::to_owned)
+}
+
+impl BrowserWindow {
+    pub(super) fn visible_split_partner(&self) -> Option<TabId> {
+        if self.full_agent {
+            return None;
+        }
+        self.tabs.split_partner(self.tabs.active()?.id)
+    }
+
+    pub(super) fn sync_split(&mut self, window: &Window) {
+        if let (Some(id), Ok(parent)) = (
+            self.visible_split_partner(),
+            raw_window_handle::HasWindowHandle::window_handle(window),
+        ) && let Some(bounds) = self.viewport.bounds_for(id)
+            && let Some(tab) = self
+                .tabs
+                .iter()
+                .find(|tab| tab.id == id && tab.address != NEW_TAB)
+        {
+            if let Ok(changed) = self.engine.show_secondary(id, &tab.address, parent, bounds) {
+                if changed {
+                    self.apply_tab_mute(id);
+                }
+                #[cfg(any(target_os = "macos", target_os = "windows"))]
+                self.engine.set_secondary_overlay(self.viewport.overlay());
+            }
+        } else {
+            self.engine.hide_secondary();
+        }
+    }
+}
+
+impl BrowserWindow {
+    pub(crate) fn open_urls_in_window(
+        &mut self,
+        addresses: Vec<String>,
+        private: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut tabs = browser_core::Tabs::default();
+        tabs.open_batch(addresses, None, true);
+        let kind = if private {
+            crate::app::WindowProfile::Incognito
+        } else {
+            self.kind
+        };
+        self.close_popup(window, cx);
+        if let Err(error) = crate::app::open_window_with_tabs(kind, tabs, cx) {
+            self.context_error(
+                "Could not open a new window",
+                &error.to_string(),
+                window,
+                cx,
+            );
+        }
+    }
+
+    pub(crate) fn context_error(
+        &self,
+        title: &str,
+        detail: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        drop(window.prompt(gpui::PromptLevel::Warning, title, Some(detail), &["OK"], cx));
+    }
+}

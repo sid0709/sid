@@ -1,0 +1,281 @@
+mod agent;
+mod browsing;
+mod clear;
+mod credentials;
+mod lasso;
+mod performance;
+mod private;
+mod search;
+mod services;
+mod site;
+mod transfer;
+
+pub(crate) use transfer::Transfer;
+mod web;
+
+use std::{borrow::Cow, collections::HashMap, path::PathBuf};
+
+use super::State;
+
+type Form<'a> = HashMap<Cow<'a, str>, Cow<'a, str>>;
+type Field<'a> = &'a dyn Fn(&str) -> &'a str;
+
+pub(crate) enum Operation {
+    ChooseDownloads,
+    RevealDownloads,
+    ClearHistory(Option<u64>),
+    ClearDownloads(Option<u64>),
+    ClearCookies,
+    ClearCache,
+    ClearSite(String),
+    RevealProfile,
+    RevealEngineLog,
+    ImportProfile,
+    OpenProfile(u64),
+    EditProfile(u64),
+    AddProfile,
+    OpenDefaultApps,
+    OpenIncognito,
+    OpenCertificateManager,
+    OpenNetworkSettings,
+    OpenSystemPane(&'static str),
+    SetBackgroundApps(bool),
+    SetGraphicsAcceleration(bool),
+    ResetShortcuts,
+    DeleteDiary(String),
+    Private(crate::private_data::Change),
+    Service(crate::services::Action),
+    Transfer(Transfer),
+    ImportAgentFile {
+        skill: bool,
+    },
+    ViewNote(String),
+    InstallCommand,
+    SetSecureDns(browser_core::SecureDns),
+    SetEnergySaver(engine_cef::EnergySaver),
+    CheckForUpdates,
+    AddDictionaryWord(String),
+    UpdateShields,
+    OpenExtensions(engine_cef::ExtensionsPage),
+    RefreshModelCatalog,
+    #[cfg(target_os = "windows")]
+    SetCaptureExcluded(bool),
+    ActivateSearch(browser_core::InactiveSearch),
+    AgentCredentials(crate::sidebar::settings::Change),
+}
+
+impl State {
+    pub(super) fn apply_operation(&mut self, action: &str, form: &Form<'_>) -> bool {
+        let field = |name: &str| form.get(name).map_or("", |value| value.as_ref());
+        let value = field("value");
+        let command = match (action, value) {
+            ("open-incognito", "open") => Operation::OpenIncognito,
+            ("manage-certificates", "open") if !self.snapshot.guest => {
+                Operation::OpenCertificateManager
+            }
+            ("system-pane", key) => {
+                let Some(address) = crate::app::system_pane::SystemPane::from_key(key)
+                    .and_then(crate::app::system_pane::SystemPane::address)
+                else {
+                    return false;
+                };
+                Operation::OpenSystemPane(address)
+            }
+            ("background-apps", value) if cfg!(target_os = "macos") && !self.snapshot.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                Operation::SetBackgroundApps(enabled)
+            }
+            ("downloads-folder", "choose") => Operation::ChooseDownloads,
+            ("downloads-folder", "reveal") => Operation::RevealDownloads,
+            ("reveal-engine-log", "open") if !self.snapshot.guest => Operation::RevealEngineLog,
+            ("reveal-profile", "open") if !self.snapshot.guest => Operation::RevealProfile,
+            ("import-profile", "open") if !self.snapshot.guest => Operation::ImportProfile,
+            ("profile-add", "open") if !self.snapshot.guest => Operation::AddProfile,
+            ("profile-open" | "profile-edit", id) if !self.snapshot.guest => {
+                let Ok(id) = id.parse::<u64>() else {
+                    return false;
+                };
+                if !self
+                    .snapshot
+                    .profiles
+                    .iter()
+                    .any(|profile| profile.id == id)
+                {
+                    return false;
+                }
+                if action == "profile-open" {
+                    Operation::OpenProfile(id)
+                } else {
+                    Operation::EditProfile(id)
+                }
+            }
+            ("default-browser", "open") if !self.snapshot.guest => Operation::OpenDefaultApps,
+            ("network-settings", "open") => Operation::OpenNetworkSettings,
+            ("graphics-acceleration", value) if !self.snapshot.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                let (selected, restart_required) = self.snapshot.graphics;
+                let launch = if restart_required {
+                    !selected
+                } else {
+                    selected
+                };
+                self.snapshot.graphics = (enabled, launch != enabled);
+                Operation::SetGraphicsAcceleration(enabled)
+            }
+            ("profile-transfer", mode) if !self.snapshot.guest => {
+                let Some(transfer) = transfer::action(mode, &field) else {
+                    return false;
+                };
+                Operation::Transfer(transfer)
+            }
+            ("agent-import", "note") if !self.snapshot.guest => {
+                Operation::ImportAgentFile { skill: false }
+            }
+            ("agent-import", "skill") if !self.snapshot.guest => {
+                Operation::ImportAgentFile { skill: true }
+            }
+            ("agent-view-note", id)
+                if !self.snapshot.guest
+                    && self.snapshot.private_rows.iter().any(|row| {
+                        row.id == id && row.kind == crate::private_data::RecordKind::Note
+                    }) =>
+            {
+                Operation::ViewNote(id.into())
+            }
+            ("cli-install", "install") => Operation::InstallCommand,
+            ("secure-dns", key) if !self.snapshot.guest && self.snapshot.secure_dns.is_some() => {
+                let Some((mode, _, _)) = browser_core::SecureDns::OPTIONS
+                    .into_iter()
+                    .find(|(_, word, _)| *word == key)
+                else {
+                    return false;
+                };
+                Operation::SetSecureDns(mode)
+            }
+            ("energy-saver", key) if !self.snapshot.guest && self.snapshot.energy_saver.is_some() => {
+                let mode = match key {
+                    "off" => engine_cef::EnergySaver::Off,
+                    "on" | "low" => engine_cef::EnergySaver::LowBattery,
+                    "unplugged" => engine_cef::EnergySaver::Unplugged,
+                    "always" => engine_cef::EnergySaver::Always,
+                    _ => return false,
+                };
+                Operation::SetEnergySaver(mode)
+            }
+            ("check-updates", "check") => Operation::CheckForUpdates,
+            ("agent-model-catalog", "") if !self.snapshot.guest => Operation::RefreshModelCatalog,
+            ("open-extensions", target) if !self.snapshot.guest => {
+                let page = match target {
+                    "manager" => engine_cef::ExtensionsPage::Manager,
+                    "store" => engine_cef::ExtensionsPage::Store,
+                    "shortcuts" => engine_cef::ExtensionsPage::Shortcuts,
+                    id if id.len() == 32
+                        && id.bytes().all(|byte| (b'a'..=b'p').contains(&byte)) =>
+                    {
+                        engine_cef::ExtensionsPage::Details(id.into())
+                    }
+                    _ => return false,
+                };
+                Operation::OpenExtensions(page)
+            }
+            ("shields-update", "update") => Operation::UpdateShields,
+            #[cfg(target_os = "windows")]
+            ("capture-exclusion", value) if !self.snapshot.guest => {
+                let Some(exclude) = toggle(value) else {
+                    return false;
+                };
+                Operation::SetCaptureExcluded(exclude)
+            }
+            ("site-search-activate", host) if !self.snapshot.guest => {
+                let Some(entry) = self
+                    .snapshot
+                    .preferences
+                    .inactive_searches
+                    .iter()
+                    .find(|entry| entry.host == host)
+                else {
+                    return false;
+                };
+                Operation::ActivateSearch(entry.clone())
+            }
+            ("site-search-dismiss", host) if !self.snapshot.guest => {
+                return self.snapshot.preferences.dismiss_search(host);
+            }
+            ("spellcheck-add", word) => {
+                let word = word.trim();
+                if word.is_empty()
+                    || word.len() > 99
+                    || !word.chars().any(char::is_alphabetic)
+                    || !word.chars().all(|character| {
+                        character.is_alphabetic() || matches!(character, '\'' | '’' | '-')
+                    })
+                {
+                    return false;
+                }
+                Operation::AddDictionaryWord(word.into())
+            }
+            (action, _) if action.starts_with("agent-credentials-") && !self.snapshot.guest => {
+                let Some(change) = credentials::change(action, &field) else {
+                    return false;
+                };
+                Operation::AgentCredentials(change)
+            }
+            ("reset-shortcuts", "confirm") => Operation::ResetShortcuts,
+            ("diary-delete", day) if self.snapshot.diary.iter().any(|entry| entry.day == day) => {
+                self.snapshot.diary.retain(|entry| entry.day != day);
+                Operation::DeleteDiary(day.into())
+            }
+            ("clear-data", "confirm") => return self.clear_data(&field),
+            ("clear-site-data", address) => {
+                let Some(origin) = browser_core::site_origin(address) else {
+                    return false;
+                };
+                Operation::ClearSite(origin)
+            }
+            ("download-directory", path) if path != "default" => {
+                let directory = PathBuf::from(path.trim());
+                if !directory.is_absolute() || directory.to_str().is_none() {
+                    return false;
+                }
+                self.snapshot.preferences.downloads.directory = Some(directory);
+                return true;
+            }
+            (action, _) if action.starts_with("service-") && !self.snapshot.guest => {
+                let Some(action) = services::action(action, &field) else {
+                    return false;
+                };
+                Operation::Service(action)
+            }
+            (action, _) if action.starts_with("private-") && !self.snapshot.guest => {
+                let Some(change) = private::change(action, &field) else {
+                    return false;
+                };
+                Operation::Private(change)
+            }
+            _ => {
+                return self.snapshot.change_performance(action, &field)
+                    || self.snapshot.change_lasso(action, &field)
+                    || self.snapshot.change_autofill(action, value)
+                    || self.snapshot.change_agent(action, &field)
+                    || search::change(&mut self.snapshot.preferences, action, &field)
+                    || self.snapshot.change_browsing(action, &field)
+                    || self.snapshot.change_web(action, value)
+                    || self.snapshot.change_site(action, &field);
+            }
+        };
+        self.operations.push(command);
+        true
+    }
+}
+
+fn toggle(value: &str) -> Option<bool> {
+    match value {
+        "on" => Some(true),
+        "off" => Some(false),
+        _ => None,
+    }
+}

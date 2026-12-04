@@ -24,19 +24,6 @@ impl SidClip {
         )
     }
 
-    pub(crate) fn default_label(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Intro => ("Hi, I'm Sid", ""),
-            Self::Idle => ("Idle", " · ready when you are"),
-            Self::Listen => ("Listening", "…"),
-            Self::Think => ("Analyzing", " · thinking it through"),
-            Self::Work => ("Working", " · on your mission"),
-            Self::Present => ("Options ready", " · your pick"),
-            Self::Done => ("Mission complete", ""),
-            Self::Humor => ("Being Sid", " · obviously"),
-        }
-    }
-
     pub(crate) fn all() -> [Self; 8] {
         [
             Self::Intro,
@@ -135,6 +122,7 @@ pub(crate) enum MissionStatus {
     Running,
     NeedsYou,
     Done,
+    Stopped,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -234,6 +222,7 @@ pub(crate) struct ChatMessage {
 
 pub(crate) enum ChatKind {
     User(String),
+    Picture(std::sync::Arc<gpui::RenderImage>, std::path::PathBuf),
     SidText {
         tag: Option<String>,
         is_order: bool,

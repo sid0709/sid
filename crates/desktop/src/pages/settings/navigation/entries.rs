@@ -1,0 +1,238 @@
+use super::Entry;
+
+macro_rules! entry {
+    ($id:literal, $title:literal, $icon:literal, $detail:literal, $terms:literal) => {
+        Entry {
+            id: $id,
+            title: $title,
+            icon: $icon,
+            detail: $detail,
+            terms: $terms,
+        }
+    };
+}
+
+pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
+    (
+        "You",
+        &[
+            entry!(
+                "agent",
+                "You and the Agent",
+                "sparkle",
+                "How Sid works for you: its key, its models and its runs.",
+                "model openrouter key api runs agent panel"
+            ),
+            entry!(
+                "profiles",
+                "Profiles",
+                "person",
+                "The people who use Sid, each with their own windows, history and sign-ins.",
+                "profiles people accounts multiple switch add person import chrome safari bookmarks history cookies sign in sign-ins logins manage window sync turn on sync passphrase account other macs devices encrypted reset sync open tabs reading list extensions passwords addresses payment methods changed on another mac put back"
+            ),
+            entry!(
+                "memory",
+                "Memory Vault",
+                "brain",
+                "What Sid knows of you to fill in forms: notes, files and answers.",
+                "memory vault notes files folders import analyze memo resume résumé cv cover letter personal details name email phone address keychain private password answers apply job upload attach profile profiles copy another each own"
+            ),
+            entry!(
+                "sign-in",
+                "Sign-in",
+                "key",
+                "Saved passwords, and the accounts Sid signs in with.",
+                "sign in sign-in signin log in login logins accounts continue with oauth password passwords saved keychain chrome import passkey code captcha"
+            ),
+            entry!(
+                "autofill",
+                "Payment Methods and Addresses",
+                "card",
+                "The cards and addresses Sid fills in for you.",
+                "autofill payment methods payment cards credit card debit card save and fill addresses address name organization street city state region postal code zip country phone email checkout shipping billing"
+            ),
+        ],
+    ),
+    (
+        "Sid at work",
+        &[
+            entry!(
+                "connected-apps",
+                "Connected Apps",
+                "link",
+                "Accounts Sid may use for you, such as mail and calendars.",
+                "connect connected apps accounts sign in gmail google mail email calendar events notion github slack permissions oauth disconnect"
+            ),
+            entry!(
+                "plugins",
+                "Plugins & MCPs",
+                "plug",
+                "Skills that teach Sid, and the servers that give it tools.",
+                "plugins plugin mcp mcps skills skill servers server tools import instructions teach captcha human check protocol model context other programs assistant editor terminal command line claude cursor allow ask auto mode"
+            ),
+            entry!(
+                "command-line",
+                "Command Line",
+                "terminal",
+                "The sid command, for your terminal and your coding agents.",
+                "command line terminal cli sid command shell zsh bash fish install path playwright aside script scripts automate automation developer request words agent step by step open map click fill session sessions tab group profile flow flows record routine routines schedule cron vault policy token tokens audit serve http api mcp setup claude code codex cursor json exit codes doctor help"
+            ),
+            entry!(
+                "lasso",
+                "Lasso",
+                "lasso",
+                "Circle anything on a page and ask Sid about it.",
+                "lasso select selection circle draw ask agent shortcut shortcuts hotkey key option control command shift twice dot panel text summarize translate copy code search image"
+            ),
+            entry!(
+                "diary",
+                "Diary",
+                "book",
+                "What Sid did, day by day.",
+                "diary journal log history what the agent did runs days failures milestones"
+            ),
+        ],
+    ),
+    (
+        "Browsing",
+        &[
+            entry!(
+                "appearance",
+                "Appearance",
+                "palette",
+                "How Sid looks: its theme, its tabs and its type.",
+                "theme tint reset to default colors dark light mode font size minimum page zoom default zoom customize fonts standard serif sans-serif fixed-width monospace typeface tabs layout sidebar top home button home page homepage toolbar customize your toolbar downloads button pin unpin bookmarks bar always show only show on start page always hide side panel position left right hover preview card tab preview images picture memory usage"
+            ),
+            entry!(
+                "search",
+                "Search Engine",
+                "search",
+                "Where what you type in the address goes, and the shortcuts that search one site.",
+                "search engine google duckduckgo bing kagi custom address bar site search keyword tab shortcut suggestions autocomplete @tabs @bookmarks @history make default edit delete inactive shortcuts activate opensearch"
+            ),
+            entry!(
+                "defaultBrowser",
+                "Default Browser",
+                "globe",
+                "Whether links from other apps open in Sid.",
+                "default browser make default links open mail open with system"
+            ),
+            entry!(
+                "onStartup",
+                "On Startup",
+                "power",
+                "What Sid opens when it starts, and how it quits.",
+                "on startup open start page continue where you left off restore session windows tabs last time specific page set of pages use current pages add a new page quit warn before quitting hold command q"
+            ),
+            entry!(
+                "start-page",
+                "Start Page and Tabs",
+                "home",
+                "The start page, and what a new tab shows.",
+                "start page greeting shortcuts agent rows new tab popup command bar search box opens startup"
+            ),
+        ],
+    ),
+    (
+        "Privacy",
+        &[
+            entry!(
+                "privacy",
+                "Privacy and Security",
+                "shield",
+                "Shields, browsing data, cookies and security.",
+                "safe browsing warn about dangerous sites phishing malware threat list clear browsing data history cookies cache site data autofill form data addresses payment methods incognito shields block ads trackers adblock ad blocker easylist easyprivacy stealth screen recording screenshot capture sharing hide"
+            ),
+            entry!(
+                "content",
+                "Site Settings",
+                "sliders",
+                "What sites may do, and the devices they may use.",
+                "site settings permissions camera microphone location notifications clipboard apps links protocols javascript images pop-ups popups pdf sound mute zoom"
+            ),
+        ],
+    ),
+    (
+        "System",
+        &[
+            entry!(
+                "performance",
+                "Performance",
+                "gauge",
+                "Memory, energy, and how fast pages open.",
+                "performance memory saver sleep unused inactive tabs moderate balanced maximum always keep these sites active exceptions dotted circle ring energy saver battery power unplugged speed preload pages preloading extended standard prefetch tab hover preview card appearance"
+            ),
+            entry!(
+                "downloads",
+                "Downloads",
+                "download",
+                "Where downloads go, and what happens when they finish.",
+                "download location folder ask where to save show downloads when they're done panel open certain file types automatically always open clear"
+            ),
+            entry!(
+                "languages",
+                "Languages",
+                "translate",
+                "Sid's languages, translation and spell check.",
+                "translate use google translate offer language always never sites site spell check spelling customize spell check dictionary learned words sid's language screens interface accept answers in my languages korean chinese japanese spanish french english"
+            ),
+            entry!(
+                "accessibility",
+                "Accessibility",
+                "access",
+                "Ways to read and move through pages more easily.",
+                "accessibility caret browsing navigate pages with a text cursor f7 captions live captions caption preferences swipe between pages trackpad voiceover zoom add accessibility features web store"
+            ),
+            entry!(
+                "system",
+                "System",
+                "wrench",
+                "Background apps, graphics, the proxy, and Sid's folders.",
+                "chrome extensions tabs engine chromium data folder log continue running background apps closed quit last window graphics acceleration gpu hardware relaunch proxy settings network"
+            ),
+            entry!(
+                "reset",
+                "Reset Settings",
+                "undo",
+                "Put Sid's settings back as they were.",
+                "reset restore defaults"
+            ),
+        ],
+    ),
+    (
+        "More",
+        &[
+            entry!(
+                "extensions",
+                "Extensions",
+                "puzzle",
+                "Browser extensions installed in this profile.",
+                "extensions add-ons"
+            ),
+            entry!(
+                "help",
+                "About Sid",
+                "info",
+                "Sid's version, and its updates.",
+                "about version chromium cef user agent update updates check for updates up to date download new version release notes"
+            ),
+        ],
+    ),
+];
+
+pub(super) const LIBRARY: &[Entry] = &[
+    entry!(
+        "history",
+        "History",
+        "history",
+        "Pages visited in this profile.",
+        "browsing visits recently viewed visited clear history"
+    ),
+    entry!(
+        "bookmarks",
+        "Bookmarks",
+        "bookmark",
+        "Pages saved in this profile.",
+        "saved favorite sites bookmarks bar folders"
+    ),
+];

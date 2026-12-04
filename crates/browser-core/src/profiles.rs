@@ -6,6 +6,8 @@ use crate::session::{load_json, save_json};
 pub struct ProfileIdentity {
     pub id: u64,
     pub name: String,
+    #[serde(default)]
+    pub color: Option<u8>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -22,6 +24,7 @@ impl ProfileDirectory {
             profiles: vec![ProfileIdentity {
                 id: 0,
                 name: default_name,
+                color: None,
             }],
             next_id: 1,
             show_on_startup: false,
@@ -47,7 +50,11 @@ impl ProfileDirectory {
         self.next_id = id
             .checked_add(1)
             .ok_or_else(|| io::Error::other("No more profile IDs"))?;
-        self.profiles.push(ProfileIdentity { id, name });
+        self.profiles.push(ProfileIdentity {
+            id,
+            name,
+            color: None,
+        });
         Ok(id)
     }
 
@@ -58,6 +65,15 @@ impl ProfileDirectory {
             .find(|profile| profile.id == id)
             .ok_or_else(|| io::Error::other("This profile is no longer available"))?
             .name = name;
+        Ok(())
+    }
+
+    pub fn set_color(&mut self, id: u64, color: Option<u8>) -> io::Result<()> {
+        self.profiles
+            .iter_mut()
+            .find(|profile| profile.id == id)
+            .ok_or_else(|| io::Error::other("This profile is no longer available"))?
+            .color = color;
         Ok(())
     }
 

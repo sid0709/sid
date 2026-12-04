@@ -1,24 +1,25 @@
 mod context_menu;
+mod events;
+mod favicon;
+mod find;
+pub(crate) mod permissions;
+
+pub(crate) use events::Events;
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod keyboard;
 
-use std::sync::mpsc::Sender;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
-use browser_core::{EngineEvent, Navigation, TabId, navigation_address};
+use browser_core::{EngineEvent, Navigation, navigation_address};
 use cef::*;
 
-#[derive(Clone)]
-struct Events {
-    id: TabId,
-    sender: Sender<EngineEvent>,
-}
+use crate::scheme::{InternalPages, SchemeRoutes, Shields};
 
-impl Events {
-    fn send(&self, event: EngineEvent) {
-        let _ = self.sender.send(event);
-    }
-}
+type PageRoute = (Arc<SchemeRoutes>, Arc<InternalPages>);
 
 #[cfg(target_os = "linux")]
 type RenderState = crate::offscreen::RenderState;
@@ -26,23 +27,36 @@ type RenderState = crate::offscreen::RenderState;
 type RenderState = ();
 
 pub(crate) fn new(
-    id: TabId,
-    sender: Sender<EngineEvent>,
-    requests: Option<RequestHandler>,
+    events: Events,
+    route: Option<PageRoute>,
     downloads: crate::downloads::Downloads,
+    accepts_focus: Arc<AtomicBool>,
+    https_only: Arc<AtomicBool>,
+    shields: Shields,
     #[cfg(target_os = "linux")] render: RenderState,
 ) -> Client {
     #[cfg(not(target_os = "linux"))]
     let render = ();
-    ClientHandlers::new(Events { id, sender }, render, requests, downloads)
+    ClientHandlers::new(
+        events,
+        render,
+        route,
+        downloads,
+        accepts_focus,
+        https_only,
+        shields,
+    )
 }
 
 wrap_client! {
     struct ClientHandlers {
         events: Events,
         render: RenderState,
-        requests: Option<RequestHandler>,
+        route: Option<PageRoute>,
         downloads: crate::downloads::Downloads,
+        accepts_focus: Arc<AtomicBool>,
+        https_only: Arc<AtomicBool>,
+        shields: Shields,
     }
     impl Client {
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
@@ -57,13 +71,25 @@ wrap_client! {
             Some(Display::new(self.events.clone()))
         }
 
+        fn permission_handler(&self) -> Option<PermissionHandler> {
+            Some(permissions::handler(self.events.clone(), self.accepts_focus.clone()))
+        }
+
+        fn find_handler(&self) -> Option<FindHandler> {
+            Some(find::new(self.events.clone()))
+        }
+
+        fn focus_handler(&self) -> Option<FocusHandler> {
+            Some(PageFocus::new(self.accepts_focus.clone(), self.events.clone()))
+        }
+
         #[cfg(any(target_os = "windows", target_os = "macos"))]
         fn keyboard_handler(&self) -> Option<KeyboardHandler> {
             Some(keyboard::new(self.events.clone()))
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
-            self.requests.clone()
+            self.route.as_ref().map(|(routes, _)| routes.request_handler(self.https_only.clone(), self.shields.clone()))
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {
@@ -71,7 +97,7 @@ wrap_client! {
         }
 
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
-            Some(Lifespan::new(self.events.clone()))
+            Some(Lifespan::new(self.events.clone(), self.route.clone()))
         }
 
         fn render_handler(&self) -> Option<RenderHandler> {
@@ -83,18 +109,36 @@ wrap_client! {
     }
 }
 
+wrap_focus_handler! {
+    struct PageFocus { accepts_focus: Arc<AtomicBool>, events: Events }
+
+    impl FocusHandler {
+        fn on_got_focus(&self, _browser: Option<&mut Browser>) {
+            self.events.send(EngineEvent::Focused(self.events.id()));
+        }
+
+        fn on_set_focus(&self, _browser: Option<&mut Browser>, _source: FocusSource) -> i32 {
+            i32::from(!self.accepts_focus.load(Ordering::Acquire))
+        }
+    }
+}
+
 wrap_display_handler! {
     struct Display { events: Events }
     impl DisplayHandler {
+        fn on_favicon_urlchange(&self, browser: Option<&mut Browser>, icons: Option<&mut CefStringList>) {
+            favicon::request(&self.events, browser, icons);
+        }
+
         fn on_address_change(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, url: Option<&CefString>) {
             if frame.is_some_and(|frame| frame.is_main() == 1) && let Some(url) = url {
-                self.events.send(EngineEvent::Address(self.events.id, url.to_string()));
+                self.events.send(EngineEvent::Address(self.events.id(), url.to_string()));
             }
         }
 
         fn on_title_change(&self, _browser: Option<&mut Browser>, title: Option<&CefString>) {
             if let Some(title) = title {
-                self.events.send(EngineEvent::Title(self.events.id, title.to_string()));
+                self.events.send(EngineEvent::Title(self.events.id(), title.to_string()));
             }
         }
     }
@@ -108,19 +152,25 @@ wrap_load_handler! {
             _browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
             error: Errorcode,
-            _message: Option<&CefString>,
+            message: Option<&CefString>,
             failed_url: Option<&CefString>,
         ) {
-            if error != Errorcode::ABORTED
-                && frame.is_some_and(|frame| frame.is_main() == 1)
-                && failed_url.is_some_and(|url| url.to_string().starts_with("sid://"))
-            {
+            if error == Errorcode::ABORTED || !frame.is_some_and(|frame| frame.is_main() == 1) {
+                return;
+            }
+            if failed_url.is_some_and(|url| url.to_string().starts_with("sid://")) {
                 eprintln!("SID: Chromium could not load a built-in page ({:?})", error.get_raw());
+            } else {
+                let reason = message
+                    .map(ToString::to_string)
+                    .filter(|message| !message.is_empty())
+                    .unwrap_or_else(|| format!("Chromium error {:?}", error.get_raw()));
+                self.events.send(EngineEvent::LoadFailed(self.events.id(), reason));
             }
         }
 
         fn on_loading_state_change(&self, _browser: Option<&mut Browser>, loading: i32, back: i32, forward: i32) {
-            self.events.send(EngineEvent::Navigation(self.events.id, Navigation {
+            self.events.send(EngineEvent::Navigation(self.events.id(), Navigation {
                 loading: loading != 0, can_go_back: back != 0, can_go_forward: forward != 0,
             }));
         }
@@ -128,7 +178,7 @@ wrap_load_handler! {
 }
 
 wrap_life_span_handler! {
-    struct Lifespan { events: Events }
+    struct Lifespan { events: Events, route: Option<PageRoute> }
     impl LifeSpanHandler {
         fn on_before_popup(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>,
             _popup_id: i32, url: Option<&CefString>, _name: Option<&CefString>,
@@ -147,13 +197,22 @@ wrap_life_span_handler! {
                 }
             });
             if let Some(url) = target {
-                self.events.send(EngineEvent::OpenTab(self.events.id, url));
+                self.events.send(EngineEvent::OpenTab(self.events.id(), url));
             }
             1
         }
 
-        fn on_before_close(&self, _browser: Option<&mut Browser>) {
-            self.events.send(EngineEvent::Closed(self.events.id));
+        fn on_after_created(&self, browser: Option<&mut Browser>) {
+            if let (Some(browser), Some((routes, pages))) = (browser, &self.route) {
+                routes.attach(browser, pages.clone());
+            }
+        }
+
+        fn on_before_close(&self, browser: Option<&mut Browser>) {
+            if let (Some(browser), Some((routes, _))) = (browser, &self.route) {
+                routes.detach(browser);
+            }
+            self.events.send(EngineEvent::Closed(self.events.id()));
         }
     }
 }

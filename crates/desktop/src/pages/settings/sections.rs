@@ -1,0 +1,36 @@
+use super::{
+    InternalUrl, PageSnapshot, about::about_sid, agent, appearance::appearance, browsing,
+    content::site_settings, privacy::privacy, search::search, start_page::start_page, system,
+};
+
+pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> String {
+    match id {
+        "agent" => agent::agent(snap),
+        "profiles" => super::profiles::page(snap),
+        "memory" => super::vault::page(snap),
+        "sign-in" => super::autofill::sign_in(snap),
+        "autofill" => super::autofill::autofill(snap),
+        "connected-apps" => super::connections::apps(snap),
+        "plugins" => super::plugins::page(snap),
+        "command-line" => super::command_line::page(),
+        "lasso" => super::lasso::page(snap),
+        "diary" => super::diary::page(snap),
+        "appearance" => appearance(snap),
+        "search" => search(snap),
+        "defaultBrowser" => browsing::default_browser(snap),
+        "onStartup" => browsing::startup(snap),
+        "start-page" => start_page(snap),
+        "privacy" => privacy(snap),
+        "history" => super::library::history(url, snap),
+        "bookmarks" => super::library::bookmarks(url, snap),
+        "content" => site_settings(url, snap),
+        "performance" => super::performance::page(snap),
+        "downloads" => super::downloads::page(snap),
+        "languages" => super::languages::page(snap),
+        "accessibility" => super::accessibility::page(snap),
+        "system" => system::system(snap),
+        "reset" => system::reset(),
+        "help" => about_sid(),
+        _ => String::new(),
+    }
+}

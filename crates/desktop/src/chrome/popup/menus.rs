@@ -1,4 +1,4 @@
-use browser_core::{NEW_TAB, NavigationCommand, TabId};
+use browser_core::{NEW_TAB, TabId};
 use gpui::{Context, Div, div, prelude::*};
 
 use crate::{
@@ -10,100 +10,6 @@ use crate::{
 
 use super::{Popup, body, detail, row, scroll};
 
-pub(super) fn tab(
-    browser: &BrowserWindow,
-    id: TabId,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Div {
-    let Some(tab) = browser.tabs.iter().find(|tab| tab.id == id) else {
-        return body("Tab", palette);
-    };
-    let address = tab.address.clone();
-    super::menu_body(palette)
-        .child(
-            row("new-tab-right", "plus", "New Tab to the Right", palette).on_click(
-                cx.listener(move |view, _, window, cx| view.new_tab_after(id, window, cx)),
-            ),
-        )
-        .when(!tab.pinned, |menu| {
-            menu.child(
-                row("group-tab", "folder", "Add Tab to Group…", palette).on_click(cx.listener(
-                    move |view, _, window, cx| {
-                        view.begin_input(Popup::GroupTab(id), "", window, cx)
-                    },
-                )),
-            )
-            .child(
-                row("move-tab-workspace", "move", "Move to Workspace…", palette).on_click(
-                    cx.listener(move |view, _, window, cx| {
-                        view.toggle_popup(Popup::MoveTab(id), window, cx)
-                    }),
-                ),
-            )
-        })
-        .when(tab.group.is_some(), |menu| {
-            menu.child(
-                row("ungroup-tab", "close", "Remove from Group", palette).on_click(cx.listener(
-                    move |view, _, window, cx| {
-                        view.tabs.set_group(id, None);
-                        view.close_popup(window, cx);
-                    },
-                )),
-            )
-        })
-        .child(super::separator(palette))
-        .child(
-            row("reload-tab", "reload", "Reload", palette).on_click(cx.listener(
-                move |view, _, window, cx| {
-                    view.activate(id, window, cx);
-                    view.command(NavigationCommand::Reload);
-                },
-            )),
-        )
-        .child(row("duplicate-tab", "copy", "Duplicate", palette).on_click(
-            cx.listener(move |view, _, window, cx| {
-                view.open_url(address.clone(), true, window, cx)
-            }),
-        ))
-        .child(
-            row(
-                "pin-tab",
-                "pin",
-                if tab.pinned { "Unpin" } else { "Pin" },
-                palette,
-            )
-            .on_click(cx.listener(move |view, _, window, cx| {
-                view.tabs.toggle_pin(id);
-                view.close_popup(window, cx);
-            })),
-        )
-        .child(super::separator(palette))
-        .child(super::context::tab_layout(browser, palette, cx))
-        .child(super::separator(palette))
-        .child(
-            row("menu-close-tab", "close", "Close", palette)
-                .on_click(cx.listener(move |view, _, window, cx| view.close(id, window, cx))),
-        )
-        .child(
-            row("close-other-tabs", "close", "Close Other Tabs", palette).on_click(
-                cx.listener(move |view, _, window, cx| close_related(view, id, false, window, cx)),
-            ),
-        )
-        .child(
-            row(
-                "close-tabs-right",
-                "close",
-                "Close Tabs to the Right",
-                palette,
-            )
-            .on_click(
-                cx.listener(move |view, _, window, cx| close_related(view, id, true, window, cx)),
-            ),
-        )
-        .child(super::context::reopen(browser, palette, cx))
-}
-
 pub(super) fn close_related(
     browser: &mut BrowserWindow,
     id: TabId,
@@ -111,54 +17,11 @@ pub(super) fn close_related(
     window: &mut gpui::Window,
     cx: &mut Context<BrowserWindow>,
 ) {
+    let tabs = browser.tabs.related_to_close(id, to_right);
     browser.activate(id, window, cx);
-    let tabs: Vec<_> = browser
-        .tabs
-        .visible()
-        .map(|tab| (tab.id, tab.pinned))
-        .collect();
-    let first = if to_right {
-        tabs.iter()
-            .position(|(tab, _)| *tab == id)
-            .map_or(tabs.len(), |index| index + 1)
-    } else {
-        0
-    };
-    for (tab, pinned) in tabs.into_iter().skip(first) {
-        if tab != id && !pinned {
-            browser.close(tab, window, cx);
-        }
+    for tab in tabs {
+        browser.close(tab, window, cx);
     }
-}
-
-pub(super) fn move_tab(
-    browser: &BrowserWindow,
-    tab: TabId,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Div {
-    body("Move to Workspace", palette).child(
-        scroll("workspace-destinations").children(
-            browser
-                .workspace_names()
-                .enumerate()
-                .filter(|(index, _)| *index != browser.tabs.workspace())
-                .map(|(index, name)| {
-                    row(
-                        ("tab-workspace", index),
-                        workspace_style(index).0,
-                        name.to_owned(),
-                        palette,
-                    )
-                    .on_click(cx.listener(move |view, _, window, cx| {
-                        if view.tabs.move_to_workspace(tab, index) {
-                            view.selection_changed(window, cx);
-                        }
-                        view.close_popup(window, cx);
-                    }))
-                }),
-        ),
-    )
 }
 
 pub(super) fn workspaces(
@@ -196,12 +59,18 @@ pub(super) fn site(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
     if tab.address == NEW_TAB {
         return body("Sid Start Page", palette).child(detail("Built into Sid", palette));
     }
-    let https = tab.address.starts_with("https://");
+    let security = if tab.address.starts_with("sid://") {
+        "Built into Sid"
+    } else if tab.address.starts_with("https://") {
+        "HTTPS"
+    } else {
+        "HTTP"
+    };
     let host = url::Url::parse(&tab.address)
         .ok()
         .and_then(|url| url.host_str().map(str::to_owned));
     body(host.unwrap_or_else(|| "Site Information".into()), palette)
-        .child(detail(if https { "HTTPS" } else { "HTTP" }, palette))
+        .child(detail(security, palette))
         .child(
             row("site-copy-address", "link", "Copy Address", palette).on_click(cx.listener(
                 |view, _, window, cx| {

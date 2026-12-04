@@ -25,6 +25,9 @@ actions!(
         Copy,
         Submit,
         CancelEdit,
+        SiteSearchShortcut,
+        NextSuggestion,
+        PreviousSuggestion,
     ]
 );
 
@@ -63,6 +66,10 @@ impl AddressBar {
             last_bounds: None,
             selecting: false,
         }
+    }
+
+    pub(crate) fn has_selection(&self) -> bool {
+        !self.selected_range.is_empty()
     }
 
     pub fn text(&self) -> &str {

@@ -2,13 +2,13 @@ use std::{path::PathBuf, sync::mpsc, thread};
 
 use browser_core::{Bookmark, Link, NEW_TAB, Profile, Tabs};
 
-pub(super) struct ProfileWriter {
+pub(crate) struct ProfileWriter {
     sender: Option<mpsc::Sender<Profile>>,
     worker: Option<thread::JoinHandle<()>>,
 }
 
 impl ProfileWriter {
-    pub(super) fn new(path: PathBuf) -> Self {
+    pub(crate) fn new(path: PathBuf) -> Self {
         let (sender, inbox) = mpsc::channel::<Profile>();
         let worker = thread::spawn(move || {
             while let Ok(mut profile) = inbox.recv() {
@@ -26,7 +26,7 @@ impl ProfileWriter {
         }
     }
 
-    pub(super) fn save(&self, profile: &Profile) {
+    pub(crate) fn save(&self, profile: &Profile) {
         if let Some(sender) = &self.sender {
             let _ = sender.send(profile.clone());
         }

@@ -69,6 +69,10 @@ fn resolve_input(
             return url.into();
         }
     }
+    search_address(search_endpoint, input)
+}
+
+pub fn search_address(search_endpoint: &str, input: &str) -> String {
     let Some(mut search) = web_address(search_endpoint)
         .and_then(|url| Url::parse(&url).ok())
         .filter(Url::has_host)
@@ -101,7 +105,10 @@ mod tests {
         assert!(web_address("https://name:secret@example.org").is_none());
         assert_eq!(resolve_address("https://name:secret@example.org"), NEW_TAB);
         assert_eq!(resolve_address("sid://settings"), "sid://settings");
-        assert_eq!(resolve_address("chrome://extensions"), "sid://extensions");
+        assert_eq!(
+            resolve_address("chrome://extensions"),
+            "sid://settings/extensions"
+        );
         assert_eq!(resolve_address("about:version"), "sid://settings/help");
         assert_eq!(resolve_address("sid://newtab"), NEW_TAB);
         assert_eq!(resolve_address("chrome://help"), "sid://settings/help");

@@ -1,4 +1,7 @@
+mod live;
 mod view;
+
+pub use live::{LiveQuestion, LiveQuestionKind, LiveRequest};
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -66,6 +69,9 @@ pub struct AgentHome {
     on_browser: Option<Box<dyn Fn(&mut Window, &mut App)>>,
     scrolled_messages: usize,
     compact_pane: view::Pane,
+    live: Option<live::Live>,
+    demo_view: Option<Entity<Self>>,
+    demo_parent: Option<gpui::WeakEntity<Self>>,
 }
 
 struct PendingQuestion {
@@ -94,11 +100,15 @@ enum CueKind {
     AnalyzeClose,
     Ask,
     Spawn,
-    Unbusy,
 }
 
 impl AgentHome {
     pub fn new(cx: &mut Context<Self>) -> Self {
+        Self::build(None, cx)
+    }
+
+    fn build(demo_parent: Option<gpui::WeakEntity<Self>>, cx: &mut Context<Self>) -> Self {
+        let demo = demo_parent.is_some();
         let (today_date, friday_label) = today_and_friday_labels();
         let prompt = cx.new(|cx| AgentPrompt::new(cx, "Ask Sid anything — or give him an order…"));
         let mut home = Self {
@@ -109,7 +119,11 @@ impl AgentHome {
             rects: SharedRects::default(),
             chat_scroll: ScrollHandle::new(),
             missions_scroll: ScrollHandle::new(),
-            today_items: data::initial_today_items(),
+            today_items: if demo {
+                data::initial_today_items()
+            } else {
+                Vec::new()
+            },
             today_date,
             friday_label,
             messages: Vec::new(),
@@ -144,13 +158,26 @@ impl AgentHome {
             on_browser: None,
             scrolled_messages: 0,
             compact_pane: view::Pane::Chat,
+            live: if demo {
+                None
+            } else {
+                Some(live::Live::default())
+            },
+            demo_view: None,
+            demo_parent,
         };
-        home.seed_nodes();
-        home.seed_missions();
+        if demo {
+            home.seed_nodes();
+            home.seed_missions();
+        }
         home.push_sid(
             Some("Sid".into()),
             false,
-            "Good morning, Andrew. Three missions are already moving — the gift for Sora needs your pick. Tell me anything, or tap Run demo.".into(),
+            if demo {
+                "Good morning, Andrew. Three missions are already moving — the gift for Sora needs your pick. Tell me anything, or tap Run demo."
+            } else {
+                "Ask me a question or give me a browser mission."
+            }.into(),
             None,
         );
         home.cues.push_back(Cue::At(
@@ -171,15 +198,46 @@ impl AgentHome {
     }
 
     pub(crate) fn now_minutes(&self) -> f64 {
-        START_MINUTES + self.now_ms() / 60_000.0
+        if self.showing_demo() {
+            START_MINUTES + self.now_ms() / 60_000.0
+        } else {
+            let now = time::OffsetDateTime::now_local()
+                .unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+            f64::from(now.hour()) * 60.0 + f64::from(now.minute())
+        }
+    }
+
+    pub(crate) fn showing_demo(&self) -> bool {
+        self.demo_parent.is_some()
+    }
+
+    pub(crate) fn toggle_demo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(parent) = &self.demo_parent {
+            let _ = parent.update(cx, |home, cx| {
+                home.demo_view = None;
+                home.focus_prompt(window, cx);
+            });
+        } else {
+            let parent = cx.weak_entity();
+            let prefs = self.prefs;
+            let demo = cx.new(|cx| {
+                let mut home = Self::build(Some(parent), cx);
+                home.prefs = prefs;
+                home.sync_prompt_colors(cx);
+                home
+            });
+            demo.update(cx, |home, cx| home.focus_prompt(window, cx));
+            self.demo_view = Some(demo);
+            cx.notify();
+        }
     }
 
     pub(crate) fn has_browser_switch(&self) -> bool {
-        self.on_browser.is_some()
+        self.on_browser.is_some() || self.showing_demo()
     }
 
     pub(crate) fn answering(&self) -> bool {
-        self.pending_question.is_some()
+        self.pending_question.is_some() || self.live_answering()
     }
 
     pub(crate) fn current_state_label(&self) -> (String, String) {
@@ -208,10 +266,19 @@ impl AgentHome {
         cx.notify();
     }
 
+    pub fn focus_live_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.demo_view.is_none() {
+            self.focus_prompt(window, cx);
+        }
+    }
+
     pub(crate) fn submit_or_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.prompt.read(cx).text().trim().to_owned();
         if text.is_empty() {
             self.focus_prompt(window, cx);
+            if self.live_running() {
+                return;
+            }
             self.set_sid(SidClip::Listen, "Yes?".into(), " · I’m listening".into());
             self.cue_sid(1600.0, SidClip::Idle, "Idle", " · ready when you are");
             return;
@@ -221,6 +288,11 @@ impl AgentHome {
     }
 
     pub(crate) fn trigger_mic(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.showing_demo() {
+            self.focus_prompt(window, cx);
+            self.push_sid(None, false, "Type your request in the prompt.".into(), None);
+            return;
+        }
         if self.busy && self.pending_question.is_none() {
             return;
         }
@@ -240,6 +312,8 @@ impl AgentHome {
     pub(crate) fn request_browser_mode(&mut self, window: &mut Window, cx: &mut App) {
         if let Some(switch) = &self.on_browser {
             switch(window, cx);
+        } else if let Some(parent) = &self.demo_parent {
+            let _ = parent.update(cx, |home, cx| home.request_browser_mode(window, cx));
         }
     }
 
@@ -296,6 +370,9 @@ impl AgentHome {
     }
 
     pub(crate) fn hand_off_today(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        if self.live_running() {
+            return;
+        }
         let Some(index) = self.today_items.iter().position(|item| item.id == id) else {
             return;
         };
@@ -354,6 +431,10 @@ impl AgentHome {
             let message_id = pending.message_id;
             self.finish_question(message_id, key, text);
             cx.notify();
+            return;
+        }
+        if !demo && self.live.is_some() && (!self.busy || self.live_running()) {
+            self.submit_live(text, cx);
             return;
         }
         if self.busy {
@@ -446,13 +527,20 @@ impl AgentHome {
 
     pub(crate) fn answer_question(
         &mut self,
+        message_id: usize,
         choice: String,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.answer_live(message_id, choice.clone(), cx) {
+            return;
+        }
         let Some(pending) = self.pending_question.as_ref() else {
             return;
         };
+        if pending.message_id != message_id {
+            return;
+        }
         let key = pending.key;
         let message_id = pending.message_id;
         self.finish_question(message_id, key, choice);
@@ -914,9 +1002,13 @@ impl AgentHome {
             self.hovered_node = None;
             self.pinned_tip_until = 0.0;
         }
-        self.tick_missions(dt, now);
-        self.tick_cues(now);
-        self.tick_pops(now);
+        if self.showing_demo() {
+            self.tick_missions(dt, now);
+            self.tick_pops(now);
+        }
+        if !self.live_running() {
+            self.tick_cues(now);
+        }
         self.tick_flows(now);
         self.pulses
             .retain(|pulse| now - pulse.start_ms < pulse.dur_ms * 1.25);
@@ -1126,10 +1218,6 @@ impl AgentHome {
                 }
                 CueKind::Ask => self.ask_next(),
                 CueKind::Spawn => self.spawn_from_plan(),
-                CueKind::Unbusy => {
-                    self.busy = false;
-                    self.demo = false;
-                }
             }
         }
     }
@@ -1314,7 +1402,7 @@ impl AgentHome {
     }
 
     fn tick_flows(&mut self, now: f64) {
-        if !self.prefs.calm && self.rand_unit() < 0.02 {
+        if self.showing_demo() && !self.prefs.calm && self.rand_unit() < 0.02 {
             let index = (self.rand_unit() * MEMORIES.len() as f32) as usize % MEMORIES.len();
             let memory = MEMORIES[index];
             if let Some(skill) = memory.links.first().copied() {

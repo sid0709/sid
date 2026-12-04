@@ -61,6 +61,7 @@ pub(super) fn render(
             height,
             browser.start_spin,
             focused,
+            browser.profile.preferences.start_motion,
         ))
         .child(search(browser, palette, focused, color, cx))
         .when(browser.profile.start_shortcuts, |page| {

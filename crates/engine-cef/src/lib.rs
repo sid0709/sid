@@ -5,14 +5,20 @@ mod host;
 mod page;
 mod runtime;
 mod scheme;
+pub mod shields;
+
+#[cfg(target_os = "macos")]
+mod inspector;
 
 #[cfg(target_os = "linux")]
 mod offscreen;
 
-pub use automation::{PageReply, PageRequest};
+pub use automation::{PageInteraction, PageReply, PageRequest, TranslationRequest};
 pub use downloads::{Download, DownloadState};
+#[cfg(target_os = "windows")]
+pub use host::capture::CapturePolicy;
 pub use host::{OverlayRect, Viewport};
-pub use runtime::{Engine, Runtime, Startup, Storage};
+pub use runtime::{BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, Runtime, Startup, Storage};
 pub use scheme::{Extension, InternalPage, InternalRequest};
 
 #[cfg(target_os = "linux")]

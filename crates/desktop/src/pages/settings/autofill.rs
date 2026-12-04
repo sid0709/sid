@@ -1,0 +1,199 @@
+use crate::private_data::{RecordKind, Summary};
+
+use super::{PageSnapshot, controls::*, esc};
+
+pub(super) fn sign_in(snap: &PageSnapshot) -> String {
+    if snap.guest {
+        return guest();
+    }
+    let toggle = row(
+        "Fill saved sign-ins",
+        "Use Autofill from a site's page menu to fill a saved sign-in.",
+        &switch(
+            "fill-logins",
+            "sign-in",
+            "Fill saved sign-ins",
+            snap.preferences.autofill.logins,
+        ),
+    );
+    let records = entries(snap, RecordKind::Login, "sign-in");
+    let editable = editor(RecordKind::Login, "sign-in", None, "Add a sign-in");
+    group(
+        "Saved sign-ins",
+        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store.",
+        &(toggle + &records + &editable + &refresh("sign-in")),
+    )
+}
+
+pub(super) fn autofill(snap: &PageSnapshot) -> String {
+    if snap.guest {
+        return guest();
+    }
+    let fill = &snap.preferences.autofill;
+    [
+        autofill_group(
+            snap,
+            RecordKind::Card,
+            "Payment methods",
+            "Fill payment methods",
+            "fill-cards",
+            fill.cards,
+        ),
+        autofill_group(
+            snap,
+            RecordKind::Address,
+            "Addresses",
+            "Fill addresses",
+            "fill-addresses",
+            fill.addresses,
+        ),
+        card(&refresh("autofill")),
+    ]
+    .concat()
+}
+
+fn autofill_group(
+    snap: &PageSnapshot,
+    kind: RecordKind,
+    title: &str,
+    label: &str,
+    key: &str,
+    enabled: bool,
+) -> String {
+    let toggle = row(
+        label,
+        "Choose an entry from Autofill in the page menu.",
+        &switch(key, "autofill", label, enabled),
+    );
+    let add = if kind == RecordKind::Card {
+        "Add a card"
+    } else {
+        "Add an address"
+    };
+    group(
+        title,
+        "",
+        &(toggle + &entries(snap, kind, "autofill") + &editor(kind, "autofill", None, add)),
+    )
+}
+
+fn guest() -> String {
+    card(&row(
+        "Private browsing session",
+        "Saved entries are available in a regular profile.",
+        "",
+    ))
+}
+
+fn refresh(back: &str) -> String {
+    row(
+        "Update the list",
+        "",
+        &submit("private-refresh", "refresh", back, "Refresh"),
+    )
+}
+
+fn entries(snap: &PageSnapshot, kind: RecordKind, back: &str) -> String {
+    snap.private_rows
+        .iter()
+        .filter(|record| record.kind == kind)
+        .map(|record| {
+            let remove = form(
+                "private-delete",
+                back,
+                &(hidden("id", &record.id) + &hidden("kind", kind_key(kind))),
+                "Remove",
+            );
+            let remove = disclosure("Remove", &remove);
+            row(
+                &record.title,
+                &record.detail,
+                &(editor(kind, back, Some(record), "Edit") + &remove),
+            )
+        })
+        .collect()
+}
+
+fn editor(kind: RecordKind, back: &str, entry: Option<&Summary>, label: &str) -> String {
+    let id = entry.map_or("", |entry| entry.id.as_str());
+    let title = entry.map_or("", |entry| entry.title.as_str());
+    let detail = entry.map_or("", |entry| entry.detail.as_str());
+    let fields = match kind {
+        RecordKind::Login => [
+            input("origin", "Site", title, "https://example.com"),
+            input("username", "Username", detail, "Username"),
+            password("password", "Password"),
+        ]
+        .concat(),
+        RecordKind::Card => [
+            input("name", "Name on card", "", "Name on card"),
+            password("number", "Card number"),
+            input("month", "Expiry month", "", "MM"),
+            input("year", "Expiry year", "", "YYYY"),
+        ]
+        .concat(),
+        RecordKind::Address => {
+            let address = entry.and_then(|entry| entry.address.as_ref());
+            [
+                ("name", "Name", title),
+                ("street", "Street and number", detail),
+                (
+                    "organization",
+                    "Organization",
+                    address.map_or("", |item| &item.organization),
+                ),
+                ("city", "City", address.map_or("", |item| &item.city)),
+                (
+                    "region",
+                    "State or region",
+                    address.map_or("", |item| &item.region),
+                ),
+                (
+                    "postal",
+                    "Postal code",
+                    address.map_or("", |item| &item.postal),
+                ),
+                (
+                    "country",
+                    "Two-letter country code",
+                    address.map_or("", |item| &item.country),
+                ),
+                ("tel", "Phone", address.map_or("", |item| &item.tel)),
+                ("email", "Email", address.map_or("", |item| &item.email)),
+            ]
+            .into_iter()
+            .map(|(key, label, value)| input(key, label, value, label))
+            .collect()
+        }
+        _ => return String::new(),
+    };
+    let action = format!("sid://settings/apply/private-save?back={back}");
+    let form = format!(
+        r#"<form class="form-controls" autocomplete="off" method="post" action="{action}"><!--sid-form-token-->{}{}{fields}<button class="button" type="submit">Save</button></form>"#,
+        hidden("kind", kind_key(kind)),
+        hidden("id", id),
+    );
+    disclosure(label, &form)
+}
+
+fn password(name: &str, label: &str) -> String {
+    format!(
+        r#"<input class="field" type="password" maxlength="1000" name="{name}" aria-label="{label}" placeholder="{label}" autocomplete="off" required>"#
+    )
+}
+
+fn disclosure(label: &str, control: &str) -> String {
+    format!(
+        r#"<details class="confirm"><summary class="button">{}</summary><div>{control}</div></details>"#,
+        esc(label)
+    )
+}
+
+fn kind_key(kind: RecordKind) -> &'static str {
+    match kind {
+        RecordKind::Login => "login",
+        RecordKind::Card => "card",
+        RecordKind::Address => "address",
+        _ => "",
+    }
+}

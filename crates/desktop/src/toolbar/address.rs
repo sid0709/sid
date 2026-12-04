@@ -22,6 +22,7 @@ pub(super) fn render(
     let editing = browser.address.read(cx).focus_handle(cx).is_focused(window);
     let start = browser.shows_start_page();
     let accent = chrome::accent(palette);
+    let ask_reveal = 1. - browser.sidebar.motion().0;
     let mut pill = div()
         .id("omnibox")
         .on_mouse_down(
@@ -37,10 +38,10 @@ pub(super) fn render(
         .items_center()
         .gap(px(8.))
         .pl(px(6.))
-        .pr(px(if browser.sidebar.open || width < 250. {
+        .pr(px(if width < 250. {
             9.
         } else {
-            5.
+            9. - 4. * ask_reveal
         }))
         .rounded_full()
         .border_1()
@@ -64,7 +65,18 @@ pub(super) fn render(
                 palette.ink,
             ))
         } else {
-            chrome_button(if start { "home" } else { "controls" }, 32., palette, true).on_click(
+            let glyph = if start {
+                "home"
+            } else if browser
+                .tabs
+                .active()
+                .is_some_and(|tab| tab.address.starts_with("sid://settings"))
+            {
+                "gear"
+            } else {
+                "controls"
+            };
+            chrome_button(glyph, 32., palette, true).on_click(
                 cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)),
             )
         });
@@ -105,8 +117,18 @@ pub(super) fn render(
                 );
         }
     }
-    if !browser.sidebar.open && width >= 250. {
-        pill = pill.child(ask(palette, cx));
+    if ask_reveal > 0. && width >= 250. {
+        let button_width = if cfg!(target_os = "macos") { 98. } else { 112. };
+        pill = pill.child(
+            div()
+                .h(px(34.))
+                .w(px(button_width * ask_reveal))
+                .flex_none()
+                .when(ask_reveal < 1., |clip| {
+                    clip.overflow_hidden().opacity(ask_reveal)
+                })
+                .child(ask(button_width, palette, cx)),
+        );
     }
     pill
 }
@@ -116,6 +138,24 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
         .tabs
         .active()
         .map_or(NEW_TAB, |tab| tab.address.as_str());
+    if !browser.profile.show_full_urls
+        && let Some(browser_core::Route::Page(page)) = browser_core::route(address)
+        && page.host == "settings"
+    {
+        let label = match page.path.as_str() {
+            "extensions" => "Extensions",
+            "downloads/history" => "Downloads",
+            "bookmarks" => "Bookmarks",
+            "history" => "History",
+            _ => "Settings",
+        };
+        return vec![
+            div()
+                .truncate()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(label),
+        ];
+    }
     if address.starts_with("sid://") || (browser.profile.show_full_urls && address != NEW_TAB) {
         return vec![div().min_w_0().truncate().child(address.to_owned())];
     }
@@ -144,9 +184,10 @@ fn address_label(browser: &BrowserWindow, palette: Palette) -> Vec<Div> {
     labels
 }
 
-fn ask(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+fn ask(width: f32, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
     div()
         .id("ask-sid")
+        .w(px(width))
         .h(px(34.))
         .flex_none()
         .flex()

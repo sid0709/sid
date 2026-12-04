@@ -1,4 +1,5 @@
-use browser_core::{EngineEvent, NavigationCommand};
+use browser_core::{EngineEvent, NEW_TAB, NavigationCommand};
+use engine_cef::Viewport;
 use gpui::{Context, SharedString, Window};
 use raw_window_handle::HasWindowHandle;
 
@@ -10,32 +11,95 @@ impl BrowserWindow {
             return false;
         }
         self.apply_internal_pages(window, cx);
+        self.refresh_shared_profile(cx);
+        #[cfg(target_os = "windows")]
+        if let Err(error) = self.engine.update_extensions_capture(
+            cx.global::<crate::app::RuntimeSettings>().preferences().exclude_from_capture,
+        ) {
+            eprintln!("Sid: Could not update extensions window capture exclusion: {error}");
+        }
+        let recent_downloads = self.engine.download_toolbar_visible();
+        if recent_downloads != self.recent_downloads {
+            self.recent_downloads = recent_downloads;
+            if !self.full_agent {
+                cx.notify();
+            }
+        }
+        if self.full_run.is_some() || self.sidebar.has_run() {
+            let _ = self.engine.take_completed_downloads();
+        } else if window.is_window_active() && !self.full_agent {
+            let (show, files) = self.engine.take_completed_downloads();
+            for path in files {
+                if path.is_file()
+                    && self
+                        .profile
+                        .preferences
+                        .downloads
+                        .opens_automatically(&path)
+                    && let Ok(address) = url::Url::from_file_path(path)
+                {
+                    cx.open_url(address.as_str());
+                }
+            }
+            if show && self.profile.preferences.downloads.show_on_completion {
+                self.open_builtin("sid://settings/downloads/history", window, cx);
+            }
+        }
         for event in self.engine.take_events() {
             match event {
+                EngineEvent::FindResult { tab, count, active } => {
+                    self.find_result(tab, count, active, cx);
+                }
+                EngineEvent::Permission(tab, prompt) => {
+                    self.ask_site_permission(tab, prompt, window, cx)
+                }
                 EngineEvent::Shortcut(id, shortcut) => {
                     if self.tabs.active().is_some_and(|tab| tab.id == id) {
                         window.dispatch_action(crate::keymap::action_for(shortcut), cx);
                     }
                 }
+                EngineEvent::Focused(id) => {
+                    if !self.full_agent
+                        && self
+                            .tabs
+                            .active_split()
+                            .is_some_and(|(left, right)| left == id || right == id)
+                        && self.tabs.active().is_some_and(|tab| tab.id != id)
+                    {
+                        self.tabs.activate(id);
+                        self.selection_changed(window, cx);
+                        window.focus(&self.page_focus);
+                    }
+                }
                 EngineEvent::PageMenu(id, menu) => {
-                    if !self.full_agent && self.tabs.active().is_some_and(|tab| tab.id == id) {
+                    let visible = self.tabs.active().is_some_and(|tab| tab.id == id)
+                        || self.visible_split_partner() == Some(id);
+                    let bounds = visible.then(|| self.viewport.bounds_for(id)).flatten();
+                    if !self.full_agent
+                        && let Some(bounds) = bounds
+                    {
+                        if self.tabs.activate(id) {
+                            self.selection_changed(window, cx);
+                        }
                         let location = (menu.x as f32, menu.y as f32);
                         self.page_menu = menu;
-                        if let Some(bounds) = self.viewport.bounds() {
-                            self.show_context(
-                                crate::chrome::popup::Popup::Page,
-                                gpui::point(
-                                    gpui::px(bounds.x as f32 + location.0),
-                                    gpui::px(bounds.y as f32 + location.1),
-                                ),
-                                window,
-                                cx,
-                            );
-                        }
+                        self.show_context(
+                            crate::chrome::popup::Popup::Page,
+                            gpui::point(
+                                gpui::px(bounds.x as f32 + location.0),
+                                gpui::px(bounds.y as f32 + location.1),
+                            ),
+                            window,
+                            cx,
+                        );
                     }
                 }
                 EngineEvent::OpenTab(source, address) => {
-                    if self.sidebar.follows_popup(source)
+                    if (self.sidebar.follows_popup(source)
+                        || self
+                            .full_run
+                            .as_ref()
+                            .is_some_and(|run| run.follows_popup(source)))
                         && self.tabs.active().is_some_and(|tab| tab.id == source)
                     {
                         self.engine
@@ -45,7 +109,23 @@ impl BrowserWindow {
                         self.selection_changed(window, cx);
                     }
                 }
+                EngineEvent::Favicon { tab, address, png } => {
+                    if self.tabs.iter().any(|item| item.id == tab && item.address == address)
+                        && self.favicons.update(tab, address, &png, window)
+                    {
+                        cx.notify();
+                    }
+                }
+                EngineEvent::LoadFailed(id, reason) => {
+                    self.sidebar.report_load_failure(id, &reason);
+                    if let Some(run) = &mut self.full_run {
+                        run.report_load_failure(id, &reason);
+                    }
+                }
                 EngineEvent::Closed(id) => {
+                    self.favicons.remove(id, window);
+                    self.forget_translation(id);
+                    self.discard_tab_preview(id, window);
                     if self.tabs.close(id) {
                         self.ensure_tab(window, cx);
                     }
@@ -55,11 +135,27 @@ impl BrowserWindow {
                         EngineEvent::Navigation(id, nav) if !nav.loading => Some(*id),
                         _ => None,
                     };
+                    let address_changed = match &event {
+                        EngineEvent::Address(id, _) => Some(*id),
+                        _ => None,
+                    };
                     if self.tabs.apply(event) {
-                        if let Some(id) = visited
-                            && let Some(tab) = self.tabs.iter().find(|tab| tab.id == id)
-                            && self.profile.record_visit(tab.label(), &tab.address)
-                        {
+                        if let Some(id) = address_changed {
+                            self.apply_tab_mute(id);
+                            self.forget_translation(id);
+                            self.discard_tab_preview(id, window);
+                        }
+                        if let Some(id) = visited {
+                            self.engine.update_internal_appearance(id, self.is_light());
+                            self.discover_search(id, window, cx);
+                            self.capture_tab_preview(id, window, cx);
+                        }
+                        let recorded = visited
+                            .and_then(|id| self.tabs.iter().find(|tab| tab.id == id))
+                            .is_some_and(|tab| {
+                                self.profile.record_visit(tab.label(), &tab.address)
+                            });
+                        if recorded {
                             self.save_profile();
                         }
                         self.refresh_selected(window, cx);
@@ -73,13 +169,16 @@ impl BrowserWindow {
                 self.engine.hide_active();
             }
         } else if let (Some(viewport), Some(tab), Ok(parent)) = (
-            self.viewport.bounds(),
+            self.tabs
+                .active()
+                .and_then(|tab| self.viewport.bounds_for(tab.id)),
             self.tabs.active(),
             HasWindowHandle::window_handle(window),
         ) {
             let error = match self.engine.show(tab.id, &tab.address, parent, viewport) {
                 Ok(changed) => {
                     if changed {
+                        self.apply_tab_mute(tab.id);
                         self.engine.focus(self.page_focus.is_focused(window));
                     }
                     None
@@ -93,13 +192,60 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
-        self.poll_agent(window, cx);
-        #[cfg(target_os = "linux")]
-        if self
-            .viewport
-            .update_frames(self.tabs.active().map(|tab| tab.id), &self.engine, window)
+        self.sync_split(window);
+        if self.full_agent
+            && let (Some(run), Some(tab), Ok(parent)) = (
+                &self.full_run,
+                self.tabs.active(),
+                HasWindowHandle::window_handle(window),
+            )
+            && run.tab == tab.id
+            && (tab.address != NEW_TAB || self.engine.has_page(tab.id))
         {
-            cx.notify();
+            let viewport = self.viewport.bounds().unwrap_or_else(|| {
+                let size = window.viewport_size();
+                Viewport {
+                    x: 0,
+                    y: 0,
+                    width: (size.width.to_f64() as i32).max(1),
+                    height: (size.height.to_f64() as i32).max(1),
+                    scale: window.scale_factor(),
+                }
+            });
+            if let Err(error) =
+                self.engine
+                    .prepare_background(tab.id, &tab.address, parent, viewport)
+            {
+                self.finish_full_agent(Err(error.to_string()), window, cx);
+            }
+        } else {
+            self.engine.hide_background();
+        }
+        let performance = &self.profile.preferences.performance;
+        self.engine
+            .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
+                self.tabs
+                    .iter()
+                    .find(|tab| tab.id == id)
+                    .is_some_and(|tab| tab.pinned)
+                    || browser_core::site_origin(address)
+                        .is_some_and(|origin| performance.keep_active.contains(&origin))
+            });
+        self.poll_full_agent(window, cx);
+        self.poll_agent(window, cx);
+        self.sync_lasso_watch(window, cx);
+        #[cfg(target_os = "linux")]
+        {
+            let (primary, secondary) = self.tabs.active_split().map_or_else(
+                || (self.tabs.active().map(|tab| tab.id), None),
+                |(left, right)| (Some(left), Some(right)),
+            );
+            if self
+                .viewport
+                .update_frames(primary, secondary, &self.engine, window)
+            {
+                cx.notify();
+            }
         }
         true
     }

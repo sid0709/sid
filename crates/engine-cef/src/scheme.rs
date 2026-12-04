@@ -1,13 +1,20 @@
+mod https;
+mod shields;
+
 use std::{
     cell::Cell,
+    collections::HashMap,
     io,
     os::raw::c_int,
-    sync::{Arc, Mutex},
+    sync::atomic::AtomicBool,
+    sync::{Arc, Mutex, RwLock},
 };
 
 use cef::*;
 
 use crate::downloads::{Download, Downloads};
+
+pub(crate) type Shields = Arc<RwLock<browser_core::ShieldPreferences>>;
 
 pub struct InternalPage {
     pub status: i32,
@@ -50,28 +57,19 @@ pub(crate) struct InternalPages {
     form_token: String,
 }
 
-impl InternalPages {
-    pub(crate) fn register(
-        context: &RequestContext,
-        provider: PageProvider,
-        downloads: Downloads,
-    ) -> io::Result<Arc<Self>> {
-        let mut token = [0_u8; 16];
-        getrandom::fill(&mut token).map_err(io::Error::other)?;
-        let pages = Arc::new(Self {
-            provider,
-            downloads,
-            extensions: Mutex::new(Vec::new()),
-            form_token: token.iter().map(|byte| format!("{byte:02x}")).collect(),
-        });
-        let mut factory = SidScheme::new(pages.clone());
+#[derive(Default)]
+pub(crate) struct SchemeRoutes(Mutex<HashMap<i32, Arc<InternalPages>>>);
+
+impl SchemeRoutes {
+    pub(crate) fn register(self: &Arc<Self>, context: &RequestContext) -> io::Result<()> {
+        let mut factory = SidScheme::new(self.clone());
         let scheme = CefString::from("sid");
         if context.register_scheme_handler_factory(Some(&scheme), None, Some(&mut factory)) == 0 {
             return Err(io::Error::other(
                 "CEF could not register the sid:// page handler",
             ));
         }
-        Ok(pages)
+        Ok(())
     }
 
     pub(crate) fn unregister(context: &RequestContext) {
@@ -79,21 +77,49 @@ impl InternalPages {
         context.register_scheme_handler_factory(Some(&scheme), None, None);
     }
 
-    pub(crate) fn request_handler(self: &Arc<Self>) -> RequestHandler {
-        SidRequests::new(self.clone())
+    pub(crate) fn attach(&self, browser: &Browser, pages: Arc<InternalPages>) {
+        self.routes().insert(browser.identifier(), pages);
+    }
+
+    pub(crate) fn request_handler(
+        self: &Arc<Self>,
+        https_only: Arc<AtomicBool>,
+        shields: Shields,
+    ) -> RequestHandler {
+        SidRequests::new(self.clone(), https_only, shields)
+    }
+
+    pub(crate) fn detach(&self, browser: &Browser) {
+        self.routes().remove(&browser.identifier());
+    }
+
+    fn routes(&self) -> std::sync::MutexGuard<'_, HashMap<i32, Arc<InternalPages>>> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
+    }
+}
+
+impl InternalPages {
+    pub(crate) fn new(provider: PageProvider, downloads: Downloads) -> io::Result<Arc<Self>> {
+        let mut token = [0_u8; 16];
+        getrandom::fill(&mut token).map_err(io::Error::other)?;
+        Ok(Arc::new(Self {
+            provider,
+            downloads,
+            extensions: Mutex::new(Vec::new()),
+            form_token: token.iter().map(|byte| format!("{byte:02x}")).collect(),
+        }))
     }
 
     fn respond(&self, request: &Request) -> Option<ResourceHandler> {
         let url = text(request.url());
-        let address = url.strip_prefix("sid://")?;
+        url.strip_prefix("sid://")?;
         let method = text(request.method());
         let form = match method.as_str() {
             "GET" => None,
             "POST" => read_form(request).filter(|body| self.valid_form(body)),
             _ => return None,
         };
-        let host = address.split(['/', '?', '#']).next().unwrap_or("");
-        let downloads = if matches!(host, "downloads" | "download-internals") {
+        let downloads = if internal_address(&url) == "sid://settings/downloads/history" {
             self.downloads.snapshot()
         } else {
             Vec::new()
@@ -129,7 +155,7 @@ fn text(value: CefStringUserfree) -> String {
 }
 
 wrap_scheme_handler_factory! {
-    struct SidScheme { pages: Arc<InternalPages> }
+    struct SidScheme { routes: Arc<SchemeRoutes> }
     impl SchemeHandlerFactory {
         fn create(
             &self,
@@ -138,18 +164,33 @@ wrap_scheme_handler_factory! {
             _scheme_name: Option<&CefString>,
             request: Option<&mut Request>,
         ) -> Option<ResourceHandler> {
-            browser?;
+            let id = browser?.identifier();
             if frame.is_some_and(|frame| frame.is_main() == 0) {
                 return None;
             }
-            self.pages.respond(request?)
+            let pages = self.routes.routes().get(&id).cloned()?;
+            pages.respond(request?)
         }
     }
 }
 
 wrap_request_handler! {
-    struct SidRequests { pages: Arc<InternalPages> }
+    struct SidRequests { routes: Arc<SchemeRoutes>, https_only: Arc<AtomicBool>, shields: Shields }
     impl RequestHandler {
+        fn resource_request_handler(
+            &self, browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+            request: Option<&mut Request>, is_navigation: c_int, is_download: c_int,
+            initiator: Option<&CefString>, _disable_default: Option<&mut c_int>,
+        ) -> Option<ResourceRequestHandler> {
+            if is_navigation != 0 && frame.as_ref().is_some_and(|frame| frame.is_main() != 0) {
+                return Some(https::handler(self.https_only.clone()));
+            }
+            if is_download != 0 {
+                return None;
+            }
+            shields::handler(&self.shields, browser, request?, initiator)
+        }
+
         fn on_before_browse(
             &self,
             browser: Option<&mut Browser>,
@@ -160,25 +201,30 @@ wrap_request_handler! {
         ) -> c_int {
             if frame.is_some_and(|frame| frame.is_main() == 1)
                 && request.is_some_and(|request| is_extensions(&text(request.url())))
-                && let Some(context) = browser.and_then(|browser| browser.host()).and_then(|host| host.request_context())
+                && let Some(browser) = browser
+                && let Some(context) = browser.host().and_then(|host| host.request_context())
+                && let Some(pages) = self.routes.routes().get(&browser.identifier()).cloned()
             {
                 let records = extension_records(&context);
-                *self.pages.extensions.lock().unwrap_or_else(|error| error.into_inner()) = records;
+                *pages.extensions.lock().unwrap_or_else(|error| error.into_inner()) = records;
             }
             0
         }
     }
 }
 
-fn is_extensions(url: &str) -> bool {
-    matches!(
-        url.strip_prefix("sid://")
-            .and_then(|path| path.split(['/', '?', '#']).next()),
-        Some("extensions" | "extensions-internals")
-    )
+fn internal_address(url: &str) -> &str {
+    url.split(['?', '#'])
+        .next()
+        .unwrap_or(url)
+        .trim_end_matches('/')
 }
 
-fn extension_records(context: &RequestContext) -> Vec<Extension> {
+fn is_extensions(url: &str) -> bool {
+    internal_address(url) == "sid://settings/extensions"
+}
+
+pub(crate) fn extension_records(context: &RequestContext) -> Vec<Extension> {
     let Some(extensions) = context
         .preference(Some(&CefString::from("extensions.settings")))
         .and_then(|value| value.dictionary())
@@ -213,7 +259,7 @@ fn read_form(request: &Request) -> Option<String> {
         return None;
     };
     let length = element.bytes_count();
-    if element.get_type() != PostdataelementType::BYTES || length > 2048 {
+    if element.get_type() != PostdataelementType::BYTES || length > 16 * 1024 {
         return None;
     }
     let mut body = vec![0; length];

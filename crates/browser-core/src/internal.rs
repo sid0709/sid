@@ -1,3 +1,5 @@
+mod settings_routes;
+
 use url::Url;
 
 /// A built-in `sid://` page, grouped the way Chrome groups `chrome://` pages.
@@ -160,34 +162,14 @@ fn as_sid_url(input: &str) -> Option<String> {
     }
 }
 
-fn alias(url: InternalUrl) -> InternalUrl {
-    let (host, path) = match url.host.as_str() {
-        "help" => ("settings".to_string(), prefix("help", &url.path)),
-        "profile-picker" => ("settings".to_string(), prefix("profiles", &url.path)),
-        "plugins" => ("extensions".to_string(), url.path),
-        "about" | "version" | "versions" | "chrome-urls" | "sid-urls" => {
-            ("settings".to_string(), "help".to_string())
-        }
-        "new-tab-page" => ("newtab".to_string(), url.path),
-        "traces-internals" => ("traces".to_string(), url.path),
-        "omnibox" => ("omnibox-internals".to_string(), url.path),
-        "legion-internals" => ("private-ai-internals".to_string(), url.path),
-        _ => return url,
-    };
-    InternalUrl {
-        host,
-        path,
-        query: url.query,
-        fragment: url.fragment,
+fn alias(mut url: InternalUrl) -> InternalUrl {
+    if url.host == "new-tab-page" {
+        url.host = "newtab".into();
+    } else if let Some(path) = settings_routes::path(&url.host, &url.path) {
+        url.host = "settings".into();
+        url.path = path;
     }
-}
-
-fn prefix(head: &str, path: &str) -> String {
-    if path.is_empty() {
-        head.to_string()
-    } else {
-        format!("{head}/{path}")
-    }
+    url
 }
 
 fn valid_host(host: &str) -> bool {
@@ -241,6 +223,13 @@ const PAGES: &[BuiltinPage] = &[
         "Pages you have opened in this profile."
     ),
     page!(Everyday, "bookmarks", "Bookmarks", "Pages you have saved."),
+    page!(
+        Internal,
+        "page-source",
+        "Page Source",
+        "Shows the source of a page."
+    ),
+    page!(Internal, "page-qr", "QR Code", "Shares a page address."),
     page!(
         Everyday,
         "downloads",
@@ -1288,14 +1277,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_addresses_open_themselves() {
+    fn catalog_addresses_open_in_settings_or_are_browser_surfaces() {
         for page in builtin_pages() {
             let raw = format!("sid://{}", page.host);
             match route(&raw) {
                 Some(Route::Start) => assert_eq!(page.host, "newtab"),
-                Some(Route::Page(url)) => assert_eq!(url.host, page.host, "{raw}"),
+                Some(Route::Page(url)) => {
+                    assert!(
+                        matches!(url.host.as_str(), "settings" | "page-source" | "page-qr"),
+                        "{raw}"
+                    );
+                }
+                Some(Route::Redirect(target)) => {
+                    assert!(
+                        matches!(route(&target), Some(Route::Page(url)) if url.host == "settings"),
+                        "{raw} redirected to {target}"
+                    );
+                }
                 other => panic!("{raw} routed to {other:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn former_library_addresses_keep_their_search_and_navigation() {
+        for (old, expected) in [
+            (
+                "sid://history/?q=rust#results",
+                "sid://settings/history?q=rust#results",
+            ),
+            ("chrome://history/clear", "sid://settings/history/clear"),
+            ("sid://bookmarks", "sid://settings/bookmarks"),
+            ("chrome://downloads", "sid://settings/downloads/history"),
+            ("sid://flags", "sid://settings/performance"),
+            ("sid://extensions-internals", "sid://settings/extensions"),
+        ] {
+            assert_eq!(route(old), Some(Route::Redirect(expected.into())));
         }
     }
 
@@ -1316,11 +1333,11 @@ mod tests {
             );
         }
         assert!(
-            matches!(route("about:plugins"), Some(Route::Redirect(target)) if target == "sid://extensions")
+            matches!(route("about:plugins"), Some(Route::Redirect(target)) if target == "sid://settings/extensions")
         );
         assert!(matches!(route("sid://new-tab-page"), Some(Route::Start)));
         assert!(
-            matches!(route("sid://omnibox"), Some(Route::Redirect(target)) if target == "sid://omnibox-internals")
+            matches!(route("sid://omnibox"), Some(Route::Redirect(target)) if target == "sid://settings/system/omnibox-internals")
         );
         match route("chrome://settings/onStartup") {
             Some(Route::Page(url)) => {
@@ -1329,13 +1346,12 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        match route("sid://crash/browser/use-after-free") {
-            Some(Route::Page(url)) => {
-                assert_eq!(url.host, "crash");
-                assert_eq!(url.path, "browser/use-after-free");
-            }
-            other => panic!("{other:?}"),
-        }
+        assert_eq!(
+            route("sid://crash/browser/use-after-free"),
+            Some(Route::Redirect(
+                "sid://settings/system/crash/browser/use-after-free".into()
+            )),
+        );
         assert!(route("about:blank").is_none());
         assert!(route("about:srcdoc").is_none());
         assert!(route("sid://user:pass@settings").is_none());

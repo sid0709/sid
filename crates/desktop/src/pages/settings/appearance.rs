@@ -1,0 +1,176 @@
+use browser_core::BookmarkBar;
+
+use super::{PageSnapshot, controls::*};
+
+pub(super) fn appearance(snap: &PageSnapshot) -> String {
+    [
+        super::theme::card_for(snap),
+        toolbar(snap),
+        layout(snap),
+        super::display::page(snap),
+    ]
+    .concat()
+}
+
+fn toolbar(snap: &PageSnapshot) -> String {
+    card(
+        &[
+            row(
+                "Customize your toolbar",
+                "The buttons the toolbar shows besides back, forward and reload.",
+                "",
+            ),
+            row(
+                "Home",
+                "The same as Show home button, below.",
+                &switch("home-button", "appearance", "Home", snap.show_home_button),
+            ),
+            row(
+                "Downloads",
+                "Always in the toolbar. When off, it shows during a download and for a day afterward.",
+                &switch(
+                    "download-button",
+                    "appearance",
+                    "Downloads",
+                    snap.show_download_button,
+                ),
+            ),
+        ]
+        .concat(),
+    )
+}
+
+fn layout(snap: &PageSnapshot) -> String {
+    let bookmarks = match snap.bookmark_bar {
+        BookmarkBar::Always => "always",
+        BookmarkBar::StartPage => "start",
+        BookmarkBar::Hidden => "hidden",
+    };
+    let sidebar = if snap.horizontal_tabs {
+        String::new()
+    } else {
+        row(
+            "Show the sidebar",
+            "",
+            &switch(
+                "show-tabs",
+                "appearance",
+                "Show the sidebar",
+                !snap.hide_tabs,
+            ),
+        )
+    };
+    card(
+        &[
+            row(
+                "Tabs",
+                "",
+                &segment(
+                    "horizontal-tabs",
+                    "appearance",
+                    "Tabs",
+                    &[("off", "In a sidebar"), ("on", "Across the top")],
+                    on(snap.horizontal_tabs),
+                    false,
+                ),
+            ),
+            home(snap),
+            row(
+                "Bookmarks bar",
+                "Saved pages under the toolbar.",
+                &popup(
+                    "bookmark-bar",
+                    "appearance",
+                    "Bookmarks bar",
+                    &[
+                        ("always", "Always show"),
+                        ("start", "Only show on Start Page"),
+                        ("hidden", "Always hide"),
+                    ],
+                    bookmarks,
+                ),
+            ),
+            sidebar,
+            row(
+                "Side panel position",
+                "Where the agent panel opens, beside the page.",
+                &popup(
+                    "agent-panel-left",
+                    "appearance",
+                    "Side panel position",
+                    &[("on", "Left"), ("off", "Right")],
+                    on(snap.agent_panel_left),
+                ),
+            ),
+            row("Tab hover preview card", "", ""),
+            row(
+                "Show tab preview images",
+                "A picture of the page as you last saw it.",
+                &switch("preview-images", "appearance", "Show tab preview images", snap.preferences.tab_previews.images),
+            ),
+            row(
+                "Show tab memory usage",
+                "The memory reported by Chromium’s Task Manager. The card always shows usage over 800 MB.",
+                &switch("preview-memory", "appearance", "Show tab memory usage", snap.preferences.tab_previews.memory),
+            ),
+            row(
+                "Always show full addresses",
+                "Show the whole URL in the toolbar.",
+                &switch(
+                    "full-urls",
+                    "appearance",
+                    "Always show full addresses",
+                    snap.show_full_urls,
+                ),
+            ),
+        ]
+        .concat(),
+    )
+}
+
+fn home(snap: &PageSnapshot) -> String {
+    let url = &snap.preferences.home_url;
+    let detail = if !snap.show_home_button {
+        "Disabled"
+    } else if url.is_empty() {
+        "Start Page"
+    } else {
+        url
+    };
+    let mut rows = row(
+        "Show home button",
+        detail,
+        &switch(
+            "home-button",
+            "appearance",
+            "Show home button",
+            snap.show_home_button,
+        ),
+    );
+    if snap.show_home_button {
+        rows.push_str(&row(
+            "Home page",
+            "Use the Start Page or enter a custom web address.",
+            &format!(
+                r#"<div class="form-controls">{}{}</div>"#,
+                form(
+                    "home-url",
+                    "appearance",
+                    &input(
+                        "value",
+                        "Home page address",
+                        url,
+                        "Enter custom web address"
+                    ),
+                    "Save",
+                ),
+                if url.is_empty() {
+                    String::new()
+                } else {
+                    submit("home-url", "", "appearance", "Use Start Page")
+                },
+            ),
+        ));
+    }
+    rows
+}

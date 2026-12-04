@@ -1,0 +1,149 @@
+use std::env::consts::{ARCH, OS};
+
+use browser_core::{BuiltinGroup, CHROMIUM_EMBEDDED_PAGES, InternalUrl, builtin_pages};
+
+use super::{CEF_VERSION, CHROMIUM_VERSION, PageSnapshot, SID_VERSION, controls::*, library};
+
+pub(super) struct Detail {
+    pub title: &'static str,
+    pub icon: &'static str,
+    pub description: &'static str,
+    pub body: String,
+    pub script: &'static str,
+}
+
+pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
+    if url.path == "help/credits" {
+        return Some(make("Open-source notices", "info", "", credits(), ""));
+    }
+    let path = url.path.strip_prefix("system/")?;
+    let (name, suffix) = path.split_once('/').unwrap_or((path, ""));
+    let detail = match name {
+        "information" | "components" | "sandbox" | "profile-internals" => {
+            let (title, description) = match name {
+                "components" => ("Components", "Versions of the browser components."),
+                "sandbox" => ("Sandbox", "Chromium’s process isolation."),
+                "profile-internals" => ("Profile information", "The active profile and its data folder."),
+                _ => ("System information", "This build of Sid and its active profile."),
+            };
+            make(title, "wrench", description, facts(snap), "")
+        }
+        "gpu" => make(
+            "Graphics", "gauge", "Rendering APIs available to Sid.",
+            graphics(), include_str!("diagnostics/graphics.js"),
+        ),
+        "inspect" | "discards" => make("Open tabs", "sliders", "Tabs in this window.", library::tabs(url, snap), ""),
+        "prefs-internals" => make("Browser preferences", "gear", "Preferences for this profile.", preferences(snap), ""),
+        "dino" => make(
+            "Dino", "globe", "Press Space or click the game to jump.",
+            r#"<canvas class="diagnostic-game" id="game" width="640" height="180"></canvas><p id="score">Score 0</p>"#.into(),
+            include_str!("diagnostics/dino.js"),
+        ),
+        "untrusted" if CHROMIUM_EMBEDDED_PAGES.contains(&suffix) => make(
+            "Embedded Chromium page", "info", "", card(&row("Chromium interface frame", suffix, "")), "",
+        ),
+        name => {
+            let page = builtin_pages().iter().find(|page| page.host == name)?;
+            let availability = match page.group {
+                BuiltinGroup::Command => "The address is listed for reference.",
+                BuiltinGroup::Removed => "",
+                _ => "A live panel is unavailable in this build.",
+            };
+            let body = card(&row(page.summary, availability, ""));
+            make(page.title, "wrench", "", body, "")
+        }
+    };
+    Some(detail)
+}
+
+fn make(
+    title: &'static str,
+    icon: &'static str,
+    description: &'static str,
+    body: String,
+    script: &'static str,
+) -> Detail {
+    Detail {
+        title,
+        icon,
+        description,
+        body,
+        script,
+    }
+}
+
+fn facts(snap: &PageSnapshot) -> String {
+    let rows: String = [
+        ("Sid", SID_VERSION),
+        ("Chromium", CHROMIUM_VERSION),
+        ("Chromium Embedded Framework", CEF_VERSION),
+        ("System", &format!("{OS} {ARCH}")),
+        ("Profile", &snap.profile_name),
+        ("Profile files", &snap.profile_path),
+        (
+            "Windowless rendering",
+            if cfg!(target_os = "linux") {
+                "On"
+            } else {
+                "Off"
+            },
+        ),
+    ]
+    .into_iter()
+    .map(|(title, value)| row(title, value, ""))
+    .collect();
+    card(&rows)
+}
+
+fn preferences(snap: &PageSnapshot) -> String {
+    card(
+        &[
+            row(
+                "Appearance",
+                if snap.is_light() { "Light" } else { "Dark" },
+                "",
+            ),
+            row("Search engine", snap.search_engine.name(), ""),
+            row(
+                "Restore session",
+                if snap.restore_session { "On" } else { "Off" },
+                "",
+            ),
+            row("Site exceptions", &snap.site.rules.len().to_string(), ""),
+        ]
+        .concat(),
+    )
+}
+
+fn graphics() -> String {
+    let rows: String = [
+        ("WebGL 2", "webgl2"),
+        ("WebGL", "webgl"),
+        ("WebGPU", "webgpu"),
+    ]
+    .into_iter()
+    .map(|(title, id)| {
+        row(
+            title,
+            "",
+            &format!(r#"<span class="detail" id="{id}">Checking…</span>"#),
+        )
+    })
+    .collect();
+    card(&rows)
+}
+
+fn credits() -> String {
+    card(
+        &[
+            row("Chromium", "The browser engine.", ""),
+            row(
+                "Chromium Embedded Framework",
+                "Hosts Chromium inside Sid.",
+                "",
+            ),
+            row("GPUI", "Draws Sid’s native interface.", ""),
+        ]
+        .concat(),
+    )
+}

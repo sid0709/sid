@@ -2,6 +2,7 @@ use browser_core::NavigationCommand;
 use gpui::{Context, Div, Render, Window, div, prelude::*, px, rgb};
 
 use crate::{
+    address_bar::{NextSuggestion, PreviousSuggestion},
     chrome::{self, GUTTER, bookmarks, popup, tabs},
     keymap::*,
     toolbar,
@@ -29,24 +30,34 @@ impl BrowserWindow {
     fn browser_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let size = window.viewport_size();
         let width = size.width.to_f64() as f32;
-        let sidebar_width = self.sidebar.width(width);
-        let mut palette = chrome::palette(self.profile.light);
+        let (sidebar_progress, sidebar_moving) = self.sidebar.motion();
+        let sidebar_expanded = self.sidebar.expanded_width(width);
+        let sidebar_width = sidebar_expanded * sidebar_progress;
+        let mut palette = chrome::palette(self.is_light());
         palette.accent = self.profile.accent;
+        if let Some(tint) = &self.profile.preferences.theme_tint {
+            palette.canvas = tint.canvas_color(palette.canvas, self.is_light());
+        }
         let horizontal = self.uses_horizontal_tabs(width);
         let rail_visible = !horizontal && !self.profile.hide_tabs;
         let (rail_width, moving) = if horizontal {
             (0., false)
         } else {
+            self.horizontal_tab_scroll.hide();
             self.rail.width(rail_visible)
         };
-        if moving {
+        let tabs_moving = self.tab_transitions.sync(&self.tabs);
+        if moving || sidebar_moving || tabs_moving {
             window.request_animation_frame();
         }
         let page_width = width - sidebar_width - rail_width;
         let page_popup = self
             .popup
             .filter(|popup| rail_width == 0. || !popup.in_rail());
-        if page_popup.is_none() {
+        let preview = self.tab_preview().and_then(|preview| {
+            super::tab_preview_card::render(self, preview, window, palette, horizontal)
+        });
+        if page_popup.is_none() && preview.is_none() {
             self.viewport.clear_overlay();
         }
         self.key_handlers(cx)
@@ -61,9 +72,18 @@ impl BrowserWindow {
             .when(rail_width > 0., |root| {
                 root.child(tabs::vertical(self, rail_width, palette, window, cx))
             })
-            .when(self.profile.agent_panel_left, |root| {
-                root.child(self.sidebar.render(sidebar_width, self.profile.light, cx))
-            })
+            .when(
+                sidebar_width > 0. && self.profile.agent_panel_left,
+                |root| {
+                    root.child(self.sidebar.render(
+                        sidebar_width,
+                        sidebar_expanded,
+                        true,
+                        self.is_light(),
+                        cx,
+                    ))
+                },
+            )
             .child(
                 div()
                     .flex_1()
@@ -78,6 +98,8 @@ impl BrowserWindow {
                         self, page_width, horizontal, rail_width, palette, window, cx,
                     ))
                     .children(bookmarks::bar(self, rail_width > 0., palette, cx))
+                    .children(self.find_bar(palette, cx))
+                    .children(self.default_browser_bar(palette, cx))
                     .child(
                         div()
                             .relative()
@@ -91,8 +113,20 @@ impl BrowserWindow {
                             .child(self.viewport.render(self, page_width, palette, window, cx)),
                     ),
             )
-            .when(!self.profile.agent_panel_left, |root| {
-                root.child(self.sidebar.render(sidebar_width, self.profile.light, cx))
+            .when(
+                sidebar_width > 0. && !self.profile.agent_panel_left,
+                |root| {
+                    root.child(self.sidebar.render(
+                        sidebar_width,
+                        sidebar_expanded,
+                        false,
+                        self.is_light(),
+                        cx,
+                    ))
+                },
+            )
+            .when_some(preview, |root, preview| {
+                root.child(gpui::deferred(preview).with_priority(2))
             })
             .when_some(page_popup, |root, popup| {
                 root.child(
@@ -100,7 +134,11 @@ impl BrowserWindow {
                         popup::toolbar::overlay(
                             self,
                             popup,
-                            width - sidebar_width,
+                            if self.profile.agent_panel_left {
+                                width
+                            } else {
+                                width - sidebar_width
+                            },
                             size.height.to_f64() as f32,
                             horizontal,
                             palette,
@@ -108,8 +146,16 @@ impl BrowserWindow {
                         )
                         .into_any_element()
                     } else {
-                        page_overlay(self, popup, width, size.height.to_f64() as f32, palette, cx)
-                            .into_any_element()
+                        page_overlay(
+                            self,
+                            popup,
+                            width,
+                            size.height.to_f64() as f32,
+                            palette,
+                            window,
+                            cx,
+                        )
+                        .into_any_element()
                     })
                     .with_priority(2),
                 )
@@ -129,7 +175,17 @@ impl BrowserWindow {
             .on_action(
                 cx.listener(|view, _: &FocusAddress, window, cx| view.focus_address(window, cx)),
             )
-            .on_action(cx.listener(|view, _: &NewTab, window, cx| view.new_tab(window, cx)))
+            .on_action(cx.listener(|view, _: &NewTab, window, cx| view.request_new_tab(window, cx)))
+            .on_action(cx.listener(|view, _: &NewWindow, window, cx| {
+                view.open_new_window(view.kind, window, cx);
+            }))
+            .on_action(cx.listener(|view, _: &Incognito, window, cx| {
+                view.open_new_window(crate::app::WindowProfile::Incognito, window, cx);
+            }))
+            .on_action(cx.listener(|view, _: &FindPage, window, cx| view.show_find(window, cx)))
+            .on_action(cx.listener(|view, _: &ZoomIn, _, cx| view.change_zoom(Some(true), cx)))
+            .on_action(cx.listener(|view, _: &ZoomOut, _, cx| view.change_zoom(Some(false), cx)))
+            .on_action(cx.listener(|view, _: &ResetZoom, _, cx| view.change_zoom(None, cx)))
             .on_action(cx.listener(|view, _: &CloseTab, window, cx| {
                 if let Some(tab) = view.tabs.active() {
                     view.close(tab.id, window, cx);
@@ -149,8 +205,19 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &ToggleTabRail, _, cx| view.toggle_rail(cx)))
             .on_action(cx.listener(|view, _: &BookmarkPage, _, cx| view.toggle_bookmark(cx)))
             .on_action(cx.listener(|view, _: &OpenHistory, window, cx| {
-                view.toggle_popup(popup::Popup::History, window, cx)
+                view.open_builtin("sid://settings/history", window, cx)
             }))
+            .on_action(cx.listener(|view, _: &Quit, window, cx| view.request_quit(window, cx)))
+            .on_action(cx.listener(|view, _: &LassoPage, window, cx| {
+                view.select_for_agent(true, window, cx)
+            }))
+            .on_action(cx.listener(|view, _: &ToggleCaretBrowsing, _, cx| {
+                view.toggle_caret_browsing(cx)
+            }))
+            .on_action(cx.listener(|view, _: &AskSelection, window, cx| {
+                view.select_for_agent(false, window, cx)
+            }))
+            .on_action(cx.listener(|view, _: &FillPage, window, cx| view.fill_page(window, cx)))
             .on_action(cx.listener(|view, _: &OpenSettings, window, cx| {
                 view.open_builtin("sid://settings", window, cx);
             }))
@@ -158,6 +225,9 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &Dismiss, window, cx| {
                 if view.popup.is_some() {
                     view.close_popup(window, cx);
+                } else if view.hide_find() {
+                    view.focus_page(window);
+                    cx.notify();
                 } else if view.start_customize {
                     view.start_customize = false;
                     cx.notify();
@@ -166,6 +236,15 @@ impl BrowserWindow {
                 }
             }))
             .on_action(cx.listener(Self::submit))
+            .on_action(cx.listener(Self::site_search_shortcut))
+            .on_action(
+                cx.listener(|view, _: &NextSuggestion, _, cx| view.select_suggestion(true, cx)),
+            )
+            .on_action(
+                cx.listener(|view, _: &PreviousSuggestion, _, cx| {
+                    view.select_suggestion(false, cx)
+                }),
+            )
             .on_action(cx.listener(Self::cancel_edit))
     }
 }
@@ -176,6 +255,7 @@ fn page_overlay(
     width: f32,
     height: f32,
     palette: crate::lively::Palette,
+    window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> impl IntoElement {
     let menu_width = (width - 16.).clamp(1., 280.);
@@ -203,5 +283,5 @@ fn page_overlay(
                 .viewport
                 .capture_overlay(if popup.at_pointer() { 12 } else { 20 }),
         )
-        .child(popup::panel(browser, popup, palette, cx))
+        .child(popup::panel(browser, popup, palette, Some(window), cx))
 }

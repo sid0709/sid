@@ -1,3 +1,14 @@
+mod idle;
+#[cfg(target_os = "macos")]
+mod inspector;
+mod tools;
+mod transfer;
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+
 use browser_core::{EditCommand, NavigationCommand, navigation_address};
 use cef::{Browser, BrowserHost, CefString, ImplBrowser, ImplBrowserHost, ImplFrame};
 
@@ -6,17 +17,34 @@ use crate::host::{PageHost, Viewport};
 pub(crate) struct Page {
     browser: Browser,
     platform: PageHost,
+    accepts_focus: Arc<AtomicBool>,
+    events: crate::client::Events,
     dev_tools: Option<crate::automation::DevTools>,
+    protocol_id: std::rc::Rc<std::cell::Cell<i32>>,
+    #[cfg(target_os = "macos")]
+    inspector: Option<crate::inspector::Inspector>,
     closing: bool,
+    idle: idle::Idle,
 }
 
 impl Page {
-    pub(crate) fn new(browser: Browser, platform: PageHost) -> Self {
+    pub(crate) fn new(
+        browser: Browser,
+        platform: PageHost,
+        accepts_focus: Arc<AtomicBool>,
+        events: crate::client::Events,
+    ) -> Self {
         Self {
             browser,
             platform,
+            accepts_focus,
+            events,
             dev_tools: None,
+            protocol_id: Default::default(),
+            #[cfg(target_os = "macos")]
+            inspector: None,
             closing: false,
+            idle: idle::Idle::default(),
         }
     }
 
@@ -24,7 +52,41 @@ impl Page {
         (!self.closing).then(|| self.browser.host()).flatten()
     }
 
+    pub(crate) fn browser_id(&self) -> i32 {
+        self.browser.identifier()
+    }
+
+    pub(crate) fn is_closed(&self) -> bool {
+        if self.browser.is_valid() != 0 {
+            return false;
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(inspector) = &self.inspector {
+            return inspector.is_closed();
+        }
+        true
+    }
+
+    pub(crate) fn main_frame(&self) -> Option<cef::Frame> {
+        self.browser.main_frame()
+    }
+
+    pub(crate) fn address(&self) -> String {
+        self.main_frame().map_or_else(String::new, |frame| {
+            CefString::from(&frame.url()).to_string()
+        })
+    }
+
     pub(crate) fn agent_request(
+        &mut self,
+        request: crate::PageRequest,
+        reply: std::sync::mpsc::Sender<crate::PageReply>,
+    ) {
+        self.resume();
+        self.devtools(request, reply);
+    }
+
+    fn devtools(
         &mut self,
         request: crate::PageRequest,
         reply: std::sync::mpsc::Sender<crate::PageReply>,
@@ -34,7 +96,12 @@ impl Page {
                 self.dev_tools = crate::automation::DevTools::attach(&host);
             }
             if let Some(dev_tools) = &self.dev_tools {
-                dev_tools.send(&host, request, reply);
+                dev_tools.send(
+                    &host,
+                    crate::automation::next_id(&self.protocol_id),
+                    request,
+                    reply,
+                );
                 return;
             }
         }
@@ -45,6 +112,7 @@ impl Page {
         if self.closing {
             return false;
         }
+        self.resume();
         match command {
             NavigationCommand::Load(address) => {
                 let (Some(address), Some(frame)) =
@@ -63,6 +131,25 @@ impl Page {
                     host.print();
                 }
             }
+            NavigationCommand::Find {
+                text,
+                forward,
+                next,
+            } => {
+                if let Some(host) = self.host() {
+                    host.find(
+                        Some(&CefString::from(text.as_str())),
+                        forward.into(),
+                        0,
+                        next.into(),
+                    );
+                }
+            }
+            NavigationCommand::StopFinding => {
+                if let Some(host) = self.host() {
+                    host.stop_finding(1);
+                }
+            }
             NavigationCommand::Edit(edit) => {
                 let Some(frame) = self.browser.focused_frame() else {
                     return false;
@@ -79,15 +166,40 @@ impl Page {
     }
 
     pub(crate) fn close(&mut self) {
-        self.set_visible(false);
-        let host = self.host();
+        #[cfg(target_os = "macos")]
+        if let Some(inspector) = &mut self.inspector {
+            inspector.close();
+        }
+        if self.browser.is_valid() == 0 {
+            return;
+        }
+        let Some(host) = self.host() else {
+            return;
+        };
+        self.set_foreground(false);
         self.closing = true;
-        if let Some(host) = host {
+        // Windowed CEF can send the close notification to the browser's top-level owner.
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        self.platform.detach_for_close(&host);
+        if self.browser.is_valid() != 0 {
             host.close_browser(1);
         }
     }
 
-    pub(crate) fn set_visible(&self, visible: bool) {
+    pub(crate) fn set_foreground(&self, visible: bool) {
+        self.observe_visibility(visible);
+        self.accepts_focus.store(visible, Ordering::Release);
+        self.set_visible(visible);
+    }
+
+    pub(crate) fn set_background(&self, visible: bool) {
+        self.observe_visibility(visible);
+        self.accepts_focus.store(false, Ordering::Release);
+        self.set_visible(visible);
+        self.focus(false);
+    }
+
+    fn set_visible(&self, visible: bool) {
         if let Some(host) = self.host() {
             self.platform.set_visible(&host, visible);
         }
@@ -105,7 +217,13 @@ impl Page {
 
     pub(crate) fn resize(&mut self, viewport: Viewport) {
         if let Some(host) = self.host() {
+            #[cfg(not(target_os = "macos"))]
             self.platform.resize(&host, viewport);
+            #[cfg(target_os = "macos")]
+            {
+                let resized = self.platform.resize(viewport);
+                self.layout_inspector(&host, resized);
+            }
         }
     }
 

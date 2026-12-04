@@ -1,94 +1,233 @@
-use browser_core::{EditCommand, NavigationCommand};
-use gpui::ClipboardItem;
+use browser_core::{EditCommand, NEW_TAB, NavigationCommand, TabId, web_address};
+use gpui::{ClipboardItem, Context, Focusable as _, Window};
 
-use crate::{chrome::popup::Popup, window::BrowserWindow};
+use crate::{address_bar, app::WindowProfile, chrome::popup::Popup, window::BrowserWindow};
 
 use super::{Entry, Entry::Separator};
 
 pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
-    let nav = browser
-        .tabs
-        .active()
-        .map(|tab| tab.navigation)
-        .unwrap_or_default();
-    let mut entries = contextual_entries(browser);
+    let Some(tab) = browser.tabs.active() else {
+        return Vec::new();
+    };
+    let id = tab.id;
+    let address = tab.address.clone();
+    let web = address != NEW_TAB && web_address(&address).is_some();
+    let available = browser.engine.has_page(id);
+    let (save, source) = (address.clone(), address.clone());
+    let (x, y) = (browser.page_menu.x, browser.page_menu.y);
+    let mut entries = contextual_entries(browser, id);
     entries.extend([
-        command("Back", NavigationCommand::Back).enabled(nav.can_go_back),
-        command("Forward", NavigationCommand::Forward).enabled(nav.can_go_forward),
-        command("Reload", NavigationCommand::Reload).shortcut("r", true, false),
+        command(id, "Back", NavigationCommand::Back).enabled(tab.navigation.can_go_back),
+        command(id, "Forward", NavigationCommand::Forward).enabled(tab.navigation.can_go_forward),
+        command(id, "Reload", NavigationCommand::Reload).shortcut("r", true, false),
         Separator,
-        Entry::item("Ask the Agent About This Page", |view, window, cx| {
+        Entry::item(
+            "Ask the Agent About This Page",
+            BrowserWindow::ask_about_page,
+        ),
+        Separator,
+        Entry::item("Save As...", move |view, window, cx| {
+            view.save_page_context(id, save, window, cx)
+        })
+        .enabled(web && available),
+        command(id, "Print...", NavigationCommand::Print)
+            .shortcut("p", true, false)
+            .enabled(available),
+        Entry::item("Open in Reading Mode", move |view, window, cx| {
+            view.reading_mode(id, window, cx)
+        })
+        .enabled(web && available),
+        Separator,
+        qr_entry(address).enabled(web),
+        Separator,
+        Entry::item(
+            format!("Translate to {}", browser.translation_target().1),
+            |view, window, cx| view.translate_page(view.translation_target().0, window, cx),
+        )
+        .enabled(web),
+        Separator,
+        Entry::item("View Page Source", move |view, window, cx| {
+            view.show_page_source(id, source, window, cx)
+        })
+        .shortcut("u", true, false)
+        .enabled(available),
+        Entry::item("Inspect", move |view, window, cx| {
             view.close_popup(window, cx);
-            if !view.sidebar.open {
-                view.toggle_agent(window, cx);
+            if let Err(error) = view.engine.inspect(id, x, y) {
+                view.context_error(
+                    "Could not open Developer Tools",
+                    &error.to_string(),
+                    window,
+                    cx,
+                );
             }
-        }),
-        Separator,
-        Entry::preview("Save As..."),
-        command("Print...", NavigationCommand::Print).shortcut("p", true, false),
-        Entry::preview("Open in Reading Mode"),
-        Separator,
-        Entry::preview("Create QR Code for This Page..."),
-        Separator,
-        Entry::preview("Translate to Korean"),
-        Separator,
-        Entry::preview("View Page Source").shortcut("u", true, false),
-        Entry::preview("Inspect"),
+        })
+        .enabled(available),
     ]);
     entries
 }
 
-fn contextual_entries(browser: &BrowserWindow) -> Vec<Entry> {
+#[cfg(target_os = "macos")]
+fn qr_entry(address: String) -> Entry {
+    Entry::item(
+        "Create QR Code for This Page...",
+        move |view, window, cx| view.show_qr(&address, window, cx),
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn qr_entry(_: String) -> Entry {
+    Entry::disabled("Create QR Code for This Page...")
+}
+
+fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
     let mut entries = Vec::new();
     if let Some(link) = &browser.page_menu.link {
-        let url = link.clone();
-        let copy = link.clone();
+        let (new, other, private, save) = (link.clone(), link.clone(), link.clone(), link.clone());
         entries.extend([
             Entry::item("Open Link in New Tab", move |view, window, cx| {
-                view.open_url(url, true, window, cx)
+                view.open_bookmark_tabs(vec![new], None, window, cx);
             }),
-            Entry::item("Copy Link Address", move |_, _, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(copy))
+            Entry::item("Open Link in New Window", move |view, window, cx| {
+                view.open_urls_in_window(vec![other], false, window, cx);
             }),
+        ]);
+        if !matches!(browser.kind, WindowProfile::Incognito) {
+            entries.push(Entry::item(
+                "Open Link in Incognito Window",
+                move |view, window, cx| {
+                    view.open_urls_in_window(vec![private], true, window, cx);
+                },
+            ));
+        }
+        entries.extend([
+            Entry::item("Save Link As...", move |view, window, cx| {
+                view.save_page_context(id, save, window, cx)
+            })
+            .enabled(web_address(link).is_some()),
+            copy("Copy Link Address", link.clone()),
             Separator,
         ]);
     }
-    if browser.page_menu.editable {
+    if let Some(image) = &browser.page_menu.image {
+        let (open, save) = (image.clone(), image.clone());
         entries.extend([
-            command("Cut", NavigationCommand::Edit(EditCommand::Cut)),
-            command("Copy", NavigationCommand::Edit(EditCommand::Copy)),
-            command("Paste", NavigationCommand::Edit(EditCommand::Paste)),
-            command(
-                "Select All",
-                NavigationCommand::Edit(EditCommand::SelectAll),
-            ),
-            Separator,
-        ]);
-    } else if browser.page_menu.has_selection {
-        entries.extend([
-            command("Copy", NavigationCommand::Edit(EditCommand::Copy)),
+            Entry::item("Open Image in New Tab", move |view, window, cx| {
+                view.open_bookmark_tabs(vec![open], None, window, cx);
+            }),
+            Entry::item("Save Image As...", move |view, window, cx| {
+                view.save_page_context(id, save, window, cx)
+            })
+            .enabled(web_address(image).is_some()),
+            copy("Copy Image Address", image.clone()),
             Separator,
         ]);
     }
+    entries.extend(edit_entries(browser, id));
     entries
 }
 
-fn command(label: &'static str, command: NavigationCommand) -> Entry {
+fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
+    let menu = &browser.page_menu;
+    let edit = |label, operation, enabled| {
+        let frame = menu.frame.clone();
+        Entry::item(label, move |view, window, cx| {
+            view.close_popup(window, cx);
+            view.engine.edit_context(id, &frame, operation);
+        })
+        .enabled(enabled)
+    };
+    if menu.editable {
+        return vec![
+            Entry::item("Autofill…", BrowserWindow::fill_page).enabled(browser.can_fill_page()),
+            edit("Cut", EditCommand::Cut, menu.can_cut),
+            edit("Copy", EditCommand::Copy, menu.can_copy),
+            edit("Paste", EditCommand::Paste, menu.can_paste),
+            edit("Select All", EditCommand::SelectAll, menu.can_select_all),
+            Separator,
+        ];
+    }
+    if menu.has_selection {
+        let selected = menu.selection.clone();
+        let mut query = url::Url::parse(browser.profile.search_engine.endpoint()).ok();
+        if let Some(query) = &mut query {
+            query.query_pairs_mut().append_pair("q", &selected);
+        }
+        return vec![
+            copy("Copy", selected.clone()),
+            Entry::item("Ask Sid About Selection", move |view, window, cx| {
+                view.compose_selection(false, &selected, window, cx);
+            })
+            .enabled(browser.profile.preferences.lasso.selection),
+            Entry::item("Search for Selected Text", move |view, window, cx| {
+                if let Some(query) = query {
+                    view.open_url(query.into(), true, window, cx);
+                }
+            }),
+            Separator,
+        ];
+    }
+    Vec::new()
+}
+
+fn copy(label: &'static str, value: String) -> Entry {
     Entry::item(label, move |view, window, cx| {
+        cx.write_to_clipboard(ClipboardItem::new_string(value));
         view.close_popup(window, cx);
-        view.command(command);
     })
 }
 
-pub(super) fn address(browser: &BrowserWindow) -> Vec<Entry> {
-    vec![
-        Entry::item("Copy Link", |view, _, cx| view.copy_address(cx))
-            .enabled(!browser.shows_start_page()),
-        Entry::item("Edit Address", BrowserWindow::focus_address),
-        Separator,
-        Entry::item("Always Show Full URLs", BrowserWindow::toggle_full_urls)
+fn command(id: TabId, label: &'static str, command: NavigationCommand) -> Entry {
+    Entry::item(label, move |view, window, cx| {
+        view.close_popup(window, cx);
+        view.engine.command(id, command);
+    })
+}
+
+pub(super) fn address(
+    browser: &BrowserWindow,
+    window: &Window,
+    cx: &Context<BrowserWindow>,
+) -> Vec<Entry> {
+    if browser.address.read(cx).focus_handle(cx).is_focused(window) {
+        let has_selection = browser.address.read(cx).has_selection();
+        let has_text = !browser.address.read(cx).text().is_empty();
+        let has_clipboard = cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .is_some();
+        vec![
+            edit_address("Cut", address_bar::Cut, has_selection),
+            edit_address("Copy", address_bar::Copy, has_selection),
+            edit_address("Paste", address_bar::Paste, has_clipboard),
+            edit_address("Select All", address_bar::SelectAll, has_text),
+            Separator,
+            Entry::item("Always Show Full URLs", |view, _, cx| {
+                view.profile.show_full_urls = !view.profile.show_full_urls;
+                view.save_profile();
+                cx.notify();
+            })
             .checked(browser.profile.show_full_urls),
-    ]
+        ]
+    } else {
+        vec![
+            Entry::item("Copy Link", |view, _, cx| view.copy_address(cx))
+                .enabled(!browser.shows_start_page()),
+            Entry::item("Edit Address", BrowserWindow::focus_address),
+            Separator,
+            Entry::item("Always Show Full URLs", BrowserWindow::toggle_full_urls)
+                .checked(browser.profile.show_full_urls),
+        ]
+    }
+}
+
+fn edit_address(label: &'static str, action: impl gpui::Action + 'static, enabled: bool) -> Entry {
+    Entry::item(label, move |browser, window, cx| {
+        browser.dismiss_popup();
+        window.focus(&browser.address.read(cx).focus_handle(cx));
+        window.dispatch_action(Box::new(action), cx);
+    })
+    .enabled(enabled)
 }
 
 pub(super) fn start_page() -> Vec<Entry> {
@@ -100,7 +239,8 @@ pub(super) fn start_page() -> Vec<Entry> {
             cx.notify();
         }),
         Entry::item("Bookmarks", |view, window, cx| {
-            view.toggle_popup(Popup::Bookmarks, window, cx)
+            view.dismiss_popup();
+            view.toggle_popup(Popup::Bookmarks, window, cx);
         }),
     ]
 }

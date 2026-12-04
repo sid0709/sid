@@ -1,0 +1,126 @@
+use browser_core::{
+    Bookmark, BookmarkBar, BrowserPreferences, DiaryEntry, Link, Profile, SearchEngine,
+    SitePreferences, Theme,
+};
+
+#[derive(Clone)]
+pub(crate) struct PageSnapshot {
+    pub(super) theme: Theme,
+    pub(super) agent_panel_left: bool,
+    pub(super) show_download_button: bool,
+    pub(super) show_home_button: bool,
+    pub(super) accent: Option<u32>,
+    pub(super) guest: bool,
+    pub(super) system_light: bool,
+    pub(super) search_engine: SearchEngine,
+    pub(super) restore_session: bool,
+    pub(super) site: SitePreferences,
+    pub(super) preferences: BrowserPreferences,
+    pub(super) status: Option<(String, bool)>,
+    pub(super) diary: Vec<DiaryEntry>,
+    pub(super) google_pending: bool,
+    pub(super) model_catalog: std::sync::Arc<Vec<crate::model_catalog::Model>>,
+    pub(super) agent_credentials: crate::sidebar::settings::Credentials,
+    pub(super) default_browser: Option<bool>,
+    pub(super) exclude_from_capture: bool,
+    pub(super) background_apps: bool,
+    pub(super) private_rows: Vec<crate::private_data::Summary>,
+    pub(super) energy_saver: Option<engine_cef::EnergySaver>,
+    pub(super) secure_dns: Option<browser_core::SecureDns>,
+    pub(super) graphics: (bool, bool),
+    pub(super) bookmark_bar: BookmarkBar,
+    pub(super) show_full_urls: bool,
+    pub(super) horizontal_tabs: bool,
+    pub(super) hide_tabs: bool,
+    pub(super) start_color: usize,
+    pub(super) start_clock: bool,
+    pub(super) start_greeting: bool,
+    pub(super) start_shortcuts: bool,
+    pub(super) agent_open: bool,
+    pub(super) profile_name: String,
+    pub(super) profile_path: String,
+    pub(super) profiles: Vec<browser_core::ProfileIdentity>,
+    pub(super) profile_id: Option<u64>,
+    pub(super) history: Vec<(String, String)>,
+    pub(super) bookmarks: Vec<(String, String)>,
+    pub(super) tabs: Vec<(String, String)>,
+}
+
+impl PageSnapshot {
+    pub(super) fn is_light(&self) -> bool {
+        self.theme.is_light(self.system_light)
+    }
+}
+
+pub(super) fn snapshot(
+    profile: &Profile,
+    agent_open: bool,
+    name: &str,
+    path: &str,
+    guest: bool,
+    system_light: bool,
+) -> PageSnapshot {
+    PageSnapshot {
+        theme: profile.theme,
+        agent_panel_left: profile.agent_panel_left,
+        show_download_button: profile.show_download_button,
+        show_home_button: profile.show_home_button,
+        accent: profile.accent,
+        guest,
+        system_light,
+        search_engine: profile.search_engine,
+        restore_session: profile.restore_session,
+        site: profile.site_preferences.clone(),
+        preferences: profile.preferences.clone(),
+        status: None,
+        diary: profile.diary.clone(),
+        google_pending: false,
+        model_catalog: Default::default(),
+        agent_credentials: Default::default(),
+        default_browser: None,
+        exclude_from_capture: false,
+        background_apps: false,
+        private_rows: Vec::new(),
+        energy_saver: None,
+        secure_dns: None,
+        graphics: (true, false),
+        bookmark_bar: profile.bookmark_bar,
+        show_full_urls: profile.show_full_urls,
+        horizontal_tabs: profile.horizontal_tabs,
+        hide_tabs: profile.hide_tabs,
+        start_color: profile.start_color,
+        start_clock: profile.start_clock,
+        start_greeting: profile.start_greeting,
+        start_shortcuts: profile.start_shortcuts,
+        agent_open,
+        profile_name: name.into(),
+        profile_path: path.into(),
+        profiles: Vec::new(),
+        profile_id: None,
+        history: pairs(&profile.history),
+        bookmarks: bookmark_pairs(&profile.bookmarks),
+        tabs: Vec::new(),
+    }
+}
+
+fn pairs(links: &[Link]) -> Vec<(String, String)> {
+    links
+        .iter()
+        .map(|link| (link.title.clone(), link.url.clone()))
+        .collect()
+}
+
+fn bookmark_pairs(bookmarks: &[Bookmark]) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    for entry in bookmarks {
+        match entry {
+            Bookmark::Page(link) => pairs.push((link.title.clone(), link.url.clone())),
+            Bookmark::Folder { title, pages } => {
+                for page in pages {
+                    pairs.push((format!("{title} / {}", page.title), page.url.clone()));
+                }
+            }
+        }
+    }
+    pairs
+}

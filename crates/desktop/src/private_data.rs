@@ -1,0 +1,19 @@
+mod card;
+mod keychain;
+mod records;
+mod store;
+
+pub(crate) use card::Card;
+pub(crate) use records::{Address, Login, Record, RecordKind, Summary};
+pub(crate) use store::Store;
+
+pub(crate) enum Change {
+    Refresh,
+    Clear(Vec<RecordKind>),
+    Save { id: Option<String>, record: Record },
+    Delete { id: String, kind: RecordKind },
+}
+
+pub(crate) fn secure_origin(address: &str) -> Option<String> {
+    browser_core::site_origin(address).filter(|url| url.starts_with("https://"))
+}
