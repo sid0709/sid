@@ -36,6 +36,7 @@ pub(crate) enum Operation {
     AddProfile,
     OpenDefaultApps,
     OpenIncognito,
+    OpenCertificateManager,
     OpenNetworkSettings,
     OpenSystemPane(&'static str),
     SetBackgroundApps(bool),
@@ -51,6 +52,7 @@ pub(crate) enum Operation {
     ViewNote(String),
     InstallCommand,
     SetSecureDns(browser_core::SecureDns),
+    SetEnergySaver(engine_cef::EnergySaver),
     CheckForUpdates,
     AddDictionaryWord(String),
     UpdateShields,
@@ -68,6 +70,9 @@ impl State {
         let value = field("value");
         let command = match (action, value) {
             ("open-incognito", "open") => Operation::OpenIncognito,
+            ("manage-certificates", "open") if !self.snapshot.guest => {
+                Operation::OpenCertificateManager
+            }
             ("system-pane", key) => {
                 let Some(address) = crate::app::system_pane::SystemPane::from_key(key)
                     .and_then(crate::app::system_pane::SystemPane::address)
@@ -150,6 +155,16 @@ impl State {
                     return false;
                 };
                 Operation::SetSecureDns(mode)
+            }
+            ("energy-saver", key) if !self.snapshot.guest && self.snapshot.energy_saver.is_some() => {
+                let mode = match key {
+                    "off" => engine_cef::EnergySaver::Off,
+                    "on" | "low" => engine_cef::EnergySaver::LowBattery,
+                    "unplugged" => engine_cef::EnergySaver::Unplugged,
+                    "always" => engine_cef::EnergySaver::Always,
+                    _ => return false,
+                };
+                Operation::SetEnergySaver(mode)
             }
             ("check-updates", "check") => Operation::CheckForUpdates,
             ("agent-model-catalog", "") if !self.snapshot.guest => Operation::RefreshModelCatalog,

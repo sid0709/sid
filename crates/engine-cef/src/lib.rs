@@ -18,7 +18,7 @@ pub use downloads::{Download, DownloadState};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;
 pub use host::{OverlayRect, Viewport};
-pub use runtime::{BrowserTask, Engine, ExtensionsPage, MessagePump, Runtime, Startup, Storage};
+pub use runtime::{BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, Runtime, Startup, Storage};
 pub use scheme::{Extension, InternalPage, InternalRequest};
 
 #[cfg(target_os = "linux")]

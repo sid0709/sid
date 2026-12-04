@@ -107,6 +107,7 @@ impl Pages {
         graphics: (bool, bool),
         secure_dns: Option<browser_core::SecureDns>,
         runtime: browser_core::RuntimePreferences,
+        energy_saver: Option<engine_cef::EnergySaver>,
     ) {
         let mut state = self.lock();
         state.snapshot.system_light = system_light;
@@ -133,6 +134,7 @@ impl Pages {
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
             state.snapshot.secure_dns = secure_dns;
+            state.snapshot.energy_saver = energy_saver;
             state.snapshot.exclude_from_capture = runtime.exclude_from_capture;
             state.snapshot.background_apps = runtime.background_apps;
             state.snapshot.profile_id = profile_info.id;

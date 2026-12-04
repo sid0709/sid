@@ -24,19 +24,6 @@ impl SidClip {
         )
     }
 
-    pub(crate) fn default_label(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Intro => ("Hi, I'm Sid", ""),
-            Self::Idle => ("Idle", " · ready when you are"),
-            Self::Listen => ("Listening", "…"),
-            Self::Think => ("Analyzing", " · thinking it through"),
-            Self::Work => ("Working", " · on your mission"),
-            Self::Present => ("Options ready", " · your pick"),
-            Self::Done => ("Mission complete", ""),
-            Self::Humor => ("Being Sid", " · obviously"),
-        }
-    }
-
     pub(crate) fn all() -> [Self; 8] {
         [
             Self::Intro,

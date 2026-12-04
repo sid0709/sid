@@ -100,7 +100,6 @@ enum CueKind {
     AnalyzeClose,
     Ask,
     Spawn,
-    Unbusy,
 }
 
 impl AgentHome {
@@ -1219,10 +1218,6 @@ impl AgentHome {
                 }
                 CueKind::Ask => self.ask_next(),
                 CueKind::Spawn => self.spawn_from_plan(),
-                CueKind::Unbusy => {
-                    self.busy = false;
-                    self.demo = false;
-                }
             }
         }
     }

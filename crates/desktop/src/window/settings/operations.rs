@@ -31,6 +31,13 @@ impl BrowserWindow {
                     }
                     self.refresh_settings_page();
                 }
+                Operation::SetEnergySaver(mode) => {
+                    if let Err(error) = self.engine.set_energy_saver(mode) {
+                        self.internal_pages.status(error, true);
+                    }
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
                 Operation::CheckForUpdates => self.check_release(window, cx),
                 Operation::RefreshModelCatalog => self.refresh_model_catalog(window, cx),
                 Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
@@ -105,6 +112,17 @@ impl BrowserWindow {
                 Operation::OpenDefaultApps => self.make_default_browser(window, cx),
                 Operation::OpenIncognito => {
                     self.open_new_window(crate::app::WindowProfile::Incognito, window, cx);
+                }
+                Operation::OpenCertificateManager => {
+                    let exclude = cx
+                        .global::<crate::app::RuntimeSettings>()
+                        .preferences()
+                        .exclude_from_capture;
+                    if let Err(error) = self.engine.open_certificate_manager(exclude) {
+                        self.internal_pages
+                            .status(format!("Could not open the certificate manager. {error}"), true);
+                        self.refresh_settings_page();
+                    }
                 }
                 Operation::OpenNetworkSettings => open_system_settings(false, cx),
                 Operation::OpenSystemPane(address) => cx.open_url(address),

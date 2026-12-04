@@ -5,27 +5,13 @@ use std::{
 };
 
 use gpui::{
-    AssetSource, ImageSource, Img, RenderImage, Resource, Result, Rgba, SharedString, Styled, Svg,
-    img, px, svg,
+    ImageSource, Img, RenderImage, Resource, Rgba, SharedString, Styled, Svg, img, px, svg,
 };
 use image::{AnimationDecoder, Frame, ImageBuffer, Rgba as ImgRgba, codecs::webp::WebPDecoder};
 
 use crate::model::SidClip;
 
 pub const ASSET_PREFIX: &str = "agent-home/";
-
-/// Standalone `AssetSource` for running `agent-home` independently.
-pub struct AgentAssets;
-
-impl AssetSource for AgentAssets {
-    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        Ok(load(path))
-    }
-
-    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        Ok(list(path))
-    }
-}
 
 /// Loads any asset under `"agent-home/..."`.
 /// Host applications (such as `crates/desktop`) delegate matching paths here.

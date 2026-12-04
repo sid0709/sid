@@ -1,3 +1,5 @@
+use engine_cef::EnergySaver;
+
 use super::{PageSnapshot, controls::*};
 
 const BACK: &str = "performance";
@@ -39,7 +41,11 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         .collect();
     let memory = memory_saver(prefs.pause_after_minutes);
     let preload = preload(snap);
-    card(&(details + &sites)) + &memory + &preload
+    let energy = snap
+        .energy_saver
+        .filter(|_| !snap.guest)
+        .map_or_else(String::new, energy_saver);
+    card(&(details + &sites)) + &memory + &energy + &preload
 }
 
 fn exception(origin: &str) -> String {
@@ -90,6 +96,48 @@ fn memory_saver(minutes: u16) -> String {
                 } else {
                     "60"
                 },
+                false,
+            ),
+        ));
+    }
+    card(&rows)
+}
+
+fn energy_saver(mode: EnergySaver) -> String {
+    let enabled = mode != EnergySaver::Off;
+    let mut rows = row(
+        "Energy Saver",
+        "Reduce background activity and visual effects to save power.",
+        &switch("energy-saver", BACK, "Energy Saver", enabled),
+    );
+    if enabled {
+        let (value, options): (_, &[(&str, &str)]) = match mode {
+            EnergySaver::Always => (
+                "always",
+                &[
+                    ("low", "20% or lower"),
+                    ("unplugged", "Unplugged"),
+                    ("always", "Always"),
+                ],
+            ),
+            _ => (
+                if mode == EnergySaver::Unplugged {
+                    "unplugged"
+                } else {
+                    "low"
+                },
+                &[("low", "20% or lower"), ("unplugged", "Unplugged")],
+            ),
+        };
+        rows.push_str(&row(
+            "Turn on Energy Saver",
+            "",
+            &segment(
+                "energy-saver",
+                BACK,
+                "Turn on Energy Saver",
+                options,
+                value,
                 false,
             ),
         ));

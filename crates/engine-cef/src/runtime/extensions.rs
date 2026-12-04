@@ -44,17 +44,25 @@ impl Engine {
         page: ExtensionsPage,
         exclude_from_capture: bool,
     ) -> io::Result<()> {
+        self.open_chromium_tool(&page.address()?, exclude_from_capture)
+    }
+
+    pub fn open_certificate_manager(&mut self, exclude_from_capture: bool) -> io::Result<()> {
+        self.open_chromium_tool("chrome://certificate-manager/", exclude_from_capture)
+    }
+
+    fn open_chromium_tool(&mut self, address: &str, exclude_from_capture: bool) -> io::Result<()> {
         if self.guest || self.runtime.is_quitting() || !self.runtime.0.ready.load(Ordering::Acquire)
         {
             return Err(io::Error::other(
-                "The extensions manager needs a regular profile and a ready browser.",
+                "This Chromium tool needs a regular profile and a ready browser.",
             ));
         }
         #[cfg(not(target_os = "windows"))]
         let _ = exclude_from_capture;
         #[cfg(target_os = "windows")]
         self.update_extensions_capture(exclude_from_capture)?;
-        let address = CefString::from(page.address()?.as_str());
+        let address = CefString::from(address);
         if let Some(window) = &self.extensions_window
             && window.is_closed() == 0
         {

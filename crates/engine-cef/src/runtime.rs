@@ -2,6 +2,8 @@ mod appearance;
 mod context;
 mod data;
 mod dns;
+pub use energy::EnergySaver;
+mod energy;
 mod extensions;
 mod page_tools;
 mod pages;

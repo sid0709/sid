@@ -55,6 +55,7 @@ impl BrowserWindow {
                 .can_set_secure_dns()
                 .then(|| runtime.preferences().secure_dns),
             runtime.preferences(),
+            self.engine.energy_saver(),
         );
     }
 

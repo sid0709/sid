@@ -65,6 +65,15 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
                 ),
             )
         });
+    let certificates = if snap.guest {
+        String::new()
+    } else {
+        row(
+            "Manage certificates",
+            "Manage certificates and trust settings in Chromium.",
+            &submit("manage-certificates", "open", "privacy", "Open"),
+        )
+    };
     let privacy = card(
         &[
             dns,
@@ -78,6 +87,7 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
                 "Websites decide how to respond to the request.",
                 &switch("dnt", "privacy", "Do Not Track", web.do_not_track),
             ),
+            certificates,
             row_link(
                 "Site Settings",
                 "Manage permissions and site exceptions.",
