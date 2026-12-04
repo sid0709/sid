@@ -2,6 +2,10 @@
 pub(crate) mod capture;
 pub(crate) mod command_line;
 pub(crate) mod default_browser;
+#[cfg(target_os = "macos")]
+pub(crate) mod media;
+#[cfg(target_os = "macos")]
+pub(crate) mod notifications;
 pub(crate) mod policy;
 mod runtime_preferences;
 pub(crate) mod system_pane;

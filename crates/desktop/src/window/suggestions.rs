@@ -8,7 +8,7 @@ use gpui::{
     AppContext as _, ClipboardItem, Context, Focusable as _, Task, Timer, Window, point, px,
 };
 
-use super::{BrowserWindow, address_actions};
+use super::{BrowserWindow, address_actions, visible_address};
 use crate::chrome::popup::Popup;
 
 /// How many matches of each kind a plain query lists.
@@ -121,8 +121,10 @@ impl BrowserWindow {
                 input.focus_handle(cx).is_focused(window),
             )
         };
+        // Focusing the bar selects the page's own address, which nobody has typed.
         if query.is_empty()
             || !focused
+            || query == visible_address(&self.tabs)
             || self
                 .popup
                 .is_some_and(|popup| popup != Popup::SearchSuggestions)

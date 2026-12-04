@@ -35,6 +35,9 @@ const MAX_BODY: usize = 1024;
 pub enum PageEvent {
     /// The page showed a web notification while it holds the notification permission.
     Notification {
+        /// The page's host, taken from the frame here rather than from the page's report.
+        #[serde(skip)]
+        site: String,
         #[serde(default)]
         title: String,
         #[serde(default)]
@@ -53,7 +56,9 @@ pub enum PageEvent {
 impl PageEvent {
     fn clip(&mut self) {
         match self {
-            Self::Notification { title, body, tag } => {
+            Self::Notification {
+                title, body, tag, ..
+            } => {
                 clip(title, MAX_TITLE);
                 clip(body, MAX_BODY);
                 clip(tag, MAX_TITLE);
@@ -89,9 +94,10 @@ impl Queue {
             .retain(|_, at| now.duration_since(*at) < NOTIFICATION_INTERVAL);
         match event {
             PageEvent::Notification { .. } => {
-                if self.last_notification.insert(browser, now).is_some() {
+                if self.last_notification.contains_key(&browser) {
                     return;
                 }
+                self.last_notification.insert(browser, now);
             }
             // Only the latest playback state matters, so it replaces any still waiting.
             PageEvent::Media { .. } => self.pending.retain(|item| {
@@ -149,9 +155,16 @@ pub(crate) fn receive(browser: &Browser, frame: &Frame, message: &ProcessMessage
     let Ok(mut event) = serde_json::from_str::<PageEvent>(&payload) else {
         return true;
     };
-    // The renderer is not trusted with the permission: the site's setting is checked here.
-    if matches!(event, PageEvent::Notification { .. }) && !notifications_allowed(browser, frame) {
-        return true;
+    if let PageEvent::Notification { site, .. } = &mut event {
+        // The renderer is not trusted with the permission: the site's setting is checked here.
+        let address = CefString::from(&frame.url()).to_string();
+        let host = url::Url::parse(&address)
+            .ok()
+            .and_then(|address| address.host_str().map(str::to_owned));
+        match host {
+            Some(host) if notifications_allowed(browser, &address) => *site = host,
+            _ => return true,
+        }
     }
     event.clip();
     let id = browser.identifier();
@@ -164,8 +177,8 @@ pub(crate) fn take(tab_for: impl Fn(i32) -> Option<TabId>) -> Vec<(TabId, PageEv
     QUEUE.with_borrow_mut(|queue| queue.take(tab_for))
 }
 
-fn notifications_allowed(browser: &Browser, frame: &Frame) -> bool {
-    let address = CefString::from(&frame.url());
+fn notifications_allowed(browser: &Browser, address: &str) -> bool {
+    let address = CefString::from(address);
     let Some(context) = browser.host().and_then(|host| host.request_context()) else {
         return false;
     };
@@ -259,6 +272,7 @@ mod tests {
 
     fn notification(title: &str) -> PageEvent {
         PageEvent::Notification {
+            site: "example.com".into(),
             title: title.into(),
             body: String::new(),
             tag: String::new(),
