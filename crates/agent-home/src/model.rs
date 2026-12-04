@@ -257,9 +257,24 @@ pub(crate) enum ChatKind {
     },
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NodeId {
+    Demo(&'static str),
+    Live(usize),
+}
+
+impl NodeId {
+    pub(crate) fn demo(self) -> Option<&'static str> {
+        match self {
+            Self::Demo(id) => Some(id),
+            Self::Live(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct NodeRuntime {
-    pub id: &'static str,
+    pub id: NodeId,
     pub is_skill: bool,
     pub angle_deg: f32,
     pub phase: f32,
@@ -287,7 +302,7 @@ pub(crate) struct FlowParticle {
 #[derive(Clone, Copy)]
 pub(crate) enum PulseEndpoint {
     Sid,
-    Node(&'static str),
+    Node(NodeId),
     TodayItem(&'static str),
     Mission(usize),
 }

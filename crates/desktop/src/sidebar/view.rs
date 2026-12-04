@@ -220,11 +220,16 @@ impl Sidebar {
                 .flex_col()
                 .gap(px(8.))
                 .child(question.text.clone());
-            if question.allows.is_some() || question.vault.is_some() {
+            if question.needs_decision() {
                 let controls = [
                     (
                         format!("{id}-yes"),
-                        "Allow for this task".to_owned(),
+                        if question.tool {
+                            "Allow this call"
+                        } else {
+                            "Allow for this task"
+                        }
+                        .to_owned(),
                         Some(true),
                     ),
                     (format!("{id}-no"), "Don’t allow".to_owned(), Some(false)),

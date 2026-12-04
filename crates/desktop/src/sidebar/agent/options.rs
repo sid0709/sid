@@ -9,6 +9,7 @@ use sid_harness::{
     run::{Agent, Config},
     skill::{Skill, built_in},
     task::Task,
+    vault::{Answer, Vault},
 };
 
 use crate::sidebar::settings;
@@ -26,23 +27,17 @@ impl RunOptions {
     pub(super) fn new(
         path: &Path,
         preferences: &BrowserPreferences,
-        store: Option<crate::private_data::Store>,
+        diary: &[browser_core::DiaryEntry],
+        store: Option<&crate::private_data::Store>,
     ) -> Result<Self, String> {
         let agent = &preferences.agent;
         let provider = settings::provider_config(path)?;
         let optional = |name: &str| (!name.is_empty()).then(|| provider.model(name));
-        let mut notes = Vec::new();
-        if agent.share_vault {
-            notes.extend(agent.notes.iter().cloned());
-            if let Some(store) = store {
-                notes.extend(store.notes()?);
-            }
-        }
-        let notes = notes
-            .iter()
-            .map(|note| format!("{}\n{}", note.title, note.text))
-            .collect::<Vec<_>>()
-            .join("\n\n");
+        let answers = if agent.share_vault {
+            saved_answers(agent, diary, store)?
+        } else {
+            Vec::new()
+        };
         Ok(Self {
             drive: provider.model(&preferences.agent_model),
             planner: optional(&agent.planner),
@@ -55,7 +50,10 @@ impl RunOptions {
                     built_in(name).or_else(|| Skill::parse(agent.custom_skills.get(name)?).ok())
                 })
                 .collect(),
-            profile: Profile::new(notes),
+            profile: Profile::default().with_vault(Vault {
+                answers,
+                ..Vault::default()
+            }),
         })
     }
 
@@ -63,14 +61,43 @@ impl RunOptions {
         &self,
         task: &mut Task,
         stop: &AtomicBool,
-        emit: impl FnMut(Event),
-    ) -> Result<Option<String>, String> {
-        self.roles.prepare(task, &self.profile, stop, emit)
+        mut emit: impl FnMut(Event),
+    ) -> Result<super::routing::Prepared, String> {
+        let prepared = self.roles.prepare(
+            task,
+            &self.profile,
+            !self.skills.is_empty(),
+            stop,
+            &mut emit,
+        )?;
+        if matches!(prepared, super::routing::Prepared::Browser)
+            && let Some(planner) = &self.planner
+        {
+            emit(Event::Progress("Planning the mission".into()));
+            if let Ok(sheet) = sid_harness::intake::understand_in_language(
+                planner,
+                &task.goal,
+                &self.profile,
+                &task.site_notes,
+                &task.conversation,
+                &task.allowances,
+                task.autonomy,
+                &task.language,
+            ) {
+                task.milestones = sheet.milestones;
+            }
+        }
+        Ok(prepared)
     }
 
-    pub(super) fn configure(self, config: Config, task: &mut Task) -> (Agent, Profile) {
+    pub(super) fn configure(
+        self,
+        config: Config,
+        task: &mut Task,
+        selected: Option<OpenRouter>,
+    ) -> (Agent, Profile) {
         task.skills = self.skills;
-        let mut agent = Agent::new(config, Box::new(self.drive));
+        let mut agent = Agent::new(config, Box::new(selected.unwrap_or(self.drive)));
         if let Some(planner) = self.planner {
             agent = agent.with_planner(Box::new(planner));
         }
@@ -85,4 +112,58 @@ impl RunOptions {
         }
         (agent, self.profile)
     }
+}
+
+fn saved_answers(
+    agent: &browser_core::AgentPreferences,
+    diary: &[browser_core::DiaryEntry],
+    store: Option<&crate::private_data::Store>,
+) -> Result<Vec<Answer>, String> {
+    let mut answers = agent
+        .notes
+        .iter()
+        .enumerate()
+        .map(|(index, note)| Answer {
+            id: format!("legacy-note-{index}"),
+            title: note.title.clone(),
+            text: note.text.clone(),
+        })
+        .collect::<Vec<_>>();
+    if let Some(store) = store {
+        answers.extend(store.notes()?.into_iter().map(|(id, note)| Answer {
+            id: format!("note-{id}"),
+            title: note.title,
+            text: note.text,
+        }));
+    }
+    if !diary.is_empty() {
+        let text = diary
+            .iter()
+            .rev()
+            .take(30)
+            .map(|entry| {
+                let mode = if entry.full_agent {
+                    "Full Agent"
+                } else {
+                    "Agent Panel"
+                };
+                let outcome = match entry.outcome {
+                    browser_core::RunOutcome::Completed => "completed",
+                    browser_core::RunOutcome::Failed => "failed",
+                    browser_core::RunOutcome::Stopped => "stopped",
+                };
+                format!(
+                    "{} {} · {mode} · {outcome} · {}s",
+                    entry.day, entry.time, entry.elapsed_seconds
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        answers.push(Answer {
+            id: "diary".into(),
+            title: "Recent Sid diary entries".into(),
+            text,
+        });
+    }
+    Ok(answers)
 }

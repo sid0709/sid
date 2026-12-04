@@ -15,6 +15,12 @@ use crate::sidebar::settings::{Provider, ProviderConfig};
 
 use super::{Event, decisions::Decisions, pictures};
 
+pub(super) enum Prepared {
+    Browser,
+    Model(sid_harness::openrouter::OpenRouter),
+    Answer(String),
+}
+
 pub(super) struct Roles {
     pub provider: ProviderConfig,
     pub choices: AgentPreferences,
@@ -38,9 +44,10 @@ impl Roles {
         &self,
         task: &mut Task,
         profile: &Profile,
+        has_skills: bool,
         cancelled: &AtomicBool,
         mut emit: impl FnMut(Event),
-    ) -> Result<Option<String>, String> {
+    ) -> Result<Prepared, String> {
         let choices = &self.choices;
         let words = !choices.quick_model.is_empty() || !choices.deep_model.is_empty();
         let image =
@@ -48,7 +55,7 @@ impl Roles {
         let public_search =
             self.provider.provider == Provider::OpenRouter && !choices.search_model.is_empty();
         if !words && !image && !public_search {
-            return Ok(None);
+            return Ok(Prepared::Browser);
         }
         let router = Decisions::new(&self.provider, &choices.check_model, 5);
         let prior = if task.conversation.is_empty() {
@@ -64,7 +71,7 @@ impl Roles {
             words && choices.answer_depth == AnswerDepth::Auto,
             image,
         ) else {
-            return Ok(None);
+            return Ok(Prepared::Browser);
         };
         if cancelled.load(Ordering::Relaxed) {
             return Err("Stopped.".into());
@@ -82,10 +89,17 @@ impl Roles {
                     &choices.quick_model
                 };
                 if model.is_empty() {
-                    return Ok(None);
+                    return Ok(Prepared::Browser);
+                }
+                if has_skills
+                    || !task.tools.is_empty()
+                    || !profile.vault.is_empty()
+                    || !task.conversation.is_empty()
+                {
+                    return Ok(Prepared::Model(self.provider.model(model)));
                 }
                 emit(Event::Progress("Writing a reply".into()));
-                self.answer(model, task, profile).map(Some)
+                self.answer(model, task, profile).map(Prepared::Answer)
             }
             Route::Image if image => {
                 let folder = self
@@ -101,14 +115,14 @@ impl Roles {
                     cancelled,
                 )?;
                 emit(Event::Picture(picture));
-                Ok(Some(answer))
+                Ok(Prepared::Answer(answer))
             }
             _ => {
                 if public_search && routing.may_search() {
                     emit(Event::Progress("Searching public sources".into()));
                     self.search(task);
                 }
-                Ok(None)
+                Ok(Prepared::Browser)
             }
         }
     }

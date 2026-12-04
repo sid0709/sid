@@ -24,6 +24,7 @@ pub enum LiveRequest {
 pub enum LiveQuestionKind {
     Reply,
     Permission,
+    ToolPermission,
     Private,
 }
 
@@ -49,6 +50,14 @@ struct LiveMission {
 impl EventEmitter<LiveRequest> for AgentHome {}
 
 impl AgentHome {
+    pub(super) fn live_mission_id(&self) -> Option<usize> {
+        self.live
+            .as_ref()?
+            .active
+            .as_ref()
+            .map(|mission| mission.id)
+    }
+
     pub(crate) fn live_running(&self) -> bool {
         self.live.as_ref().is_some_and(|live| live.active.is_some())
     }
@@ -76,7 +85,7 @@ impl AgentHome {
                     LiveQuestionKind::Reply => {
                         self.answer_live(*message, text, cx);
                     }
-                    LiveQuestionKind::Permission => self.push_sid(None, false, "Choose Allow for this task or Don’t allow in the chat.".into(), None),
+                    LiveQuestionKind::Permission | LiveQuestionKind::ToolPermission => self.push_sid(None, false, "Choose Allow for this task or Don’t allow in the chat.".into(), None),
                     LiveQuestionKind::Private => self.push_sid(None, false, "Enter private information directly in the Browser tab, then choose Continue.".into(), None),
                 }
             } else {
@@ -90,6 +99,10 @@ impl AgentHome {
         let conversation = live.history.iter().cloned().collect::<Vec<_>>().join("\n");
         self.remember_live("Person", &text);
         self.cues.clear();
+        self.nodes.clear();
+        self.resources.clear();
+        self.hovered_node = None;
+        self.has_live_plan = false;
         self.compact_pane = Pane::Chat;
         self.push_user(text.clone());
         self.busy = true;
@@ -178,6 +191,10 @@ impl AgentHome {
                 question.text.clone(),
                 vec!["Allow for this task".into(), "Don’t allow".into()],
             ),
+            LiveQuestionKind::ToolPermission => (
+                question.text.clone(),
+                vec!["Allow this call".into(), "Don’t allow".into()],
+            ),
             LiveQuestionKind::Reply => (question.text.clone(), question.choices.clone()),
             LiveQuestionKind::Private => (
                 format!(
@@ -255,7 +272,12 @@ impl AgentHome {
             let question = &mission.questions[index].1;
             let allow = match question.kind {
                 LiveQuestionKind::Permission if choice == "Allow for this task" => Some(true),
-                LiveQuestionKind::Permission if choice == "Don’t allow" => Some(false),
+                LiveQuestionKind::ToolPermission if choice == "Allow this call" => Some(true),
+                LiveQuestionKind::Permission | LiveQuestionKind::ToolPermission
+                    if choice == "Don’t allow" =>
+                {
+                    Some(false)
+                }
                 LiveQuestionKind::Reply => None,
                 _ => return true,
             };
@@ -329,7 +351,9 @@ impl AgentHome {
             } else {
                 MissionStatus::Stopped
             };
-            if let Some(step) = mission.steps.last_mut() {
+            if !self.has_live_plan
+                && let Some(step) = mission.steps.last_mut()
+            {
                 if complete {
                     step.state = StepState::Done;
                     step.at = Some(clock);
@@ -420,6 +444,9 @@ impl AgentHome {
         }
         let was_paused = mission.status == MissionStatus::NeedsYou;
         mission.status = MissionStatus::Running;
+        if self.has_live_plan {
+            return true;
+        }
         if mission.steps.last().is_some_and(|step| step.text == text) {
             return was_paused;
         }

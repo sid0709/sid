@@ -38,7 +38,7 @@ impl BrowserWindow {
                     goal.clone(),
                     conversation.clone(),
                     &app::agent_config_path(cx),
-                    &self.profile.preferences,
+                    &self.profile,
                     self.private_store(),
                 ) {
                     Ok(run) => {
@@ -113,8 +113,20 @@ impl BrowserWindow {
                         home.update(cx, |home, cx| home.live_progress(text, cx));
                     }
                 }
+                Event::Resources(events) => {
+                    if let Some(home) = &self.agent {
+                        home.update(cx, |home, cx| home.live_resources(events, cx));
+                    }
+                }
+                Event::Plan(plan) => {
+                    if let Some(home) = &self.agent {
+                        home.update(cx, |home, cx| home.live_plan(plan, cx));
+                    }
+                }
                 Event::Question(question) => {
-                    let kind = if question.allows.is_some() || question.vault.is_some() {
+                    let kind = if question.tool {
+                        LiveQuestionKind::ToolPermission
+                    } else if question.needs_decision() {
                         LiveQuestionKind::Permission
                     } else if question.private {
                         LiveQuestionKind::Private

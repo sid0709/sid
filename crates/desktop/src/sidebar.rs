@@ -174,7 +174,7 @@ impl BrowserWindow {
                 cx.notify();
                 return;
             }
-            if question.allows.is_some() || question.vault.is_some() {
+            if question.needs_decision() {
                 self.sidebar.append(Entry::Activity(
                     "Use the approval buttons to answer Sid’s request.".into(),
                 ));
@@ -215,7 +215,7 @@ impl BrowserWindow {
                 text.clone(),
                 conversation,
                 &app::agent_config_path(cx),
-                &self.profile.preferences,
+                &self.profile,
                 self.private_store(),
             ) {
                 Ok(run) => {
@@ -313,6 +313,22 @@ impl BrowserWindow {
                     self.sidebar.append(Entry::Activity(message));
                     updated = true;
                 }
+                Some(Event::Resources(events)) => {
+                    for event in events {
+                        self.sidebar.append(Entry::Activity(format!(
+                            "{} · {}",
+                            event.title,
+                            match event.status {
+                                sid_harness::resource::ResourceStatus::Opened => "Opened",
+                                sid_harness::resource::ResourceStatus::Started => "Running",
+                                sid_harness::resource::ResourceStatus::Succeeded => "Succeeded",
+                                sid_harness::resource::ResourceStatus::Failed => "Failed",
+                            }
+                        )));
+                    }
+                    updated = true;
+                }
+                Some(Event::Plan(_)) => {}
                 Some(Event::Question(question)) => {
                     if !self
                         .sidebar

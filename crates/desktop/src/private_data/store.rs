@@ -88,7 +88,7 @@ impl Store {
         Ok(summary)
     }
 
-    pub(crate) fn notes(&self) -> Result<Vec<browser_core::AgentNote>, String> {
+    pub(crate) fn notes(&self) -> Result<Vec<(String, browser_core::AgentNote)>, String> {
         if !self.path().exists() {
             return Ok(Vec::new());
         }
@@ -117,10 +117,25 @@ impl Store {
                 if bytes > 60_000 {
                     break;
                 }
-                notes.push(note);
+                notes.push((id, note));
             }
         }
         Ok(notes)
+    }
+
+    pub(crate) fn summaries(&self) -> Result<Vec<Summary>, String> {
+        if !self.path().exists() {
+            return Ok(Vec::new());
+        }
+        let db = self.connect()?;
+        let any = db
+            .query_row("SELECT EXISTS(SELECT 1 FROM records)", [], |row| row.get(0))
+            .map_err(storage)?;
+        if any {
+            summaries(&db, &self.key(false)?)
+        } else {
+            Ok(Vec::new())
+        }
     }
 
     pub(crate) fn entry(&self, id: &str) -> Result<Option<Record>, String> {

@@ -5,6 +5,7 @@ pub(crate) use pictures::Picture;
 mod input;
 mod options;
 mod routing;
+mod tools;
 
 use std::{
     collections::HashSet,
@@ -44,6 +45,8 @@ pub(crate) enum Event {
     Navigate(NavigationCommand, Sender<PageReply>),
     CursorWorld(i64),
     Progress(String),
+    Resources(Vec<sid_harness::resource::ResourceEvent>),
+    Plan(sid_harness::milestones::Milestones),
     Action(String),
     Question(Question),
     Paused(String),
@@ -72,11 +75,12 @@ impl Run {
         goal: String,
         conversation: String,
         config_path: &Path,
-        preferences: &browser_core::BrowserPreferences,
+        profile: &browser_core::Profile,
         store: Option<crate::private_data::Store>,
     ) -> Result<Self, String> {
         let config_path = config_path.to_path_buf();
-        let preferences = preferences.clone();
+        let preferences = profile.preferences.clone();
+        let diary = profile.diary.clone();
         let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -84,11 +88,16 @@ impl Run {
         thread::Builder::new()
             .name("sid-agent".into())
             .spawn(move || {
-                let options = match options::RunOptions::new(&config_path, &preferences, store) {
+                let options = match options::RunOptions::new(&config_path, &preferences, &diary, store.as_ref()) {
                     Ok(options) => options,
                     Err(error) => { let _ = events.send(Event::Finished(Err(error))); return; }
                 };
+                let (tools, catalog) = match tools::Tools::catalog(store) {
+                    Ok(tools) => tools,
+                    Err(error) => { let _ = events.send(Event::Finished(Err(error))); return; }
+                };
                 let mut task = Task::new(goal);
+                task.tools = catalog;
                 let prefs = &preferences.agent;
                 task.mode = match prefs.view_mode {
                     browser_core::AgentViewMode::Hybrid => Mode::Hybrid,
@@ -109,20 +118,27 @@ impl Run {
                      verification codes, and browser security prompts manually."
                         .into(),
                 );
-                match options.prepare(&mut task, &stop, |event| { let _ = events.send(event); }) {
-                    Ok(None) => {}
-                    Ok(Some(answer)) => { let _ = events.send(Event::Finished(Ok(answer))); return; }
+                let selected = match options.prepare(&mut task, &stop, |event| { let _ = events.send(event); }) {
+                    Ok(routing::Prepared::Browser) => None,
+                    Ok(routing::Prepared::Model(model)) => {
+                        task.mode = Mode::Dom;
+                        Some(model)
+                    }
+                    Ok(routing::Prepared::Answer(answer)) => { let _ = events.send(Event::Finished(Ok(answer))); return; }
                     Err(error) => { let _ = events.send(Event::Finished(Err(error))); return; }
-                }
+                };
                 if stop.load(Ordering::Relaxed) {
                     let _ = events.send(Event::Finished(Err("Stopped.".into())));
                     return;
                 }
                 let config = Config { answer_waits: true, ..Config::default() };
-                let (agent, profile) = options.configure(config, &mut task);
+                if !task.milestones.is_empty() {
+                    let _ = events.send(Event::Plan(sid_harness::milestones::Milestones::with_tools(&task.milestones, !task.tools.is_empty())));
+                }
+                let (agent, profile) = options.configure(config, &mut task, selected);
                 let id = agent.start(task, profile);
                 let mut browser = TabBrowser::new(events.clone(), stop);
-                let result = run(&agent, &id, &mut browser, &commands_rx);
+                let result = run(&agent, &id, &mut browser, &commands_rx, &tools);
                 browser.hide_cursor();
                 agent.end(&id);
                 let _ = events.send(Event::Finished(result));
@@ -260,15 +276,26 @@ fn run(
     id: &str,
     browser: &mut TabBrowser,
     commands: &Receiver<Command>,
+    tools: &tools::Tools,
 ) -> Result<String, String> {
     let mut results = Vec::new();
     let mut survey = false;
     let mut focus = Vec::new();
     let mut permissions = HashSet::new();
+    let mut tool_question = None;
+    let mut plan = None;
     loop {
         browser.check()?;
         while let Ok(command) = commands.try_recv() {
-            apply(agent, id, command, &mut permissions)?;
+            apply(
+                agent,
+                id,
+                command,
+                &mut permissions,
+                &mut tool_question,
+                tools,
+                browser,
+            )?;
         }
         browser.survey_focus.clone_from(&focus);
         let mut observation = match browser.observe(survey) {
@@ -278,7 +305,15 @@ fn run(
                 browser.hide_cursor();
                 browser.event(Event::Paused(error.message));
                 let command = commands.recv().map_err(|_| "Stopped.".to_owned())?;
-                apply(agent, id, command, &mut permissions)?;
+                apply(
+                    agent,
+                    id,
+                    command,
+                    &mut permissions,
+                    &mut tool_question,
+                    tools,
+                    browser,
+                )?;
                 continue;
             }
         };
@@ -287,11 +322,23 @@ fn run(
             .step(id, observation)
             .map_err(|error| error.to_string())?;
         browser.check()?;
+        if !step.resource_events.is_empty() {
+            browser.event(Event::Resources(step.resource_events));
+        }
+        if let Some(milestones) = step.milestones
+            && plan.as_ref() != Some(&milestones)
+        {
+            plan = Some(milestones.clone());
+            browser.event(Event::Plan(milestones));
+        }
         if step.status == Status::Working && !step.message.trim().is_empty() {
             browser.event(Event::Progress(step.message.clone()));
         }
         for question in step.questions.into_iter().filter(|q| q.answer.is_none()) {
-            if question.allows.is_some() || question.vault.is_some() {
+            if question.tool {
+                tool_question = Some(question.id.clone());
+            }
+            if question.needs_decision() {
                 permissions.insert(question.id.clone());
             }
             browser.event(Event::Question(question));
@@ -329,7 +376,15 @@ fn run(
             // An instruction arriving during a model call takes priority over its pending batch.
             match commands.try_recv() {
                 Ok(command) => {
-                    apply(agent, id, command, &mut permissions)?;
+                    apply(
+                        agent,
+                        id,
+                        command,
+                        &mut permissions,
+                        &mut tool_question,
+                        tools,
+                        browser,
+                    )?;
                     continue;
                 }
                 Err(TryRecvError::Disconnected) => return Err("Stopped.".into()),
@@ -353,7 +408,15 @@ fn run(
             if step.status == Status::NeedPerson {
                 agent.resume(id).map_err(|error| error.to_string())?;
             }
-            apply(agent, id, command, &mut permissions)?;
+            apply(
+                agent,
+                id,
+                command,
+                &mut permissions,
+                &mut tool_question,
+                tools,
+                browser,
+            )?;
         } else if step.actions.is_empty() {
             browser.wait(Duration::from_millis(180))?;
         }
@@ -367,6 +430,9 @@ fn apply(
     id: &str,
     command: Command,
     permissions: &mut HashSet<String>,
+    tool_question: &mut Option<String>,
+    tools: &tools::Tools,
+    browser: &TabBrowser,
 ) -> Result<(), String> {
     match command {
         Command::Message(text) => agent.say(id, &text),
@@ -375,8 +441,17 @@ fn apply(
             text,
             allow,
         } => {
-            if allow.is_some() {
+            if let Some(allow) = allow {
                 permissions.remove(&question);
+                if tool_question.as_deref() == Some(&question) {
+                    *tool_question = None;
+                    browser.check()?;
+                    return agent
+                        .resolve_tool(id, &question, allow, tools, |event| {
+                            browser.event(Event::Resources(vec![event.clone()]));
+                        })
+                        .map_err(|error| error.to_string());
+                }
             }
             agent.answer_decided(id, &question, &text, allow)
         }
