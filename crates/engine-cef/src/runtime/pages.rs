@@ -120,6 +120,7 @@ impl Engine {
                 accepts_focus.clone(),
                 self.https_only.clone(),
                 self.shields.clone(),
+                self.drops.clone(),
                 #[cfg(target_os = "linux")]
                 platform.render_state(),
             );

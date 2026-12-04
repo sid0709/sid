@@ -9,8 +9,10 @@ mod services;
 mod shields;
 mod transfer;
 mod update;
+mod vault;
 
 pub(super) use services::GoogleSignIn;
+pub(super) use vault::VaultWatch;
 mod private_data;
 
 use gpui::{Context, Focusable as _, Window};

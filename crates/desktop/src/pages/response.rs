@@ -1,7 +1,10 @@
+use std::collections::HashMap;
+
 use browser_core::{InternalUrl, Route, route};
 use engine_cef::{InternalPage, InternalRequest};
 
-use super::{Operation, PageSnapshot, Pages, frame, frame::esc, settings};
+use super::{Operation, PageSnapshot, Pages, State, frame, frame::esc, settings};
+use crate::vault::Asked;
 
 impl Pages {
     pub(super) fn respond(&self, request: InternalRequest) -> InternalPage {
@@ -29,6 +32,12 @@ impl Pages {
                     let Some(form) = request.form.as_deref() else {
                         return html(403, "Settings", "<h1>Open Settings to change this preference</h1><p><a href=\"sid://settings\">Settings</a></p>".into(), state.snapshot.is_light());
                     };
+                    // The Memory Vault page draws itself again from what comes back to it, so
+                    // its forms leave it where it is.
+                    if action == "vault" {
+                        state.ask_vault(form);
+                        return unchanged();
+                    }
                     state.snapshot.status = None;
                     if !state.mutate(action, form) {
                         state.snapshot.status =
@@ -62,6 +71,12 @@ impl Pages {
                         .operations
                         .push(Operation::Private(crate::private_data::Change::Refresh));
                 }
+                if request.form.is_none()
+                    && url.host == "settings"
+                    && matches!(url.path.as_str(), "memory" | "vault")
+                {
+                    state.vault_shown();
+                }
                 if matches!(url.host.as_str(), "page-source" | "page-qr") {
                     return state
                         .context_documents
@@ -75,6 +90,39 @@ impl Pages {
                 render_page(url, &snapshot, &request)
             }
         }
+    }
+}
+
+impl State {
+    fn ask_vault(&mut self, form: &str) {
+        if self.snapshot.guest {
+            return;
+        }
+        let fields: HashMap<_, _> = url::form_urlencoded::parse(form.as_bytes()).collect();
+        let field = |name: &str| fields.get(name).map(|value| value.as_ref());
+        if let Some(asked) = Asked::parse(field) {
+            self.vault_requests.push(asked);
+        }
+    }
+
+    fn vault_shown(&mut self) {
+        if !self.snapshot.guest {
+            self.vault_requests.push(Asked {
+                page: String::new(),
+                number: 0,
+                request: crate::vault::Request::Shown,
+            });
+        }
+    }
+}
+
+/// An answer that keeps the browser on the page it is on.
+fn unchanged() -> InternalPage {
+    InternalPage {
+        status: 204,
+        mime: "text/plain".into(),
+        body: Vec::new(),
+        redirect: None,
     }
 }
 

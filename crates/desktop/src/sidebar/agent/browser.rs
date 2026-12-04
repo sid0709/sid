@@ -1,4 +1,5 @@
 mod actions;
+mod vault;
 
 use std::{
     io::Cursor,
@@ -18,12 +19,13 @@ use sid_harness::{
     action::{Action, Kind},
     base64::{Engine as _, engine::general_purpose::STANDARD},
     image::{self, GenericImageView as _},
-    observe::{ActionResult, Observation, SurveyScreen, Viewport},
+    observe::{ActionResult, Observation, Opened, SurveyScreen, Viewport},
     page::{PageMap, PageNode},
     ports::{Browser, Error, ErrorKind},
 };
 
 use super::{Event, input, search};
+use crate::vault::Kit;
 
 enum ObservationError {
     Retry(String),
@@ -46,6 +48,10 @@ pub(super) struct TabBrowser {
     waiting_for_document: bool,
     layout_revision: u64,
     pub(super) survey_focus: Vec<f64>,
+    /// What the run was handed of the person's vault.
+    kit: Kit,
+    /// Whether the page's file pickers are held back.
+    holding: bool,
 }
 
 impl TabBrowser {
@@ -60,6 +66,8 @@ impl TabBrowser {
             waiting_for_document: false,
             layout_revision: 0,
             survey_focus: Vec::new(),
+            kit: Kit::default(),
+            holding: false,
         }
     }
 

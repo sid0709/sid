@@ -63,6 +63,7 @@ struct State {
     /// Whether this window has a run on.
     agent_running: bool,
     agent_requests: Vec<AgentRequest>,
+    vault_requests: Vec<crate::vault::Asked>,
 }
 
 #[derive(Clone)]
@@ -102,6 +103,7 @@ impl Pages {
             incognito,
             agent_running: false,
             agent_requests: Vec::new(),
+            vault_requests: Vec::new(),
         })));
         let provider = pages.clone();
         engine.set_internal_pages(move |request| provider.respond(request));
@@ -127,6 +129,7 @@ impl Pages {
             let google_pending = state.snapshot.google_pending;
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
+            let vault = state.snapshot.vault.take();
             state.snapshot = snapshot(
                 profile,
                 agent_open,
@@ -137,6 +140,7 @@ impl Pages {
             );
             state.snapshot.status = status;
             state.snapshot.private_rows = records;
+            state.snapshot.vault = vault;
             state.snapshot.google_pending = google_pending;
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
@@ -185,6 +189,15 @@ impl Pages {
             start_shortcuts: snap.start_shortcuts,
             agent_open: snap.agent_open,
         })
+    }
+
+    pub(crate) fn set_vault(&self, vault: Option<Arc<str>>) {
+        self.lock().snapshot.vault = vault;
+    }
+
+    /// What the Memory Vault pages have asked since this was last called.
+    pub(crate) fn take_vault_requests(&self) -> Vec<crate::vault::Asked> {
+        std::mem::take(&mut self.lock().vault_requests)
     }
 
     pub(crate) fn status(&self, message: impl Into<String>, error: bool) {

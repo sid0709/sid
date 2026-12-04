@@ -10,6 +10,9 @@ use crate::{
 
 use super::{Command, Entry, Sidebar, key_card::key_card};
 
+/// What of the panel's width a card of the chat leaves to its margins, edges and padding.
+const CARD_INSET: f32 = 72.;
+
 impl Sidebar {
     pub(crate) fn render(
         &self,
@@ -39,7 +42,7 @@ impl Sidebar {
                     .track_scroll(&self.scroll)
                     .px(px(16.))
                     .py(px(10.))
-                    .child(self.content(palette, cx)),
+                    .child(self.content(browser, expanded, palette, cx)),
             )
             .child(self.composer(browser, expanded, palette, window, cx));
         if self.history_open {
@@ -137,7 +140,16 @@ impl Sidebar {
             )
     }
 
-    fn content(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    fn content(
+        &self,
+        browser: &BrowserWindow,
+        expanded: f32,
+        palette: Palette,
+        cx: &Context<BrowserWindow>,
+    ) -> Div {
+        let vault = browser.keeps_vault();
+        // What a card's words and buttons have: the panel's width less its margins and theirs.
+        let inner = expanded - CARD_INSET;
         let flow = div().flex().flex_col().gap(px(10.));
         if self.transcript.is_empty() {
             return flow.pt(px(26.))
@@ -223,6 +235,9 @@ impl Sidebar {
                 Entry::NeedsKey { task } => {
                     key_card(index, task, self.has_key, self.has_run(), palette, cx)
                 }
+                Entry::Ask(ask) => ask.render(palette, vault, self.run.is_some(), inner, cx),
+                Entry::Offer(offer) => offer.render(palette, cx),
+                Entry::Fact(fact) => fact.render(palette, vault, self.working(), cx),
             }
         }));
         for question in &self.questions {
@@ -260,7 +275,7 @@ impl Sidebar {
                         ))
                     },
                 )));
-            } else if !question.private {
+            } else {
                 card = card.children(question.options.iter().enumerate().map(|(index, option)| {
                     let id = id.clone();
                     let text = option.clone();
@@ -273,12 +288,7 @@ impl Sidebar {
             }
             flow = flow.child(card);
         }
-        if self.waiting
-            && self
-                .questions
-                .iter()
-                .all(|question| question.private && question.vault.is_none())
-        {
+        if self.waiting && !self.awaiting && self.questions.is_empty() {
             flow = flow.child(
                 text_button("sid-resume".into(), "Continue".into(), palette).on_click(cx.listener(
                     |browser, _, _, cx| {

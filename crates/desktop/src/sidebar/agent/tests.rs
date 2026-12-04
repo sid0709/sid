@@ -13,6 +13,8 @@ use sid_harness::{
 
 use super::*;
 
+mod vault;
+
 const TIMEOUT: Duration = Duration::from_secs(5);
 
 struct Script(Mutex<std::array::IntoIter<&'static str, 4>>);
@@ -141,6 +143,10 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             Event::Action(action) => panic!("unexpected browser action: {action}"),
             Event::Navigate(_, _) => panic!("unexpected navigation"),
             Event::Page(_, _) => panic!("unexpected page request"),
+            Event::Awaiting(_) | Event::Proposals(_) | Event::Fact(_) => {
+                panic!("this mission asks nothing of the vault")
+            }
+            Event::Resumed => {}
             Event::CursorWorld(_) | Event::TabChanged | Event::Picture(_) => {
                 panic!("unexpected browser event for a start-page mission")
             }

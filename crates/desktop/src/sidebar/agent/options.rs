@@ -4,14 +4,14 @@
 use std::path::PathBuf;
 
 use browser_core::{AgentSettings, AgentViewMode, AnswerDepth, BrowserPreferences, model_id};
+use memory_vault::RunVault;
 use sid_harness::{
     openrouter::OpenRouter,
     profile::Profile,
     route::Routing,
     skill::{Skill, built_in},
-    task::{Autonomy, Mode, Task},
+    task::{Autonomy, Mode, Resource, Task},
     tools::Tool,
-    vault::{Answer, Vault},
 };
 
 use crate::agent_settings::{KeyProvider, ProviderConfig};
@@ -36,6 +36,8 @@ pub(super) struct RunOptions {
     pub language: String,
     pub download_folder: Option<PathBuf>,
     pub profile: Profile,
+    /// The files of the vault a task may upload.
+    resources: Vec<Resource>,
     skills: Vec<Skill>,
 }
 
@@ -44,21 +46,15 @@ impl RunOptions {
         provider: ProviderConfig,
         settings: AgentSettings,
         preferences: &BrowserPreferences,
-        diary: &[browser_core::DiaryEntry],
-        store: Option<&crate::private_data::Store>,
-    ) -> Result<Self, String> {
+        vault: &RunVault,
+    ) -> Self {
         let agent = &preferences.agent;
-        let answers = if agent.share_vault {
-            saved_answers(agent, diary, store)?
+        let facts = if vault.vault.is_empty() {
+            DEFAULT_FACTS
         } else {
-            Vec::new()
+            ""
         };
-        let vault = Vault {
-            answers,
-            ..Vault::default()
-        };
-        let facts = if vault.is_empty() { DEFAULT_FACTS } else { "" };
-        Ok(Self {
+        Self {
             provider,
             settings,
             language: browser_core::translation_language(&agent.answer_language)
@@ -69,7 +65,8 @@ impl RunOptions {
                 .directory
                 .clone()
                 .or_else(dirs::download_dir),
-            profile: Profile::new(facts).with_vault(vault),
+            profile: Profile::new(facts).with_vault(vault.vault.clone()),
+            resources: vault.resources.clone(),
             skills: agent
                 .skills
                 .iter()
@@ -77,7 +74,7 @@ impl RunOptions {
                     built_in(name).or_else(|| Skill::parse(agent.custom_skills.get(name)?).ok())
                 })
                 .collect(),
-        })
+        }
     }
 
     /// The task of a request typed in the chat.
@@ -93,6 +90,7 @@ impl RunOptions {
             task.set_autonomy(Autonomy::Auto);
         }
         task.language = self.language.clone();
+        task.resources.extend(self.resources.iter().cloned());
         task.skills = self.skills.clone();
         task.site_notes.push(SITE_NOTE.into());
         task
@@ -176,58 +174,4 @@ impl RunOptions {
     fn openrouter(&self) -> bool {
         self.provider.provider == KeyProvider::OpenRouter
     }
-}
-
-fn saved_answers(
-    agent: &browser_core::AgentPreferences,
-    diary: &[browser_core::DiaryEntry],
-    store: Option<&crate::private_data::Store>,
-) -> Result<Vec<Answer>, String> {
-    let mut answers = agent
-        .notes
-        .iter()
-        .enumerate()
-        .map(|(index, note)| Answer {
-            id: format!("legacy-note-{index}"),
-            title: note.title.clone(),
-            text: note.text.clone(),
-        })
-        .collect::<Vec<_>>();
-    if let Some(store) = store {
-        answers.extend(store.notes()?.into_iter().map(|(id, note)| Answer {
-            id: format!("note-{id}"),
-            title: note.title,
-            text: note.text,
-        }));
-    }
-    if !diary.is_empty() {
-        let text = diary
-            .iter()
-            .rev()
-            .take(30)
-            .map(|entry| {
-                let mode = if entry.full_agent {
-                    "Full Agent"
-                } else {
-                    "Agent Panel"
-                };
-                let outcome = match entry.outcome {
-                    browser_core::RunOutcome::Completed => "completed",
-                    browser_core::RunOutcome::Failed => "failed",
-                    browser_core::RunOutcome::Stopped => "stopped",
-                };
-                format!(
-                    "{} {} · {mode} · {outcome} · {}s",
-                    entry.day, entry.time, entry.elapsed_seconds
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-        answers.push(Answer {
-            id: "diary".into(),
-            title: "Recent Sid diary entries".into(),
-            text,
-        });
-    }
-    Ok(answers)
 }

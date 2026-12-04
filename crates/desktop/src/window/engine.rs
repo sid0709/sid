@@ -12,6 +12,7 @@ impl BrowserWindow {
         }
         self.apply_internal_pages(window, cx);
         self.sync_agent_settings(window, cx);
+        self.answer_vault_pages(window, cx);
         self.refresh_shared_profile(cx);
         #[cfg(target_os = "windows")]
         if let Err(error) = self.engine.update_extensions_capture(

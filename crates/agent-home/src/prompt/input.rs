@@ -100,9 +100,10 @@ impl EntityInputHandler for AgentPrompt {
     ) -> Option<Bounds<Pixels>> {
         let line = self.last_layout.as_ref()?;
         let range = self.range_from_utf16(&range_utf16);
+        let (start, end) = (self.drawn_offset(range.start), self.drawn_offset(range.end));
         Some(Bounds::from_corners(
-            point(bounds.left() + line.x_for_index(range.start), bounds.top()),
-            point(bounds.left() + line.x_for_index(range.end), bounds.bottom()),
+            point(bounds.left() + line.x_for_index(start), bounds.top()),
+            point(bounds.left() + line.x_for_index(end), bounds.bottom()),
         ))
     }
 
@@ -114,7 +115,7 @@ impl EntityInputHandler for AgentPrompt {
     ) -> Option<usize> {
         let bounds = self.last_bounds?;
         let line = self.last_layout.as_ref()?;
-        let utf8 = line.closest_index_for_x(point.x - bounds.left());
+        let utf8 = self.content_offset(line.closest_index_for_x(point.x - bounds.left()));
         Some(self.offset_to_utf16(utf8))
     }
 }

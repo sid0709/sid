@@ -59,6 +59,9 @@ pub fn install_keymap(cx: &mut App) {
     ]);
 }
 
+/// What stands for each letter of a hidden text.
+const DOT: &str = "•";
+
 pub(crate) struct AgentPrompt {
     focus_handle: FocusHandle,
     content: SharedString,
@@ -69,6 +72,8 @@ pub(crate) struct AgentPrompt {
     last_layout: Option<ShapedLine>,
     last_bounds: Option<Bounds<Pixels>>,
     selecting: bool,
+    /// What is typed is hidden behind dots, as in a secure field.
+    masked: bool,
     pub(crate) accent: Hsla,
     pub(crate) placeholder_color: Hsla,
 }
@@ -85,6 +90,7 @@ impl AgentPrompt {
             last_layout: None,
             last_bounds: None,
             selecting: false,
+            masked: false,
             accent: gpui::rgb(0x4A63FF).into(),
             placeholder_color: gpui::rgb(0x9399AA).into(),
         }
@@ -101,6 +107,43 @@ impl AgentPrompt {
         self.selection_reversed = false;
         self.marked_range = None;
         cx.notify();
+    }
+
+    /// Hides what is typed behind dots, and keeps it from being copied.
+    pub(crate) fn set_masked(&mut self, masked: bool, cx: &mut Context<Self>) {
+        if self.masked != masked {
+            self.masked = masked;
+            cx.notify();
+        }
+    }
+
+    /// The text drawn for the content.
+    fn drawn(&self) -> SharedString {
+        if self.masked {
+            DOT.repeat(self.content.graphemes(true).count()).into()
+        } else {
+            self.content.clone()
+        }
+    }
+
+    /// Where an offset into the content lies in the text drawn for it.
+    fn drawn_offset(&self, offset: usize) -> usize {
+        if self.masked {
+            self.content[..offset].graphemes(true).count() * DOT.len()
+        } else {
+            offset
+        }
+    }
+
+    /// The offset into the content that an offset into the drawn text stands for.
+    fn content_offset(&self, drawn: usize) -> usize {
+        if !self.masked {
+            return drawn;
+        }
+        self.content
+            .grapheme_indices(true)
+            .nth(drawn / DOT.len())
+            .map_or(self.content.len(), |(offset, _)| offset)
     }
 
     pub(crate) fn set_colors(&mut self, accent: Hsla, placeholder_color: Hsla) {
@@ -158,7 +201,7 @@ impl AgentPrompt {
         else {
             return 0;
         };
-        line.closest_index_for_x(position.x - bounds.left())
+        self.content_offset(line.closest_index_for_x(position.x - bounds.left()))
     }
 
     fn offset_from_utf16(&self, offset: usize) -> usize {
@@ -253,7 +296,7 @@ impl AgentPrompt {
     }
 
     fn copy(&mut self, _: &PromptCopy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
+        if !self.selected_range.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
@@ -261,7 +304,7 @@ impl AgentPrompt {
     }
 
     fn cut(&mut self, _: &PromptCut, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
+        if !self.selected_range.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));

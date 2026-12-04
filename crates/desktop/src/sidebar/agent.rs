@@ -31,32 +31,35 @@ use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver, SendError, Sender, TryRecvError},
+        mpsc::{self, Receiver, RecvTimeoutError, SendError, Sender, TryRecvError},
     },
     thread,
     time::{Duration, Instant},
 };
 
-use browser_core::{
-    BrowserPreferences, DiaryEntry, EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs,
-};
+use browser_core::{BrowserPreferences, EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs};
 use engine_cef::{Engine, PageReply, PageRequest};
 use serde_json::{Value, json};
 use sid_harness::{
     action::Action,
+    learn::Proposal,
     lookup::Draft,
     observe::Observation,
     ports::{Browser, ToolPort},
     run::{Agent, Question, Status, Step},
+    task::StopReason,
 };
 
 use browser::TabBrowser;
 use conduct::{DraftPage, Journey};
 
-use crate::agent_settings::AgentHub;
+use crate::{agent_settings::AgentHub, vault::Kit};
 
 /// How long a page the closing actions went to is given to draw before the screen is looked at.
 const CLOSING_SETTLE: Duration = Duration::from_millis(700);
+/// How long a run waits for the answer to its question for a detail of the person's, once nothing
+/// else is left: then it ends for the detail.
+const ANSWER_WAIT: Duration = Duration::from_secs(900);
 
 pub(crate) enum Command {
     Message(String),
@@ -64,6 +67,16 @@ pub(crate) enum Command {
         id: String,
         text: String,
         allow: Option<bool>,
+    },
+    /// The person will not answer a question for a detail of theirs.
+    Skip(String),
+    /// The answer to a question for a detail, given privately: the vault keeps it as the private
+    /// note `key`, named `label`, and only the run's browser is told its words.
+    Private {
+        id: String,
+        key: String,
+        label: String,
+        value: String,
     },
     Continue,
 }
@@ -78,6 +91,14 @@ pub(crate) enum Event {
     Action(String),
     Question(Question),
     Paused(String),
+    /// The run has nothing else left to do, and waits for the answer to this question.
+    Awaiting(String),
+    /// The wait for the person is over, and the run goes on.
+    Resumed,
+    /// Answers the run typed that the vault does not have, which the person may keep.
+    Proposals(Vec<Proposal>),
+    /// A yes-or-no question about the person that the run stopped on.
+    Fact(String),
     Finished(Result<String, String>),
     Picture(pictures::Picture),
     /// A line of what the run is doing, such as what it understood of the request.
@@ -129,10 +150,10 @@ impl Run {
         hub: &AgentHub,
         profile: &browser_core::Profile,
         store: Option<crate::private_data::Store>,
+        kit: Receiver<Kit>,
     ) -> Result<Self, String> {
         let hub = hub.clone();
         let preferences = profile.preferences.clone();
-        let diary = profile.diary.clone();
         let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -144,8 +165,14 @@ impl Run {
         thread::Builder::new()
             .name("sid-agent".into())
             .spawn(move || {
-                let result = job(&hub, goal, chat, &preferences, &diary, store)
-                    .and_then(|job| conduct::conduct(job, &window));
+                // A window with no vault, or one that closed meanwhile, hands out nothing.
+                let kit = kit.recv().unwrap_or_default();
+                let result = if window.cancelled.load(Ordering::Acquire) {
+                    Err("Stopped.".into())
+                } else {
+                    job(&hub, goal, chat, &preferences, store, kit)
+                        .and_then(|job| conduct::conduct(job, &window))
+                };
                 let _ = window.events.send(Event::Finished(result));
             })
             .map_err(|err| format!("Could not start the agent: {err}"))?;
@@ -189,6 +216,12 @@ impl Run {
             engine.agent_request(
                 self.tab,
                 PageRequest::Cursor(world, None),
+                mpsc::channel().0,
+            );
+            // The page's file pickers open again for the person.
+            engine.agent_request(
+                self.tab,
+                PageRequest::InterceptFiles(false),
                 mpsc::channel().0,
             );
         }
@@ -260,7 +293,7 @@ impl Run {
                 }
             }
             Event::CursorWorld(world) => self.cursor_world = Some(world),
-            Event::Paused(_) => {
+            Event::Paused(_) | Event::Awaiting(_) => {
                 self.last_input = None;
                 return Some(event);
             }
@@ -282,16 +315,10 @@ fn job(
     goal: String,
     chat: Chat,
     preferences: &BrowserPreferences,
-    diary: &[DiaryEntry],
     store: Option<crate::private_data::Store>,
+    kit: Kit,
 ) -> Result<conduct::Job, String> {
-    let options = options::RunOptions::new(
-        hub.provider()?,
-        hub.settings(),
-        preferences,
-        diary,
-        store.as_ref(),
-    )?;
+    let options = options::RunOptions::new(hub.provider()?, hub.settings(), preferences, &kit.run);
     // A window that keeps nothing keeps no yes either.
     let grants = store.is_some().then(|| hub.root().join("grants.json"));
     let (tools, catalog) = tools::Tools::catalog(store)?;
@@ -303,6 +330,7 @@ fn job(
         catalog,
         runs: hub.runs_folder(),
         grants,
+        kit,
     })
 }
 
@@ -327,6 +355,7 @@ fn run(
     let mut survey = false;
     let mut focus = Vec::new();
     let mut asked = Asked::default();
+    let mut offered = HashSet::new();
     let mut plan = None;
     loop {
         browser.check()?;
@@ -338,11 +367,13 @@ fn run(
             Ok(observation) => observation,
             Err(error) => {
                 browser.check()?;
+                browser.release_pickers();
                 browser.hide_cursor();
                 journey.waiting = Some(error.message.clone());
                 browser.event(Event::Paused(error.message));
                 let command = commands.recv().map_err(|_| "Stopped.".to_owned())?;
                 journey.waiting = None;
+                browser.event(Event::Resumed);
                 apply(agent, id, command, &mut asked, tools, browser, journey)?;
                 continue;
             }
@@ -393,6 +424,9 @@ fn run(
                 close(agent, id, browser, &step.actions, journey);
                 let message = closing_message(&step);
                 let done = step.status == Status::Done;
+                if done {
+                    offer(agent, id, browser, &mut offered);
+                }
                 journey.last = Some(step);
                 return if done { Ok(message) } else { Err(message) };
             }
@@ -410,12 +444,32 @@ fn run(
             }
             results = browser.act(&step.actions).map_err(|error| error.message)?;
         }
-        if step.status == Status::NeedPerson
+        if let Some(question) = &step.awaiting {
+            // Nothing else is left to do: nothing happens on the page until something comes
+            // from the person, or none comes in time and the run ends for the detail.
+            browser.release_pickers();
+            browser.hide_cursor();
+            journey.waiting = Some(step.message.clone());
+            browser.event(Event::Awaiting(question.clone()));
+            let command = match commands.recv_timeout(ANSWER_WAIT) {
+                Ok(command) => Some(command),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return Err("Stopped.".into()),
+            };
+            journey.waiting = None;
+            browser.event(Event::Resumed);
+            match command {
+                Some(command) => {
+                    apply(agent, id, command, &mut asked, tools, browser, journey)?;
+                }
+                None => agent.stop_waiting(id).map_err(|error| error.to_string())?,
+            }
+        } else if step.status == Status::NeedPerson
             || step.waiting_for_tool
             || step.hand.is_some()
-            || step.awaiting.is_some()
             || (!asked.permissions.is_empty() && step.actions.is_empty())
         {
+            browser.release_pickers();
             browser.hide_cursor();
             let message = step
                 .hand
@@ -430,10 +484,29 @@ fn run(
                 .filter(|text| !text.is_empty())
                 .unwrap_or_else(|| step.message.clone());
             journey.waiting = Some(message.clone());
+            let stopped = step.status == Status::NeedPerson;
+            if stopped {
+                offer(agent, id, browser, &mut offered);
+            }
             browser.event(Event::Paused(message));
-            let command = commands.recv().map_err(|_| "Stopped.".to_owned())?;
+            if let Some(question) = stopped_on_fact(&step) {
+                browser.event(Event::Fact(question));
+            }
+            let command = loop {
+                match commands.recv().map_err(|_| "Stopped.".to_owned())? {
+                    // A detail left unanswered while the run is stopped changes nothing yet:
+                    // it goes on once the person says so.
+                    Command::Skip(question) if stopped => {
+                        agent
+                            .decline(id, &question)
+                            .map_err(|error| error.to_string())?;
+                    }
+                    command => break command,
+                }
+            };
             journey.waiting = None;
-            if step.status == Status::NeedPerson {
+            browser.event(Event::Resumed);
+            if stopped {
                 agent.resume(id).map_err(|error| error.to_string())?;
             }
             apply(agent, id, command, &mut asked, tools, browser, journey)?;
@@ -507,6 +580,34 @@ fn close(
     browser.hide_cursor();
 }
 
+/// Offers the person, once each, the answers the run typed that their vault does not have.
+fn offer(agent: &Agent, id: &str, browser: &TabBrowser, offered: &mut HashSet<(String, String)>) {
+    let new: Vec<_> = memory_vault::asks::keepable(agent.proposals(id))
+        .into_iter()
+        .filter(|proposal| offered.insert((proposal.title.clone(), proposal.text.clone())))
+        .collect();
+    if !new.is_empty() {
+        browser.event(Event::Proposals(new));
+    }
+}
+
+/// The yes-or-no question about the person a run stopped on, when it stopped for a detail the
+/// vault does not have and asked it with no card of its own: it is answered with a button.
+fn stopped_on_fact(step: &Step) -> Option<String> {
+    if step.status != Status::NeedPerson || step.stop.as_ref()?.reason != StopReason::MissingDetail
+    {
+        return None;
+    }
+    let open = step
+        .report
+        .as_ref()?
+        .questions
+        .iter()
+        .rev()
+        .find(|question| question.answer.is_none())?;
+    (open.about.is_empty() && memory_vault::asks::is_yes_no(&open.text)).then(|| open.text.clone())
+}
+
 /// What the person is told as the run ends.
 fn closing_message(step: &Step) -> String {
     step.answer
@@ -573,6 +674,19 @@ fn apply(
                 }
             }
             heard
+        }
+        Command::Skip(question) => {
+            asked.permissions.remove(&question);
+            agent.decline(id, &question)
+        }
+        Command::Private {
+            id: question,
+            key,
+            label,
+            value,
+        } => {
+            browser.keep_secret(&key, &value);
+            agent.answer_private(id, &question, &key, &label)
         }
         Command::Continue => agent.say(
             id,

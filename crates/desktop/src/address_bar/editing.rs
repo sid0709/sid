@@ -69,7 +69,7 @@ impl AddressBar {
     }
 
     pub(super) fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
+        if !self.selected_range.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
@@ -77,7 +77,7 @@ impl AddressBar {
     }
 
     pub(super) fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
+        if !self.selected_range.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
@@ -157,7 +157,7 @@ impl AddressBar {
         else {
             return 0;
         };
-        if self.content.is_empty() || line.text.as_ref() != self.content.as_ref() {
+        if self.content.is_empty() || line.text != self.drawn() {
             return 0;
         }
         if position.y < bounds.top() {
@@ -166,7 +166,7 @@ impl AddressBar {
         if position.y > bounds.bottom() {
             return self.content.len();
         }
-        line.closest_index_for_x(position.x - bounds.left())
+        self.content_offset(line.closest_index_for_x(position.x - bounds.left()))
     }
 
     fn previous_boundary(&self, offset: usize) -> usize {

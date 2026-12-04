@@ -14,15 +14,34 @@ use super::{Profiles, directory, profile_state::ProfileStore, update_profiles};
 pub(crate) enum WindowProfile {
     Regular(u64),
     Guest,
-    Incognito,
+    Incognito(u64),
 }
 
 impl WindowProfile {
     pub(crate) fn id(self) -> Option<u64> {
         match self {
             Self::Regular(id) => Some(id),
-            Self::Guest | Self::Incognito => None,
+            Self::Guest | Self::Incognito(_) => None,
         }
+    }
+
+    pub(crate) fn is_private(self) -> bool {
+        self.id().is_none()
+    }
+
+    fn source_id(self) -> Option<u64> {
+        match self {
+            Self::Regular(id) | Self::Incognito(id) => Some(id),
+            Self::Guest => None,
+        }
+    }
+
+    pub(crate) fn regular(self) -> Self {
+        Self::Regular(self.source_id().unwrap_or_default())
+    }
+
+    pub(crate) fn incognito(self) -> Self {
+        Self::Incognito(self.source_id().unwrap_or_default())
     }
 }
 
@@ -106,13 +125,11 @@ pub(crate) fn open_browser(
 }
 
 pub(crate) fn new_browser_window(kind: WindowProfile, cx: &mut App) -> io::Result<()> {
-    let store = if let Some(id) = kind.id() {
+    if let Some(id) = kind.id() {
         select_profile(id, cx)?;
-        Some(profile_store(id, cx))
-    } else {
-        None
-    };
-    open_window(kind, Tabs::default(), store.as_ref(), cx)?;
+    }
+    let handle = open_window_with_tabs(kind, Tabs::default(), cx)?;
+    let _ = handle.update(cx, |_, window, _| window.activate_window());
     Ok(())
 }
 
@@ -121,7 +138,8 @@ pub(crate) fn open_window_with_tabs(
     tabs: Tabs,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
-    let store = kind.id().map(|id| profile_store(id, cx));
+    let kind = available_profile(kind, cx);
+    let store = kind.source_id().map(|id| profile_store(id, cx));
     open_window(kind, tabs, store.as_ref(), cx)
 }
 
@@ -131,8 +149,18 @@ pub(crate) fn open_transfer_window(
     engine: engine_cef::Engine,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
-    let store = kind.id().map(|id| profile_store(id, cx));
+    let kind = available_profile(kind, cx);
+    let store = kind.source_id().map(|id| profile_store(id, cx));
     show_window(kind, tabs, store.as_ref(), engine, cx)
+}
+
+fn available_profile(kind: WindowProfile, cx: &App) -> WindowProfile {
+    match kind {
+        WindowProfile::Incognito(id) if directory(cx).get(id).is_none() => {
+            WindowProfile::Incognito(0)
+        }
+        _ => kind,
+    }
 }
 
 fn select_profile(id: u64, cx: &mut App) -> io::Result<()> {
@@ -149,15 +177,11 @@ fn select_profile(id: u64, cx: &mut App) -> io::Result<()> {
 }
 
 fn profile_store(id: u64, cx: &mut App) -> Rc<ProfileStore> {
+    let data = super::profile_folder(id, cx);
     let state = cx.global_mut::<Profiles>();
     if let Some(store) = state.stores.get(&id).and_then(std::rc::Weak::upgrade) {
         return store;
     }
-    let data = if id == 0 {
-        state.root.clone()
-    } else {
-        state.root.join("profiles").join(id.to_string())
-    };
     let profile = Profile::load(&data.join("browser.json"))
         .unwrap_or_else(|error| {
             eprintln!("Sid: could not read browser profile: {error}");
@@ -203,7 +227,8 @@ fn open_window(
     let engine = cx.global::<Profiles>().runtime.engine(match kind {
         WindowProfile::Regular(0) => Storage::Default,
         WindowProfile::Regular(id) => Storage::Profile(id),
-        WindowProfile::Guest | WindowProfile::Incognito => Storage::Guest,
+        WindowProfile::Incognito(id) => Storage::Incognito(id),
+        WindowProfile::Guest => Storage::Guest,
     })?;
     show_window(kind, tabs, store, engine, cx)
 }
@@ -216,10 +241,10 @@ fn show_window(
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
     if tabs.active().is_none() {
-        tabs.open(store.map_or_else(
-            || NEW_TAB.into(),
-            |profile| profile.profile().new_tab_address(),
-        ));
+        let address = store
+            .filter(|_| !kind.is_private())
+            .map_or_else(|| NEW_TAB.into(), |store| store.profile().new_tab_address());
+        tabs.open(address);
     }
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
@@ -228,14 +253,18 @@ fn show_window(
             cx,
         ))),
         titlebar: Some(TitlebarOptions {
-            title: Some("Sid".into()),
+            title: Some(match kind {
+                WindowProfile::Regular(_) => "Sid",
+                WindowProfile::Incognito(_) => "Start Page — Sid Incognito",
+                WindowProfile::Guest => "Start Page — Sid Guest",
+            }.into()),
             appears_transparent: cfg!(target_os = "macos"),
             traffic_light_position: Some(point(px(16.), px(22.))),
         }),
         window_min_size: Some(size(px(620.), px(420.))),
         ..Default::default()
     };
-    let disk = store.map(ProfileStore::attach);
+    let disk = store.map(|store| store.attach(!kind.is_private()));
     let window = cx
         .open_window(options, |window, cx| {
             cx.new(|cx| BrowserWindow::new(engine, tabs, kind, disk, window, cx))

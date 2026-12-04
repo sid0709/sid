@@ -26,6 +26,8 @@ pub(crate) struct PageSnapshot {
     pub(super) exclude_from_capture: bool,
     pub(super) background_apps: bool,
     pub(super) private_rows: Vec<crate::private_data::Summary>,
+    /// The memory vault as its page draws it.
+    pub(super) vault: Option<std::sync::Arc<str>>,
     pub(super) energy_saver: Option<engine_cef::EnergySaver>,
     pub(super) secure_dns: Option<browser_core::SecureDns>,
     pub(super) graphics: (bool, bool),
@@ -81,6 +83,7 @@ pub(super) fn snapshot(
         exclude_from_capture: false,
         background_apps: false,
         private_rows: Vec::new(),
+        vault: None,
         energy_saver: None,
         secure_dns: None,
         graphics: (true, false),

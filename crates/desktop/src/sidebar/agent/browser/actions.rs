@@ -51,7 +51,7 @@ impl TabBrowser {
         }
     }
 
-    fn point(
+    pub(super) fn point(
         &self,
         action: &Action,
         world: i64,
@@ -74,7 +74,7 @@ impl TabBrowser {
         self.in_viewport(fallback.0, fallback.1)
     }
 
-    fn click(
+    pub(super) fn click(
         &mut self,
         world: i64,
         point: (f64, f64),
@@ -218,17 +218,11 @@ impl TabBrowser {
                 movement.and(release)?;
             }
             Kind::Type {
-                text,
-                secret: false,
-                vault: None,
-            } => {
-                if state["editable"].as_bool() != Some(true) {
-                    return Err("No editable field has focus.".into());
-                }
-                self.page(PageRequest::Type(text.clone()))?;
-            }
-            Kind::Type { .. } => {
-                return Err("Ask the person to enter private credentials on the page.".into());
+                vault: Some(key), ..
+            } => self.type_detail(key, &state)?,
+            Kind::Type { text, secret, .. } => self.type_text(text, *secret, &state)?,
+            Kind::Upload { x, y, resource, .. } => {
+                return self.upload(action, world, resource, (*x, *y));
             }
             Kind::Key { keys } => {
                 for chord in keys.split_whitespace() {
@@ -297,8 +291,10 @@ impl Browser for TabBrowser {
         let mut announced = false;
         loop {
             match self.observe_once(survey) {
-                Ok(observation) => {
+                Ok(mut observation) => {
                     self.observation = Some((observation.url.clone(), observation.viewport));
+                    // The page may show what was typed on it: the model is told none of it.
+                    self.kit.secrets.scrub(&mut observation);
                     self.event(Event::Observed);
                     return Ok(observation);
                 }
@@ -329,12 +325,29 @@ impl Browser for TabBrowser {
         let mut results = Vec::with_capacity(actions.len());
         let mut fresh_look = false;
         let mut layout_changed = false;
+        // Why an action that types a private detail the run was not handed was not run: nothing
+        // after it runs either.
+        let mut stopped: Option<String> = None;
+        if !actions.is_empty() {
+            self.hold_pickers();
+        }
         for action in actions {
             self.check().map_err(browser_error)?;
             let mut result = ActionResult {
                 id: action.id.clone(),
                 ..ActionResult::default()
             };
+            if let Some(why) = &stopped {
+                result.error = format!("not run: {why}");
+                results.push(result);
+                continue;
+            }
+            if let Some(why) = self.missing_detail(action) {
+                result.error.clone_from(&why);
+                stopped = Some(why);
+                results.push(result);
+                continue;
+            }
             if action.hold_on_change
                 && !fresh_look
                 && !layout_changed
@@ -362,6 +375,7 @@ impl Browser for TabBrowser {
                     Kind::Search { .. } => "Opening search results",
                     Kind::Read => "Reading the page",
                     Kind::Choose { .. } => "Choosing an option",
+                    Kind::Upload { .. } => "Attaching a file",
                     Kind::Drag { .. } => "Dragging",
                     Kind::Hover { .. } => "Moving the pointer",
                     _ => "Interacting with the page",
@@ -378,6 +392,9 @@ impl Browser for TabBrowser {
                     Ok(detail) => {
                         result.ok = true;
                         result.detail = detail;
+                        if may_open_picker(&action.kind) && self.opened_picker() {
+                            result.opened = Some(Opened::FilePicker);
+                        }
                     }
                     Err(error) => {
                         result.unreached = error == "No editable field has focus.";
@@ -393,8 +410,21 @@ impl Browser for TabBrowser {
             }
             results.push(result);
         }
+        self.kit.secrets.scrub_results(&mut results);
         Ok(results)
     }
+}
+
+/// Whether an action is one a page may answer by opening its file picker.
+fn may_open_picker(kind: &Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Click { .. }
+            | Kind::DoubleClick { .. }
+            | Kind::TripleClick { .. }
+            | Kind::RightClick { .. }
+            | Kind::Key { .. }
+    )
 }
 
 fn browser_error(message: String) -> Error {

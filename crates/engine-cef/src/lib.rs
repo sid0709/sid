@@ -13,7 +13,7 @@ mod inspector;
 #[cfg(target_os = "linux")]
 mod offscreen;
 
-pub use automation::{PageInteraction, PageReply, PageRequest, TranslationRequest};
+pub use automation::{FileTarget, PageInteraction, PageReply, PageRequest, TranslationRequest};
 pub use downloads::{Download, DownloadState};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;

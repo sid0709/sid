@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use sid_harness::{
     model::clip_text,
     ports::{Message, Model, ModelRequest, Role},
+    task::Resource,
     thread::{Digest, Said},
     vault::{Policy, Vault},
 };
@@ -37,8 +38,8 @@ fn in_language(text: &str, language: &str) -> String {
 }
 
 /// What the agent holds of the person, as one text for the model: notes and details whole, the
-/// names of those held back or kept to themselves, and saved answers.
-fn memory_text(vault: &Vault) -> String {
+/// names of those held back or kept to themselves, saved answers, and the files they keep.
+fn memory_text(vault: &Vault, files: &[Resource]) -> String {
     let mut out = String::new();
     let shown: Vec<_> = vault.fields.iter().filter(|field| field.shown()).collect();
     if shown.is_empty() {
@@ -77,6 +78,16 @@ fn memory_text(vault: &Vault) -> String {
             out.push_str(&format!("\n### {}\n{}\n", answer.title, answer.text.trim()));
         }
     }
+    if !files.is_empty() {
+        out.push_str("\nFiles they keep (path, and a memo when there is one):\n");
+        for file in files {
+            if file.memo.is_empty() {
+                out.push_str(&format!("- {}\n", file.description));
+            } else {
+                out.push_str(&format!("- {} \u{2014} {}\n", file.description, file.memo));
+            }
+        }
+    }
     out
 }
 
@@ -85,6 +96,7 @@ pub(super) fn reply(
     model: &dyn Model,
     request: &str,
     vault: &Vault,
+    files: &[Resource],
     conversation: &str,
     language: &str,
 ) -> Result<String, String> {
@@ -98,7 +110,7 @@ pub(super) fn reply(
     let system = format!(
         "{}\n\n{CONVERSATION}\n\nWhat you hold of the person:\n\n{}",
         in_language(SYSTEM, language),
-        memory_text(vault)
+        memory_text(vault, files)
     );
     complete(model, system, said, Vec::new())
 }
@@ -297,7 +309,7 @@ mod tests {
             text: "Focus.".into(),
         });
         let model = Asked::default();
-        let answer = reply(&model, " why? ", &vault, "Person: hi", "Korean").unwrap();
+        let answer = reply(&model, " why? ", &vault, &[], "Person: hi", "Korean").unwrap();
         assert_eq!(answer, "Focus.");
         let asked = model.0.lock().unwrap();
         let system = &asked[0].messages[0].text;

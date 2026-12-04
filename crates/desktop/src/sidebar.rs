@@ -1,4 +1,5 @@
 pub(crate) mod agent;
+mod ask;
 pub(crate) mod composer;
 mod draft;
 mod key_card;
@@ -37,6 +38,12 @@ enum Entry {
     NeedsKey {
         task: String,
     },
+    /// A run's question for a detail of the person's, with a box to answer in.
+    Ask(Box<ask::Ask>),
+    /// The answers a run offers to keep.
+    Offer(ask::Offer),
+    /// The yes or no a run stopped on.
+    Fact(ask::Fact),
 }
 
 pub(crate) struct Sidebar {
@@ -52,6 +59,12 @@ pub(crate) struct Sidebar {
     confirmed: Option<usize>,
     questions: Vec<Question>,
     waiting: bool,
+    /// The run waits for the answer to its question, with nothing else left to do.
+    awaiting: bool,
+    /// The runs begun in the panel, counted: the ids of questions repeat from run to run.
+    runs: u64,
+    /// The cards of the chat that are answered later, counted.
+    cards: u64,
     history: Vec<(Vec<Entry>, Chat)>,
     history_open: bool,
     scroll: ScrollHandle,
@@ -78,6 +91,9 @@ impl Sidebar {
             confirmed: None,
             questions: Vec::new(),
             waiting: false,
+            awaiting: false,
+            runs: 0,
+            cards: 0,
             history: Vec::new(),
             history_open: false,
             scroll: ScrollHandle::new(),
@@ -169,6 +185,7 @@ impl Sidebar {
             run.cleanup(engine);
         }
         self.waiting = false;
+        self.awaiting = false;
         self.questions.clear();
         self.settle_drafts();
     }
@@ -211,13 +228,6 @@ impl BrowserWindow {
         if self.sidebar.run.is_some()
             && let Some(question) = self.sidebar.questions.first()
         {
-            if question.private {
-                self.sidebar.append(Entry::Activity(
-                    "Enter private information directly on the page, then choose Continue.".into(),
-                ));
-                cx.notify();
-                return;
-            }
             if question.needs_decision() {
                 self.sidebar.append(Entry::Activity(
                     "Use the approval buttons to answer Sid’s request.".into(),
@@ -265,6 +275,7 @@ impl BrowserWindow {
             self.sidebar.append(Entry::NeedsKey { task: text });
             return true;
         }
+        let kit = self.vault_kit(cx);
         match Run::start(
             tab,
             text.clone(),
@@ -272,11 +283,13 @@ impl BrowserWindow {
             cx.global::<AgentHub>(),
             &self.profile,
             self.private_store(),
+            kit,
         ) {
             Ok(run) => {
                 self.sidebar.append(Entry::User(text));
                 self.sidebar
                     .append(Entry::Activity("Looking at the current tab".into()));
+                self.sidebar.runs += 1;
                 self.sidebar.run = Some(run);
                 true
             }
@@ -318,15 +331,25 @@ impl BrowserWindow {
         );
     }
 
+    /// Sends the run what the person says, which it goes on with.
     fn send_agent_command(&mut self, command: Command, cx: &mut Context<Self>) {
-        if let Some(run) = &self.sidebar.run {
-            if run.send(command).is_err() {
-                self.stop_agent("Sid’s connection to the task closed.", cx);
-            } else {
-                self.sidebar.waiting = false;
-                cx.notify();
-            }
+        if self.tell_agent(command, cx) {
+            self.sidebar.waiting = false;
+            self.sidebar.awaiting = false;
         }
+    }
+
+    /// Sends the run a command. Whether it took it.
+    fn tell_agent(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
+        let Some(run) = &self.sidebar.run else {
+            return false;
+        };
+        if run.send(command).is_err() {
+            self.stop_agent("Sid’s connection to the task closed.", cx);
+            return false;
+        }
+        cx.notify();
+        true
     }
 
     pub(crate) fn stop_agent(&mut self, message: &str, cx: &mut Context<Self>) {
@@ -379,6 +402,9 @@ impl BrowserWindow {
                     updated = true;
                 }
                 Some(Event::Plan(_)) => {}
+                Some(Event::Question(question)) if ask::asks_detail(&question) => {
+                    updated |= self.sidebar.add_ask(question, cx);
+                }
                 Some(Event::Question(question)) => {
                     if !self
                         .sidebar
@@ -391,8 +417,29 @@ impl BrowserWindow {
                         updated = true;
                     }
                 }
+                Some(Event::Awaiting(question)) => {
+                    self.sidebar.await_answer(&question);
+                    updated = true;
+                }
+                Some(Event::Resumed) => {
+                    self.sidebar.waiting = false;
+                    self.sidebar.awaiting = false;
+                    updated = true;
+                }
+                Some(Event::Proposals(proposals)) => {
+                    // A window with no vault keeps nothing, and is offered nothing to keep.
+                    if self.keeps_vault() {
+                        self.sidebar.add_offer(proposals);
+                        updated = true;
+                    }
+                }
+                Some(Event::Fact(question)) => {
+                    self.sidebar.add_fact(question);
+                    updated = true;
+                }
                 Some(Event::Paused(message)) => {
                     self.sidebar.waiting = true;
+                    self.sidebar.awaiting = false;
                     if !message.is_empty() {
                         self.sidebar.append(Entry::Reply(message));
                     }

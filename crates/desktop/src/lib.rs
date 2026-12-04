@@ -13,6 +13,7 @@ mod profile_transfer;
 mod services;
 mod sidebar;
 mod toolbar;
+mod vault;
 mod viewport;
 mod window;
 

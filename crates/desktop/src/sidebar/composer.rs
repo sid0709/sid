@@ -613,7 +613,7 @@ impl Render for Tip {
     }
 }
 
-fn tip(
+pub(super) fn tip(
     text: impl Into<SharedString>,
     palette: Palette,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {

@@ -135,9 +135,10 @@ impl EntityInputHandler for AddressBar {
     ) -> Option<Bounds<Pixels>> {
         let line = self.last_layout.as_ref()?;
         let range = self.range_from_utf16(&range_utf16);
+        let (start, end) = (self.drawn_offset(range.start), self.drawn_offset(range.end));
         Some(Bounds::from_corners(
-            point(bounds.left() + line.x_for_index(range.start), bounds.top()),
-            point(bounds.left() + line.x_for_index(range.end), bounds.bottom()),
+            point(bounds.left() + line.x_for_index(start), bounds.top()),
+            point(bounds.left() + line.x_for_index(end), bounds.bottom()),
         ))
     }
 
@@ -152,10 +153,10 @@ impl EntityInputHandler for AddressBar {
         }
         let origin = self.last_bounds?.origin;
         let line = self.last_layout.as_ref()?;
-        if line.text.as_ref() != self.content.as_ref() {
+        if line.text != self.drawn() {
             return Some(0);
         }
-        let utf8 = line.index_for_x(point.x - origin.x)?;
+        let utf8 = self.content_offset(line.index_for_x(point.x - origin.x)?);
         Some(self.offset_to_utf16(utf8))
     }
 }

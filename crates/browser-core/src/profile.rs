@@ -112,6 +112,44 @@ impl Default for Profile {
 }
 
 impl Profile {
+    pub fn incognito(&self) -> Self {
+        let mut profile = Self {
+            bookmarks: self.bookmarks.clone(),
+            shortcuts: self.shortcuts.clone(),
+            horizontal_tabs: self.horizontal_tabs,
+            show_full_urls: self.show_full_urls,
+            hide_tabs: self.hide_tabs,
+            show_home_button: self.show_home_button,
+            show_download_button: self.show_download_button,
+            bookmark_bar: self.bookmark_bar,
+            start_color: self.start_color,
+            start_clock: self.start_clock,
+            start_greeting: self.start_greeting,
+            start_shortcuts: self.start_shortcuts,
+            search_engine: self.search_engine,
+            site_preferences: self.site_preferences.clone(),
+            ..Self::default()
+        };
+        profile.preferences.home_url = self.preferences.home_url.clone();
+        profile.preferences.web = self.preferences.web.clone();
+        profile.preferences.downloads = self.preferences.downloads.clone();
+        profile.preferences.start_motion = self.preferences.start_motion;
+        profile.preferences.two_shortcut_rows = self.preferences.two_shortcut_rows;
+        profile.site_preferences.cookie_exceptions.clear();
+        for rule in profile.site_preferences.rules.values_mut() {
+            rule.permissions.retain(|_, allowed| !*allowed);
+        }
+        profile.use_private_defaults();
+        profile
+    }
+
+    pub fn use_private_defaults(&mut self) {
+        self.theme = Theme::Dark;
+        self.restore_session = false;
+        self.preferences.search_suggestions = false;
+        self.preferences.web.block_third_party_cookies = true;
+    }
+
     pub fn load(path: &Path) -> io::Result<Option<Self>> {
         Ok(load_json::<theme::StoredProfile>(path)?.map(theme::StoredProfile::into_profile))
     }

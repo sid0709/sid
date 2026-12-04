@@ -118,7 +118,7 @@ impl InternalPages {
         let method = text(request.method());
         let form = match method.as_str() {
             "GET" => None,
-            "POST" => read_form(request).filter(|body| self.valid_form(body)),
+            "POST" => read_form(request, form_limit(&url)).filter(|body| self.valid_form(body)),
             _ => return None,
         };
         let downloads = if internal_address(&url) == "sid://settings/downloads/history" {
@@ -260,7 +260,17 @@ pub(crate) fn extension_records(context: &RequestContext) -> Vec<Extension> {
     records
 }
 
-fn read_form(request: &Request) -> Option<String> {
+/// The longest form a page may send. The Memory Vault's carry whole notes, which are at most
+/// 100,000 characters, each up to twelve bytes once encoded.
+fn form_limit(url: &str) -> usize {
+    if internal_address(url) == "sid://settings/apply/vault" {
+        1_300_000
+    } else {
+        16 * 1024
+    }
+}
+
+fn read_form(request: &Request, limit: usize) -> Option<String> {
     let data = request.post_data()?;
     // CEF copies out only as many elements as the list already has room for.
     let mut elements = vec![None; data.element_count()];
@@ -269,7 +279,7 @@ fn read_form(request: &Request) -> Option<String> {
         return None;
     };
     let length = element.bytes_count();
-    if element.get_type() != PostdataelementType::BYTES || length > 16 * 1024 {
+    if element.get_type() != PostdataelementType::BYTES || length > limit {
         return None;
     }
     let mut body = vec![0; length];
@@ -323,6 +333,7 @@ wrap_resource_handler! {
             }
             response.set_status(self.page.status);
             let status_text = match self.page.status {
+                204 => "No Content",
                 400 => "Bad Request",
                 403 => "Forbidden",
                 404 => "Not Found",

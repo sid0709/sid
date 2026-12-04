@@ -1,4 +1,5 @@
 mod context_menu;
+pub(crate) mod drops;
 mod events;
 mod favicon;
 mod find;
@@ -33,6 +34,7 @@ pub(crate) fn new(
     accepts_focus: Arc<AtomicBool>,
     https_only: Arc<AtomicBool>,
     shields: Shields,
+    drops: drops::Drops,
     #[cfg(target_os = "linux")] render: RenderState,
 ) -> Client {
     #[cfg(not(target_os = "linux"))]
@@ -45,6 +47,7 @@ pub(crate) fn new(
         accepts_focus,
         https_only,
         shields,
+        drops,
     )
 }
 
@@ -57,10 +60,15 @@ wrap_client! {
         accepts_focus: Arc<AtomicBool>,
         https_only: Arc<AtomicBool>,
         shields: Shields,
+        drops: drops::Drops,
     }
     impl Client {
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
             Some(context_menu::new(self.events.clone()))
+        }
+
+        fn drag_handler(&self) -> Option<DragHandler> {
+            Some(drops::handler(self.drops.clone()))
         }
 
         fn download_handler(&self) -> Option<DownloadHandler> {

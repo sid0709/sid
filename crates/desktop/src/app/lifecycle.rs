@@ -58,6 +58,7 @@ pub(super) async fn poll_engine(
 }
 
 fn close_windows(cx: &mut App) {
+    crate::vault::flush_all(cx);
     for handle in cx.windows() {
         if let Some(browser) = handle.downcast::<BrowserWindow>() {
             let _ = browser.update(cx, |browser, window, _| {

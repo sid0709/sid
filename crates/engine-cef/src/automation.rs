@@ -10,7 +10,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
     rc::Rc,
-    sync::mpsc::Sender,
+    sync::mpsc::{self, Sender},
     time::{Duration, Instant},
 };
 
@@ -47,6 +47,34 @@ pub enum PageRequest {
     ClearOrigin(String),
     IsIdle,
     CollectGarbage,
+    /// Holds back the file pickers the page opens, keeping what the last one asked for, or lets
+    /// them show again.
+    InterceptFiles(bool),
+    /// What the last held picker asked for, once; `null` when none was held since the last time.
+    TakeFileChooser,
+    /// The file control a node of the page map is or holds (`file_control` in `page.js`), as a
+    /// remote object; `null` when the node is not one, moved or changed.
+    FileControl {
+        world: i64,
+        id: u32,
+        role: String,
+        name: String,
+    },
+    /// Whether a file control is disabled.
+    FileDisabled(String),
+    /// Hands a file control a file on this computer.
+    SetFiles {
+        control: FileTarget,
+        path: String,
+    },
+}
+
+/// A file control, as DevTools names it.
+pub enum FileTarget {
+    /// The remote object of `PageRequest::FileControl`.
+    Object(String),
+    /// The node that asked for a held picker.
+    Node(i64),
 }
 
 impl PageRequest {
@@ -107,6 +135,37 @@ impl PageRequest {
                 json!({ "origin": origin, "storageTypes": "all" }),
             ),
             Self::Type(text) => ("Input.insertText", json!({ "text": text })),
+            Self::InterceptFiles(on) => (
+                "Page.setInterceptFileChooserDialog",
+                json!({ "enabled": on }),
+            ),
+            Self::TakeFileChooser => unreachable!("the transport answers it itself"),
+            Self::FileControl {
+                world,
+                id,
+                role,
+                name,
+            } => {
+                let (method, mut params) = evaluate(world, "file_control", json!([id, role, name]));
+                params["returnByValue"] = json!(false);
+                (method, params)
+            }
+            Self::FileDisabled(object) => (
+                "Runtime.callFunctionOn",
+                json!({
+                    "objectId": object,
+                    "functionDeclaration": "function() { return !!this.disabled; }",
+                    "returnByValue": true,
+                    "silent": true,
+                }),
+            ),
+            Self::SetFiles { control, path } => {
+                let params = match control {
+                    FileTarget::Object(object) => json!({ "files": [path], "objectId": object }),
+                    FileTarget::Node(node) => json!({ "files": [path], "backendNodeId": node }),
+                };
+                ("DOM.setFileInputFiles", params)
+            }
         }
     }
 }
@@ -122,6 +181,8 @@ fn evaluate(world: i64, operation: &str, args: Value) -> (&'static str, Value) {
 }
 
 type Pending = Rc<RefCell<HashMap<i32, (Instant, Sender<PageReply>)>>>;
+/// What the last file picker held back asked for.
+type Chooser = Rc<RefCell<Option<Value>>>;
 
 pub(crate) fn next_id(counter: &Cell<i32>) -> i32 {
     let id = counter.get().checked_add(1).unwrap_or(1);
@@ -132,26 +193,58 @@ pub(crate) fn next_id(counter: &Cell<i32>) -> i32 {
 pub(crate) struct DevTools {
     _registration: Registration,
     pending: Pending,
+    chooser: Chooser,
 }
 
 impl DevTools {
     pub(crate) fn attach(host: &BrowserHost) -> Option<Self> {
         let pending = Pending::default();
-        let mut observer = Observer::new(pending.clone());
+        let chooser = Chooser::default();
+        let mut observer = Observer::new(pending.clone(), chooser.clone());
         Some(Self {
             _registration: host.add_dev_tools_message_observer(Some(&mut observer))?,
             pending,
+            chooser,
         })
     }
 
     pub(crate) fn send(
         &self,
         host: &BrowserHost,
-        id: i32,
+        ids: &Cell<i32>,
         request: PageRequest,
         reply: Sender<PageReply>,
     ) {
-        let (method, params) = request.protocol();
+        match request {
+            PageRequest::TakeFileChooser => {
+                let held = self.chooser.borrow_mut().take();
+                let _ = reply.send(Ok(held.unwrap_or(Value::Null)));
+                return;
+            }
+            PageRequest::InterceptFiles(on) => {
+                self.chooser.borrow_mut().take();
+                // Chromium tells of a held picker only while the page's events are on.
+                if on {
+                    self.execute(
+                        host,
+                        next_id(ids),
+                        ("Page.enable", json!({})),
+                        mpsc::channel().0,
+                    );
+                }
+            }
+            _ => {}
+        }
+        self.execute(host, next_id(ids), request.protocol(), reply);
+    }
+
+    fn execute(
+        &self,
+        host: &BrowserHost,
+        id: i32,
+        (method, params): (&'static str, Value),
+        reply: Sender<PageReply>,
+    ) {
         let encoded = params.to_string();
         let parsed = parse_json_buffer(Some(encoded.as_bytes()), JsonParserOptions::RFC);
         let Some(mut params) = parsed.as_ref().and_then(ImplValue::dictionary) else {
@@ -174,9 +267,24 @@ impl DevTools {
 }
 
 wrap_dev_tools_message_observer! {
-    struct Observer { pending: Pending }
+    struct Observer { pending: Pending, chooser: Chooser }
 
     impl DevToolsMessageObserver {
+        fn on_dev_tools_event(
+            &self,
+            _browser: Option<&mut Browser>,
+            method: Option<&CefString>,
+            params: Option<&[u8]>,
+        ) {
+            if method.is_none_or(|method| method.to_string() != "Page.fileChooserOpened") {
+                return;
+            }
+            let asked = params
+                .and_then(|bytes| serde_json::from_slice(bytes).ok())
+                .unwrap_or_else(|| json!({}));
+            self.chooser.replace(Some(asked));
+        }
+
         fn on_dev_tools_method_result(
             &self,
             _browser: Option<&mut Browser>,

@@ -45,7 +45,7 @@ use super::{
     talk,
     tools::Tools,
 };
-use crate::agent_settings::AgentHub;
+use crate::{agent_settings::AgentHub, vault::Kit};
 
 /// How long a run waits for the summary of a long conversation, when it needs it.
 const COMPACT_WAIT: Duration = Duration::from_secs(12);
@@ -67,6 +67,8 @@ pub(super) struct Job {
     pub runs: PathBuf,
     /// Where what the person allowed on a site is kept, when this window keeps it.
     pub grants: Option<PathBuf>,
+    /// What the run was handed of the profile's memory vault.
+    pub kit: Kit,
 }
 
 /// The draft of a fact's answer: in hand, or on its way from the search.
@@ -296,6 +298,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
                 &job.options.client(&writer),
                 &job.goal,
                 &job.options.profile.vault,
+                &job.kit.run.resources,
                 &told.full,
                 &job.options.language,
             )
@@ -495,7 +498,8 @@ fn browse(
         carried,
     } = leg;
     let cancelled = &*window.cancelled;
-    let mut browser = TabBrowser::new(window.events.clone(), window.cancelled.clone());
+    let mut browser = TabBrowser::new(window.events.clone(), window.cancelled.clone())
+        .with_vault(job.kit.clone());
     // A run that goes on with the chat works on the page as it is when it already shows where the
     // run starts: opening it again would lose what was typed on it.
     if let Some(url) = &task.start_url
@@ -524,6 +528,7 @@ fn browse(
         &job.tools,
         &mut journey,
     );
+    browser.release_pickers();
     browser.hide_cursor();
     agent.end(&id);
     if by == "browser" {

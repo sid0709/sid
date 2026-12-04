@@ -106,6 +106,7 @@ pub(crate) struct BrowserWindow {
     /// What this window last told its settings pages of the agent's settings: their revision,
     /// whether a run is on and whether the panel is shown.
     agent_seen: Option<(u64, bool, bool)>,
+    vault: Option<settings::VaultWatch>,
 }
 
 impl BrowserWindow {
@@ -179,6 +180,7 @@ impl BrowserWindow {
             lasso_selecting: None,
             internal_pages,
             agent_seen: None,
+            vault: None,
             error: None,
             viewport: ViewportState::default(),
             sidebar,
@@ -277,6 +279,9 @@ impl BrowserWindow {
         })
         .detach();
         browser.publish_internal_pages(cx);
+        if browser.profile_vault(cx).is_some() {
+            browser.show_vault(cx);
+        }
         if !browser.tabs.window_name().is_empty() {
             browser.refresh_selected(window, cx);
         }

@@ -19,6 +19,7 @@ agent-home.workspace = true
 browser-core.workspace = true
 dirs = "5"
 engine-cef.workspace = true
+memory-vault.workspace = true
 gpui.workspace = true
 base64 = "0.22"
 getrandom = "0.4"

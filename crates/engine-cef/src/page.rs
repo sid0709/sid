@@ -96,12 +96,7 @@ impl Page {
                 self.dev_tools = crate::automation::DevTools::attach(&host);
             }
             if let Some(dev_tools) = &self.dev_tools {
-                dev_tools.send(
-                    &host,
-                    crate::automation::next_id(&self.protocol_id),
-                    request,
-                    reply,
-                );
+                dev_tools.send(&host, &self.protocol_id, request, reply);
                 return;
             }
         }

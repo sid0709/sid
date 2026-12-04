@@ -56,7 +56,7 @@ impl Element for PromptElement {
         let (display, color) = if input.content.is_empty() {
             (input.placeholder.clone(), input.placeholder_color)
         } else {
-            (input.content.clone(), style.color)
+            (input.drawn(), style.color)
         };
         let base = TextRun {
             len: display.len(),
@@ -66,7 +66,11 @@ impl Element for PromptElement {
             underline: None,
             strikethrough: None,
         };
-        let runs = if let Some(marked) = input.marked_range.clone() {
+        let runs = if let Some(marked) = input
+            .marked_range
+            .as_ref()
+            .map(|marked| input.drawn_offset(marked.start)..input.drawn_offset(marked.end))
+        {
             vec![
                 TextRun {
                     len: marked.start,
@@ -96,7 +100,7 @@ impl Element for PromptElement {
         let line = window
             .text_system()
             .shape_line(display, font_size, &runs, None);
-        let cursor_x = line.x_for_index(input.cursor_offset());
+        let cursor_x = line.x_for_index(input.drawn_offset(input.cursor_offset()));
         let (selection, cursor) = if input.selected_range.is_empty() {
             (
                 None,
@@ -113,11 +117,13 @@ impl Element for PromptElement {
                 Some(fill(
                     Bounds::from_corners(
                         point(
-                            bounds.left() + line.x_for_index(input.selected_range.start),
+                            bounds.left()
+                                + line.x_for_index(input.drawn_offset(input.selected_range.start)),
                             bounds.top(),
                         ),
                         point(
-                            bounds.left() + line.x_for_index(input.selected_range.end),
+                            bounds.left()
+                                + line.x_for_index(input.drawn_offset(input.selected_range.end)),
                             bounds.bottom(),
                         ),
                     ),

@@ -3,6 +3,7 @@ use std::sync::mpsc::TryRecvError;
 use agent_home::{LiveQuestion, LiveQuestionKind, LiveRequest};
 use browser_core::NEW_TAB;
 use gpui::{Context, Window};
+use memory_vault::asks::{self, Answered, Reply};
 
 use crate::{
     agent_settings::AgentHub,
@@ -33,6 +34,7 @@ impl BrowserWindow {
                     .filter(|tab| tab.address == NEW_TAB)
                     .map(|tab| tab.id);
                 let tab = existing.unwrap_or_else(|| self.tabs.open(NEW_TAB.into()));
+                let kit = self.vault_kit(cx);
                 match Run::start(
                     tab,
                     goal.clone(),
@@ -40,6 +42,7 @@ impl BrowserWindow {
                     cx.global::<AgentHub>(),
                     &self.profile,
                     self.private_store(),
+                    kit,
                 ) {
                     Ok(run) => {
                         self.full_run = Some(run);
@@ -61,6 +64,29 @@ impl BrowserWindow {
                 allow: *allow,
             },
             LiveRequest::Continue => Command::Continue,
+            LiveRequest::Detail {
+                message,
+                id,
+                about,
+                question,
+                text,
+                private,
+            } => match self.keep_full_answer(*message, id, about, question, text, *private, cx) {
+                Some(command) => command,
+                None => return,
+            },
+            LiveRequest::Skip(id) => Command::Skip(id.clone()),
+            LiveRequest::Keep { title, text } => {
+                if let Some(vault) = self.profile_vault(cx) {
+                    vault.update(cx, |vault, cx| {
+                        vault.change(cx, |store| store.add_answer(title, text));
+                    });
+                }
+                return;
+            }
+            LiveRequest::Fact { question, yes } => {
+                Command::Message(self.keep_full_fact(question, *yes, cx))
+            }
             LiveRequest::Stop => {
                 if self.full_run.is_some() {
                     self.finish_full_agent(Err("Stopped.".into()), window, cx);
@@ -77,6 +103,69 @@ impl BrowserWindow {
                 cx,
             );
         }
+    }
+
+    /// Keeps the answer to a mission's question for a detail in the vault, and says what the run
+    /// is told of it; nothing when the question stays open.
+    #[allow(clippy::too_many_arguments)]
+    fn keep_full_answer(
+        &mut self,
+        message: usize,
+        id: &str,
+        about: &str,
+        question: &str,
+        text: &str,
+        private: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<Command> {
+        let home = self.agent.clone()?;
+        if !home.read(cx).live_detail_open(message) {
+            return None;
+        }
+        let kept = match self.profile_vault(cx) {
+            Some(vault) => vault.update(cx, |vault, cx| {
+                vault.change(cx, |store| {
+                    store.answer_detail(about, question, text, private)
+                })
+            }),
+            None => asks::answer_unkept(about, question, text, private),
+        };
+        let Answered { said, reply, .. } = match kept {
+            Ok(answered) => answered?,
+            Err(note) => {
+                home.update(cx, |home, cx| home.live_note(note.into(), cx));
+                return None;
+            }
+        };
+        home.update(cx, |home, cx| home.live_detail_answered(message, said, cx));
+        let id = id.to_owned();
+        Some(match reply {
+            Reply::Text(text) => Command::Answer {
+                id,
+                text,
+                allow: None,
+            },
+            Reply::Private { key, label, value } => Command::Private {
+                id,
+                key,
+                label,
+                value,
+            },
+        })
+    }
+
+    /// Keeps a mission's Yes or No, and says what goes on with its task.
+    fn keep_full_fact(&mut self, question: &str, yes: bool, cx: &mut Context<Self>) -> String {
+        let Some(vault) = self.profile_vault(cx) else {
+            return asks::fact_message(question, yes);
+        };
+        let fact = vault.update(cx, |vault, cx| {
+            vault.change(cx, |store| store.answer_fact(question, yes))
+        });
+        if let Some(home) = &self.agent {
+            home.update(cx, |home, cx| home.live_note(fact.saved, cx));
+        }
+        fact.message
     }
 
     pub(super) fn poll_full_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -142,6 +231,11 @@ impl BrowserWindow {
                         LiveQuestionKind::ToolPermission
                     } else if question.needs_decision() {
                         LiveQuestionKind::Permission
+                    } else if !question.about.is_empty() {
+                        LiveQuestionKind::Detail {
+                            about: question.about,
+                            private: question.private,
+                        }
                     } else if question.private {
                         LiveQuestionKind::Private
                     } else {
@@ -164,6 +258,34 @@ impl BrowserWindow {
                 Event::Paused(message) => {
                     if let Some(home) = &self.agent {
                         home.update(cx, |home, cx| home.live_paused(message, cx));
+                    }
+                }
+                Event::Awaiting(_) => {
+                    if let Some(home) = &self.agent {
+                        home.update(cx, |home, cx| home.live_awaiting(cx));
+                    }
+                }
+                Event::Resumed => {
+                    if let Some(home) = &self.agent {
+                        home.update(cx, |home, cx| home.live_resumed(cx));
+                    }
+                }
+                Event::Proposals(proposals) => {
+                    if self.keeps_vault()
+                        && let Some(home) = &self.agent
+                    {
+                        let headline = asks::offer(proposals.len());
+                        let answers = proposals
+                            .into_iter()
+                            .map(|proposal| (proposal.title, proposal.text))
+                            .collect();
+                        home.update(cx, |home, cx| home.live_offer(headline, answers, cx));
+                    }
+                }
+                Event::Fact(question) => {
+                    let kept = self.keeps_vault();
+                    if let Some(home) = &self.agent {
+                        home.update(cx, |home, cx| home.live_fact(question, kept, cx));
                     }
                 }
                 Event::Picture(picture) => {

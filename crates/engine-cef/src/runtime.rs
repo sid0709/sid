@@ -65,6 +65,7 @@ pub struct Engine {
     permissions: client::permissions::Permissions,
     guest: bool,
     downloads: crate::downloads::Downloads,
+    drops: client::drops::Drops,
     runtime: Runtime,
 }
 
@@ -115,6 +116,7 @@ impl Engine {
             permissions: Default::default(),
             guest,
             downloads: group.downloads.clone(),
+            drops: Default::default(),
             group,
             runtime,
         }
@@ -125,6 +127,11 @@ impl Engine {
         serve: impl Fn(InternalRequest) -> InternalPage + Send + Sync + 'static,
     ) {
         self.page_provider = Some(Arc::new(serve));
+    }
+
+    /// The files of the last drag over one of the settings pages, once.
+    pub fn take_dropped_files(&self) -> Vec<std::path::PathBuf> {
+        self.drops.take()
     }
 
     pub fn take_events(&mut self) -> Vec<EngineEvent> {

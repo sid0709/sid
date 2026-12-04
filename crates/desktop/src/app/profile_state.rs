@@ -48,10 +48,13 @@ impl ProfileStore {
         }
     }
 
-    pub(super) fn attach(self: &Rc<Self>) -> ProfileWindow {
-        let id = self.next_window.get();
-        self.next_window.set(id + 1);
-        self.live.borrow_mut().insert(id);
+    pub(super) fn attach(self: &Rc<Self>, restorable: bool) -> ProfileWindow {
+        let id = restorable.then(|| {
+            let id = self.next_window.get();
+            self.next_window.set(id + 1);
+            self.live.borrow_mut().insert(id);
+            id
+        });
         ProfileWindow {
             store: self.clone(),
             id,
@@ -61,16 +64,22 @@ impl ProfileStore {
 
 pub(crate) struct ProfileWindow {
     store: Rc<ProfileStore>,
-    id: u64,
+    id: Option<u64>,
 }
 
 impl ProfileWindow {
-    pub(crate) fn path(&self) -> &Path {
-        &self.store.session
+    pub(crate) fn path(&self) -> Option<&Path> {
+        self.id.map(|_| self.store.session.as_path())
     }
 
     pub(crate) fn snapshot(&self) -> (u64, Profile) {
-        (self.store.revision.get(), self.store.profile())
+        let profile = self.store.profile.borrow();
+        let profile = if self.id.is_some() {
+            profile.clone()
+        } else {
+            profile.incognito()
+        };
+        (self.revision(), profile)
     }
 
     pub(crate) fn revision(&self) -> u64 {
@@ -78,15 +87,18 @@ impl ProfileWindow {
     }
 
     pub(crate) fn commit(&self, previous: &Profile, edited: &Profile) {
-        self.store.commit(previous, edited);
+        if self.id.is_some() {
+            self.store.commit(previous, edited);
+        }
     }
 
     pub(crate) fn close(&self, session: Session, quitting: bool) {
+        let Some(id) = self.id else { return };
         let mut live = self.store.live.borrow_mut();
-        live.remove(&self.id);
+        live.remove(&id);
         let mut windows = self.store.quitting.borrow_mut();
         if quitting || live.is_empty() {
-            windows.insert(self.id, session);
+            windows.insert(id, session);
         }
         if live.is_empty()
             && let Err(error) = Session::save_windows(
@@ -101,6 +113,8 @@ impl ProfileWindow {
 
 impl Drop for ProfileWindow {
     fn drop(&mut self) {
-        self.store.live.borrow_mut().remove(&self.id);
+        if let Some(id) = self.id {
+            self.store.live.borrow_mut().remove(&id);
+        }
     }
 }

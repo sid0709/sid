@@ -52,6 +52,16 @@ pub(crate) fn directory(cx: &App) -> &ProfileDirectory {
     &cx.global::<Profiles>().directory
 }
 
+/// Where a profile keeps its files.
+pub(crate) fn profile_folder(id: u64, cx: &App) -> PathBuf {
+    let root = &cx.global::<Profiles>().root;
+    if id == 0 {
+        root.clone()
+    } else {
+        root.join("profiles").join(id.to_string())
+    }
+}
+
 pub(crate) fn engine_log_path(cx: &App) -> PathBuf {
     cx.global::<Profiles>().runtime.log_path()
 }
