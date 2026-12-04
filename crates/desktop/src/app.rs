@@ -1,3 +1,5 @@
+#[cfg(target_os = "windows")]
+pub(crate) mod capture;
 pub(crate) mod command_line;
 pub(crate) mod default_browser;
 mod runtime_preferences;
@@ -219,6 +221,8 @@ pub(crate) fn open_picker(
                 ..Default::default()
             },
             |window, cx| {
+                #[cfg(target_os = "windows")]
+                capture::apply_new_window(window, cx);
                 install_close_handler(window, cx, |_| {});
                 cx.new(|cx| ProfilePicker::new(mode, theme, window, cx))
             },
@@ -259,6 +263,8 @@ pub(crate) fn install_window_lifecycle(
     window: &gpui::Window,
     cx: &mut gpui::Context<BrowserWindow>,
 ) {
+    #[cfg(target_os = "windows")]
+    capture::apply_new_window(window, cx);
     let weak = cx.weak_entity();
     install_close_handler(window, cx, move |cx| {
         let quitting = cx.global::<Profiles>().runtime.is_quitting();

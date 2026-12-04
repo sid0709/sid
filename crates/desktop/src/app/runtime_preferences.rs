@@ -5,6 +5,8 @@ use gpui::Global;
 
 pub(crate) struct RuntimeSettings {
     preferences: RuntimePreferences,
+    #[cfg(target_os = "windows")]
+    pub(super) capture: super::capture::CaptureWindows,
     launch_acceleration: bool,
     save: Option<mpsc::Sender<RuntimePreferences>>,
     writer: Option<thread::JoinHandle<()>>,
@@ -31,6 +33,8 @@ impl RuntimeSettings {
             })?;
         Ok(Self {
             preferences,
+            #[cfg(target_os = "windows")]
+            capture: Default::default(),
             launch_acceleration: preferences.graphics_acceleration,
             save: Some(save),
             writer: Some(writer),
@@ -52,6 +56,12 @@ impl RuntimeSettings {
 
     pub(crate) fn set_secure_dns(&mut self, dns: browser_core::SecureDns) {
         self.preferences.secure_dns = dns;
+        self.persist();
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(super) fn set_capture_excluded(&mut self, exclude: bool) {
+        self.preferences.exclude_from_capture = exclude;
         self.persist();
     }
 

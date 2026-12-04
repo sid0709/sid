@@ -1,27 +1,26 @@
 use std::collections::HashSet;
 
-use browser_core::{Tab, TabId};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px, rgb};
 
 use crate::{chrome, icons::icon, lively::Palette, window::BrowserWindow};
 
-use super::row;
+use super::{VisualTab, row};
 
 pub(super) fn sections(
     browser: &BrowserWindow,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Vec<AnyElement> {
-    let active = browser.tabs.active().map(|tab| tab.id);
+    let show_ring = browser.profile.preferences.performance.show_inactive_ring;
     let day = browser.clock.date().to_julian_day();
     let (earlier, today): (Vec<_>, Vec<_>) = browser
-        .tabs
-        .visible()
-        .filter(|tab| !tab.pinned)
-        .partition(|tab| {
-            tab.group.is_none()
-                && Some(tab.id) != active
-                && tab.last_viewed_day.is_some_and(|last| last < day)
+        .tab_transitions
+        .iter()
+        .filter(|slot| !slot.tab.pinned)
+        .partition(|slot| {
+            slot.tab.group.is_none()
+                && !slot.selected
+                && slot.tab.last_viewed_day.is_some_and(|last| last < day)
         });
     let mut children = Vec::new();
     if !today.is_empty() {
@@ -29,18 +28,17 @@ pub(super) fn sections(
     }
     let mut groups = HashSet::new();
     for tab in &today {
-        if let Some(group) = tab.group.as_deref() {
+        if let Some(group) = tab.tab.group.as_deref() {
             if groups.insert(group) {
                 children.push(
-                    group_rows(group, &today, active, browser, palette, cx).into_any_element(),
+                    group_rows(group, &today, browser, palette, cx).into_any_element(),
                 );
             }
         } else {
             children.push(
                 row(
                     tab,
-                    active,
-                    browser.profile.preferences.performance.show_inactive_ring,
+                    show_ring,
                     palette,
                     cx,
                 )
@@ -53,8 +51,7 @@ pub(super) fn sections(
         children.extend(earlier.into_iter().map(|tab| {
             row(
                 tab,
-                active,
-                browser.profile.preferences.performance.show_inactive_ring,
+                show_ring,
                 palette,
                 cx,
             )
@@ -77,8 +74,7 @@ fn section(label: &'static str, padding: f32, palette: Palette) -> Div {
 
 fn group_rows(
     name: &str,
-    tabs: &[&Tab],
-    active: Option<TabId>,
+    tabs: &[&VisualTab],
     browser: &BrowserWindow,
     palette: Palette,
     cx: &Context<BrowserWindow>,
@@ -86,9 +82,9 @@ fn group_rows(
     let members = || {
         tabs.iter()
             .copied()
-            .filter(|tab| tab.group.as_deref() == Some(name))
+            .filter(|tab| tab.tab.group.as_deref() == Some(name))
     };
-    let count = SharedString::from(members().count().to_string());
+    let count = SharedString::from(members().filter(|slot| !slot.closing).count().to_string());
     let label = SharedString::from(name.to_owned());
     let collapsed = browser.tabs.group_collapsed(name);
     div()
@@ -152,7 +148,6 @@ fn group_rows(
                     .children(members().map(|tab| {
                         row(
                             tab,
-                            active,
                             browser.profile.preferences.performance.show_inactive_ring,
                             palette,
                             cx,
@@ -161,7 +156,7 @@ fn group_rows(
             )
         })
         .when(
-            collapsed && members().any(|tab| Some(tab.id) == active),
+            collapsed && members().any(|tab| tab.selected && !tab.closing),
             |group| {
                 group
                     .border_color(rgb(chrome::accent(palette)))

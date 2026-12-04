@@ -1,6 +1,7 @@
 mod horizontal;
 mod list;
 mod rail;
+mod transitions;
 
 use browser_core::{Tab, TabId};
 use gpui::{
@@ -19,6 +20,8 @@ use super::{popup::Popup, workspace_style};
 
 pub(crate) use horizontal::{HORIZONTAL_HEIGHT, HorizontalTabScroll, horizontal};
 pub(crate) use rail::vertical;
+pub(crate) use transitions::TabTransitions;
+use transitions::VisualTab;
 
 fn workspace_badge(index: usize, size: f32) -> Div {
     let (glyph, tone) = workspace_style(index);
@@ -39,7 +42,7 @@ fn favorite(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    tab_control(tab, active, palette, cx)
+    tab_control(tab, Some(tab.id) == active, false, palette, cx)
         .h(px(44.))
         .flex_1()
         .min_w_0()
@@ -51,15 +54,15 @@ fn favorite(
 }
 
 fn row(
-    tab: &Tab,
-    active: Option<TabId>,
+    slot: &VisualTab,
     show_ring: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
-) -> Stateful<Div> {
-    let selected = Some(tab.id) == active;
+) -> Div {
+    let tab = &slot.tab;
+    let selected = slot.selected;
     let group = tab_hover(tab.id);
-    tab_control(tab, active, palette, cx)
+    let row = tab_control(tab, selected, slot.closing, palette, cx)
         .group(group.clone())
         .h(px(34.))
         .flex_none()
@@ -69,7 +72,14 @@ fn row(
         .gap(px(8.))
         .child(tab_icon(tab, 16., palette.muted, palette, show_ring))
         .child(tab_title(tab, selected, palette).flex_1().min_w_0())
-        .child(tab_close(tab.id, selected, group, palette, cx))
+        .when(!slot.closing, |row| {
+            row.child(tab_close(tab.id, selected, group, palette, cx))
+        });
+    div()
+        .h(px(34. * slot.extent))
+        .flex_none()
+        .when(slot.extent < 1., |clip| clip.overflow_hidden().opacity(slot.extent))
+        .child(row)
 }
 
 fn tab_icon(tab: &Tab, size: f32, color: u32, palette: Palette, show_ring: bool) -> Div {
@@ -129,20 +139,23 @@ fn tab_close(
 
 fn tab_control(
     tab: &Tab,
-    active: Option<TabId>,
+    selected: bool,
+    closing: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let id = tab.id;
-    let selected = Some(id) == active;
-    let label = SharedString::from(tab.label().to_owned());
-    div()
+    let control = div()
         .id(("browser-tab", id.value()))
         .flex()
         .items_center()
         .rounded(px(10.))
-        .cursor_pointer()
-        .when(selected, |row| row.bg(rgb(palette.surface)))
+        .when(selected, |row| row.bg(rgb(palette.surface)));
+    if closing {
+        return control;
+    }
+    let label = SharedString::from(tab.label().to_owned());
+    control.cursor_pointer()
         .when(!selected, |row| {
             row.hover(move |style| style.bg(rgb(palette.wash)))
         })

@@ -42,7 +42,7 @@ use agent_home::{AgentHome, LiveRequest};
 use crate::{
     address_bar::AddressBar,
     app,
-    chrome::{RailMotion, WORKSPACES, popup::Popup, tabs::HorizontalTabScroll},
+    chrome::{RailMotion, WORKSPACES, popup::Popup, tabs::{HorizontalTabScroll, TabTransitions}},
     sidebar::{Sidebar, agent::Run},
     viewport::ViewportState,
 };
@@ -68,6 +68,7 @@ pub(crate) struct BrowserWindow {
     pub(crate) page_menu: PageMenu,
     pub(crate) rail: RailMotion,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
+    pub(crate) tab_transitions: TabTransitions,
     pub(crate) start_spin: usize,
     pub(crate) start_customize: bool,
     pub(crate) clock: time::OffsetDateTime,
@@ -136,6 +137,7 @@ impl BrowserWindow {
             page_menu: PageMenu::default(),
             rail: RailMotion::default(),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
+            tab_transitions: TabTransitions::default(),
             start_spin: 0,
             start_customize: false,
             clock: local_now(),

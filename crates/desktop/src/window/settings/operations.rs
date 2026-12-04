@@ -33,6 +33,14 @@ impl BrowserWindow {
                 }
                 Operation::CheckForUpdates => self.check_release(window, cx),
                 Operation::UpdateShields => self.update_shields(window, cx),
+                #[cfg(target_os = "windows")]
+                Operation::SetCaptureExcluded(exclude) => {
+                    if let Err(error) = crate::app::capture::set_excluded(exclude, cx) {
+                        self.internal_pages.status(format!("Could not change capture exclusion. {error}"), true);
+                    }
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
                 Operation::ActivateSearch(entry) => {
                     self.activate_discovered_search(entry, window, cx)
                 }

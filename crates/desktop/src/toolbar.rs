@@ -1,13 +1,11 @@
 mod address;
+mod trailing;
 
 use browser_core::NavigationCommand;
-use gpui::{Context, Div, FontWeight, Stateful, Window, div, prelude::*, px, rgb};
+use gpui::{Context, Div, Stateful, Window, div, prelude::*, px, rgb};
 
 use crate::{
-    chrome::{
-        self,
-        popup::{Popup, toolbar as popup_toolbar},
-    },
+    chrome,
     icons::icon,
     lively::Palette,
     window::BrowserWindow,
@@ -73,16 +71,18 @@ pub(crate) fn render(
     } else {
         0.
     };
-    let compact = page_width < 660.;
     let padding = if horizontal { 12. } else { 4. };
-    let chrome_side = if hidden_tabs { inset + 140. } else { 106. };
-    let trailing_width = if compact { 150. } else { 230. };
-    let available = page_width - padding - 8. - 16. - chrome_side - trailing_width;
-    let address_width = (window.viewport_size().width.to_f64() as f32 * 0.46)
-        .clamp(260., if horizontal { 640. } else { 560. })
-        .min(available.max(94.));
+    let trailing_inset = trailing_inset(horizontal);
+    let nav_buttons = 3 + u8::from(hidden_tabs) + u8::from(browser.profile.show_home_button);
+    let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP) - MENU_BUTTON_GAP;
+    let compact_agent = page_width < navigation_width + 412.;
+    let trailing_width = trailing::width(browser, compact_agent);
+    let inner = page_width - padding - trailing_inset - 16.;
+    let available = (inner - navigation_width - trailing_width).max(50.);
+    let centered = inner - 2. * navigation_width.max(trailing_width);
+    let address_width = centered.max(320.).min(640.).min(available);
     let nav = navigation(browser, hidden_tabs, inset, palette, cx);
-    let trailing = trailing(browser, compact, palette, cx);
+    let trailing = trailing::render(browser, compact_agent, palette, cx);
     div()
         .id("page-bar")
         .w_full()
@@ -98,7 +98,7 @@ pub(crate) fn render(
                 .flex()
                 .items_center()
                 .flex_1()
-                .min_w(px(chrome_side))
+                .min_w(px(navigation_width))
                 .child(nav),
         )
         .child(address::render(browser, address_width, palette, window, cx))
@@ -159,88 +159,10 @@ fn navigation(
             )
             .on_click(cx.listener(|view, _, _, _| view.reload(true))),
         )
-}
-
-fn trailing(
-    browser: &BrowserWindow,
-    compact: bool,
-    palette: Palette,
-    cx: &Context<BrowserWindow>,
-) -> Div {
-    let popup = browser.popup;
-    div()
-        .flex()
-        .items_center()
-        .gap(px(MENU_BUTTON_GAP))
-        .child(
-            div()
-                .id("agent-mode")
-                .h(px(34.))
-                .px(px(11.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .gap(px(5.))
-                .rounded_full()
-                .bg(rgb(crate::lively::ACCENT))
-                .text_color(rgb(0xffffff))
-                .text_size(px(12.5))
-                .font_weight(FontWeight::SEMIBOLD)
-                .cursor_pointer()
-                .hover(|style| style.opacity(0.88))
-                .child(icon("bolt", 14., 0xffffff))
-                .child("Agent")
-                .on_click(cx.listener(|view, _, window, cx| view.show_full_agent(window, cx))),
-        )
-        .when(!compact, |row| {
-            row.when(browser.profile.show_home_button, |row| {
-                row.child(
-                    chrome_button("home", 34., palette, true)
-                        .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
-                )
-            })
-            .when(browser.profile.show_download_button, |row| {
-                row.child(
-                    chrome_button("download-circle", 34., palette, true).on_click(cx.listener(
-                        |view, _, window, cx| {
-                            view.open_builtin("sid://settings/downloads/history", window, cx)
-                        },
-                    )),
-                )
-            })
-            .child(
-                chrome_button("extension", 34., palette, true).on_click(cx.listener(
-                    |view, _, window, cx| {
-                        view.open_builtin("sid://settings/extensions", window, cx)
-                    },
-                )),
-            )
-            .child(chrome_button("shield", 34., palette, true).on_click(
-                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Site, window, cx)),
-            ))
-        })
-        .child(
-            round_button("profile", MENU_BUTTON_SIZE, palette, true)
-                .when(popup == Some(Popup::Profile), |button| {
-                    button.bg(rgb(palette.wash))
-                })
-                .child(popup_toolbar::profile_mark(22., browser.profile_id, cx))
-                .on_click(
-                    cx.listener(|view, _, window, cx| {
-                        view.toggle_popup(Popup::Profile, window, cx)
-                    }),
-                ),
-        )
-        .child(
-            round_button("menu", MENU_BUTTON_SIZE, palette, true)
-                .when(popup == Some(Popup::More), |button| {
-                    button.bg(rgb(palette.wash))
-                })
-                .child(icon("menu", 20., palette.ink))
-                .on_click(
-                    cx.listener(|view, _, window, cx| view.toggle_popup(Popup::More, window, cx)),
-                ),
-        )
+        .when(browser.profile.show_home_button, |row| row.child(
+            chrome_button("home", MENU_BUTTON_SIZE, palette, true)
+                .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
+        ))
 }
 
 pub(crate) fn close_button(palette: Palette) -> Stateful<Div> {

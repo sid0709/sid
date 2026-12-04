@@ -15,6 +15,8 @@ mod offscreen;
 
 pub use automation::{PageInteraction, PageReply, PageRequest, TranslationRequest};
 pub use downloads::{Download, DownloadState};
+#[cfg(target_os = "windows")]
+pub use host::capture::CapturePolicy;
 pub use host::{OverlayRect, Viewport};
 pub use runtime::{BrowserTask, Engine, MessagePump, Runtime, Startup, Storage};
 pub use scheme::{Extension, InternalPage, InternalRequest};

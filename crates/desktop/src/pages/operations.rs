@@ -47,6 +47,8 @@ pub(crate) enum Operation {
     CheckForUpdates,
     AddDictionaryWord(String),
     UpdateShields,
+    #[cfg(target_os = "windows")]
+    SetCaptureExcluded(bool),
     ActivateSearch(browser_core::InactiveSearch),
     AgentCredentials(crate::sidebar::settings::Change),
 }
@@ -126,6 +128,11 @@ impl State {
             }
             ("check-updates", "check") => Operation::CheckForUpdates,
             ("shields-update", "update") => Operation::UpdateShields,
+            #[cfg(target_os = "windows")]
+            ("capture-exclusion", value) if !self.snapshot.guest => {
+                let Some(exclude) = toggle(value) else { return false };
+                Operation::SetCaptureExcluded(exclude)
+            }
             ("site-search-activate", host) if !self.snapshot.guest => {
                 let Some(entry) = self
                     .snapshot

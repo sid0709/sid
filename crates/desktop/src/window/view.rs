@@ -46,7 +46,8 @@ impl BrowserWindow {
             self.horizontal_tab_scroll.hide();
             self.rail.width(rail_visible)
         };
-        if moving || sidebar_moving || self.tab_transitions.sync(&self.tabs) {
+        let tabs_moving = self.tab_transitions.sync(&self.tabs);
+        if moving || sidebar_moving || tabs_moving {
             window.request_animation_frame();
         }
         let page_width = width - sidebar_width - rail_width;

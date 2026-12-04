@@ -52,6 +52,7 @@ impl BrowserWindow {
             self.engine
                 .can_set_secure_dns()
                 .then(|| runtime.preferences().secure_dns),
+            runtime.preferences().exclude_from_capture,
         );
     }
 

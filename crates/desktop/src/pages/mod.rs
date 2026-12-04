@@ -108,6 +108,7 @@ impl Pages {
         tabs: &browser_core::Tabs,
         graphics: (bool, bool),
         secure_dns: Option<browser_core::SecureDns>,
+        exclude_from_capture: bool,
     ) {
         let mut state = self.lock();
         state.snapshot.system_light = system_light;
@@ -132,6 +133,7 @@ impl Pages {
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
             state.snapshot.secure_dns = secure_dns;
+            state.snapshot.exclude_from_capture = exclude_from_capture;
             state.snapshot.profile_id = profile_info.id;
             if !state.snapshot.guest {
                 state.snapshot.profiles = profile_info.profiles.to_vec();

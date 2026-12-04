@@ -85,7 +85,22 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
         ]
         .concat(),
     );
-    [super::shields::page(snap), clear, cookies, privacy].concat()
+    [super::shields::page(snap), capture(snap), clear, cookies, privacy].concat()
+}
+
+fn capture(snap: &PageSnapshot) -> String {
+    let title = "Stealth mode";
+    if cfg!(target_os = "windows") && !snap.guest {
+        card(&row(
+            title,
+            "Ask Windows to leave Sid windows out of supported screenshots, recordings, and screen sharing.",
+            &switch("capture-exclusion", "privacy", title, snap.exclude_from_capture),
+        ))
+    } else if cfg!(target_os = "macos") {
+        card(&row(title, "macOS does not offer app-wide capture exclusion for browser windows.", ""))
+    } else {
+        String::new()
+    }
 }
 
 fn clear_data(snap: &PageSnapshot) -> String {
