@@ -1,0 +1,159 @@
+use std::sync::Mutex;
+
+use sid_harness::{
+    ports::{Error, Model, ModelRequest, ModelResponse},
+    profile::Profile,
+    resource::{ResourceKind, ResourceStatus},
+    run::Config,
+    skill::built_in,
+    task::{Mode, Task},
+    tools::Tool,
+    vault::{Answer, Vault},
+};
+
+use super::*;
+
+const TIMEOUT: Duration = Duration::from_secs(5);
+
+struct Script(Mutex<std::array::IntoIter<&'static str, 4>>);
+
+impl Model for Script {
+    fn name(&self) -> &str {
+        "activity-test"
+    }
+
+    fn complete(&self, _: ModelRequest) -> Result<ModelResponse, Error> {
+        Ok(ModelResponse {
+            content: self
+                .0
+                .lock()
+                .unwrap()
+                .next()
+                .expect("one scripted reply per step")
+                .into(),
+            ..ModelResponse::default()
+        })
+    }
+}
+
+struct Calendar(Receiver<()>);
+
+impl ToolPort for Calendar {
+    fn call(&self, tool: &Tool, arguments: Value) -> Result<String, String> {
+        assert_eq!(tool.id, "calendar");
+        assert_eq!(arguments, json!({}));
+        self.0
+            .recv_timeout(TIMEOUT)
+            .expect("the UI must get Started before the tool completes");
+        Ok("Private calendar data".into())
+    }
+}
+
+#[test]
+fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
+    use ResourceKind::{App, Memory, Skill};
+    use ResourceStatus::{Opened, Started, Succeeded};
+
+    let (event_tx, events) = mpsc::channel();
+    let (commands, command_rx) = mpsc::channel();
+    let (finish_tool, tool_gate) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        let done = r#"{"status":"done","answer":"Preference and calendar checked."}"#;
+        let script = [
+            r#"{"status":"working","actions":[{"kind":"recall","key":"seat"},{"kind":"skill","name":"google-search"}]}"#,
+            r#"{"status":"working","tool":{"id":"calendar","argumentsJson":"{}"},"actions":[]}"#,
+            done,
+            // The source check makes one extra pass when the answer has no page citation.
+            done,
+        ];
+        let agent = Agent::new(
+            Config::default(),
+            Box::new(Script(Mutex::new(script.into_iter()))),
+        );
+        let mut task = Task::new("Check my stored preference and calendar");
+        task.mode = Mode::Dom;
+        task.skills.push(built_in("google-search").unwrap());
+        task.tools.push(Tool {
+            id: "calendar".into(),
+            title: "Calendar".into(),
+            description: "Read upcoming events".into(),
+            kind: App,
+        });
+        let profile = Profile::default().with_vault(Vault {
+            answers: vec![Answer {
+                id: "seat".into(),
+                title: "Seat preference".into(),
+                text: "Private preference".into(),
+            }],
+            ..Vault::default()
+        });
+        let id = agent.start(task, profile);
+        let mut browser = TabBrowser::new(event_tx, Arc::new(AtomicBool::new(false)));
+        let result = run(
+            &agent,
+            &id,
+            &mut browser,
+            &command_rx,
+            &Calendar(tool_gate),
+            &mut Journey::default(),
+        );
+        browser.event(Event::Finished(result));
+    });
+
+    let mut approval = None;
+    let mut activity = Vec::new();
+    loop {
+        match events.recv_timeout(TIMEOUT).expect("agent event") {
+            Event::Page(PageRequest::Frame, reply) => {
+                assert!(approval.is_none(), "the browser must wait for approval");
+                reply.send(Ok(json!({"startPage": true}))).unwrap();
+            }
+            Event::Question(question) => {
+                assert!(question.tool);
+                assert_eq!(activity, [(Memory, Opened, 0), (Skill, Opened, 1)]);
+                assert!(approval.replace(question.id).is_none());
+            }
+            Event::Paused(_) => {
+                commands
+                    .send(Command::Answer {
+                        id: approval.take().expect("tool approval question"),
+                        text: String::new(),
+                        allow: Some(true),
+                    })
+                    .unwrap();
+            }
+            Event::Resources(events) => {
+                for event in events {
+                    assert!(!event.title.contains("Private"));
+                    activity.push((event.kind, event.status, event.sequence));
+                    if event.status == Started {
+                        finish_tool.send(()).unwrap();
+                    }
+                }
+            }
+            Event::Finished(result) => {
+                assert_eq!(result.unwrap(), "Preference and calendar checked.");
+                break;
+            }
+            Event::Observed | Event::Progress(_) | Event::Plan(_) => {}
+            Event::Note(_) | Event::Draft(_) => {}
+            Event::Action(action) if action == "Waiting for the page" && approval.is_none() => {}
+            Event::Action(action) => panic!("unexpected browser action: {action}"),
+            Event::Navigate(_, _) => panic!("unexpected navigation"),
+            Event::Page(_, _) => panic!("unexpected page request"),
+            Event::CursorWorld(_) | Event::TabChanged | Event::Picture(_) => {
+                panic!("unexpected browser event for a start-page mission")
+            }
+        }
+    }
+    worker.join().unwrap();
+    assert_eq!(
+        activity,
+        [
+            (Memory, Opened, 0),
+            (Skill, Opened, 1),
+            (App, Started, 2),
+            (App, Succeeded, 3)
+        ]
+    );
+}

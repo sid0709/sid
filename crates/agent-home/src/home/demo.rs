@@ -141,6 +141,7 @@ impl AgentHome {
             result_kind,
             result_text: None,
             started_at: "9:46 AM".into(),
+            activity: MissionActivity::default(),
             nodes,
             flash_until_ms: 0.0,
             born_ms: -10_000.0,

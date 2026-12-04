@@ -4,6 +4,13 @@ fn node_is_hot(home: &AgentHome, n: &NodeRuntime, now_ms: f64) -> bool {
     if n.hot_until_ms > now_ms || home.hovered_node == Some(n.id) {
         return true;
     }
+    if home.live_running()
+        && home
+            .resource(n.id)
+            .is_some_and(|event| event.status == sid_harness::resource::ResourceStatus::Started)
+    {
+        return true;
+    }
     if let (Some(hid), Some(id)) = (home.hovered_node.and_then(NodeId::demo), n.id.demo()) {
         if let Some(m) = MEMORIES.iter().find(|m| m.id == hid) {
             if m.links.contains(&id) {

@@ -35,6 +35,10 @@ pub struct AddressBar {
     focus_handle: FocusHandle,
     content: SharedString,
     placeholder: SharedString,
+    /// How strong the placeholder is, of the text's own color.
+    placeholder_strength: f32,
+    /// How tall the field stands.
+    height: f32,
     selected_range: Range<usize>,
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
@@ -59,6 +63,8 @@ impl AddressBar {
             focus_handle: cx.focus_handle(),
             content,
             placeholder: placeholder.into(),
+            placeholder_strength: 0.65,
+            height: 32.,
             selected_range: end..end,
             selection_reversed: false,
             marked_range: None,
@@ -66,6 +72,16 @@ impl AddressBar {
             last_bounds: None,
             selecting: false,
         }
+    }
+
+    pub(crate) fn placeholder_strength(mut self, strength: f32) -> Self {
+        self.placeholder_strength = strength;
+        self
+    }
+
+    pub(crate) fn height(mut self, height: f32) -> Self {
+        self.height = height;
+        self
     }
 
     pub(crate) fn has_selection(&self) -> bool {
@@ -83,6 +99,18 @@ impl AddressBar {
         self.selection_reversed = false;
         self.marked_range = None;
         cx.notify();
+    }
+
+    pub(crate) fn set_placeholder(
+        &mut self,
+        placeholder: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        let placeholder = placeholder.into();
+        if self.placeholder != placeholder {
+            self.placeholder = placeholder;
+            cx.notify();
+        }
     }
 
     pub(crate) fn select_entire_address(

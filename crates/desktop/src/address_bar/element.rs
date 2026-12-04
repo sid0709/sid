@@ -63,7 +63,7 @@ impl gpui::Element for AddressElement {
             (
                 input.placeholder.clone(),
                 gpui::Hsla {
-                    a: 0.65,
+                    a: input.placeholder_strength,
                     ..style.color
                 },
             )
@@ -209,7 +209,7 @@ impl gpui::Render for AddressBar {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .h(px(32.))
+            .h(px(self.height))
             .items_center()
             .child(AddressElement { input: cx.entity() })
     }

@@ -1,0 +1,163 @@
+//! The agent's settings that are the whole app's: a model chosen in any window is every window's
+//! next run. What is the person's own stays with their profile (`AgentPreferences`).
+
+use std::{io, path::Path};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::{AgentViewMode, AnswerDepth};
+use crate::session::{load_json, save_json};
+
+/// The model that drives the page when none is chosen.
+pub const DEFAULT_AGENT_MODEL: &str = "openai/gpt-6-luna";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AgentSettings {
+    /// The model that drives the page, as OpenRouter names it.
+    pub driving: String,
+    /// Writes the plan before each run, the chat's answers and the plan of a web search.
+    /// Blank, the driving model does it.
+    pub planning: String,
+    /// Answers in words that need no page: a quick one, and one that needs careful thought.
+    pub quick: String,
+    pub deep: String,
+    pub depth: AnswerDepth,
+    /// The decision model that checks the screen and routes each request. Blank, the
+    /// provider's own.
+    pub decider: String,
+    /// Searches the web for a fact, through OpenRouter. Blank, Perplexity's Sonar.
+    pub search: String,
+    /// Summarizes a long run's history. Blank, the driving model.
+    pub summary: String,
+    /// Draws a picture the person asks for. Blank, no picture is drawn.
+    pub image: String,
+    /// How the model sees the page.
+    pub view: AgentViewMode,
+    /// Whether the agent makes every decision instead of asking first.
+    pub decides: bool,
+}
+
+impl Default for AgentSettings {
+    fn default() -> Self {
+        Self {
+            driving: DEFAULT_AGENT_MODEL.into(),
+            planning: String::new(),
+            quick: String::new(),
+            deep: String::new(),
+            depth: AnswerDepth::default(),
+            decider: String::new(),
+            search: String::new(),
+            summary: String::new(),
+            image: String::new(),
+            view: AgentViewMode::default(),
+            decides: false,
+        }
+    }
+}
+
+impl AgentSettings {
+    pub fn load(path: &Path) -> io::Result<Option<Self>> {
+        load_json(path)
+    }
+
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        save_json(self, path)
+    }
+
+    /// The driving model, or the default when it was left blank.
+    pub fn driving_model(&self) -> &str {
+        model_id(&self.driving).unwrap_or(DEFAULT_AGENT_MODEL)
+    }
+
+    /// What a profile file of an earlier Sid kept of these, for the launch that first keeps
+    /// them for the whole app. The driving model is blank when the profile chose none.
+    pub fn from_earlier_profile(path: &Path) -> io::Result<Option<Self>> {
+        let Some(profile) = load_json::<Value>(path)? else {
+            return Ok(None);
+        };
+        let preferences = &profile["preferences"];
+        let agent = &preferences["agent"];
+        let text = |value: &Value| value.as_str().unwrap_or_default().trim().to_owned();
+        Ok(Some(Self {
+            driving: text(&preferences["agent_model"]),
+            planning: text(&agent["planner"]),
+            quick: text(&agent["quick_model"]),
+            deep: text(&agent["deep_model"]),
+            depth: AnswerDepth::deserialize(&agent["answer_depth"]).unwrap_or_default(),
+            decider: text(&agent["check_model"]),
+            search: text(&agent["search_model"]),
+            summary: text(&agent["summarizer"]),
+            image: text(&agent["image_model"]),
+            view: AgentViewMode::deserialize(&agent["view_mode"]).unwrap_or_default(),
+            decides: agent["decide_actions"].as_bool().unwrap_or(false),
+        }))
+    }
+}
+
+/// A model id as chosen or typed, or nothing when it was left blank.
+pub fn model_id(value: &str) -> Option<&str> {
+    let value = value.trim();
+    (!value.is_empty()).then_some(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_settings_have_the_defaults_and_choices_survive_a_save() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("agent.json");
+        assert_eq!(AgentSettings::load(&path).unwrap(), None);
+        let mut settings: AgentSettings = serde_json::from_str(r#"{"quick":"a/b"}"#).unwrap();
+        assert_eq!(settings.driving_model(), DEFAULT_AGENT_MODEL);
+        assert_eq!(settings.view, AgentViewMode::Hybrid);
+        assert_eq!(settings.depth, AnswerDepth::Auto);
+        settings.driving = "  ".into();
+        assert_eq!(settings.driving_model(), DEFAULT_AGENT_MODEL);
+        settings.depth = AnswerDepth::Deep;
+        settings.decides = true;
+        settings.save(&path).unwrap();
+        assert_eq!(AgentSettings::load(&path).unwrap(), Some(settings));
+        assert_eq!(model_id("  openai/x "), Some("openai/x"));
+        assert_eq!(model_id(" "), None);
+    }
+
+    #[test]
+    fn an_earlier_profile_hands_over_its_choices() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("browser.json");
+        assert_eq!(AgentSettings::from_earlier_profile(&path).unwrap(), None);
+        std::fs::write(
+            &path,
+            r#"{"preferences":{"agent_model":"anthropic/claude","agent":{
+                "planner":"p/p","quick_model":"q/q","deep_model":"d/d","image_model":"i/i",
+                "check_model":"c/c","search_model":"s/s","summarizer":"m/m",
+                "answer_depth":"quick","view_mode":"image","decide_actions":true}}}"#,
+        )
+        .unwrap();
+        let earlier = AgentSettings::from_earlier_profile(&path).unwrap().unwrap();
+        assert_eq!(
+            earlier,
+            AgentSettings {
+                driving: "anthropic/claude".into(),
+                planning: "p/p".into(),
+                quick: "q/q".into(),
+                deep: "d/d".into(),
+                depth: AnswerDepth::Quick,
+                decider: "c/c".into(),
+                search: "s/s".into(),
+                summary: "m/m".into(),
+                image: "i/i".into(),
+                view: AgentViewMode::Image,
+                decides: true,
+            }
+        );
+        std::fs::write(&path, "{}").unwrap();
+        let empty = AgentSettings::from_earlier_profile(&path).unwrap().unwrap();
+        assert_eq!(empty.driving, "");
+        assert_eq!(empty.view, AgentViewMode::Hybrid);
+    }
+}

@@ -19,8 +19,9 @@ pub(crate) struct PageSnapshot {
     pub(super) status: Option<(String, bool)>,
     pub(super) diary: Vec<DiaryEntry>,
     pub(super) google_pending: bool,
-    pub(super) model_catalog: std::sync::Arc<Vec<crate::model_catalog::Model>>,
-    pub(super) agent_credentials: crate::sidebar::settings::Credentials,
+    /// What You and the Agent shows, read as a settings page is drawn; none in the search's
+    /// index of the rows.
+    pub(super) agent: Option<super::agent::AgentView>,
     pub(super) default_browser: Option<bool>,
     pub(super) exclude_from_capture: bool,
     pub(super) background_apps: bool,
@@ -75,8 +76,7 @@ pub(super) fn snapshot(
         status: None,
         diary: profile.diary.clone(),
         google_pending: false,
-        model_catalog: Default::default(),
-        agent_credentials: Default::default(),
+        agent: None,
         default_browser: None,
         exclude_from_capture: false,
         background_apps: false,

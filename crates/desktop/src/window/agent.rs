@@ -5,8 +5,8 @@ use browser_core::NEW_TAB;
 use gpui::{Context, Window};
 
 use crate::{
-    app,
-    sidebar::agent::{Command, Event, Run},
+    agent_settings::AgentHub,
+    sidebar::agent::{Command, DraftNote, Event, Run},
 };
 
 use super::BrowserWindow;
@@ -22,7 +22,7 @@ impl BrowserWindow {
             return;
         }
         let command = match request {
-            LiveRequest::Start { goal, conversation } => {
+            LiveRequest::Start { goal, .. } => {
                 if self.full_run.is_some() {
                     return;
                 }
@@ -36,8 +36,8 @@ impl BrowserWindow {
                 match Run::start(
                     tab,
                     goal.clone(),
-                    conversation.clone(),
-                    &app::agent_config_path(cx),
+                    self.full_chat.clone(),
+                    cx.global::<AgentHub>(),
                     &self.profile,
                     self.private_store(),
                 ) {
@@ -113,6 +113,20 @@ impl BrowserWindow {
                         home.update(cx, |home, cx| home.live_progress(text, cx));
                     }
                 }
+                Event::Note(note) => {
+                    if let Some(home) = &self.agent {
+                        home.update(cx, |home, cx| home.live_progress(note.text, cx));
+                    }
+                }
+                Event::Draft(DraftNote::Checking { answer, .. }) => {
+                    if let Some(home) = &self.agent {
+                        let text = format!(
+                            "A web search drafted an answer, being checked on the page: {answer}"
+                        );
+                        home.update(cx, |home, cx| home.live_progress(text, cx));
+                    }
+                }
+                Event::Draft(_) => {}
                 Event::Resources(events) => {
                     if let Some(home) = &self.agent {
                         home.update(cx, |home, cx| home.live_resources(events, cx));

@@ -39,7 +39,6 @@ impl BrowserWindow {
                     self.refresh_settings_page();
                 }
                 Operation::CheckForUpdates => self.check_release(window, cx),
-                Operation::RefreshModelCatalog => self.refresh_model_catalog(window, cx),
                 Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
                 Operation::UpdateShields => self.update_shields(window, cx),
                 #[cfg(target_os = "windows")]
@@ -65,9 +64,6 @@ impl BrowserWindow {
                         !added,
                     );
                     self.refresh_settings_page();
-                }
-                Operation::AgentCredentials(change) => {
-                    self.update_agent_credentials(change, window, cx)
                 }
                 Operation::InstallCommand => self.install_user_command(window, cx),
                 Operation::Service(action) => self.run_service(action, window, cx),
@@ -119,8 +115,10 @@ impl BrowserWindow {
                         .preferences()
                         .exclude_from_capture;
                     if let Err(error) = self.engine.open_certificate_manager(exclude) {
-                        self.internal_pages
-                            .status(format!("Could not open the certificate manager. {error}"), true);
+                        self.internal_pages.status(
+                            format!("Could not open the certificate manager. {error}"),
+                            true,
+                        );
                         self.refresh_settings_page();
                     }
                 }

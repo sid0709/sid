@@ -1,4 +1,5 @@
 use super::*;
+use crate::home::{resource_kind, resource_status};
 
 pub(super) fn render_trail(m: &Mission, now_ms: f64, calm: bool, theme: SfTheme) -> Div {
     let include_post = m.phase == MissionPhase::Post || m.status == MissionStatus::Done;
@@ -123,4 +124,33 @@ pub(super) fn render_trail(m: &Mission, now_ms: f64, calm: bool, theme: SfTheme)
                     )
                 })
         }))
+        .when(!m.activity.history().is_empty(), |trail| {
+            trail.child(
+                div()
+                    .mt(px(8.))
+                    .pt(px(6.))
+                    .border_t_1()
+                    .border_color(theme.hair)
+                    .flex()
+                    .flex_col()
+                    .gap(px(5.))
+                    .child(
+                        div()
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(theme.ink3)
+                            .child("RESOURCE ACTIVITY"),
+                    )
+                    .children(m.activity.history().iter().map(|event| {
+                        div()
+                            .text_size(px(11.5))
+                            .child(div().text_color(theme.ink).child(event.title.clone()))
+                            .child(div().text_color(theme.ink3).child(format!(
+                                "{} · {}",
+                                resource_kind(event.kind),
+                                resource_status(event.status),
+                            )))
+                    })),
+            )
+        })
 }

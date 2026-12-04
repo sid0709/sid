@@ -22,7 +22,6 @@ impl State {
                 snap.theme = theme;
             }
             "profiles" if value == "open" => self.open_profiles = true,
-            "agent-config" if value == "open" => self.reveal_agent_config = true,
             "reset" if value == "confirm" => {
                 let profile = Profile::default();
                 snap.theme = profile.theme;
@@ -35,7 +34,6 @@ impl State {
                 snap.site = profile.site_preferences;
                 let mut preferences = profile.preferences;
                 preferences.agent = std::mem::take(&mut snap.preferences.agent);
-                preferences.agent_model = std::mem::take(&mut snap.preferences.agent_model);
                 snap.preferences = preferences;
                 snap.bookmark_bar = profile.bookmark_bar;
                 snap.show_full_urls = profile.show_full_urls;
@@ -110,8 +108,7 @@ impl State {
             }
             "clear-history" if value == "confirm" => {
                 snap.history.clear();
-                self.operations
-                    .push(super::Operation::ClearHistory(None));
+                self.operations.push(super::Operation::ClearHistory(None));
             }
             "start-color" => {
                 let Ok(color @ 0..=3) = value.parse::<usize>() else {

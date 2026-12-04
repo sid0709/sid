@@ -1,4 +1,5 @@
 mod agent;
+mod agent_settings;
 mod autofill;
 mod downloads;
 mod languages;
@@ -18,6 +19,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
+pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;
 pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
@@ -47,7 +49,6 @@ pub struct BrowserPreferences {
     pub dismissed_search_sites: Vec<String>,
     pub default_site_search: String,
     pub search_suggestions: bool,
-    pub agent_model: String,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
     pub default_browser_dismissed: bool,

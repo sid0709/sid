@@ -10,7 +10,7 @@ use entries::LIBRARY;
 pub(super) fn navigation(path: &str) -> (String, Option<&'static Entry>) {
     let mut nav = format!(
         r#"<div class="brand"><span class="badge">{}</span><strong>Settings</strong></div>"#,
-        icon("gear", 16, 1.8)
+        icon("gear-fill", 20, 0.9)
     );
     let mut current = LIBRARY.iter().find(|entry| entry.id == path);
     for (group, entries) in GROUPS {
@@ -25,7 +25,7 @@ pub(super) fn navigation(path: &str) -> (String, Option<&'static Entry>) {
             let trail = if entry.id == "extensions" {
                 format!(
                     r#"<span class="trail">{}</span>"#,
-                    icon("arrow-up-right", 10, 2.6)
+                    icon("arrow-up-right", 12, 2.8)
                 )
             } else {
                 String::new()
@@ -34,7 +34,7 @@ pub(super) fn navigation(path: &str) -> (String, Option<&'static Entry>) {
                 nav,
                 r#"<a class="item" href="{}" {active}><span class="mark">{}</span><span class="label">{}</span>{trail}</a>"#,
                 entry.href(),
-                icon(entry.icon, 17, 1.8),
+                icon(entry.icon, 17, 1.45),
                 esc(entry.title)
             ).unwrap();
         }

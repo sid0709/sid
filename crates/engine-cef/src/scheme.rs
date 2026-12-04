@@ -42,9 +42,11 @@ pub(crate) type PageProvider = Arc<dyn Fn(InternalRequest) -> InternalPage + Sen
 
 pub(crate) fn register_schemes(registrar: &mut SchemeRegistrar) {
     let name = CefString::from("sid");
+    // Settings pages post their changes with fetch and update themselves in place.
     let options = (SchemeOptions::STANDARD.get_raw()
         | SchemeOptions::SECURE.get_raw()
-        | SchemeOptions::DISPLAY_ISOLATED.get_raw()) as c_int;
+        | SchemeOptions::DISPLAY_ISOLATED.get_raw()
+        | SchemeOptions::FETCH_ENABLED.get_raw()) as c_int;
     if registrar.add_custom_scheme(Some(&name), options) == 0 {
         eprintln!("SID: could not register the sid:// address scheme");
     }
@@ -132,6 +134,7 @@ impl InternalPages {
         } else {
             Vec::new()
         };
+        let connects = is_settings(&url);
         let page = (self.provider)(InternalRequest {
             url,
             form,
@@ -139,7 +142,7 @@ impl InternalPages {
             downloads,
             extensions,
         });
-        Some(SidResource::new(Arc::new(page), Cell::new(0)))
+        Some(SidResource::new(Arc::new(page), connects, Cell::new(0)))
     }
 
     fn valid_form(&self, form: &str) -> bool {
@@ -220,6 +223,11 @@ fn internal_address(url: &str) -> &str {
         .trim_end_matches('/')
 }
 
+fn is_settings(url: &str) -> bool {
+    let address = internal_address(url);
+    address == "sid://settings" || address.starts_with("sid://settings/")
+}
+
 fn is_extensions(url: &str) -> bool {
     internal_address(url) == "sid://settings/extensions"
 }
@@ -253,8 +261,10 @@ pub(crate) fn extension_records(context: &RequestContext) -> Vec<Extension> {
 }
 
 fn read_form(request: &Request) -> Option<String> {
-    let mut elements = Vec::new();
-    request.post_data()?.elements(Some(&mut elements));
+    let data = request.post_data()?;
+    // CEF copies out only as many elements as the list already has room for.
+    let mut elements = vec![None; data.element_count()];
+    data.elements(Some(&mut elements));
     let [Some(element)] = elements.as_slice() else {
         return None;
     };
@@ -272,6 +282,7 @@ fn read_form(request: &Request) -> Option<String> {
 wrap_resource_handler! {
     struct SidResource {
         page: Arc<InternalPage>,
+        connects: bool,
         offset: Cell<usize>,
     }
     impl ResourceHandler {
@@ -321,8 +332,14 @@ wrap_resource_handler! {
             response.set_status_text(Some(&CefString::from(status_text)));
             response.set_mime_type(Some(&CefString::from(self.page.mime.as_str())));
             response.set_charset(Some(&CefString::from("utf-8")));
+            // Only Settings pages talk back to Sid after they load.
+            let connect = if self.connects {
+                "; connect-src sid://settings"
+            } else {
+                ""
+            };
             let csp = CefString::from(
-                "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action sid:",
+                format!("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action sid:{connect}").as_str(),
             );
             response.set_header_by_name(
                 Some(&CefString::from("Content-Security-Policy")),

@@ -1,9 +1,8 @@
 mod accessibility;
+mod agent;
 mod agent_files;
 mod command_line;
-mod credentials;
 mod folders;
-mod model_catalog;
 mod operations;
 mod prompts;
 mod services;
@@ -89,9 +88,6 @@ impl BrowserWindow {
         self.profile.start_shortcuts = update.start_shortcuts;
         if update.open_profiles {
             self.show_profile_picker(crate::profile_picker::PickerMode::List, window, cx);
-        }
-        if update.reveal_agent_config {
-            self.reveal_agent_settings(cx);
         }
         let agent_changed = self.sidebar.open != update.agent_open;
         self.sidebar.set_open(update.agent_open);

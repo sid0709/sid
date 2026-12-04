@@ -1,11 +1,11 @@
 mod address_bar;
+mod agent_settings;
 mod app;
 mod appearance;
 mod chrome;
 mod icons;
 mod keymap;
 mod lively;
-mod model_catalog;
 mod pages;
 mod private_data;
 mod profile_picker;

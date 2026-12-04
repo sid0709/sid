@@ -161,6 +161,7 @@ impl AgentHome {
                 result_kind: spec.result_kind,
                 result_text: None,
                 started_at: logic::format_clock(self.now_minutes()),
+                activity: MissionActivity::default(),
                 nodes,
                 flash_until_ms: 0.0,
                 born_ms: self.now_ms(),

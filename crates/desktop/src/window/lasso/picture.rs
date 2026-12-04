@@ -41,6 +41,7 @@ impl BrowserWindow {
                     browser.ask_lasso_selection(
                         title,
                         prompt,
+                        true,
                         selection.text,
                         image,
                         copy,

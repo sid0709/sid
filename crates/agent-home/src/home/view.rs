@@ -167,7 +167,14 @@ fn segmented_control(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) 
                 (Pane::Chat, "Chat"),
                 (Pane::Today, "Today"),
                 (Pane::Missions, "Missions"),
-                (Pane::Memory, "Memory"),
+                (
+                    Pane::Memory,
+                    if home.showing_demo() {
+                        "Memory"
+                    } else {
+                        "Activity"
+                    },
+                ),
             ]
             .into_iter()
             .map(|(pane, label)| {
@@ -197,6 +204,7 @@ fn segmented_control(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) 
 fn memory_pane(home: &AgentHome, theme: SfTheme) -> Div {
     use super::resources::{resource_kind, resource_status};
     let demo = home.showing_demo();
+    let activity = home.current_activity();
     let entries = MEMORIES
         .iter()
         .map(|memory| (memory.label, memory.desc, memory.src))
@@ -234,38 +242,43 @@ fn memory_pane(home: &AgentHome, theme: SfTheme) -> Div {
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
-                .when(!demo && home.resources.is_empty(), |list| {
-                    list.child(
-                        div()
-                            .px(px(20.))
-                            .py(px(8.))
-                            .text_color(theme.ink3)
-                            .child("Resources appear here as Sid uses them."),
-                    )
-                })
-                .children(home.resources.iter().map(|event| {
-                    div()
-                        .px(px(20.))
-                        .py(px(8.))
-                        .flex()
-                        .flex_col()
-                        .gap(px(3.))
-                        .child(
+                .when(
+                    !demo && activity.is_none_or(|activity| activity.history().is_empty()),
+                    |list| {
+                        list.child(
                             div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(event.title.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(11.))
+                                .px(px(20.))
+                                .py(px(8.))
                                 .text_color(theme.ink3)
-                                .child(format!(
-                                    "{} · {}",
-                                    resource_kind(event.kind),
-                                    resource_status(event.status)
-                                )),
+                                .child("Resources appear here as Sid uses them."),
                         )
-                }))
+                    },
+                )
+                .children(
+                    activity
+                        .into_iter()
+                        .flat_map(|activity| activity.latest())
+                        .map(|event| {
+                            div()
+                                .px(px(20.))
+                                .py(px(8.))
+                                .flex()
+                                .flex_col()
+                                .gap(px(3.))
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(event.title.clone()),
+                                )
+                                .child(div().text_size(px(11.)).text_color(theme.ink3).child(
+                                    format!(
+                                        "{} · {}",
+                                        resource_kind(event.kind),
+                                        resource_status(event.status)
+                                    ),
+                                ))
+                        }),
+                )
                 .children(entries.filter(|_| demo).map(|(label, desc, subtitle)| {
                     div()
                         .px(px(20.))

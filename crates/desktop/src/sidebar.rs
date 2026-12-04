@@ -1,6 +1,8 @@
 pub(crate) mod agent;
+pub(crate) mod composer;
+mod draft;
+mod key_card;
 mod selection;
-pub(crate) mod settings;
 mod view;
 
 use std::sync::mpsc;
@@ -9,16 +11,32 @@ use browser_core::TabId;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
 use sid_harness::run::Question;
 
-use crate::{address_bar::AddressBar, app, window::BrowserWindow};
+use crate::{address_bar::AddressBar, agent_settings::AgentHub, window::BrowserWindow};
 
-use agent::{Command, Event, Run};
+use agent::{Chat, Command, Event, Run};
+use draft::Draft;
+
+/// What the empty field asks for, and while a run is on.
+const IDLE: &str = "Ask Sid to do something on this page";
+const BUSY: &str = "Tell Sid something while it works";
 
 #[derive(Clone)]
 enum Entry {
     User(String),
     Activity(String),
+    /// A line of what a run is doing, with more under it.
+    Note {
+        text: String,
+        detail: String,
+    },
     Reply(String),
+    /// The answer a web search drafted, and how checking it on its page went.
+    Draft(Draft),
     Picture(agent::Picture),
+    /// A task that waits for a model key.
+    NeedsKey {
+        task: String,
+    },
 }
 
 pub(crate) struct Sidebar {
@@ -28,11 +46,18 @@ pub(crate) struct Sidebar {
     run: Option<Run>,
     selection: Option<gpui::Task<()>>,
     transcript: Vec<Entry>,
+    /// What the chat on screen keeps of its runs, for the next one.
+    chat: Chat,
+    /// The draft of the run going on that the page confirmed, which its answer replaces.
+    confirmed: Option<usize>,
     questions: Vec<Question>,
     waiting: bool,
-    history: Vec<Vec<Entry>>,
+    history: Vec<(Vec<Entry>, Chat)>,
     history_open: bool,
     scroll: ScrollHandle,
+    composer: composer::Composer,
+    /// Whether there is a key to call a model with, as last looked.
+    has_key: bool,
 }
 
 impl Sidebar {
@@ -40,16 +65,39 @@ impl Sidebar {
         Self {
             open: false,
             reveal: Default::default(),
-            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Ask Sid to work in this tab")),
+            // A line of the composer's own, with the placeholder in the color the composer gives.
+            input: cx.new(|cx| {
+                AddressBar::with_placeholder(cx, "", IDLE)
+                    .height(17.)
+                    .placeholder_strength(1.)
+            }),
             run: None,
             selection: None,
             transcript: Vec::new(),
+            chat: Chat::default(),
+            confirmed: None,
             questions: Vec::new(),
             waiting: false,
             history: Vec::new(),
             history_open: false,
             scroll: ScrollHandle::new(),
+            composer: composer::Composer::new(cx),
+            has_key: false,
         }
+    }
+
+    /// Brings what the panel shows of the agent's settings, and of whether it works, up to date.
+    pub(crate) fn follow_agent(
+        &mut self,
+        has_key: bool,
+        listed_models: usize,
+        cx: &mut Context<BrowserWindow>,
+    ) {
+        self.has_key = has_key;
+        self.composer.picker.listed(listed_models, cx);
+        let placeholder = if self.run.is_some() { BUSY } else { IDLE };
+        self.input
+            .update(cx, |input, cx| input.set_placeholder(placeholder, cx));
     }
 
     pub(crate) fn set_open(&mut self, open: bool) {
@@ -94,7 +142,10 @@ impl Sidebar {
 
     fn new_chat(&mut self) {
         if !self.transcript.is_empty() {
-            self.history.push(std::mem::take(&mut self.transcript));
+            self.history.push((
+                std::mem::take(&mut self.transcript),
+                std::mem::take(&mut self.chat),
+            ));
             if self.history.len() > 20 {
                 self.history.remove(0);
             }
@@ -104,9 +155,10 @@ impl Sidebar {
 
     fn restore_chat(&mut self, index: usize) {
         if !self.has_run() && index < self.history.len() {
-            let selected = self.history.remove(index);
+            let (transcript, chat) = self.history.remove(index);
             self.new_chat();
-            self.transcript = selected;
+            self.transcript = transcript;
+            self.chat = chat;
             self.scroll.scroll_to_bottom();
         }
     }
@@ -118,6 +170,7 @@ impl Sidebar {
         }
         self.waiting = false;
         self.questions.clear();
+        self.settle_drafts();
     }
 
     pub(crate) fn stop(&mut self, engine: &mut engine_cef::Engine, message: &str) {
@@ -139,17 +192,8 @@ impl Sidebar {
 }
 
 impl BrowserWindow {
-    pub(crate) fn reveal_agent_settings(&mut self, cx: &mut Context<Self>) {
-        let path = app::agent_config_path(cx);
-        match settings::ensure_file(&path).and_then(|()| path.canonicalize()) {
-            Ok(path) => cx.reveal_path(&path),
-            Err(error) => {
-                self.sidebar.append(Entry::Reply(format!(
-                    "Could not open agent.toml in the file manager. {error}"
-                )));
-                cx.notify();
-            }
-        }
+    pub(crate) fn open_agent_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_builtin("sid://settings/agent", window, cx);
     }
 
     pub(crate) fn submit_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -185,60 +229,66 @@ impl BrowserWindow {
         } else if self.sidebar.run.is_some() {
             self.sidebar.append(Entry::User(text.clone()));
             self.send_agent_command(Command::Message(text), cx);
-        } else if let Some(tab) = self.tabs.active().map(|tab| tab.id) {
-            let conversation = self
-                .sidebar
-                .transcript
-                .iter()
-                .rev()
-                .filter_map(|entry| match entry {
-                    Entry::User(text) => Some(format!(
-                        "Person: {}",
-                        text.chars().take(2000).collect::<String>()
-                    )),
-                    Entry::Reply(text) => Some(format!(
-                        "Sid: {}",
-                        text.chars().take(2000).collect::<String>()
-                    )),
-                    Entry::Activity(_) | Entry::Picture(_) => None,
-                })
-                .take(6)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect::<Vec<_>>()
-                .join("\n");
-            self.dismiss_popup();
-            self.sidebar.history_open = false;
-            match Run::start(
-                tab,
-                text.clone(),
-                conversation,
-                &app::agent_config_path(cx),
-                &self.profile,
-                self.private_store(),
-            ) {
-                Ok(run) => {
-                    self.sidebar.append(Entry::User(text));
-                    self.sidebar
-                        .append(Entry::Activity("Looking at the current tab".into()));
-                    self.sidebar.run = Some(run);
-                }
-                Err(error) => {
-                    if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous)) if previous == &error)
-                    {
-                        self.sidebar.append(Entry::Reply(error));
-                    }
-                    cx.notify();
-                    return;
-                }
-            }
+        } else if let Some(tab) = self.tabs.active().map(|tab| tab.id)
+            && !self.begin_agent_run(tab, text, cx)
+        {
+            return;
         }
         self.sidebar
             .input
             .update(cx, |input, cx| input.set_text("", cx));
         window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
         cx.notify();
+    }
+
+    /// Sends a task that waited for a model key.
+    fn start_waiting_task(&mut self, task: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sidebar.has_run() || self.full_run.is_some() {
+            return;
+        }
+        if let Some(tab) = self.tabs.active().map(|tab| tab.id)
+            && self.begin_agent_run(tab, task, cx)
+        {
+            window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
+            cx.notify();
+        }
+    }
+
+    /// Begins a run of `text` in the tab, or says in the chat why it cannot. Whether the chat
+    /// took the task.
+    fn begin_agent_run(&mut self, tab: TabId, text: String, cx: &mut Context<Self>) -> bool {
+        self.dismiss_popup();
+        self.sidebar.history_open = false;
+        if cx.global::<AgentHub>().provider().is_err() {
+            self.sidebar.has_key = false;
+            self.sidebar.append(Entry::User(text.clone()));
+            self.sidebar.append(Entry::NeedsKey { task: text });
+            return true;
+        }
+        match Run::start(
+            tab,
+            text.clone(),
+            self.sidebar.chat.clone(),
+            cx.global::<AgentHub>(),
+            &self.profile,
+            self.private_store(),
+        ) {
+            Ok(run) => {
+                self.sidebar.append(Entry::User(text));
+                self.sidebar
+                    .append(Entry::Activity("Looking at the current tab".into()));
+                self.sidebar.run = Some(run);
+                true
+            }
+            Err(error) => {
+                if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous)) if previous == &error)
+                {
+                    self.sidebar.append(Entry::Reply(error));
+                }
+                cx.notify();
+                false
+            }
+        }
     }
 
     fn answer_agent(
@@ -352,6 +402,17 @@ impl BrowserWindow {
                     self.sidebar.append(Entry::Picture(picture));
                     updated = true;
                 }
+                Some(Event::Note(note)) => {
+                    self.sidebar.append(Entry::Note {
+                        text: note.text,
+                        detail: note.detail,
+                    });
+                    updated = true;
+                }
+                Some(Event::Draft(note)) => {
+                    self.sidebar.show_draft(note);
+                    updated = true;
+                }
                 Some(Event::Finished(result)) => {
                     if let Some(run) = &self.sidebar.run {
                         let outcome = if result.is_ok() {
@@ -361,9 +422,13 @@ impl BrowserWindow {
                         };
                         self.record_agent_run(false, outcome, run.elapsed());
                     }
+                    let done = result.is_ok();
                     let message = result.unwrap_or_else(|error| error);
+                    let confirmed = self.sidebar.confirmed.take().filter(|_| done);
                     self.sidebar.cleanup(&mut self.engine);
-                    if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == &message)
+                    if confirmed.is_some_and(|index| self.sidebar.confirm_draft(index, &message)) {
+                        // The page holds the answer already shown: it is not told again.
+                    } else if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == &message)
                     {
                         self.sidebar.append(Entry::Reply(message));
                     }

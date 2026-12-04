@@ -43,6 +43,7 @@ use agent_home::{AgentHome, LiveRequest};
 
 use crate::{
     address_bar::AddressBar,
+    agent_settings::AgentHub,
     app,
     chrome::{
         RailMotion, WORKSPACES,
@@ -90,6 +91,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) agent: Option<Entity<AgentHome>>,
     pub(crate) full_agent: bool,
     pub(crate) full_run: Option<Run>,
+    /// What the Full Agent's missions keep of each other, for the next one.
+    full_chat: crate::sidebar::agent::Chat,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,
@@ -99,8 +102,10 @@ pub(crate) struct BrowserWindow {
     lasso_watch: lasso::LiveWatch,
     lasso_selection: Option<(TabId, String, lasso::Selection)>,
     lasso_selecting: Option<(TabId, String)>,
-    model_catalog_loading: bool,
     internal_pages: crate::pages::Pages,
+    /// What this window last told its settings pages of the agent's settings: their revision,
+    /// whether a run is on and whether the panel is shown.
+    agent_seen: Option<(u64, bool, bool)>,
 }
 
 impl BrowserWindow {
@@ -121,8 +126,14 @@ impl BrowserWindow {
         let address = cx.new(|cx| AddressBar::new(cx, visible_address(&tabs)));
         let sidebar = Sidebar::new(cx);
         let system_light = crate::appearance::system_is_light(window);
-        let internal_pages =
-            crate::pages::Pages::new(&mut engine, &profile, profile_id.is_none(), system_light);
+        let internal_pages = crate::pages::Pages::new(
+            &mut engine,
+            cx.global::<AgentHub>().clone(),
+            &profile,
+            profile_id.is_none(),
+            matches!(kind, app::WindowProfile::Incognito),
+            system_light,
+        );
         engine.set_site_preferences(&profile.site_preferences);
         engine.set_web_preferences(&profile.preferences.web);
         engine.set_download_preferences(&profile.preferences.downloads);
@@ -166,14 +177,15 @@ impl BrowserWindow {
             lasso_watch: Default::default(),
             lasso_selection: None,
             lasso_selecting: None,
-            model_catalog_loading: false,
             internal_pages,
+            agent_seen: None,
             error: None,
             viewport: ViewportState::default(),
             sidebar,
             agent: None,
             full_agent: false,
             full_run: None,
+            full_chat: Default::default(),
             page_focus: cx.focus_handle(),
         };
         app::install_window_lifecycle(window, cx);
@@ -181,6 +193,8 @@ impl BrowserWindow {
         cx.observe_window_activation(window, |browser, window, cx| {
             if window.is_window_active() {
                 browser.refresh_default_browser(window, cx);
+                // The key file can be changed outside Sid: look again when the person comes back.
+                cx.global::<AgentHub>().touch();
             }
         })
         .detach();
@@ -216,6 +230,7 @@ impl BrowserWindow {
             &browser.bookmark_url,
             &browser.find_input,
             &browser.sidebar.input,
+            browser.sidebar.model_search(),
         ] {
             let focus = input.read(cx).focus_handle(cx);
             cx.on_focus(&focus, window, |browser, _, cx| {
@@ -227,6 +242,11 @@ impl BrowserWindow {
         }
         cx.observe(&browser.sidebar.input, |_, _, cx| cx.notify())
             .detach();
+        cx.observe(browser.sidebar.model_search(), |view, _, cx| {
+            view.sidebar.model_searched(cx);
+            cx.notify();
+        })
+        .detach();
         cx.spawn_in(window, async move |view, cx| {
             loop {
                 Timer::after(Duration::from_secs(10)).await;
@@ -271,7 +291,10 @@ impl BrowserWindow {
             .chain(self.profile.workspaces.iter().map(String::as_str))
     }
 
-    pub(crate) fn favicon(&self, tab: &browser_core::Tab) -> Option<std::sync::Arc<gpui::RenderImage>> {
+    pub(crate) fn favicon(
+        &self,
+        tab: &browser_core::Tab,
+    ) -> Option<std::sync::Arc<gpui::RenderImage>> {
         self.favicons.get(tab)
     }
 

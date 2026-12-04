@@ -3,7 +3,7 @@ use gpui::{Context, Window};
 use super::BrowserWindow;
 
 impl BrowserWindow {
-    pub(super) fn is_light(&self) -> bool {
+    pub(crate) fn is_light(&self) -> bool {
         self.profile.theme.is_light(self.system_light)
     }
 

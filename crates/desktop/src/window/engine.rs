@@ -11,10 +11,13 @@ impl BrowserWindow {
             return false;
         }
         self.apply_internal_pages(window, cx);
+        self.sync_agent_settings(window, cx);
         self.refresh_shared_profile(cx);
         #[cfg(target_os = "windows")]
         if let Err(error) = self.engine.update_extensions_capture(
-            cx.global::<crate::app::RuntimeSettings>().preferences().exclude_from_capture,
+            cx.global::<crate::app::RuntimeSettings>()
+                .preferences()
+                .exclude_from_capture,
         ) {
             eprintln!("Sid: Could not update extensions window capture exclusion: {error}");
         }
@@ -110,7 +113,10 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::Favicon { tab, address, png } => {
-                    if self.tabs.iter().any(|item| item.id == tab && item.address == address)
+                    if self
+                        .tabs
+                        .iter()
+                        .any(|item| item.id == tab && item.address == address)
                         && self.favicons.update(tab, address, &png, window)
                     {
                         cx.notify();

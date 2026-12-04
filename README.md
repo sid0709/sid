@@ -24,22 +24,17 @@ Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores
 
 ### Built-in desktop pages
 
-Open the browser menu and select **Settings**, or enter `sid://settings`. Settings are saved for the active profile. **About Sid** in Settings shows build details. `sid://extensions` lists extensions registered in the embedded Chromium profile. History, bookmarks, downloads and graphics information have their own addresses.
+Open the browser menu and select **Settings**, or enter `sid://settings`. Settings are saved for the active profile, except the agent's models and key, which every window shares. **About Sid** in Settings shows build details. `sid://extensions` lists extensions registered in the embedded Chromium profile. History, bookmarks, downloads and graphics information have their own addresses.
 
 Sid recognizes desktop Chrome WebUI addresses and aliases. It renders its own pages for features exposed by the app or CEF. Chrome-only interfaces and crash or hang commands have informational pages.
 
-### Agent Panel configuration
+### Agent settings
 
-Copy `copy.agent.toml` to `agent.toml` in the project directory. Sid finds it when launched from the project directory or from an app built inside the checkout, including `target/SID.app` opened in Finder. The template is safe to commit and Git ignores `agent.toml`. Click **Settings** in the Agent Panel to create and reveal the file Sid uses. An app installed outside the checkout uses Sid’s data directory by default (`~/Library/Application Support/SID` on macOS, or the directory set by `SID_DATA_DIR`). Sid reads the file each time you start a task.
+Open **Settings > You and the Agent** (`sid://settings/agent`) to paste an OpenRouter or OpenAI key and choose the agent's models. Sid checks a pasted key with its provider once, then keeps it in `.env` in its data directory (`~/Library/Application Support/SID` on macOS, or the directory set by `SID_DATA_DIR`), readable by your user only. `OPENROUTER_API_KEY` and `OPENAI_API_KEY` in the environment come first. When both providers have a key, Sid uses OpenRouter.
 
-```toml
-openrouter_api_key = ""
-openai_api_key = ""
-sid_agent_model = ""
-# provider = "openai"  # or "openrouter"
-```
+The model choices are kept in `agent.json` in the same directory and apply to every window. The first launch that keeps them there takes the choices of the last used profile, and the keys and model of an earlier `agent.toml` (from the working directory, the checkout or the data directory); that file is not read again and may be deleted.
 
-Fill in either API key. If both are set, Sid defaults to OpenRouter unless you select a `provider`. Leave the model empty to use GPT-4.1 mini, or enter a model ID for your provider that supports vision and structured output. The existing `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, and `SID_AGENT_MODEL` environment variables override the matching settings when set. The Agent Panel uses `sid-harness` and sends your prompt and the current page’s observation to the selected provider.
+The Agent Panel uses `sid-harness` and sends your prompt and the current page's observation to the selected provider. Each run's task, steps and pictures are kept under `runs` in the data directory.
 
 ## Build mobile
 

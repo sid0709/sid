@@ -100,8 +100,9 @@ impl AgentHome {
         self.remember_live("Person", &text);
         self.cues.clear();
         self.nodes.clear();
-        self.resources.clear();
+        self.pulses.clear();
         self.hovered_node = None;
+        self.pinned_tip_until = 0.0;
         self.has_live_plan = false;
         self.compact_pane = Pane::Chat;
         self.push_user(text.clone());
@@ -130,6 +131,7 @@ impl AgentHome {
             true,
             true,
         );
+        self.resource_mission = Some(mission);
         if let Some(live) = &mut self.live {
             live.active = Some(LiveMission {
                 id: mission,

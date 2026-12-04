@@ -51,9 +51,9 @@ impl BrowserWindow {
             window.request_animation_frame();
         }
         let page_width = width - sidebar_width - rail_width;
-        let page_popup = self
-            .popup
-            .filter(|popup| rail_width == 0. || !popup.in_rail());
+        let page_popup = self.popup.filter(|popup| {
+            (rail_width == 0. || !popup.in_rail()) && (sidebar_width > 0. || !popup.composer())
+        });
         let preview = self.tab_preview().and_then(|preview| {
             super::tab_preview_card::render(self, preview, window, palette, horizontal)
         });
@@ -76,10 +76,11 @@ impl BrowserWindow {
                 sidebar_width > 0. && self.profile.agent_panel_left,
                 |root| {
                     root.child(self.sidebar.render(
+                        self,
                         sidebar_width,
                         sidebar_expanded,
                         true,
-                        self.is_light(),
+                        window,
                         cx,
                     ))
                 },
@@ -117,10 +118,11 @@ impl BrowserWindow {
                 sidebar_width > 0. && !self.profile.agent_panel_left,
                 |root| {
                     root.child(self.sidebar.render(
+                        self,
                         sidebar_width,
                         sidebar_expanded,
                         false,
-                        self.is_light(),
+                        window,
                         cx,
                     ))
                 },
@@ -130,7 +132,18 @@ impl BrowserWindow {
             })
             .when_some(page_popup, |root, popup| {
                 root.child(
-                    gpui::deferred(if popup.toolbar_menu() {
+                    gpui::deferred(if popup.composer() {
+                        crate::sidebar::composer::overlay(
+                            self,
+                            popup,
+                            width,
+                            size.height.to_f64() as f32,
+                            palette,
+                            window,
+                            cx,
+                        )
+                        .into_any_element()
+                    } else if popup.toolbar_menu() {
                         popup::toolbar::overlay(
                             self,
                             popup,
@@ -211,9 +224,9 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &LassoPage, window, cx| {
                 view.select_for_agent(true, window, cx)
             }))
-            .on_action(cx.listener(|view, _: &ToggleCaretBrowsing, _, cx| {
-                view.toggle_caret_browsing(cx)
-            }))
+            .on_action(
+                cx.listener(|view, _: &ToggleCaretBrowsing, _, cx| view.toggle_caret_browsing(cx)),
+            )
             .on_action(cx.listener(|view, _: &AskSelection, window, cx| {
                 view.select_for_agent(false, window, cx)
             }))

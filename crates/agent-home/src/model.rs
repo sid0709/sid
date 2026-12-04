@@ -4,6 +4,9 @@ use gpui::{Bounds, Pixels};
 
 use crate::data::ResultKind;
 
+mod activity;
+pub(crate) use activity::MissionActivity;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum SidClip {
     Intro,
@@ -149,6 +152,7 @@ pub(crate) struct Mission {
     pub result_kind: ResultKind,
     pub result_text: Option<String>,
     pub started_at: String,
+    pub activity: MissionActivity,
     pub nodes: Vec<&'static str>,
     pub flash_until_ms: f64,
     pub born_ms: f64,

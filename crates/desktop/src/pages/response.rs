@@ -18,6 +18,11 @@ impl Pages {
             Route::Redirect(target) => redirect(&target, 302),
             Route::Page(url) => {
                 if url.host == "settings"
+                    && let Some(name) = url.path.strip_prefix("apply/agent/")
+                {
+                    return self.apply_agent(name, request.form.as_deref());
+                }
+                if url.host == "settings"
                     && let Some(action) = url.path.strip_prefix("apply/")
                 {
                     let mut state = self.lock();
@@ -29,23 +34,9 @@ impl Pages {
                         state.snapshot.status =
                             Some(("Check the values and try again.".into(), true));
                     }
-                    if action == "agent-model-catalog" {
-                        return html(200, "Model catalog", String::new(), state.snapshot.is_light());
-                    }
                     return redirect(&back_target(&url.query), 303);
                 }
                 let mut state = self.lock();
-                if url.host == "settings"
-                    && matches!(url.path.as_str(), "" | "agent")
-                    && !state.snapshot.guest
-                    && !state.agent_credentials_requested
-                {
-                    state.agent_credentials_requested = true;
-                    state.pending = true;
-                    state.operations.push(Operation::AgentCredentials(
-                        crate::sidebar::settings::Change::Inspect,
-                    ));
-                }
                 if request.form.is_none()
                     && url.host == "settings"
                     && matches!(
@@ -76,7 +67,10 @@ impl Pages {
                         .context_documents
                         .render(&url, state.snapshot.is_light());
                 }
-                let snapshot = state.snapshot.clone();
+                let mut snapshot = state.snapshot.clone();
+                if url.host == "settings" {
+                    snapshot.agent = Some(self.agent_view(&state));
+                }
                 drop(state);
                 render_page(url, &snapshot, &request)
             }

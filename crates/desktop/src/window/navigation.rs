@@ -54,6 +54,16 @@ impl BrowserWindow {
     }
 
     pub(super) fn submit(&mut self, _: &Submit, window: &mut Window, cx: &mut Context<Self>) {
+        // The model list searches as it is typed in.
+        if self
+            .sidebar
+            .model_search()
+            .read(cx)
+            .focus_handle(cx)
+            .is_focused(window)
+        {
+            return;
+        }
         if self
             .sidebar
             .input

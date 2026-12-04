@@ -1649,7 +1649,6 @@ dependencies = [
  "tempfile",
  "time",
  "toml 0.8.23",
- "toml_edit 0.22.27",
  "unicode-segmentation",
  "ureq",
  "url",
@@ -5066,7 +5065,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5492,6 +5491,8 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 [[package]]
 name = "sid-harness"
 version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38ad84ac6f00fa8a9d3208f5394f2541d5eeb7245e0d5ee0b4c909863e06e835"
 dependencies = [
  "base64 0.23.1",
  "image",

@@ -56,9 +56,17 @@ pub(crate) enum Popup {
     AddWorkspace,
     GroupTab(TabId),
     AddShortcut,
+    /// The menus that hang from the agent panel's composer.
+    SidOptions,
+    SidAutonomy,
+    SidModel,
 }
 
 impl Popup {
+    pub(crate) fn composer(self) -> bool {
+        matches!(self, Self::SidOptions | Self::SidAutonomy | Self::SidModel)
+    }
+
     pub(crate) fn toolbar_menu(self) -> bool {
         matches!(
             self,
@@ -120,7 +128,10 @@ pub(crate) fn panel(
             | Popup::TabBar
             | Popup::BookmarkBar
             | Popup::Tab(_)
-            | Popup::BookmarkItem(..) => div(),
+            | Popup::BookmarkItem(..)
+            | Popup::SidOptions
+            | Popup::SidAutonomy
+            | Popup::SidModel => div(),
             Popup::TabSearch => context::tab_search(browser, palette, cx),
             Popup::SearchSuggestions => toolbar::suggestions(browser, palette, cx),
             Popup::LassoActions => lasso::panel(browser, palette, cx),

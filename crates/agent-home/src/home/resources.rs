@@ -13,9 +13,23 @@ impl AgentHome {
         let Some(mission_id) = self.live_mission_id() else {
             return;
         };
+        let Some(mission_index) = self
+            .missions
+            .iter()
+            .position(|mission| mission.id == mission_id)
+        else {
+            return;
+        };
         for event in events {
             let status = event.status;
-            let id = self.resource_node(event);
+            let is_skill = event.kind != ResourceKind::Memory;
+            let Some(index) = self.missions[mission_index].activity.record(event) else {
+                continue;
+            };
+            let id = NodeId::Live(index);
+            if index == self.nodes.len() {
+                self.add_resource_node(id, is_skill);
+            }
             self.mark_node_hot(id, 2600.0);
             let endpoint = PulseEndpoint::Node(id);
             let (from, to) = if status == ResourceStatus::Started {
@@ -34,16 +48,7 @@ impl AgentHome {
         cx.notify();
     }
 
-    fn resource_node(&mut self, event: ResourceEvent) -> NodeId {
-        if let Some(index) = self.resources.iter().position(|old| {
-            old.run_id == event.run_id && old.kind == event.kind && old.id == event.id
-        }) {
-            self.resources[index] = event;
-            return NodeId::Live(index);
-        }
-
-        let id = NodeId::Live(self.resources.len());
-        let is_skill = event.kind != ResourceKind::Memory;
+    fn add_resource_node(&mut self, id: NodeId, is_skill: bool) {
         let count = self
             .nodes
             .iter()
@@ -59,13 +64,19 @@ impl AgentHome {
             x: 0.0,
             y: 0.0,
         });
-        self.resources.push(event);
-        id
+    }
+
+    pub(super) fn current_activity(&self) -> Option<&MissionActivity> {
+        let id = self.resource_mission?;
+        self.missions
+            .iter()
+            .find(|mission| mission.id == id)
+            .map(|mission| &mission.activity)
     }
 
     pub(crate) fn resource(&self, id: NodeId) -> Option<&ResourceEvent> {
         match id {
-            NodeId::Live(index) => self.resources.get(index),
+            NodeId::Live(index) => self.current_activity()?.node(index),
             NodeId::Demo(_) => None,
         }
     }

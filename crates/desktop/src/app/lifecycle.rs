@@ -8,7 +8,7 @@ use engine_cef::MessagePump;
 use gpui::{App, AsyncApp, Timer, Window};
 
 use super::{Profiles, directory, open_browser};
-use crate::window::BrowserWindow;
+use crate::{agent_settings::AgentHub, window::BrowserWindow};
 
 pub(crate) fn request_quit(cx: &App) {
     if let Some(profiles) = cx.try_global::<Profiles>() {
@@ -45,6 +45,7 @@ pub(super) async fn poll_engine(
         }
     }
     let _ = cx.update(close_windows);
+    let _ = cx.update(|cx| cx.global::<AgentHub>().flush());
     let deadline = Instant::now() + Duration::from_secs(4);
     loop {
         pump.run();

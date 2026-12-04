@@ -1,4 +1,6 @@
-use gpui::{Context, Div, Focusable as _, FontWeight, IntoElement, div, prelude::*, px, rgb, rgba};
+use gpui::{
+    Context, Div, Focusable as _, FontWeight, IntoElement, Window, div, prelude::*, px, rgb, rgba,
+};
 
 use crate::{
     icons::{icon, mark},
@@ -6,18 +8,19 @@ use crate::{
     window::BrowserWindow,
 };
 
-use super::{Command, Entry, Sidebar};
+use super::{Command, Entry, Sidebar, key_card::key_card};
 
 impl Sidebar {
     pub(crate) fn render(
         &self,
+        browser: &BrowserWindow,
         width: f32,
         expanded: f32,
         left: bool,
-        light: bool,
+        window: &Window,
         cx: &Context<BrowserWindow>,
     ) -> Div {
-        let palette = if light { LIGHT } else { DARK };
+        let palette = if browser.is_light() { LIGHT } else { DARK };
         let mut panel = palette
             .card()
             .size_full()
@@ -38,7 +41,7 @@ impl Sidebar {
                     .py(px(10.))
                     .child(self.content(palette, cx)),
             )
-            .child(self.composer(palette, cx));
+            .child(self.composer(browser, expanded, palette, window, cx));
         if self.history_open {
             panel = panel.child(self.history_menu(palette, cx));
         }
@@ -100,7 +103,9 @@ impl Sidebar {
             .when(!self.has_run(), |row| {
                 row.child(
                     text_button("sid-agent-settings".into(), "Settings".into(), palette).on_click(
-                        cx.listener(|browser, _, _, cx| browser.reveal_agent_settings(cx)),
+                        cx.listener(|browser, _, window, cx| {
+                            browser.open_agent_settings(window, cx)
+                        }),
                     ),
                 )
                 .child(
@@ -156,7 +161,7 @@ impl Sidebar {
                 ));
         }
 
-        let mut flow = flow.children(self.transcript.iter().map(|entry| {
+        let mut flow = flow.children(self.transcript.iter().enumerate().map(|(index, entry)| {
             let text = div().text_size(px(13.5)).line_height(px(20.));
             match entry {
                 Entry::User(message) => text
@@ -196,18 +201,28 @@ impl Sidebar {
                             }),
                     )
                 }
-                Entry::Activity(message) => div()
+                Entry::Activity(message) => activity(palette, message),
+                Entry::Note { text, detail } => div()
                     .flex()
-                    .items_start()
-                    .gap(px(8.))
-                    .text_color(rgb(palette.muted))
-                    .child(
-                        div()
-                            .flex_none()
-                            .pt(px(5.))
-                            .child(div().size(px(6.)).rounded_full().bg(rgb(ACCENT))),
-                    )
-                    .child(div().min_w_0().line_height(px(17.)).child(message.clone())),
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(activity(palette, text))
+                    .when(!detail.is_empty(), |note| {
+                        note.child(
+                            div()
+                                .pl(px(14.))
+                                .text_size(px(12.))
+                                .line_height(px(17.))
+                                .text_color(rgb(palette.muted))
+                                .children(detail.lines().map(|line| {
+                                    div().child(gpui::SharedString::from(line.to_owned()))
+                                })),
+                        )
+                    }),
+                Entry::Draft(draft) => draft.card(index, palette, !self.has_run(), cx),
+                Entry::NeedsKey { task } => {
+                    key_card(index, task, self.has_key, self.has_run(), palette, cx)
+                }
             }
         }));
         for question in &self.questions {
@@ -275,50 +290,6 @@ impl Sidebar {
         flow
     }
 
-    fn composer(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
-        let has_text = self.selection.is_none() && !self.input.read(cx).text().trim().is_empty();
-        div()
-            .m(px(10.))
-            .px(px(9.))
-            .py(px(5.))
-            .rounded(px(14.))
-            .border_1()
-            .border_color(rgb(palette.outline))
-            .bg(rgb(palette.plate))
-            .flex()
-            .items_center()
-            .gap(px(5.))
-            .child(self.input.clone())
-            .when(self.has_run(), |row| {
-                row.child(
-                    glyph_button("sid-stop", "stop", palette).on_click(
-                        cx.listener(|browser, _, _, cx| browser.stop_agent("Stopped.", cx)),
-                    ),
-                )
-            })
-            .child(
-                div()
-                    .id("sid-send")
-                    .size(px(30.))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(9.))
-                    .bg(rgb(ACCENT))
-                    .opacity(if has_text { 1. } else { 0.48 })
-                    .when(has_text, |button| {
-                        button
-                            .cursor_pointer()
-                            .hover(|style| style.bg(rgb(0x2e57db)))
-                            .on_click(cx.listener(|browser, _, window, cx| {
-                                browser.submit_agent(window, cx)
-                            }))
-                    })
-                    .child(icon("send", 16., 0xffffff)),
-            )
-    }
-
     fn history_menu(&self, palette: Palette, cx: &Context<BrowserWindow>) -> impl IntoElement {
         palette
             .card()
@@ -339,7 +310,7 @@ impl Sidebar {
                     .iter()
                     .enumerate()
                     .rev()
-                    .filter_map(|(index, entries)| {
+                    .filter_map(|(index, (entries, _))| {
                         let Entry::User(goal) = entries.first()? else {
                             return None;
                         };
@@ -361,6 +332,27 @@ impl Sidebar {
                     }),
             )
     }
+}
+
+/// A line of what a run is doing, behind a dot.
+fn activity(palette: Palette, message: &str) -> Div {
+    div()
+        .flex()
+        .items_start()
+        .gap(px(8.))
+        .text_color(rgb(palette.muted))
+        .child(
+            div()
+                .flex_none()
+                .pt(px(5.))
+                .child(div().size(px(6.)).rounded_full().bg(rgb(ACCENT))),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .line_height(px(17.))
+                .child(gpui::SharedString::from(message.to_owned())),
+        )
 }
 
 fn glyph_button(id: &'static str, glyph: &'static str, palette: Palette) -> gpui::Stateful<Div> {

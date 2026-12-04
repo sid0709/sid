@@ -23,7 +23,7 @@ use sid_harness::{
     ports::{Browser, Error, ErrorKind},
 };
 
-use super::{Event, input};
+use super::{Event, input, search};
 
 enum ObservationError {
     Retry(String),
@@ -138,6 +138,29 @@ impl TabBrowser {
         self.world = Some(world);
         self.event(Event::CursorWorld(world));
         Ok(world)
+    }
+
+    /// Opens `url` in the run's tab.
+    pub(super) fn open(&mut self, url: &str) -> Result<(), Error> {
+        let action = Action::new(
+            "open",
+            Kind::Navigate {
+                url: url.to_owned(),
+            },
+        );
+        match self.act(std::slice::from_ref(&action))?.first() {
+            Some(result) if !result.ok => Err(Error::new(ErrorKind::Browser, result.error.clone())),
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether the run's tab already shows `url`.
+    pub(super) fn shows(&self, url: &str) -> bool {
+        self.frame().is_ok_and(|frame| {
+            frame["frameTree"]["frame"]["url"]
+                .as_str()
+                .is_some_and(|shown| search::same_page(shown, url))
+        })
     }
 
     pub(super) fn hide_cursor(&self) {

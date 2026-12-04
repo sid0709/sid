@@ -30,6 +30,7 @@ use gpui::{
 };
 
 use crate::{
+    agent_settings::AgentHub,
     icons::Icons,
     keymap,
     profile_picker::{PickerMode, ProfilePicker},
@@ -59,25 +60,6 @@ pub(crate) fn shield_directory(cx: &App) -> PathBuf {
     cx.global::<Profiles>().root.join("Shields")
 }
 
-pub(crate) fn agent_config_path(cx: &App) -> PathBuf {
-    if let Ok(directory) = env::current_dir() {
-        let local = directory.join("agent.toml");
-        if local.is_file() || directory.join("copy.agent.toml").is_file() {
-            return local;
-        }
-    }
-    // A Finder-launched app may have a working directory outside its checkout.
-    // Look for the workspace around the built executable, without bundling the keys.
-    if let Ok(executable) = env::current_exe()
-        && let Some(workspace) = executable.ancestors().skip(1).find(|directory| {
-            directory.join("copy.agent.toml").is_file() && directory.join("Cargo.toml").is_file()
-        })
-    {
-        return workspace.join("agent.toml");
-    }
-    cx.global::<Profiles>().root.join("agent.toml")
-}
-
 pub(crate) fn update_profiles<T>(
     cx: &mut App,
     update: impl FnOnce(&mut ProfileDirectory) -> io::Result<T>,
@@ -96,9 +78,14 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         Startup::Browser(startup) => startup,
         Startup::Subprocess(code) => return Ok(u8::try_from(code).unwrap_or(1)),
     };
+    // Read before any thread starts: after that, the local offset cannot be read soundly.
+    if let Ok(offset) = time::UtcOffset::current_local_offset() {
+        sid_harness::prompt::set_utc_offset(i64::from(offset.whole_seconds()));
+    }
     let root = data_dir()?;
     let directory = ProfileDirectory::load(&root.join("profiles.json"), default_profile_name())?;
     let engine_settings = RuntimeSettings::load(root.join("engine.json"))?;
+    let agent = AgentHub::open(&root, directory.last_used)?;
     let addresses: Vec<_> = env::args()
         .skip(1)
         .filter(|arg| !arg.starts_with('-'))
@@ -136,6 +123,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             }
         };
         cx.set_global(engine_settings);
+        cx.set_global(agent);
         keymap::install(cx);
         agent_home::install_keymap(cx);
         let show_picker = directory.show_on_startup && addresses.is_empty();

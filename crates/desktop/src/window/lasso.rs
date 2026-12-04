@@ -207,7 +207,7 @@ impl BrowserWindow {
         } else if selection.clip.is_some() {
             self.ask_lasso_picture(selection, name, prompt, copy, window, cx);
         } else {
-            self.ask_lasso_selection(name, prompt, selection.text, None, copy, window, cx);
+            self.ask_lasso_selection(name, prompt, false, selection.text, None, copy, window, cx);
         }
     }
 }
