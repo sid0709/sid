@@ -14,7 +14,7 @@ use std::{
 };
 
 use crate::{
-    BrowserPreferences, DiaryEntry, NEW_TAB, SavedGroup, SitePreferences,
+    BrowserPreferences, ClosedRecord, DiaryEntry, NEW_TAB, SavedGroup, SitePreferences,
     navigation_address,
     session::{load_json, save_json},
     web_address,
@@ -82,6 +82,9 @@ pub struct Profile {
     /// Tab groups closed with their tabs kept, to be opened again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub saved_groups: Vec<SavedGroup>,
+    /// Tabs and groups closed recently, oldest first, for the Recently Closed list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recently_closed: Vec<ClosedRecord>,
 }
 
 impl Default for Profile {
@@ -112,6 +115,7 @@ impl Default for Profile {
             preferences: BrowserPreferences::default(),
             diary: Vec::new(),
             saved_groups: Vec::new(),
+            recently_closed: Vec::new(),
         }
     }
 }

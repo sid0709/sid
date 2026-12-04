@@ -1,4 +1,8 @@
 use super::{GroupColor, Tab, TabId, Tabs};
+use crate::Navigation;
+
+/// How many entries the recently closed list keeps.
+pub(super) const CLOSED_LIMIT: usize = 20;
 
 /// An entry in the recently closed list: one tab, or a whole group closed together.
 #[derive(Clone, Debug)]
@@ -20,6 +24,64 @@ impl ClosedEntry {
     }
 }
 
+/// A recently closed entry as the profile keeps it between runs. It holds what reopening needs,
+/// not the closed page or its history.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ClosedRecord {
+    Tab(ClosedTab),
+    Group {
+        title: String,
+        color: GroupColor,
+        tabs: Vec<ClosedTab>,
+    },
+}
+
+/// A tab in a [`ClosedRecord`].
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ClosedTab {
+    pub address: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
+    pub workspace: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    #[serde(default)]
+    pub group_color: GroupColor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container: Option<String>,
+}
+
+impl From<&Tab> for ClosedTab {
+    fn from(tab: &Tab) -> Self {
+        Self {
+            address: tab.address.clone(),
+            title: tab.title.clone(),
+            pinned: tab.pinned,
+            workspace: tab.workspace,
+            group: tab.group.clone(),
+            group_color: tab.group_color,
+            container: tab.container.clone(),
+        }
+    }
+}
+
+impl From<&ClosedEntry> for ClosedRecord {
+    fn from(entry: &ClosedEntry) -> Self {
+        match entry {
+            ClosedEntry::Tab(tab) => Self::Tab(tab.into()),
+            ClosedEntry::Group { title, color, tabs } => Self::Group {
+                title: title.clone(),
+                color: *color,
+                tabs: tabs.iter().map(ClosedTab::from).collect(),
+            },
+        }
+    }
+}
+
 impl Tabs {
     pub fn can_reopen(&self) -> bool {
         !self.closed.is_empty()
@@ -28,6 +90,51 @@ impl Tabs {
     /// The recently closed entries, oldest first.
     pub fn recently_closed(&self) -> &[ClosedEntry] {
         &self.closed
+    }
+
+    /// The recently closed entries as the profile keeps them, oldest first.
+    pub fn closed_records(&self) -> Vec<ClosedRecord> {
+        self.closed.iter().map(ClosedRecord::from).collect()
+    }
+
+    /// Replaces the recently closed entries with the profile's, keeping the newest.
+    pub fn set_closed_records(&mut self, records: &[ClosedRecord]) {
+        let mut closed = Vec::with_capacity(records.len());
+        for record in records {
+            let entry = match record {
+                ClosedRecord::Tab(tab) => ClosedEntry::Tab(self.closed_tab(tab)),
+                ClosedRecord::Group { title, color, tabs } => ClosedEntry::Group {
+                    title: title.clone(),
+                    color: *color,
+                    tabs: tabs.iter().map(|tab| self.closed_tab(tab)).collect(),
+                },
+            };
+            closed.push(entry);
+        }
+        let excess = closed.len().saturating_sub(CLOSED_LIMIT);
+        closed.drain(..excess);
+        self.closed = closed;
+    }
+
+    /// A tab rebuilt from the profile, with an id of its own. Its page is not loaded until it is
+    /// opened again.
+    fn closed_tab(&mut self, saved: &ClosedTab) -> Tab {
+        Tab {
+            id: self.fresh_id(),
+            address: saved.address.clone(),
+            title: saved.title.clone(),
+            navigation: Navigation::default(),
+            inactive: false,
+            workspace: saved.workspace,
+            pinned: saved.pinned,
+            muted: false,
+            group: saved.group.clone(),
+            group_color: saved.group_color,
+            last_viewed_day: None,
+            container: saved.container.clone(),
+            audible: false,
+            crashed: false,
+        }
     }
 
     /// Reopens the most recently closed entry.
@@ -227,7 +334,7 @@ impl Tabs {
 
     pub(super) fn push_closed(&mut self, entry: ClosedEntry) {
         self.closed.push(entry);
-        if self.closed.len() > 20 {
+        if self.closed.len() > CLOSED_LIMIT {
             self.closed.remove(0);
         }
     }

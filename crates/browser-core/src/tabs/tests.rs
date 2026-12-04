@@ -155,3 +155,62 @@ fn stale_tabs_skip_shown_pinned_and_playing_tabs() {
     let stale = tabs.stale_tabs(20, 7);
     assert_eq!(stale, vec![id_of(&tabs, "https://example.com/")]);
 }
+
+#[test]
+fn renaming_a_group_keeps_its_tabs_color_and_collapsed_state() {
+    let mut tabs = Tabs::default();
+    let first = tabs.open("https://example.org/".into());
+    let second = tabs.open("https://example.com/".into());
+    assert!(tabs.group_tabs(&[first, second], "Work", GroupColor::Red));
+    tabs.toggle_group("Work");
+
+    assert!(tabs.rename_group("Work", "  Job  "));
+    assert_eq!(tabs.group_ids("Job"), vec![first, second]);
+    assert_eq!(tabs.group_color("Job"), Some(GroupColor::Red));
+    assert!(tabs.group_collapsed("Job"));
+    assert!(tabs.group_ids("Work").is_empty());
+    assert!(!tabs.rename_group("Job", "   "));
+    assert!(!tabs.rename_group("Job", "Job"));
+}
+
+#[test]
+fn closed_tabs_round_trip_through_the_profile_newest_last() {
+    let mut tabs = Tabs::default();
+    let kept = tabs.open("https://example.net/".into());
+    tabs.open("https://example.org/".into());
+    let org = tabs.iter().find(|tab| tab.address.ends_with("org/")).unwrap().id;
+    tabs.close(org);
+    let group = tabs.open("https://example.com/".into());
+    tabs.group_tabs(&[group], "Shop", GroupColor::Green);
+    tabs.close_group("Shop");
+    tabs.activate(kept);
+
+    let records = tabs.closed_records();
+    assert_eq!(records.len(), 2);
+    let json = serde_json::to_string(&records).unwrap();
+    let parsed: Vec<ClosedRecord> = serde_json::from_str(&json).unwrap();
+    assert_eq!(parsed, records);
+
+    let mut restored = Tabs::default();
+    restored.set_closed_records(&parsed);
+    assert_eq!(restored.closed_records(), records);
+    let reopened = restored.reopen().unwrap();
+    assert_eq!(restored.iter().last().unwrap().id, reopened);
+    assert_eq!(restored.group_color("Shop"), Some(GroupColor::Green));
+    assert_eq!(restored.recently_closed().len(), 1);
+}
+
+#[test]
+fn profile_keeps_only_the_newest_closed_records() {
+    let mut tabs = Tabs::default();
+    for index in 0..25 {
+        let id = tabs.open(format!("https://example.org/{index}"));
+        tabs.close(id);
+    }
+    let records = tabs.closed_records();
+    assert_eq!(records.len(), 20);
+    let mut restored = Tabs::default();
+    restored.set_closed_records(&records);
+    assert_eq!(restored.recently_closed().len(), 20);
+    assert_eq!(restored.recently_closed()[19].label(), "https://example.org/24");
+}

@@ -271,38 +271,32 @@ impl BrowserWindow {
     /// Hands what this window's pages reported through the page bridge to macOS, and runs media
     /// key commands when the Now Playing tab is in this window.
     fn poll_page_bridge(&self, cx: &Context<Self>) {
-        let events = self.engine.take_page_events();
-        #[cfg(target_os = "macos")]
-        {
-            use crate::app::{media, notifications};
-            use engine_cef::PageEvent;
+        use crate::app::{media, notifications};
+        use engine_cef::PageEvent;
 
-            let window = cx.entity_id();
-            for (tab, event) in events {
-                match event {
-                    PageEvent::Notification {
-                        site,
-                        title,
-                        body,
-                        tag,
-                    } => {
-                        // A tag replaces the earlier notification with it from the same tab.
-                        let group = (!tag.is_empty())
-                            .then(|| format!("{}.{}.{tag}", window.as_u64(), tab.value()));
-                        notifications::show(&site, &title, &body, group.as_deref());
-                    }
-                    PageEvent::Media { playing, title } => {
-                        media::report(window, tab, playing, &title);
-                    }
+        let window = cx.entity_id();
+        for (tab, event) in self.engine.take_page_events() {
+            match event {
+                PageEvent::Notification {
+                    site,
+                    title,
+                    body,
+                    tag,
+                } => {
+                    // A tag replaces the earlier notification with it from the same tab.
+                    let group = (!tag.is_empty())
+                        .then(|| format!("{}.{}.{tag}", window.as_u64(), tab.value()));
+                    notifications::show(&site, &title, &body, group.as_deref());
+                }
+                PageEvent::Media { playing, title } => {
+                    media::report(window, tab, playing, &title);
                 }
             }
-            if let Some((tab, command)) =
-                media::take_command(window, |tab| self.tabs.iter().any(|item| item.id == tab))
-            {
-                self.engine.run_page_script(tab, command.script());
-            }
         }
-        #[cfg(not(target_os = "macos"))]
-        drop((events, cx));
+        if let Some((tab, command)) =
+            media::take_command(window, |tab| self.tabs.iter().any(|item| item.id == tab))
+        {
+            self.engine.run_page_script(tab, command.script());
+        }
     }
 }

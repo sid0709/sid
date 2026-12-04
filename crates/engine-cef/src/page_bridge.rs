@@ -18,7 +18,6 @@ use serde::Deserialize;
 
 const MESSAGE: &str = "sid-page-bridge";
 /// Reports longer than this are dropped in the renderer, before they cross processes.
-#[cfg(target_os = "macos")]
 const MAX_PAYLOAD: usize = 4096;
 /// Unclaimed reports a page may queue.
 const MAX_PENDING: usize = 64;
@@ -189,11 +188,9 @@ fn notifications_allowed(browser: &Browser, address: &str) -> bool {
     ) == ContentSettingValues::ALLOW
 }
 
-#[cfg(target_os = "macos")]
 pub(crate) use renderer::install;
 
 /// The renderer side: the bridge function and the script that wraps the page's APIs.
-#[cfg(target_os = "macos")]
 mod renderer {
     use cef::*;
 

@@ -39,6 +39,7 @@ pub use proxy::{ProxyKind, ProxySettings};
 
 pub use session::Session;
 pub use tabs::{
-    CONTAINERS, ClosedEntry, GroupColor, SavedGroup, Tab, TabId, Tabs, container_color,
+    CONTAINERS, ClosedEntry, ClosedRecord, ClosedTab, GroupColor, SavedGroup, Tab, TabId, Tabs,
+    container_color,
 };
 pub use tracking::clean_link;

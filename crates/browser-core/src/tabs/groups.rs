@@ -67,6 +67,37 @@ impl Tabs {
         }
     }
 
+    /// Renames a group in the current workspace. Its tabs keep their color and whether it is
+    /// collapsed. A name that another group here already uses joins that group, which takes the
+    /// renamed group's color.
+    pub fn rename_group(&mut self, group: &str, title: &str) -> bool {
+        let title = title.trim();
+        let Some(color) = self.group_color(group) else {
+            return false;
+        };
+        if title.is_empty() || title == group {
+            return false;
+        }
+        let workspace = self.workspace;
+        let mut changed = false;
+        for tab in self.pages.iter_mut().filter(|tab| {
+            tab.workspace == workspace && !tab.pinned && tab.group.as_deref() == Some(group)
+        }) {
+            tab.group = Some(title.into());
+            changed = true;
+        }
+        if !changed {
+            return false;
+        }
+        self.set_group_color(title, color);
+        for (collapsed_workspace, name) in &mut self.collapsed_groups {
+            if *collapsed_workspace == workspace && name.as_str() == group {
+                *name = title.into();
+            }
+        }
+        true
+    }
+
     /// A title no group in the current workspace uses yet, based on `base`.
     pub fn unique_group_title(&self, base: &str) -> String {
         let used = |name: &str| self.visible().any(|tab| tab.group.as_deref() == Some(name));

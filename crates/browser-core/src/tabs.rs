@@ -11,7 +11,7 @@ use crate::{EngineEvent, NEW_TAB, Navigation, Session, navigation_address, sessi
 
 pub use containers::{CONTAINERS, container_color};
 pub use groups::{GroupColor, SavedGroup};
-pub use organization::ClosedEntry;
+pub use organization::{ClosedEntry, ClosedRecord, ClosedTab};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TabId(u64);
@@ -178,9 +178,15 @@ impl Tabs {
         self.open_page(address, String::new(), false)
     }
 
-    pub fn open_page(&mut self, address: String, title: String, pinned: bool) -> TabId {
+    /// An id this window has not given to a tab before.
+    fn fresh_id(&mut self) -> TabId {
         let id = TabId(self.next_id);
         self.next_id += 1;
+        id
+    }
+
+    pub fn open_page(&mut self, address: String, title: String, pinned: bool) -> TabId {
+        let id = self.fresh_id();
         self.pages.push(Tab {
             id,
             address,

@@ -1,7 +1,8 @@
-//! Media keys and the macOS Now Playing widget, for the tab that last started playing.
+//! Media keys and the system's Now Playing item, for the tab that last started playing.
 //!
 //! The system calls the remote command handlers on its own schedule. They only queue the
-//! command; the window that holds the Now Playing tab runs it on its next poll.
+//! command; the window that holds the Now Playing tab runs it on its next poll. The platform
+//! modules under media/ show the item and receive the keys.
 
 use std::{
     collections::VecDeque,
@@ -9,31 +10,40 @@ use std::{
     time::{Duration, Instant},
 };
 
-use block::ConcreteBlock;
 use browser_core::TabId;
-use cocoa::{
-    base::{YES, id, nil},
-    foundation::NSString,
-};
 use gpui::EntityId;
-use objc::{class, msg_send, runtime::Class, sel, sel_impl};
 
-#[link(name = "MediaPlayer", kind = "framework")]
-unsafe extern "C" {
-    static MPMediaItemPropertyTitle: id;
-    static MPNowPlayingInfoPropertyPlaybackRate: id;
-}
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+use macos as os;
+
+#[cfg(target_os = "windows")]
+mod windows;
+#[cfg(target_os = "windows")]
+use windows as os;
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as os;
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+mod other;
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+use other as os;
 
 /// Commands nobody ran in this time are dropped, so a late window cannot replay them.
 const COMMAND_LIFETIME: Duration = Duration::from_secs(2);
 const MAX_COMMANDS: usize = 8;
-/// MPRemoteCommandHandlerStatus values.
-const HANDLED: isize = 0;
-const NOTHING_PLAYING: isize = 120;
-/// MPNowPlayingPlaybackState values.
-const PLAYING: usize = 1;
-const PAUSED: usize = 2;
-const STOPPED: usize = 3;
+
+/// What the system shows for the Now Playing item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PlaybackState {
+    Playing,
+    Paused,
+    Stopped,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MediaCommand {
@@ -83,9 +93,14 @@ pub(crate) fn report(window: EntityId, tab: TabId, playing: bool, title: &str) {
         });
     }
     install_commands();
-    // SAFETY: Window polls run on the AppKit main thread. The lock is released first, so a
-    // command handler the system calls from here cannot deadlock on it.
-    unsafe { publish(Some(title), if playing { PLAYING } else { PAUSED }) };
+    // The lock is released first, so a command handler the system calls from here cannot
+    // deadlock on it.
+    let state = if playing {
+        PlaybackState::Playing
+    } else {
+        PlaybackState::Paused
+    };
+    os::publish(Some(title), state);
 }
 
 /// The next media key command for this window's Now Playing tab, if it has one. `owns` says
@@ -104,8 +119,7 @@ pub(crate) fn take_command(
                 *now_playing = None;
                 drop(now_playing);
                 lock(&COMMANDS).clear();
-                // SAFETY: Window polls run on the AppKit main thread, and no lock is held.
-                unsafe { publish(None, STOPPED) };
+                os::publish(None, PlaybackState::Stopped);
                 return None;
             }
             None => None,
@@ -124,11 +138,12 @@ pub(crate) fn take_command(
     None
 }
 
-/// Queues a remote command. Toggle becomes play or pause by the last reported state, so if
-/// Chromium also acts on the same key, both reach the same state instead of undoing each other.
-fn queue(command: Option<MediaCommand>) -> isize {
+/// Queues a command from the system. `None` is the toggle key: it becomes play or pause by the
+/// last reported state, so if Chromium also acts on the same key, both reach the same state
+/// instead of undoing each other. Returns false when nothing is in Now Playing.
+fn request(command: Option<MediaCommand>) -> bool {
     let Some(playing) = lock(&NOW_PLAYING).as_ref().map(|item| item.playing) else {
-        return NOTHING_PLAYING;
+        return false;
     };
     let command = command.unwrap_or(if playing {
         MediaCommand::Pause
@@ -140,68 +155,10 @@ fn queue(command: Option<MediaCommand>) -> isize {
         commands.pop_front();
     }
     commands.push_back((Instant::now(), command));
-    HANDLED
+    true
 }
 
 fn install_commands() {
     static INSTALL: Once = Once::new();
-    // SAFETY: Called from window polls, on the AppKit main thread.
-    INSTALL.call_once(|| unsafe { add_command_handlers() });
-}
-
-/// # Safety
-/// Must run on the main thread.
-unsafe fn add_command_handlers() {
-    let Some(center) = Class::get("MPRemoteCommandCenter") else {
-        eprintln!("Sid: MediaPlayer is unavailable, so media keys will not reach pages.");
-        return;
-    };
-    // SAFETY: The command center and its commands live for the process. Each handler block is
-    // copied to the heap; the command keeps its own reference to it.
-    unsafe {
-        let center: id = msg_send![center, sharedCommandCenter];
-        let play: id = msg_send![center, playCommand];
-        let pause: id = msg_send![center, pauseCommand];
-        let toggle: id = msg_send![center, togglePlayPauseCommand];
-        for (command, verb) in [
-            (play, Some(MediaCommand::Play)),
-            (pause, Some(MediaCommand::Pause)),
-            (toggle, None),
-        ] {
-            let _: () = msg_send![command, setEnabled: YES];
-            let handler = ConcreteBlock::new(move |_event: id| -> isize { queue(verb) }).copy();
-            let _: id = msg_send![command, addTargetWithHandler: &*handler];
-        }
-    }
-}
-
-/// Shows the title and playback state in Now Playing; with no title, clears the item.
-///
-/// # Safety
-/// Must run on the main thread.
-unsafe fn publish(title: Option<&str>, state: usize) {
-    let Some(center) = Class::get("MPNowPlayingInfoCenter") else {
-        return;
-    };
-    // SAFETY: The strings, number and dictionary are autoreleased; the info center copies the
-    // dictionary. The key constants are immutable strings from MediaPlayer.
-    unsafe {
-        let center: id = msg_send![center, defaultCenter];
-        let info: id = match title {
-            Some(title) => {
-                let title: id = msg_send![NSString::alloc(nil).init_str(title), autorelease];
-                let rate: f64 = if state == PLAYING { 1.0 } else { 0.0 };
-                let rate: id = msg_send![class!(NSNumber), numberWithDouble: rate];
-                let keys = [
-                    MPMediaItemPropertyTitle,
-                    MPNowPlayingInfoPropertyPlaybackRate,
-                ];
-                let values = [title, rate];
-                msg_send![class!(NSDictionary), dictionaryWithObjects: values.as_ptr() forKeys: keys.as_ptr() count: keys.len()]
-            }
-            None => nil,
-        };
-        let _: () = msg_send![center, setNowPlayingInfo: info];
-        let _: () = msg_send![center, setPlaybackState: state];
-    }
+    INSTALL.call_once(|| os::install(request));
 }

@@ -134,7 +134,6 @@ pub(crate) fn install(cx: &mut App) {
         MenuItem::action("Close Tab", CloseTab),
         MenuItem::action("Close Window", CloseWindow),
     ];
-    #[cfg(target_os = "macos")]
     file_items.push(MenuItem::action("Share Page…", SharePage));
     #[cfg(target_os = "macos")]
     {
