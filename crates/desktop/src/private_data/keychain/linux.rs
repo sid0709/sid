@@ -3,11 +3,9 @@ use std::{
     process::{Command, Stdio},
 };
 
-use super::SERVICE;
-
-pub(super) fn read(account: &str) -> Result<Option<Vec<u8>>, String> {
+pub(super) fn read(service: &str, account: &str) -> Result<Option<Vec<u8>>, String> {
     let output = Command::new("secret-tool")
-        .args(["lookup", "service", SERVICE, "account", account])
+        .args(["lookup", "service", service, "account", account])
         .output()
         .map_err(
             |_| "Install secret-tool and unlock your desktop’s Secret Service to use this feature.",
@@ -25,16 +23,10 @@ pub(super) fn read(account: &str) -> Result<Option<Vec<u8>>, String> {
     Err("The desktop’s Secret Service could not unlock this profile.".into())
 }
 
-pub(super) fn save(account: &str, key: &[u8]) -> Result<(), String> {
+pub(super) fn save(service: &str, account: &str, label: &str, key: &[u8]) -> Result<(), String> {
+    let label = format!("--label={label}");
     let mut child = Command::new("secret-tool")
-        .args([
-            "store",
-            "--label=Sid profile encryption key",
-            "service",
-            SERVICE,
-            "account",
-            account,
-        ])
+        .args(["store", &label, "service", service, "account", account])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -49,4 +41,15 @@ pub(super) fn save(account: &str, key: &[u8]) -> Result<(), String> {
         return Ok(());
     }
     Err("The desktop’s Secret Service could not store this key.".into())
+}
+
+pub(super) fn delete(service: &str, account: &str) -> Result<(), String> {
+    // `clear` succeeds whether or not there was such a secret.
+    Command::new("secret-tool")
+        .args(["clear", "service", service, "account", account])
+        .status()
+        .ok()
+        .filter(std::process::ExitStatus::success)
+        .map(|_| ())
+        .ok_or_else(|| "The desktop’s Secret Service could not forget a password.".into())
 }

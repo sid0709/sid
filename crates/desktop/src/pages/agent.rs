@@ -212,6 +212,12 @@ fn change(hub: &AgentHub, name: &str, field: &dyn Fn(&str) -> String) -> Option<
 impl Pages {
     /// What the page of this window shows now.
     pub(super) fn agent_view(&self, state: &State) -> AgentView {
+        if state.incognito {
+            return AgentView {
+                incognito: true,
+                ..AgentView::default()
+            };
+        }
         AgentView::read(
             &state.hub,
             state.agent_running,
@@ -246,6 +252,9 @@ impl Pages {
             .map(Zeroizing::new);
         let field = |name: &str| fields.get(name).cloned().unwrap_or_default();
         let mut state = self.lock();
+        if state.incognito {
+            return refused(403, "The agent is unavailable in private windows.");
+        }
         let hub = state.hub.clone();
         let request = field("request");
         let asked = !request.is_empty() && request.len() <= 64;

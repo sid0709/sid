@@ -1,4 +1,5 @@
 mod chrome;
+mod privacy;
 
 #[cfg(target_os = "macos")]
 mod dock;
@@ -29,6 +30,7 @@ impl AssetSource for Icons {
         let Some((_, (stroke, artwork))) = SHAPES
             .iter()
             .chain(chrome::SHAPES)
+            .chain(privacy::SHAPES)
             .find(|(name, _)| *name == path)
         else {
             return Ok(None);
@@ -43,6 +45,7 @@ impl AssetSource for Icons {
         let mut names: Vec<SharedString> = SHAPES
             .iter()
             .chain(chrome::SHAPES)
+            .chain(privacy::SHAPES)
             .map(|(name, _)| *name)
             .chain(chrome::ASSETS.iter().map(|(name, _)| *name))
             .chain(["sid-mark"])

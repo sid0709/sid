@@ -1,7 +1,7 @@
 use browser_core::{EditCommand, NEW_TAB, NavigationCommand, TabId, web_address};
 use gpui::{ClipboardItem, Context, Focusable as _, Window};
 
-use crate::{address_bar, app::WindowProfile, chrome::popup::Popup, window::BrowserWindow};
+use crate::{address_bar, chrome::popup::Popup, window::BrowserWindow};
 
 use super::{Entry, Entry::Separator};
 
@@ -20,11 +20,17 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         command(id, "Back", NavigationCommand::Back).enabled(tab.navigation.can_go_back),
         command(id, "Forward", NavigationCommand::Forward).enabled(tab.navigation.can_go_forward),
         command(id, "Reload", NavigationCommand::Reload).shortcut("r", true, false),
-        Separator,
-        Entry::item(
-            "Ask the Agent About This Page",
-            BrowserWindow::ask_about_page,
-        ),
+    ]);
+    if !browser.kind.is_private() {
+        entries.extend([
+            Separator,
+            Entry::item(
+                "Ask the Agent About This Page",
+                BrowserWindow::ask_about_page,
+            ),
+        ]);
+    }
+    entries.extend([
         Separator,
         Entry::item("Save As...", move |view, window, cx| {
             view.save_page_context(id, save, window, cx)
@@ -92,7 +98,7 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
                 view.open_urls_in_window(vec![other], false, window, cx);
             }),
         ]);
-        if !matches!(browser.kind, WindowProfile::Incognito) {
+        if !browser.kind.is_private() {
             entries.push(Entry::item(
                 "Open Link in Incognito Window",
                 move |view, window, cx| {
@@ -158,7 +164,7 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             Entry::item("Ask Sid About Selection", move |view, window, cx| {
                 view.compose_selection(false, &selected, window, cx);
             })
-            .enabled(browser.profile.preferences.lasso.selection),
+            .enabled(!browser.kind.is_private() && browser.profile.preferences.lasso.selection),
             Entry::item("Search for Selected Text", move |view, window, cx| {
                 if let Some(query) = query {
                     view.open_url(query.into(), true, window, cx);

@@ -4,6 +4,7 @@ mod records;
 mod store;
 
 pub(crate) use card::Card;
+pub(crate) use keychain::{proxy_password, set_proxy_password};
 pub(crate) use records::{Address, Login, Record, RecordKind, Summary};
 pub(crate) use store::Store;
 

@@ -18,7 +18,7 @@ use std::sync::{
 use browser_core::{EngineEvent, Navigation, navigation_address};
 use cef::*;
 
-use crate::scheme::{InternalPages, SchemeRoutes, Shields};
+use crate::scheme::{InternalPages, PageRules, SchemeRoutes};
 
 type PageRoute = (Arc<SchemeRoutes>, Arc<InternalPages>);
 
@@ -32,8 +32,7 @@ pub(crate) fn new(
     route: Option<PageRoute>,
     downloads: crate::downloads::Downloads,
     accepts_focus: Arc<AtomicBool>,
-    https_only: Arc<AtomicBool>,
-    shields: Shields,
+    rules: PageRules,
     drops: drops::Drops,
     #[cfg(target_os = "linux")] render: RenderState,
 ) -> Client {
@@ -45,8 +44,7 @@ pub(crate) fn new(
         route,
         downloads,
         accepts_focus,
-        https_only,
-        shields,
+        rules,
         drops,
     )
 }
@@ -58,8 +56,7 @@ wrap_client! {
         route: Option<PageRoute>,
         downloads: crate::downloads::Downloads,
         accepts_focus: Arc<AtomicBool>,
-        https_only: Arc<AtomicBool>,
-        shields: Shields,
+        rules: PageRules,
         drops: drops::Drops,
     }
     impl Client {
@@ -97,11 +94,11 @@ wrap_client! {
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
-            self.route.as_ref().map(|(routes, _)| routes.request_handler(self.https_only.clone(), self.shields.clone()))
+            self.route.as_ref().map(|(routes, _)| routes.request_handler(self.rules.clone()))
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {
-            Some(Loading::new(self.events.clone()))
+            Some(Loading::new(self.events.clone(), self.rules.blocks_ads.clone()))
         }
 
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
@@ -153,8 +150,26 @@ wrap_display_handler! {
 }
 
 wrap_load_handler! {
-    struct Loading { events: Events }
+    struct Loading { events: Events, blocks_ads: Arc<AtomicBool> }
     impl LoadHandler {
+        fn on_load_start(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition: TransitionType) {
+            let Some(frame) = frame.filter(|frame| frame.is_main() == 1) else {
+                return;
+            };
+            if !self.blocks_ads.load(Ordering::Relaxed) {
+                return;
+            }
+            // What ads leave on the page's site, hidden as the page starts.
+            let address = CefString::from(&frame.url()).to_string();
+            if let Some(script) = crate::shields::cosmetic_script(&address) {
+                frame.execute_java_script(
+                    Some(&CefString::from(script.as_str())),
+                    Some(&CefString::from(address.as_str())),
+                    0,
+                );
+            }
+        }
+
         fn on_load_error(
             &self,
             _browser: Option<&mut Browser>,

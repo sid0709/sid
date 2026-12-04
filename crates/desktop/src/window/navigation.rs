@@ -71,7 +71,10 @@ impl BrowserWindow {
             .focus_handle(cx)
             .is_focused(window)
         {
-            self.submit_agent(window, cx);
+            // A Return that commits what an input method still composes is the input method's.
+            if !self.sidebar.input.read(cx).is_composing() {
+                self.submit_agent(window, cx);
+            }
             return;
         }
         if self.find_input.read(cx).focus_handle(cx).is_focused(window) {
@@ -276,7 +279,17 @@ impl BrowserWindow {
 
     pub(crate) fn close(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
-        if self.tabs.close(id) {
+        let private_start = self.kind.is_private()
+            && self
+                .tabs
+                .iter()
+                .any(|tab| tab.id == id && tab.address == NEW_TAB);
+        let closed = if private_start {
+            self.tabs.detach(id).is_some()
+        } else {
+            self.tabs.close(id)
+        };
+        if closed {
             self.favicons.remove(id, window);
             self.discard_tab_preview(id, window);
             self.engine.close(id);
@@ -285,7 +298,10 @@ impl BrowserWindow {
     }
 
     pub(super) fn ensure_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tabs.active().is_none() {
+        if self.kind.is_private() && self.tabs.iter().next().is_none() {
+            self.prepare_to_close(false);
+            window.remove_window();
+        } else if self.tabs.active().is_none() {
             self.new_tab(window, cx);
         } else {
             self.selection_changed(window, cx);

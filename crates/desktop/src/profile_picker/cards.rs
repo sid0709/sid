@@ -85,11 +85,13 @@ impl ProfilePicker {
                         .border_color(rgb(palette.outline))
                         .bg(rgb(palette.surface))
                         .shadow(palette.panel_lift())
-                        .child(action("rename-profile", "Rename", palette, false).on_click(
-                            cx.listener(move |picker, _, window, cx| {
-                                picker.show(PickerMode::Rename(id), window, cx);
-                            }),
-                        ))
+                        .child(
+                            action("rename-profile", "Edit\u{2026}", palette, false).on_click(
+                                cx.listener(move |picker, _, window, cx| {
+                                    picker.show(PickerMode::Rename(id), window, cx);
+                                }),
+                            ),
+                        )
                         .when(id != 0, |menu| {
                             menu.child(
                                 action("remove-profile", "Remove from picker…", palette, false)

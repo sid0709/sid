@@ -1,10 +1,7 @@
 use browser_core::{BookmarkBar, NEW_TAB, NavigationCommand, TabId, web_address};
 use gpui::Window;
 
-use crate::{
-    app::WindowProfile,
-    window::{BrowserWindow, context_tabs::site},
-};
+use crate::window::{BrowserWindow, context_tabs::site};
 
 use super::{Entry, Entry::Separator};
 use crate::chrome::popup::{Popup, menus::close_related};
@@ -17,7 +14,7 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
     let web = tab.address != NEW_TAB && web_address(&tab.address).is_some();
     let paired = browser.tabs.split_partner(id).is_some();
     let can_read = web
-        && !matches!(browser.kind, WindowProfile::Incognito)
+        && !browser.kind.is_private()
         && !browser
             .profile
             .reading_list
@@ -133,8 +130,7 @@ pub(super) fn bar(browser: &BrowserWindow, window: &Window) -> Vec<Entry> {
         })
         .shortcut("d", true, true)
         .enabled(
-            !matches!(browser.kind, WindowProfile::Incognito)
-                && browser.tabs.iter().any(|tab| tab.address != NEW_TAB),
+            !browser.kind.is_private() && browser.tabs.iter().any(|tab| tab.address != NEW_TAB),
         ),
         Entry::item(
             if shown {

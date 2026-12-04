@@ -5,6 +5,7 @@ mod dns;
 pub use energy::EnergySaver;
 mod energy;
 mod extensions;
+mod network;
 mod page_tools;
 mod pages;
 mod performance;
@@ -15,13 +16,14 @@ mod startup;
 mod transfer;
 
 pub use extensions::ExtensionsPage;
+pub use network::ProxyRoute;
 pub use page_tools::BrowserTask;
 pub use startup::Startup;
 
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
-    rc::Rc,
+    rc::{Rc, Weak},
     sync::{
         Arc,
         atomic::AtomicBool,
@@ -60,10 +62,10 @@ pub struct Engine {
     site_preferences: SitePreferences,
     web_preferences: WebPreferences,
     https_only: Arc<AtomicBool>,
-    shields: crate::scheme::Shields,
     last_idle_check: Instant,
     permissions: client::permissions::Permissions,
     guest: bool,
+    closing: bool,
     downloads: crate::downloads::Downloads,
     drops: client::drops::Drops,
     runtime: Runtime,
@@ -72,6 +74,7 @@ pub struct Engine {
 #[derive(Clone)]
 pub struct Runtime(Rc<RuntimeState>);
 
+#[derive(Default)]
 struct RuntimeState {
     ready: Arc<AtomicBool>,
     quitting: Cell<bool>,
@@ -81,11 +84,20 @@ struct RuntimeState {
     retired_extensions: RefCell<Vec<(cef::Window, Rc<context::ContextGroup>)>>,
     root: std::path::PathBuf,
     contexts: RefCell<HashMap<u64, Rc<context::ContextGroup>>>,
+    /// Private windows' contexts, one a profile, which its private windows share.
+    incognito_contexts: RefCell<HashMap<u64, Weak<context::ContextGroup>>>,
+    /// Every context kept in memory, by the profile whose network it uses.
+    private: RefCell<Vec<(u64, Weak<context::ContextGroup>)>>,
+    /// Each profile's route and blocking, which all of its contexts share.
+    networks: RefCell<HashMap<u64, network::ProfileNetwork>>,
 }
 
 pub enum Storage {
     Default,
     Profile(u64),
+    /// A private window of a profile, kept in memory and going out as that profile does.
+    Incognito(u64),
+    /// A private window of no profile, going out as the Default profile does.
     Guest,
 }
 
@@ -93,6 +105,11 @@ impl Engine {
     fn with_context(runtime: Runtime, group: Rc<context::ContextGroup>, guest: bool) -> Self {
         let (sender, events) = mpsc::channel();
         runtime.0.live_engines.set(runtime.0.live_engines.get() + 1);
+        group.open_windows.set(group.open_windows.get() + 1);
+        let mut web_preferences = WebPreferences::default();
+        if guest {
+            web_preferences.block_third_party_cookies = true;
+        }
         Self {
             pages: HashMap::new(),
             events,
@@ -109,12 +126,12 @@ impl Engine {
             page_provider: None,
             internal_pages: None,
             site_preferences: SitePreferences::default(),
-            web_preferences: WebPreferences::default(),
+            web_preferences,
             https_only: Arc::new(AtomicBool::new(false)),
-            shields: Default::default(),
             last_idle_check: Instant::now(),
             permissions: Default::default(),
             guest,
+            closing: false,
             downloads: group.downloads.clone(),
             drops: Default::default(),
             group,
@@ -223,6 +240,7 @@ impl Engine {
     }
 
     pub fn close_all(&mut self) {
+        self.release_window();
         self.retire_extensions();
         for page in self.pages.values_mut() {
             page.close();
@@ -236,6 +254,13 @@ impl Engine {
 }
 
 impl Engine {
+    fn release_window(&mut self) {
+        if !std::mem::replace(&mut self.closing, true) {
+            let windows = &self.group.open_windows;
+            windows.set(windows.get() - 1);
+        }
+    }
+
     fn retire_extensions(&mut self) {
         if let Some(window) = self.extensions_window.take()
             && window.is_closed() == 0
@@ -251,6 +276,7 @@ impl Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
+        self.release_window();
         self.retire_extensions();
         self.runtime.retire(
             self.pages.drain().map(|(_, page)| page).collect(),

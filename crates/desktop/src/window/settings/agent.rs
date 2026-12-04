@@ -12,6 +12,9 @@ impl BrowserWindow {
     }
 
     pub(crate) fn sync_agent_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kind.is_private() {
+            return;
+        }
         for request in self.internal_pages.take_agent_requests() {
             let hub = cx.global::<AgentHub>().clone();
             match request {

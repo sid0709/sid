@@ -21,6 +21,9 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.kind.is_private() {
+            return;
+        }
         let prefs = &self.profile.preferences.lasso;
         if !(if area { prefs.area } else { prefs.selection }) {
             return;
@@ -129,6 +132,9 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.kind.is_private() {
+            return;
+        }
         self.dismiss_popup();
         let Some(tab) = self.tabs.active() else {
             return;

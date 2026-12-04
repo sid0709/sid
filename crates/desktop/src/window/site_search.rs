@@ -42,6 +42,7 @@ impl BrowserWindow {
             return;
         };
         if self.profile_id.is_none()
+            || self.uses_proxy(cx)
             || !self
                 .profile
                 .preferences

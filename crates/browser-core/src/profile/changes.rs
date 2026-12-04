@@ -75,8 +75,6 @@ impl Profile {
             preferences.web.block_third_party_cookies,
             preferences.web.preload_pages,
             preferences.web.extended_preload,
-            preferences.web.shields.enabled,
-            preferences.web.shields.allowed_sites,
             preferences.web.page_translation,
             preferences.web.translation_target,
             preferences.agent.answer_language,

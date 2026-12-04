@@ -211,6 +211,9 @@ impl BrowserWindow {
     }
 
     pub(crate) fn toggle_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kind.is_private() {
+            return;
+        }
         self.dismiss_popup();
         self.sidebar.set_open(!self.sidebar.open);
         if self.sidebar.open {

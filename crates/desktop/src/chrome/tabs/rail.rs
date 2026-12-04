@@ -68,7 +68,7 @@ pub(crate) fn vertical(
                 .relative()
                 .flex()
                 .flex_col()
-                .child(header(window, palette, cx))
+                .child(header(browser, window, palette, cx))
                 .child(
                     div()
                         .flex_1()
@@ -79,37 +79,39 @@ pub(crate) fn vertical(
                         .pl(px(12.))
                         .pr(px(8.))
                         .pb(px(12.))
-                        .child(
-                            div()
-                                .h(px(34.))
-                                .px(px(4.))
-                                .flex()
-                                .items_center()
-                                .gap(px(10.))
-                                .flex_none()
-                                .child(workspace_badge(workspace, 26.))
-                                .child(
-                                    div()
-                                        .font_weight(FontWeight::BOLD)
-                                        .text_size(px(15.))
-                                        .child(name),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(12.))
-                                        .text_color(rgb(palette.muted))
-                                        .child(SharedString::from(format!(
-                                            "{count} {}",
-                                            if count == 1 { "tab" } else { "tabs" }
-                                        ))),
-                                )
-                                .child(div().flex_1())
-                                .child(chrome_button("more", 28., palette, true).on_click(
-                                    cx.listener(|view, _, window, cx| {
-                                        view.toggle_popup(Popup::Workspaces, window, cx)
-                                    }),
-                                )),
-                        )
+                        .when(browser.workspace_names().count() > 1, |rail| {
+                            rail.child(
+                                div()
+                                    .h(px(34.))
+                                    .px(px(4.))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(10.))
+                                    .flex_none()
+                                    .child(workspace_badge(workspace, 26.))
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_size(px(15.))
+                                            .child(name),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(12.))
+                                            .text_color(rgb(palette.muted))
+                                            .child(SharedString::from(format!(
+                                                "{count} {}",
+                                                if count == 1 { "tab" } else { "tabs" }
+                                            ))),
+                                    )
+                                    .child(div().flex_1())
+                                    .child(chrome_button("more", 28., palette, true).on_click(
+                                        cx.listener(|view, _, window, cx| {
+                                            view.toggle_popup(Popup::Workspaces, window, cx)
+                                        }),
+                                    )),
+                            )
+                        })
                         .child(
                             div()
                                 .flex_none()
@@ -148,7 +150,12 @@ pub(crate) fn vertical(
         )
 }
 
-fn header(window: &Window, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+fn header(
+    browser: &BrowserWindow,
+    window: &Window,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
     div()
         .h(px(56.))
         .flex_none()
@@ -160,6 +167,9 @@ fn header(window: &Window, palette: Palette, cx: &Context<BrowserWindow>) -> Div
             chrome_button("rail", 34., palette, true)
                 .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
         )
+        .when(browser.kind.is_private(), |row| {
+            row.child(crate::chrome::private_badge(browser.kind, palette))
+        })
         .child(
             div()
                 .h_full()

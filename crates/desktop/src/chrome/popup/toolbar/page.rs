@@ -20,26 +20,28 @@ pub(super) fn page_actions(
 
     div()
         .child(zoom_row(browser, palette, cx))
-        .child(
-            menu_row(
-                "bookmark-page",
-                if bookmarked { "star-fill" } else { "star" },
-                if bookmarked {
-                    "Remove Bookmark"
-                } else {
-                    "Bookmark This Page"
-                },
-                palette,
+        .when(!browser.kind.is_private(), |body| {
+            body.child(
+                menu_row(
+                    "bookmark-page",
+                    if bookmarked { "star-fill" } else { "star" },
+                    if bookmarked {
+                        "Remove Bookmark"
+                    } else {
+                        "Bookmark This Page"
+                    },
+                    palette,
+                )
+                .child(hint(if mac { "⌘D" } else { "Ctrl+D" }, palette))
+                .when(!on_page, |row| row.opacity(0.48))
+                .when(on_page, |row| {
+                    actionable(row, palette).on_click(cx.listener(|view, _, window, cx| {
+                        view.toggle_bookmark(cx);
+                        view.close_popup(window, cx);
+                    }))
+                }),
             )
-            .child(hint(if mac { "⌘D" } else { "Ctrl+D" }, palette))
-            .when(!on_page, |row| row.opacity(0.48))
-            .when(on_page, |row| {
-                actionable(row, palette).on_click(cx.listener(|view, _, window, cx| {
-                    view.toggle_bookmark(cx);
-                    view.close_popup(window, cx);
-                }))
-            }),
-        )
+        })
         .when_some(tab, |body, tab| {
             let id = tab.id;
             let paired = browser.tabs.split_partner(id).is_some();

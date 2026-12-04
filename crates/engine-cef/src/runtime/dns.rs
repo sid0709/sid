@@ -6,7 +6,7 @@ use cef::{
     value_create,
 };
 
-use super::Engine;
+use super::{Engine, preferences::set_preference};
 
 const MODE: &str = "dns_over_https.mode";
 const TEMPLATES: &str = "dns_over_https.templates";
@@ -48,7 +48,7 @@ pub(super) fn apply(option: SecureDns) -> Result<(), &'static str> {
         return Err("Chromium rejected the Secure DNS provider.");
     }
     if !write(&prefs, &mode_key, mode) {
-        prefs.set_preference(Some(&url_key), before.as_mut(), None);
+        set_preference(&prefs, &url_key, before.as_mut());
         return Err("Chromium rejected the Secure DNS mode.");
     }
     Ok(())
@@ -64,13 +64,13 @@ fn manager() -> Option<PreferenceManager> {
 
 fn write(manager: &PreferenceManager, key: &CefString, text: Option<&str>) -> bool {
     match text {
-        None => manager.set_preference(Some(key), None, None) != 0,
+        None => set_preference(manager, key, None),
         Some(text) => {
             let Some(mut value) = value_create() else {
                 return false;
             };
             value.set_string(Some(&CefString::from(text)));
-            manager.set_preference(Some(key), Some(&mut value), None) != 0
+            set_preference(manager, key, Some(&mut value))
         }
     }
 }

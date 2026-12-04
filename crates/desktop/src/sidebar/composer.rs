@@ -126,7 +126,9 @@ impl Sidebar {
             ) > width - COMPOSER_INSET,
         };
         let focused = self.input.read(cx).focus_handle(cx).is_focused(window);
-        let empty = self.input.read(cx).text().is_empty();
+        self.input
+            .read(cx)
+            .tint_placeholder(rgb(palette.tertiary()).into());
         let tab = self
             .run
             .as_ref()
@@ -191,16 +193,16 @@ impl Sidebar {
                 .children(tab.and_then(|tab| tab_chip(browser, tab, working, palette)))
                 .child(
                     div()
+                        .id("sid-composer-field")
                         .flex()
                         .px(px(2.))
                         .text_size(px(14.))
                         .line_height(px(17.))
-                        // The placeholder is drawn in the text's color, so it is given here.
-                        .text_color(rgb(if empty {
-                            palette.tertiary()
-                        } else {
-                            palette.ink
-                        }))
+                        .text_color(rgb(palette.ink))
+                        .tooltip(tip(
+                            "Return sends. Shift+Return starts a new line.",
+                            palette,
+                        ))
                         .child(self.input.clone()),
                 )
                 .child(controls),
@@ -613,7 +615,7 @@ impl Render for Tip {
     }
 }
 
-pub(super) fn tip(
+pub(crate) fn tip(
     text: impl Into<SharedString>,
     palette: Palette,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {

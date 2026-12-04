@@ -87,14 +87,33 @@ impl ProfilePicker {
                     .flex_none()
                     .items_center()
                     .gap(px(14.))
-                    .justify_between()
                     .px(px(24.))
                     .py(px(14.))
                     .border_t_1()
                     .border_color(rgb(palette.line))
                     .child(
-                        action("guest-mode", "Guest mode", palette, true)
+                        div()
+                            .id("guest-mode")
+                            .h(px(36.))
+                            .px(px(16.))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .rounded_full()
+                            .border_1()
+                            .border_color(palette.faded(crate::chrome::accent(palette), 0.55))
+                            .text_color(rgb(crate::chrome::accent(palette)))
+                            .text_size(px(13.5))
+                            .font_weight(crate::lively::MEDIUM)
+                            .cursor_pointer()
+                            .hover(move |button| button.bg(palette.faded(crate::chrome::accent(palette), 0.16)))
                             .child(icon("guest", 14., crate::chrome::accent(palette)))
+                            .child("Guest mode")
+                            .tooltip(crate::sidebar::composer::tip(
+                                "A window with nothing of any profile in it: no sign-ins, history or bookmarks, and nothing is kept",
+                                palette,
+                            ))
                             .on_click(cx.listener(|picker, _, window, cx| picker.open(None, window, cx))),
                     )
                     .child(
@@ -104,6 +123,7 @@ impl ProfilePicker {
                                 picker.show(PickerMode::Import(app::directory(cx).last_used), window, cx);
                             })),
                     )
+                    .child(div().flex_1())
                     .child(
                         div()
                             .id("show-profiles-on-startup")

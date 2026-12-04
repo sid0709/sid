@@ -68,7 +68,11 @@ pub(super) fn system(snap: &PageSnapshot) -> String {
                 graphics,
                 row(
                     "Open your computer’s proxy settings",
-                    "",
+                    if cfg!(target_os = "macos") {
+                        "The Mac's Network settings. A profile's own proxy is set in Profiles."
+                    } else {
+                        "The computer's network settings. A profile's own proxy is set in Profiles."
+                    },
                     &submit("network-settings", "open", "system", "Open system settings"),
                 ),
                 folder,
@@ -94,6 +98,11 @@ pub(super) fn system(snap: &PageSnapshot) -> String {
 }
 
 pub(super) fn reset() -> String {
+    let confirmation = if cfg!(target_os = "macos") {
+        "Restore the browser preferences for this profile and turn off Stealth mode for all Sid windows?"
+    } else {
+        "Restore the browser preferences for this profile?"
+    };
     card(&row(
         "Restore settings to their original defaults",
         "Restore appearance, search, startup, downloads and site permissions. Bookmarks and history are kept.",
@@ -102,7 +111,7 @@ pub(super) fn reset() -> String {
             "confirm",
             "reset",
             "Reset settings",
-            "Restore the browser preferences for this profile?",
+            confirmation,
         ),
     ))
 }

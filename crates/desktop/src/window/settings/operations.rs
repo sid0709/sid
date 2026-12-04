@@ -40,15 +40,24 @@ impl BrowserWindow {
                 }
                 Operation::CheckForUpdates => self.check_release(window, cx),
                 Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
-                Operation::UpdateShields => self.update_shields(window, cx),
-                #[cfg(target_os = "windows")]
+                Operation::UpdateShields => crate::app::shields::update_now(cx),
+                Operation::SetShieldsEnabled(enabled) => {
+                    crate::app::shields::change(cx, |rules| rules.enabled = enabled);
+                }
+                Operation::BlockShieldSite(site) => {
+                    crate::app::shields::change(cx, |rules| rules.set_blocking(&site, true));
+                }
+                #[cfg(any(target_os = "macos", target_os = "windows"))]
                 Operation::SetCaptureExcluded(exclude) => {
-                    if let Err(error) = crate::app::capture::set_excluded(exclude, cx) {
+                    let result = crate::app::capture::set_excluded(exclude, cx);
+                    if let Err(error) = &result {
                         self.internal_pages
                             .status(format!("Could not change capture exclusion. {error}"), true);
                     }
                     self.publish_internal_pages(cx);
-                    self.refresh_settings_page();
+                    if cfg!(target_os = "windows") || result.is_err() {
+                        self.refresh_settings_page();
+                    }
                 }
                 Operation::ActivateSearch(entry) => {
                     self.activate_discovered_search(entry, window, cx)
@@ -107,7 +116,7 @@ impl BrowserWindow {
                 }
                 Operation::OpenDefaultApps => self.make_default_browser(window, cx),
                 Operation::OpenIncognito => {
-                    self.open_new_window(crate::app::WindowProfile::Incognito, window, cx);
+                    self.open_new_window(self.kind.incognito(), window, cx);
                 }
                 Operation::OpenCertificateManager => {
                     let exclude = cx

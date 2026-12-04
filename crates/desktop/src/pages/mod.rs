@@ -159,6 +159,9 @@ impl Pages {
         }
     }
 
+    pub(crate) fn set_shields(&self, shields: crate::app::shields::View) {
+        self.lock().snapshot.shields = shields;
+    }
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();
         if !std::mem::take(&mut state.pending) {

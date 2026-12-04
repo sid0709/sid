@@ -5,12 +5,17 @@ pub(crate) mod tabs;
 
 use std::time::{Duration, Instant};
 
-use gpui::{BoxShadow, Div, InteractiveElement, Styled, div, point, px, rgba};
+use gpui::{BoxShadow, Div, Stateful, div, point, prelude::*, px, rgb, rgba};
 
-use crate::lively::{DARK, LIGHT, Palette};
+use crate::{
+    app::WindowProfile,
+    icons::icon,
+    lively::{DARK, LIGHT, Palette},
+};
 
 pub(crate) const GUTTER: f32 = 8.;
 pub(crate) const TABS_WIDTH: f32 = 248.;
+pub(crate) const PRIVATE_BADGE_WIDTH: f32 = 26.;
 pub(crate) const WORKSPACES: [(&str, &str, u32); 3] = [
     ("Main", "home", 0x7a5af8),
     ("Engineering", "code", 0x3d6cf5),
@@ -33,6 +38,32 @@ pub(crate) fn palette(light: bool) -> Palette {
             ..DARK
         }
     }
+}
+
+pub(crate) fn private_badge(kind: WindowProfile, palette: Palette) -> Stateful<Div> {
+    let (glyph, help) = if matches!(kind, WindowProfile::Guest) {
+        (
+            "guest-fill",
+            "Guest: no profile's sign-ins, history or bookmarks are here, and nothing this window visits is kept",
+        )
+    } else {
+        (
+            "eye-off-fill",
+            "Incognito: nothing this window visits is kept, and its cookies go when it closes",
+        )
+    };
+    div()
+        .id("private-window-badge")
+        .w(px(PRIVATE_BADGE_WIDTH))
+        .h(px(24.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(rgb(palette.surface))
+        .child(icon(glyph, 12., palette.ink))
+        .tooltip(crate::sidebar::composer::tip(help, palette))
 }
 
 pub(crate) fn workspace_style(index: usize) -> (&'static str, u32) {

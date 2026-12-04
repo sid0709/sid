@@ -11,6 +11,26 @@ use crate::window::BrowserWindow;
 #[cfg(target_os = "linux")]
 mod offscreen;
 
+/// Cuts the page's view open where the element holding this is drawn, so that it shows
+/// over the page.
+pub(crate) fn capture(overlay: Rc<Cell<Option<OverlayRect>>>, radius: i32) -> impl IntoElement {
+    canvas(
+        move |bounds, _, _| {
+            overlay.set(Some(OverlayRect {
+                x: bounds.left().to_f64().floor() as i32,
+                y: bounds.top().to_f64().floor() as i32,
+                width: bounds.size.width.to_f64().ceil() as i32,
+                height: bounds.size.height.to_f64().ceil() as i32,
+                radius,
+            }));
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
+}
+
 #[derive(Default)]
 pub(crate) struct ViewportState {
     bounds: Rc<Cell<Option<Viewport>>>,
@@ -28,22 +48,12 @@ impl ViewportState {
     }
 
     pub(crate) fn capture_overlay(&self, radius: i32) -> impl IntoElement {
-        let overlay = self.overlay.clone();
-        canvas(
-            move |bounds, _, _| {
-                overlay.set(Some(OverlayRect {
-                    x: bounds.left().to_f64().floor() as i32,
-                    y: bounds.top().to_f64().floor() as i32,
-                    width: bounds.size.width.to_f64().ceil() as i32,
-                    height: bounds.size.height.to_f64().ceil() as i32,
-                    radius,
-                }));
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .inset_0()
-        .size_full()
+        capture(self.overlay.clone(), radius)
+    }
+
+    /// The page's cutout, for what draws over the page from outside the window's own tree.
+    pub(crate) fn overlay_cell(&self) -> Rc<Cell<Option<OverlayRect>>> {
+        self.overlay.clone()
     }
 
     pub(crate) fn clear_overlay(&self) {

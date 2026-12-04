@@ -149,7 +149,7 @@ fn preload(snap: &PageSnapshot) -> String {
     let web = &snap.preferences.web;
     let mut rows = row(
         "Preload pages",
-        "Let Chromium predict and load pages you may visit next.",
+        "Sid preloads pages which makes browsing and searching faster. Each profile keeps its own choice; a profile that uses a proxy preloads nothing.",
         &switch("preload", BACK, "Preload pages", web.preload_pages),
     );
     if web.preload_pages {

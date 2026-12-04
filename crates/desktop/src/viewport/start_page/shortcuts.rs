@@ -6,6 +6,14 @@ use crate::{
 };
 use gpui::{Context, Div, FontWeight, SharedString, div, prelude::*, px, rgba};
 
+const PRIVATE_STARTERS: &[(&str, &str)] = &[
+    ("Google", "https://www.google.com/"),
+    ("YouTube", "https://www.youtube.com/"),
+    ("Gmail", "https://mail.google.com/"),
+    ("GitHub", "https://github.com/"),
+    ("Wikipedia", "https://www.wikipedia.org/"),
+];
+
 pub(super) fn render(
     browser: &BrowserWindow,
     width: f32,
@@ -14,13 +22,19 @@ pub(super) fn render(
     color: u32,
     cx: &Context<BrowserWindow>,
 ) -> Div {
-    let sites = DIALS.into_iter().chain(
-        browser
-            .profile
-            .shortcuts
-            .iter()
-            .map(|link| (link.title.as_str(), link.url.as_str())),
-    );
+    let custom = browser
+        .profile
+        .shortcuts
+        .iter()
+        .map(|link| (link.title.as_str(), link.url.as_str()));
+    let sites: Vec<_> = if browser.kind.is_private() {
+        custom
+            .chain(PRIVATE_STARTERS.iter().copied())
+            .take(15)
+            .collect()
+    } else {
+        DIALS.into_iter().chain(custom).collect()
+    };
     div()
         .w_full()
         .max_w(px(if browser.profile.preferences.two_shortcut_rows { 530. } else { 820. }))
@@ -30,7 +44,7 @@ pub(super) fn render(
         .justify_center()
         .gap_x(px(6.))
         .gap_y(px(10.))
-        .children(sites.enumerate().map(|(index, (title, url))| {
+        .children(sites.into_iter().enumerate().map(|(index, (title, url))| {
             let url = url.to_owned();
             tile(index, title, Some(&url), width, palette, color).on_click(cx.listener(
                 move |view, event: &gpui::ClickEvent, window, cx| {

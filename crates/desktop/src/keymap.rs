@@ -17,6 +17,7 @@ actions!(
         ZoomOut,
         ResetZoom,
         CloseTab,
+        CloseWindow,
         ReopenTab,
         SearchTabs,
         NextTab,
@@ -72,13 +73,14 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-shift-e"), AskSelection, Some("Browser")),
         KeyBinding::new(&format!("{primary}-t"), NewTab, None),
         KeyBinding::new(&format!("{primary}-n"), NewWindow, Some("Browser")),
-        KeyBinding::new(&format!("{primary}-shift-n"), Incognito, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-shift-n"), Incognito, None),
         KeyBinding::new(&format!("{primary}-f"), FindPage, Some("Browser")),
         KeyBinding::new(&format!("{primary}-="), ZoomIn, Some("Browser")),
         KeyBinding::new(&format!("{primary}-shift-="), ZoomIn, Some("Browser")),
         KeyBinding::new(&format!("{primary}--"), ZoomOut, Some("Browser")),
         KeyBinding::new(&format!("{primary}-0"), ResetZoom, Some("Browser")),
         KeyBinding::new(&format!("{primary}-w"), CloseTab, None),
+        KeyBinding::new(&format!("{primary}-shift-w"), CloseWindow, None),
         KeyBinding::new(&format!("{primary}-shift-t"), ReopenTab, None),
         KeyBinding::new(&format!("{primary}-shift-a"), SearchTabs, None),
         KeyBinding::new("ctrl-tab", NextTab, None),
@@ -106,6 +108,8 @@ pub(crate) fn install(cx: &mut App) {
             KeyBinding::new("cmd-]", Forward, None),
         ]);
     }
+    // Bound last: in a field of many lines these keys come before the ones above.
+    cx.bind_keys(crate::address_bar::multiline_key_bindings());
     cx.on_action(|_: &Quit, cx| {
         let browser = cx
             .active_window()
@@ -134,6 +138,7 @@ pub(crate) fn install(cx: &mut App) {
                 MenuItem::action("New Window", NewWindow),
                 MenuItem::action("New Incognito Window", Incognito),
                 MenuItem::action("Close Tab", CloseTab),
+                MenuItem::action("Close Window", CloseWindow),
             ],
         },
         Menu {
@@ -164,6 +169,7 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
         BrowserShortcut::ZoomOut => Box::new(ZoomOut),
         BrowserShortcut::ResetZoom => Box::new(ResetZoom),
         BrowserShortcut::CloseTab => Box::new(CloseTab),
+        BrowserShortcut::CloseWindow => Box::new(CloseWindow),
         BrowserShortcut::ReopenTab => Box::new(ReopenTab),
         BrowserShortcut::SearchTabs => Box::new(SearchTabs),
         BrowserShortcut::NextTab => Box::new(NextTab),

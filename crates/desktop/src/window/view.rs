@@ -34,8 +34,11 @@ impl BrowserWindow {
         let sidebar_expanded = self.sidebar.expanded_width(width);
         let sidebar_width = sidebar_expanded * sidebar_progress;
         let mut palette = chrome::palette(self.is_light());
-        palette.accent = self.profile.accent;
-        if let Some(tint) = &self.profile.preferences.theme_tint {
+        let private = self.kind.is_private();
+        palette.accent = self.profile.accent.filter(|_| !private);
+        if private {
+            palette.canvas = 0x1d1d24;
+        } else if let Some(tint) = &self.profile.preferences.theme_tint {
             palette.canvas = tint.canvas_color(palette.canvas, self.is_light());
         }
         let horizontal = self.uses_horizontal_tabs(width);
@@ -64,7 +67,11 @@ impl BrowserWindow {
             .size_full()
             .relative()
             .flex()
-            .bg(chrome::canvas(palette, self.tabs.workspace()))
+            .bg(if private && self.profile.workspaces.is_empty() {
+                rgb(palette.canvas)
+            } else {
+                chrome::canvas(palette, self.tabs.workspace())
+            })
             .text_color(rgb(palette.ink))
             .text_size(px(13.))
             .line_height(px(17.))
@@ -190,10 +197,10 @@ impl BrowserWindow {
             )
             .on_action(cx.listener(|view, _: &NewTab, window, cx| view.request_new_tab(window, cx)))
             .on_action(cx.listener(|view, _: &NewWindow, window, cx| {
-                view.open_new_window(view.kind, window, cx);
+                view.open_new_window(view.kind.regular(), window, cx);
             }))
             .on_action(cx.listener(|view, _: &Incognito, window, cx| {
-                view.open_new_window(crate::app::WindowProfile::Incognito, window, cx);
+                view.open_new_window(view.kind.incognito(), window, cx);
             }))
             .on_action(cx.listener(|view, _: &FindPage, window, cx| view.show_find(window, cx)))
             .on_action(cx.listener(|view, _: &ZoomIn, _, cx| view.change_zoom(Some(true), cx)))
@@ -203,6 +210,10 @@ impl BrowserWindow {
                 if let Some(tab) = view.tabs.active() {
                     view.close(tab.id, window, cx);
                 }
+            }))
+            .on_action(cx.listener(|view, _: &CloseWindow, window, _| {
+                view.prepare_to_close(false);
+                window.remove_window();
             }))
             .on_action(cx.listener(|view, _: &ReopenTab, window, cx| view.reopen_tab(window, cx)))
             .on_action(cx.listener(|view, _: &SearchTabs, window, cx| {

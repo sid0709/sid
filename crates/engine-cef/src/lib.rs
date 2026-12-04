@@ -17,8 +17,13 @@ pub use automation::{FileTarget, PageInteraction, PageReply, PageRequest, Transl
 pub use downloads::{Download, DownloadState};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;
+#[cfg(target_os = "macos")]
+pub use host::macos::capture::set_window_capture_excluded;
 pub use host::{OverlayRect, Viewport};
-pub use runtime::{BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, Runtime, Startup, Storage};
+pub use runtime::{
+    BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, ProxyRoute, Runtime, Startup,
+    Storage,
+};
 pub use scheme::{Extension, InternalPage, InternalRequest};
 
 #[cfg(target_os = "linux")]

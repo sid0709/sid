@@ -23,7 +23,14 @@ pub(super) fn render(
         12..18 => "Good afternoon",
         _ => "Good evening",
     };
-    let greeting = SharedString::from(format!("{greeting}, {}", browser.profile_name(cx)));
+    let greeting = browser
+        .kind
+        .source_id()
+        .and_then(|id| crate::app::directory(cx).get(id))
+        .map_or_else(
+            || SharedString::from(greeting),
+            |profile| SharedString::from(format!("{greeting}, {}", profile.name)),
+        );
     let time = format!(
         "{}:{:02}",
         if hour.is_multiple_of(12) {

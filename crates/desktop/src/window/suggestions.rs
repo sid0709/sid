@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use browser_core::{SearchEngine, resolve_address_with_search, search_address};
+use browser_core::{Bookmark, Link, SearchEngine, resolve_address_with_search, search_address};
 use gpui::{AppContext as _, Context, Focusable as _, Task, Timer, Window, point, px};
 
 use super::BrowserWindow;
@@ -10,12 +10,32 @@ use crate::chrome::popup::Popup;
 pub(super) struct Suggestions {
     query: String,
     task: Option<Task<()>>,
-    pub(super) values: Vec<String>,
+    values: Vec<Suggestion>,
     pub(super) selected: Option<usize>,
+}
+
+pub(crate) enum Suggestion {
+    Search(String),
+    Bookmark(Link),
+    History(Link),
+}
+
+impl Suggestion {
+    pub(crate) fn label(&self) -> &str {
+        match self {
+            Self::Search(query) => query,
+            Self::Bookmark(link) | Self::History(link) if !link.title.is_empty() => &link.title,
+            Self::Bookmark(link) | Self::History(link) => &link.url,
+        }
+    }
 }
 
 impl BrowserWindow {
     pub(super) fn request_suggestions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kind.is_private() {
+            self.suggest_private_pages(window, cx);
+            return;
+        }
         let Some((engine, query)) = self.suggestion_query(window, cx) else {
             self.clear_suggestions(cx);
             return;
@@ -39,9 +59,58 @@ impl BrowserWindow {
                 {
                     return;
                 }
-                browser.show_suggestions(values, window, cx);
+                browser.show_suggestions(
+                    values.into_iter().map(Suggestion::Search).collect(),
+                    window,
+                    cx,
+                );
             });
         }));
+    }
+
+    fn suggest_private_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let input = self.address.read(cx);
+        let query = input.text().trim().to_lowercase();
+        if query.is_empty()
+            || query.starts_with('@')
+            || !input.focus_handle(cx).is_focused(window)
+            || self
+                .popup
+                .is_some_and(|popup| popup != Popup::SearchSuggestions)
+        {
+            self.clear_suggestions(cx);
+            return;
+        }
+        if self.suggestions.query == query {
+            return;
+        }
+        self.clear_suggestions(cx);
+        let matches = |page: &&Link| {
+            page.title.to_lowercase().contains(&query) || page.url.to_lowercase().contains(&query)
+        };
+        let bookmarks = self
+            .profile
+            .bookmarks
+            .iter()
+            .flat_map(|bookmark| match bookmark {
+                Bookmark::Page(page) => std::slice::from_ref(page),
+                Bookmark::Folder { pages, .. } => pages,
+            })
+            .filter(matches)
+            .cloned()
+            .map(Suggestion::Bookmark);
+        let history = self
+            .profile
+            .history
+            .iter()
+            .filter(matches)
+            .cloned()
+            .map(Suggestion::History);
+        let pages: Vec<_> = bookmarks.chain(history).take(7).collect();
+        self.suggestions.query = query;
+        if !pages.is_empty() {
+            self.show_suggestions(pages, window, cx);
+        }
     }
 
     fn suggestion_query(&self, window: &Window, cx: &gpui::App) -> Option<(SearchEngine, String)> {
@@ -51,6 +120,8 @@ impl BrowserWindow {
         let prefs = &self.profile.preferences;
         let keyword = query.split_whitespace().next().unwrap_or("");
         if self.profile_id.is_none()
+            // Asked from this computer itself, past the profile's proxy.
+            || self.uses_proxy(cx)
             || !prefs.search_suggestions
             || !prefs.default_site_search.is_empty()
             || self
@@ -73,7 +144,12 @@ impl BrowserWindow {
         Some((engine, query.into()))
     }
 
-    fn show_suggestions(&mut self, values: Vec<String>, window: &Window, cx: &mut Context<Self>) {
+    fn show_suggestions(
+        &mut self,
+        values: Vec<Suggestion>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         self.suggestions.values = values;
         self.popup = Some(Popup::SearchSuggestions);
         let width = window.viewport_size().width.to_f64() as f32;
@@ -97,7 +173,7 @@ impl BrowserWindow {
         }
     }
 
-    pub(crate) fn suggestion_items(&self) -> (&[String], Option<usize>) {
+    pub(crate) fn suggestion_items(&self) -> (&[Suggestion], Option<usize>) {
         (&self.suggestions.values, self.suggestions.selected)
     }
 
@@ -125,8 +201,13 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(text) = self.suggestions.values.get(index) {
-            let address = search_address(self.profile.search_engine.endpoint(), text);
+        if let Some(item) = self.suggestions.values.get(index) {
+            let address = match item {
+                Suggestion::Search(text) => {
+                    search_address(self.profile.search_engine.endpoint(), text)
+                }
+                Suggestion::Bookmark(link) | Suggestion::History(link) => link.url.clone(),
+            };
             self.clear_suggestions(cx);
             let new_tab = std::mem::take(&mut self.address_new_tab);
             self.open_url(address, new_tab, window, cx);

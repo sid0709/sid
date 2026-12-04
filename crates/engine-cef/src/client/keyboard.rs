@@ -78,6 +78,7 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
             (0x54, true) => Some(ReopenTab),
             (0x41, true) => Some(SearchTabs),
             (0x57, false) => Some(CloseTab),
+            (0x57, true) => Some(CloseWindow),
             (0x52, false) => Some(Reload),
             (0x44, false) => Some(Bookmark),
             (0x43, true) => Some(CopyAddress),

@@ -21,6 +21,11 @@ pub(crate) fn profile_mark(size: f32, id: Option<u64>, cx: &App) -> Div {
     avatar_ring(size, color)
 }
 
+/// The mark of a profile of the `index`th color, for one being made.
+pub(crate) fn color_mark(size: f32, index: usize) -> Div {
+    avatar_ring(size, PROFILE_COLORS[index % PROFILE_COLORS.len()])
+}
+
 fn avatar_ring(size: f32, color: u32) -> Div {
     div()
         .flex_none()

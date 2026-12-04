@@ -2,9 +2,7 @@ use std::{io, rc::Rc};
 
 use browser_core::{NEW_TAB, Profile, Session, Tabs};
 use engine_cef::Storage;
-use gpui::{
-    App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, point, px, size,
-};
+use gpui::{App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 
 use crate::window::{BrowserWindow, initial_profile, initial_tabs, local_now};
 
@@ -14,6 +12,7 @@ use super::{Profiles, directory, profile_state::ProfileStore, update_profiles};
 pub(crate) enum WindowProfile {
     Regular(u64),
     Guest,
+    /// A private window of a profile.
     Incognito(u64),
 }
 
@@ -29,7 +28,7 @@ impl WindowProfile {
         self.id().is_none()
     }
 
-    fn source_id(self) -> Option<u64> {
+    pub(crate) fn source_id(self) -> Option<u64> {
         match self {
             Self::Regular(id) | Self::Incognito(id) => Some(id),
             Self::Guest => None,
@@ -43,6 +42,16 @@ impl WindowProfile {
     pub(crate) fn incognito(self) -> Self {
         Self::Incognito(self.source_id().unwrap_or_default())
     }
+
+    /// The profile whose network the window uses, its proxy and its blocking; a guest
+    /// window uses the Default profile's.
+    pub(crate) fn network(self) -> u64 {
+        self.source_id().unwrap_or_default()
+    }
+
+    fn private_to(self, id: u64) -> bool {
+        matches!(self, Self::Incognito(parent) if parent == id)
+    }
 }
 
 pub(crate) fn profile_is_open(id: u64, cx: &App) -> bool {
@@ -55,6 +64,15 @@ pub(crate) fn profile_is_open(id: u64, cx: &App) -> bool {
                 .iter()
                 .any(|window| open.contains(&(*window).into()))
         })
+        || cx
+            .windows()
+            .into_iter()
+            .filter_map(|window| window.downcast::<BrowserWindow>())
+            .any(|window| {
+                window
+                    .read(cx)
+                    .is_ok_and(|browser| browser.kind.private_to(id))
+            })
 }
 
 pub(crate) fn open_browser(
@@ -149,7 +167,6 @@ pub(crate) fn open_transfer_window(
     engine: engine_cef::Engine,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
-    let kind = available_profile(kind, cx);
     let store = kind.source_id().map(|id| profile_store(id, cx));
     show_window(kind, tabs, store.as_ref(), engine, cx)
 }
@@ -249,7 +266,11 @@ fn show_window(
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
-            size(px(1280.), px(880.)),
+            if kind.is_private() {
+                size(px(1180.), px(780.))
+            } else {
+                size(px(1280.), px(880.))
+            },
             cx,
         ))),
         titlebar: Some(TitlebarOptions {
@@ -259,7 +280,7 @@ fn show_window(
                 WindowProfile::Guest => "Start Page — Sid Guest",
             }.into()),
             appears_transparent: cfg!(target_os = "macos"),
-            traffic_light_position: Some(point(px(16.), px(22.))),
+            traffic_light_position: super::window_buttons::position(),
         }),
         window_min_size: Some(size(px(620.), px(420.))),
         ..Default::default()
@@ -277,6 +298,7 @@ fn show_window(
             .or_default()
             .push(window);
     }
+    super::proxy::opened(kind.network(), cx);
     Ok(window)
 }
 

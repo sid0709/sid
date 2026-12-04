@@ -1638,6 +1638,7 @@ dependencies = [
  "memory-vault",
  "objc",
  "plist",
+ "proxy-relay",
  "quick-xml 0.38.4",
  "raw-window-handle",
  "ring",
@@ -1650,6 +1651,7 @@ dependencies = [
  "tempfile",
  "time",
  "toml 0.8.23",
+ "unicode-linebreak",
  "unicode-segmentation",
  "ureq",
  "url",
@@ -1888,6 +1890,7 @@ dependencies = [
  "getrandom 0.4.3",
  "objc",
  "raw-window-handle",
+ "serde",
  "serde_json",
  "tempfile",
  "ureq",
@@ -4544,6 +4547,18 @@ checksum = "4488a4a36b9a4ba6b9334a32a39971f77c1436ec82c38707bce707699cc3bbcb"
 dependencies = [
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "proxy-relay"
+version = "0.1.0"
+dependencies = [
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "webpki-roots",
 ]
 
 [[package]]

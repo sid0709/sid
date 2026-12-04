@@ -25,6 +25,8 @@ pub(crate) struct Page {
     inspector: Option<crate::inspector::Inspector>,
     closing: bool,
     idle: idle::Idle,
+    /// What the blocker did on the page, counted on Chromium's IO thread.
+    pub(crate) counts: Arc<crate::scheme::PageCounts>,
 }
 
 impl Page {
@@ -33,6 +35,7 @@ impl Page {
         platform: PageHost,
         accepts_focus: Arc<AtomicBool>,
         events: crate::client::Events,
+        counts: Arc<crate::scheme::PageCounts>,
     ) -> Self {
         Self {
             browser,
@@ -45,6 +48,7 @@ impl Page {
             inspector: None,
             closing: false,
             idle: idle::Idle::default(),
+            counts,
         }
     }
 

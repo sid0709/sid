@@ -55,8 +55,10 @@ pub(crate) enum Operation {
     CheckForUpdates,
     AddDictionaryWord(String),
     UpdateShields,
+    SetShieldsEnabled(bool),
+    BlockShieldSite(String),
     OpenExtensions(engine_cef::ExtensionsPage),
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     SetCaptureExcluded(bool),
     ActivateSearch(browser_core::InactiveSearch),
 }
@@ -180,9 +182,23 @@ impl State {
                 };
                 Operation::OpenExtensions(page)
             }
-            ("shields-update", "update") => Operation::UpdateShields,
-            #[cfg(target_os = "windows")]
-            ("capture-exclusion", value) if !self.snapshot.guest => {
+            ("shields-update", "update") => {
+                self.snapshot.shields.status.updating = true;
+                Operation::UpdateShields
+            }
+            ("shields-enabled", value) => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.shields.rules.enabled = enabled;
+                Operation::SetShieldsEnabled(enabled)
+            }
+            ("shields-block-site", site) => {
+                self.snapshot.shields.rules.set_blocking(site, true);
+                Operation::BlockShieldSite(site.into())
+            }
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            ("capture-exclusion", value) if cfg!(target_os = "macos") || !self.snapshot.guest => {
                 let Some(exclude) = toggle(value) else {
                     return false;
                 };

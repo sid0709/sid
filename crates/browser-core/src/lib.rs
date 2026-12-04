@@ -6,6 +6,7 @@ mod omnibox;
 mod preferences;
 mod profile;
 mod profiles;
+mod proxy;
 
 mod session;
 mod tabs;
@@ -31,6 +32,7 @@ pub use preferences::{
 };
 pub use profile::{Bookmark, BookmarkBar, Link, Profile, ProfileTransfer, SearchEngine, Theme};
 pub use profiles::{ProfileDirectory, ProfileIdentity};
+pub use proxy::{ProxyKind, ProxySettings};
 
 pub use session::Session;
 pub use tabs::{Tab, TabId, Tabs};

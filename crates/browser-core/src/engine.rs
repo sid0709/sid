@@ -59,6 +59,7 @@ pub enum BrowserShortcut {
     ZoomOut,
     ResetZoom,
     CloseTab,
+    CloseWindow,
     ReopenTab,
     SearchTabs,
     NextTab,

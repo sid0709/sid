@@ -64,7 +64,7 @@ impl RuntimeSettings {
         self.persist();
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(super) fn set_capture_excluded(&mut self, exclude: bool) {
         self.preferences.exclude_from_capture = exclude;
         self.persist();

@@ -21,6 +21,14 @@ use draft::Draft;
 const IDLE: &str = "Ask Sid to do something on this page";
 const BUSY: &str = "Tell Sid something while it works";
 
+/// A task as a place for one line shows it: its first, with a mark that there is more.
+fn first_line(task: &str) -> String {
+    match task.split_once('\n') {
+        Some((first, _)) => format!("{}…", first.trim_end()),
+        None => task.to_owned(),
+    }
+}
+
 #[derive(Clone)]
 enum Entry {
     User(String),
@@ -78,12 +86,8 @@ impl Sidebar {
         Self {
             open: false,
             reveal: Default::default(),
-            // A line of the composer's own, with the placeholder in the color the composer gives.
-            input: cx.new(|cx| {
-                AddressBar::with_placeholder(cx, "", IDLE)
-                    .height(17.)
-                    .placeholder_strength(1.)
-            }),
+            // Up to eight lines, as many as the composer shows before it scrolls.
+            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", IDLE).multiline(8)),
             run: None,
             selection: None,
             transcript: Vec::new(),
@@ -487,5 +491,19 @@ impl BrowserWindow {
         if updated {
             cx.notify();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::first_line;
+
+    #[test]
+    fn a_task_of_many_lines_shows_its_first_where_one_fits() {
+        assert_eq!(first_line("Open the docs"), "Open the docs");
+        assert_eq!(
+            first_line("Open the docs \nthen sum them up"),
+            "Open the docs…"
+        );
     }
 }

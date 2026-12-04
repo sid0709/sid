@@ -43,6 +43,9 @@ impl State {
                 snap.start_clock = profile.start_clock;
                 snap.start_greeting = profile.start_greeting;
                 snap.start_shortcuts = profile.start_shortcuts;
+                #[cfg(target_os = "macos")]
+                self.operations
+                    .push(super::Operation::SetCaptureExcluded(false));
             }
             "accent" => {
                 snap.accent = if value == "sid" {

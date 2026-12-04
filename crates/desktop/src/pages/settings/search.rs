@@ -38,7 +38,7 @@ pub(super) fn search(snap: &PageSnapshot) -> String {
     } else {
         card(&row(
             "Search suggestions",
-            "Send what you type in the address bar to Google, DuckDuckGo or Bing for suggestions. Guest and private windows keep it local.",
+            "What you type in the address is sent to the search engine, which suggests searches. Never from a private window, nor from a profile that uses a proxy.",
             &switch(
                 "search-suggestions",
                 "search",

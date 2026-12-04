@@ -74,7 +74,7 @@ pub(super) fn key_card(
                     .text_color(rgb(palette.muted))
                     .child("Waiting:"),
             )
-            .child(div().min_w_0().truncate().child(task.to_owned()))
+            .child(div().min_w_0().truncate().child(super::first_line(task)))
     });
     let link = div()
         .id(("sid-where-keys", index))

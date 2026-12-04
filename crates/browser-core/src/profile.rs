@@ -115,6 +115,8 @@ impl Profile {
     pub fn incognito(&self) -> Self {
         let mut profile = Self {
             bookmarks: self.bookmarks.clone(),
+            history: self.history.clone(),
+            reading_list: self.reading_list.clone(),
             shortcuts: self.shortcuts.clone(),
             horizontal_tabs: self.horizontal_tabs,
             show_full_urls: self.show_full_urls,
@@ -215,6 +217,49 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn incognito_reads_the_library_without_inheriting_permissions_or_startup_pages() {
+        use crate::SitePermission;
+
+        let address = "https://example.com/";
+        let origin = "https://example.com";
+        let page = Link::new("Example", address);
+        let mut regular = Profile {
+            bookmarks: vec![Bookmark::Page(page.clone())],
+            shortcuts: vec![page.clone()],
+            history: vec![page.clone()],
+            reading_list: vec![page],
+            theme: Theme::Light,
+            ..Profile::default()
+        };
+        regular.preferences.new_tab_url = address.into();
+        regular.preferences.search_suggestions = true;
+        let rule = regular
+            .site_preferences
+            .rules
+            .entry(origin.into())
+            .or_default();
+        rule.permissions.insert(SitePermission::Camera, true);
+        rule.permissions.insert(SitePermission::Microphone, false);
+        regular
+            .site_preferences
+            .cookie_exceptions
+            .insert(origin.into());
+
+        let private = regular.incognito();
+        assert_eq!(private.bookmarks, regular.bookmarks);
+        assert_eq!(private.shortcuts, regular.shortcuts);
+        assert_eq!(private.history, regular.history);
+        assert_eq!(private.reading_list, regular.reading_list);
+        assert_eq!(private.new_tab_address(), NEW_TAB);
+        assert!(!private.restore_session && !private.preferences.search_suggestions);
+        assert!(private.preferences.web.block_third_party_cookies);
+        assert!(private.site_preferences.cookie_exceptions.is_empty());
+        let permissions = &private.site_preferences.rules[origin].permissions;
+        assert!(!permissions.contains_key(&SitePermission::Camera));
+        assert_eq!(permissions.get(&SitePermission::Microphone), Some(&false));
+    }
 
     #[test]
     fn full_url_preference_defaults_off_and_persists() {

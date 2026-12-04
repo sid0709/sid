@@ -1,4 +1,5 @@
 mod address;
+mod proxy;
 mod trailing;
 
 use browser_core::NavigationCommand;
@@ -69,16 +70,26 @@ pub(crate) fn render(
     let padding = if horizontal { 12. } else { 4. };
     let trailing_inset = trailing_inset(horizontal);
     let nav_buttons = 3 + u8::from(hidden_tabs) + u8::from(browser.profile.show_home_button);
-    let navigation_width =
-        inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP) - MENU_BUTTON_GAP;
-    let compact_agent = page_width < navigation_width + 412.;
-    let trailing_width = trailing::width(browser, compact_agent);
+    let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP)
+        - MENU_BUTTON_GAP
+        + if hidden_tabs && browser.kind.is_private() {
+            chrome::PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP
+        } else {
+            0.
+        };
+    let chip = proxy::chip(browser, palette, window, cx);
+    // The proxy's chip sits just after the address, and takes its room from it.
+    let beside = chip.as_ref().map_or(0., |chip| chip.width + 8.);
+    let compact_agent = page_width < navigation_width + 412. + beside;
+    let trailing_width = trailing::width(browser, compact_agent, horizontal);
     let inner = page_width - padding - trailing_inset - 16.;
     let available = (inner - navigation_width - trailing_width).max(50.);
     let centered = inner - 2. * navigation_width.max(trailing_width);
-    let address_width = centered.max(320.).min(640.).min(available);
+    let address_width = (centered - beside)
+        .clamp(320., 640.)
+        .min((available - beside).max(50.));
     let nav = navigation(browser, hidden_tabs, inset, palette, cx);
-    let trailing = trailing::render(browser, compact_agent, palette, cx);
+    let trailing = trailing::render(browser, compact_agent, horizontal, palette, cx);
     div()
         .id("page-bar")
         .w_full()
@@ -97,7 +108,20 @@ pub(crate) fn render(
                 .min_w(px(navigation_width))
                 .child(nav),
         )
-        .child(address::render(browser, address_width, palette, window, cx))
+        .child({
+            let address = address::render(browser, address_width, palette, window, cx);
+            match chip {
+                Some(chip) => div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(address)
+                    .child(chip.element)
+                    .into_any_element(),
+                None => address.into_any_element(),
+            }
+        })
         .child(
             div()
                 .flex()
@@ -125,10 +149,14 @@ fn navigation(
         .items_center()
         .gap(px(2.))
         .when(hidden, |row| {
-            row.child(chrome::drag_region(inset)).child(
-                chrome_button("rail", 34., palette, true)
-                    .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
-            )
+            row.child(chrome::drag_region(inset))
+                .child(
+                    chrome_button("rail", 34., palette, true)
+                        .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
+                )
+                .when(browser.kind.is_private(), |row| {
+                    row.child(chrome::private_badge(browser.kind, palette))
+                })
         })
         .child(chrome_button("back", 34., palette, nav.can_go_back).when(
             nav.can_go_back,

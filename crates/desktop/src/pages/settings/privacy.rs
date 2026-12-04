@@ -17,34 +17,46 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
             )
         })
         .collect();
-    let cookies = group(
-        "Third-party cookies",
-        "",
-        &[
-            row(
+    let cookies = if snap.guest {
+        group(
+            "Third-party cookies",
+            "",
+            &row(
                 "Block third-party cookies",
-                "Limit cookies from other sites on pages you visit.",
-                &switch(
-                    "third-party-cookies",
-                    "privacy",
+                "Chromium blocks third-party cookies in private windows.",
+                "On",
+            ),
+        )
+    } else {
+        group(
+            "Third-party cookies",
+            "",
+            &[
+                row(
                     "Block third-party cookies",
-                    web.block_third_party_cookies,
+                    "Limit cookies from other sites on pages you visit.",
+                    &switch(
+                        "third-party-cookies",
+                        "privacy",
+                        "Block third-party cookies",
+                        web.block_third_party_cookies,
+                    ),
                 ),
-            ),
-            row(
-                "Sites allowed to use third-party cookies",
-                "",
-                &form(
-                    "cookie-exception",
-                    "privacy",
-                    &input("value", "Site address", "", "example.com"),
-                    "Add",
+                row(
+                    "Sites allowed to use third-party cookies",
+                    "",
+                    &form(
+                        "cookie-exception",
+                        "privacy",
+                        &input("value", "Site address", "", "example.com"),
+                        "Add",
+                    ),
                 ),
-            ),
-            exceptions,
-        ]
-        .concat(),
-    );
+                exceptions,
+            ]
+            .concat(),
+        )
+    };
     let dns = snap
         .secure_dns
         .filter(|_| !snap.guest)
@@ -55,7 +67,7 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
                 .collect();
             row(
                 "Secure DNS",
-                "Choose how Chromium resolves names across Sid.",
+                "Make it harder for people with access to your internet traffic to see which sites you visit. Sid uses a secure connection to look up a site’s IP address in the DNS (Domain Name System). For every profile, except a profile that uses a proxy, whose sites its proxy looks up.",
                 &popup(
                     "secure-dns",
                     "privacy",
@@ -114,24 +126,21 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
 
 fn capture(snap: &PageSnapshot) -> String {
     let title = "Stealth mode";
-    if cfg!(target_os = "windows") && !snap.guest {
-        card(&row(
-            title,
-            "Ask Windows to leave Sid windows out of supported screenshots, recordings, and screen sharing.",
-            &switch(
-                "capture-exclusion",
-                "privacy",
-                title,
-                snap.exclude_from_capture,
-            ),
-        ))
-    } else if cfg!(target_os = "macos") {
-        card(&row(
-            title,
-            "macOS does not offer app-wide capture exclusion for browser windows.",
-            "",
-        ))
+    let detail = if cfg!(target_os = "macos") {
+        "Asks macOS to leave Sid windows out of supported screenshots, recordings, and screen sharing. The menu bar and Dock still show. The agent still sees its pages."
+    } else if cfg!(target_os = "windows") && !snap.guest {
+        "Ask Windows to leave Sid windows out of supported screenshots, recordings, and screen sharing."
     } else {
-        String::new()
-    }
+        return String::new();
+    };
+    card(&row(
+        title,
+        detail,
+        &switch(
+            "capture-exclusion",
+            "privacy",
+            title,
+            snap.exclude_from_capture,
+        ),
+    ))
 }

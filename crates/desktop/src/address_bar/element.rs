@@ -190,12 +190,11 @@ impl gpui::Element for AddressElement {
 
 impl gpui::Render for AddressBar {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        div()
+        let field = div()
             .flex()
             .flex_1()
             .min_w_0()
             .overflow_hidden()
-            .key_context("AddressBar")
             .track_focus(&self.focus_handle)
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::backspace))
@@ -213,9 +212,14 @@ impl gpui::Render for AddressBar {
             .on_action(cx.listener(Self::copy))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up));
+        if self.multiline.is_some() {
+            return self.in_rows(field, cx);
+        }
+        field
+            .key_context("AddressBar")
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .h(px(self.height))
+            .h(px(32.))
             .items_center()
             .child(AddressElement { input: cx.entity() })
     }

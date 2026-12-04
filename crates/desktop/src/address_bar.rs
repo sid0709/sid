@@ -1,11 +1,15 @@
 mod editing;
 mod element;
 mod ime;
+mod multiline;
+mod rows;
 
 use gpui::{
     App, Bounds, Context, FocusHandle, Focusable, Pixels, ShapedLine, SharedString, actions,
 };
 use std::ops::Range;
+
+pub(crate) use multiline::key_bindings as multiline_key_bindings;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// What stands for each letter of a hidden text.
@@ -41,8 +45,8 @@ pub struct AddressBar {
     placeholder: SharedString,
     /// How strong the placeholder is, of the text's own color.
     placeholder_strength: f32,
-    /// How tall the field stands.
-    height: f32,
+    /// What a field of many lines keeps besides. A field of one line has none.
+    multiline: Option<multiline::Multiline>,
     selected_range: Range<usize>,
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
@@ -70,7 +74,7 @@ impl AddressBar {
             content,
             placeholder: placeholder.into(),
             placeholder_strength: 0.65,
-            height: 32.,
+            multiline: None,
             selected_range: end..end,
             selection_reversed: false,
             marked_range: None,
@@ -86,9 +90,15 @@ impl AddressBar {
         self
     }
 
-    pub(crate) fn height(mut self, height: f32) -> Self {
-        self.height = height;
+    /// A field of many lines, which grows to `most` of them and then scrolls.
+    pub(crate) fn multiline(mut self, most: usize) -> Self {
+        self.multiline = Some(multiline::Multiline::new(most));
         self
+    }
+
+    /// Whether an input method is still composing text in the field.
+    pub(crate) fn is_composing(&self) -> bool {
+        self.marked_range.is_some()
     }
 
     pub(crate) fn has_selection(&self) -> bool {
@@ -105,6 +115,7 @@ impl AddressBar {
         self.selected_range = end..end;
         self.selection_reversed = false;
         self.marked_range = None;
+        self.moved();
         cx.notify();
     }
 

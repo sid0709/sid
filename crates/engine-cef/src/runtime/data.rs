@@ -10,6 +10,9 @@ use crate::{PageReply, PageRequest};
 
 impl Engine {
     pub fn add_dictionary_word(&self, word: &str) -> bool {
+        if self.guest {
+            return false;
+        }
         let Some(host) = self
             .active
             .and_then(|id| self.pages.get(&id))

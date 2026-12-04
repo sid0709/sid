@@ -99,11 +99,12 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let saved = self
-            .tabs
-            .iter()
-            .find(|tab| tab.id == id && tab.address != NEW_TAB)
-            .is_some_and(|tab| self.profile.save_to_reading_list(tab.label(), &tab.address));
+        let saved = !self.kind.is_private()
+            && self
+                .tabs
+                .iter()
+                .find(|tab| tab.id == id && tab.address != NEW_TAB)
+                .is_some_and(|tab| self.profile.save_to_reading_list(tab.label(), &tab.address));
         if saved {
             self.save_profile();
         }
@@ -158,7 +159,7 @@ impl BrowserWindow {
         let mut tabs = browser_core::Tabs::default();
         tabs.open_batch(addresses, None, true);
         let kind = if private {
-            crate::app::WindowProfile::Incognito
+            self.kind.incognito()
         } else {
             self.kind
         };

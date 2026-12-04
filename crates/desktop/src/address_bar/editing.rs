@@ -6,7 +6,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::{
     AddressBar, Backspace, Copy, Cut, Delete, End, Home, Left, Paste, Right, SelectAll, SelectLeft,
-    SelectRight, ShowCharacterPalette,
+    SelectRight, ShowCharacterPalette, rows,
 };
 
 impl AddressBar {
@@ -37,6 +37,10 @@ impl AddressBar {
     pub(super) fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
         self.selected_range = 0..self.content.len();
         self.selection_reversed = false;
+        // Selecting everything leaves the rows of a field where they are.
+        if let Some(field) = &mut self.multiline {
+            field.forget();
+        }
         cx.notify();
     }
 
@@ -64,7 +68,12 @@ impl AddressBar {
 
     pub(super) fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.replace_text_in_range(None, &text.replace(['\n', '\r'], " "), window, cx);
+            let text = if self.multiline.is_some() {
+                rows::own_lines(&text)
+            } else {
+                text.replace(['\n', '\r'], " ")
+            };
+            self.replace_text_in_range(None, &text, window, cx);
         }
     }
 
@@ -101,6 +110,10 @@ impl AddressBar {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus_handle);
+        if self.multiline.is_some() {
+            self.press(event, window, cx);
+            return;
+        }
         self.selecting = true;
         let index = self.index_for_position(event.position);
         if event.modifiers.shift {
@@ -125,13 +138,14 @@ impl AddressBar {
         }
     }
 
-    fn move_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+    pub(super) fn move_to(&mut self, offset: usize, cx: &mut Context<Self>) {
         self.selected_range = offset..offset;
         self.selection_reversed = false;
+        self.moved();
         cx.notify();
     }
 
-    fn select_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+    pub(super) fn select_to(&mut self, offset: usize, cx: &mut Context<Self>) {
         if self.selection_reversed {
             self.selected_range.start = offset;
         } else {
@@ -141,6 +155,7 @@ impl AddressBar {
             self.selection_reversed = !self.selection_reversed;
             self.selected_range = self.selected_range.end..self.selected_range.start;
         }
+        self.moved();
         cx.notify();
     }
 
@@ -169,7 +184,7 @@ impl AddressBar {
         self.content_offset(line.closest_index_for_x(position.x - bounds.left()))
     }
 
-    fn previous_boundary(&self, offset: usize) -> usize {
+    pub(super) fn previous_boundary(&self, offset: usize) -> usize {
         self.content
             .grapheme_indices(true)
             .rev()
@@ -177,7 +192,7 @@ impl AddressBar {
             .unwrap_or(0)
     }
 
-    fn next_boundary(&self, offset: usize) -> usize {
+    pub(super) fn next_boundary(&self, offset: usize) -> usize {
         self.content
             .grapheme_indices(true)
             .find_map(|(index, _)| (index > offset).then_some(index))

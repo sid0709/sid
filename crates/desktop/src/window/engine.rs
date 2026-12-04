@@ -14,6 +14,7 @@ impl BrowserWindow {
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
         self.refresh_shared_profile(cx);
+        self.watch_shield_counts(cx);
         #[cfg(target_os = "windows")]
         if let Err(error) = self.engine.update_extensions_capture(
             cx.global::<crate::app::RuntimeSettings>()
@@ -157,11 +158,12 @@ impl BrowserWindow {
                             self.discover_search(id, window, cx);
                             self.capture_tab_preview(id, window, cx);
                         }
-                        let recorded = visited
-                            .and_then(|id| self.tabs.iter().find(|tab| tab.id == id))
-                            .is_some_and(|tab| {
-                                self.profile.record_visit(tab.label(), &tab.address)
-                            });
+                        let recorded = !self.kind.is_private()
+                            && visited
+                                .and_then(|id| self.tabs.iter().find(|tab| tab.id == id))
+                                .is_some_and(|tab| {
+                                    self.profile.record_visit(tab.label(), &tab.address)
+                                });
                         if recorded {
                             self.save_profile();
                         }
@@ -169,6 +171,9 @@ impl BrowserWindow {
                     }
                 }
             }
+        }
+        if self.closing {
+            return false;
         }
         if self.full_agent || self.shows_start_page() {
             if self.engine.has_active_page() {

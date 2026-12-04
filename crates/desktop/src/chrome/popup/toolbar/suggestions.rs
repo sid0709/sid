@@ -1,6 +1,9 @@
 use gpui::{Context, Div, div, prelude::*, px, rgb};
 
-use crate::{lively::Palette, window::BrowserWindow};
+use crate::{
+    lively::Palette,
+    window::{BrowserWindow, suggestions::Suggestion},
+};
 
 use super::rows::{actionable, menu_row};
 
@@ -14,7 +17,16 @@ pub(in crate::chrome::popup) fn suggestions(
         .p(px(6.))
         .children(values.iter().enumerate().map(|(index, value)| {
             actionable(
-                menu_row(("suggestion", index), "search", value.to_owned(), palette),
+                menu_row(
+                    ("suggestion", index),
+                    match value {
+                        Suggestion::Bookmark(_) => "bookmark",
+                        Suggestion::History(_) => "history",
+                        Suggestion::Search(_) => "search",
+                    },
+                    value.label().to_owned(),
+                    palette,
+                ),
                 palette,
             )
             .when(selected == Some(index), |row| row.bg(rgb(palette.wash)))

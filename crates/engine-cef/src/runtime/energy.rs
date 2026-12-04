@@ -5,7 +5,7 @@ use cef::{
     value_create,
 };
 
-use super::Engine;
+use super::{Engine, preferences::set_preference};
 
 const KEY: &str = "performance_tuning.battery_saver_mode.state";
 
@@ -40,9 +40,7 @@ impl Engine {
             .ok_or("This Chromium build does not expose Energy Saver.")?;
         let mut value =
             value_create().ok_or("Chromium could not create the Energy Saver preference.")?;
-        if value.set_int(mode as i32) == 0
-            || manager.set_preference(Some(&key), Some(&mut value), None) == 0
-        {
+        if value.set_int(mode as i32) == 0 || !set_preference(&manager, &key, Some(&mut value)) {
             return Err("Chromium rejected the Energy Saver mode.");
         }
         Ok(())

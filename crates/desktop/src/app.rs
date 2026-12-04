@@ -1,4 +1,4 @@
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) mod capture;
 pub(crate) mod command_line;
 pub(crate) mod default_browser;
@@ -10,6 +10,9 @@ pub(crate) use runtime_preferences::RuntimeSettings;
 mod browser;
 mod lifecycle;
 mod profile_state;
+pub(crate) mod proxy;
+pub(crate) mod shields;
+mod window_buttons;
 
 pub(crate) use lifecycle::request_quit;
 use lifecycle::{install_close_handler, poll_engine};
@@ -64,10 +67,6 @@ pub(crate) fn profile_folder(id: u64, cx: &App) -> PathBuf {
 
 pub(crate) fn engine_log_path(cx: &App) -> PathBuf {
     cx.global::<Profiles>().runtime.log_path()
-}
-
-pub(crate) fn shield_directory(cx: &App) -> PathBuf {
-    cx.global::<Profiles>().root.join("Shields")
 }
 
 pub(crate) fn update_profiles<T>(
@@ -132,6 +131,12 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
                 return;
             }
         };
+        #[cfg(target_os = "macos")]
+        if let Err(error) = engine_cef::set_window_capture_excluded(
+            engine_settings.preferences().exclude_from_capture,
+        ) {
+            eprintln!("Sid: could not restore the window capture preference: {error}");
+        }
         cx.set_global(engine_settings);
         cx.set_global(agent);
         keymap::install(cx);
@@ -151,9 +156,8 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             stores: HashMap::new(),
             picker: None,
         });
-        let shields = shield_directory(cx);
-        cx.background_spawn(async move { engine_cef::shields::load_and_refresh(&shields) })
-            .detach();
+        proxy::start(cx);
+        shields::start(cx);
         cx.spawn(async move |cx| poll_engine(pump, incoming_urls, cx).await)
             .detach();
         cx.on_window_closed(|cx| {

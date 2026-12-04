@@ -333,7 +333,7 @@ impl Sidebar {
                                 .rounded(px(7.))
                                 .cursor_pointer()
                                 .hover(|style| style.bg(rgb(palette.wash)))
-                                .child(goal.clone())
+                                .child(super::first_line(goal))
                                 .on_click(cx.listener(move |browser, _, _, cx| {
                                     browser.sidebar.restore_chat(index);
                                     cx.notify();

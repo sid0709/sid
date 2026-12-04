@@ -129,7 +129,6 @@ pub struct WebPreferences {
     pub block_third_party_cookies: bool,
     pub preload_pages: bool,
     pub extended_preload: bool,
-    pub shields: ShieldPreferences,
 }
 
 impl Default for WebPreferences {
@@ -153,7 +152,6 @@ impl Default for WebPreferences {
             block_third_party_cookies: false,
             preload_pages: true,
             extended_preload: false,
-            shields: ShieldPreferences::default(),
         }
     }
 }

@@ -41,6 +41,7 @@ pub(crate) enum Popup {
     TaskManager,
     Site,
     Shields,
+    Proxy,
     Extensions,
     Profile,
     Tab(TabId),
@@ -73,6 +74,7 @@ impl Popup {
             Self::More
                 | Self::Profile
                 | Self::Shields
+                | Self::Proxy
                 | Self::Extensions
                 | Self::ReadingList
                 | Self::TranslateLanguages
@@ -145,6 +147,7 @@ pub(crate) fn panel(
             Popup::AddBookmark => input(browser, "New Bookmark", "Add Address", palette, cx),
             Popup::Site => menus::site(browser, palette, cx),
             Popup::Shields => toolbar::shields(browser, palette, cx),
+            Popup::Proxy => toolbar::proxy(browser, palette, cx),
             Popup::Extensions => toolbar::extensions(browser, palette, cx),
             Popup::Profile => toolbar::profile(browser, palette, cx),
             Popup::Workspaces => menus::workspaces(browser, palette, cx),
@@ -174,7 +177,10 @@ pub(crate) fn panel(
         }))
         .border_1()
         .border_color(rgb(palette.outline))
-        .bg(rgb(if popup.toolbar_menu() {
+        .bg(rgb(if matches!(popup, Popup::Shields | Popup::Proxy) {
+            // The raised plane Lively puts its popovers on.
+            crate::controls::Tones::of(palette).raised
+        } else if popup.toolbar_menu() {
             toolbar::surface(palette)
         } else {
             palette.surface
