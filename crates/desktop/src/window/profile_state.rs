@@ -4,6 +4,9 @@ use super::BrowserWindow;
 
 impl BrowserWindow {
     pub(crate) fn save_profile(&mut self) {
+        if self.kind.is_private() {
+            return;
+        }
         if let (Some(disk), Some((_, previous))) = (&self.disk, &self.profile_baseline) {
             disk.commit(previous, &self.profile);
             self.read_profile();
@@ -14,6 +17,16 @@ impl BrowserWindow {
         if let (Some(disk), Some((revision, _))) = (&self.disk, &self.profile_baseline)
             && *revision != disk.revision()
         {
+            if self.kind.is_private() {
+                let (revision, source) = disk.snapshot();
+                self.profile.bookmarks.clone_from(&source.bookmarks);
+                self.profile.history.clone_from(&source.history);
+                self.profile.reading_list.clone_from(&source.reading_list);
+                self.profile.shortcuts.clone_from(&source.shortcuts);
+                self.profile_baseline = Some((revision, source));
+                cx.notify();
+                return;
+            }
             let old_theme = self.profile.theme;
             self.read_profile();
             if self.profile.theme != old_theme {

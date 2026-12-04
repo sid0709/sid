@@ -59,6 +59,7 @@ pub enum BrowserShortcut {
     ZoomOut,
     ResetZoom,
     CloseTab,
+    CloseWindow,
     ReopenTab,
     SearchTabs,
     NextTab,
@@ -77,6 +78,15 @@ pub enum BrowserShortcut {
     CaretBrowsing,
     TabSidebar,
     Stop,
+}
+
+/// Where a link the page asked to open should go: ⌘ or middle click opens it in the
+/// background, ⇧⌘ in the foreground, and ⇧ in a new window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkTarget {
+    Background,
+    Foreground,
+    Window,
 }
 
 #[derive(Debug)]
@@ -102,6 +112,12 @@ pub enum EngineEvent {
     },
     Focused(TabId),
     Permission(TabId, PermissionPrompt),
+    /// A link the page opened with a modifier key, or a middle click.
+    OpenLink(TabId, String, LinkTarget),
+    /// Whether the page is playing sound from an audio or video output stream.
+    Audible(TabId, bool),
+    /// The page's renderer process ended unexpectedly.
+    Crashed(TabId),
 }
 
 #[derive(Debug)]

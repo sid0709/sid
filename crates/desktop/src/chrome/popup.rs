@@ -41,6 +41,7 @@ pub(crate) enum Popup {
     TaskManager,
     Site,
     Shields,
+    Proxy,
     Extensions,
     Profile,
     Tab(TabId),
@@ -55,16 +56,27 @@ pub(crate) enum Popup {
     AddFavorite,
     AddWorkspace,
     GroupTab(TabId),
+    /// Renames the group the tab is in.
+    RenameGroup(TabId),
     AddShortcut,
+    /// The menus that hang from the agent panel's composer.
+    SidOptions,
+    SidAutonomy,
+    SidModel,
 }
 
 impl Popup {
+    pub(crate) fn composer(self) -> bool {
+        matches!(self, Self::SidOptions | Self::SidAutonomy | Self::SidModel)
+    }
+
     pub(crate) fn toolbar_menu(self) -> bool {
         matches!(
             self,
             Self::More
                 | Self::Profile
                 | Self::Shields
+                | Self::Proxy
                 | Self::Extensions
                 | Self::ReadingList
                 | Self::TranslateLanguages
@@ -81,6 +93,7 @@ impl Popup {
                 | Self::AddFavorite
                 | Self::AddWorkspace
                 | Self::GroupTab(_)
+                | Self::RenameGroup(_)
         )
     }
 
@@ -120,7 +133,10 @@ pub(crate) fn panel(
             | Popup::TabBar
             | Popup::BookmarkBar
             | Popup::Tab(_)
-            | Popup::BookmarkItem(..) => div(),
+            | Popup::BookmarkItem(..)
+            | Popup::SidOptions
+            | Popup::SidAutonomy
+            | Popup::SidModel => div(),
             Popup::TabSearch => context::tab_search(browser, palette, cx),
             Popup::SearchSuggestions => toolbar::suggestions(browser, palette, cx),
             Popup::LassoActions => lasso::panel(browser, palette, cx),
@@ -134,6 +150,7 @@ pub(crate) fn panel(
             Popup::AddBookmark => input(browser, "New Bookmark", "Add Address", palette, cx),
             Popup::Site => menus::site(browser, palette, cx),
             Popup::Shields => toolbar::shields(browser, palette, cx),
+            Popup::Proxy => toolbar::proxy(browser, palette, cx),
             Popup::Extensions => toolbar::extensions(browser, palette, cx),
             Popup::Profile => toolbar::profile(browser, palette, cx),
             Popup::Workspaces => menus::workspaces(browser, palette, cx),
@@ -147,6 +164,7 @@ pub(crate) fn panel(
             Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
             Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
             Popup::GroupTab(_) => input(browser, "Tab Group", "Group Tab", palette, cx),
+            Popup::RenameGroup(_) => input(browser, "Tab Group", "Rename Group", palette, cx),
             Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),
             Popup::AddShortcut => input(browser, "Add a Shortcut", "Add Address", palette, cx),
         });
@@ -163,7 +181,10 @@ pub(crate) fn panel(
         }))
         .border_1()
         .border_color(rgb(palette.outline))
-        .bg(rgb(if popup.toolbar_menu() {
+        .bg(rgb(if matches!(popup, Popup::Shields | Popup::Proxy) {
+            // The raised plane Lively puts its popovers on.
+            crate::controls::Tones::of(palette).raised
+        } else if popup.toolbar_menu() {
             toolbar::surface(palette)
         } else {
             palette.surface

@@ -1,7 +1,9 @@
+mod agent;
 mod data_range;
 mod mutations;
 mod operations;
 
+pub(crate) use agent::AgentRequest;
 pub(crate) use operations::{Operation, Transfer};
 mod context_documents;
 mod frame;
@@ -18,6 +20,8 @@ use browser_core::{
 };
 use engine_cef::Engine;
 
+use crate::agent_settings::AgentHub;
+
 const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
 // Match the Chromium and CEF runtime in third_party/cef/manifest.toml.
 const CHROMIUM_VERSION: &str = "156.0.8078.100";
@@ -30,7 +34,6 @@ pub(crate) struct PageUpdate {
     pub show_home_button: bool,
     pub accent: Option<u32>,
     pub open_profiles: bool,
-    pub reveal_agent_config: bool,
     pub search_engine: SearchEngine,
     pub restore_session: bool,
     pub site: SitePreferences,
@@ -52,10 +55,15 @@ struct State {
     context_documents: context_documents::Documents,
     pending: bool,
     open_profiles: bool,
-    reveal_agent_config: bool,
     operations: Vec<Operation>,
     private_requested: bool,
-    agent_credentials_requested: bool,
+    /// The agent's settings, which every window shares.
+    hub: AgentHub,
+    incognito: bool,
+    /// Whether this window has a run on.
+    agent_running: bool,
+    agent_requests: Vec<AgentRequest>,
+    vault_requests: Vec<crate::vault::Asked>,
 }
 
 #[derive(Clone)]
@@ -71,8 +79,10 @@ pub(crate) struct ProfileInfo<'a> {
 impl Pages {
     pub(crate) fn new(
         engine: &mut Engine,
+        hub: AgentHub,
         profile: &Profile,
         guest: bool,
+        incognito: bool,
         system_light: bool,
     ) -> Self {
         let pages = Self(Arc::new(Mutex::new(State {
@@ -87,10 +97,13 @@ impl Pages {
             context_documents: context_documents::Documents::default(),
             pending: false,
             open_profiles: false,
-            reveal_agent_config: false,
             operations: Vec::new(),
             private_requested: false,
-            agent_credentials_requested: false,
+            hub,
+            incognito,
+            agent_running: false,
+            agent_requests: Vec::new(),
+            vault_requests: Vec::new(),
         })));
         let provider = pages.clone();
         engine.set_internal_pages(move |request| provider.respond(request));
@@ -107,6 +120,7 @@ impl Pages {
         graphics: (bool, bool),
         secure_dns: Option<browser_core::SecureDns>,
         runtime: browser_core::RuntimePreferences,
+        policy: crate::app::policy::PolicySource,
         energy_saver: Option<engine_cef::EnergySaver>,
     ) {
         let mut state = self.lock();
@@ -114,10 +128,9 @@ impl Pages {
         if !state.pending {
             let status = state.snapshot.status.take();
             let google_pending = state.snapshot.google_pending;
-            let agent_credentials = state.snapshot.agent_credentials;
-            let model_catalog = state.snapshot.model_catalog.clone();
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
+            let vault = state.snapshot.vault.take();
             state.snapshot = snapshot(
                 profile,
                 agent_open,
@@ -128,15 +141,15 @@ impl Pages {
             );
             state.snapshot.status = status;
             state.snapshot.private_rows = records;
+            state.snapshot.vault = vault;
             state.snapshot.google_pending = google_pending;
-            state.snapshot.agent_credentials = agent_credentials;
-            state.snapshot.model_catalog = model_catalog;
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
             state.snapshot.secure_dns = secure_dns;
             state.snapshot.energy_saver = energy_saver;
             state.snapshot.exclude_from_capture = runtime.exclude_from_capture;
             state.snapshot.background_apps = runtime.background_apps;
+            state.snapshot.policy = policy;
             state.snapshot.profile_id = profile_info.id;
             if !state.snapshot.guest {
                 state.snapshot.profiles = profile_info.profiles.to_vec();
@@ -148,17 +161,15 @@ impl Pages {
         }
     }
 
-    pub(crate) fn set_model_catalog(&self, models: Arc<Vec<crate::model_catalog::Model>>) {
-        self.lock().snapshot.model_catalog = models;
+    pub(crate) fn set_shields(&self, shields: crate::app::shields::View) {
+        self.lock().snapshot.shields = shields;
     }
-
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();
         if !std::mem::take(&mut state.pending) {
             return None;
         }
         let open_profiles = std::mem::take(&mut state.open_profiles);
-        let reveal_agent_config = std::mem::take(&mut state.reveal_agent_config);
         let operations = std::mem::take(&mut state.operations);
         let snap = &state.snapshot;
         Some(PageUpdate {
@@ -168,7 +179,6 @@ impl Pages {
             show_home_button: snap.show_home_button,
             accent: snap.accent,
             open_profiles,
-            reveal_agent_config,
             search_engine: snap.search_engine,
             restore_session: snap.restore_session,
             site: snap.site.clone(),
@@ -186,6 +196,15 @@ impl Pages {
         })
     }
 
+    pub(crate) fn set_vault(&self, vault: Option<Arc<str>>) {
+        self.lock().snapshot.vault = vault;
+    }
+
+    /// What the Memory Vault pages have asked since this was last called.
+    pub(crate) fn take_vault_requests(&self) -> Vec<crate::vault::Asked> {
+        std::mem::take(&mut self.lock().vault_requests)
+    }
+
     pub(crate) fn status(&self, message: impl Into<String>, error: bool) {
         self.lock().snapshot.status = Some((message.into(), error));
     }
@@ -196,10 +215,6 @@ impl Pages {
 
     pub(crate) fn set_default_browser(&self, status: Option<bool>) {
         self.lock().snapshot.default_browser = status;
-    }
-
-    pub(crate) fn agent_credentials(&self, status: crate::sidebar::settings::Credentials) {
-        self.lock().snapshot.agent_credentials = status;
     }
 
     pub(crate) fn update_private_rows(&self, rows: Vec<crate::private_data::Summary>) {

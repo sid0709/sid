@@ -1,13 +1,34 @@
-use std::{collections::HashMap, io};
+#[cfg(target_os = "windows")]
+use std::collections::HashMap;
+use std::io;
 
+#[cfg(target_os = "windows")]
 use engine_cef::CapturePolicy;
-use gpui::{App, Window, WindowId};
+use gpui::App;
+#[cfg(target_os = "windows")]
+use gpui::{Window, WindowId};
 
 use super::RuntimeSettings;
 
+#[cfg(target_os = "macos")]
+pub(crate) fn set_excluded(exclude: bool, cx: &mut App) -> io::Result<()> {
+    engine_cef::set_window_capture_excluded(exclude)?;
+    cx.global_mut::<RuntimeSettings>().set_capture_excluded(exclude);
+    cx.defer(|cx| {
+        for handle in cx.windows() {
+            if let Some(handle) = handle.downcast::<crate::window::BrowserWindow>() {
+                let _ = handle.update(cx, |browser, _, cx| browser.refresh_capture_settings(cx));
+            }
+        }
+    });
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
 #[derive(Default)]
 pub(super) struct CaptureWindows(HashMap<WindowId, CapturePolicy>);
 
+#[cfg(target_os = "windows")]
 pub(super) fn apply_new_window(window: &Window, cx: &mut App) {
     let runtime = cx.global_mut::<RuntimeSettings>();
     let exclude = runtime.preferences().exclude_from_capture;
@@ -16,6 +37,7 @@ pub(super) fn apply_new_window(window: &Window, cx: &mut App) {
     }
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) fn set_excluded(exclude: bool, cx: &mut App) -> io::Result<()> {
     let previous = cx.global::<RuntimeSettings>().preferences().exclude_from_capture;
     let windows = cx.windows();
@@ -35,6 +57,7 @@ pub(crate) fn set_excluded(exclude: bool, cx: &mut App) -> io::Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "windows")]
 fn set_windows(exclude: bool, windows: &[gpui::AnyWindowHandle], cx: &mut App) -> io::Result<()> {
     let mut result = Ok(());
     for handle in windows {
@@ -47,6 +70,7 @@ fn set_windows(exclude: bool, windows: &[gpui::AnyWindowHandle], cx: &mut App) -
     result
 }
 
+#[cfg(target_os = "windows")]
 impl CaptureWindows {
     fn apply(&mut self, window: &Window, exclude: bool) -> io::Result<()> {
         let id = window.window_handle().window_id();

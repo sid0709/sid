@@ -1,5 +1,6 @@
 use std::{
-    cell::{Cell, RefCell},
+    cell::RefCell,
+    collections::HashMap,
     io,
     path::Path,
     rc::Rc,
@@ -11,7 +12,10 @@ use std::{
 
 use cef::*;
 
-use super::{Engine, Runtime, RuntimeState, Storage, context};
+use super::{
+    Engine, Runtime, RuntimeState, Storage, context,
+    network::{self, ProfileNetwork, ProxyRoute},
+};
 use crate::host;
 
 pub enum Startup {
@@ -58,6 +62,7 @@ impl Startup {
             let mut app = SidApp::new(
                 Arc::new(AtomicBool::new(false)),
                 browser_core::RuntimePreferences::default(),
+                ProfileNetwork::default(),
             );
             let result =
                 execute_process(Some(args.as_main_args()), Some(&mut app), windows_sandbox);
@@ -92,12 +97,16 @@ impl Runtime {
         }
 
         let ready = Arc::new(AtomicBool::new(false));
-        let mut app = SidApp::new(ready.clone(), preferences);
+        let default_network = ProfileNetwork::default();
+        let mut app = SidApp::new(ready.clone(), preferences, default_network.clone());
         let settings = Settings {
             cache_path: CefString::from(profile),
             root_cache_path: CefString::from(profile),
             log_file: CefString::from(root.join("debug.log").to_string_lossy().as_ref()),
             windowless_rendering_enabled: i32::from(cfg!(target_os = "linux")),
+            // On the Mac, pumping Chromium must not run AppKit's event loop: it would take
+            // the press or the release of a click from the control that is tracking it.
+            external_message_pump: i32::from(cfg!(target_os = "macos")),
             command_line_args_disabled: 1,
             persist_session_cookies: 1,
             ..Default::default()
@@ -118,13 +127,9 @@ impl Runtime {
         host::macos::arm_quit();
         Ok(Self(Rc::new(RuntimeState {
             ready,
-            quitting: Cell::new(false),
-            stopped: Cell::new(false),
-            live_engines: Cell::new(0),
-            retired: RefCell::default(),
-            retired_extensions: RefCell::default(),
             root,
-            contexts: RefCell::default(),
+            networks: RefCell::new(HashMap::from([(0, default_network)])),
+            ..RuntimeState::default()
         })))
     }
 
@@ -136,38 +141,116 @@ impl Runtime {
         if self.is_quitting() {
             return Err(io::Error::other("Sid is shutting down"));
         }
-        let guest = matches!(storage, Storage::Guest);
+        let guest = matches!(storage, Storage::Guest | Storage::Incognito(_));
         let group = match storage {
             Storage::Default => self.profile_context(0)?,
             Storage::Profile(id) => self.profile_context(id)?,
-            Storage::Guest => Rc::new(context::ContextGroup::new(Some(
-                RequestContextSettings::default(),
-            ))),
+            Storage::Incognito(id) => self.incognito_context(id),
+            Storage::Guest => self.private_context(0),
         };
         Ok(Engine::with_context(self.clone(), group, guest))
     }
 
+    fn incognito_context(&self, id: u64) -> Rc<context::ContextGroup> {
+        let mut contexts = self.0.incognito_contexts.borrow_mut();
+        // Closing pages keep the CEF context alive until their callbacks finish.
+        contexts.retain(|_, group| {
+            group
+                .upgrade()
+                .is_some_and(|group| group.open_windows.get() > 0)
+        });
+        if let Some(group) = contexts.get(&id).and_then(std::rc::Weak::upgrade) {
+            return group;
+        }
+        let group = self.private_context(id);
+        contexts.insert(id, Rc::downgrade(&group));
+        group
+    }
+
     fn profile_context(&self, id: u64) -> io::Result<Rc<context::ContextGroup>> {
+        let network = self.network(id);
         let mut contexts = self.0.contexts.borrow_mut();
         if let Some(group) = contexts.get(&id) {
             return Ok(group.clone());
         }
         let group = Rc::new(if id == 0 {
-            context::ContextGroup::new(None)
+            context::ContextGroup::global(
+                network,
+                self.0.ready.clone(),
+                self.0.root.join("containers"),
+            )
         } else {
-            context::ContextGroup::persistent(&self.0.root.join(format!("profile-{id}")))?
+            let path = self.0.root.join(format!("profile-{id}"));
+            let containers = path.join("containers");
+            context::ContextGroup::persistent(&path, network, Some(containers))?
         });
         contexts.insert(id, group.clone());
         Ok(group)
     }
+
+    fn private_context(&self, profile: u64) -> Rc<context::ContextGroup> {
+        let group = Rc::new(context::ContextGroup::private(self.network(profile)));
+        let mut private = self.0.private.borrow_mut();
+        private.retain(|(_, group)| group.strong_count() > 0);
+        private.push((profile, Rc::downgrade(&group)));
+        group
+    }
+
+    fn network(&self, profile: u64) -> ProfileNetwork {
+        self.0
+            .networks
+            .borrow_mut()
+            .entry(profile)
+            .or_default()
+            .clone()
+    }
+
+    /// Sends a profile's pages out through its proxy's relay, or from this computer again.
+    /// Connections in use are closed, also when the same relay now leads elsewhere, so
+    /// that nothing goes on the old way.
+    pub fn set_proxy(&self, profile: u64, route: ProxyRoute) {
+        let before = self.network(profile).set_route(route);
+        let persistent = self.0.contexts.borrow().get(&profile).cloned();
+        // Chromium's own context uses the network before any window of the Default
+        // profile opens, so it is moved whether or not one has.
+        if profile == 0
+            && self.0.ready.load(Ordering::Acquire)
+            && let Some(context) = request_context_get_global_context()
+        {
+            let prediction = persistent.as_ref().and_then(|group| group.prediction());
+            network::change(&context, before, route, false, prediction);
+        }
+        let private: Vec<_> = self
+            .0
+            .private
+            .borrow()
+            .iter()
+            .filter(|(id, _)| *id == profile)
+            .filter_map(|(_, group)| group.upgrade())
+            .collect();
+        for group in persistent.into_iter().chain(private) {
+            group.reroute(before, route);
+        }
+    }
+
+    /// Whether a profile's tabs block ads and trackers.
+    pub fn set_blocks_ads(&self, profile: u64, blocks: bool) {
+        self.network(profile)
+            .blocks_ads
+            .store(blocks, Ordering::Relaxed);
+    }
 }
 
 wrap_browser_process_handler! {
-    struct SidProcess { ready: Arc<AtomicBool>, dns: browser_core::SecureDns }
+    struct SidProcess { ready: Arc<AtomicBool>, dns: browser_core::SecureDns, default_network: ProfileNetwork }
     impl BrowserProcessHandler {
         fn on_context_initialized(&self) {
             if self.dns != browser_core::SecureDns::System && let Err(error) = super::dns::apply(self.dns) {
                 eprintln!("Sid: {error}");
+            }
+            let route = self.default_network.route();
+            if route != ProxyRoute::Direct && let Some(context) = request_context_get_global_context() {
+                network::apply(&context, route, false);
             }
             self.ready.store(true, Ordering::Release);
         }
@@ -175,7 +258,7 @@ wrap_browser_process_handler! {
 }
 
 wrap_app! {
-    struct SidApp { ready: Arc<AtomicBool>, preferences: browser_core::RuntimePreferences }
+    struct SidApp { ready: Arc<AtomicBool>, preferences: browser_core::RuntimePreferences, default_network: ProfileNetwork }
     impl App {
         fn on_before_command_line_processing(
             &self, process_type: Option<&CefString>, command_line: Option<&mut CommandLine>,
@@ -195,12 +278,41 @@ wrap_app! {
         }
 
         fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {
-            Some(SidProcess::new(self.ready.clone(), self.preferences.secure_dns))
+            Some(SidProcess::new(self.ready.clone(), self.preferences.secure_dns, self.default_network.clone()))
         }
 
         #[cfg(target_os = "macos")]
         fn render_process_handler(&self) -> Option<RenderProcessHandler> {
             Some(crate::inspector::render_handler())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_sessions_are_scoped_to_live_windows() {
+        let runtime = Runtime(Rc::new(RuntimeState::default()));
+        let regular = runtime.engine(Storage::Default).unwrap();
+        let mut first = runtime.engine(Storage::Incognito(0)).unwrap();
+        let mut second = runtime.engine(Storage::Incognito(0)).unwrap();
+        let other_profile = runtime.engine(Storage::Incognito(7)).unwrap();
+        let guest = runtime.engine(Storage::Guest).unwrap();
+        let other_guest = runtime.engine(Storage::Guest).unwrap();
+
+        assert!(Rc::ptr_eq(&first.group, &second.group));
+        for other in [&regular, &other_profile, &guest, &other_guest] {
+            assert!(!Rc::ptr_eq(&first.group, &other.group));
+        }
+        assert!(!Rc::ptr_eq(&guest.group, &other_guest.group));
+        assert!(Rc::ptr_eq(&guest.group, &guest.sibling_window().group));
+
+        let closing_group = first.group.clone();
+        first.close_all();
+        assert!(Rc::ptr_eq(&runtime.incognito_context(0), &second.group));
+        second.close_all();
+        assert!(!Rc::ptr_eq(&runtime.incognito_context(0), &closing_group));
     }
 }

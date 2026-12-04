@@ -1,166 +1,248 @@
-use browser_core::{AgentViewMode, AnswerDepth};
+//! Settings > You and the Agent, laid out as the reference app's: the model key first, then one
+//! card of the models each job uses, the two decision models, the runs and the agent panel. The
+//! page is drawn whole here and kept up to date in place by `agent.js`.
 
-use super::{PageSnapshot, controls::*, model_picker};
+use crate::{agent_settings::KeyProvider, pages::agent::AgentView};
+
+use super::{PageSnapshot, controls::description, esc, icons::icon};
+
+/// Where the search's index of the rows takes the key's status from, as a page is drawn.
+pub(super) const KEY_STATUS: &str = "<!--sid-key-status-->";
+
+const MACHINE: &str = if cfg!(target_os = "macos") {
+    "Mac"
+} else {
+    "computer"
+};
 
 pub(super) fn agent(snap: &PageSnapshot) -> String {
-    let runs = card(
-        &[
-            row_link(
-                "Run history",
-                "See finished runs for this profile.",
-                "sid://settings/diary",
-            ),
-            row(
-                "Show the agent panel",
-                if cfg!(target_os = "macos") {
-                    "Beside the page in this window (⌘K)."
-                } else {
-                    "Beside the page in this window (Ctrl+K)."
-                },
-                &switch("agent", "agent", "Show the agent panel", snap.agent_open),
-            ),
-        ]
-        .concat(),
-    );
-    super::credentials::page(snap) + &models(snap) + &runs
+    match &snap.agent {
+        Some(view) => page(view, &esc(&view.key_status())),
+        None => page(&AgentView::default(), KEY_STATUS),
+    }
 }
 
-fn models(snap: &PageSnapshot) -> String {
-    let preferences = &snap.preferences;
-    let agent = &preferences.agent;
-    let catalog = !snap.guest
-        && snap.agent_credentials.provider == crate::sidebar::settings::Provider::OpenRouter;
-    let mode = AgentViewMode::OPTIONS.map(|(_, key, label)| (key, label));
-    let depth = AnswerDepth::OPTIONS.map(|(_, key, label)| (key, label));
-    let mut rows = [
-        model(catalog,
+fn page(view: &AgentView, status: &str) -> String {
+    let settings = &view.settings;
+    let state = view.json().to_string().replace('<', "\\u003c");
+    let mut rows = vec![
+        model_row(
+            "driving",
             "Model that drives the page",
-            "The model that works with pages. The checks between its steps use the decision model.",
-            "agent-model",
-            &preferences.agent_model,
-            "Provider default",
+            "Any model OpenRouter lists. The checks between its batches use the runner's own decision model.",
+            settings.driving_model(),
+            "",
+            None,
+            view.running,
         ),
-        model(catalog,
+        model_row(
+            "planning",
             "Model that plans",
-            "Writes the plan before each run, including its starting page, milestones and when it is done. A fast model keeps runs moving.",
-            "agent-planner",
-            &agent.planner,
+            "Writes the plan before each run (where it starts, when it is done, its milestones), the chat's answers and the plan of a web search. Every run waits for it before it starts, so a fast model is best. Unset, the driving model does it.",
+            &settings.planning,
             "The driving model",
-        ),
-        model(catalog,
-            "Quick answers",
-            "Answers that need no page, such as a conversation or a quick look at your mail or calendar.",
-            "agent-quick",
-            &agent.quick_model,
-            "As before",
-        ),
-        model(catalog,
-            "Deep answers",
-            "Answers that need careful thought or several steps of reasoning.",
-            "agent-deep",
-            &agent.deep_model,
-            "As before",
-        ),
-    ]
-    .concat();
-    if snap.agent_credentials.provider == crate::sidebar::settings::Provider::OpenRouter {
-        rows.push_str(&model(catalog,"Pictures", "Draw a picture in chat and save it in Downloads. Choose a model that can output images.", "agent-image", &agent.image_model, "None"));
-    }
-    rows.push_str(&model(
-        catalog,
-        "Summaries",
-        "Summarizes a long run’s history when it is folded.",
-        "agent-summarizer",
-        &agent.summarizer,
-        "The driving model",
-    ));
-    rows.push_str(&model(
-        false,
-        "Checks",
-        "Use a Decisions API model to route requests and check the page between actions.",
-        "agent-check",
-        &agent.check_model,
-        "Automatic routing",
-    ));
-    if snap.agent_credentials.provider == crate::sidebar::settings::Provider::OpenRouter {
-        rows.push_str(&model(
+            Some("Use the driving model"),
             false,
+        ),
+        model_row(
+            "quick",
+            "Quick answers",
+            "Answers in words that need no page: a conversation, a short look at your mail or calendar. Unset, as before.",
+            &settings.quick,
+            "As before",
+            Some("Unset"),
+            false,
+        ),
+        model_row(
+            "deep",
+            "Deep answers",
+            "Answers that need careful thought: a comparison, a plan, a long piece of writing, a careful reading of several messages. The chat's Auto lets the router choose between quick and deep at no extra call.",
+            &settings.deep,
+            "As before",
+            Some("Unset"),
+            false,
+        ),
+        model_row(
+            "image",
+            "Pictures",
+            "Draws a picture you ask for (\u{201c}draw a cat\u{201d}), saved in Downloads and shown in the chat. Choose a model whose output includes images. Unset, no picture is drawn.",
+            &settings.image,
+            "None",
+            Some("Unset"),
+            false,
+        ),
+        model_row(
+            "summary",
+            "Summaries",
+            "Writes the summary of a long run's history when it is folded. Unset, the driving model.",
+            &settings.summary,
+            "The driving model",
+            Some("Unset"),
+            false,
+        ),
+        text_row(
+            "decider",
+            "Checks",
+            "The decision model that checks the screen and routes each request: a model of the Decisions API. Empty, the runner's default.",
+            &settings.decider,
+            "~typesafe/jev-latest",
+        ),
+        text_row(
+            "search",
             "Web search",
-            "Find sources for public questions through OpenRouter.",
-            "agent-search",
-            &agent.search_model,
-            "Off",
+            "The model that searches the web for a fact, through OpenRouter. Empty, Perplexity's Sonar.",
+            &settings.search,
+            "perplexity/sonar",
+        ),
+        row(
+            "Runs",
+            "Each run's task, steps and pictures are kept in the runs folder.",
+            r#"<button type="button" class="button" data-reveal="runs">Open Folder</button>"#,
+        ),
+    ];
+    if !view.incognito {
+        rows.push(row(
+            "Show the agent panel",
+            if cfg!(target_os = "macos") {
+                "Beside the page in this window (⌘K)."
+            } else {
+                "Beside the page in this window (Ctrl+K)."
+            },
+            &format!(
+                r#"<button type="button" class="switch" role="switch" aria-checked="{}" aria-label="Show the agent panel" data-panel></button>"#,
+                view.show_panel
+            ),
         ));
     }
-    card(&rows)
-        + &group(
-            "Agent panel defaults",
-            "",
-            &[
-                row(
-                    "How it sees the page",
-                    "Use the page map, pictures, or both.",
-                    &popup(
-                        "agent-view-mode",
-                        "agent",
-                        "How it sees the page",
-                        &mode,
-                        selected(agent.view_mode, AgentViewMode::OPTIONS),
-                    ),
-                ),
-                row(
-                    "What it decides for you",
-                    "Choose whether Sid asks before actions such as sending or posting.",
-                    &segment(
-                        "agent-autonomy",
-                        "agent",
-                        "What it decides for you",
-                        &[("off", "Ask me"), ("on", "Decide")],
-                        on(agent.decide_actions),
-                        false,
-                    ),
-                ),
-                row(
-                    "Answers in words",
-                    "Use automatic routing or choose an answer depth.",
-                    &segment(
-                        "agent-depth",
-                        "agent",
-                        "Answers in words",
-                        &depth,
-                        selected(agent.answer_depth, AnswerDepth::OPTIONS),
-                        false,
-                    ),
-                ),
-            ]
-            .concat(),
-        )
+    format!(
+        r#"<div class="agent-settings" data-agent data-machine="{MACHINE}"><div hidden><!--sid-form-token--></div><script type="application/json" id="agent-state">{state}</script><p class="feedback error" data-agent-failure role="status" hidden></p>{key}<div class="card">{rows}</div></div>"#,
+        key = key_card(view, status),
+        rows = rows.concat(),
+    )
 }
 
-fn selected<T: PartialEq>(value: T, options: [(T, &'static str, &'static str); 3]) -> &'static str {
-    options
-        .into_iter()
-        .find(|(variant, _, _)| *variant == value)
-        .map_or("", |(_, key, _)| key)
-}
-
-fn model(
-    catalog: bool,
-    label: &str,
-    detail: &str,
-    key: &str,
-    value: &str,
-    placeholder: &str,
-) -> String {
-    let control = if catalog {
-        model_picker::trigger(key, label, value, placeholder)
+/// The model key: which one is in use, and a field to check and keep another.
+fn key_card(view: &AgentView, status: &str) -> String {
+    let provider = view.in_use.unwrap_or(KeyProvider::OpenRouter);
+    let title = provider.title();
+    let reveal = if cfg!(target_os = "macos") {
+        "Show in Finder"
     } else {
-        form(
-            key,
-            "agent",
-            &input("value", label, value, placeholder),
-            "Save",
-        )
+        "Show in folder"
     };
-    row(label, detail, &control)
+    let providers: String = KeyProvider::ALL
+        .into_iter()
+        .map(|choice| {
+            format!(
+                r#"<button type="button" data-provider="{}" aria-pressed="{}">{}</button>"#,
+                choice.key(),
+                choice == provider,
+                choice.title()
+            )
+        })
+        .collect();
+    let placeholder = if view.keeps(provider) {
+        format!("Paste a new {title} key to replace it")
+    } else {
+        format!("Paste your {title} key")
+    };
+    format!(
+        r#"<div class="card key-card"><div class="row"><div class="texts"><strong>Model key</strong><span class="detail" data-key-detail>{status}</span></div><div class="control"><span class="key-mark" data-key-mark data-kept="{kept}">{warning}{check}</span><button type="button" class="button" data-reveal="env">{reveal}</button></div></div><div class="key-body" data-row-divider><div class="key-header"><div class="segment" role="group" aria-label="Model provider">{providers}</div><button type="button" class="link-button" data-remove-key {remove}>Remove the {title} key</button></div><form class="key-entry" data-key-form><input type="password" class="field" data-key aria-label="Model key" placeholder="{placeholder}" maxlength="512" autocomplete="off" spellcheck="false"><button type="submit" class="button primary" data-keep disabled>Check and Keep</button></form><p class="key-outcome" data-outcome role="status" hidden></p><div class="key-foot"><p data-key-foot>The key is checked with {title} once, then kept in Sid's .env file on this {MACHINE}, where the agent reads it. Nothing goes to a server of Sid's.</p><a class="link-button" data-keys-page href="{page}" target="_blank" rel="noopener">Where keys come from</a></div></div></div>"#,
+        kept = !view.kept.is_empty(),
+        warning = icon("warning-fill", 16, 2.0),
+        check = icon("check-circle-fill", 16, 2.0),
+        remove = if view.keeps(provider) { "" } else { "hidden" },
+        placeholder = esc(&placeholder),
+        page = provider.keys_page(),
+    )
+}
+
+fn row(title: &str, detail: &str, control: &str) -> String {
+    format!(
+        r#"<div class="row">{}<div class="control">{control}</div></div>"#,
+        description(title, detail)
+    )
+}
+
+/// A job's model: the one chosen, or what the job falls back to, and a way back to that.
+fn model_row(
+    role: &str,
+    title: &str,
+    detail: &str,
+    value: &str,
+    fallback: &str,
+    unset: Option<&str>,
+    disabled: bool,
+) -> String {
+    let value = value.trim();
+    let pill = unset.map_or_else(String::new, |label| {
+        format!(
+            r#"<button type="button" class="button" data-unset="{role}" {}>{}</button>"#,
+            if value.is_empty() { "hidden" } else { "" },
+            esc(label)
+        )
+    });
+    format!(
+        r#"<div class="row popup-row">{texts}<div class="control">{pill}<button type="button" class="popup-face{unset_class}" data-model="{role}" data-fallback="{fallback}" aria-label="{label}" aria-haspopup="dialog" aria-expanded="false" {disabled}><span class="popup-title">{shown}</span>{chevron}</button></div></div>"#,
+        texts = description(title, detail),
+        unset_class = if value.is_empty() { " unset" } else { "" },
+        fallback = esc(fallback),
+        label = esc(title),
+        disabled = if disabled { "disabled" } else { "" },
+        shown = esc(if value.is_empty() { fallback } else { value }),
+        chevron = icon("chevron-down", 15, 2.4),
+    )
+}
+
+fn text_row(field: &str, title: &str, detail: &str, value: &str, placeholder: &str) -> String {
+    row(
+        title,
+        detail,
+        &format!(
+            r#"<input class="field agent-field" data-text="{field}" aria-label="{}" value="{}" placeholder="{}" maxlength="200" autocomplete="off" spellcheck="false">"#,
+            esc(title),
+            esc(value),
+            esc(placeholder),
+        ),
+    )
+}
+
+/// What floats over the page: the model list, and the question before a key is removed.
+pub(super) fn overlays() -> String {
+    let icons: String = [
+        ("text", "textformat", 15, 1.6),
+        ("image", "photo", 15, 1.6),
+        ("file", "doc", 15, 1.6),
+        ("audio", "waveform", 15, 1.6),
+        ("video", "film", 15, 1.6),
+        ("keyboard", "keyboard", 24, 1.25),
+        ("warning", "warning", 15, 1.6),
+    ]
+    .into_iter()
+    .map(|(kind, name, size, weight)| {
+        format!(
+            r#"<span data-icon="{kind}">{}</span>"#,
+            icon(name, size, weight)
+        )
+    })
+    .collect();
+    let keys_pages: String = KeyProvider::ALL
+        .into_iter()
+        .map(|provider| {
+            format!(
+                r#"<span data-provider-info="{}" data-title="{}" data-keys="{}"></span>"#,
+                provider.key(),
+                provider.title(),
+                provider.keys_page()
+            )
+        })
+        .collect();
+    format!(
+        r#"<div class="picker" id="model-picker" role="dialog" aria-label="Choose a model" hidden><i class="picker-arrow" aria-hidden="true"></i><div class="picker-search">{search}<input type="text" data-picker-query aria-label="Search models" autocomplete="off" spellcheck="false"><span class="spinner" data-picker-spinner aria-label="Loading" hidden></span><button type="button" class="picker-refresh" data-picker-refresh aria-label="Fetch the list from OpenRouter again" title="Fetch the list from OpenRouter again">{refresh}</button></div><div class="picker-tools"><label class="check" title="The agent sends a screenshot every step, so the driving model has to read images."><input type="checkbox" data-picker-images><span class="box">{tick}</span><span>Only models that read images</span></label><span class="shown" data-picker-count></span></div><p class="picker-failure" data-picker-failure hidden></p><div class="picker-line"></div><div class="picker-list" role="listbox" aria-label="Models" data-picker-list></div><div class="picker-line"></div><div class="picker-detail" data-picker-detail></div></div>
+<div class="alert-veil" data-alert hidden><div class="alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-message"><span class="alert-badge" aria-hidden="true">{mark}</span><h2 id="alert-title" data-alert-title></h2><p id="alert-message" data-alert-message></p><div class="alert-actions"><button type="button" class="button" data-alert-cancel>Cancel</button><button type="button" class="button primary" data-alert-remove>Remove</button></div></div></div><template id="agent-icons">{icons}{keys_pages}</template>"#,
+        search = icon("search", 17, 1.7),
+        refresh = icon("refresh", 18, 1.35),
+        tick = icon("check", 10, 4.0),
+        mark = icon("alert-mark", 24, 1.0),
+    )
 }

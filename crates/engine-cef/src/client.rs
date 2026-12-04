@@ -1,10 +1,13 @@
 mod context_menu;
+pub(crate) mod drops;
 mod events;
 mod favicon;
 mod find;
+mod navigation;
 pub(crate) mod permissions;
 
 pub(crate) use events::Events;
+pub(crate) use navigation::{open_from_tab, render_terminated};
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod keyboard;
@@ -17,7 +20,7 @@ use std::sync::{
 use browser_core::{EngineEvent, Navigation, navigation_address};
 use cef::*;
 
-use crate::scheme::{InternalPages, SchemeRoutes, Shields};
+use crate::scheme::{InternalPages, PageRules, SchemeRoutes};
 
 type PageRoute = (Arc<SchemeRoutes>, Arc<InternalPages>);
 
@@ -31,8 +34,8 @@ pub(crate) fn new(
     route: Option<PageRoute>,
     downloads: crate::downloads::Downloads,
     accepts_focus: Arc<AtomicBool>,
-    https_only: Arc<AtomicBool>,
-    shields: Shields,
+    rules: PageRules,
+    drops: drops::Drops,
     #[cfg(target_os = "linux")] render: RenderState,
 ) -> Client {
     #[cfg(not(target_os = "linux"))]
@@ -43,8 +46,8 @@ pub(crate) fn new(
         route,
         downloads,
         accepts_focus,
-        https_only,
-        shields,
+        rules,
+        drops,
     )
 }
 
@@ -55,12 +58,16 @@ wrap_client! {
         route: Option<PageRoute>,
         downloads: crate::downloads::Downloads,
         accepts_focus: Arc<AtomicBool>,
-        https_only: Arc<AtomicBool>,
-        shields: Shields,
+        rules: PageRules,
+        drops: drops::Drops,
     }
     impl Client {
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
             Some(context_menu::new(self.events.clone()))
+        }
+
+        fn drag_handler(&self) -> Option<DragHandler> {
+            Some(drops::handler(self.drops.clone()))
         }
 
         fn download_handler(&self) -> Option<DownloadHandler> {
@@ -89,11 +96,14 @@ wrap_client! {
         }
 
         fn request_handler(&self) -> Option<RequestHandler> {
-            self.route.as_ref().map(|(routes, _)| routes.request_handler(self.https_only.clone(), self.shields.clone()))
+            Some(match &self.route {
+                Some((routes, _)) => routes.request_handler(self.rules.clone(), self.events.clone()),
+                None => navigation::handler(self.events.clone()),
+            })
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {
-            Some(Loading::new(self.events.clone()))
+            Some(Loading::new(self.events.clone(), self.rules.blocks_ads.clone()))
         }
 
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
@@ -105,6 +115,18 @@ wrap_client! {
             return Some(crate::offscreen::handler(self.render.clone()));
             #[cfg(not(target_os = "linux"))]
             None
+        }
+
+        fn on_process_message_received(
+            &self, browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+            source: ProcessId, message: Option<&mut ProcessMessage>,
+        ) -> i32 {
+            match (browser, frame, message) {
+                (Some(browser), Some(frame), Some(message)) if source == ProcessId::RENDERER => {
+                    i32::from(crate::page_bridge::receive(browser, frame, message))
+                }
+                _ => 0,
+            }
         }
     }
 }
@@ -145,8 +167,26 @@ wrap_display_handler! {
 }
 
 wrap_load_handler! {
-    struct Loading { events: Events }
+    struct Loading { events: Events, blocks_ads: Arc<AtomicBool> }
     impl LoadHandler {
+        fn on_load_start(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition: TransitionType) {
+            let Some(frame) = frame.filter(|frame| frame.is_main() == 1) else {
+                return;
+            };
+            if !self.blocks_ads.load(Ordering::Relaxed) {
+                return;
+            }
+            // What ads leave on the page's site, hidden as the page starts.
+            let address = CefString::from(&frame.url()).to_string();
+            if let Some(script) = crate::shields::cosmetic_script(&address) {
+                frame.execute_java_script(
+                    Some(&CefString::from(script.as_str())),
+                    Some(&CefString::from(address.as_str())),
+                    0,
+                );
+            }
+        }
+
         fn on_load_error(
             &self,
             _browser: Option<&mut Browser>,

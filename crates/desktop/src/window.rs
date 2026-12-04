@@ -1,9 +1,12 @@
+mod address_actions;
 mod agent;
+mod ai_groups;
 mod appearance;
 mod bookmark_editor;
 mod bookmarks;
 mod context_page;
 pub(crate) mod context_tabs;
+mod crash_restore;
 mod default_browser;
 mod diary;
 mod engine;
@@ -12,6 +15,7 @@ mod favicons;
 mod find;
 mod lasso;
 mod menu;
+mod tab_actions;
 mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
@@ -22,9 +26,11 @@ mod popup;
 mod page_interaction;
 mod profile;
 mod profile_state;
+mod recently_closed;
+mod screen;
 mod settings;
 mod site_search;
-mod suggestions;
+pub(crate) mod suggestions;
 mod translation;
 mod view;
 
@@ -43,6 +49,7 @@ use agent_home::{AgentHome, LiveRequest};
 
 use crate::{
     address_bar::AddressBar,
+    agent_settings::AgentHub,
     app,
     chrome::{
         RailMotion, WORKSPACES,
@@ -73,6 +80,10 @@ pub(crate) struct BrowserWindow {
     pub(crate) popup: Option<Popup>,
     pub(crate) context_submenu: Option<&'static str>,
     pub(crate) popup_anchor: Option<gpui::Point<gpui::Pixels>>,
+    /// Where the proxy's chip was last drawn: its card opens under it.
+    pub(crate) proxy_chip: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
+    /// The counts the open shield card shows, and when it was drawn with them.
+    shield_counts: Option<((u32, u32), std::time::Instant)>,
     pub(crate) page_menu: PageMenu,
     pub(crate) rail: RailMotion,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
@@ -90,6 +101,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) agent: Option<Entity<AgentHome>>,
     pub(crate) full_agent: bool,
     pub(crate) full_run: Option<Run>,
+    /// What the Full Agent's missions keep of each other, for the next one.
+    full_chat: crate::sidebar::agent::Chat,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,
@@ -99,8 +112,15 @@ pub(crate) struct BrowserWindow {
     lasso_watch: lasso::LiveWatch,
     lasso_selection: Option<(TabId, String, lasso::Selection)>,
     lasso_selecting: Option<(TabId, String)>,
-    model_catalog_loading: bool,
     internal_pages: crate::pages::Pages,
+    /// What this window last told its settings pages of the agent's settings: their revision,
+    /// whether a run is on and whether the panel is shown.
+    agent_seen: Option<(u64, bool, bool)>,
+    vault: Option<settings::VaultWatch>,
+    /// When the inactive tabs were last checked for closing.
+    last_archive_check: Option<std::time::Instant>,
+    /// When the session was last checkpointed, and what it was then.
+    last_checkpoint: Option<(std::time::Instant, String)>,
 }
 
 impl BrowserWindow {
@@ -113,16 +133,29 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) -> Self {
         let profile_id = kind.id();
-        let session_file = disk.as_ref().map(|disk| disk.path().to_path_buf());
-        let profile = disk
+        let session_file = disk
             .as_ref()
-            .map(|disk| disk.snapshot().1)
+            .and_then(|disk| disk.path())
+            .map(PathBuf::from);
+        let profile_baseline = disk.as_ref().map(app::ProfileWindow::snapshot);
+        let mut profile = profile_baseline
+            .as_ref()
+            .map(|(_, profile)| profile.clone())
             .unwrap_or_default();
+        if kind.is_private() {
+            profile.use_private_defaults();
+        }
         let address = cx.new(|cx| AddressBar::new(cx, visible_address(&tabs)));
         let sidebar = Sidebar::new(cx);
         let system_light = crate::appearance::system_is_light(window);
-        let internal_pages =
-            crate::pages::Pages::new(&mut engine, &profile, profile_id.is_none(), system_light);
+        let internal_pages = crate::pages::Pages::new(
+            &mut engine,
+            cx.global::<AgentHub>().clone(),
+            &profile,
+            kind.is_private(),
+            kind.is_private(),
+            system_light,
+        );
         engine.set_site_preferences(&profile.site_preferences);
         engine.set_web_preferences(&profile.preferences.web);
         engine.set_download_preferences(&profile.preferences.downloads);
@@ -141,13 +174,15 @@ impl BrowserWindow {
             address_new_tab: false,
             default_browser_status: None,
             default_browser_check: false,
-            profile_baseline: disk.as_ref().map(|disk| (disk.revision(), profile.clone())),
+            profile_baseline,
             disk,
             kind,
             profile,
             popup: None,
             context_submenu: None,
             popup_anchor: None,
+            proxy_chip: Default::default(),
+            shield_counts: None,
             page_menu: PageMenu::default(),
             rail: RailMotion::default(),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
@@ -166,21 +201,38 @@ impl BrowserWindow {
             lasso_watch: Default::default(),
             lasso_selection: None,
             lasso_selecting: None,
-            model_catalog_loading: false,
             internal_pages,
+            agent_seen: None,
+            vault: None,
+            last_archive_check: None,
+            last_checkpoint: None,
             error: None,
             viewport: ViewportState::default(),
             sidebar,
             agent: None,
             full_agent: false,
             full_run: None,
+            full_chat: Default::default(),
             page_focus: cx.focus_handle(),
         };
+        // A restored tab keeps its container, which the engine must know before it loads the page.
+        let containers: Vec<_> = browser
+            .tabs
+            .iter()
+            .filter_map(|tab| Some((tab.id, tab.container.clone()?)))
+            .collect();
+        for (id, name) in containers {
+            browser.engine.set_container(id, Some(&name));
+        }
         app::install_window_lifecycle(window, cx);
         browser.refresh_default_browser(window, cx);
         cx.observe_window_activation(window, |browser, window, cx| {
             if window.is_window_active() {
                 browser.refresh_default_browser(window, cx);
+                // The key file can be changed outside Sid: look again when the person comes back.
+                if !browser.kind.is_private() {
+                    cx.global::<AgentHub>().touch();
+                }
             }
         })
         .detach();
@@ -216,6 +268,7 @@ impl BrowserWindow {
             &browser.bookmark_url,
             &browser.find_input,
             &browser.sidebar.input,
+            browser.sidebar.model_search(),
         ] {
             let focus = input.read(cx).focus_handle(cx);
             cx.on_focus(&focus, window, |browser, _, cx| {
@@ -227,6 +280,11 @@ impl BrowserWindow {
         }
         cx.observe(&browser.sidebar.input, |_, _, cx| cx.notify())
             .detach();
+        cx.observe(browser.sidebar.model_search(), |view, _, cx| {
+            view.sidebar.model_searched(cx);
+            cx.notify();
+        })
+        .detach();
         cx.spawn_in(window, async move |view, cx| {
             loop {
                 Timer::after(Duration::from_secs(10)).await;
@@ -257,7 +315,10 @@ impl BrowserWindow {
         })
         .detach();
         browser.publish_internal_pages(cx);
-        if !browser.tabs.window_name().is_empty() {
+        if browser.profile_vault(cx).is_some() {
+            browser.show_vault(cx);
+        }
+        if kind.is_private() || !browser.tabs.window_name().is_empty() {
             browser.refresh_selected(window, cx);
         }
         window.focus(&browser.page_focus);
@@ -267,11 +328,19 @@ impl BrowserWindow {
     pub(crate) fn workspace_names(&self) -> impl Iterator<Item = &str> {
         WORKSPACES
             .iter()
+            .take(if self.kind.is_private() {
+                1
+            } else {
+                WORKSPACES.len()
+            })
             .map(|&(name, _, _)| name)
             .chain(self.profile.workspaces.iter().map(String::as_str))
     }
 
-    pub(crate) fn favicon(&self, tab: &browser_core::Tab) -> Option<std::sync::Arc<gpui::RenderImage>> {
+    pub(crate) fn favicon(
+        &self,
+        tab: &browser_core::Tab,
+    ) -> Option<std::sync::Arc<gpui::RenderImage>> {
         self.favicons.get(tab)
     }
 
@@ -291,7 +360,9 @@ impl BrowserWindow {
             if let Some(run) = self.full_run.take() {
                 run.cleanup(&mut self.engine);
             }
-            if let Some(disk) = &self.disk {
+            if !self.kind.is_private()
+                && let Some(disk) = &self.disk
+            {
                 disk.close(self.tabs.snapshot(), quitting);
             }
             self.engine.close_all();
@@ -311,13 +382,18 @@ impl BrowserWindow {
         if !self.address.read(cx).focus_handle(cx).is_focused(window) {
             self.sync_address(cx);
         }
-        let title = self.tabs.active().map_or("Sid", |tab| tab.label());
+        let title = if self.shows_start_page() && self.kind.is_private() {
+            "Start Page"
+        } else {
+            self.tabs.active().map_or("Sid", |tab| tab.label())
+        };
         let name = self.tabs.window_name();
-        if name.is_empty() {
+        if name.is_empty() || self.kind.is_private() {
+            let title = if name.is_empty() { title } else { name };
             let app = match self.kind {
                 app::WindowProfile::Regular(_) => "Sid",
                 app::WindowProfile::Guest => "Sid Guest",
-                app::WindowProfile::Incognito => "Sid Incognito",
+                app::WindowProfile::Incognito(_) => "Sid Incognito",
             };
             window.set_window_title(&format!("{title} — {app}"));
         } else {
@@ -340,11 +416,19 @@ impl BrowserWindow {
             .and_then(|id| app::directory(cx).get(id))
             .map_or_else(
                 || match self.kind {
-                    app::WindowProfile::Incognito => "Incognito".into(),
+                    app::WindowProfile::Incognito(_) => "Incognito".into(),
                     _ => "Guest".into(),
                 },
                 |profile| profile.name.clone().into(),
             )
+    }
+
+    /// Whether the window's profile goes out through a proxy: what the app itself would
+    /// ask about the person's browsing is then not asked, as it would not take the proxy.
+    pub(crate) fn uses_proxy(&self, cx: &gpui::App) -> bool {
+        self.profile_id
+            .and_then(|id| app::directory(cx).get(id))
+            .is_some_and(|profile| profile.proxy.is_some())
     }
 
     pub(crate) fn dismiss_popup(&mut self) {
@@ -356,7 +440,8 @@ impl BrowserWindow {
     }
 
     pub(crate) fn toggle_bookmark(&mut self, cx: &mut Context<Self>) {
-        if let Some(tab) = self.tabs.active()
+        if !self.kind.is_private()
+            && let Some(tab) = self.tabs.active()
             && self.profile.toggle_bookmark(tab.label(), &tab.address)
         {
             self.save_profile();
@@ -365,6 +450,9 @@ impl BrowserWindow {
     }
 
     pub(crate) fn show_full_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kind.is_private() {
+            return;
+        }
         self.stop_agent("Stopped when leaving the browser.", cx);
         self.dismiss_popup();
         if self.agent.is_none() {

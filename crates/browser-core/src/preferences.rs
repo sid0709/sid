@@ -1,9 +1,11 @@
 mod agent;
+mod agent_settings;
 mod autofill;
 mod downloads;
 mod languages;
 mod lasso;
 mod performance;
+mod policy;
 mod runtime;
 mod search;
 mod shields;
@@ -18,11 +20,13 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
+pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;
 pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
 pub use performance::PerformancePreferences;
+pub use policy::ManagedPolicy;
 pub use runtime::{RuntimePreferences, SecureDns};
 pub use search::{InactiveSearch, SiteSearch};
 pub use shields::{ShieldPreferences, shield_host};
@@ -47,7 +51,7 @@ pub struct BrowserPreferences {
     pub dismissed_search_sites: Vec<String>,
     pub default_site_search: String,
     pub search_suggestions: bool,
-    pub agent_model: String,
+    pub private_search_engine: Option<crate::SearchEngine>,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
     pub default_browser_dismissed: bool,
@@ -128,7 +132,6 @@ pub struct WebPreferences {
     pub block_third_party_cookies: bool,
     pub preload_pages: bool,
     pub extended_preload: bool,
-    pub shields: ShieldPreferences,
 }
 
 impl Default for WebPreferences {
@@ -152,7 +155,6 @@ impl Default for WebPreferences {
             block_third_party_cookies: false,
             preload_pages: true,
             extended_preload: false,
-            shields: ShieldPreferences::default(),
         }
     }
 }

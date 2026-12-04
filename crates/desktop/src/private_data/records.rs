@@ -52,6 +52,7 @@ pub(crate) struct Summary {
     pub title: String,
     pub detail: String,
     pub tools: Vec<String>,
+    pub tool_details: BTreeMap<String, mcp::ToolDetails>,
     pub enabled: bool,
     pub address: Option<Address>,
 }
@@ -80,9 +81,13 @@ impl Record {
                 format!("{} characters", note.text.chars().count()),
             ),
         };
-        let (tools, enabled) = match self {
-            Self::Mcp(server) => (server.tools.clone(), server.enabled),
-            _ => (Vec::new(), false),
+        let (tools, tool_details, enabled) = match self {
+            Self::Mcp(server) => (
+                server.tools.clone(),
+                server.tool_details.clone(),
+                server.enabled,
+            ),
+            _ => (Vec::new(), BTreeMap::new(), false),
         };
         let address = match self {
             Self::Address(address) => Some(address.clone()),
@@ -94,6 +99,7 @@ impl Record {
             title,
             detail,
             tools,
+            tool_details,
             enabled,
             address,
         }

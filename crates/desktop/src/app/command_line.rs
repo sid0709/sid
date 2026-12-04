@@ -3,6 +3,98 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use browser_core::{Tabs, resolve_address};
+use gpui::App;
+
+use super::{
+    Profiles, WindowProfile, directory, new_browser_window, open_browser, open_window_with_tabs,
+};
+
+/// Opens a new window in the last-used profile.
+pub(crate) const NEW_WINDOW: &str = "--new-window";
+/// Opens a private window in the last-used profile.
+pub(crate) const NEW_PRIVATE_WINDOW: &str = "--new-private-window";
+
+/// What a launch asks Sid to open. Startup and a launch handed to the running Sid read
+/// their arguments the same way.
+#[derive(Default)]
+pub(super) struct Launch {
+    window: Option<NewWindow>,
+    addresses: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NewWindow {
+    Regular,
+    Private,
+}
+
+impl Launch {
+    /// Reads the arguments after the program's name; flags Sid does not know are ignored.
+    pub(super) fn parse(args: impl IntoIterator<Item = String>) -> Self {
+        let mut launch = Self::default();
+        for arg in args {
+            match arg.as_str() {
+                NEW_PRIVATE_WINDOW => launch.window = Some(NewWindow::Private),
+                NEW_WINDOW => {
+                    launch.window.get_or_insert(NewWindow::Regular);
+                }
+                flag if flag.starts_with('-') => {}
+                address => launch.addresses.push(resolve_address(address)),
+            }
+        }
+        launch
+    }
+
+    /// Whether the launch names nothing to open, so startup may offer the profile picker.
+    pub(super) fn is_empty(&self) -> bool {
+        self.window.is_none() && self.addresses.is_empty()
+    }
+
+    /// Opens the launch in the last-used profile. While that profile has no window, a
+    /// regular launch restores its session as startup does.
+    pub(super) fn open(self, cx: &mut App) -> io::Result<()> {
+        let directory = directory(cx);
+        let id = if directory.get(directory.last_used).is_some() {
+            directory.last_used
+        } else {
+            0
+        };
+        let open = has_window(id, cx);
+        match self.window {
+            Some(NewWindow::Private) => open_new(WindowProfile::Incognito(id), self.addresses, cx),
+            Some(NewWindow::Regular) if open => {
+                open_new(WindowProfile::Regular(id), self.addresses, cx)
+            }
+            None if open && self.addresses.is_empty() => {
+                new_browser_window(WindowProfile::Regular(id), cx)
+            }
+            _ => open_browser(Some(id), self.addresses, cx),
+        }
+    }
+}
+
+fn has_window(id: u64, cx: &App) -> bool {
+    let open = cx.windows();
+    cx.global::<Profiles>()
+        .windows
+        .get(&id)
+        .is_some_and(|windows| windows.iter().any(|window| open.contains(&(*window).into())))
+}
+
+fn open_new(kind: WindowProfile, addresses: Vec<String>, cx: &mut App) -> io::Result<()> {
+    if addresses.is_empty() {
+        return new_browser_window(kind, cx);
+    }
+    let mut tabs = Tabs::default();
+    for address in addresses {
+        tabs.open(address);
+    }
+    let window = open_window_with_tabs(kind, tabs, cx)?;
+    let _ = window.update(cx, |_, window, _| window.activate_window());
+    Ok(())
+}
+
 pub(crate) fn early_action() -> Option<u8> {
     let mut args = std::env::args_os().skip(1);
     let first = args.next()?;
@@ -12,7 +104,7 @@ pub(crate) fn early_action() -> Option<u8> {
     match first.to_str()? {
         "--help" | "-h" => {
             println!(
-                "Sid {}\n\nUsage: sid [URL ...]\n       sid --version\n       sid --help\n\nOpen Settings: sid sid://settings",
+                "Sid {}\n\nUsage: sid [URL ...]\n       sid {NEW_WINDOW} [URL ...]\n       sid {NEW_PRIVATE_WINDOW} [URL ...]\n       sid --version\n       sid --help\n\nOpen Settings: sid sid://settings",
                 env!("CARGO_PKG_VERSION")
             );
             Some(0)
@@ -62,5 +154,20 @@ pub(crate) fn install(folder: &Path) -> io::Result<PathBuf> {
             return Err(error);
         }
         Ok(command)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_window_wins_and_unknown_flags_are_skipped() {
+        let args = ["--new-private-window", "--foo", "example.com", NEW_WINDOW];
+        let launch = Launch::parse(args.map(String::from));
+        assert_eq!(launch.window, Some(NewWindow::Private));
+        assert_eq!(launch.addresses, [resolve_address("example.com")]);
+        assert!(!launch.is_empty());
+        assert!(Launch::parse(Vec::new()).is_empty());
     }
 }

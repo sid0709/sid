@@ -1,12 +1,11 @@
 use gpui::{
-    ClipboardItem, Context, EntityInputHandler, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, Point, Window,
+    ClipboardItem, Context, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Window,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
 use super::{
     AddressBar, Backspace, Copy, Cut, Delete, End, Home, Left, Paste, Right, SelectAll, SelectLeft,
-    SelectRight, ShowCharacterPalette,
+    SelectRight, ShowCharacterPalette, multiline::Edit, rows,
 };
 
 impl AddressBar {
@@ -27,16 +26,25 @@ impl AddressBar {
     }
 
     pub(super) fn select_left(&mut self, _: &SelectLeft, _: &mut Window, cx: &mut Context<Self>) {
+        self.lead(true);
         self.select_to(self.previous_boundary(self.cursor_offset()), cx);
+        self.hold();
     }
 
     pub(super) fn select_right(&mut self, _: &SelectRight, _: &mut Window, cx: &mut Context<Self>) {
+        self.lead(false);
         self.select_to(self.next_boundary(self.cursor_offset()), cx);
+        self.hold();
     }
 
     pub(super) fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
         self.selected_range = 0..self.content.len();
         self.selection_reversed = false;
+        self.completion = None;
+        // Selecting everything leaves the rows of a field where they are.
+        if let Some(field) = &mut self.multiline {
+            field.forget();
+        }
         cx.notify();
     }
 
@@ -48,40 +56,48 @@ impl AddressBar {
         self.move_to(self.content.len(), cx);
     }
 
-    pub(super) fn backspace(&mut self, _: &Backspace, window: &mut Window, cx: &mut Context<Self>) {
-        if self.selected_range.is_empty() {
+    pub(super) fn backspace(&mut self, _: &Backspace, _: &mut Window, cx: &mut Context<Self>) {
+        let edit = if self.selected_range.is_empty() {
             self.select_to(self.previous_boundary(self.cursor_offset()), cx);
-        }
-        self.replace_text_in_range(None, "", window, cx);
+            Edit::Backspaced
+        } else {
+            Edit::Typed
+        };
+        self.put("", edit, cx);
     }
 
-    pub(super) fn delete(&mut self, _: &Delete, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn delete(&mut self, _: &Delete, _: &mut Window, cx: &mut Context<Self>) {
         if self.selected_range.is_empty() {
             self.select_to(self.next_boundary(self.selected_range.end), cx);
         }
-        self.replace_text_in_range(None, "", window, cx);
+        self.put("", Edit::Alone, cx);
     }
 
-    pub(super) fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn paste(&mut self, _: &Paste, _: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.replace_text_in_range(None, &text.replace(['\n', '\r'], " "), window, cx);
+            let text = if self.multiline.is_some() {
+                rows::own_lines(&text)
+            } else {
+                text.replace(['\n', '\r'], " ")
+            };
+            self.put(&text, Edit::Alone, cx);
         }
     }
 
     pub(super) fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
+        if !self.selected_range.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
         }
     }
 
-    pub(super) fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
+    pub(super) fn cut(&mut self, _: &Cut, _: &mut Window, cx: &mut Context<Self>) {
+        if !self.selected_range.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.content[self.selected_range.clone()].to_string(),
             ));
-            self.replace_text_in_range(None, "", window, cx);
+            self.put("", Edit::Alone, cx);
         }
     }
 
@@ -101,6 +117,10 @@ impl AddressBar {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus_handle);
+        if self.multiline.is_some() {
+            self.press(event, window, cx);
+            return;
+        }
         self.selecting = true;
         let index = self.index_for_position(event.position);
         if event.modifiers.shift {
@@ -125,13 +145,14 @@ impl AddressBar {
         }
     }
 
-    fn move_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+    pub(super) fn move_to(&mut self, offset: usize, cx: &mut Context<Self>) {
         self.selected_range = offset..offset;
         self.selection_reversed = false;
+        self.moved();
         cx.notify();
     }
 
-    fn select_to(&mut self, offset: usize, cx: &mut Context<Self>) {
+    pub(super) fn select_to(&mut self, offset: usize, cx: &mut Context<Self>) {
         if self.selection_reversed {
             self.selected_range.start = offset;
         } else {
@@ -141,6 +162,7 @@ impl AddressBar {
             self.selection_reversed = !self.selection_reversed;
             self.selected_range = self.selected_range.end..self.selected_range.start;
         }
+        self.moved();
         cx.notify();
     }
 
@@ -157,7 +179,7 @@ impl AddressBar {
         else {
             return 0;
         };
-        if self.content.is_empty() || line.text.as_ref() != self.content.as_ref() {
+        if self.content.is_empty() || line.text != self.drawn() {
             return 0;
         }
         if position.y < bounds.top() {
@@ -166,10 +188,10 @@ impl AddressBar {
         if position.y > bounds.bottom() {
             return self.content.len();
         }
-        line.closest_index_for_x(position.x - bounds.left())
+        self.content_offset(line.closest_index_for_x(position.x - bounds.left()))
     }
 
-    fn previous_boundary(&self, offset: usize) -> usize {
+    pub(super) fn previous_boundary(&self, offset: usize) -> usize {
         self.content
             .grapheme_indices(true)
             .rev()
@@ -177,7 +199,7 @@ impl AddressBar {
             .unwrap_or(0)
     }
 
-    fn next_boundary(&self, offset: usize) -> usize {
+    pub(super) fn next_boundary(&self, offset: usize) -> usize {
         self.content
             .grapheme_indices(true)
             .find_map(|(index, _)| (index > offset).then_some(index))

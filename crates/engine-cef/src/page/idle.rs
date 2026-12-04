@@ -17,15 +17,33 @@ pub(super) struct Idle {
     since: Cell<Option<Instant>>,
     paused: Cell<bool>,
     probe: RefCell<Option<(Instant, Receiver<PageReply>)>>,
+    /// When the page was last hidden, kept until it is shown again. Unlike `since`, which
+    /// background handling keeps renewing, this measures how long a tab has gone unseen.
+    hidden: Cell<Option<Instant>>,
 }
 
 impl Page {
     pub(super) fn observe_visibility(&self, visible: bool) {
         if visible {
+            self.idle.hidden.set(None);
             self.resume();
         } else {
             self.idle.since.set(Some(Instant::now()));
+            if self.idle.hidden.get().is_none() {
+                self.idle.hidden.set(Some(Instant::now()));
+            }
         }
+    }
+
+    /// When the page was last hidden, if it is hidden now.
+    pub(crate) fn hidden_since(&self) -> Option<Instant> {
+        self.idle.hidden.get()
+    }
+
+    /// Whether the page is frozen by the idle pause, which only happens to pages that are not
+    /// playing.
+    pub(crate) fn is_frozen(&self) -> bool {
+        self.idle.paused.get()
     }
 
     pub(crate) fn resume(&self) {

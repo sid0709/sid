@@ -6,13 +6,13 @@ use std::{
     },
 };
 
-use browser_core::{SitePreferences, TabId, navigation_address};
+use browser_core::{TabId, navigation_address};
 use cef::*;
 use raw_window_handle::WindowHandle;
 
 use crate::{Viewport, client, host, page::Page, scheme::InternalPages};
 
-use super::{Engine, preferences};
+use super::{Engine, ProxyRoute};
 
 impl Engine {
     pub fn show(
@@ -61,6 +61,29 @@ impl Engine {
         Ok(())
     }
 
+    /// Starts a link opened in the background so that it loads now. The page is parked outside
+    /// the window, as the background run page is, so the current page stays in front. Only a
+    /// page that does not exist yet is started; the background slot and open pages are left alone.
+    pub fn preload(
+        &mut self,
+        id: TabId,
+        address: &str,
+        parent: WindowHandle<'_>,
+        mut viewport: Viewport,
+    ) -> io::Result<()> {
+        if self.pages.contains_key(&id) {
+            return Ok(());
+        }
+        viewport.x = -viewport.width.max(1) - 1;
+        viewport.y = 0;
+        if self.ensure_page(id, address, parent, viewport)?
+            && let Some(page) = self.pages.get(&id)
+        {
+            page.set_background(true);
+        }
+        Ok(())
+    }
+
     pub fn hide_background(&mut self) {
         if let Some(page) = self.background.take().and_then(|id| self.pages.get(&id)) {
             page.set_background(false);
@@ -71,18 +94,17 @@ impl Engine {
         self.pages.contains_key(&id)
     }
 
+    /// The requests the blocker stopped on a tab's page since it began, and those the page
+    /// made.
+    pub fn shield_counts(&self, id: TabId) -> (u32, u32) {
+        self.pages
+            .get(&id)
+            .map_or((0, 0), |page| page.counts.read())
+    }
+
     pub(super) fn ensure_context(&mut self) -> io::Result<()> {
         if self.context.is_none() {
-            let (context, created) = self.group.acquire()?;
-            if created {
-                preferences::apply_site_preferences(
-                    &context,
-                    &SitePreferences::default(),
-                    &self.site_preferences,
-                    self.guest,
-                );
-                preferences::apply_web_preferences(&context, None, &self.web_preferences);
-            }
+            let context = self.group.acquire()?;
             if let Some(provider) = &self.page_provider {
                 self.internal_pages = Some(InternalPages::new(
                     provider.clone(),
@@ -92,6 +114,27 @@ impl Engine {
             self.context = Some(context);
         }
         Ok(())
+    }
+
+    /// Makes the profile's context ready for a page: Chromium has set it up, and its
+    /// proxy, when it has one, is in place. False until then, so that no page goes out
+    /// before it.
+    pub(super) fn context_ready(&mut self) -> io::Result<bool> {
+        self.ensure_context()?;
+        if !self.group.initialized() || self.group.network.route() == ProxyRoute::Pending {
+            return Ok(false);
+        }
+        if !self.group.configured()
+            && let Some(context) = &self.context
+        {
+            self.group.configure(
+                context,
+                &self.site_preferences,
+                &self.web_preferences,
+                self.guest,
+            )?;
+        }
+        Ok(true)
     }
 
     pub(super) fn ensure_page(
@@ -105,21 +148,28 @@ impl Engine {
             return Ok(false);
         }
         if !self.pages.contains_key(&id) {
-            self.ensure_context()?;
+            let Some((mut context, routes)) = self.page_context(id)? else {
+                return Ok(false);
+            };
             let target = navigation_address(address)
                 .ok_or_else(|| io::Error::other("Unsupported starting address"))?;
             let platform = host::PageHost::new(parent, viewport)?;
             let accepts_focus = Arc::new(AtomicBool::new(false));
+            let counts: Arc<crate::scheme::PageCounts> = Arc::default();
             let events = client::Events::new(id, self.sender.clone(), self.permissions.clone());
             let mut client = client::new(
                 events.clone(),
                 self.internal_pages
                     .as_ref()
-                    .map(|pages| (self.group.routes.clone(), pages.clone())),
+                    .map(|pages| (routes, pages.clone())),
                 self.downloads.clone(),
                 accepts_focus.clone(),
-                self.https_only.clone(),
-                self.shields.clone(),
+                crate::scheme::PageRules {
+                    https_only: self.https_only.clone(),
+                    blocks_ads: self.group.network.blocks_ads.clone(),
+                    counts: counts.clone(),
+                },
+                self.drops.clone(),
                 #[cfg(target_os = "linux")]
                 platform.render_state(),
             );
@@ -142,10 +192,10 @@ impl Engine {
                 Some(&CefString::from(target.as_str())),
                 Some(&settings),
                 None,
-                self.context.as_mut(),
+                Some(&mut context),
             )
             .ok_or_else(|| io::Error::other("CEF could not create the page"))?;
-            let page = Page::new(browser, platform, accepts_focus, events);
+            let page = Page::new(browser, platform, accepts_focus, events, counts);
             page.set_foreground(false);
             self.apply_zoom(&page, &target);
             self.pages.insert(id, page);

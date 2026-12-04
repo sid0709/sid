@@ -4,6 +4,8 @@ use cef::{
     ImplRequestContext, ImplValue, RequestContext, value_create,
 };
 
+use super::set_preference;
+
 pub(in crate::runtime) fn apply_site_preferences(
     context: &RequestContext,
     previous: &SitePreferences,
@@ -75,7 +77,7 @@ pub(in crate::runtime) fn apply_site_preferences(
         && let Some(mut value) = value_create()
     {
         value.set_bool(i32::from(next.download_pdf));
-        context.set_preference(Some(&pdf), Some(&mut value), None);
+        set_preference(context, &pdf, Some(&mut value));
     }
 }
 

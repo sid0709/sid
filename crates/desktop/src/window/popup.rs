@@ -1,4 +1,6 @@
-use browser_core::{Bookmark, Link, NEW_TAB, resolve_address, web_address};
+use browser_core::{
+    Bookmark, Link, NEW_TAB, SitePermission, SiteRule, resolve_address, web_address,
+};
 use gpui::{ClipboardItem, Context, Focusable as _, PromptLevel, Window};
 
 use crate::chrome::popup::Popup;
@@ -59,6 +61,7 @@ impl BrowserWindow {
         if self.popup == Some(popup) {
             self.close_popup(window, cx);
         } else {
+            self.load_recently_closed();
             self.popup = Some(popup);
             self.popup_anchor = Some(window.mouse_position());
             self.engine.focus(false);
@@ -74,6 +77,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.load_recently_closed();
         #[cfg(target_os = "macos")]
         if crate::chrome::popup::native::show(self, popup, position, window, cx) {
             return;
@@ -160,7 +164,8 @@ impl BrowserWindow {
                 self.profile.workspaces.push(input);
                 self.switch_workspace(workspace, window, cx);
             }
-            Some(Popup::GroupTab(id)) => self.tabs.set_group(id, Some(input)),
+            Some(Popup::GroupTab(id)) => self.group_targets(id, &input),
+            Some(Popup::RenameGroup(id)) => self.rename_group_of(id, &input),
             Some(Popup::AddFavorite | Popup::AddShortcut | Popup::AddBookmark) => {
                 let address = if input.contains("://") {
                     web_address(&input)
@@ -204,6 +209,47 @@ impl BrowserWindow {
         }
     }
 
+    /// Moves a site's permission on to the next choice: ask, allow, block, and ask again.
+    pub(crate) fn cycle_site_permission(
+        &mut self,
+        origin: String,
+        kind: SitePermission,
+        cx: &mut Context<Self>,
+    ) {
+        let rules = &mut self.profile.site_preferences.rules;
+        let rule = rules.entry(origin.clone()).or_default();
+        match rule.permissions.get(&kind).copied() {
+            None => {
+                rule.permissions.insert(kind, true);
+            }
+            Some(true) => {
+                rule.permissions.insert(kind, false);
+            }
+            Some(false) => {
+                rule.permissions.remove(&kind);
+            }
+        }
+        if *rule == SiteRule::default() {
+            rules.remove(&origin);
+        }
+        self.engine
+            .set_site_preferences(&self.profile.site_preferences);
+        self.save_profile();
+        cx.notify();
+    }
+
+    /// Lets a site's third-party cookies through, or takes that back.
+    pub(crate) fn toggle_cookie_exception(&mut self, origin: String, cx: &mut Context<Self>) {
+        let exceptions = &mut self.profile.site_preferences.cookie_exceptions;
+        if !exceptions.remove(&origin) {
+            exceptions.insert(origin);
+        }
+        self.engine
+            .set_site_preferences(&self.profile.site_preferences);
+        self.save_profile();
+        cx.notify();
+    }
+
     pub(crate) fn toggle_full_urls(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.profile.show_full_urls = !self.profile.show_full_urls;
         self.save_profile();
@@ -211,6 +257,9 @@ impl BrowserWindow {
     }
 
     pub(crate) fn toggle_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kind.is_private() {
+            return;
+        }
         self.dismiss_popup();
         self.sidebar.set_open(!self.sidebar.open);
         if self.sidebar.open {

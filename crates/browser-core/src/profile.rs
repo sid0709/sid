@@ -14,7 +14,8 @@ use std::{
 };
 
 use crate::{
-    BrowserPreferences, DiaryEntry, NEW_TAB, SitePreferences, navigation_address,
+    BrowserPreferences, ClosedRecord, DiaryEntry, NEW_TAB, SavedGroup, SitePreferences,
+    navigation_address,
     session::{load_json, save_json},
     web_address,
 };
@@ -78,6 +79,12 @@ pub struct Profile {
     pub site_preferences: SitePreferences,
     pub preferences: BrowserPreferences,
     pub diary: Vec<DiaryEntry>,
+    /// Tab groups closed with their tabs kept, to be opened again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub saved_groups: Vec<SavedGroup>,
+    /// Tabs and groups closed recently, oldest first, for the Recently Closed list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recently_closed: Vec<ClosedRecord>,
 }
 
 impl Default for Profile {
@@ -107,11 +114,56 @@ impl Default for Profile {
             site_preferences: SitePreferences::default(),
             preferences: BrowserPreferences::default(),
             diary: Vec::new(),
+            saved_groups: Vec::new(),
+            recently_closed: Vec::new(),
         }
     }
 }
 
 impl Profile {
+    pub fn incognito(&self) -> Self {
+        let mut profile = Self {
+            bookmarks: self.bookmarks.clone(),
+            history: self.history.clone(),
+            reading_list: self.reading_list.clone(),
+            shortcuts: self.shortcuts.clone(),
+            horizontal_tabs: self.horizontal_tabs,
+            show_full_urls: self.show_full_urls,
+            hide_tabs: self.hide_tabs,
+            show_home_button: self.show_home_button,
+            show_download_button: self.show_download_button,
+            bookmark_bar: self.bookmark_bar,
+            start_color: self.start_color,
+            start_clock: self.start_clock,
+            start_greeting: self.start_greeting,
+            start_shortcuts: self.start_shortcuts,
+            search_engine: self
+                .preferences
+                .private_search_engine
+                .unwrap_or(self.search_engine),
+            site_preferences: self.site_preferences.clone(),
+            ..Self::default()
+        };
+        profile.preferences.home_url = self.preferences.home_url.clone();
+        profile.preferences.web = self.preferences.web.clone();
+        profile.preferences.downloads = self.preferences.downloads.clone();
+        profile.preferences.start_motion = self.preferences.start_motion;
+        profile.preferences.two_shortcut_rows = self.preferences.two_shortcut_rows;
+        profile.site_preferences.cookie_exceptions.clear();
+        for rule in profile.site_preferences.rules.values_mut() {
+            rule.permissions.retain(|_, allowed| !*allowed);
+        }
+        profile.use_private_defaults();
+        profile
+    }
+
+    pub fn use_private_defaults(&mut self) {
+        self.theme = Theme::Dark;
+        self.restore_session = false;
+        self.preferences.search_suggestions = false;
+        self.preferences.web.block_third_party_cookies = true;
+    }
+
     pub fn load(path: &Path) -> io::Result<Option<Self>> {
         Ok(load_json::<theme::StoredProfile>(path)?.map(theme::StoredProfile::into_profile))
     }
@@ -177,6 +229,53 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn incognito_reads_the_library_without_inheriting_permissions_or_startup_pages() {
+        use crate::SitePermission;
+
+        let address = "https://example.com/";
+        let origin = "https://example.com";
+        let page = Link::new("Example", address);
+        let mut regular = Profile {
+            bookmarks: vec![Bookmark::Page(page.clone())],
+            shortcuts: vec![page.clone()],
+            history: vec![page.clone()],
+            reading_list: vec![page],
+            theme: Theme::Light,
+            ..Profile::default()
+        };
+        regular.preferences.new_tab_url = address.into();
+        regular.preferences.search_suggestions = true;
+        regular.search_engine = SearchEngine::Kagi;
+        let rule = regular
+            .site_preferences
+            .rules
+            .entry(origin.into())
+            .or_default();
+        rule.permissions.insert(SitePermission::Camera, true);
+        rule.permissions.insert(SitePermission::Microphone, false);
+        regular
+            .site_preferences
+            .cookie_exceptions
+            .insert(origin.into());
+
+        let private = regular.incognito();
+        assert_eq!(private.bookmarks, regular.bookmarks);
+        assert_eq!(private.shortcuts, regular.shortcuts);
+        assert_eq!(private.history, regular.history);
+        assert_eq!(private.reading_list, regular.reading_list);
+        assert_eq!(private.new_tab_address(), NEW_TAB);
+        assert!(!private.restore_session && !private.preferences.search_suggestions);
+        assert!(private.preferences.web.block_third_party_cookies);
+        assert!(private.site_preferences.cookie_exceptions.is_empty());
+        let permissions = &private.site_preferences.rules[origin].permissions;
+        assert!(!permissions.contains_key(&SitePermission::Camera));
+        assert_eq!(permissions.get(&SitePermission::Microphone), Some(&false));
+        assert_eq!(private.search_engine, SearchEngine::Kagi);
+        regular.preferences.private_search_engine = Some(SearchEngine::DuckDuckGo);
+        assert_eq!(regular.incognito().search_engine, SearchEngine::DuckDuckGo);
+    }
 
     #[test]
     fn full_url_preference_defaults_off_and_persists() {

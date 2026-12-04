@@ -63,6 +63,8 @@
         || tag(el) === "input" && !el.readOnly && !el.disabled
             && !["password", "hidden", "file", "checkbox", "radio", "button", "submit", "reset",
                 "image", "color", "range"].includes(el.type));
+    const secretField = el => !!el && tag(el) === "input" && el.type === "password"
+        && !el.readOnly && !el.disabled;
     const measure = () => ({
         url: location.href, title: document.title, screenshot: "", revision: globalThis.sidLayoutRevision || 0,
         viewport: {
@@ -71,6 +73,8 @@
             pageHeight: document.scrollingElement?.scrollHeight || innerHeight,
         },
         editable: editable(active()),
+        // A password box, which only a private detail of the person's is typed into.
+        secretField: secretField(active()),
         load: { drawn: !!document.body && document.readyState !== "loading", idle: document.readyState === "complete" },
     });
 
@@ -163,6 +167,23 @@
             if (!hit || !current.contains(hit)) return null;
         }
         return { x, y, role: role(el), name: label(el) };
+    }
+    if (operation === "file_control") {
+        // The file control the node is or holds: itself, the control of its label, the one file input
+        // inside it, or the one it points at with aria-controls. Exactly one: a node near two is
+        // neither of them.
+        const [id, wantedRole, wantedName] = args;
+        const node = refs[id];
+        if (!node?.isConnected || node.nodeType !== Node.ELEMENT_NODE) return null;
+        if (role(node) !== wantedRole || wantedName && label(node) !== wantedName) return null;
+        const fileInput = el => !!el && el.tagName === "INPUT" && (el.type || "").toLowerCase() === "file";
+        if (fileInput(node)) return node;
+        if (fileInput(node.control)) return node.control;
+        const inside = Array.from(node.querySelectorAll('input[type="file"]'));
+        if (inside.length === 1) return inside[0];
+        const named = (node.getAttribute("aria-controls") || "").split(/\s+/).filter(Boolean)
+            .map(name => node.ownerDocument.getElementById(name)).filter(fileInput);
+        return named.length === 1 ? named[0] : null;
     }
     if (operation === "choose") {
         const el = active();

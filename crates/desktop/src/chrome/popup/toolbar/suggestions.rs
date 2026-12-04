@@ -14,7 +14,7 @@ pub(in crate::chrome::popup) fn suggestions(
         .p(px(6.))
         .children(values.iter().enumerate().map(|(index, value)| {
             actionable(
-                menu_row(("suggestion", index), "search", value.to_owned(), palette),
+                menu_row(("suggestion", index), value.glyph(), value.label(), palette),
                 palette,
             )
             .when(selected == Some(index), |row| row.bg(rgb(palette.wash)))

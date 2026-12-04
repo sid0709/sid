@@ -3,10 +3,10 @@ mod list;
 mod rail;
 mod transitions;
 
-use browser_core::{Tab, TabId};
+use browser_core::{GroupColor, Tab, TabId, container_color};
 use gpui::{
-    AppContext as _, Context, Div, FontWeight, IntoElement, MouseButton, Render, SharedString,
-    Stateful, Window, div, prelude::*, px, rgb,
+    AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, Render,
+    SharedString, Stateful, Window, div, prelude::*, px, rgb,
 };
 
 use crate::{
@@ -22,6 +22,24 @@ pub(crate) use horizontal::{HORIZONTAL_HEIGHT, HorizontalTabScroll, horizontal};
 pub(crate) use rail::vertical;
 pub(crate) use transitions::TabTransitions;
 use transitions::VisualTab;
+
+/// The color a tab group or container is drawn in.
+pub(crate) fn group_tone(color: GroupColor) -> u32 {
+    match color {
+        GroupColor::Blue => 0x1a73e8,
+        GroupColor::Red => 0xd93025,
+        GroupColor::Yellow => 0xf9ab00,
+        GroupColor::Green => 0x1e8e3e,
+        GroupColor::Pink => 0xd01884,
+        GroupColor::Purple => 0x9334e6,
+        GroupColor::Cyan => 0x12b5cb,
+        GroupColor::Grey => 0x80868b,
+    }
+}
+
+fn container_tone(name: &str) -> u32 {
+    group_tone(container_color(name))
+}
 
 fn workspace_badge(index: usize, size: f32) -> Div {
     let (glyph, tone) = workspace_style(index);
@@ -43,7 +61,14 @@ fn favorite(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
-    tab_control(tab, Some(tab.id) == active, false, palette, cx)
+    tab_control(
+        tab,
+        Some(tab.id) == active,
+        false,
+        browser.tabs.is_selected(tab.id),
+        palette,
+        cx,
+    )
         .h(px(44.))
         .flex_1()
         .min_w_0()
@@ -64,7 +89,14 @@ fn row(
     let tab = &slot.tab;
     let selected = slot.selected;
     let group = tab_hover(tab.id);
-    let row = tab_control(tab, selected, slot.closing, palette, cx)
+    let row = tab_control(
+        tab,
+        selected,
+        slot.closing,
+        browser.tabs.is_selected(tab.id),
+        palette,
+        cx,
+    )
         .group(group.clone())
         .h(px(34.))
         .flex_none()
@@ -80,6 +112,9 @@ fn row(
             palette,
             show_ring,
         ))
+        .when(tab.audible || tab.muted, |row| {
+            row.child(audio_button(tab, palette, cx))
+        })
         .child(tab_title(tab, selected, palette).flex_1().min_w_0())
         .when(!slot.closing, |row| {
             row.child(tab_close(tab.id, selected, group, palette, cx))
@@ -122,6 +157,38 @@ fn tab_icon(
                     .border_color(rgb(palette.subtle)),
             )
         })
+        .when_some(tab.container.as_deref(), |icon, name| {
+            icon.child(
+                div()
+                    .absolute()
+                    .right(px(-3.))
+                    .bottom(px(-3.))
+                    .size(px(7.))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(rgb(palette.surface))
+                    .bg(rgb(container_tone(name))),
+            )
+        })
+}
+
+/// The speaker shown on a tab that is playing sound or is muted. A click mutes or unmutes it.
+pub(super) fn audio_button(tab: &Tab, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+    let id = tab.id;
+    let color = if tab.muted {
+        palette.muted
+    } else {
+        crate::chrome::accent(palette)
+    };
+    div()
+        .id(("tab-audio", id.value()))
+        .flex_none()
+        .cursor_pointer()
+        .child(icon("waveform", 14., color))
+        .on_click(cx.listener(move |view, _, window, cx| {
+            cx.stop_propagation();
+            view.toggle_tab_mute(id, window, cx);
+        }))
 }
 
 fn tab_hover(id: TabId) -> SharedString {
@@ -164,16 +231,19 @@ fn tab_control(
     tab: &Tab,
     selected: bool,
     closing: bool,
+    picked: bool,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let id = tab.id;
     let control = div()
         .id(("browser-tab", id.value()))
+        .relative()
         .flex()
         .items_center()
         .rounded(px(10.))
-        .when(selected, |row| row.bg(rgb(palette.surface)));
+        .when(selected, |row| row.bg(rgb(palette.surface)))
+        .when(picked && !selected, |row| row.bg(rgb(palette.outline)));
     if closing {
         return control;
     }
@@ -186,7 +256,9 @@ fn tab_control(
         .on_hover(
             cx.listener(move |view, hovered, window, cx| view.hover_tab(id, *hovered, window, cx)),
         )
-        .on_click(cx.listener(move |view, _, window, cx| view.activate(id, window, cx)))
+        .on_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
+            view.click_tab(id, event.modifiers(), window, cx)
+        }))
         .on_mouse_up(
             MouseButton::Middle,
             cx.listener(move |view, _, window, cx| view.close(id, window, cx)),
@@ -199,6 +271,7 @@ fn tab_control(
             }),
         )
         .on_drag(DraggedTab(id), move |_, _, _, cx| {
+            cx.set_global(DraggingTab(id));
             cx.new(|_| TabPreview(label.clone(), palette))
         })
         .drag_over::<DraggedTab>(move |style, _, _, _| style.bg(rgb(palette.outline)))
@@ -210,6 +283,13 @@ fn tab_control(
 }
 
 struct DraggedTab(TabId);
+
+/// The tab a drag is carrying. The window reads it when the drag is released outside it, to tear
+/// the tab off into a window of its own or into the window under the pointer.
+pub(crate) struct DraggingTab(pub(crate) TabId);
+
+impl gpui::Global for DraggingTab {}
+
 struct TabPreview(SharedString, Palette);
 
 impl Render for TabPreview {

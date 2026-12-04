@@ -1,7 +1,6 @@
 mod agent;
 mod browsing;
 mod clear;
-mod credentials;
 mod lasso;
 mod performance;
 mod private;
@@ -56,12 +55,12 @@ pub(crate) enum Operation {
     CheckForUpdates,
     AddDictionaryWord(String),
     UpdateShields,
+    SetShieldsEnabled(bool),
+    BlockShieldSite(String),
     OpenExtensions(engine_cef::ExtensionsPage),
-    RefreshModelCatalog,
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     SetCaptureExcluded(bool),
     ActivateSearch(browser_core::InactiveSearch),
-    AgentCredentials(crate::sidebar::settings::Change),
 }
 
 impl State {
@@ -156,7 +155,9 @@ impl State {
                 };
                 Operation::SetSecureDns(mode)
             }
-            ("energy-saver", key) if !self.snapshot.guest && self.snapshot.energy_saver.is_some() => {
+            ("energy-saver", key)
+                if !self.snapshot.guest && self.snapshot.energy_saver.is_some() =>
+            {
                 let mode = match key {
                     "off" => engine_cef::EnergySaver::Off,
                     "on" | "low" => engine_cef::EnergySaver::LowBattery,
@@ -167,7 +168,6 @@ impl State {
                 Operation::SetEnergySaver(mode)
             }
             ("check-updates", "check") => Operation::CheckForUpdates,
-            ("agent-model-catalog", "") if !self.snapshot.guest => Operation::RefreshModelCatalog,
             ("open-extensions", target) if !self.snapshot.guest => {
                 let page = match target {
                     "manager" => engine_cef::ExtensionsPage::Manager,
@@ -182,9 +182,23 @@ impl State {
                 };
                 Operation::OpenExtensions(page)
             }
-            ("shields-update", "update") => Operation::UpdateShields,
-            #[cfg(target_os = "windows")]
-            ("capture-exclusion", value) if !self.snapshot.guest => {
+            ("shields-update", "update") => {
+                self.snapshot.shields.status.updating = true;
+                Operation::UpdateShields
+            }
+            ("shields-enabled", value) => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.shields.rules.enabled = enabled;
+                Operation::SetShieldsEnabled(enabled)
+            }
+            ("shields-block-site", site) => {
+                self.snapshot.shields.rules.set_blocking(site, true);
+                Operation::BlockShieldSite(site.into())
+            }
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            ("capture-exclusion", value) if cfg!(target_os = "macos") || !self.snapshot.guest => {
                 let Some(exclude) = toggle(value) else {
                     return false;
                 };
@@ -217,12 +231,6 @@ impl State {
                     return false;
                 }
                 Operation::AddDictionaryWord(word.into())
-            }
-            (action, _) if action.starts_with("agent-credentials-") && !self.snapshot.guest => {
-                let Some(change) = credentials::change(action, &field) else {
-                    return false;
-                };
-                Operation::AgentCredentials(change)
             }
             ("reset-shortcuts", "confirm") => Operation::ResetShortcuts,
             ("diary-delete", day) if self.snapshot.diary.iter().any(|entry| entry.day == day) => {

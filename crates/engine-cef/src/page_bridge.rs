@@ -1,0 +1,334 @@
+//! A narrow channel from web pages to the browser for what the system shows on their behalf:
+//! notifications a site may show, and whether it is playing media.
+//!
+//! The renderer gives each web page's main frame a bridge function before the page's own
+//! scripts run. Reports arrive here on the browser's main thread and wait, keyed by Chromium's
+//! browser ID, until the window that holds the page takes them. Tab IDs are not unique across
+//! windows, so they cannot key this queue.
+
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    time::{Duration, Instant},
+};
+
+use browser_core::TabId;
+use cef::*;
+use serde::Deserialize;
+
+const MESSAGE: &str = "sid-page-bridge";
+/// Reports longer than this are dropped in the renderer, before they cross processes.
+const MAX_PAYLOAD: usize = 4096;
+/// Unclaimed reports a page may queue.
+const MAX_PENDING: usize = 64;
+/// The shortest gap between two notifications from one page.
+const NOTIFICATION_INTERVAL: Duration = Duration::from_millis(500);
+/// Reports no window claimed in this time belong to pages that have gone.
+const STALE: Duration = Duration::from_secs(10);
+const MAX_TITLE: usize = 256;
+const MAX_BODY: usize = 1024;
+
+/// What a page reported through the bridge.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum PageEvent {
+    /// The page showed a web notification while it holds the notification permission.
+    Notification {
+        /// The page's host, taken from the frame here rather than from the page's report.
+        #[serde(skip)]
+        site: String,
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        body: String,
+        #[serde(default)]
+        tag: String,
+    },
+    /// The page's media started or stopped playing.
+    Media {
+        playing: bool,
+        #[serde(default)]
+        title: String,
+    },
+}
+
+impl PageEvent {
+    fn clip(&mut self) {
+        match self {
+            Self::Notification {
+                title, body, tag, ..
+            } => {
+                clip(title, MAX_TITLE);
+                clip(body, MAX_BODY);
+                clip(tag, MAX_TITLE);
+            }
+            Self::Media { title, .. } => clip(title, MAX_TITLE),
+        }
+    }
+}
+
+fn clip(text: &mut String, limit: usize) {
+    if let Some((end, _)) = text.char_indices().nth(limit) {
+        text.truncate(end);
+    }
+}
+
+struct Pending {
+    browser: i32,
+    event: PageEvent,
+    at: Instant,
+}
+
+#[derive(Default)]
+struct Queue {
+    pending: Vec<Pending>,
+    last_notification: HashMap<i32, Instant>,
+}
+
+impl Queue {
+    fn push(&mut self, browser: i32, event: PageEvent, now: Instant) {
+        self.pending
+            .retain(|item| now.duration_since(item.at) < STALE);
+        self.last_notification
+            .retain(|_, at| now.duration_since(*at) < NOTIFICATION_INTERVAL);
+        match event {
+            PageEvent::Notification { .. } => {
+                if self.last_notification.contains_key(&browser) {
+                    return;
+                }
+                self.last_notification.insert(browser, now);
+            }
+            // Only the latest playback state matters, so it replaces any still waiting.
+            PageEvent::Media { .. } => self.pending.retain(|item| {
+                item.browser != browser || !matches!(item.event, PageEvent::Media { .. })
+            }),
+        }
+        if self
+            .pending
+            .iter()
+            .filter(|item| item.browser == browser)
+            .count()
+            < MAX_PENDING
+        {
+            self.pending.push(Pending {
+                browser,
+                event,
+                at: now,
+            });
+        }
+    }
+
+    fn take(&mut self, tab_for: impl Fn(i32) -> Option<TabId>) -> Vec<(TabId, PageEvent)> {
+        if self.pending.is_empty() {
+            return Vec::new();
+        }
+        let mut taken = Vec::new();
+        let mut kept = Vec::new();
+        for item in std::mem::take(&mut self.pending) {
+            match tab_for(item.browser) {
+                Some(tab) => taken.push((tab, item.event)),
+                None => kept.push(item),
+            }
+        }
+        self.pending = kept;
+        taken
+    }
+}
+
+thread_local! {
+    static QUEUE: RefCell<Queue> = RefCell::default();
+}
+
+/// Queues a bridge message from a page's renderer. Returns whether the message was the bridge's.
+pub(crate) fn receive(browser: &Browser, frame: &Frame, message: &ProcessMessage) -> bool {
+    if CefString::from(&message.name()).to_string() != MESSAGE {
+        return false;
+    }
+    let payload = message
+        .argument_list()
+        .map(|args| CefString::from(&args.string(0)).to_string())
+        .unwrap_or_default();
+    if frame.is_main() != 1 {
+        return true;
+    }
+    let Ok(mut event) = serde_json::from_str::<PageEvent>(&payload) else {
+        return true;
+    };
+    if let PageEvent::Notification { site, .. } = &mut event {
+        // The renderer is not trusted with the permission: the site's setting is checked here.
+        let address = CefString::from(&frame.url()).to_string();
+        let host = url::Url::parse(&address)
+            .ok()
+            .and_then(|address| address.host_str().map(str::to_owned));
+        match host {
+            Some(host) if notifications_allowed(browser, &address) => *site = host,
+            _ => return true,
+        }
+    }
+    event.clip();
+    let id = browser.identifier();
+    QUEUE.with_borrow_mut(|queue| queue.push(id, event, Instant::now()));
+    true
+}
+
+/// Takes the queued reports of the pages `tab_for` knows, as the tabs it names.
+pub(crate) fn take(tab_for: impl Fn(i32) -> Option<TabId>) -> Vec<(TabId, PageEvent)> {
+    QUEUE.with_borrow_mut(|queue| queue.take(tab_for))
+}
+
+fn notifications_allowed(browser: &Browser, address: &str) -> bool {
+    let address = CefString::from(address);
+    let Some(context) = browser.host().and_then(|host| host.request_context()) else {
+        return false;
+    };
+    context.content_setting(
+        Some(&address),
+        Some(&address),
+        ContentSettingTypes::NOTIFICATIONS,
+    ) == ContentSettingValues::ALLOW
+}
+
+pub(crate) use renderer::install;
+
+/// The renderer side: the bridge function and the script that wraps the page's APIs.
+mod renderer {
+    use cef::*;
+
+    use super::{MAX_PAYLOAD, MESSAGE};
+
+    const FUNCTION: &str = "sidPageBridge";
+    const SCRIPT: &str = include_str!("page_bridge.js");
+
+    /// Gives a web page's main frame the bridge, then runs the script that wraps Notification
+    /// and reports media playback. Called as the frame's context is created, before any of the
+    /// page's scripts; the script removes the global so the page cannot call it directly.
+    pub(crate) fn install(frame: &Frame, context: &V8Context) {
+        let address = CefString::from(&frame.url()).to_string();
+        if frame.is_main() != 1
+            || !(address.starts_with("http://") || address.starts_with("https://"))
+        {
+            return;
+        }
+        let Some(global) = context.global() else {
+            return;
+        };
+        let name = CefString::from(FUNCTION);
+        let mut handler = SendToBrowser::new();
+        let Some(mut function) = v8_value_create_function(Some(&name), Some(&mut handler)) else {
+            return;
+        };
+        global.set_value_bykey(
+            Some(&name),
+            Some(&mut function),
+            V8Propertyattribute::default(),
+        );
+        context.eval(
+            Some(&CefString::from(SCRIPT)),
+            Some(&CefString::from("")),
+            1,
+            Some(&mut None),
+            Some(&mut None),
+        );
+    }
+
+    wrap_v8_handler! {
+        struct SendToBrowser;
+
+        impl V8Handler {
+            fn execute(
+                &self, _name: Option<&CefString>, _object: Option<&mut V8Value>,
+                args: Option<&[Option<V8Value>]>, _result: Option<&mut Option<V8Value>>,
+                _error: Option<&mut CefString>,
+            ) -> i32 {
+                let Some(value) = args.and_then(|args| args.first()).and_then(Option::as_ref) else {
+                    return 1;
+                };
+                let Some(frame) = v8_context_get_current_context().and_then(|context| context.frame()) else {
+                    return 1;
+                };
+                if value.is_string() == 0 || frame.is_main() != 1 {
+                    return 1;
+                }
+                let payload = CefString::from(&value.string_value()).to_string();
+                if payload.len() <= MAX_PAYLOAD
+                    && let Some(mut message) = process_message_create(Some(&CefString::from(MESSAGE)))
+                    && let Some(args) = message.argument_list()
+                {
+                    args.set_string(0, Some(&CefString::from(payload.as_str())));
+                    frame.send_process_message(ProcessId::BROWSER, Some(&mut message));
+                }
+                1
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn notification(title: &str) -> PageEvent {
+        PageEvent::Notification {
+            site: "example.com".into(),
+            title: title.into(),
+            body: String::new(),
+            tag: String::new(),
+        }
+    }
+
+    #[test]
+    fn reports_parse_from_the_page_script() {
+        let event: PageEvent =
+            serde_json::from_str(r#"{"kind":"media","playing":true,"title":"Song"}"#).unwrap();
+        assert_eq!(
+            event,
+            PageEvent::Media {
+                playing: true,
+                title: "Song".into()
+            }
+        );
+        assert!(serde_json::from_str::<PageEvent>(r#"{"kind":"other"}"#).is_err());
+    }
+
+    #[test]
+    fn notifications_are_rate_limited_per_page() {
+        let tab = browser_core::Tabs::default().open("https://example.com/".into());
+        let mut queue = Queue::default();
+        let start = Instant::now();
+        queue.push(1, notification("a"), start);
+        queue.push(1, notification("b"), start + Duration::from_millis(100));
+        queue.push(2, notification("c"), start + Duration::from_millis(100));
+        queue.push(1, notification("d"), start + NOTIFICATION_INTERVAL);
+        let titles: Vec<_> = queue
+            .take(|browser| (browser == 1).then_some(tab))
+            .into_iter()
+            .map(|(_, event)| match event {
+                PageEvent::Notification { title, .. } => title,
+                PageEvent::Media { .. } => unreachable!(),
+            })
+            .collect();
+        assert_eq!(titles, ["a", "d"]);
+        assert_eq!(queue.pending.len(), 1);
+    }
+
+    #[test]
+    fn only_the_latest_media_state_waits() {
+        let mut queue = Queue::default();
+        let now = Instant::now();
+        for playing in [true, false, true] {
+            queue.push(
+                3,
+                PageEvent::Media {
+                    playing,
+                    title: String::new(),
+                },
+                now,
+            );
+        }
+        assert_eq!(queue.pending.len(), 1);
+        assert!(matches!(
+            queue.pending[0].event,
+            PageEvent::Media { playing: true, .. }
+        ));
+    }
+}

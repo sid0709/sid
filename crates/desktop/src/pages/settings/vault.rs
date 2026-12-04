@@ -1,58 +1,82 @@
-use crate::private_data::RecordKind;
+//! Settings > Memory Vault: the page. Its script draws the vault from what the
+//! window last showed of it, and again as the window tells it of changes; what the person does
+//! there goes back to the window as forms (`sid://settings/apply/vault`), which leave the page
+//! where it is.
+
+use serde_json::Value;
 
 use super::{PageSnapshot, controls::*};
+
+const ANALYZE: &str = "Writes a one-line memo for each file that has none, by reading it and asking the model. Locked files and memos you wrote are left alone.";
 
 pub(super) fn page(snap: &PageSnapshot) -> String {
     if snap.guest {
         return card(&row(
-            "Memory Vault",
-            "Saved notes belong to regular profiles.",
+            "Memory vault",
+            "The Memory Vault belongs to regular profiles.",
             "",
         ));
     }
-    let share = row(
-        "Share saved notes with the agent",
-        "When enabled, the configured model receives the text of these notes on the next run.",
-        &switch(
-            "agent-share-vault",
-            "memory",
-            "Share saved notes with the agent",
-            snap.preferences.agent.share_vault,
-        ),
+    let state = snap.vault.as_deref().unwrap_or("null");
+    let profile = serde_json::from_str::<Value>(state)
+        .ok()
+        .and_then(|view| view["profile"].as_str().map(str::to_owned));
+    let head = description("Memory vault", &detail(profile.as_deref()));
+    // In a script element JSON's `<` is written as an escape, so that no text of the vault can
+    // end the element or be taken for the form's token.
+    let state = state.replace('<', "\\u003c");
+    let reveal = if cfg!(target_os = "macos") {
+        "Show in Finder"
+    } else {
+        "Show in Folder"
+    };
+    let css = include_str!("vault.css");
+    // The fragments share the page state within a single closure.
+    let script = concat!(
+        "(() => {\n",
+        include_str!("vault/setup.js"),
+        include_str!("vault/rows.js"),
+        include_str!("vault/menus.js"),
+        include_str!("vault/dialogs.js"),
+        include_str!("vault.js"),
+        "})();\n",
     );
-    let mut notes: String = snap.private_rows.iter().filter(|entry| entry.kind == RecordKind::Note).map(|entry| {
-        let remove = format!(
-            r#"<details class="confirm"><summary class="button">Delete</summary><div>{}</div></details>"#,
-            form("private-delete", "memory", &(hidden("id", &entry.id) + &hidden("kind", "note")), "Delete note")
-        );
-        let controls = submit("agent-view-note", &entry.id, "memory", "Read") + &remove;
-        row(&entry.title, &entry.detail, &format!(r#"<div class="form-controls">{controls}</div>"#))
-    }).collect();
-    for note in &snap.preferences.agent.notes {
-        notes.push_str(&row(
-            &note.title,
-            "Note saved by an earlier version",
-            &confirm(
-                "agent-note-remove",
-                &note.title,
-                "memory",
-                "Delete",
-                "Delete this note?",
-            ),
-        ));
-    }
-    let form_controls = hidden("kind", "note")
-        + &input("title", "Note title", "", "Title")
-        + r#"<textarea class="field" name="value" rows="3" maxlength="4000" aria-label="Note text" placeholder="A preference or detail for Sid"></textarea>"#;
-    let add = row(
-        "Add or update a note",
-        "Use the same title to replace an existing vault note.",
-        &form("private-save", "memory", &form_controls, "Save"),
+    format!(
+        r#"<style>{css}</style>
+<div id="vault" data-reveal="{reveal}">
+<div class="vc-card vc-notice" data-part="notice" hidden><span class="vc-notice-icon"></span><span class="vc-notice-text"></span><button type="button" class="vc-pill">OK</button></div>
+<div class="vc-card">
+<div class="row vc-head">{head}<div class="vc-actions">
+<button type="button" class="vc-pill" data-part="import" aria-haspopup="menu" disabled>Import</button>
+<button type="button" class="vc-pill" data-part="add" disabled>Add note</button>
+<button type="button" class="vc-pill" data-part="analyze" title="{ANALYZE}" disabled>Analyze</button>
+</div></div>
+<div data-part="activity" hidden></div>
+<div data-part="report" hidden></div>
+</div>
+<div class="vc-card" data-part="list">
+<div class="vc-filter"><span class="vc-search"></span><input class="vc-query" data-part="query" placeholder="Filter by name, memo or words" aria-label="Filter by name, memo or words" autocomplete="off" spellcheck="false"><button type="button" class="vc-clear" data-part="clear" aria-label="Clear the filter" hidden></button><span class="vc-summary" data-part="summary"></span></div>
+<div class="vc-divider"></div>
+<p class="vc-empty" data-part="empty" hidden></p>
+<div data-part="rows"></div>
+<p class="vc-foot">The agent never reads a private note: it asks you in the chat before it types one into a page. A locked file is attached only after you say yes there.</p>
+<svg class="vc-drop" aria-hidden="true"><rect></rect></svg>
+</div>
+</div>
+<form id="vault-form" method="post" action="{action}" hidden><!--sid-form-token--></form>
+<script type="application/json" id="vault-state">{state}</script>
+<script>{script}</script>"#,
+        action = "sid://settings/apply/vault",
+    )
+}
+
+/// What the page says under the vault's name.
+fn detail(profile: Option<&str>) -> String {
+    let profile = profile.map_or_else(
+        || "this".to_owned(),
+        |name| format!("the \u{201C}{name}\u{201D}"),
     );
-    let import = row(
-        "Import a text file",
-        "Save a UTF-8 text or Markdown file in the vault.",
-        &submit("agent-import", "note", "memory", "Import…"),
-    );
-    group("Memory Vault", "", &(share + &notes + &add + &import))
+    format!(
+        "What the agent may draw on for you in {profile} profile. Every profile keeps a vault of its own, so what is kept here is never seen by the agent in another profile\u{2019}s windows. Paste text as a note, or import files and whole folders: a file keeps its folder and its name, so a form is handed \u{201C}Stanley Wang.pdf\u{201D}, not a renamed copy. The agent reads a note\u{2019}s words and each file\u{2019}s path and memo (one line on what the file is, which it chooses the file by). It never reads inside a file. Analyze writes the memos for you."
+    )
 }

@@ -1,18 +1,22 @@
 mod address_bar;
+mod agent_settings;
 mod app;
 mod appearance;
 mod chrome;
+mod controls;
+mod hint;
 mod icons;
 mod keymap;
 mod lively;
-mod model_catalog;
 mod pages;
 mod private_data;
 mod profile_picker;
 mod profile_transfer;
+mod relative;
 mod services;
 mod sidebar;
 mod toolbar;
+mod vault;
 mod viewport;
 mod window;
 

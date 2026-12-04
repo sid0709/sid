@@ -1,17 +1,18 @@
 mod accessibility;
+mod agent;
 mod agent_files;
 mod command_line;
-mod credentials;
 mod folders;
-mod model_catalog;
 mod operations;
 mod prompts;
 mod services;
 mod shields;
 mod transfer;
 mod update;
+mod vault;
 
 pub(super) use services::GoogleSignIn;
+pub(super) use vault::VaultWatch;
 mod private_data;
 
 use gpui::{Context, Focusable as _, Window};
@@ -28,13 +29,30 @@ impl BrowserWindow {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn refresh_capture_settings(&self, cx: &gpui::App) {
+        self.publish_internal_pages(cx);
+        for tab in self
+            .tabs
+            .iter()
+            .filter(|tab| tab.address.starts_with("sid://settings/"))
+        {
+            if let Some(browser_core::Route::Page(url)) = browser_core::route(&tab.address)
+                && matches!(url.path.split('/').next(), Some("privacy" | "clearBrowserData"))
+            {
+                self.engine
+                    .command(tab.id, browser_core::NavigationCommand::Reload);
+            }
+        }
+    }
+
     pub(crate) fn publish_internal_pages(&self, cx: &gpui::App) {
         let path = self
             .session_file
             .as_ref()
             .and_then(|file| file.parent())
             .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "Guest session".into());
+            .unwrap_or_else(|| format!("{} session", self.profile_name(cx)));
         let runtime = cx.global::<crate::app::RuntimeSettings>();
         self.internal_pages.publish(
             &self.profile,
@@ -55,14 +73,27 @@ impl BrowserWindow {
                 .can_set_secure_dns()
                 .then(|| runtime.preferences().secure_dns),
             runtime.preferences(),
+            runtime.policy().clone(),
             self.engine.energy_saver(),
         );
+        self.internal_pages
+            .set_shields(crate::app::shields::view(cx));
     }
 
     pub(crate) fn apply_internal_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(update) = self.internal_pages.take_update() else {
+        let Some(mut update) = self.internal_pages.take_update() else {
             return;
         };
+        if self.kind.is_private() {
+            update.theme = browser_core::Theme::Dark;
+            update.accent = None;
+            update.agent_open = false;
+            update.restore_session = false;
+            update.preferences.theme_tint = None;
+            update.preferences.search_suggestions = false;
+            update.preferences.web.block_third_party_cookies = true;
+            update.site.cookie_exceptions.clear();
+        }
         let old_theme = self.profile.theme;
         self.profile.theme = update.theme;
         self.profile.accent = update.accent;
@@ -89,9 +120,6 @@ impl BrowserWindow {
         self.profile.start_shortcuts = update.start_shortcuts;
         if update.open_profiles {
             self.show_profile_picker(crate::profile_picker::PickerMode::List, window, cx);
-        }
-        if update.reveal_agent_config {
-            self.reveal_agent_settings(cx);
         }
         let agent_changed = self.sidebar.open != update.agent_open;
         self.sidebar.set_open(update.agent_open);

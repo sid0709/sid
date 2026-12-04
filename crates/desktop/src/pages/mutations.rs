@@ -22,7 +22,6 @@ impl State {
                 snap.theme = theme;
             }
             "profiles" if value == "open" => self.open_profiles = true,
-            "agent-config" if value == "open" => self.reveal_agent_config = true,
             "reset" if value == "confirm" => {
                 let profile = Profile::default();
                 snap.theme = profile.theme;
@@ -35,7 +34,6 @@ impl State {
                 snap.site = profile.site_preferences;
                 let mut preferences = profile.preferences;
                 preferences.agent = std::mem::take(&mut snap.preferences.agent);
-                preferences.agent_model = std::mem::take(&mut snap.preferences.agent_model);
                 snap.preferences = preferences;
                 snap.bookmark_bar = profile.bookmark_bar;
                 snap.show_full_urls = profile.show_full_urls;
@@ -45,6 +43,9 @@ impl State {
                 snap.start_clock = profile.start_clock;
                 snap.start_greeting = profile.start_greeting;
                 snap.start_shortcuts = profile.start_shortcuts;
+                #[cfg(target_os = "macos")]
+                self.operations
+                    .push(super::Operation::SetCaptureExcluded(false));
             }
             "accent" => {
                 snap.accent = if value == "sid" {
@@ -108,10 +109,22 @@ impl State {
                 snap.search_engine = engine;
                 snap.preferences.default_site_search.clear();
             }
+            "private-search-engine" => {
+                snap.preferences.private_search_engine = if value == "same" {
+                    None
+                } else {
+                    let Some(engine) = SearchEngine::ALL
+                        .into_iter()
+                        .find(|engine| engine.key() == value)
+                    else {
+                        return false;
+                    };
+                    Some(engine)
+                };
+            }
             "clear-history" if value == "confirm" => {
                 snap.history.clear();
-                self.operations
-                    .push(super::Operation::ClearHistory(None));
+                self.operations.push(super::Operation::ClearHistory(None));
             }
             "start-color" => {
                 let Ok(color @ 0..=3) = value.parse::<usize>() else {

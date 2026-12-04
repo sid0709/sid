@@ -1,0 +1,485 @@
+//! One request from the chat, carried out as the reference runner carries it out
+//! (`runner/src/main.rs`): its folder under the runs, what the chat is told, the request read into
+//! its sheet while the decision model routes it, a web search for a public fact, then an answer in
+//! words (from a model, or a run that may use the connected apps), a picture, or the browser, and
+//! how it ended, kept in the chat's thread for the next run.
+
+mod browser_run;
+mod history;
+
+pub(super) use browser_run::{DraftPage, Journey};
+
+use browser_run::{Drafting, Leg, browse};
+use history::{COMPACT_WAIT, Outcome, conversation_for_browser, run_folder, summarize};
+
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use browser_core::{AnswerDepth, model_id};
+use sid_harness::{
+    grants,
+    intake::{self, Sheet},
+    recipes,
+    resource::ResourceKind,
+    route::{self, Route},
+    task::{Irreversible, Mode, Task},
+    thread::{Carried, Via},
+    tools::Tool,
+};
+
+use super::{
+    Chat, Command, DraftNote, Event, Note, Picked,
+    chat::Ending,
+    execution::run,
+    options::RunOptions,
+    pictures,
+    search::{self, SEARCH_WAIT},
+    talk,
+    tools::Tools,
+};
+use crate::{agent_settings::AgentHub, vault::Kit};
+
+/// What the router is told of the tools of the servers the person added: how many, and how much of
+/// each one's description.
+const MAX_OFFERED: usize = 12;
+const OFFERED_DESCRIPTION_CHARS: usize = 120;
+
+/// What a run is begun with.
+pub(super) struct Job {
+    pub goal: String,
+    pub chat: Chat,
+    pub options: RunOptions,
+    pub tools: Tools,
+    pub catalog: Vec<Tool>,
+    /// The folder the folders of the runs are in.
+    pub runs: PathBuf,
+    /// Where what the person allowed on a site is kept, when this window keeps it.
+    pub grants: Option<PathBuf>,
+    /// What the run was handed of the profile's memory vault.
+    pub kit: Kit,
+}
+
+/// The run's lines to and from the window.
+pub(super) struct Window {
+    pub events: Sender<Event>,
+    pub commands: Receiver<Command>,
+    pub cancelled: Arc<AtomicBool>,
+}
+
+/// Carries out one request, and says what to tell the person at its end.
+pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
+    let started = Instant::now();
+    let (events, cancelled) = (&window.events, &*window.cancelled);
+    let (folder, run_id) = run_folder(&job.runs, &job.goal)?;
+    let chat = job.chat.clone();
+    let mut told = chat.render();
+    let compacting = chat
+        .compaction()
+        .map(|plan| summarize(&job.options, &chat, &run_id, plan));
+
+    let mut task = job
+        .options
+        .task(&job.goal, std::mem::take(&mut job.catalog));
+    // What the person allowed on earlier runs: asking first, a kind of action they said yes to
+    // on a site is not asked about again there.
+    if let Some(path) = &job.grants {
+        task.grants = grants::load(path);
+    }
+    let reading = intake::needed(&task)
+        .then(|| read(&job.options, &task, &told.intake, told.carried.as_ref()));
+
+    let router = job.options.decisions().routing();
+    let routing = match route::classify_asking(
+        &router,
+        &job.goal,
+        &offer(&task.tools),
+        &told.brief,
+        job.options.asks_depth(),
+        job.options.image().is_some(),
+    ) {
+        Ok(mut routing) => {
+            routing.follow(told.prior.as_ref());
+            Some(routing)
+        }
+        Err(error) => {
+            note(
+                events,
+                "Choosing how to do this took too long, so I am opening the page.",
+                error.to_string(),
+            );
+            None
+        }
+    };
+    check(cancelled)?;
+    let looking = routing
+        .as_ref()
+        .filter(|routing| routing.may_search())
+        .and_then(|routing| {
+            let sonar = job.options.search()?;
+            Some(search::start(
+                sonar,
+                job.options.client(job.options.reader()),
+                job.options.decisions(),
+                job.goal.clone(),
+                routing.drafts(),
+                events.clone(),
+            ))
+        });
+    // What the person said is the first thing the thread holds of this run, once the route is
+    // known: a run stopped after that leaves the question without an answer.
+    chat.said(&run_id, Via::Chat, &job.goal);
+
+    let route = routing.as_ref().map(|routing| routing.route);
+    let told_the_conversation = matches!(route, Some(Route::Talk | Route::Apps))
+        || !conversation_for_browser(routing.as_ref(), &told.browser).is_empty();
+    if let Some(summary) = compacting.filter(|_| told_the_conversation)
+        && let Some(Some(covered)) = wait_for(&summary, COMPACT_WAIT, cancelled)?
+    {
+        told = chat.render();
+        let detail = if covered > 0 {
+            format!("{covered} earlier turns")
+        } else {
+            String::new()
+        };
+        note(
+            events,
+            "Summarized the earlier conversation so I keep track of it",
+            detail,
+        );
+    }
+
+    let outcome = Outcome {
+        chat: &chat,
+        run: &run_id,
+        route,
+        started,
+    };
+    // Conversation with the agent, and a request about the person's connected apps, need no page.
+    if matches!(route, Some(Route::Talk | Route::Apps)) {
+        let answering = job.options.answering(routing.as_ref()).map(str::to_owned);
+        if !task.tools.is_empty() {
+            let mut task = task;
+            task.mode = Mode::Dom;
+            task.conversation = told.full.clone();
+            let leg = Leg {
+                task,
+                model: answering.unwrap_or_else(|| job.options.driving().to_owned()),
+                journey: Journey::default(),
+                by: "apps",
+                carried: None,
+            };
+            return browse(&job, leg, &folder, &outcome, window);
+        }
+        if route == Some(Route::Talk) {
+            let _ = events.send(Event::Progress("Writing a reply".into()));
+            let writer = answering
+                .or_else(|| job.options.planning().map(str::to_owned))
+                .unwrap_or_else(|| job.options.driving().to_owned());
+            let answer = talk::reply(
+                &job.options.client(&writer),
+                &job.goal,
+                &job.options.profile.vault,
+                &job.kit.run.resources,
+                &told.full,
+                &job.options.language,
+            )
+            .map_err(|why| format!("The answer could not be written: {why}"));
+            check(cancelled)?;
+            return outcome.words("talk", answer);
+        }
+    }
+    // A picture to make: the image model draws it, and no page is opened.
+    if route == Some(Route::Image)
+        && let Some(model) = job.options.image()
+    {
+        let _ = events.send(Event::Progress("Drawing the picture".into()));
+        let drawing = job
+            .options
+            .download_folder
+            .as_deref()
+            .ok_or_else(|| "Sid could not locate the Downloads folder.".to_owned())
+            .and_then(|downloads| {
+                pictures::draw(
+                    &job.options.provider,
+                    model,
+                    &job.goal,
+                    downloads,
+                    cancelled,
+                )
+            })
+            .map_err(|why| format!("The picture could not be made: {why}"));
+        check(cancelled)?;
+        let answer = drawing.map(|drawing| {
+            if let Some(picture) = drawing.picture {
+                let _ = events.send(Event::Picture(picture));
+            }
+            drawing.answer
+        });
+        return outcome.words("image", answer);
+    }
+
+    // The browser: the request read into the sheet the run works from.
+    let mut understood = String::new();
+    if let Some(reading) = reading {
+        let sheet = wait_for(&reading, Duration::MAX, cancelled)?
+            .ok_or_else(|| "The request could not be understood: the reading stopped".to_owned())
+            .and_then(|sheet| sheet);
+        let sheet = match sheet {
+            Ok(sheet) => sheet,
+            Err(error) => return outcome.broke(error),
+        };
+        understood = sheet.summary.clone();
+        intake::apply(&sheet, &mut task);
+        tell(events, &understood, &task);
+    }
+    let announced = task.start_url.clone();
+    let carried = intake::carried(&task, &understood);
+    // The conversation goes to the browser only when the message belongs to it.
+    task.conversation = conversation_for_browser(routing.as_ref(), &told.browser);
+    let gathering = route == Some(Route::Gather);
+    let homeless = task.start_url.as_deref().is_none_or(search::is_home);
+    // The run waits a while for the search only when it needs it to start: to choose where a fact
+    // starts, or to tell the model of the pages a gathering is to compare.
+    let mut looking = looking;
+    let mut found = None;
+    if let Some(waiting) = &looking
+        && (homeless || gathering)
+    {
+        found = wait_for(waiting, SEARCH_WAIT, cancelled)?;
+    }
+    if found.is_some() {
+        looking = None;
+    }
+    if let Some(online) = &found {
+        task.web_results = online.hits.iter().map(search::result_line).collect();
+        // A fact starts on the page its draft came from, when that page is on the site the request
+        // is about (or the sheet named none), else on the search's first page there.
+        if homeless && let Some(draft) = &online.draft {
+            let site = task
+                .start_url
+                .as_deref()
+                .map(recipes::site_of)
+                .unwrap_or_default();
+            let page = if site.is_empty() || recipes::site_of(&draft.url) == site {
+                Some(draft.url.clone())
+            } else {
+                search::search_start(task.start_url.as_deref(), &online.hits)
+            };
+            if page.is_some() {
+                task.start_url = page;
+            }
+        }
+    }
+    if let (Some(announced), Some(start)) = (&announced, &task.start_url)
+        && announced != start
+    {
+        note(
+            events,
+            "Opening the page the web search found",
+            start.clone(),
+        );
+    }
+    let drafting = match (found, looking) {
+        (Some(online), _) => online.draft.map(Drafting::Ready),
+        (None, Some(waiting)) => Some(Drafting::Coming(waiting)),
+        (None, None) => None,
+    };
+    let leg = Leg {
+        task,
+        model: job.options.driving().to_owned(),
+        journey: Journey::with_draft(drafting),
+        by: "browser",
+        carried: Some(carried),
+    };
+    browse(&job, leg, &folder, &outcome, window)
+}
+
+fn allowed_phrase(kind: Irreversible) -> &'static str {
+    match kind {
+        Irreversible::Send => "Sending or submitting",
+        Irreversible::Post => "Posting",
+        Irreversible::CreateAccount => "Creating an account",
+        Irreversible::Attest => "Agreeing, certifying or signing for you",
+        // Never kept: each is its own.
+        Irreversible::Pay => "Paying",
+        Irreversible::Delete => "Deleting",
+    }
+}
+
+/// Answers a question about something picked on a page, in one call and with no page opened,
+/// and keeps it in the chat, as the reference runner does (`content.rs`). Words are answered by
+/// the model that answers in words (the quick one, or the deep one when the person chose it), a
+/// picture by the driving model, which reads pictures.
+pub(super) fn ask_picked(
+    hub: &AgentHub,
+    chat: &Chat,
+    picked: &Picked,
+    prompt: &str,
+    language: &str,
+) -> Result<String, String> {
+    let started = Instant::now();
+    let provider = hub.provider()?;
+    let settings = hub.settings();
+    let words = match settings.depth {
+        AnswerDepth::Deep => model_id(&settings.deep),
+        AnswerDepth::Quick | AnswerDepth::Auto => model_id(&settings.quick),
+    };
+    let model = match words {
+        Some(model) if picked.image.is_none() => model,
+        _ => settings.driving_model(),
+    };
+    let (_, run) = run_folder(&hub.runs_folder(), prompt)?;
+    let told = chat.render();
+    chat.said(&run, Via::Chat, prompt);
+    let (args, digest) = picked.record();
+    chat.tool(&run, "page.selection", args, digest);
+    let answer = picked
+        .answer(&provider.model(model), prompt, &told.full, language)
+        .map_err(|why| format!("The answer could not be written: {why}"));
+    chat.ended(
+        &run,
+        Ending {
+            route: Some("content".into()),
+            by: "content",
+            status: if answer.is_ok() { "done" } else { "failed" },
+            text: answer.clone().unwrap_or_else(|why| why),
+            seconds: started.elapsed().as_secs_f64(),
+            ..Ending::default()
+        },
+    );
+    answer
+}
+
+/// What the tools let the agent do, a line each, for the router to offer the apps' route with.
+/// Every call of one waits for the person's yes.
+fn offer(tools: &[Tool]) -> Vec<String> {
+    let mut lines = Vec::new();
+    let has = |prefix: &str| tools.iter().any(|tool| tool.id.starts_with(prefix));
+    if has("gmail-") {
+        lines.push(route::OFFER_MAIL.to_owned());
+    }
+    if has("calendar-") {
+        lines.push(route::OFFER_CALENDAR.to_owned());
+    }
+    let others: Vec<_> = tools
+        .iter()
+        .filter(|tool| tool.kind == ResourceKind::Mcp)
+        .collect();
+    for tool in others.iter().take(MAX_OFFERED) {
+        let description: String = tool
+            .description
+            .chars()
+            .take(OFFERED_DESCRIPTION_CHARS)
+            .collect();
+        lines.push(format!(
+            "{} ({}) {}",
+            tool.title,
+            description.trim(),
+            route::ASKS_FIRST
+        ));
+    }
+    if others.len() > MAX_OFFERED {
+        lines.push(format!("and {} more tools", others.len() - MAX_OFFERED));
+    }
+    lines
+}
+
+/// Reads the request into its sheet on a thread of its own, while the router decides.
+fn read(
+    options: &RunOptions,
+    task: &Task,
+    conversation: &str,
+    carried: Option<&Carried>,
+) -> Receiver<Result<Sheet, String>> {
+    let (sent, got) = mpsc::channel();
+    let model = options.client(options.reader());
+    let profile = options.profile.clone();
+    let language = options.language.clone();
+    let (goal, autonomy) = (task.goal.clone(), task.autonomy);
+    let conversation = conversation.to_owned();
+    let in_force = carried.map(intake::in_force).unwrap_or_default();
+    thread::spawn(move || {
+        let sheet = intake::understand_in_language(
+            &model,
+            &goal,
+            &profile,
+            &[],
+            &conversation,
+            &in_force,
+            autonomy,
+            &language,
+        )
+        .map_err(|error| format!("The request could not be understood: {error}"));
+        let _ = sent.send(sheet);
+    });
+    got
+}
+
+/// The person sees what was understood of the request as soon as it is.
+fn tell(events: &Sender<Event>, summary: &str, task: &Task) {
+    let mut detail = Vec::new();
+    if let Some(url) = task.start_url.as_deref().filter(|url| !url.is_empty()) {
+        detail.push(format!("Starting at {url}"));
+    }
+    if !task.done_when.trim().is_empty() {
+        detail.push(format!("Done when {}", task.done_when.trim()));
+    }
+    let text = match summary.trim() {
+        "" => "Understood.",
+        summary => summary,
+    };
+    note(events, text, detail.join("\n"));
+}
+
+fn note(events: &Sender<Event>, text: &str, detail: String) {
+    let _ = events.send(Event::Note(Note {
+        text: text.to_owned(),
+        detail,
+    }));
+}
+
+fn check(cancelled: &AtomicBool) -> Result<(), String> {
+    if cancelled.load(Ordering::Acquire) {
+        Err("Stopped.".into())
+    } else {
+        Ok(())
+    }
+}
+
+/// What comes on `receiver` within `wait`, looking for a stop meanwhile; `None` when nothing came
+/// in time or the sender went away.
+fn wait_for<T>(
+    receiver: &Receiver<T>,
+    wait: Duration,
+    cancelled: &AtomicBool,
+) -> Result<Option<T>, String> {
+    let deadline = Instant::now().checked_add(wait);
+    loop {
+        check(cancelled)?;
+        let slice = deadline.map_or(Duration::from_millis(100), |deadline| {
+            deadline
+                .saturating_duration_since(Instant::now())
+                .min(Duration::from_millis(100))
+        });
+        match receiver.recv_timeout(slice) {
+            Ok(value) => return Ok(Some(value)),
+            Err(RecvTimeoutError::Disconnected) => return Ok(None),
+            Err(RecvTimeoutError::Timeout) => {
+                if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+                    return Ok(receiver.try_recv().ok());
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

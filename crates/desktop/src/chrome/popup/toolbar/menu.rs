@@ -1,7 +1,7 @@
 use browser_core::NEW_TAB;
 use gpui::{Context, Div, Stateful, div, prelude::*, px, rgb};
 
-use crate::{app::WindowProfile, icons::icon, lively::Palette, window::BrowserWindow};
+use crate::{icons::icon, lively::Palette, window::BrowserWindow};
 
 use super::{
     Popup,
@@ -35,13 +35,13 @@ pub(in crate::chrome::popup) fn browser_menu(
                         palette,
                     )
                     .on_click(cx.listener(|view, _, window, cx| {
-                        view.open_new_window(view.kind, window, cx)
+                        view.open_new_window(view.kind.regular(), window, cx)
                     })),
                 )
                 .child(
                     actionable(tile("incognito", "eye-off", "Incognito", palette), palette)
                         .on_click(cx.listener(|view, _, window, cx| {
-                            view.open_new_window(WindowProfile::Incognito, window, cx)
+                            view.open_new_window(view.kind.incognito(), window, cx)
                         })),
                 ),
         )

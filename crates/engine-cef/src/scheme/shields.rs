@@ -1,43 +1,159 @@
+//! What each page's requests go through on Chromium's IO thread: the HTTPS upgrade of the
+//! page itself, and the blocker over everything it asks for.
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicU32, Ordering},
+};
+
 use cef::*;
 
-use super::{Shields, text};
+use super::{https, text};
 
-pub(super) fn handler(
-    settings: &Shields,
-    browser: Option<&mut Browser>,
-    request: &Request,
-    initiator: Option<&CefString>,
-) -> Option<ResourceRequestHandler> {
-    let settings = settings.read().unwrap_or_else(|error| error.into_inner());
-    if !settings.enabled || request.resource_type() == ResourceType::MAIN_FRAME {
-        return None;
+/// What a page asked for since it began, and how much of it the blocker stopped.
+#[derive(Default)]
+pub(crate) struct PageCounts {
+    blocked: AtomicU32,
+    requests: AtomicU32,
+}
+
+impl PageCounts {
+    /// The requests stopped, and those made.
+    pub(crate) fn read(&self) -> (u32, u32) {
+        (
+            self.blocked.load(Ordering::Relaxed),
+            self.requests.load(Ordering::Relaxed),
+        )
     }
-    let page = browser
-        .and_then(|browser| browser.main_frame())
-        .map(|frame| text(frame.url()))
-        .filter(|address| !address.is_empty())
-        .or_else(|| initiator.map(ToString::to_string))?;
-    if settings.allows(&page) {
-        return None;
+
+    fn restart(&self) {
+        self.blocked.store(0, Ordering::Relaxed);
+        self.requests.store(0, Ordering::Relaxed);
     }
-    let method = text(request.method()).to_ascii_lowercase();
-    let kind = request_kind(request.resource_type());
-    crate::shields::blocks(&text(request.url()), &page, kind, &method).then(Block::new)
+}
+
+/// How one page's requests are treated.
+#[derive(Clone)]
+pub(crate) struct PageRules {
+    pub(crate) https_only: Arc<AtomicBool>,
+    /// The page's profile blocks ads and trackers.
+    pub(crate) blocks_ads: Arc<AtomicBool>,
+    pub(crate) counts: Arc<PageCounts>,
+}
+
+pub(super) fn handler(rules: PageRules, initiator: Option<String>) -> ResourceRequestHandler {
+    Requests::new(rules, initiator)
+}
+
+/// The blocker for the requests no page made, a service worker's for instance.
+pub(crate) fn worker_handler() -> ResourceRequestHandler {
+    WorkerRequests::new()
 }
 
 wrap_resource_request_handler! {
-    struct Block {}
+    struct Requests { rules: PageRules, initiator: Option<String> }
+
     impl ResourceRequestHandler {
         fn on_before_resource_load(
-            &self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
-            _request: Option<&mut Request>, _callback: Option<&mut Callback>,
+            &self, browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
+            request: Option<&mut Request>, _callback: Option<&mut Callback>,
         ) -> ReturnValue {
-            ReturnValue::CANCEL
+            let Some(request) = request else {
+                return ReturnValue::CONTINUE;
+            };
+            let kind = request.resource_type();
+            if is_page(kind) {
+                // A new page: its counts start again.
+                self.rules.counts.restart();
+                if self.rules.https_only.load(Ordering::Relaxed)
+                    && let Some(address) = https::upgrade(&text(request.url()))
+                {
+                    request.set_url(Some(&CefString::from(address.as_str())));
+                }
+                return ReturnValue::CONTINUE;
+            }
+            self.rules.counts.requests.fetch_add(1, Ordering::Relaxed);
+            let Some(browser) = browser else {
+                return ReturnValue::CONTINUE;
+            };
+            if !self.rules.blocks_ads.load(Ordering::Relaxed) {
+                return ReturnValue::CONTINUE;
+            }
+            let page = browser
+                .main_frame()
+                .map(|frame| text(frame.url()))
+                .filter(|address| !address.is_empty())
+                .or_else(|| self.initiator.clone())
+                .unwrap_or_default();
+            if stops(request, kind, &page) {
+                self.rules.counts.blocked.fetch_add(1, Ordering::Relaxed);
+                return ReturnValue::CANCEL;
+            }
+            ReturnValue::CONTINUE
+        }
+
+        fn on_resource_redirect(
+            &self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
+            request: Option<&mut Request>, _response: Option<&mut Response>, new_url: Option<&mut CefString>,
+        ) {
+            if request.is_some_and(|request| is_page(request.resource_type()))
+                && self.rules.https_only.load(Ordering::Relaxed)
+                && let Some(new_url) = new_url
+                && let Some(address) = https::upgrade(&new_url.to_string())
+            {
+                *new_url = CefString::from(address.as_str());
+            }
         }
     }
 }
 
-fn request_kind(kind: ResourceType) -> &'static str {
+wrap_resource_request_handler! {
+    struct WorkerRequests {}
+
+    impl ResourceRequestHandler {
+        fn on_before_resource_load(
+            &self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
+            request: Option<&mut Request>, _callback: Option<&mut Callback>,
+        ) -> ReturnValue {
+            let Some(request) = request else {
+                return ReturnValue::CONTINUE;
+            };
+            let kind = request.resource_type();
+            if is_page(kind) {
+                return ReturnValue::CONTINUE;
+            }
+            // With no page, the site the worker belongs to stands for it.
+            let mut page = text(request.referrer_url());
+            if page.is_empty() {
+                page = text(request.url());
+            }
+            if stops(request, kind, &page) {
+                ReturnValue::CANCEL
+            } else {
+                ReturnValue::CONTINUE
+            }
+        }
+    }
+}
+
+fn stops(request: &Request, kind: ResourceType, page: &str) -> bool {
+    let address = text(request.url());
+    let method = text(request.method()).to_ascii_lowercase();
+    crate::shields::blocks(&address, page, request_kind(kind, &address), &method)
+}
+
+fn is_page(kind: ResourceType) -> bool {
+    matches!(
+        kind,
+        ResourceType::MAIN_FRAME | ResourceType::NAVIGATION_PRELOAD_MAIN_FRAME
+    )
+}
+
+/// The blocker's name for a kind of request, from Chromium's.
+fn request_kind(kind: ResourceType, address: &str) -> &'static str {
+    if address.starts_with("ws") {
+        return "websocket";
+    }
     match kind {
         ResourceType::SUB_FRAME | ResourceType::NAVIGATION_PRELOAD_SUB_FRAME => "sub_frame",
         ResourceType::STYLESHEET => "stylesheet",
@@ -50,7 +166,31 @@ fn request_kind(kind: ResourceType) -> &'static str {
         ResourceType::OBJECT | ResourceType::PLUGIN_RESOURCE => "object",
         ResourceType::MEDIA => "media",
         ResourceType::XHR => "xmlhttprequest",
-        ResourceType::PING | ResourceType::CSP_REPORT => "ping",
+        ResourceType::PING => "ping",
+        ResourceType::CSP_REPORT => "csp_report",
         _ => "other",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use cef::ResourceType;
+
+    use super::request_kind;
+
+    #[test]
+    fn requests_are_named_as_the_blocker_knows_them() {
+        assert_eq!(
+            request_kind(ResourceType::XHR, "wss://example.org/"),
+            "websocket"
+        );
+        assert_eq!(
+            request_kind(ResourceType::SERVICE_WORKER, "https://example.org/"),
+            "script"
+        );
+        assert_eq!(
+            request_kind(ResourceType::CSP_REPORT, "https://example.org/"),
+            "csp_report"
+        );
     }
 }

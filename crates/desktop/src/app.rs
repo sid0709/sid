@@ -1,7 +1,11 @@
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) mod capture;
 pub(crate) mod command_line;
 pub(crate) mod default_browser;
+pub(crate) mod media;
+pub(crate) mod notifications;
+pub(crate) mod policy;
+pub(crate) mod share;
 mod runtime_preferences;
 pub(crate) mod system_pane;
 
@@ -10,6 +14,9 @@ pub(crate) use runtime_preferences::RuntimeSettings;
 mod browser;
 mod lifecycle;
 mod profile_state;
+pub(crate) mod proxy;
+pub(crate) mod shields;
+mod window_buttons;
 
 pub(crate) use lifecycle::request_quit;
 use lifecycle::{install_close_handler, poll_engine};
@@ -19,6 +26,20 @@ pub(crate) use browser::{
     open_window_with_tabs, profile_is_open,
 };
 pub(crate) use profile_state::ProfileWindow;
+
+/// Opens a window in the last-used profile from the Dock menu, which works with no window open.
+#[cfg(target_os = "macos")]
+pub(crate) fn open_dock_window(private: bool, cx: &mut gpui::App) {
+    let id = directory(cx).last_used;
+    let kind = if private {
+        WindowProfile::Incognito(id)
+    } else {
+        WindowProfile::Regular(id)
+    };
+    if let Err(error) = new_browser_window(kind, cx) {
+        eprintln!("Sid: could not open a window from the Dock: {error}");
+    }
+}
 
 use std::{collections::HashMap, env, io, path::PathBuf, rc::Weak, sync::mpsc};
 
@@ -30,6 +51,7 @@ use gpui::{
 };
 
 use crate::{
+    agent_settings::AgentHub,
     icons::Icons,
     keymap,
     profile_picker::{PickerMode, ProfilePicker},
@@ -51,31 +73,18 @@ pub(crate) fn directory(cx: &App) -> &ProfileDirectory {
     &cx.global::<Profiles>().directory
 }
 
+/// Where a profile keeps its files.
+pub(crate) fn profile_folder(id: u64, cx: &App) -> PathBuf {
+    let root = &cx.global::<Profiles>().root;
+    if id == 0 {
+        root.clone()
+    } else {
+        root.join("profiles").join(id.to_string())
+    }
+}
+
 pub(crate) fn engine_log_path(cx: &App) -> PathBuf {
     cx.global::<Profiles>().runtime.log_path()
-}
-
-pub(crate) fn shield_directory(cx: &App) -> PathBuf {
-    cx.global::<Profiles>().root.join("Shields")
-}
-
-pub(crate) fn agent_config_path(cx: &App) -> PathBuf {
-    if let Ok(directory) = env::current_dir() {
-        let local = directory.join("agent.toml");
-        if local.is_file() || directory.join("copy.agent.toml").is_file() {
-            return local;
-        }
-    }
-    // A Finder-launched app may have a working directory outside its checkout.
-    // Look for the workspace around the built executable, without bundling the keys.
-    if let Ok(executable) = env::current_exe()
-        && let Some(workspace) = executable.ancestors().skip(1).find(|directory| {
-            directory.join("copy.agent.toml").is_file() && directory.join("Cargo.toml").is_file()
-        })
-    {
-        return workspace.join("agent.toml");
-    }
-    cx.global::<Profiles>().root.join("agent.toml")
 }
 
 pub(crate) fn update_profiles<T>(
@@ -96,9 +105,14 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         Startup::Browser(startup) => startup,
         Startup::Subprocess(code) => return Ok(u8::try_from(code).unwrap_or(1)),
     };
+    // Read before any thread starts: after that, the local offset cannot be read soundly.
+    if let Ok(offset) = time::UtcOffset::current_local_offset() {
+        sid_harness::prompt::set_utc_offset(i64::from(offset.whole_seconds()));
+    }
     let root = data_dir()?;
     let directory = ProfileDirectory::load(&root.join("profiles.json"), default_profile_name())?;
     let engine_settings = RuntimeSettings::load(root.join("engine.json"))?;
+    let agent = AgentHub::open(&root, directory.last_used)?;
     let addresses: Vec<_> = env::args()
         .skip(1)
         .filter(|arg| !arg.starts_with('-'))
@@ -135,7 +149,14 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
                 return;
             }
         };
+        #[cfg(target_os = "macos")]
+        if let Err(error) = engine_cef::set_window_capture_excluded(
+            engine_settings.preferences().exclude_from_capture,
+        ) {
+            eprintln!("Sid: could not restore the window capture preference: {error}");
+        }
         cx.set_global(engine_settings);
+        cx.set_global(agent);
         keymap::install(cx);
         agent_home::install_keymap(cx);
         let show_picker = directory.show_on_startup && addresses.is_empty();
@@ -153,9 +174,8 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             stores: HashMap::new(),
             picker: None,
         });
-        let shields = shield_directory(cx);
-        cx.background_spawn(async move { engine_cef::shields::load_and_refresh(&shields) })
-            .detach();
+        proxy::start(cx);
+        shields::start(cx);
         cx.spawn(async move |cx| poll_engine(pump, incoming_urls, cx).await)
             .detach();
         cx.on_window_closed(|cx| {

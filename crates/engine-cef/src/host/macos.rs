@@ -1,6 +1,7 @@
 #![allow(unexpected_cfgs)]
 
 mod application;
+pub(crate) mod capture;
 mod inspector;
 mod overlay;
 mod termination;

@@ -22,7 +22,11 @@ pub(super) fn render(
     let editing = browser.address.read(cx).focus_handle(cx).is_focused(window);
     let start = browser.shows_start_page();
     let accent = chrome::accent(palette);
-    let ask_reveal = 1. - browser.sidebar.motion().0;
+    let ask_reveal = if browser.kind.is_private() {
+        0.
+    } else {
+        1. - browser.sidebar.motion().0
+    };
     let mut pill = div()
         .id("omnibox")
         .on_mouse_down(
@@ -106,15 +110,17 @@ pub(super) fn render(
                     chrome_button("link", 30., palette, true)
                         .on_click(cx.listener(|view, _, _, cx| view.copy_address(cx))),
                 )
-                .child(
-                    round_button("bookmark-page", 30., palette, true)
-                        .child(icon(
-                            if bookmarked { "star-fill" } else { "star" },
-                            14.,
-                            if bookmarked { accent } else { palette.ink },
-                        ))
-                        .on_click(cx.listener(|view, _, _, cx| view.toggle_bookmark(cx))),
-                );
+                .when(!browser.kind.is_private(), |pill| {
+                    pill.child(
+                        round_button("bookmark-page", 30., palette, true)
+                            .child(icon(
+                                if bookmarked { "star-fill" } else { "star" },
+                                14.,
+                                if bookmarked { accent } else { palette.ink },
+                            ))
+                            .on_click(cx.listener(|view, _, _, cx| view.toggle_bookmark(cx))),
+                    )
+                });
         }
     }
     if ask_reveal > 0. && width >= 250. {
@@ -214,5 +220,5 @@ fn ask(width: f32, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Di
                     "Ctrl K"
                 }),
         )
-        .on_click(cx.listener(|browser, _, window, cx| browser.toggle_agent(window, cx)))
+        .on_click(cx.listener(|browser, _, window, cx| browser.ask_from_toolbar(window, cx)))
 }

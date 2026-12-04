@@ -1,4 +1,4 @@
-use gpui::{BoxShadow, Div, Styled, div, point, px, rgb, rgba};
+use gpui::{BoxShadow, Div, FontWeight, Styled, div, point, px, rgb, rgba};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Palette {
@@ -17,6 +17,13 @@ pub(crate) struct Palette {
 }
 
 pub(crate) const ACCENT: u32 = 0x3d6cf5;
+/// The system font's Medium. On macOS it sits a little over 500, and GPUI's matching answers a
+/// plain 500 with Regular.
+pub(crate) const MEDIUM: FontWeight = if cfg!(target_os = "macos") {
+    FontWeight(520.)
+} else {
+    FontWeight::MEDIUM
+};
 pub(crate) const LIGHT: Palette = Palette {
     surface: 0xffffff,
     plate: 0xffffff,
@@ -55,7 +62,81 @@ fn shadow(y: f32, radius: f32, alpha: u8) -> BoxShadow {
     }
 }
 
+fn tinted(color: u32, strength: f32) -> gpui::Rgba {
+    rgba((color << 8) | (strength.clamp(0., 1.) * 255.).round() as u32)
+}
+
 impl Palette {
+    /// The quieter ink: what cannot be pressed, and a placeholder.
+    pub fn tertiary(self) -> u32 {
+        if self.dark { 0x909098 } else { 0x6a6a6a }
+    }
+
+    /// Sid's blue as text and marks, which is lighter on dark planes.
+    pub fn accent_ink(self) -> u32 {
+        if self.dark { 0x8faaff } else { ACCENT }
+    }
+
+    /// What is safe, such as asking first.
+    pub fn mint(self) -> u32 {
+        if self.dark { 0x86d1a4 } else { 0x1f7a4c }
+    }
+
+    /// The line round a control, which in dark has to show on a raised plane.
+    pub fn control_line(self) -> u32 {
+        if self.dark { 0x46464d } else { 0xdddddd }
+    }
+
+    pub fn hover(self) -> u32 {
+        if self.dark { 0x26262b } else { 0xebebeb }
+    }
+
+    pub fn pressed(self) -> u32 {
+        if self.dark { 0x303035 } else { 0xdddddd }
+    }
+
+    pub fn hairline(self) -> u32 {
+        if self.dark { 0x2e2e33 } else { 0xebebeb }
+    }
+
+    /// Sid's blue as a wash over a plane.
+    pub fn tint(self, strength: f32) -> gpui::Rgba {
+        tinted(
+            self.accent_ink(),
+            if self.dark { strength * 1.4 } else { strength },
+        )
+    }
+
+    pub fn faded(self, color: u32, strength: f32) -> gpui::Rgba {
+        tinted(color, strength)
+    }
+
+    /// The composer's lift while the pointer or the keys are on it.
+    pub fn raised_lift(self) -> Vec<BoxShadow> {
+        vec![
+            shadow(2., 4., if self.dark { 128 } else { 20 }),
+            shadow(
+                8.,
+                if self.dark { 24. } else { 22. },
+                if self.dark { 115 } else { 26 },
+            ),
+        ]
+    }
+
+    /// A filled button's own shadow, in its color.
+    pub fn button_lift(self, color: u32, strength: f32) -> Vec<BoxShadow> {
+        let strength = if self.dark { strength + 0.05 } else { strength };
+        vec![
+            shadow(1., 2., if self.dark { 102 } else { 26 }),
+            BoxShadow {
+                color: tinted(color, strength).into(),
+                offset: point(px(0.), px(3.)),
+                blur_radius: px(8.),
+                spread_radius: px(0.),
+            },
+        ]
+    }
+
     pub fn panel_lift(self) -> Vec<BoxShadow> {
         vec![
             shadow(1., 2., if self.dark { 128 } else { 10 }),

@@ -1,10 +1,9 @@
 /*
  * Sid's reading mode: the page's article, drawn in a layer over the page in type made to be read.
  *
- * Not a script of its own. Swift puts this after Mozilla's Readability.js (kept as it is, beside this file) inside one
- * function, and calls `openReader(settings)` (`app/Sources/App/ReaderMode.swift`): so `Readability` is in scope, and the page's
- * own globals are left as they were. It is run in the page the person is reading, when they ask for reading mode. It reads the
- * page where it is and sends nothing anywhere.
+ * Sid combines the Readability fragments before running this script and calling `openReader(settings)` in the same
+ * function. This keeps `Readability` in scope and keeps Sid's reader out of the page's globals. Reading mode processes
+ * the current page locally.
  *
  * It is made of DOM calls only: no HTML strings, no inline style elements, no style attributes. A page that allows no inline
  * styles (Content-Security-Policy) or no HTML strings (Trusted Types) still gets the layer.

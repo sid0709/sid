@@ -2,7 +2,7 @@ mod windows;
 
 use std::{fs, io, path::Path};
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Session {
     pub addresses: Vec<String>,
@@ -15,7 +15,7 @@ pub struct Session {
     pub window_name: String,
 }
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct TabDetails {
     pub title: String,
@@ -23,7 +23,9 @@ pub struct TabDetails {
     pub pinned: bool,
     pub muted: bool,
     pub group: Option<String>,
+    pub group_color: crate::GroupColor,
     pub last_viewed_day: Option<i32>,
+    pub container: Option<String>,
 }
 
 impl Session {

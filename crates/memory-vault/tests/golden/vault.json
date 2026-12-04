@@ -1,0 +1,50 @@
+{
+  "entries" : [
+    {
+      "id" : "n0000001",
+      "kind" : "note",
+      "path" : "Personal details",
+      "text" : "First name: Jane\nCity: Berlin"
+    },
+    {
+      "id" : "n0000002",
+      "kind" : "note",
+      "path" : "Answers\/Why remote",
+      "text" : "Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. Because I focus better. "
+    },
+    {
+      "id" : "national_id",
+      "kind" : "note",
+      "path" : "Private\/National ID",
+      "private" : true
+    },
+    {
+      "id" : "f000001",
+      "kind" : "file",
+      "lock" : false,
+      "memo" : "Backend résumé: Go and Rust, 8 years.",
+      "path" : "Resume - Jane\/Go + Rust\/Jane Doe.pdf",
+      "sha256" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "star" : true
+    },
+    {
+      "id" : "f000002",
+      "kind" : "file",
+      "lock" : false,
+      "memo" : "",
+      "path" : "Resume - Jane\/Go + Rust\/Jane Doe.docx",
+      "sha256" : "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "star" : false
+    },
+    {
+      "id" : "f000003",
+      "kind" : "file",
+      "lock" : true,
+      "memo" : "",
+      "path" : "Resume - Jane\/C# + Angular\/Jane Doe.pdf",
+      "sha256" : "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "star" : false
+    }
+  ],
+  "version" : 2
+}

@@ -1,17 +1,21 @@
 #![forbid(unsafe_code)]
 
+mod calc;
 mod engine;
 mod internal;
 mod omnibox;
 mod preferences;
 mod profile;
 mod profiles;
+mod proxy;
 
 mod session;
 mod tabs;
+mod tracking;
 
+pub use calc::instant_answer;
 pub use engine::{
-    BrowserShortcut, EditCommand, EngineEvent, Navigation, NavigationCommand, PageMenu,
+    BrowserShortcut, EditCommand, EngineEvent, LinkTarget, Navigation, NavigationCommand, PageMenu,
     PermissionPrompt,
 };
 pub use internal::{
@@ -22,15 +26,21 @@ pub use omnibox::{
     search_address, web_address,
 };
 pub use preferences::{
-    AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentViewMode, AnswerDepth,
-    AutofillPreferences, BrowserPreferences, DiaryEntry, DownloadPreferences, InactiveSearch,
-    LassoHotkey, LassoMode, LassoPreferences, LassoShortcut, RunOutcome, RuntimePreferences,
-    SecureDns, ShieldPreferences, SitePermission, SitePreferences, SiteRule, SiteSearch,
-    StartMotion, TRANSLATION_LANGUAGES, ThemeTint, TintColor, WebPreferences,
-    automatic_download_type, shield_host, site_origin, translation_language,
+    AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
+    AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DiaryEntry,
+    DownloadPreferences, InactiveSearch, LassoHotkey, LassoMode, LassoPreferences, LassoShortcut,
+    ManagedPolicy, PerformancePreferences, RunOutcome, RuntimePreferences, SecureDns,
+    ShieldPreferences, SitePermission, SitePreferences, SiteRule, SiteSearch, StartMotion,
+    TRANSLATION_LANGUAGES, ThemeTint, TintColor, WebPreferences, automatic_download_type, model_id,
+    shield_host, site_origin, translation_language,
 };
 pub use profile::{Bookmark, BookmarkBar, Link, Profile, ProfileTransfer, SearchEngine, Theme};
 pub use profiles::{ProfileDirectory, ProfileIdentity};
+pub use proxy::{ProxyKind, ProxySettings};
 
 pub use session::Session;
-pub use tabs::{Tab, TabId, Tabs};
+pub use tabs::{
+    CONTAINERS, ClosedEntry, ClosedRecord, ClosedTab, GroupColor, SavedGroup, Tab, TabId, Tabs,
+    container_color,
+};
+pub use tracking::clean_link;

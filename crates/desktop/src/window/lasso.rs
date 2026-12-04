@@ -21,6 +21,9 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.kind.is_private() {
+            return;
+        }
         let prefs = &self.profile.preferences.lasso;
         if !(if area { prefs.area } else { prefs.selection }) {
             return;
@@ -129,6 +132,9 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.kind.is_private() {
+            return;
+        }
         self.dismiss_popup();
         let Some(tab) = self.tabs.active() else {
             return;
@@ -207,7 +213,7 @@ impl BrowserWindow {
         } else if selection.clip.is_some() {
             self.ask_lasso_picture(selection, name, prompt, copy, window, cx);
         } else {
-            self.ask_lasso_selection(name, prompt, selection.text, None, copy, window, cx);
+            self.ask_lasso_selection(name, prompt, false, selection.text, None, copy, window, cx);
         }
     }
 }

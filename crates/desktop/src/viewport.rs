@@ -4,12 +4,32 @@ mod start_page;
 use std::{cell::Cell, rc::Rc};
 
 use engine_cef::{OverlayRect, Viewport};
-use gpui::{Context, IntoElement, Window, canvas, div, prelude::*, px, rgb};
+use gpui::{Context, Div, FontWeight, IntoElement, Window, canvas, div, prelude::*, px, rgb};
 
-use crate::window::BrowserWindow;
+use crate::{icons::icon, lively::Palette, window::BrowserWindow};
 
 #[cfg(target_os = "linux")]
 mod offscreen;
+
+/// Cuts the page's view open where the element holding this is drawn, so that it shows
+/// over the page.
+pub(crate) fn capture(overlay: Rc<Cell<Option<OverlayRect>>>, radius: i32) -> impl IntoElement {
+    canvas(
+        move |bounds, _, _| {
+            overlay.set(Some(OverlayRect {
+                x: bounds.left().to_f64().floor() as i32,
+                y: bounds.top().to_f64().floor() as i32,
+                width: bounds.size.width.to_f64().ceil() as i32,
+                height: bounds.size.height.to_f64().ceil() as i32,
+                radius,
+            }));
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
+}
 
 #[derive(Default)]
 pub(crate) struct ViewportState {
@@ -28,22 +48,12 @@ impl ViewportState {
     }
 
     pub(crate) fn capture_overlay(&self, radius: i32) -> impl IntoElement {
-        let overlay = self.overlay.clone();
-        canvas(
-            move |bounds, _, _| {
-                overlay.set(Some(OverlayRect {
-                    x: bounds.left().to_f64().floor() as i32,
-                    y: bounds.top().to_f64().floor() as i32,
-                    width: bounds.size.width.to_f64().ceil() as i32,
-                    height: bounds.size.height.to_f64().ceil() as i32,
-                    radius,
-                }));
-            },
-            |_, _, _, _| {},
-        )
-        .absolute()
-        .inset_0()
-        .size_full()
+        capture(self.overlay.clone(), radius)
+    }
+
+    /// The page's cutout, for what draws over the page from outside the window's own tree.
+    pub(crate) fn overlay_cell(&self) -> Rc<Cell<Option<OverlayRect>>> {
+        self.overlay.clone()
     }
 
     pub(crate) fn clear_overlay(&self) {
@@ -126,6 +136,9 @@ impl ViewportState {
         {
             root = root.child(div().p_5().text_color(rgb(0x96322c)).child(error.clone()));
         }
+        if browser.shows_crash_page() {
+            root = root.child(crash_page(browser, palette, cx));
+        }
         #[cfg(target_os = "linux")]
         let root = if browser.shows_start_page() {
             root
@@ -134,4 +147,55 @@ impl ViewportState {
         };
         root.into_any_element()
     }
+}
+
+/// What a tab shows once its page's process has ended: the tab stays, with a way to load it again.
+fn crash_page(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    let id = browser.tabs.active().map(|tab| tab.id);
+    div()
+        .absolute()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(12.))
+        .bg(rgb(palette.plate))
+        .child(icon("warning", 40., palette.muted))
+        .child(
+            div()
+                .text_size(px(18.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(palette.ink))
+                .child("This page stopped working"),
+        )
+        .child(
+            div()
+                .text_size(px(13.))
+                .text_color(rgb(palette.muted))
+                .child("Its process ended unexpectedly. Other tabs are not affected."),
+        )
+        .child(
+            div()
+                .id("crash-reload")
+                .mt(px(6.))
+                .h(px(32.))
+                .px(px(14.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .rounded(px(9.))
+                .border_1()
+                .border_color(rgb(palette.line))
+                .bg(rgb(palette.surface))
+                .text_color(rgb(palette.ink))
+                .cursor_pointer()
+                .child(icon("reload", 14., palette.ink))
+                .child("Reload")
+                .on_click(cx.listener(move |view, _, window, cx| {
+                    if let Some(id) = id {
+                        view.reload_crashed(id, window, cx);
+                    }
+                })),
+        )
 }

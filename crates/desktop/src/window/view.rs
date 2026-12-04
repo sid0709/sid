@@ -34,8 +34,11 @@ impl BrowserWindow {
         let sidebar_expanded = self.sidebar.expanded_width(width);
         let sidebar_width = sidebar_expanded * sidebar_progress;
         let mut palette = chrome::palette(self.is_light());
-        palette.accent = self.profile.accent;
-        if let Some(tint) = &self.profile.preferences.theme_tint {
+        let private = self.kind.is_private();
+        palette.accent = self.profile.accent.filter(|_| !private);
+        if private {
+            palette.canvas = 0x1d1d24;
+        } else if let Some(tint) = &self.profile.preferences.theme_tint {
             palette.canvas = tint.canvas_color(palette.canvas, self.is_light());
         }
         let horizontal = self.uses_horizontal_tabs(width);
@@ -51,9 +54,9 @@ impl BrowserWindow {
             window.request_animation_frame();
         }
         let page_width = width - sidebar_width - rail_width;
-        let page_popup = self
-            .popup
-            .filter(|popup| rail_width == 0. || !popup.in_rail());
+        let page_popup = self.popup.filter(|popup| {
+            (rail_width == 0. || !popup.in_rail()) && (sidebar_width > 0. || !popup.composer())
+        });
         let preview = self.tab_preview().and_then(|preview| {
             super::tab_preview_card::render(self, preview, window, palette, horizontal)
         });
@@ -64,7 +67,11 @@ impl BrowserWindow {
             .size_full()
             .relative()
             .flex()
-            .bg(chrome::canvas(palette, self.tabs.workspace()))
+            .bg(if private && self.profile.workspaces.is_empty() {
+                rgb(palette.canvas)
+            } else {
+                chrome::canvas(palette, self.tabs.workspace())
+            })
             .text_color(rgb(palette.ink))
             .text_size(px(13.))
             .line_height(px(17.))
@@ -76,10 +83,11 @@ impl BrowserWindow {
                 sidebar_width > 0. && self.profile.agent_panel_left,
                 |root| {
                     root.child(self.sidebar.render(
+                        self,
                         sidebar_width,
                         sidebar_expanded,
                         true,
-                        self.is_light(),
+                        window,
                         cx,
                     ))
                 },
@@ -117,10 +125,11 @@ impl BrowserWindow {
                 sidebar_width > 0. && !self.profile.agent_panel_left,
                 |root| {
                     root.child(self.sidebar.render(
+                        self,
                         sidebar_width,
                         sidebar_expanded,
                         false,
-                        self.is_light(),
+                        window,
                         cx,
                     ))
                 },
@@ -128,9 +137,21 @@ impl BrowserWindow {
             .when_some(preview, |root, preview| {
                 root.child(gpui::deferred(preview).with_priority(2))
             })
+            .child(super::tab_transfer::tear_off_listener(cx.weak_entity()))
             .when_some(page_popup, |root, popup| {
                 root.child(
-                    gpui::deferred(if popup.toolbar_menu() {
+                    gpui::deferred(if popup.composer() {
+                        crate::sidebar::composer::overlay(
+                            self,
+                            popup,
+                            width,
+                            size.height.to_f64() as f32,
+                            palette,
+                            window,
+                            cx,
+                        )
+                        .into_any_element()
+                    } else if popup.toolbar_menu() {
                         popup::toolbar::overlay(
                             self,
                             popup,
@@ -177,10 +198,10 @@ impl BrowserWindow {
             )
             .on_action(cx.listener(|view, _: &NewTab, window, cx| view.request_new_tab(window, cx)))
             .on_action(cx.listener(|view, _: &NewWindow, window, cx| {
-                view.open_new_window(view.kind, window, cx);
+                view.open_new_window(view.kind.regular(), window, cx);
             }))
             .on_action(cx.listener(|view, _: &Incognito, window, cx| {
-                view.open_new_window(crate::app::WindowProfile::Incognito, window, cx);
+                view.open_new_window(view.kind.incognito(), window, cx);
             }))
             .on_action(cx.listener(|view, _: &FindPage, window, cx| view.show_find(window, cx)))
             .on_action(cx.listener(|view, _: &ZoomIn, _, cx| view.change_zoom(Some(true), cx)))
@@ -190,6 +211,10 @@ impl BrowserWindow {
                 if let Some(tab) = view.tabs.active() {
                     view.close(tab.id, window, cx);
                 }
+            }))
+            .on_action(cx.listener(|view, _: &CloseWindow, window, _| {
+                view.prepare_to_close(false);
+                window.remove_window();
             }))
             .on_action(cx.listener(|view, _: &ReopenTab, window, cx| view.reopen_tab(window, cx)))
             .on_action(cx.listener(|view, _: &SearchTabs, window, cx| {
@@ -211,9 +236,9 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &LassoPage, window, cx| {
                 view.select_for_agent(true, window, cx)
             }))
-            .on_action(cx.listener(|view, _: &ToggleCaretBrowsing, _, cx| {
-                view.toggle_caret_browsing(cx)
-            }))
+            .on_action(
+                cx.listener(|view, _: &ToggleCaretBrowsing, _, cx| view.toggle_caret_browsing(cx)),
+            )
             .on_action(cx.listener(|view, _: &AskSelection, window, cx| {
                 view.select_for_agent(false, window, cx)
             }))
@@ -222,6 +247,7 @@ impl BrowserWindow {
                 view.open_builtin("sid://settings", window, cx);
             }))
             .on_action(cx.listener(|view, _: &CopyAddress, _, cx| view.copy_address(cx)))
+            .on_action(cx.listener(|view, _: &SharePage, window, cx| view.share_page(window, cx)))
             .on_action(cx.listener(|view, _: &Dismiss, window, cx| {
                 if view.popup.is_some() {
                     view.close_popup(window, cx);

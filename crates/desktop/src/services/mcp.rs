@@ -1,7 +1,10 @@
 mod http;
 mod stdio;
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -13,7 +16,15 @@ pub(crate) struct Server {
     pub(crate) name: String,
     pub(crate) enabled: bool,
     pub(crate) tools: Vec<String>,
+    #[serde(default)]
+    pub(crate) tool_details: BTreeMap<String, ToolDetails>,
     transport: Transport,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+pub(crate) struct ToolDetails {
+    pub(crate) description: String,
+    pub(crate) input_schema: Option<Value>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -99,6 +110,7 @@ impl Server {
             name: name.into(),
             enabled: true,
             tools: Vec::new(),
+            tool_details: BTreeMap::new(),
             transport,
         })
     }
@@ -117,9 +129,10 @@ impl Server {
     pub(crate) fn refresh(&mut self) -> Result<(), String> {
         let tools = {
             let mut session = self.session()?;
-            tool_names(&mut *session)?
+            tool_catalog(&mut *session)?
         };
-        self.tools = tools;
+        self.tools = tools.keys().cloned().collect();
+        self.tool_details = tools;
         Ok(())
     }
 
@@ -130,10 +143,7 @@ impl Server {
             );
         }
         let mut connection = self.session()?;
-        if !tool_names(&mut *connection)?
-            .iter()
-            .any(|name| name == tool)
-        {
+        if !tool_catalog(&mut *connection)?.contains_key(tool) {
             return Err("The server no longer provides this tool.".into());
         }
         connection.request("tools/call", json!({"name": tool, "arguments": arguments}))
@@ -167,32 +177,44 @@ impl Server {
     }
 }
 
-fn tool_names(connection: &mut dyn Connection) -> Result<Vec<String>, String> {
+fn tool_catalog(connection: &mut dyn Connection) -> Result<BTreeMap<String, ToolDetails>, String> {
     let mut cursor = None;
-    let mut names = Vec::new();
+    let mut catalog = BTreeMap::new();
     for _ in 0..8 {
         let args = cursor.map_or_else(|| json!({}), |cursor| json!({"cursor": cursor}));
         let list = connection.request("tools/list", args)?;
         let tools = list["tools"]
             .as_array()
             .ok_or("The server returned an invalid tool list.")?;
-        names.extend(
-            tools
-                .iter()
-                .filter_map(|tool| tool["name"].as_str())
-                .filter(|name| valid_tool(name))
-                .map(str::to_owned)
-                .take(250),
-        );
+        let named_tools = tools.iter().filter_map(|tool| {
+            let name = tool["name"].as_str().filter(|name| valid_tool(name))?;
+            Some((name, tool))
+        });
+        for (name, tool) in named_tools.take(250) {
+            let description = tool["description"]
+                .as_str()
+                .unwrap_or_default()
+                .chars()
+                .take(600)
+                .collect();
+            let input_schema = tool
+                .get("inputSchema")
+                .filter(|schema| schema.is_object() && schema.to_string().len() <= 2048)
+                .cloned();
+            catalog.insert(
+                name.to_owned(),
+                ToolDetails {
+                    description,
+                    input_schema,
+                },
+            );
+        }
         cursor = list["nextCursor"].as_str().map(str::to_owned);
-        if cursor.is_none() || names.len() >= 250 {
+        if cursor.is_none() || catalog.len() >= 250 {
             break;
         }
     }
-    names.sort();
-    names.dedup();
-    names.truncate(250);
-    Ok(names)
+    Ok(catalog.into_iter().take(250).collect())
 }
 
 pub(crate) fn valid_tool(name: &str) -> bool {
@@ -217,4 +239,60 @@ fn result(reply: Value, id: u64) -> Result<Option<Value>, String> {
         return Err(format!("The MCP server rejected the request ({code})."));
     }
     Ok(reply.get("result").cloned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct ToolList;
+
+    impl Connection for ToolList {
+        fn request(&mut self, method: &str, args: Value) -> Result<Value, String> {
+            assert_eq!(method, "tools/list");
+            if args.is_null() || args.get("cursor").is_none() {
+                Ok(json!({
+                    "tools": [
+                        {"name": "read-events", "description": "Read events", "inputSchema": {"type": "object"}},
+                        {"name": "invalid name"}
+                    ],
+                    "nextCursor": "next"
+                }))
+            } else {
+                assert_eq!(args["cursor"], "next");
+                Ok(json!({"tools": [{"name": "get-date"}]}))
+            }
+        }
+
+        fn notify(&mut self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_catalog_keeps_descriptions_and_schemas_across_pages() {
+        let catalog = tool_catalog(&mut ToolList).unwrap();
+        assert_eq!(
+            catalog.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["get-date", "read-events"]
+        );
+        assert_eq!(catalog["read-events"].description, "Read events");
+        assert_eq!(
+            catalog["read-events"].input_schema,
+            Some(json!({"type": "object"}))
+        );
+    }
+
+    #[test]
+    fn a_saved_server_with_only_legacy_tool_names_still_loads() {
+        let server: Server = serde_json::from_value(json!({
+            "name": "Local",
+            "enabled": true,
+            "tools": ["read-events"],
+            "transport": {"Stdio": {"program": "/usr/bin/true", "arguments": []}}
+        }))
+        .unwrap();
+        assert_eq!(server.tools, ["read-events"]);
+        assert!(server.tool_details.is_empty());
+    }
 }

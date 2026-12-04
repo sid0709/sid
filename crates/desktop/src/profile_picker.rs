@@ -1,4 +1,5 @@
 mod cards;
+mod editor;
 mod form;
 mod import;
 mod list;
@@ -33,6 +34,7 @@ pub(crate) struct ProfilePicker {
     theme: browser_core::Theme,
     focus: FocusHandle,
     color: Option<u8>,
+    editor: editor::Editor,
     imports: import::Imports,
 }
 
@@ -46,13 +48,15 @@ impl ProfilePicker {
         let mut picker = Self {
             mode: PickerMode::List,
             menu: None,
-            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Profile name")),
+            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Name")),
             error: None,
             theme,
             focus: cx.focus_handle(),
             color: None,
+            editor: editor::Editor::new(window, cx),
             imports: Default::default(),
         };
+        cx.observe(&picker.input, |_, _, cx| cx.notify()).detach();
         cx.observe_window_appearance(window, |_, _, cx| cx.notify())
             .detach();
         picker.show(mode, window, cx);
@@ -68,15 +72,21 @@ impl ProfilePicker {
         self.menu = None;
         self.error = None;
         self.imports.reset();
+        let colors = crate::chrome::popup::toolbar::PROFILE_COLORS.len();
         self.color = match mode {
             PickerMode::Rename(id) => app::directory(cx)
                 .get(id)
                 .and_then(|profile| profile.color)
-                .or(Some(
-                    (id % crate::chrome::popup::toolbar::PROFILE_COLORS.len() as u64) as u8,
-                )),
+                .or(Some((id % colors as u64) as u8)),
+            // A new profile starts with the next color in turn.
+            PickerMode::Add => Some((app::directory(cx).profiles().len() % colors) as u8),
             _ => None,
         };
+        match mode {
+            PickerMode::Add => self.fill_editor(None, cx),
+            PickerMode::Rename(id) => self.fill_editor(Some(id), cx),
+            _ => {}
+        }
         if matches!(mode, PickerMode::Import(_)) {
             self.discover_import_sources(window, cx);
         }
@@ -107,28 +117,8 @@ impl ProfilePicker {
     }
 
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = self.input.read(cx).text().to_owned();
         match self.mode {
-            PickerMode::Add => match app::update_profiles(cx, |profiles| {
-                let id = profiles.add(&name)?;
-                profiles.set_color(id, self.color)?;
-                Ok(id)
-            }) {
-                Ok(id) => {
-                    self.show(PickerMode::List, window, cx);
-                    self.open(Some(id), window, cx);
-                }
-                Err(error) => self.show_error(error, cx),
-            },
-            PickerMode::Rename(id) => {
-                match app::update_profiles(cx, |profiles| {
-                    profiles.rename(id, &name)?;
-                    profiles.set_color(id, self.color)
-                }) {
-                    Ok(()) => self.show(PickerMode::List, window, cx),
-                    Err(error) => self.show_error(error, cx),
-                }
-            }
+            PickerMode::Add | PickerMode::Rename(_) => self.submit_editor(window, cx),
             PickerMode::Remove(id) => {
                 if app::profile_is_open(id, cx) {
                     self.show_error(io::Error::other("Close this profile’s window first"), cx);
@@ -137,7 +127,10 @@ impl ProfilePicker {
                         profiles.remove(id);
                         Ok(())
                     }) {
-                        Ok(()) => self.show(PickerMode::List, window, cx),
+                        Ok(()) => {
+                            app::proxy::forget(id, cx);
+                            self.show(PickerMode::List, window, cx);
+                        }
                         Err(error) => self.show_error(error, cx),
                     }
                 }
@@ -175,7 +168,22 @@ impl Render for ProfilePicker {
             .on_action(cx.listener(|_, _: &crate::keymap::CloseTab, window, _| {
                 window.remove_window();
             }))
+            .on_action(cx.listener(|_, _: &crate::keymap::CloseWindow, window, _| {
+                window.remove_window();
+            }))
+            .on_action(cx.listener(|picker, _: &crate::keymap::Incognito, _, cx| {
+                if let Err(error) = app::new_browser_window(app::WindowProfile::Incognito(0), cx) {
+                    picker.show_error(error, cx);
+                }
+            }))
             .on_action(cx.listener(|picker, _: &Submit, window, cx| picker.submit(window, cx)))
+            .on_action(cx.listener(
+                |picker, _: &crate::address_bar::SiteSearchShortcut, window, cx| {
+                    if matches!(picker.mode, PickerMode::Add | PickerMode::Rename(_)) {
+                        picker.next_field(window, cx);
+                    }
+                },
+            ))
             .on_action(cx.listener(|picker, _: &CancelEdit, window, cx| {
                 picker.show(PickerMode::List, window, cx);
             }))
@@ -189,9 +197,18 @@ impl Render for ProfilePicker {
                 }),
             )
             .child(match self.mode {
-                PickerMode::List => self.list(window, palette, cx),
-                PickerMode::Import(id) => self.import_view(id, palette, cx),
-                _ => self.form(palette, cx),
+                PickerMode::List => self.list(window, palette, cx).into_any_element(),
+                PickerMode::Import(id) => self.import_view(id, palette, cx).into_any_element(),
+                PickerMode::Remove(_) => self.form(palette, cx).into_any_element(),
+                PickerMode::Add | PickerMode::Rename(_) => div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .child(self.list(window, palette, cx))
+                    .child(self.editor_sheet(window, palette, cx))
+                    .into_any_element(),
             })
     }
 }

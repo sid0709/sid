@@ -10,10 +10,18 @@ pub(super) fn system(snap: &PageSnapshot) -> String {
             &submit("reveal-profile", "open", "system", "Show folder"),
         )
     };
-    let background = if cfg!(target_os = "macos") && !snap.guest {
+    // GPUI on Linux ends its event loop with the last window, so Sid cannot stay open there.
+    let background = if cfg!(any(target_os = "macos", target_os = "windows")) && !snap.guest {
+        let mut detail = String::from("Keep Sid running after closing the last window.");
+        if cfg!(target_os = "windows") {
+            detail.push_str(" Start Sid again to open a window.");
+        }
+        if snap.policy.policy.background_apps.is_some() {
+            detail.push_str(" Set by your organization.");
+        }
         row(
             "Continue running background apps when Sid is closed",
-            "Keep Sid running after closing the last window.",
+            &detail,
             &switch(
                 "background-apps",
                 "system",
@@ -68,7 +76,11 @@ pub(super) fn system(snap: &PageSnapshot) -> String {
                 graphics,
                 row(
                     "Open your computer’s proxy settings",
-                    "",
+                    if cfg!(target_os = "macos") {
+                        "The Mac's Network settings. A profile's own proxy is set in Profiles."
+                    } else {
+                        "The computer's network settings. A profile's own proxy is set in Profiles."
+                    },
                     &submit("network-settings", "open", "system", "Open system settings"),
                 ),
                 folder,
@@ -94,6 +106,11 @@ pub(super) fn system(snap: &PageSnapshot) -> String {
 }
 
 pub(super) fn reset() -> String {
+    let confirmation = if cfg!(target_os = "macos") {
+        "Restore the browser preferences for this profile and turn off Stealth mode for all Sid windows?"
+    } else {
+        "Restore the browser preferences for this profile?"
+    };
     card(&row(
         "Restore settings to their original defaults",
         "Restore appearance, search, startup, downloads and site permissions. Bookmarks and history are kept.",
@@ -102,7 +119,7 @@ pub(super) fn reset() -> String {
             "confirm",
             "reset",
             "Reset settings",
-            "Restore the browser preferences for this profile?",
+            confirmation,
         ),
     ))
 }

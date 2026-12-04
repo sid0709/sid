@@ -3,6 +3,7 @@ mod client;
 mod downloads;
 mod host;
 mod page;
+mod page_bridge;
 mod runtime;
 mod scheme;
 pub mod shields;
@@ -13,12 +14,18 @@ mod inspector;
 #[cfg(target_os = "linux")]
 mod offscreen;
 
-pub use automation::{PageInteraction, PageReply, PageRequest, TranslationRequest};
+pub use automation::{FileTarget, PageInteraction, PageReply, PageRequest, TranslationRequest};
 pub use downloads::{Download, DownloadState};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;
+#[cfg(target_os = "macos")]
+pub use host::macos::capture::set_window_capture_excluded;
 pub use host::{OverlayRect, Viewport};
-pub use runtime::{BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, Runtime, Startup, Storage};
+pub use page_bridge::PageEvent;
+pub use runtime::{
+    BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, ProxyRoute, Runtime, Startup,
+    Storage,
+};
 pub use scheme::{Extension, InternalPage, InternalRequest};
 
 #[cfg(target_os = "linux")]

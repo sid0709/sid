@@ -1,6 +1,7 @@
 mod idle;
 #[cfg(target_os = "macos")]
 mod inspector;
+mod sound;
 mod tools;
 mod transfer;
 
@@ -25,6 +26,9 @@ pub(crate) struct Page {
     inspector: Option<crate::inspector::Inspector>,
     closing: bool,
     idle: idle::Idle,
+    sound: sound::Sound,
+    /// What the blocker did on the page, counted on Chromium's IO thread.
+    pub(crate) counts: Arc<crate::scheme::PageCounts>,
 }
 
 impl Page {
@@ -33,6 +37,7 @@ impl Page {
         platform: PageHost,
         accepts_focus: Arc<AtomicBool>,
         events: crate::client::Events,
+        counts: Arc<crate::scheme::PageCounts>,
     ) -> Self {
         Self {
             browser,
@@ -45,6 +50,8 @@ impl Page {
             inspector: None,
             closing: false,
             idle: idle::Idle::default(),
+            sound: sound::Sound::default(),
+            counts,
         }
     }
 
@@ -96,12 +103,7 @@ impl Page {
                 self.dev_tools = crate::automation::DevTools::attach(&host);
             }
             if let Some(dev_tools) = &self.dev_tools {
-                dev_tools.send(
-                    &host,
-                    crate::automation::next_id(&self.protocol_id),
-                    request,
-                    reply,
-                );
+                dev_tools.send(&host, &self.protocol_id, request, reply);
                 return;
             }
         }
@@ -184,6 +186,17 @@ impl Page {
         if self.browser.is_valid() != 0 {
             host.close_browser(1);
         }
+    }
+
+    /// Drops the page without reporting its close. The tab stays open in the model, and its
+    /// page is made again when the tab is next shown.
+    pub(crate) fn discard(&mut self) {
+        self.events.silence();
+        self.close();
+    }
+
+    pub(crate) fn is_loading(&self) -> bool {
+        self.browser.is_loading() != 0
     }
 
     pub(crate) fn set_foreground(&self, visible: bool) {

@@ -63,12 +63,12 @@ impl gpui::Element for AddressElement {
             (
                 input.placeholder.clone(),
                 gpui::Hsla {
-                    a: 0.65,
+                    a: input.placeholder_strength,
                     ..style.color
                 },
             )
         } else {
-            (input.content.clone(), style.color)
+            (input.drawn(), style.color)
         };
         let base = TextRun {
             len: display.len(),
@@ -78,7 +78,11 @@ impl gpui::Element for AddressElement {
             underline: None,
             strikethrough: None,
         };
-        let runs = if let Some(marked) = input.marked_range.clone() {
+        let runs = if let Some(marked) = input
+            .marked_range
+            .as_ref()
+            .map(|marked| input.drawn_offset(marked.start)..input.drawn_offset(marked.end))
+        {
             vec![
                 TextRun {
                     len: marked.start,
@@ -108,7 +112,7 @@ impl gpui::Element for AddressElement {
         let line = window
             .text_system()
             .shape_line(display, font_size, &runs, None);
-        let cursor_x = line.x_for_index(input.cursor_offset());
+        let cursor_x = line.x_for_index(input.drawn_offset(input.cursor_offset()));
         let (selection, cursor) = if input.selected_range.is_empty() {
             (
                 None,
@@ -125,11 +129,13 @@ impl gpui::Element for AddressElement {
                 Some(fill(
                     Bounds::from_corners(
                         point(
-                            bounds.left() + line.x_for_index(input.selected_range.start),
+                            bounds.left()
+                                + line.x_for_index(input.drawn_offset(input.selected_range.start)),
                             bounds.top(),
                         ),
                         point(
-                            bounds.left() + line.x_for_index(input.selected_range.end),
+                            bounds.left()
+                                + line.x_for_index(input.drawn_offset(input.selected_range.end)),
                             bounds.bottom(),
                         ),
                     ),
@@ -184,12 +190,11 @@ impl gpui::Element for AddressElement {
 
 impl gpui::Render for AddressBar {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        div()
+        let field = div()
             .flex()
             .flex_1()
             .min_w_0()
             .overflow_hidden()
-            .key_context("AddressBar")
             .track_focus(&self.focus_handle)
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::backspace))
@@ -207,7 +212,12 @@ impl gpui::Render for AddressBar {
             .on_action(cx.listener(Self::copy))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up));
+        if self.multiline.is_some() {
+            return self.in_rows(field, cx);
+        }
+        field
+            .key_context("AddressBar")
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .h(px(32.))
             .items_center()

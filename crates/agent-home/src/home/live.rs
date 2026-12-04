@@ -1,3 +1,5 @@
+mod questions;
+
 use std::collections::VecDeque;
 
 use gpui::{Context, EventEmitter};
@@ -19,12 +21,42 @@ pub enum LiveRequest {
     },
     Continue,
     Stop,
+    /// An answer to a question for a detail of the person's, which the app keeps in their vault.
+    /// The question stays until the app says it was kept (`message` names its card).
+    Detail {
+        message: usize,
+        id: String,
+        about: String,
+        question: String,
+        text: String,
+        private: bool,
+    },
+    /// The person will not answer a question for a detail of theirs.
+    Skip(String),
+    /// An answer a run offered, which the person keeps.
+    Keep {
+        title: String,
+        text: String,
+    },
+    /// The yes or no to a question a run stopped on.
+    Fact {
+        question: String,
+        yes: bool,
+    },
 }
 
 pub enum LiveQuestionKind {
     Reply,
     Permission,
+    ToolPermission,
     Private,
+    /// A detail of the person's the vault keeps, `about` being what it calls it.
+    Detail {
+        about: String,
+        private: bool,
+    },
+    /// A yes-or-no question about the person that the run stopped on.
+    Fact,
 }
 
 pub struct LiveQuestion {
@@ -38,6 +70,8 @@ pub struct LiveQuestion {
 pub(super) struct Live {
     active: Option<LiveMission>,
     history: VecDeque<String>,
+    /// The answers offered to be kept, by the card of each: its title and its words.
+    offers: Vec<(usize, String, String)>,
 }
 
 struct LiveMission {
@@ -49,6 +83,14 @@ struct LiveMission {
 impl EventEmitter<LiveRequest> for AgentHome {}
 
 impl AgentHome {
+    pub(super) fn live_mission_id(&self) -> Option<usize> {
+        self.live
+            .as_ref()?
+            .active
+            .as_ref()
+            .map(|mission| mission.id)
+    }
+
     pub(crate) fn live_running(&self) -> bool {
         self.live.as_ref().is_some_and(|live| live.active.is_some())
     }
@@ -73,10 +115,12 @@ impl AgentHome {
         if let Some(mission) = &live.active {
             if let Some((message, question)) = mission.questions.first() {
                 match question.kind {
-                    LiveQuestionKind::Reply => {
+                    LiveQuestionKind::Reply
+                    | LiveQuestionKind::Detail { .. }
+                    | LiveQuestionKind::Fact => {
                         self.answer_live(*message, text, cx);
                     }
-                    LiveQuestionKind::Permission => self.push_sid(None, false, "Choose Allow for this task or Don’t allow in the chat.".into(), None),
+                    LiveQuestionKind::Permission | LiveQuestionKind::ToolPermission => self.push_sid(None, false, "Choose Allow for this task or Don’t allow in the chat.".into(), None),
                     LiveQuestionKind::Private => self.push_sid(None, false, "Enter private information directly in the Browser tab, then choose Continue.".into(), None),
                 }
             } else {
@@ -90,6 +134,11 @@ impl AgentHome {
         let conversation = live.history.iter().cloned().collect::<Vec<_>>().join("\n");
         self.remember_live("Person", &text);
         self.cues.clear();
+        self.nodes.clear();
+        self.pulses.clear();
+        self.hovered_node = None;
+        self.pinned_tip_until = 0.0;
+        self.has_live_plan = false;
         self.compact_pane = Pane::Chat;
         self.push_user(text.clone());
         self.busy = true;
@@ -117,6 +166,7 @@ impl AgentHome {
             true,
             true,
         );
+        self.resource_mission = Some(mission);
         if let Some(live) = &mut self.live {
             live.active = Some(LiveMission {
                 id: mission,
@@ -162,129 +212,10 @@ impl AgentHome {
         cx.notify();
     }
 
-    pub fn live_question(&mut self, question: LiveQuestion, cx: &mut Context<Self>) {
-        let Some(mission) = self.live.as_ref().and_then(|live| live.active.as_ref()) else {
-            return;
-        };
-        if mission
-            .questions
-            .iter()
-            .any(|(_, old)| old.id == question.id)
-        {
-            return;
-        }
-        let (text, choices) = match question.kind {
-            LiveQuestionKind::Permission => (
-                question.text.clone(),
-                vec!["Allow for this task".into(), "Don’t allow".into()],
-            ),
-            LiveQuestionKind::Reply => (question.text.clone(), question.choices.clone()),
-            LiveQuestionKind::Private => (
-                format!(
-                    "{} Open Browser to enter this directly on the page.",
-                    question.text
-                ),
-                Vec::new(),
-            ),
-        };
-        let id = self.live_prompt(text, choices);
-        if let Some(mission) = self.live.as_mut().and_then(|live| live.active.as_mut()) {
-            mission.questions.push((id, question));
-        }
+    /// Says something about what the person did, such as why an answer could not be kept.
+    pub fn live_note(&mut self, text: String, cx: &mut Context<Self>) {
+        self.push_sid(None, false, text, None);
         cx.notify();
-    }
-
-    pub fn live_paused(&mut self, text: String, cx: &mut Context<Self>) {
-        let Some(active) = self.live.as_ref().and_then(|live| live.active.as_ref()) else {
-            return;
-        };
-        let id = active.id;
-        let can_continue = active.handoff.is_none()
-            && active
-                .questions
-                .iter()
-                .all(|(_, question)| matches!(question.kind, LiveQuestionKind::Private));
-        if can_continue {
-            let label = if text.trim().is_empty() {
-                "Use Browser to take over the mission tab, then come back and continue.".into()
-            } else {
-                format!(
-                    "{text} Use Browser if you need to interact with the page, then come back and continue."
-                )
-            };
-            let message = self.live_prompt(label, vec!["Continue".into()]);
-            if let Some(active) = self.live.as_mut().and_then(|live| live.active.as_mut()) {
-                active.handoff = Some(message);
-            }
-        } else if !text.trim().is_empty() {
-            self.push_sid(None, false, text, None);
-        }
-        if let Some(mission) = self.missions.iter_mut().find(|mission| mission.id == id) {
-            mission.status = MissionStatus::NeedsYou;
-        }
-        self.set_sid(
-            SidClip::Present,
-            "Needs you".into(),
-            " · waiting for input".into(),
-        );
-        cx.notify();
-    }
-
-    pub(super) fn answer_live(
-        &mut self,
-        message: usize,
-        choice: String,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(mission) = self.live.as_mut().and_then(|live| live.active.as_mut()) else {
-            return false;
-        };
-        let mut closed_private = Vec::new();
-        let request = if mission.handoff == Some(message) {
-            mission.handoff = None;
-            mission.questions.retain(|(id, question)| {
-                if matches!(question.kind, LiveQuestionKind::Private) {
-                    closed_private.push(*id);
-                    false
-                } else {
-                    true
-                }
-            });
-            LiveRequest::Continue
-        } else if let Some(index) = mission.questions.iter().position(|(id, _)| *id == message) {
-            let question = &mission.questions[index].1;
-            let allow = match question.kind {
-                LiveQuestionKind::Permission if choice == "Allow for this task" => Some(true),
-                LiveQuestionKind::Permission if choice == "Don’t allow" => Some(false),
-                LiveQuestionKind::Reply => None,
-                _ => return true,
-            };
-            let (_, question) = mission.questions.remove(index);
-            LiveRequest::Answer {
-                id: question.id,
-                text: choice.clone(),
-                allow,
-            }
-        } else {
-            return false;
-        };
-        let mission_id = mission.id;
-        for id in closed_private {
-            self.close_prompt(id, None);
-        }
-        self.close_prompt(message, Some(choice.clone()));
-        self.push_user(choice);
-        if let Some(mission) = self
-            .missions
-            .iter_mut()
-            .find(|mission| mission.id == mission_id)
-        {
-            mission.status = MissionStatus::Running;
-        }
-        self.set_sid(SidClip::Think, "Analyzing".into(), " · continuing".into());
-        cx.emit(request);
-        cx.notify();
-        true
     }
 
     pub fn live_picture(
@@ -318,6 +249,7 @@ impl AgentHome {
         {
             self.close_prompt(message, None);
         }
+        self.mask_for_question(cx);
         let clock = logic::format_clock(self.now_minutes());
         if let Some(mission) = self
             .missions
@@ -329,7 +261,9 @@ impl AgentHome {
             } else {
                 MissionStatus::Stopped
             };
-            if let Some(step) = mission.steps.last_mut() {
+            if !self.has_live_plan
+                && let Some(step) = mission.steps.last_mut()
+            {
                 if complete {
                     step.state = StepState::Done;
                     step.at = Some(clock);
@@ -375,33 +309,6 @@ impl AgentHome {
         }
     }
 
-    fn live_prompt(&mut self, prompt: String, choices: Vec<String>) -> usize {
-        let id = self.fresh_id();
-        self.messages.push(ChatMessage {
-            id,
-            born_ms: self.now_ms(),
-            kind: ChatKind::Question {
-                num: "",
-                prompt,
-                choices,
-                active: true,
-                selected: None,
-            },
-        });
-        id
-    }
-
-    fn close_prompt(&mut self, id: usize, choice: Option<String>) {
-        if let Some(message) = self.messages.iter_mut().find(|message| message.id == id)
-            && let ChatKind::Question {
-                active, selected, ..
-            } = &mut message.kind
-        {
-            *active = false;
-            *selected = choice;
-        }
-    }
-
     fn record_step(&mut self, text: String) -> bool {
         let Some(id) = self
             .live
@@ -420,6 +327,9 @@ impl AgentHome {
         }
         let was_paused = mission.status == MissionStatus::NeedsYou;
         mission.status = MissionStatus::Running;
+        if self.has_live_plan {
+            return true;
+        }
         if mission.steps.last().is_some_and(|step| step.text == text) {
             return was_paused;
         }

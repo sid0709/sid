@@ -1,9 +1,0 @@
-# Copy this file to agent.toml and fill in the API key for your provider.
-openrouter_api_key = ""
-openai_api_key = ""
-
-# Leave empty to use the selected provider’s default model.
-sid_agent_model = ""
-
-# Set to "openai" or "openrouter" to choose which key to use when both are set.
-# provider = "openai"

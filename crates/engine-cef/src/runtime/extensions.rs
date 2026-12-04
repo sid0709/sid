@@ -77,7 +77,11 @@ impl Engine {
             return Ok(());
         }
 
-        self.ensure_context()?;
+        if !self.context_ready()? {
+            return Err(io::Error::other(
+                "This profile is still starting. Try again in a moment.",
+            ));
+        }
         let mut client = ManagerClient::new();
         let mut browser_delegate = ChromeView::new();
         let view = browser_view_create(

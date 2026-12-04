@@ -1,7 +1,7 @@
 use browser_core::{Bookmark, BookmarkBar, Link};
 use gpui::Context;
 
-use crate::{app::WindowProfile, chrome::popup::Popup, window::BrowserWindow};
+use crate::{chrome::popup::Popup, window::BrowserWindow};
 
 use super::{Entry, Entry::Separator};
 
@@ -16,6 +16,10 @@ pub(super) fn item(
     };
     if let Some(page) = browser.bookmark_link(index, child) {
         let mut entries = page_menu(browser, page);
+        if browser.kind.is_private() {
+            entries.push(edit_item("Copy", Some((index, child)), false));
+            return entries;
+        }
         entries.extend([
             Separator,
             Entry::item("Edit...", move |view, window, cx| {
@@ -43,6 +47,10 @@ pub(super) fn item(
         entries
     } else if let (Bookmark::Folder { title, pages }, None) = (bookmark, child) {
         let mut entries = open_all(browser, pages.iter(), title);
+        if browser.kind.is_private() {
+            entries.push(edit_item("Copy", Some((index, None)), false));
+            return entries;
+        }
         let title = title.clone();
         entries.extend([
             Separator,
@@ -68,8 +76,10 @@ pub(super) fn bar(browser: &BrowserWindow, cx: &Context<BrowserWindow>) -> Vec<E
             Bookmark::Folder { pages, .. } => pages.as_slice(),
         });
     let mut entries = open_all(browser, pages, "Bookmarks");
-    entries.extend([Separator, Entry::disabled("Rename...")]);
-    entries.extend(edit_commands(None, None, cx));
+    if !browser.kind.is_private() {
+        entries.extend([Separator, Entry::disabled("Rename...")]);
+        entries.extend(edit_commands(None, None, cx));
+    }
     entries.extend(common(browser, None));
     entries
 }
@@ -93,7 +103,7 @@ fn page_menu(browser: &BrowserWindow, page: &Link) -> Vec<Entry> {
         })
         .enabled(browser.tabs.active().is_some_and(|tab| !tab.pinned)),
     ];
-    if !matches!(browser.kind, WindowProfile::Incognito) {
+    if !browser.kind.is_private() {
         entries.push(Entry::item(
             "Open in Incognito Window",
             move |view, window, cx| {
@@ -126,7 +136,7 @@ fn open_all<'a>(
         )
         .enabled(count > 0),
     ];
-    if !matches!(browser.kind, WindowProfile::Incognito) {
+    if !browser.kind.is_private() {
         entries.push(
             Entry::item(
                 format!("Open All ({count}) in Incognito Window"),
@@ -207,10 +217,12 @@ fn common(browser: &BrowserWindow, folder: Option<usize>) -> [Entry; 6] {
         Separator,
         Entry::item("Add Page...", move |view, window, cx| {
             view.edit_bookmark(None, folder, window, cx);
-        }),
+        })
+        .enabled(!browser.kind.is_private()),
         Entry::item("Add Folder...", |view, window, cx| {
             view.begin_input(Popup::AddFolder, "", window, cx);
-        }),
+        })
+        .enabled(!browser.kind.is_private()),
         Separator,
         Entry::item("Open bookmarks manager", |view, window, cx| {
             view.dismiss_popup();

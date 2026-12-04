@@ -38,7 +38,7 @@ pub(super) fn search(snap: &PageSnapshot) -> String {
     } else {
         card(&row(
             "Search suggestions",
-            "Send what you type in the address bar to Google, DuckDuckGo or Bing for suggestions. Guest and private windows keep it local.",
+            "What you type in the address is sent to the search engine, which suggests searches. Never from a private window, nor from a profile that uses a proxy.",
             &switch(
                 "search-suggestions",
                 "search",
@@ -75,7 +75,29 @@ pub(super) fn search(snap: &PageSnapshot) -> String {
     } else {
         String::new()
     };
-    address + &suggestions + &card(&rows) + &discovered
+    let private = if snap.guest {
+        String::new()
+    } else {
+        private_engine(preferences.private_search_engine)
+    };
+    address + &private + &suggestions + &card(&rows) + &discovered
+}
+
+/// The engine that private windows search with. Following the address bar's own is the default.
+fn private_engine(engine: Option<SearchEngine>) -> String {
+    let label = "Search engine in private windows";
+    let mut options = vec![("same", "Same as the address bar")];
+    options.extend(
+        SearchEngine::ALL
+            .into_iter()
+            .map(|engine| (engine.key(), engine.name())),
+    );
+    let selected = engine.map_or("same", SearchEngine::key);
+    card(&row(
+        label,
+        "What private windows search with. Keep the address bar's engine to follow it.",
+        &popup("private-search-engine", "search", label, &options, selected),
+    ))
 }
 
 fn default_engine(engine: SearchEngine, searches: &[SiteSearch], current: &str) -> String {

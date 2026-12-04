@@ -6,15 +6,14 @@ use std::{
     collections::HashMap,
     io,
     os::raw::c_int,
-    sync::atomic::AtomicBool,
-    sync::{Arc, Mutex, RwLock},
+    sync::{Arc, Mutex},
 };
 
 use cef::*;
 
 use crate::downloads::{Download, Downloads};
 
-pub(crate) type Shields = Arc<RwLock<browser_core::ShieldPreferences>>;
+pub(crate) use shields::{PageCounts, PageRules, worker_handler};
 
 pub struct InternalPage {
     pub status: i32,
@@ -42,9 +41,11 @@ pub(crate) type PageProvider = Arc<dyn Fn(InternalRequest) -> InternalPage + Sen
 
 pub(crate) fn register_schemes(registrar: &mut SchemeRegistrar) {
     let name = CefString::from("sid");
+    // Settings pages post their changes with fetch and update themselves in place.
     let options = (SchemeOptions::STANDARD.get_raw()
         | SchemeOptions::SECURE.get_raw()
-        | SchemeOptions::DISPLAY_ISOLATED.get_raw()) as c_int;
+        | SchemeOptions::DISPLAY_ISOLATED.get_raw()
+        | SchemeOptions::FETCH_ENABLED.get_raw()) as c_int;
     if registrar.add_custom_scheme(Some(&name), options) == 0 {
         eprintln!("SID: could not register the sid:// address scheme");
     }
@@ -83,10 +84,10 @@ impl SchemeRoutes {
 
     pub(crate) fn request_handler(
         self: &Arc<Self>,
-        https_only: Arc<AtomicBool>,
-        shields: Shields,
+        rules: PageRules,
+        events: crate::client::Events,
     ) -> RequestHandler {
-        SidRequests::new(self.clone(), https_only, shields)
+        SidRequests::new(self.clone(), rules, events)
     }
 
     pub(crate) fn detach(&self, browser: &Browser) {
@@ -116,7 +117,7 @@ impl InternalPages {
         let method = text(request.method());
         let form = match method.as_str() {
             "GET" => None,
-            "POST" => read_form(request).filter(|body| self.valid_form(body)),
+            "POST" => read_form(request, form_limit(&url)).filter(|body| self.valid_form(body)),
             _ => return None,
         };
         let downloads = if internal_address(&url) == "sid://settings/downloads/history" {
@@ -132,6 +133,7 @@ impl InternalPages {
         } else {
             Vec::new()
         };
+        let connects = is_settings(&url);
         let page = (self.provider)(InternalRequest {
             url,
             form,
@@ -139,7 +141,7 @@ impl InternalPages {
             downloads,
             extensions,
         });
-        Some(SidResource::new(Arc::new(page), Cell::new(0)))
+        Some(SidResource::new(Arc::new(page), connects, Cell::new(0)))
     }
 
     fn valid_form(&self, form: &str) -> bool {
@@ -175,20 +177,35 @@ wrap_scheme_handler_factory! {
 }
 
 wrap_request_handler! {
-    struct SidRequests { routes: Arc<SchemeRoutes>, https_only: Arc<AtomicBool>, shields: Shields }
+    struct SidRequests { routes: Arc<SchemeRoutes>, rules: PageRules, events: crate::client::Events }
     impl RequestHandler {
+        fn on_open_urlfrom_tab(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            target_url: Option<&CefString>,
+            target_disposition: WindowOpenDisposition,
+            user_gesture: c_int,
+        ) -> c_int {
+            crate::client::open_from_tab(&self.events, target_url, target_disposition, user_gesture)
+        }
+
+        fn on_render_process_terminated(
+            &self,
+            _browser: Option<&mut Browser>,
+            _status: TerminationStatus,
+            _error_code: c_int,
+            _error_string: Option<&CefString>,
+        ) {
+            crate::client::render_terminated(&self.events);
+        }
+
         fn resource_request_handler(
-            &self, browser: Option<&mut Browser>, frame: Option<&mut Frame>,
-            request: Option<&mut Request>, is_navigation: c_int, is_download: c_int,
+            &self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
+            _request: Option<&mut Request>, _is_navigation: c_int, _is_download: c_int,
             initiator: Option<&CefString>, _disable_default: Option<&mut c_int>,
         ) -> Option<ResourceRequestHandler> {
-            if is_navigation != 0 && frame.as_ref().is_some_and(|frame| frame.is_main() != 0) {
-                return Some(https::handler(self.https_only.clone()));
-            }
-            if is_download != 0 {
-                return None;
-            }
-            shields::handler(&self.shields, browser, request?, initiator)
+            Some(shields::handler(self.rules.clone(), initiator.map(ToString::to_string)))
         }
 
         fn on_before_browse(
@@ -218,6 +235,11 @@ fn internal_address(url: &str) -> &str {
         .next()
         .unwrap_or(url)
         .trim_end_matches('/')
+}
+
+fn is_settings(url: &str) -> bool {
+    let address = internal_address(url);
+    address == "sid://settings" || address.starts_with("sid://settings/")
 }
 
 fn is_extensions(url: &str) -> bool {
@@ -252,14 +274,26 @@ pub(crate) fn extension_records(context: &RequestContext) -> Vec<Extension> {
     records
 }
 
-fn read_form(request: &Request) -> Option<String> {
-    let mut elements = Vec::new();
-    request.post_data()?.elements(Some(&mut elements));
+/// The longest form a page may send. The Memory Vault's carry whole notes, which are at most
+/// 100,000 characters, each up to twelve bytes once encoded.
+fn form_limit(url: &str) -> usize {
+    if internal_address(url) == "sid://settings/apply/vault" {
+        1_300_000
+    } else {
+        16 * 1024
+    }
+}
+
+fn read_form(request: &Request, limit: usize) -> Option<String> {
+    let data = request.post_data()?;
+    // CEF copies out only as many elements as the list already has room for.
+    let mut elements = vec![None; data.element_count()];
+    data.elements(Some(&mut elements));
     let [Some(element)] = elements.as_slice() else {
         return None;
     };
     let length = element.bytes_count();
-    if element.get_type() != PostdataelementType::BYTES || length > 16 * 1024 {
+    if element.get_type() != PostdataelementType::BYTES || length > limit {
         return None;
     }
     let mut body = vec![0; length];
@@ -272,6 +306,7 @@ fn read_form(request: &Request) -> Option<String> {
 wrap_resource_handler! {
     struct SidResource {
         page: Arc<InternalPage>,
+        connects: bool,
         offset: Cell<usize>,
     }
     impl ResourceHandler {
@@ -312,6 +347,7 @@ wrap_resource_handler! {
             }
             response.set_status(self.page.status);
             let status_text = match self.page.status {
+                204 => "No Content",
                 400 => "Bad Request",
                 403 => "Forbidden",
                 404 => "Not Found",
@@ -321,8 +357,14 @@ wrap_resource_handler! {
             response.set_status_text(Some(&CefString::from(status_text)));
             response.set_mime_type(Some(&CefString::from(self.page.mime.as_str())));
             response.set_charset(Some(&CefString::from("utf-8")));
+            // Only Settings pages talk back to Sid after they load.
+            let connect = if self.connects {
+                "; connect-src sid://settings"
+            } else {
+                ""
+            };
             let csp = CefString::from(
-                "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action sid:",
+                format!("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action sid:{connect}").as_str(),
             );
             response.set_header_by_name(
                 Some(&CefString::from("Content-Security-Policy")),

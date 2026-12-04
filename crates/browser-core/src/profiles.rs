@@ -1,6 +1,9 @@
 use std::{io, path::Path};
 
-use crate::session::{load_json, save_json};
+use crate::{
+    ProxySettings,
+    session::{load_json, save_json},
+};
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ProfileIdentity {
@@ -8,6 +11,19 @@ pub struct ProfileIdentity {
     pub name: String,
     #[serde(default)]
     pub color: Option<u8>,
+    /// Whether this profile's tabs block ads and trackers, with the blocker set up in
+    /// Settings. Absent while they do, as they do by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocks_ads: Option<bool>,
+    /// Where this profile's pages go out from, when not from this computer's own address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<ProxySettings>,
+}
+
+impl ProfileIdentity {
+    pub fn blocks(&self) -> bool {
+        self.blocks_ads.unwrap_or(true)
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -25,6 +41,8 @@ impl ProfileDirectory {
                 id: 0,
                 name: default_name,
                 color: None,
+                blocks_ads: None,
+                proxy: None,
             }],
             next_id: 1,
             show_on_startup: false,
@@ -54,6 +72,8 @@ impl ProfileDirectory {
             id,
             name,
             color: None,
+            blocks_ads: None,
+            proxy: None,
         });
         Ok(id)
     }
@@ -75,6 +95,23 @@ impl ProfileDirectory {
             .ok_or_else(|| io::Error::other("This profile is no longer available"))?
             .color = color;
         Ok(())
+    }
+
+    pub fn set_blocks_ads(&mut self, id: u64, blocks: bool) -> io::Result<()> {
+        self.profile_mut(id)?.blocks_ads = (!blocks).then_some(false);
+        Ok(())
+    }
+
+    pub fn set_proxy(&mut self, id: u64, proxy: Option<ProxySettings>) -> io::Result<()> {
+        self.profile_mut(id)?.proxy = proxy;
+        Ok(())
+    }
+
+    fn profile_mut(&mut self, id: u64) -> io::Result<&mut ProfileIdentity> {
+        self.profiles
+            .iter_mut()
+            .find(|profile| profile.id == id)
+            .ok_or_else(|| io::Error::other("This profile is no longer available"))
     }
 
     pub fn remove(&mut self, id: u64) {
@@ -108,6 +145,37 @@ impl ProfileDirectory {
 #[cfg(test)]
 mod tests {
     use super::ProfileDirectory;
+    use crate::{ProxyKind, ProxySettings};
+
+    #[test]
+    fn a_profile_keeps_its_blocking_and_proxy_and_older_files_read() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("profiles.json");
+        std::fs::write(
+            &path,
+            r#"{"profiles":[{"id":0,"name":"Default"}],"next_id":1,"show_on_startup":false,"last_used":0}"#,
+        )
+        .unwrap();
+        let mut directory = ProfileDirectory::load(&path, "Ignored".into()).unwrap();
+        assert!(directory.get(0).unwrap().blocks());
+        assert!(directory.get(0).unwrap().proxy.is_none());
+
+        let work = directory.add("Work").unwrap();
+        let proxy = ProxySettings {
+            kind: ProxyKind::Socks5,
+            host: "proxy.example".into(),
+            port: 1080,
+            username: "ann".into(),
+        };
+        directory.set_blocks_ads(work, false).unwrap();
+        directory.set_proxy(work, Some(proxy.clone())).unwrap();
+        assert!(directory.set_blocks_ads(99, false).is_err());
+        directory.save(&path).unwrap();
+
+        let restored = ProfileDirectory::load(&path, "Ignored".into()).unwrap();
+        assert!(!restored.get(work).unwrap().blocks());
+        assert_eq!(restored.get(work).unwrap().proxy.as_ref(), Some(&proxy));
+    }
 
     #[test]
     fn profile_ids_and_startup_choice_survive_rename_and_removal() {

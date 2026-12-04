@@ -1,4 +1,5 @@
 mod chrome;
+mod privacy;
 
 #[cfg(target_os = "macos")]
 mod dock;
@@ -29,6 +30,7 @@ impl AssetSource for Icons {
         let Some((_, (stroke, artwork))) = SHAPES
             .iter()
             .chain(chrome::SHAPES)
+            .chain(privacy::SHAPES)
             .find(|(name, _)| *name == path)
         else {
             return Ok(None);
@@ -43,6 +45,7 @@ impl AssetSource for Icons {
         let mut names: Vec<SharedString> = SHAPES
             .iter()
             .chain(chrome::SHAPES)
+            .chain(privacy::SHAPES)
             .map(|(name, _)| *name)
             .chain(chrome::ASSETS.iter().map(|(name, _)| *name))
             .chain(["sid-mark"])
@@ -113,6 +116,10 @@ const SHAPES: &[(&str, (f32, &str))] = &[
     ),
     ("external", (2.4, r#"<path d="M8 16L16 8M9.5 8H16v6.5"/>"#)),
     (
+        "arrow-up-right-bold",
+        (3., r#"<path d="M5.9 18.1L17.6 6.4M8.4 5.9h9.7v9.7"/>"#),
+    ),
+    (
         "steps",
         (
             2.,
@@ -151,7 +158,11 @@ const SHAPES: &[(&str, (f32, &str))] = &[
     ("next", (2.8, r#"<path d="M9 6l6 6-6 6"/>"#)),
     (
         "send",
-        (2.6, r#"<path d="M12 18.5V6M6.5 11.5L12 6l5.5 5.5"/>"#),
+        (2.8, r#"<path d="M12 20.3V4M5.2 10.4L12 3.7l6.8 6.7"/>"#),
+    ),
+    (
+        "chevron-small",
+        (2.2, r#"<path d="M6.1 9.05L12 14.95l5.9-5.9"/>"#),
     ),
     (
         "stop",
@@ -232,6 +243,28 @@ const SHAPES: &[(&str, (f32, &str))] = &[
     ),
     ("pause", (2.5, r#"<path d="M9 6v12m6-12v12"/>"#)),
     (
+        "lock-fill",
+        (
+            0.,
+            r#"<path fill="black" fill-rule="evenodd" d="M7.2 10V8a4.8 4.8 0 0 1 9.6 0v2h.4A1.8 1.8 0 0 1 19 11.8v7.4a1.8 1.8 0 0 1-1.8 1.8H6.8A1.8 1.8 0 0 1 5 19.2v-7.4A1.8 1.8 0 0 1 6.8 10zm2.2 0h5.2V8a2.6 2.6 0 0 0-5.2 0z"/>"#,
+        ),
+    ),
+    (
+        "question-bubble",
+        (
+            1.7,
+            r#"<path d="M6 2.8h11.4a3.8 3.8 0 0 1 3.8 3.8v6.1a3.8 3.8 0 0 1-3.8 3.8h-4.7l-5.2 4.3v-4.3H6a3.8 3.8 0 0 1-3.8-3.8V6.6A3.8 3.8 0 0 1 6 2.8z"/><path d="M9.5 8a2.2 2.2 0 1 1 3 2.1c-.5.2-.8.6-.8 1.1v.4M11.7 13.4h.01"/>"#,
+        ),
+    ),
+    (
+        "check-circle-fill",
+        (
+            0.,
+            r#"<path fill="black" fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zm4.1 6.3-5.5 5.6-2.7-2.7-1.5 1.5 4.2 4.2 7-7.1z"/>"#,
+        ),
+    ),
+    ("tick", (3.4, r#"<path d="M5.5 12.5l4.2 4.2 8.8-9"/>"#)),
+    (
         "key",
         (
             2.,
@@ -243,6 +276,111 @@ const SHAPES: &[(&str, (f32, &str))] = &[
         (
             2.,
             r#"<path d="M5 6h14m-12 0 1 14h8l1-14M9 6V4h6v2m-5 3v8m4-8v8"/>"#,
+        ),
+    ),
+    (
+        "sliders",
+        (
+            1.92,
+            r#"<path d="M2.4 5.7h9.7M19.2 5.7h2.4M2.4 12h2.3M11.9 12h9.7M2.4 18.3h9.7M19.2 18.3h2.4"/><g stroke-width="1.36"><rect x="12.8" y="3.86" width="5.68" height="3.68" rx="1.84"/><rect x="5.44" y="10.16" width="5.68" height="3.68" rx="1.84"/><rect x="12.8" y="16.46" width="5.68" height="3.68" rx="1.84"/></g>"#,
+        ),
+    ),
+    (
+        "cpu",
+        (
+            1.57,
+            r#"<rect x="4.65" y="4.65" width="14.7" height="14.7" rx=".9"/><rect x="8.35" y="8.35" width="7.3" height="7.3" rx=".5" stroke-width="1.3"/><path d="M8.7 2.8v1.8M12 2.8v1.8M15.3 2.8v1.8M8.7 19.4v1.8M12 19.4v1.8M15.3 19.4v1.8M2.8 8.7h1.8M2.8 12h1.8M2.8 15.3h1.8M19.4 8.7h1.8M19.4 12h1.8M19.4 15.3h1.8"/>"#,
+        ),
+    ),
+    (
+        "shield-check-fill",
+        (
+            0.,
+            r#"<path fill="black" fill-rule="evenodd" d="M12 2.2l7.35 2.5q.82.35.82 1.3v7.9c0 3.1-2.27 5-8.17 7.95-5.9-2.95-8.17-4.85-8.17-7.95V6q0-.95.82-1.3zM7.33 12.74a.83.83 0 0 1 1.3-1.02l2.06 2.61 4.45-6.8a.83.83 0 0 1 1.38.9l-5.71 8.72z"/>"#,
+        ),
+    ),
+    (
+        "bolt-fill",
+        (
+            0.,
+            r#"<path fill="black" d="M14.95 1.1l-2.3 9.05h6.18L9.05 22.9l2.12-8.96h-6z"/>"#,
+        ),
+    ),
+    (
+        "key-fill",
+        (
+            0.,
+            r#"<path fill="black" fill-rule="evenodd" d="M9.8 12.4a6.07 6.07 0 1 1 4.25.05v.75l1.9 1.85q.4.4 0 .8l-2.05 2.1 1.55 1.95q.4.45 0 .9l-2.6 2.6q-.65.6-1.3 0L9.8 21.65zM12 3.2a1.57 1.57 0 1 0 0 3.14 1.57 1.57 0 0 0 0-3.14z"/>"#,
+        ),
+    ),
+    (
+        "warning-fill",
+        (
+            0.,
+            r#"<path fill="black" fill-rule="evenodd" d="M12 3.2c.7 0 1.3.4 1.6 1l8 14c.6 1.2-.2 2.6-1.6 2.6H4c-1.4 0-2.2-1.4-1.6-2.6l8-14c.3-.6.9-1 1.6-1zM10.9 9v6h2.2V9zm1.1 7.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/>"#,
+        ),
+    ),
+    (
+        "warning",
+        (
+            1.8,
+            r#"<path d="M12 4.2l8.6 15H3.4z"/><path d="M12 10v4.2M12 16.9v.01"/>"#,
+        ),
+    ),
+    (
+        "textformat",
+        (
+            1.6,
+            r#"<path d="M3 18l4.8-12L12.6 18M4.7 14h6.2"/><path d="M15 11.2c.6-.8 1.5-1.2 2.7-1.2 1.8 0 2.8 1 2.8 2.7V18M20.5 13.8c-.6-.3-1.6-.4-2.5-.4-1.9 0-3.1.8-3.1 2.3 0 1.4 1.1 2.3 2.6 2.3 1.5 0 3-.9 3-2.6"/>"#,
+        ),
+    ),
+    (
+        "photo",
+        (
+            1.6,
+            r#"<g transform="translate(.66 .66) scale(.945)"><rect x="3" y="5" width="18" height="14" rx="2.2"/><circle cx="8.2" cy="9.7" r="1.55" fill="black" stroke="none"/><path fill="black" stroke="none" d="M3.4 16.6l3.6-3.4c.5-.5 1.2-.5 1.7 0l1.4 1.3 4-3.8c.5-.5 1.3-.5 1.8 0l4.7 4.5v2.4a1.4 1.4 0 0 1-1.4 1.4H4.8a1.4 1.4 0 0 1-1.4-1.4z"/></g>"#,
+        ),
+    ),
+    (
+        "doc-blank",
+        (
+            1.6,
+            r#"<g transform="translate(1.15 1.2) scale(.9)"><path d="M6 3.5h7.5l5 5V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M13.5 3.7v4.8h4.8"/></g>"#,
+        ),
+    ),
+    (
+        "waveform",
+        (
+            1.6,
+            r#"<path d="M3.5 10v4M7.5 7v10M12 4v16M16.5 8v8M20.5 10.5v3"/>"#,
+        ),
+    ),
+    (
+        "film",
+        (
+            1.6,
+            r#"<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4M8 12h8"/>"#,
+        ),
+    ),
+    (
+        "search-field",
+        (
+            1.7,
+            r#"<circle cx="10.4" cy="10.7" r="6.8"/><path stroke-width="2.3" d="M15.6 16l4.5 4.6"/>"#,
+        ),
+    ),
+    (
+        "refresh-list",
+        (
+            1.35,
+            r#"<path d="M15.4 6.8h-3.1a6.9 6.9 0 1 0 6.9 6.9M11.4 3.1l4.5 3.8-4.2 4"/>"#,
+        ),
+    ),
+    (
+        "keyboard",
+        (
+            1.25,
+            r#"<rect x="4.6" y="7.6" width="14.8" height="8.8" rx="1.5"/><path fill="black" stroke="none" d="M6.5 9h1v1.5h-1zM8.5 9h1v1.5h-1zM10.5 9h1v1.5h-1zM12.5 9h1v1.5h-1zM14.5 9h1v1.5h-1zM16.5 9h1v1.5h-1zM6.5 11.5h1v1h-1zM8.5 11.5h1v1h-1zM10.5 11.5h1v1h-1zM12.5 11.5h1v1h-1zM14.5 11.5h1v1h-1zM16.5 11.5h1v1h-1zM6.5 13.5h1v1h-1zM8.5 13.5h7v1h-7zM16.5 13.5h1v1h-1z"/>"#,
         ),
     ),
 ];

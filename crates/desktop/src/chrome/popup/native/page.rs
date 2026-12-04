@@ -1,7 +1,7 @@
 use browser_core::{EditCommand, NEW_TAB, NavigationCommand, TabId, web_address};
 use gpui::{ClipboardItem, Context, Focusable as _, Window};
 
-use crate::{address_bar, app::WindowProfile, chrome::popup::Popup, window::BrowserWindow};
+use crate::{address_bar, chrome::popup::Popup, window::BrowserWindow};
 
 use super::{Entry, Entry::Separator};
 
@@ -20,11 +20,17 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         command(id, "Back", NavigationCommand::Back).enabled(tab.navigation.can_go_back),
         command(id, "Forward", NavigationCommand::Forward).enabled(tab.navigation.can_go_forward),
         command(id, "Reload", NavigationCommand::Reload).shortcut("r", true, false),
-        Separator,
-        Entry::item(
-            "Ask the Agent About This Page",
-            BrowserWindow::ask_about_page,
-        ),
+    ]);
+    if !browser.kind.is_private() {
+        entries.extend([
+            Separator,
+            Entry::item(
+                "Ask the Agent About This Page",
+                BrowserWindow::ask_about_page,
+            ),
+        ]);
+    }
+    entries.extend([
         Separator,
         Entry::item("Save As...", move |view, window, cx| {
             view.save_page_context(id, save, window, cx)
@@ -67,17 +73,11 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
     entries
 }
 
-#[cfg(target_os = "macos")]
 fn qr_entry(address: String) -> Entry {
     Entry::item(
         "Create QR Code for This Page...",
         move |view, window, cx| view.show_qr(&address, window, cx),
     )
-}
-
-#[cfg(not(target_os = "macos"))]
-fn qr_entry(_: String) -> Entry {
-    Entry::disabled("Create QR Code for This Page...")
 }
 
 fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
@@ -92,7 +92,7 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
                 view.open_urls_in_window(vec![other], false, window, cx);
             }),
         ]);
-        if !matches!(browser.kind, WindowProfile::Incognito) {
+        if !browser.kind.is_private() {
             entries.push(Entry::item(
                 "Open Link in Incognito Window",
                 move |view, window, cx| {
@@ -158,7 +158,7 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             Entry::item("Ask Sid About Selection", move |view, window, cx| {
                 view.compose_selection(false, &selected, window, cx);
             })
-            .enabled(browser.profile.preferences.lasso.selection),
+            .enabled(!browser.kind.is_private() && browser.profile.preferences.lasso.selection),
             Entry::item("Search for Selected Text", move |view, window, cx| {
                 if let Some(query) = query {
                     view.open_url(query.into(), true, window, cx);
@@ -192,14 +192,13 @@ pub(super) fn address(
     if browser.address.read(cx).focus_handle(cx).is_focused(window) {
         let has_selection = browser.address.read(cx).has_selection();
         let has_text = !browser.address.read(cx).text().is_empty();
-        let has_clipboard = cx
-            .read_from_clipboard()
-            .and_then(|item| item.text())
-            .is_some();
+        let clipboard = cx.read_from_clipboard().and_then(|item| item.text());
+        let has_clipboard = clipboard.is_some();
         vec![
             edit_address("Cut", address_bar::Cut, has_selection),
             edit_address("Copy", address_bar::Copy, has_selection),
             edit_address("Paste", address_bar::Paste, has_clipboard),
+            paste_and_go(clipboard),
             edit_address("Select All", address_bar::SelectAll, has_text),
             Separator,
             Entry::item("Always Show Full URLs", |view, _, cx| {
@@ -210,15 +209,40 @@ pub(super) fn address(
             .checked(browser.profile.show_full_urls),
         ]
     } else {
+        let address = browser
+            .tabs
+            .active()
+            .map(|tab| tab.address.clone())
+            .unwrap_or_default();
+        let web = !browser.shows_start_page() && web_address(&address).is_some();
         vec![
             Entry::item("Copy Link", |view, _, cx| view.copy_address(cx))
                 .enabled(!browser.shows_start_page()),
+            Entry::item("Copy Clean Link", |view, _, cx| view.copy_clean_address(cx))
+                .enabled(!browser.shows_start_page()),
+            qr_entry(address).enabled(web),
             Entry::item("Edit Address", BrowserWindow::focus_address),
             Separator,
             Entry::item("Always Show Full URLs", BrowserWindow::toggle_full_urls)
                 .checked(browser.profile.show_full_urls),
         ]
     }
+}
+
+/// Puts the clipboard's text in the address bar and goes there, as a search when it is not an address.
+fn paste_and_go(text: Option<String>) -> Entry {
+    let enabled = text.is_some();
+    Entry::item("Paste and Go", move |view, window, cx| {
+        let Some(text) = text else {
+            return;
+        };
+        view.dismiss_popup();
+        view.address
+            .update(cx, |input, cx| input.set_text(text, cx));
+        window.focus(&view.address.read(cx).focus_handle(cx));
+        window.dispatch_action(Box::new(address_bar::Submit), cx);
+    })
+    .enabled(enabled)
 }
 
 fn edit_address(label: &'static str, action: impl gpui::Action + 'static, enabled: bool) -> Entry {

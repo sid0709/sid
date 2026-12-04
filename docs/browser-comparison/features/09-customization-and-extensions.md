@@ -1,0 +1,221 @@
+# Customization and extensions
+
+[← Guide](../README.md)
+
+13 features. ✅ Yes · 🟡 Partial · 🧩 Extension · 🖼️ UI only · — No · ❔ Unknown
+
+| Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
+|---|---|---|---|---|---|---|---|---|
+| [Install Chrome Web Store extensions](#cust-cws) | 🟡 | ✅ | ✅ | ✅ | — | — | ✅ | ✅ |
+| [Own add-on store (Firefox AMO, Safari App Store extensions, Edge Add-ons)](#cust-own_addons) | — | — | ✅ | ✅ | ✅ | ✅ | — | ❔ |
+| [Manage / enable / remove extensions](#cust-ext_manage) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Pin extension buttons to the toolbar](#cust-ext_pin) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Installable or custom themes](#cust-themes) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ❔ |
+| [Light and dark appearance](#cust-dark) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Accent color / per-profile color](#cust-accent) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
+| [Customize new tab / start page](#cust-ntp) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
+| [Choose which toolbar buttons appear](#cust-toolbar) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Remap keyboard shortcuts](#cust-shortcuts) | — | 🟡 | 🟡 | ❔ | 🟡 | ✅ | ✅ | ✅ |
+| [Side panel for tools / web apps / bookmarks](#cust-side_panel) | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | 🟡 |
+| [Default fonts and font size](#cust-fonts) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
+| [Mouse gestures (beyond swipe back/forward)](#cust-gestures) | — | — | 🧩 | 🟡 | 🟡 | 🧩 | — | ❔ |
+| **Score** | **54** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
+
+## Details
+
+† marks a cell filled from background knowledge, not re-checked for this guide.
+
+<a id="cust-cws"></a>
+
+### Install Chrome Web Store extensions
+
+`cust.cws`
+
+- **Sid** 🟡 Partial: The extensions menu opens the Web Store in a separate Chrome runtime window. Whether extensions work in normal tabs is unverified ([`crates/engine-cef/src/runtime/extensions.rs:42`](../../../crates/engine-cef/src/runtime/extensions.rs#L42))
+- **sid-browser** ✅ Yes: The web store button changes to "Add to Sid" for installation. Extension popups, toolbar and side panel require the own engine (`apps/macos/Sources/App/Browser/BrowserModel.swift:468@ff2938f8`, `engine/README.md:43`)
+- **Chrome** ✅ Yes: Chrome Web Store supported by default (Manifest V3, V2 ended) †
+- **Edge** ✅ Yes: Install after 'Allow extensions from other stores'. MV2 being gradually disabled from 2026-08 (target year end, enterprise early 2027) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/08/07/moving-the-microsoft-edge-extensions-ecosystem-forward-with-manifest-version-3/>))
+- **Safari** — No: Cannot install from the Chrome Web Store. Developers convert WebExtensions and distribute via the App Store †
+- **Firefox** — No: Cannot install from the Chrome Web Store (requires distributing a WebExtension for AMO) †
+- **Brave** ✅ Yes: Installs from the Chrome Web Store. Some MV2 extensions (uBlock Origin, etc.) have Brave-hosted replacements ([raw.githubusercontent.com](<https://raw.githubusercontent.com/brave/brave-browser/master/CHANGELOG_DESKTOP.md>))
+- **Aside** ✅ Yes: Installs Chrome Web Store extensions (hides the 'switch to Chrome' banner) ([docs.aside.com](<https://docs.aside.com/changelog/native.md>))
+
+<a id="cust-own_addons"></a>
+
+### Own add-on store (Firefox AMO, Safari App Store extensions, Edge Add-ons)
+
+`cust.own_addons`
+
+- **Sid** — No: No add-on store of its own
+- **sid-browser** — No: No extension ecosystem of its own (agent skills and plugins are separate)
+- **Chrome** ✅ Yes: Its own store is the Chrome Web Store †
+- **Edge** ✅ Yes: Microsoft Edge Add-ons store †
+- **Safari** ✅ Yes: Safari Extensions on the App Store (Apple review, signing, automatic updates) ([support.apple.com](<https://support.apple.com/en-us/102343>))
+- **Firefox** ✅ Yes: Extensions and themes from addons.mozilla.org (AMO) †
+- **Brave** — No: No own store (uses CWS) †
+- **Aside** ❔ Unknown: No mention of an own extension store (Skills and Plugins instead) †
+
+<a id="cust-ext_manage"></a>
+
+### Manage / enable / remove extensions
+
+`cust.ext_manage`
+
+- **Sid** 🟡 Partial: Opens chrome://extensions in a separate window; list, details and shortcuts ([`crates/desktop/src/chrome/popup/toolbar/extensions.rs:8`](../../../crates/desktop/src/chrome/popup/toolbar/extensions.rs#L8))
+- **sid-browser** ✅ Yes: sid://extensions (Chromium extension management page) (`apps/macos/Sources/App/Browser/SidPages.swift:54@ff2938f8`)
+- **Chrome** ✅ Yes: chrome://extensions: enable/disable, remove, site access (on click/specific/all) †
+- **Edge** ✅ Yes: edge://extensions. For business use, extension risk scores and allow/block ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/11/17/edge-for-business-ignite-2026-innovations/>))
+- **Safari** ✅ Yes: Settings > Extensions: on/off, Edit Websites, Allow in Private Browsing ([support.apple.com](<https://support.apple.com/en-us/102343>))
+- **Firefox** ✅ Yes: Manage in about:addons. From 153, extension local file access is a separate permission ([firefox.com](<https://www.firefox.com/en-US/firefox/153.0/releasenotes/>))
+- **Brave** ✅ Yes: brave://extensions †
+- **Aside** ✅ Yes: Toolbar Extensions menu (pin, submenus) and extension management ([docs.aside.com](<https://docs.aside.com/changelog/native.md>))
+
+<a id="cust-ext_pin"></a>
+
+### Pin extension buttons to the toolbar
+
+`cust.ext_pin`
+
+- **Sid** — No: No pinning of extension buttons to the toolbar ([`crates/desktop/src/chrome/popup/toolbar/extensions.rs`](../../../crates/desktop/src/chrome/popup/toolbar/extensions.rs))
+- **sid-browser** ✅ Yes: Pin to toolbar from the puzzle button menu, unpin by right-click (`apps/macos/Sources/App/Plugins/ExtensionButtons.swift:8@ff2938f8`)
+- **Chrome** ✅ Yes: Pin from the puzzle menu, drag to reorder †
+- **Edge** ✅ Yes: Pin extensions to the toolbar †
+- **Safari** ✅ Yes: Extension buttons appear in the toolbar; place or remove them with Customize Toolbar †
+- **Firefox** ✅ Yes: Pin to Toolbar from the extensions button †
+- **Brave** ✅ Yes: Pin from the puzzle menu †
+- **Aside** ✅ Yes: Pin from the extensions menu; the Extensions button itself can also be removed ([docs.aside.com](<https://docs.aside.com/changelog/native.md>))
+
+<a id="cust-themes"></a>
+
+### Installable or custom themes
+
+`cust.themes`
+
+- **Sid** ✅ Yes: 9 presets (Sid, Sunset, Midnight etc.) + custom color pad. No installable themes ([`crates/desktop/src/pages/settings/theme.rs:5`](../../../crates/desktop/src/pages/settings/theme.rs#L5))
+- **sid-browser** ✅ Yes: Settings > Appearance theme presets and color mixing (`apps/views/ui/shell/settings/appearance.js:148`)
+- **Chrome** ✅ Yes: Web Store themes + colors and backgrounds in 'Customize Chrome' †
+- **Edge** ✅ Yes: Themes in Settings > Appearance, Web Store themes †
+- **Safari** — No: No theme installation. Only Start Page background, 'show color in tab bar' and the like ([support.apple.com](<https://support.apple.com/guide/safari/ibrw1045/mac>))
+- **Firefox** ✅ Yes: AMO themes; from 161 Classic themes (Proton, OLED, solid colors) ([firefox.com](<https://www.firefox.com/en-US/firefox/161.0/releasenotes/>))
+- **Brave** ✅ Yes: CWS themes + Brave color themes †
+- **Aside** ❔ Unknown: No mention of installable themes. Centered on page color extraction and profile colors †
+
+<a id="cust-dark"></a>
+
+### Light and dark appearance
+
+`cust.dark`
+
+- **Sid** ✅ Yes: System/Light/Dark ([`crates/desktop/src/pages/settings/theme.rs`](../../../crates/desktop/src/pages/settings/theme.rs))
+- **sid-browser** ✅ Yes: Light/Dark/follow system (`apps/views/ui/shell/settings/appearance.js:145`)
+- **Chrome** ✅ Yes: Follow system settings, light, dark †
+- **Edge** ✅ Yes: System, light, dark †
+- **Safari** ✅ Yes: Follows macOS appearance (light/dark/auto) †
+- **Firefox** ✅ Yes: 157 new light/dark themes; page dialogs and pickers also follow the color scheme ([firefox.com](<https://www.firefox.com/en-US/firefox/157.0/releasenotes/>))
+- **Brave** ✅ Yes: Light/dark + Ultra dark theme (1.88) ([raw.githubusercontent.com](<https://raw.githubusercontent.com/brave/brave-browser/master/CHANGELOG_DESKTOP.md>))
+- **Aside** ✅ Yes: Light/dark supported, Liquid Glass on macOS 26+ ([docs.aside.com](<https://docs.aside.com/changelog/native.md>))
+
+<a id="cust-accent"></a>
+
+### Accent color / per-profile color
+
+`cust.accent`
+
+- **Sid** ✅ Yes: 1–3 theme tint colors, 6 profile colors ([`crates/browser-core/src/preferences/theme.rs`](../../../crates/browser-core/src/preferences/theme.rs))
+- **sid-browser** ✅ Yes: Blend by adding and removing colors in the theme (`apps/views/ui/shell/settings/appearance.js:141`)
+- **Chrome** ✅ Yes: Assign a color theme per profile †
+- **Edge** ✅ Yes: Choose a theme color, different per profile †
+- **Safari** 🟡 Partial: Follows macOS accent color; each profile has its name, color and icon †
+- **Firefox** ✅ Yes: 157 new theme picker and color themes; several solid color themes in 161 Classic themes ([firefox.com](<https://www.firefox.com/en-US/firefox/161.0/releasenotes/>))
+- **Brave** ✅ Yes: Set profile and theme colors †
+- **Aside** ✅ Yes: Set a profile color, applied to the expanded sidebar panel ([docs.aside.com](<https://docs.aside.com/changelog/native.md>))
+
+<a id="cust-ntp"></a>
+
+### Customize new tab / start page
+
+`cust.ntp`
+
+- **Sid** ✅ Yes: Start page: greeting, time, shortcuts (1/2 rows), 4 colors, 3 motion levels. Default shortcuts cannot be deleted individually ([`crates/desktop/src/viewport/start_page/customize.rs:15`](../../../crates/desktop/src/viewport/start_page/customize.rs#L15))
+- **sid-browser** ✅ Yes: Start page: clock, greeting, shortcuts, themes (Solar/Lunar/Aurora/Nebula etc.), motion, new tab behavior (`apps/views/ui/shell/settings/tabs.js:34`, `apps/views/ui/shell/settings/tabs.js:42`)
+- **Chrome** ✅ Yes: New tab background, shortcuts, and card settings; + menu in the AI Mode search box ([blog.google](<https://blog.google/products-and-platforms/products/search/ai-mode-chrome/>))
+- **Edge** ✅ Yes: Copilot new tab (search and chat in one box, suggested actions, upgraded in 157), layout settings ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
+- **Safari** ✅ Yes: Choose Start Page sections, order and background image, synced across devices ([support.apple.com](<https://support.apple.com/guide/safari/customize-your-start-page-ibrw01514823/27.0/mac/27>))
+- **Firefox** ✅ Yes: New tab wallpapers, 'Your images' storage (158), section selection ([firefox.com](<https://www.firefox.com/en-US/firefox/158.0/releasenotes/>))
+- **Brave** ✅ Yes: New tab Customize modal: background, shortcuts/frequently visited, widgets ([raw.githubusercontent.com](<https://raw.githubusercontent.com/brave/brave-browser/master/CHANGELOG_DESKTOP.md>))
+- **Aside** 🟡 Partial: Search/Ask default on the new tab, chat and routine cards. No mention of background or widget customization ([docs.aside.com](<https://docs.aside.com/changelog/components.md>))
+
+<a id="cust-toolbar"></a>
+
+### Choose which toolbar buttons appear
+
+`cust.toolbar`
+
+- **Sid** 🟡 Partial: Only whether to show the Home and Downloads buttons ([`crates/desktop/src/pages/settings/appearance.rs:15`](../../../crates/desktop/src/pages/settings/appearance.rs#L15))
+- **sid-browser** 🟡 Partial: Only about showing home and download buttons and pinning extensions. No free arrangement (`apps/views/ui/shell/settings/appearance.js:157`)
+- **Chrome** ✅ Yes: Add and remove buttons in 'Customize Chrome > Toolbar' †
+- **Edge** ✅ Yes: Choose which toolbar buttons (such as split screen) to show in Settings > Appearance ([explore.microsoft.com](<https://explore.microsoft.com/en-us/edge/features/split-screen>))
+- **Safari** ✅ Yes: Add, remove and rearrange buttons with View > Customize Toolbar ([support.apple.com](<https://support.apple.com/guide/safari/toc>))
+- **Firefox** ✅ Yes: Arrange buttons with Customize toolbar; Compact mode returns in 157 ([firefox.com](<https://www.firefox.com/en-US/blog/new-firefox-design-is-here/>))
+- **Brave** ✅ Yes: Choose in Customize your toolbar whether to show Share, Install, vertical tab buttons, etc. ([raw.githubusercontent.com](<https://raw.githubusercontent.com/brave/brave-browser/master/CHANGELOG_DESKTOP.md>))
+- **Aside** ✅ Yes: Chromium-style toolbar editing via customization; manage Vault, Extensions and Downloads buttons ([docs.aside.com](<https://docs.aside.com/changelog/native.md>))
+
+<a id="cust-shortcuts"></a>
+
+### Remap keyboard shortcuts
+
+`cust.shortcuts`
+
+- **Sid** — No: No remapping of browser shortcuts (only the Lasso invocation key can be chosen) ([`crates/desktop/src/keymap.rs:40`](../../../crates/desktop/src/keymap.rs#L40))
+- **sid-browser** 🟡 Partial: Only extension shortcuts and Lasso and Mini Popup hotkeys can be changed. Browser commands cannot be remapped (`apps/views/ui/shell/settings/system.js:48`)
+- **Chrome** 🟡 Partial: Browser shortcuts cannot be remapped. Only extension shortcuts (chrome://extensions/shortcuts) and Gemini shortcuts ([support.google.com](<https://support.google.com/chrome/answer/16988996>))
+- **Edge** ❔ Unknown: No UI for remapping browser shortcuts confirmed (DevTools shortcuts can be changed; some can be disabled by policy) †
+- **Safari** 🟡 Partial: No in-app editor. Remap menu commands in System Settings > Keyboard > App Shortcuts ([eclecticlight.co](<https://eclecticlight.co/2025/07/01/how-to-stop-safari-quitting-unintentionally/>))
+- **Firefox** ✅ Yes: Remap in about:keyboard. 161: menu shortcuts in macOS System Settings take precedence ([firefox.com](<https://www.firefox.com/en-US/firefox/161.0/releasenotes/>))
+- **Brave** ✅ Yes: Remap shortcuts in brave://settings (Block Elements, side panel, etc. added) ([raw.githubusercontent.com](<https://raw.githubusercontent.com/brave/brave-browser/master/CHANGELOG_DESKTOP.md>))
+- **Aside** ✅ Yes: Remap browser and Mini Popup shortcuts, macOS Hyper key combinations ([docs.aside.com](<https://docs.aside.com/changelog/components.md>))
+
+<a id="cust-side_panel"></a>
+
+### Side panel for tools / web apps / bookmarks
+
+`cust.side_panel`
+
+- **Sid** 🟡 Partial: Only the agent panel (left/right position selectable). No bookmark or web app panels ([`crates/desktop/src/pages/settings/appearance.rs:94`](../../../crates/desktop/src/pages/settings/appearance.rs#L94))
+- **sid-browser** ✅ Yes: Agent sidebar (⌘K) and extension side panel, left/right position selectable (`apps/views/ui/shell/settings/appearance.js:194`, `engine/README.md:58`)
+- **Chrome** ✅ Yes: Side panel: bookmarks, reading list, reading mode, Gemini, extensions; left/right position selectable †
+- **Edge** 🟡 Partial: Sidebar app list being retired (new apps cannot be added). The Copilot side panel remains ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/streamline-access-to-your-favorite-sites-and-apps-with-sidebar-in-microsoft-edge>))
+- **Safari** 🟡 Partial: Sidebar is for Tab Groups, bookmarks and Reading List. No web app or tool panel †
+- **Firefox** ✅ Yes: Sidebar: bookmarks, history, tabs from other devices, AI chatbot, extensions, passwords (159) ([firefox.com](<https://www.firefox.com/en-US/firefox/159.0/releasenotes/>))
+- **Brave** ✅ Yes: Sidebar: Leo, bookmarks, reading list, News, web panels, Compact mode ([raw.githubusercontent.com](<https://raw.githubusercontent.com/brave/brave-browser/master/CHANGELOG_DESKTOP.md>))
+- **Aside** 🟡 Partial: Centered on the Ask Aside panel, side chat and pinned summary. No mention of a general-purpose web app panel ([docs.aside.com](<https://docs.aside.com/help/side-panel.md>))
+
+<a id="cust-fonts"></a>
+
+### Default fonts and font size
+
+`cust.fonts`
+
+- **Sid** ✅ Yes: Font size, minimum size, default zoom, 4 fonts ([`crates/desktop/src/pages/settings/display.rs:3`](../../../crates/desktop/src/pages/settings/display.rs#L3))
+- **sid-browser** ✅ Yes: Font size, minimum size, page zoom, standard/serif/sans-serif/monospace fonts (`apps/views/ui/shell/settings/appearance.js:216`)
+- **Chrome** ✅ Yes: Settings > Appearance > customize font size and typefaces †
+- **Edge** ✅ Yes: Font and font size settings †
+- **Safari** 🟡 Partial: Default zoom and minimum font size settings. No default font selection †
+- **Firefox** ✅ Yes: Fonts in Settings: default font, size, per-language settings †
+- **Brave** ✅ Yes: Font and size settings †
+- **Aside** ✅ Yes: Presumed inherited from Chromium font and size settings †
+
+<a id="cust-gestures"></a>
+
+### Mouse gestures (beyond swipe back/forward)
+
+`cust.gestures`
+
+- **Sid** — No: No mouse gestures
+- **sid-browser** — No: Only trackpad swipe between pages. No mouse gestures (Lasso circle drawing is for AI selection)
+- **Chrome** 🧩 Extension: No mouse gestures (extension). Only trackpad swipe back/forward †
+- **Edge** 🟡 Partial: Built-in mouse gestures (Settings > Appearance, right-button drag). Windows-focused; availability on macOS unconfirmed †
+- **Safari** 🟡 Partial: Trackpad back/forward and pinch for Tab Overview; pull to refresh from 27. No mouse gestures ([9to5mac.com](<https://9to5mac.com/2026/06/09/heres-everything-new-coming-to-safari-on-macos-27-golden-gate/>))
+- **Firefox** 🧩 Extension: Trackpad swipe and pinch only. Mouse gestures via extensions †
+- **Brave** — No: No mouse gestures (extension required) †
+- **Aside** ❔ Unknown: Has trackpad profile swiping, but no mention of mouse gestures †

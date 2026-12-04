@@ -8,33 +8,45 @@ use cef::{
     Value, value_create,
 };
 
-use super::Engine;
+use super::{
+    Engine,
+    network::{NO_PREDICTION, PREDICTION},
+};
 use crate::page::Page;
 
 impl Engine {
     pub fn set_site_preferences(&mut self, preferences: &SitePreferences) {
-        if let Some(context) = &self.context {
+        if let Some(context) = self.configured_context() {
             apply_site_preferences(context, &self.site_preferences, preferences, self.guest);
+        }
+        for (_, context) in self.group.configured_containers() {
+            apply_site_preferences(&context, &self.site_preferences, preferences, self.guest);
         }
         self.site_preferences = preferences.clone();
     }
 
     pub fn set_web_preferences(&mut self, preferences: &WebPreferences) -> Vec<&'static str> {
-        if preferences == &self.web_preferences {
+        let mut preferences = preferences.clone();
+        if self.guest {
+            preferences.block_third_party_cookies = true;
+        }
+        if preferences == self.web_preferences {
             return Vec::new();
         }
-        let rejected = self.context.as_ref().map_or_else(Vec::new, |context| {
-            apply_web_preferences(context, Some(&self.web_preferences), preferences)
+        let mut rejected = self.configured_context().map_or_else(Vec::new, |context| {
+            self.group
+                .apply_web_preferences(context, Some(&self.web_preferences), &preferences)
         });
+        for (container, context) in self.group.configured_containers() {
+            rejected.extend(container.apply_web_preferences(
+                &context,
+                Some(&self.web_preferences),
+                &preferences,
+            ));
+        }
         self.https_only
             .store(preferences.https_only, std::sync::atomic::Ordering::Relaxed);
-        if preferences.shields != self.web_preferences.shields {
-            *self
-                .shields
-                .write()
-                .unwrap_or_else(|error| error.into_inner()) = preferences.shields.clone();
-        }
-        self.web_preferences = preferences.clone();
+        self.web_preferences = preferences;
         for page in self.pages.values() {
             self.apply_zoom(page, &page.address());
         }
@@ -43,6 +55,11 @@ impl Engine {
 
     pub fn set_download_preferences(&self, preferences: &DownloadPreferences) {
         self.downloads.set_preferences(preferences);
+    }
+
+    /// The context, once its settings are in place; until then they are only kept here.
+    fn configured_context(&self) -> Option<&RequestContext> {
+        self.context.as_ref().filter(|_| self.group.configured())
     }
 
     pub(super) fn apply_zoom(&self, page: &Page, address: &str) {
@@ -68,10 +85,21 @@ impl Engine {
     }
 }
 
+/// The value of Chromium's page preloading for a profile's own choice.
+pub(super) fn prediction(preferences: &WebPreferences) -> i32 {
+    match (preferences.preload_pages, preferences.extended_preload) {
+        (true, true) => 3,
+        (true, false) => 0,
+        (false, _) => NO_PREDICTION,
+    }
+}
+
 pub(super) fn apply_web_preferences(
     context: &RequestContext,
     previous: Option<&WebPreferences>,
     next: &WebPreferences,
+    proxied: bool,
+    private: bool,
 ) -> Vec<&'static str> {
     let mut rejected = Vec::new();
     let mut apply = |label, key, changed, write: &dyn Fn(&Value)| {
@@ -106,7 +134,7 @@ pub(super) fn apply_web_preferences(
     if previous.is_none_or(|old| old.languages != next.languages) {
         let key = "intl.accept_languages";
         let updated = if next.languages.is_empty() {
-            context.set_preference(Some(&CefString::from(key)), None, None) != 0
+            reset_preference(context, key)
         } else {
             write_preference(context, key, &|value| {
                 value.set_string(Some(&CefString::from(next.languages.join(",").as_str())));
@@ -116,11 +144,8 @@ pub(super) fn apply_web_preferences(
             rejected.push("website languages");
         }
         if next.languages.is_empty() {
-            let key = CefString::from("spellcheck.dictionaries");
-            if previous.is_some_and(|old| !old.languages.is_empty())
-                && context.can_set_preference(Some(&key)) != 0
-            {
-                context.set_preference(Some(&key), None, None);
+            if previous.is_some_and(|old| !old.languages.is_empty()) {
+                reset_preference(context, "spellcheck.dictionaries");
             }
         } else if let Some(list) = cef::list_value_create() {
             list.set_size(next.languages.len());
@@ -132,40 +157,47 @@ pub(super) fn apply_web_preferences(
             });
         }
     }
-    for (label, key, changed, value) in [
-        (
-            "third-party cookies",
-            "profile.cookie_controls_mode",
-            previous
-                .is_none_or(|old| old.block_third_party_cookies != next.block_third_party_cookies),
-            if next.block_third_party_cookies { 1 } else { 0 },
-        ),
-        (
-            "page preloading",
-            "net.network_prediction_options",
-            previous.is_none_or(|old| {
-                old.preload_pages != next.preload_pages
-                    || old.extended_preload != next.extended_preload
-            }),
-            match (next.preload_pages, next.extended_preload) {
-                (true, true) => 3,
-                (true, false) => 0,
-                (false, _) => 2,
-            },
-        ),
-    ] {
-        if changed
-            && !write_preference(context, key, &|pref| {
-                pref.set_int(value);
+    // Chromium blocks them in private contexts by itself, and writing this preference
+    // through one can change the regular profile it is kept over.
+    if !private
+        && previous
+            .is_none_or(|old| old.block_third_party_cookies != next.block_third_party_cookies)
+    {
+        let key = "profile.cookie_controls_mode";
+        // Not asked to block them, Chromium's own choice stands, not "block nothing".
+        let updated = if next.block_third_party_cookies {
+            write_preference(context, key, &|value| {
+                value.set_int(1);
             })
-        {
-            rejected.push(label);
+        } else {
+            reset_preference(context, key)
+        };
+        if !updated {
+            rejected.push("third-party cookies");
+        }
+    }
+    if previous.is_none_or(|old| {
+        old.preload_pages != next.preload_pages || old.extended_preload != next.extended_preload
+    }) {
+        let choice = if proxied {
+            NO_PREDICTION
+        } else {
+            prediction(next)
+        };
+        if !write_preference(context, PREDICTION, &|value| {
+            value.set_int(choice);
+        }) {
+            rejected.push("page preloading");
         }
     }
     rejected
 }
 
-fn write_preference(context: &RequestContext, key: &str, write: &dyn Fn(&Value)) -> bool {
+pub(super) fn write_preference(
+    context: &RequestContext,
+    key: &str,
+    write: &dyn Fn(&Value),
+) -> bool {
     let key = CefString::from(key);
     if context.can_set_preference(Some(&key)) == 0 {
         return false;
@@ -174,5 +206,23 @@ fn write_preference(context: &RequestContext, key: &str, write: &dyn Fn(&Value))
         return false;
     };
     write(&value);
-    context.set_preference(Some(&key), Some(&mut value), None) != 0
+    set_preference(context, &key, Some(&mut value))
+}
+
+/// Puts a preference back to Chromium's own default.
+pub(super) fn reset_preference(context: &RequestContext, key: &str) -> bool {
+    let key = CefString::from(key);
+    context.can_set_preference(Some(&key)) != 0 && set_preference(context, &key, None)
+}
+
+/// The one way to CEF's `SetPreference`; with no value, the preference goes back to its
+/// default.
+pub(super) fn set_preference(
+    store: &impl ImplPreferenceManager,
+    key: &CefString,
+    value: Option<&mut Value>,
+) -> bool {
+    // CEF needs somewhere to put its reason: given nowhere, it changes nothing at all.
+    let mut reason = CefString::from("");
+    store.set_preference(Some(key), value, Some(&mut reason)) != 0
 }

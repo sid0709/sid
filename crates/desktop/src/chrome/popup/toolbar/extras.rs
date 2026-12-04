@@ -109,10 +109,11 @@ pub(in crate::chrome::popup) fn reading_list(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
-    let active = browser
-        .tabs
-        .active()
-        .filter(|tab| tab.address != NEW_TAB && browser_core::web_address(&tab.address).is_some());
+    let active = browser.tabs.active().filter(|tab| {
+        !browser.kind.is_private()
+            && tab.address != NEW_TAB
+            && browser_core::web_address(&tab.address).is_some()
+    });
     panel("Reading List", palette, cx)
         .when_some(active, |panel, tab| {
             let id = tab.id;

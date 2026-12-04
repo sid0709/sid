@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 
+use browser_core::GroupColor;
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px, rgb};
 
 use crate::{chrome, icons::icon, lively::Palette, window::BrowserWindow};
 
-use super::{VisualTab, row};
+use super::{VisualTab, group_tone, row};
 
 pub(super) fn sections(
     browser: &BrowserWindow,
@@ -73,6 +74,9 @@ fn group_rows(
     let count = SharedString::from(members().filter(|slot| !slot.closing).count().to_string());
     let label = SharedString::from(name.to_owned());
     let collapsed = browser.tabs.group_collapsed(name);
+    let color = members()
+        .next()
+        .map_or(GroupColor::default(), |slot| slot.tab.group_color);
     div()
         .flex()
         .flex_col()
@@ -97,7 +101,7 @@ fn group_rows(
                     div()
                         .size(px(8.))
                         .rounded_full()
-                        .bg(rgb(crate::lively::ACCENT)),
+                        .bg(rgb(group_tone(color))),
                 )
                 .child(
                     div()

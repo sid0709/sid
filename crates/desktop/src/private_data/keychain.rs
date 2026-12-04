@@ -19,13 +19,44 @@ use ring::digest::{SHA256, digest};
 use zeroize::Zeroizing;
 
 const SERVICE: &str = "org.sid.browser.private-data";
+const PROXY_SERVICE: &str = "org.sid.browser.proxy";
 static CREATION: Mutex<()> = Mutex::new(());
 
-pub(super) fn load(path: &Path, create: bool) -> Result<Zeroizing<[u8; 32]>, String> {
+/// A folder's name in the credential store: a fingerprint of its path.
+fn folder_account(path: &Path) -> Result<String, String> {
     let name = path.canonicalize().map_err(|error| error.to_string())?;
-    let account = URL_SAFE_NO_PAD.encode(digest(&SHA256, name.as_os_str().as_encoded_bytes()));
+    Ok(URL_SAFE_NO_PAD.encode(digest(&SHA256, name.as_os_str().as_encoded_bytes())))
+}
+
+/// The password of a profile's proxy, kept apart from the profile's settings; empty when
+/// there is none. `root` is the app's data folder.
+pub(crate) fn proxy_password(root: &Path, profile: u64) -> Result<String, String> {
+    let account = format!("{}:{profile}", folder_account(root)?);
+    let Some(secret) = system::read(PROXY_SERVICE, &account)? else {
+        return Ok(String::new());
+    };
+    String::from_utf8(secret).map_err(|_| "The proxy password is invalid.".into())
+}
+
+/// Keeps a profile's proxy password, or forgets it when it is empty.
+pub(crate) fn set_proxy_password(root: &Path, profile: u64, password: &str) -> Result<(), String> {
+    let account = format!("{}:{profile}", folder_account(root)?);
+    if password.is_empty() {
+        system::delete(PROXY_SERVICE, &account)
+    } else {
+        system::save(
+            PROXY_SERVICE,
+            &account,
+            "Sid proxy password",
+            password.as_bytes(),
+        )
+    }
+}
+
+pub(super) fn load(path: &Path, create: bool) -> Result<Zeroizing<[u8; 32]>, String> {
+    let account = folder_account(path)?;
     let _lock = CREATION.lock().unwrap_or_else(|error| error.into_inner());
-    if let Some(key) = system::read(&account)? {
+    if let Some(key) = system::read(SERVICE, &account)? {
         let key = Zeroizing::new(key);
         let bytes = URL_SAFE_NO_PAD
             .decode(key.as_slice())
@@ -44,6 +75,11 @@ pub(super) fn load(path: &Path, create: bool) -> Result<Zeroizing<[u8; 32]>, Str
     let mut key = Zeroizing::new([0; 32]);
     getrandom::fill(&mut *key).map_err(|_| "Could not generate the profile key.")?;
     let text = Zeroizing::new(URL_SAFE_NO_PAD.encode(key.as_slice()));
-    system::save(&account, text.as_bytes())?;
+    system::save(
+        SERVICE,
+        &account,
+        "Sid profile encryption key",
+        text.as_bytes(),
+    )?;
     Ok(key)
 }

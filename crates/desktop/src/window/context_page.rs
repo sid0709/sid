@@ -1,4 +1,3 @@
-#[cfg(target_os = "macos")]
 mod qr;
 
 use std::{sync::mpsc::TryRecvError, time::Duration};
@@ -10,6 +9,9 @@ use super::BrowserWindow;
 
 impl BrowserWindow {
     pub(crate) fn ask_about_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kind.is_private() {
+            return;
+        }
         self.dismiss_popup();
         if !self.sidebar.open {
             self.toggle_agent(window, cx);
@@ -33,7 +35,15 @@ impl BrowserWindow {
     pub(crate) fn reading_mode(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
         self.close_popup(window, cx);
         let dark = !self.is_light();
-        let readability = include_str!("context_page/Readability.js");
+        // These fragments reassemble Mozilla's original script in source order.
+        let readability = concat!(
+            include_str!("context_page/readability/core.js"),
+            include_str!("context_page/readability/document.js"),
+            include_str!("context_page/readability/article.js"),
+            include_str!("context_page/readability/metadata.js"),
+            include_str!("context_page/readability/elements.js"),
+            include_str!("context_page/readability/parse.js"),
+        );
         let reader = include_str!("context_page/sid-reader.js");
         self.engine.run_page_script(id, &format!(
             "(() => {{\n{readability}\n{reader}\nconst state = openReader({{dark:{dark},fontSize:18}});\nif (state === 'not-found' || state === 'failed') alert('Reading mode could not find an article on this page.');\n}})()"

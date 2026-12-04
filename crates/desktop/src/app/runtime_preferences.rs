@@ -3,8 +3,14 @@ use std::{io, path::PathBuf, sync::mpsc, thread};
 use browser_core::RuntimePreferences;
 use gpui::Global;
 
+use super::policy::{self, PolicySource};
+
 pub(crate) struct RuntimeSettings {
-    preferences: RuntimePreferences,
+    /// The user's own choices, the only thing saved to disk.
+    saved: RuntimePreferences,
+    /// What runs: the saved choices with the policy applied over them.
+    effective: RuntimePreferences,
+    policy: PolicySource,
     #[cfg(target_os = "windows")]
     pub(super) capture: super::capture::CaptureWindows,
     launch_acceleration: bool,
@@ -16,10 +22,13 @@ impl Global for RuntimeSettings {}
 
 impl RuntimeSettings {
     pub(super) fn load(path: PathBuf) -> io::Result<Self> {
-        let preferences = RuntimePreferences::load(&path).unwrap_or_else(|error| {
+        let saved = RuntimePreferences::load(&path).unwrap_or_else(|error| {
             eprintln!("Sid: could not read engine preferences: {error}");
             RuntimePreferences::default()
         });
+        let policy = policy::load();
+        let mut effective = saved;
+        policy.policy.apply_runtime(&mut effective);
         let (save, updates) = mpsc::channel::<RuntimePreferences>();
         let writer = thread::Builder::new()
             .name("sid-engine-preferences".into())
@@ -32,47 +41,58 @@ impl RuntimeSettings {
                 }
             })?;
         Ok(Self {
-            preferences,
+            saved,
+            effective,
+            policy,
             #[cfg(target_os = "windows")]
             capture: Default::default(),
-            launch_acceleration: preferences.graphics_acceleration,
+            launch_acceleration: effective.graphics_acceleration,
             save: Some(save),
             writer: Some(writer),
         })
     }
 
     pub(crate) fn preferences(&self) -> RuntimePreferences {
-        self.preferences
+        self.effective
+    }
+
+    pub(crate) fn policy(&self) -> &PolicySource {
+        &self.policy
     }
 
     pub(crate) fn requires_restart(&self) -> bool {
-        self.preferences.graphics_acceleration != self.launch_acceleration
+        self.effective.graphics_acceleration != self.launch_acceleration
     }
 
     pub(crate) fn set_graphics_acceleration(&mut self, enabled: bool) {
-        self.preferences.graphics_acceleration = enabled;
-        self.persist();
+        self.update(|preferences| preferences.graphics_acceleration = enabled);
     }
 
     pub(crate) fn set_background_apps(&mut self, enabled: bool) {
-        self.preferences.background_apps = enabled;
-        self.persist();
+        self.update(|preferences| preferences.background_apps = enabled);
     }
 
     pub(crate) fn set_secure_dns(&mut self, dns: browser_core::SecureDns) {
-        self.preferences.secure_dns = dns;
-        self.persist();
+        self.update(|preferences| preferences.secure_dns = dns);
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(super) fn set_capture_excluded(&mut self, exclude: bool) {
-        self.preferences.exclude_from_capture = exclude;
+        self.update(|preferences| preferences.exclude_from_capture = exclude);
+    }
+
+    /// Changes the user's choice. A policy that sets the same setting keeps its value in
+    /// effect, but the choice is still saved so it returns if the policy is removed.
+    fn update(&mut self, change: impl FnOnce(&mut RuntimePreferences)) {
+        change(&mut self.saved);
+        self.effective = self.saved;
+        self.policy.policy.apply_runtime(&mut self.effective);
         self.persist();
     }
 
     fn persist(&self) {
         if let Some(writer) = &self.save {
-            let _ = writer.send(self.preferences);
+            let _ = writer.send(self.saved);
         }
     }
 }

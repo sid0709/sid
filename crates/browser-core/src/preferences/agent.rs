@@ -2,19 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+/// The agent's settings a person keeps in their profile. Its models and how it runs are the
+/// whole app's (`AgentSettings`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AgentPreferences {
-    pub planner: String,
-    pub summarizer: String,
-    pub quick_model: String,
-    pub deep_model: String,
-    pub image_model: String,
-    pub check_model: String,
-    pub search_model: String,
-    pub answer_depth: AnswerDepth,
-    pub view_mode: AgentViewMode,
-    pub decide_actions: bool,
     pub answer_language: String,
     pub skills: BTreeSet<String>,
     pub notes: Vec<AgentNote>,
@@ -50,9 +42,9 @@ pub enum AgentViewMode {
 
 impl AgentViewMode {
     pub const OPTIONS: [(Self, &'static str, &'static str); 3] = [
-        (Self::Hybrid, "hybrid", "Hybrid"),
-        (Self::Dom, "dom", "Page map"),
-        (Self::Image, "image", "Pictures"),
+        (Self::Image, "image", "Screen"),
+        (Self::Dom, "dom", "Page"),
+        (Self::Hybrid, "hybrid", "Both"),
     ];
 }
 

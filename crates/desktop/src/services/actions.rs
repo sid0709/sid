@@ -99,6 +99,13 @@ impl Action {
             } => {
                 let server = server(store, &id)?;
                 let reply = server.call(&tool, arguments)?;
+                if reply["isError"] == true {
+                    return Err(reply["content"]
+                        .as_array()
+                        .and_then(|content| content.iter().find_map(|item| item["text"].as_str()))
+                        .unwrap_or("The MCP tool reported a failure.")
+                        .to_owned());
+                }
                 let title = format!("{} · {tool}", server.name);
                 let text = serde_json::to_string_pretty(&reply)
                     .map_err(|_| "Could not read the tool response.")?;

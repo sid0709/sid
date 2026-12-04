@@ -40,12 +40,41 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         .map(|origin| exception(origin))
         .collect();
     let memory = memory_saver(prefs.pause_after_minutes);
+    let lifecycle = tab_lifecycle(prefs);
     let preload = preload(snap);
     let energy = snap
         .energy_saver
         .filter(|_| !snap.guest)
         .map_or_else(String::new, energy_saver);
-    card(&(details + &sites)) + &memory + &energy + &preload
+    card(&(details + &sites)) + &memory + &lifecycle + &energy + &preload
+}
+
+fn tab_lifecycle(prefs: &browser_core::PerformancePreferences) -> String {
+    let mut rows = row(
+        "Discard inactive tabs",
+        "Sid frees the page of a tab that has been hidden for this long and loads it again when the tab is opened. Pinned tabs, playing media and kept-active sites stay loaded.",
+        &segment(
+            "discard-tabs",
+            BACK,
+            "Discard inactive tabs",
+            &[("0", "Never"), ("2", "2 hours"), ("4", "4 hours"), ("6", "6 hours")],
+            &prefs.discard_after_hours.to_string(),
+            false,
+        ),
+    );
+    rows.push_str(&row(
+        "Close inactive tabs",
+        "Sid moves tabs that nobody has viewed for this long to the recently closed list, where they can be reopened.",
+        &segment(
+            "archive-tabs",
+            BACK,
+            "Close inactive tabs",
+            &[("0", "Never"), ("1", "After 1 day"), ("7", "After 1 week"), ("30", "After 1 month")],
+            &prefs.archive_after_days.to_string(),
+            false,
+        ),
+    ));
+    card(&rows)
 }
 
 fn exception(origin: &str) -> String {
@@ -149,7 +178,7 @@ fn preload(snap: &PageSnapshot) -> String {
     let web = &snap.preferences.web;
     let mut rows = row(
         "Preload pages",
-        "Let Chromium predict and load pages you may visit next.",
+        "Sid preloads pages which makes browsing and searching faster. Each profile keeps its own choice; a profile that uses a proxy preloads nothing.",
         &switch("preload", BACK, "Preload pages", web.preload_pages),
     );
     if web.preload_pages {

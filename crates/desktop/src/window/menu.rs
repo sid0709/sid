@@ -1,3 +1,5 @@
+use std::io;
+
 use browser_core::site_origin;
 use gpui::{Context, PromptLevel, Window};
 
@@ -10,6 +12,29 @@ const ZOOM_STEPS: &[u16] = &[
 ];
 
 impl BrowserWindow {
+    /// Shares the active web page through the system's share UI.
+    pub(crate) fn share_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let address = self
+            .tabs
+            .active()
+            .map(|tab| tab.address.clone())
+            .unwrap_or_default();
+        let result = if address.starts_with("http://") || address.starts_with("https://") {
+            app::share::show(window, &address)
+        } else {
+            Err(io::Error::other("Only web pages can be shared."))
+        };
+        if let Err(error) = result {
+            drop(window.prompt(
+                PromptLevel::Warning,
+                "Could not share this page",
+                Some(&error.to_string()),
+                &["OK"],
+                cx,
+            ));
+        }
+    }
+
     pub(crate) fn open_new_window(
         &mut self,
         kind: WindowProfile,

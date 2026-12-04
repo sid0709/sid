@@ -42,11 +42,13 @@ pub(crate) fn manager(
         });
     popup::body("Bookmarks", palette)
         .child(popup::scroll("bookmark-list").children(rows))
-        .child(
-            popup::row("new-folder", "plus", "New Folder…", palette).on_click(cx.listener(
-                |view, _, window, cx| view.begin_input(Popup::AddFolder, "", window, cx),
-            )),
-        )
+        .when(!browser.kind.is_private(), |menu| {
+            menu.child(
+                popup::row("new-folder", "plus", "New Folder…", palette).on_click(cx.listener(
+                    |view, _, window, cx| view.begin_input(Popup::AddFolder, "", window, cx),
+                )),
+            )
+        })
 }
 
 pub(crate) fn folder(
@@ -67,15 +69,17 @@ pub(crate) fn folder(
                     .map(|(i, page)| link_row(page, Some((index, Some(i))), palette, cx, i)),
             ),
         )
-        .child(
-            popup::row(
-                "add-folder-bookmark",
-                "plus",
-                "Bookmark Current Page Here",
-                palette,
+        .when(!browser.kind.is_private(), |menu| {
+            menu.child(
+                popup::row(
+                    "add-folder-bookmark",
+                    "plus",
+                    "Bookmark Current Page Here",
+                    palette,
+                )
+                .on_click(cx.listener(move |view, _, _, cx| view.bookmark_into_folder(index, cx))),
             )
-            .on_click(cx.listener(move |view, _, _, cx| view.bookmark_into_folder(index, cx))),
-        )
+        })
         .child(
             popup::row("all-bookmarks", "bookmark", "All Bookmarks", palette).on_click(
                 cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Bookmarks, window, cx)),

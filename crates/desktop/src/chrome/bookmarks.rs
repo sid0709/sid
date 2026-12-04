@@ -43,9 +43,13 @@ pub(crate) fn bar(
                 }),
             )
             .when(browser.profile.bookmarks.is_empty(), |bar| {
-                bar.text_size(px(12.))
-                    .text_color(rgb(palette.muted))
-                    .child("Use the star in the address bar to bookmark a page")
+                bar.text_size(px(12.)).text_color(rgb(palette.muted)).child(
+                    if browser.kind.is_private() {
+                        "Bookmark a page with ⌘D or the star in the address, and it shows here"
+                    } else {
+                        "Use the star in the address bar to bookmark a page"
+                    },
+                )
             })
             .children(
                 browser
