@@ -1,12 +1,23 @@
 use std::time::{Duration, Instant};
 
 use browser_core::{GroupColor, LinkTarget, NavigationCommand, TabId};
+use engine_cef::Viewport;
 use gpui::{Context, Modifiers, Window};
+use raw_window_handle::HasWindowHandle;
 
 use super::BrowserWindow;
 
 /// How often the inactive-tab check runs. It is cheap, but there is no need for every frame.
 const ARCHIVE_CHECK: Duration = Duration::from_secs(60);
+
+/// Whether a click adds a tab to the selection: ⌘ on macOS, Ctrl elsewhere.
+fn toggles_selection(modifiers: Modifiers) -> bool {
+    if cfg!(target_os = "macos") {
+        modifiers.platform
+    } else {
+        modifiers.control
+    }
+}
 
 impl BrowserWindow {
     /// A link the page opened with ⌘ or a middle click (background), ⇧⌘ (foreground) or ⇧
@@ -22,9 +33,10 @@ impl BrowserWindow {
         match target {
             LinkTarget::Window => self.open_urls_in_window(vec![address], false, window, cx),
             LinkTarget::Background | LinkTarget::Foreground => {
-                self.tabs.open_after(source, address);
+                let id = self.tabs.open_after(source, address.clone());
                 if target == LinkTarget::Background {
                     self.tabs.activate(source);
+                    self.preload_link(id, &address, window);
                 }
                 self.selection_changed(window, cx);
             }
@@ -42,7 +54,7 @@ impl BrowserWindow {
     ) {
         if modifiers.shift {
             self.tabs.extend_selection(id);
-        } else if modifiers.platform || modifiers.control {
+        } else if toggles_selection(modifiers) {
             self.tabs.toggle_selection(id);
         } else {
             self.tabs.clear_selection();
@@ -52,11 +64,45 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    /// Starts a link opened in the background, so that it loads while the page in front stays
+    /// there. Without a window handle or a ready engine the tab loads when it is opened.
+    fn preload_link(&mut self, id: TabId, address: &str, window: &Window) {
+        let Ok(parent) = HasWindowHandle::window_handle(window) else {
+            return;
+        };
+        let viewport = self.viewport.bounds().unwrap_or_else(|| {
+            let size = window.viewport_size();
+            Viewport {
+                x: 0,
+                y: 0,
+                width: (size.width.to_f64() as i32).max(1),
+                height: (size.height.to_f64() as i32).max(1),
+                scale: window.scale_factor(),
+            }
+        });
+        if let Err(error) = self.engine.preload(id, address, parent, viewport) {
+            eprintln!("Sid: could not load a background tab: {error}");
+        }
+    }
+
+    /// Gives the group of a tab a new name. The group keeps its tabs, color and collapsed state.
+    pub(crate) fn rename_group_of(&mut self, id: TabId, title: &str) {
+        let Some(group) = self
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id)
+            .and_then(|tab| tab.group.clone())
+        else {
+            return;
+        };
+        self.tabs.rename_group(&group, title);
+    }
+
     /// Closes tabs and releases their pages. Each one goes to the recently closed list.
     pub(crate) fn close_tabs(&mut self, ids: &[TabId], window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
         self.tabs.clear_selection();
-        if self.tabs.close_tabs(ids) > 0 {
+        if self.change_tabs(|tabs| tabs.close_tabs(ids)) > 0 {
             self.release_tabs(ids, window, cx);
         }
     }
@@ -127,7 +173,7 @@ impl BrowserWindow {
             self.save_profile();
         }
         self.dismiss_popup();
-        if self.tabs.close_group(group) {
+        if self.change_tabs(|tabs| tabs.close_group(group)) {
             self.release_tabs(&ids, window, cx);
         }
     }
@@ -155,7 +201,7 @@ impl BrowserWindow {
 
     /// Reopens an entry of the recently closed list.
     pub(crate) fn reopen_closed(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tabs.reopen_at(index).is_some() {
+        if self.change_tabs(|tabs| tabs.reopen_at(index)).is_some() {
             self.close_popup(window, cx);
             self.selection_changed(window, cx);
         }
@@ -252,7 +298,7 @@ impl BrowserWindow {
         }
         self.last_archive_check = Some(Instant::now());
         let stale = self.tabs.stale_tabs(self.clock.date().to_julian_day(), days);
-        if !stale.is_empty() && self.tabs.close_tabs(&stale) > 0 {
+        if !stale.is_empty() && self.change_tabs(|tabs| tabs.close_tabs(&stale)) > 0 {
             self.release_tabs(&stale, window, cx);
         }
     }

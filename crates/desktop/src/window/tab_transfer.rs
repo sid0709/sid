@@ -8,7 +8,10 @@ use gpui::{
 };
 use raw_window_handle::HasWindowHandle as _;
 
-use super::BrowserWindow;
+use super::{
+    BrowserWindow,
+    screen::{release_point, window_frame},
+};
 use crate::{app, chrome::tabs::DraggingTab};
 
 impl BrowserWindow {
@@ -95,7 +98,7 @@ pub(crate) fn tear_off_listener(view: WeakEntity<BrowserWindow>) -> AnyElement {
                 if inside {
                     return;
                 }
-                let point = window.bounds().origin + event.position;
+                let point = release_point(event, window);
                 let view = view.clone();
                 window
                     .spawn(cx, async move |cx| {
@@ -114,11 +117,12 @@ pub(crate) fn tear_off_listener(view: WeakEntity<BrowserWindow>) -> AnyElement {
 
 impl BrowserWindow {
     /// A tab released outside this window: into the window under the pointer when it is one of
-    /// the same profile, else into a window of its own.
+    /// the same profile, else into a window of its own. Without a known pointer position, a
+    /// window of its own.
     pub(crate) fn tear_off_tab(
         &mut self,
         id: TabId,
-        point: Point<Pixels>,
+        point: Option<Point<Pixels>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -131,24 +135,26 @@ impl BrowserWindow {
             return;
         }
         let current = gpui::Window::window_handle(window).window_id();
-        let target = cx
-            .windows()
-            .into_iter()
-            .filter(|handle| handle.window_id() != current)
-            .filter_map(|handle| handle.downcast::<BrowserWindow>())
-            .find_map(|handle| {
-                handle
-                    .update(cx, |browser, window, _| {
-                        (browser.profile_id == self.profile_id
-                            && !browser.kind.is_private()
-                            && !browser.closing
-                            && window.bounds().contains(&point))
-                        .then_some(())
-                    })
-                    .ok()
-                    .flatten()
-                    .map(|()| handle)
-            });
+        let target = point.and_then(|point| {
+            cx.windows()
+                .into_iter()
+                .filter(|handle| handle.window_id() != current)
+                .filter_map(|handle| handle.downcast::<BrowserWindow>())
+                .find_map(|handle| {
+                    handle
+                        .update(cx, |browser, window, _| {
+                            (browser.profile_id == self.profile_id
+                                && !browser.kind.is_private()
+                                && !browser.closing
+                                && window_frame(window)
+                                    .is_some_and(|frame| frame.contains(&point)))
+                            .then_some(())
+                        })
+                        .ok()
+                        .flatten()
+                        .map(|()| handle)
+                })
+        });
         match target {
             Some(target) => {
                 if let Err(error) = self.transfer_into(id, target, window, cx) {
