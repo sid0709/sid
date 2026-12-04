@@ -1,0 +1,141 @@
+# Developer tools
+
+[← Guide](../README.md)
+
+8 features. ✅ Yes · 🟡 Partial · 🧩 Extension · 🖼️ UI only · — No · ❔ Unknown
+
+| Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
+|---|---|---|---|---|---|---|---|---|
+| [Developer tools / inspector](#dev-devtools) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [View page source](#dev-view_source) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Responsive design / device emulation](#dev-responsive) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Remote debugging protocol](#dev-remote_debug) | — | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
+| [Standard WebDriver / BiDi support](#dev-webdriver) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
+| [Drive the browser from a first-party CLI](#dev-cli) | 🟡 | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | — | ✅ |
+| [HTTP API or MCP server so other agents/tools drive the browser](#dev-agent_api) | — | ✅ | ✅ | 🟡 | ✅ | 🟡 | — | ✅ |
+| [chrome:// / sid:// style internal diagnostic pages](#dev-builtin_pages) | 🟡 | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
+| **Score** | **38** | **75** | **94** | **88** | **75** | **88** | **75** | **75** |
+
+## Details
+
+† marks a cell filled from background knowledge, not re-checked for this guide.
+
+<a id="dev-devtools"></a>
+
+### Developer tools / inspector
+
+`dev.devtools`
+
+- **Sid** ✅ Yes: Right-click Inspect: DevTools docked in the window on macOS, separate window elsewhere. No dedicated shortcut ([`crates/engine-cef/src/inspector.rs:22`](../../../crates/engine-cef/src/inspector.rs#L22))
+- **sid-browser** ✅ Yes: ⌥⌘I/J/C, docked DevTools on the own engine (`apps/macos/Sources/App/App/SidBrowserApp.swift:219@ff2938f8`)
+- **Chrome** ✅ Yes: ⌥⌘I DevTools, Gemini-based AI debugging assistance ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-at-io26>))
+- **Edge** ✅ Yes: F12/⌥⌘I DevTools †
+- **Safari** ✅ Yes: Advanced > show features for web developers, then Web Inspector (⌥⌘I) ([webkit.org](<https://webkit.org/?p=18136>))
+- **Firefox** ✅ Yes: Web Developer Tools(⌥⌘I) †
+- **Brave** ✅ Yes: Chromium DevTools †
+- **Aside** ✅ Yes: Chromium DevTools (related fix records) ([docs.aside.com](<https://docs.aside.com/changelog/native.md>))
+
+<a id="dev-view_source"></a>
+
+### View page source
+
+`dev.view_source`
+
+- **Sid** ✅ Yes: Right-click View Page Source (only a ⌘U label, no shortcut) ([`crates/desktop/src/window/context_page.rs:69`](../../../crates/desktop/src/window/context_page.rs#L69))
+- **sid-browser** ✅ Yes: ⌥⌘U / ⌘U view source (`apps/macos/Sources/App/App/SidBrowserApp.swift:225@ff2938f8`)
+- **Chrome** ✅ Yes: ⌥⌘U view page source †
+- **Edge** ✅ Yes: View page source †
+- **Safari** ✅ Yes: Develop > Show Page Source(⌥⌘U) †
+- **Firefox** ✅ Yes: ⌘U †
+- **Brave** ✅ Yes: View source †
+- **Aside** ✅ Yes: Presumed inherited from Chromium view source †
+
+<a id="dev-responsive"></a>
+
+### Responsive design / device emulation
+
+`dev.responsive`
+
+- **Sid** ❔ Unknown: Chromium DevTools docked. Whether the device emulation tool is usable is unverified † ([`crates/engine-cef/src/inspector.rs:22`](../../../crates/engine-cef/src/inspector.rs#L22))
+- **sid-browser** ✅ Yes: Uses the device toolbar of Chromium DevTools (no separate UI) † (`apps/macos/Sources/App/App/SidBrowserApp.swift:219@ff2938f8`)
+- **Chrome** ✅ Yes: Screen and network emulation with the DevTools device toolbar (⌘⇧M) †
+- **Edge** ✅ Yes: DevTools device emulation †
+- **Safari** ✅ Yes: Develop > Responsive Design Mode(⌃⌘R) †
+- **Firefox** ✅ Yes: Responsive Design Mode(⌥⌘M) †
+- **Brave** ✅ Yes: Device emulation †
+- **Aside** ✅ Yes: Presumed inherited from Chromium DevTools device emulation †
+
+<a id="dev-remote_debug"></a>
+
+### Remote debugging protocol
+
+`dev.remote_debug`
+
+- **Sid** — No: CEF command-line arguments disabled, no debugging port (CDP is in-process only) ([`crates/engine-cef/src/runtime/startup.rs:110`](../../../crates/engine-cef/src/runtime/startup.rs#L110))
+- **sid-browser** — No: No setting or guidance for an external remote CDP port. Instead the `sid` CLI and HTTP API
+- **Chrome** ✅ Yes: CDP: --remote-debugging-port (separate profile required), chrome://inspect remote debugging toggle (144+) ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-devtools-mcp-debug-your-browser-session>))
+- **Edge** ✅ Yes: CDP remote debugging port, edge://inspect †
+- **Safari** 🟡 Partial: Remote inspection of iOS devices and Simulator with Web Inspector. CDP not supported †
+- **Firefox** ✅ Yes: Remote Debugging Protocol, about:debugging (including Android devices) †
+- **Brave** ✅ Yes: --remote-debugging-port(CDP), brave://inspect †
+- **Aside** ❔ Unknown: Has CLI/REPL control, but providing a remote CDP port is not in the docs ([docs.aside.com](<https://docs.aside.com/help/developers.md>))
+
+<a id="dev-webdriver"></a>
+
+### Standard WebDriver / BiDi support
+
+`dev.webdriver`
+
+- **Sid** — No
+- **sid-browser** — No: No WebDriver/chromedriver support
+- **Chrome** ✅ Yes: ChromeDriver, WebDriver BiDi †
+- **Edge** ✅ Yes: Microsoft Edge WebDriver(msedgedriver), BiDi †
+- **Safari** ✅ Yes: safaridriver (WebDriver). 27 adds Digital Credentials simulation commands ([developer.apple.com](<https://developer.apple.com/documentation/safari-release-notes/safari-27-release-notes>))
+- **Firefox** ✅ Yes: geckodriver (WebDriver Classic) and WebDriver BiDi ([firefox-source-docs.mozilla.org](<https://firefox-source-docs.mozilla.org/ai-agent-tools/firefox-devtools-mcp.html>))
+- **Brave** ✅ Yes: Automate the Brave binary with ChromeDriver †
+- **Aside** ❔ Unknown: Not mentioned in public materials (docs, changelog, press) †
+
+<a id="dev-cli"></a>
+
+### Drive the browser from a first-party CLI
+
+`dev.cli`
+
+- **Sid** 🟡 Partial: Only sid &lt;URL>, --help/--version and PATH installation. No tab control commands ([`crates/desktop/src/app/command_line.rs:6`](../../../crates/desktop/src/app/command_line.rs#L6))
+- **sid-browser** ✅ Yes: `sid` CLI: run, open, click, fill, read, shot, flow, routine etc. --json, exit codes (`crates/cli/src/main.rs:280`)
+- **Chrome** 🟡 Partial: --headless flag + official 'chrome-devtools' CLI (separate chrome-devtools-mcp npm install) ([developer.chrome.com](<https://developer.chrome.com/docs/devtools/agents/cli>))
+- **Edge** 🟡 Partial: Limited to launch flags such as --headless, no dedicated CLI †
+- **Safari** 🟡 Partial: Dedicated CLI is only safaridriver (WebDriver, --mcp) or so; no browser control CLI ([webkit.org](<https://webkit.org/?p=18136>))
+- **Firefox** 🟡 Partial: Some command-line options such as --headless and --screenshot. No dedicated control CLI †
+- **Brave** — No: No first-party CLI for control (launch flags only) †
+- **Aside** ✅ Yes: aside "&lt;prompt>", session resume, exec, account, repl, skills install, --update ([docs.aside.com](<https://docs.aside.com/help/developers.md>))
+
+<a id="dev-agent_api"></a>
+
+### HTTP API or MCP server so other agents/tools drive the browser
+
+`dev.agent_api`
+
+- **Sid** — No: No HTTP API or MCP server for external agents (MCP client only) ([`crates/desktop/src/pages/settings/command_line.rs:3`](../../../crates/desktop/src/pages/settings/command_line.rs#L3))
+- **sid-browser** ✅ Yes: `sid mcp` (MCP server), `sid serve` HTTP API on 127.0.0.1:8790 + scoped tokens (`crates/cli/src/main.rs:280`)
+- **Chrome** ✅ Yes: Official Chrome DevTools MCP, connects to a running session with --autoConnect (permission dialog per request and banner) ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-devtools-mcp-debug-your-browser-session>))
+- **Edge** 🟡 Partial: External tools connect via CDP and WebDriver. No built-in browser MCP server confirmed †
+- **Safari** ✅ Yes: Safari MCP server in 27 (safaridriver --mcp, 17 tools). Requires 'allow remote automation and external agents' ([webkit.org](<https://webkit.org/?p=18136>))
+- **Firefox** 🟡 Partial: Agent control with Mozilla's firefox-devtools-mcp (npx). Not built into the browser ([firefox-source-docs.mozilla.org](<https://firefox-source-docs.mozilla.org/ai-agent-tools/firefox-devtools-mcp.html>))
+- **Brave** — No: The browser does not provide an API or MCP server for external agents †
+- **Aside** ✅ Yes: aside mcp (MCP server, --computer-use), aside repl. Enterprise runs from apps and cron ([docs.aside.com](<https://docs.aside.com/help/developers.md>))
+
+<a id="dev-builtin_pages"></a>
+
+### chrome:// / sid:// style internal diagnostic pages
+
+`dev.builtin_pages`
+
+- **Sid** 🟡 Partial: About 175 sid:// addresses registered. Apart from settings and some diagnostics, many show 'live panel is unavailable' ([`crates/desktop/src/pages/settings/diagnostics.rs:45`](../../../crates/desktop/src/pages/settings/diagnostics.rs#L45))
+- **sid-browser** ✅ Yes: Internal pages such as sid://version (`apps/macos/Sources/App/Browser/SidPages.swift:17@ff2938f8`)
+- **Chrome** ✅ Yes: chrome://flags, gpu, net-export, discards, etc. (chrome://chrome-urls) †
+- **Edge** ✅ Yes: edge://flags, edge://edge-urls, and others †
+- **Safari** — No: No chrome://-style diagnostic pages (Develop menu and settings substitute) †
+- **Firefox** ✅ Yes: about:config, about:processes, about:smartwindowtasks etc. ([firefox.com](<https://www.firefox.com/en-US/firefox/159.0/releasenotes/>))
+- **Brave** ✅ Yes: brave:// internal pages † ([brave.com](<https://brave.com/latest/>))
+- **Aside** ✅ Yes: Internal pages such as aside://components ([docs.aside.com](<https://docs.aside.com/help/troubleshooting.md>))

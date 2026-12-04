@@ -1,0 +1,157 @@
+# Platform and basics
+
+[← Guide](../README.md)
+
+9 features. ✅ Yes · 🟡 Partial · 🧩 Extension · 🖼️ UI only · — No · ❔ Unknown
+
+| Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
+|---|---|---|---|---|---|---|---|---|
+| [Ships a macOS desktop app](#plat-macos) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Ships a Windows desktop app](#plat-windows) | 🟡 | 🟡 | ✅ | ✅ | — | ✅ | ✅ | ✅ |
+| [Ships a Linux desktop app](#plat-linux) | 🟡 | 🟡 | ✅ | ✅ | — | ✅ | ✅ | — |
+| [Ships an iOS/iPadOS app](#plat-ios) | 🟡 | — | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| [Ships an Android app](#plat-android) | 🟡 | — | ✅ | ✅ | — | ✅ | ✅ | — |
+| [Updates itself (or via OS) without manual reinstall](#plat-autoupdate) | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Browser source (not only engine) published under an open license](#plat-opensource) | ❔ | — | 🟡 | — | — | ✅ | ✅ | — |
+| [Core browser free to use](#plat-free) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Interface available in Korean](#plat-korean_ui) | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
+| **Score** | **44** | **39** | **94** | **89** | **56** | **100** | **100** | **44** |
+
+## Details
+
+† marks a cell filled from background knowledge, not re-checked for this guide.
+
+<a id="plat-macos"></a>
+
+### Ships a macOS desktop app
+
+`plat.macos`
+
+- **Sid** ✅ Yes: GPUI shell + CEF native view. macOS-only code such as context menus and default browser is the most complete ([`crates/desktop/src/app.rs:105`](../../../crates/desktop/src/app.rs#L105))
+- **sid-browser** ✅ Yes: Apple silicon and macOS 15+ only. The native SwiftUI+CEF app went up to 2.121.0; HEAD replaced it with a Rust shell (`apps/macos/Sources/App/App/SidBrowserApp.swift:23@ff2938f8`)
+- **Chrome** ✅ Yes: Official macOS support. As of 2026-12-02, Mac Stable shows 158.0.8127.x and 159 Early Stable ([chromiumdash.appspot.com](<https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=4>))
+- **Edge** ✅ Yes: Universal app. macOS 13 or later required from Edge 151 ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
+- **Safari** ✅ Yes: Default macOS browser. Safari 27.x is available on macOS 27, 26 and Sequoia ([developer.apple.com](<https://developer.apple.com/documentation/safari-release-notes/safari-27-release-notes>))
+- **Firefox** ✅ Yes: macOS desktop support (161.0.1 fixes macOS update failures and WebGL on older Macs) ([firefox.com](<https://www.firefox.com/en-US/firefox/161.0.1/releasenotes/>))
+- **Brave** ✅ Yes: macOS desktop app. Apple Silicon and Intel ([github.com](<https://github.com/brave/brave-browser/releases/tag/v1.100.62>))
+- **Aside** ✅ Yes: macOS 15.0 or later. Separate Apple Silicon and Intel builds (size about halved from v1.0.1022.1) ([docs.aside.com](<https://docs.aside.com/help/get-started.md>))
+
+<a id="plat-windows"></a>
+
+### Ships a Windows desktop app
+
+`plat.windows`
+
+- **Sid** 🟡 Partial: Windows host, sandbox and packaging code exists (SID.exe required). Some features are macOS-only; execution unverified ([`crates/engine-cef/src/host/windows.rs:106`](../../../crates/engine-cef/src/host/windows.rs#L106))
+- **sid-browser** 🟡 Partial: Only apps/views Windows shell code exists. No release or execution verification (`README.md:119`, `apps/views/README.md:3`)
+- **Chrome** ✅ Yes: Official Windows support. 12-01 Stable 158.0.8127.107/.108 ([chromereleases.googleblog.com](<https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html>))
+- **Edge** ✅ Yes: Browser preinstalled on Windows. Stable 158.0.4370.61 (12-03) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
+- **Safari** — No: No Windows version (discontinued since 2012). Windows has only the iCloud Passwords and bookmarks extensions †
+- **Firefox** ✅ Yes: Windows desktop support ([firefox.com](<https://www.firefox.com/en-US/firefox/161.0/releasenotes/>))
+- **Brave** ✅ Yes: Windows desktop app (x64 and ARM64) ([github.com](<https://github.com/brave/brave-browser/releases/tag/v1.100.62>))
+- **Aside** ✅ Yes: Official release on 2026-09-14. Installers for Windows 10 22H2 and 11, x64 and ARM64 ([docs.aside.com](<https://docs.aside.com/help/get-started.md>))
+
+<a id="plat-linux"></a>
+
+### Ships a Linux desktop app
+
+`plat.linux`
+
+- **Sid** 🟡 Partial: Only an offscreen rendering path exists, and build.py produces only an executable (no package). Execution unverified ([`packaging/build.py:94`](../../../packaging/build.py#L94))
+- **sid-browser** 🟡 Partial: Only apps/views Linux shell code exists. No release or execution verification (`README.md:119`, `apps/views/README.md:3`)
+- **Chrome** ✅ Yes: Linux Stable 158.0.8127.107 released ([chromereleases.googleblog.com](<https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html>))
+- **Edge** ✅ Yes: deb/rpm packages provided †
+- **Safari** — No: No Linux version (only other WebKitGTK-based browsers exist) †
+- **Firefox** ✅ Yes: Linux support (.deb/.rpm and other packages) ([firefox.com](<https://www.firefox.com/en-US/firefox/150.0/releasenotes/>))
+- **Brave** ✅ Yes: Linux packages available. Brave Origin is also free on Linux ([github.com](<https://github.com/brave/brave-browser/releases/tag/v1.100.62>))
+- **Aside** — No: The download page lists only macOS and Windows ([aside.com](<https://aside.com/download>))
+
+<a id="plat-ios"></a>
+
+### Ships an iOS/iPadOS app
+
+`plat.ios`
+
+- **Sid** 🟡 Partial: Early SwiftUI+WKWebView app: only tabs, address bar, back/forward and session saving. No bookmarks, history or AI ([`apps/ios/SID/BrowserView.swift`](../../../apps/ios/SID/BrowserView.swift))
+- **sid-browser** — No: No iOS target
+- **Chrome** ✅ Yes: iPhone/iPad app. Gemini in Chrome on iOS also rolling out in APAC from 2026-04 (excluding Japan) ([9to5google.com](<https://9to5google.com/2026/04/20/gemini-chrome-more-countries/>))
+- **Edge** ✅ Yes: iPhone/iPad app. Mobile expansion from 2026-05 including multi-tab reasoning and Journeys (US) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
+- **Safari** ✅ Yes: Default browser on iPhone and iPad, same 27.x release cycle ([developer.apple.com](<https://developer.apple.com/documentation/safari-release-notes/safari-27-release-notes>))
+- **Firefox** ✅ Yes: iOS version available. Since 2026-09 the iOS version has optional ad blocking (off by default) ([macrumors.com](<https://www.macrumors.com/2026/09/01/firefox-ios-ad-blocker/>))
+- **Brave** ✅ Yes: iOS/iPadOS app (separate version numbering, 1.98.x in November) ([brave.com](<https://brave.com/latest/>))
+- **Aside** — No: No iOS app. The 12/3 announcement teased a move into mobile (schedule undecided) ([unite.ai](<https://www.unite.ai/aside-raises-6-million-ai-browser-agent/>))
+
+<a id="plat-android"></a>
+
+### Ships an Android app
+
+`plat.android`
+
+- **Sid** 🟡 Partial: Early Compose+WebView app (minSdk 26): roughly tabs, address bar and session. No bookmarks, history or AI ([`apps/android/app/src/main/java/org/sid/browser/BrowserScreen.kt`](../../../apps/android/app/src/main/java/org/sid/browser/BrowserScreen.kt))
+- **sid-browser** — No: No Android target
+- **Chrome** ✅ Yes: Android app. In 2026, Gemini in Chrome and auto browse expanded to Android ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-at-io26>))
+- **Edge** ✅ Yes: Android app (partial extension support, Copilot features) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
+- **Safari** — No: No Android app †
+- **Firefox** ✅ Yes: Android version available (supports extensions), extending to Google built-in for cars ([firefox.com](<https://www.firefox.com/en-US/blog/firefox-161-updates/>))
+- **Brave** ✅ Yes: Android app (same 1.100.x line as desktop) ([brave.com](<https://brave.com/latest/>))
+- **Aside** — No: No Android app. Mobile is at the planning stage (schedule undecided) ([unite.ai](<https://www.unite.ai/aside-raises-6-million-ai-browser-agent/>))
+
+<a id="plat-autoupdate"></a>
+
+### Updates itself (or via OS) without manual reinstall
+
+`plat.autoupdate`
+
+- **Sid** — No: About checks the latest GitHub release and only opens the release page. No self-update ([`crates/desktop/src/window/settings/update.rs:7`](../../../crates/desktop/src/window/settings/update.rs#L7))
+- **sid-browser** 🟡 Partial: `sid update` CLI replaces the app after checking SHA-256, signature and bundle id. The in-app check is disabled because the service URL is empty (`crates/cli/src/update.rs:5`, `apps/macos/Config/Info.plist:100@ff2938f8`)
+- **Chrome** ✅ Yes: Background auto-update. 2-week release cycle since Chrome 153 (2026-09-08) ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-two-week-start>))
+- **Edge** ✅ Yes: Auto-update, 2-week cycle from 2026-08 (152). For business use, restarts to update when idle ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
+- **Safari** ✅ Yes: Updated through macOS Software Update. Safari 27.x is also provided for earlier macOS versions ([developer.apple.com](<https://developer.apple.com/documentation/safari-release-notes/safari-27_2-release-notes.md>))
+- **Firefox** ✅ Yes: Own automatic updates †
+- **Brave** ✅ Yes: Auto-updates through the built-in updater; check at brave://settings/help †
+- **Aside** ✅ Yes: The browser updates itself (self-update in 2026-03). CLI uses aside --update ([docs.aside.com](<https://docs.aside.com/changelog/native.md>))
+
+<a id="plat-opensource"></a>
+
+### Browser source (not only engine) published under an open license
+
+`plat.opensource`
+
+- **Sid** ❔ Unknown: Cargo states MIT OR Apache-2.0 and publish=false; no LICENSE file in the repository. Whether it is public is unverified ([`Cargo.toml`](../../../Cargo.toml))
+- **sid-browser** — No: LICENSE is proprietary. Source is not open (`LICENSE:1`)
+- **Chrome** 🟡 Partial: Google Chrome builds are closed source. The underlying Chromium browser is open source under BSD-style licenses †
+- **Edge** — No: The Edge browser is proprietary. Only the underlying Chromium is open source †
+- **Safari** — No: The Safari app is closed source. Only the WebKit engine is open †
+- **Firefox** ✅ Yes: Full browser source is open (MPL 2.0) †
+- **Brave** ✅ Yes: brave-core published on GitHub under MPL 2.0 †
+- **Aside** — No: Browser source is closed. Only benchmark repositories and the like are public on GitHub ([browseros.com](<https://www.browseros.com/compare/browseros-neo-vs-aside/>))
+
+<a id="plat-free"></a>
+
+### Core browser free to use
+
+`plat.free`
+
+- **Sid** ✅ Yes: No paid tier or account. Using AI incurs costs on your own API key ([`crates/desktop/src/sidebar/key_card.rs:57`](../../../crates/desktop/src/sidebar/key_card.rs#L57))
+- **sid-browser** 🟡 Partial: No payment or locking in code. The license sets terms of use, and AI costs are on your own model key (`LICENSE:22`)
+- **Chrome** ✅ Yes: The browser itself is free. Only some AI features, such as auto browse, require a paid Google AI subscription ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
+- **Edge** ✅ Yes: The browser itself is free. Some Copilot agent features require a Microsoft 365 subscription ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
+- **Safari** ✅ Yes: Included with the OS. Some privacy features (Private Relay etc.) require iCloud+ ([support.apple.com](<https://support.apple.com/en-us/102602>))
+- **Firefox** ✅ Yes: Free †
+- **Brave** ✅ Yes: Base browser is free. Origin, Leo Premium, VPN, etc. are optional paid items ([brave.com](<https://brave.com/blog/brave-origin/>))
+- **Aside** ✅ Yes: Free plan $0: includes agent, Vault and memory, 500 credits per month. Account required ([aside.com](<https://aside.com/pricing>))
+
+<a id="plat-korean_ui"></a>
+
+### Interface available in Korean
+
+`plat.korean_ui`
+
+- **Sid** — No: UI strings are fixed in English (settings page lang=en); no localization system. Only the default translation target is ko ([`crates/desktop/src/pages/settings.rs:150`](../../../crates/desktop/src/pages/settings.rs#L150))
+- **sid-browser** 🟡 Partial: App strings in ko.lproj are only 153 machine-translated lines (key menus missing). Shared settings pages are fully in ko (`apps/macos/Sources/App/App/AppLanguages.swift:8@ff2938f8`)
+- **Chrome** ✅ Yes: Korean UI supported. Gemini in Chrome's supported languages also include Korean ([support.google.com](<https://support.google.com/chrome/answer/17140089>))
+- **Edge** ✅ Yes: Korean UI supported †
+- **Safari** ✅ Yes: Korean UI, following the macOS language †
+- **Firefox** ✅ Yes: Korean (ko) build and language pack †
+- **Brave** ✅ Yes: Chromium-based multilingual UI includes Korean †
+- **Aside** ❔ Unknown: The founding team is Korean, but no list of supported UI languages is in public materials (docs and menu names are in English) †
