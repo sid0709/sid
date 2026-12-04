@@ -21,7 +21,8 @@ pub(super) async fn confirm_card_use() -> Result<(), String> {
     unsafe {
         let context = StrongPtr::new(msg_send![class!(LAContext), new]);
         let mut error: id = nil;
-        let usable: BOOL = msg_send![*context, canEvaluatePolicy: DEVICE_OWNER_AUTHENTICATION error: &mut error];
+        let usable: BOOL =
+            msg_send![*context, canEvaluatePolicy: DEVICE_OWNER_AUTHENTICATION error: &mut error];
         if usable != YES {
             return Err(
                 "Touch ID or a Mac password is needed to fill a saved card, and this Mac has neither set up."
@@ -53,7 +54,5 @@ pub(super) async fn confirm_card_use() -> Result<(), String> {
             reply: &*reply
         ];
     }
-    receiver
-        .await
-        .unwrap_or_else(|_| Err(CANCELLED.to_owned()))
+    receiver.await.unwrap_or_else(|_| Err(CANCELLED.to_owned()))
 }

@@ -97,12 +97,7 @@ fn group_rows(
                     10.,
                     palette.muted,
                 ))
-                .child(
-                    div()
-                        .size(px(8.))
-                        .rounded_full()
-                        .bg(rgb(group_tone(color))),
-                )
+                .child(div().size(px(8.)).rounded_full().bg(rgb(group_tone(color))))
                 .child(
                     div()
                         .flex_1()

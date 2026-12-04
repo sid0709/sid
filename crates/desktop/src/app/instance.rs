@@ -1,10 +1,6 @@
 //! One running Sid per data folder on Windows and Linux. A second launch hands its
 //! arguments to that Sid and exits before CEF starts; macOS gets this from LaunchServices.
 
-use std::{
-    path::Path,
-    sync::mpsc::{self, Receiver},
-};
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 use std::{
     env, fs,
@@ -12,6 +8,10 @@ use std::{
     sync::mpsc::Sender,
     thread,
     time::{Duration, Instant},
+};
+use std::{
+    path::Path,
+    sync::mpsc::{self, Receiver},
 };
 
 use super::command_line::Launch;
@@ -94,10 +94,7 @@ impl Key {
     fn new(root: &Path) -> io::Result<Self> {
         fs::create_dir_all(root)?;
         let root = fs::canonicalize(root)?;
-        let digest = ring::digest::digest(
-            &ring::digest::SHA256,
-            root.to_string_lossy().as_bytes(),
-        );
+        let digest = ring::digest::digest(&ring::digest::SHA256, root.to_string_lossy().as_bytes());
         let hash = digest.as_ref()[..8]
             .iter()
             .map(|byte| format!("{byte:02x}"))

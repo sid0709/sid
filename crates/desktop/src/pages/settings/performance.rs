@@ -57,7 +57,12 @@ fn tab_lifecycle(prefs: &browser_core::PerformancePreferences) -> String {
             "discard-tabs",
             BACK,
             "Discard inactive tabs",
-            &[("0", "Never"), ("2", "2 hours"), ("4", "4 hours"), ("6", "6 hours")],
+            &[
+                ("0", "Never"),
+                ("2", "2 hours"),
+                ("4", "4 hours"),
+                ("6", "6 hours"),
+            ],
             &prefs.discard_after_hours.to_string(),
             false,
         ),

@@ -28,10 +28,7 @@ pub(crate) fn keep_running(cx: &mut App) {
 }
 
 fn update(cx: &mut App) {
-    let wanted = cx
-        .global::<RuntimeSettings>()
-        .preferences()
-        .background_apps
+    let wanted = cx.global::<RuntimeSettings>().preferences().background_apps
         && !cx.global::<Profiles>().runtime.is_quitting();
     let open = cx.windows();
     let current = cx

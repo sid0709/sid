@@ -5,8 +5,8 @@ pub(crate) mod default_browser;
 pub(crate) mod media;
 pub(crate) mod notifications;
 pub(crate) mod policy;
-pub(crate) mod share;
 mod runtime_preferences;
+pub(crate) mod share;
 pub(crate) mod system_pane;
 
 pub(crate) use runtime_preferences::RuntimeSettings;

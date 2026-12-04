@@ -35,7 +35,10 @@ pub(crate) fn load() -> PolicySource {
             note: format!("Read from {}.", path.display()),
         },
         Err(error) => {
-            eprintln!("Sid: could not read the policy at {}: {error}", path.display());
+            eprintln!(
+                "Sid: could not read the policy at {}: {error}",
+                path.display()
+            );
             PolicySource {
                 policy: ManagedPolicy::default(),
                 note: format!("Could not read {}: {error}", path.display()),
@@ -48,16 +51,22 @@ pub(crate) fn load() -> PolicySource {
 /// and Linux, which Group Policy scripts and configuration management deploy.
 fn source_path() -> Option<PathBuf> {
     if cfg!(target_os = "macos") {
-        Some(PathBuf::from("/Library/Managed Preferences/com.sid.browser.plist"))
+        Some(PathBuf::from(
+            "/Library/Managed Preferences/com.sid.browser.plist",
+        ))
     } else if cfg!(target_os = "windows") {
-        std::env::var_os("ProgramData").map(|dir| PathBuf::from(dir).join("Sid").join("policy.json"))
+        std::env::var_os("ProgramData")
+            .map(|dir| PathBuf::from(dir).join("Sid").join("policy.json"))
     } else {
         Some(PathBuf::from("/etc/sid/policy.json"))
     }
 }
 
 fn read(path: &Path) -> Result<ManagedPolicy, String> {
-    if path.extension().is_some_and(|extension| extension == "plist") {
+    if path
+        .extension()
+        .is_some_and(|extension| extension == "plist")
+    {
         plist::from_file(path).map_err(|error| error.to_string())
     } else {
         let text = fs::read_to_string(path).map_err(|error| error.to_string())?;

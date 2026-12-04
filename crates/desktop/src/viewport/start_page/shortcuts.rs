@@ -37,7 +37,11 @@ pub(super) fn render(
     };
     div()
         .w_full()
-        .max_w(px(if browser.profile.preferences.two_shortcut_rows { 530. } else { 820. }))
+        .max_w(px(if browser.profile.preferences.two_shortcut_rows {
+            530.
+        } else {
+            820.
+        }))
         .mt(px(if height < 600. { 16. } else { 38. }))
         .flex()
         .flex_wrap()

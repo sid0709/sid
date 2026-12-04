@@ -38,7 +38,10 @@ impl BrowserWindow {
             .filter(|tab| tab.address.starts_with("sid://settings/"))
         {
             if let Some(browser_core::Route::Page(url)) = browser_core::route(&tab.address)
-                && matches!(url.path.split('/').next(), Some("privacy" | "clearBrowserData"))
+                && matches!(
+                    url.path.split('/').next(),
+                    Some("privacy" | "clearBrowserData")
+                )
             {
                 self.engine
                     .command(tab.id, browser_core::NavigationCommand::Reload);

@@ -41,10 +41,16 @@ impl ManagedPolicy {
             entries.push(("Private windows", on_off(allowed, "Allowed", "Turned off")));
         }
         if let Some(exclude) = self.exclude_from_capture {
-            entries.push(("Hide windows from screen capture", on_off(exclude, "On", "Off")));
+            entries.push((
+                "Hide windows from screen capture",
+                on_off(exclude, "On", "Off"),
+            ));
         }
         if let Some(background) = self.background_apps {
-            entries.push(("Keep running after the last window closes", on_off(background, "On", "Off")));
+            entries.push((
+                "Keep running after the last window closes",
+                on_off(background, "On", "Off"),
+            ));
         }
         if let Some(dns) = self.secure_dns {
             let label = SecureDns::OPTIONS

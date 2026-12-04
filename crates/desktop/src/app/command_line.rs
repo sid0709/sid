@@ -79,7 +79,11 @@ fn has_window(id: u64, cx: &App) -> bool {
     cx.global::<Profiles>()
         .windows
         .get(&id)
-        .is_some_and(|windows| windows.iter().any(|window| open.contains(&(*window).into())))
+        .is_some_and(|windows| {
+            windows
+                .iter()
+                .any(|window| open.contains(&(*window).into()))
+        })
 }
 
 fn open_new(kind: WindowProfile, addresses: Vec<String>, cx: &mut App) -> io::Result<()> {
