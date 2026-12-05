@@ -14,24 +14,55 @@ use super::{MENU_BUTTON_GAP, MENU_BUTTON_SIZE, chrome_button, round_button};
 
 const AGENT_WIDTH: f32 = 80.;
 
+/// A round button the person chose for the toolbar.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Button {
+    Downloads,
+    Bookmarks,
+    History,
+    Share,
+    Menu(Popup),
+}
+
+/// The round buttons shown before the menu, in order.
+fn shown(browser: &BrowserWindow) -> Vec<Button> {
+    let chosen = browser.profile.preferences.toolbar;
+    [
+        (browser.shows_download_button(), Button::Downloads),
+        (chosen.bookmarks, Button::Bookmarks),
+        (chosen.history, Button::History),
+        (chosen.reading_list, Button::Menu(Popup::ReadingList)),
+        (chosen.share, Button::Share),
+        (chosen.extensions, Button::Menu(Popup::Extensions)),
+        (chosen.shields, Button::Menu(Popup::Shields)),
+        (!browser.kind.is_private(), Button::Menu(Popup::Profile)),
+    ]
+    .into_iter()
+    .filter_map(|(show, button)| show.then_some(button))
+    .collect()
+}
+
+fn shows_agent(browser: &BrowserWindow) -> bool {
+    browser.uses_ai() && browser.profile.preferences.toolbar.agent
+}
+
 pub(super) fn width(browser: &BrowserWindow, compact: bool, horizontal: bool) -> f32 {
     let stride = MENU_BUTTON_SIZE + MENU_BUTTON_GAP;
-    let buttons = 3. + f32::from(u8::from(browser.shows_download_button()));
-    if !browser.uses_ai() {
-        buttons * stride - MENU_BUTTON_GAP
-            + if browser.kind.is_private() && horizontal {
-                PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP
-            } else {
-                0.
-            }
-    } else {
-        (buttons + 1.) * stride
+    // The chosen buttons and the menu.
+    let buttons = shown(browser).len() as f32 + 1.;
+    let mut width = buttons * stride - MENU_BUTTON_GAP;
+    if browser.kind.is_private() && horizontal {
+        width += PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP;
+    }
+    if shows_agent(browser) {
+        width += MENU_BUTTON_GAP
             + if compact {
                 MENU_BUTTON_SIZE
             } else {
                 AGENT_WIDTH
-            }
+            };
     }
+    width
 }
 
 pub(super) fn render(
@@ -53,16 +84,11 @@ pub(super) fn render(
     } else {
         "Ads and trackers are not blocked here"
     };
-    let buttons = [
-        ("extensions-menu", "extension", 17., Popup::Extensions),
-        ("shields-menu", shield, 17., Popup::Shields),
-        ("profile", "", 22., Popup::Profile),
-    ];
     div()
         .flex()
         .items_center()
         .gap(px(MENU_BUTTON_GAP))
-        .when(browser.uses_ai(), |row| {
+        .when(shows_agent(browser), |row| {
             row.child(
                 div()
                     .id("agent-mode")
@@ -89,21 +115,20 @@ pub(super) fn render(
                     .on_click(cx.listener(|view, _, window, cx| view.show_full_agent(window, cx))),
             )
         })
-        .when(browser.shows_download_button(), |row| {
-            row.child(
-                chrome_button("download-circle", MENU_BUTTON_SIZE, palette, true).on_click(
-                    cx.listener(|view, _, window, cx| {
-                        view.open_builtin("sid://settings/downloads/history", window, cx)
-                    }),
-                ),
-            )
-        })
-        .children(
-            buttons
-                .into_iter()
-                .filter(|(_, _, _, popup)| *popup != Popup::Profile || !browser.kind.is_private())
-                .map(|(id, glyph, size, popup)| {
-                    round_button(id, MENU_BUTTON_SIZE, palette, true)
+        .children(shown(browser).into_iter().map(|button| {
+            let page = match button {
+                Button::Downloads => ("download-circle", "sid://settings/downloads/history"),
+                Button::Bookmarks => ("bookmarks-stack", "sid://settings/bookmarks"),
+                Button::History => ("history", "sid://settings/history"),
+                Button::Share => ("external", ""),
+                Button::Menu(popup) => {
+                    let (id, glyph, size) = match popup {
+                        Popup::Extensions => ("extensions-menu", "extension", 17.),
+                        Popup::Shields => ("shields-menu", shield, 17.),
+                        Popup::ReadingList => ("reading-list-menu", "reading-list", 17.),
+                        _ => ("profile", "", 22.),
+                    };
+                    return round_button(id, MENU_BUTTON_SIZE, palette, true)
                         .when(browser.popup == Some(popup), |button| {
                             button.bg(rgb(palette.wash))
                         })
@@ -127,8 +152,20 @@ pub(super) fn render(
                         .on_click(cx.listener(move |view, _, window, cx| {
                             view.toggle_popup(popup, window, cx)
                         }))
-                }),
-        )
+                        .into_any_element();
+                }
+            };
+            let (glyph, address) = page;
+            chrome_button(glyph, MENU_BUTTON_SIZE, palette, true)
+                .on_click(cx.listener(move |view, _, window, cx| {
+                    if button == Button::Share {
+                        view.share_page(window, cx);
+                    } else {
+                        view.open_builtin(address, window, cx);
+                    }
+                }))
+                .into_any_element()
+        }))
         .when(browser.kind.is_private() && horizontal, |row| {
             row.child(private_badge(browser.kind, palette))
         })

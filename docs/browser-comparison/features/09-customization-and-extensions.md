@@ -14,12 +14,12 @@
 | [Light and dark appearance](#cust-dark) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Accent color / per-profile color](#cust-accent) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Customize new tab / start page](#cust-ntp) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
-| [Choose which toolbar buttons appear](#cust-toolbar) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Choose which toolbar buttons appear](#cust-toolbar) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Remap keyboard shortcuts](#cust-shortcuts) | — | 🟡 | 🟡 | ❔ | 🟡 | ✅ | ✅ | ✅ |
 | [Side panel for tools / web apps / bookmarks](#cust-side_panel) | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | 🟡 |
 | [Default fonts and font size](#cust-fonts) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Mouse gestures (beyond swipe back/forward)](#cust-gestures) | — | — | 🧩 | 🟡 | 🟡 | 🧩 | — | ❔ |
-| **Score** | **54** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
+| **Score** | **58** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
 
 ## Details
 
@@ -151,7 +151,7 @@
 
 `cust.toolbar`
 
-- **Sid** 🟡 Partial: Only whether to show the Home and Downloads buttons ([`crates/desktop/src/pages/settings/appearance.rs:15`](../../../crates/desktop/src/pages/settings/appearance.rs#L15))
+- **Sid** ✅ Yes: Settings > Appearance > Customize your toolbar: Home, Downloads, Forward, Bookmarks, History, Reading list, Share, Extensions, Ad and tracker blocking and the Agent button, each on or off (2026-12-04, compiled, not run) ([`crates/desktop/src/toolbar/trailing.rs`](../../../crates/desktop/src/toolbar/trailing.rs), [`crates/desktop/src/pages/settings/appearance.rs`](../../../crates/desktop/src/pages/settings/appearance.rs))
 - **sid-browser** 🟡 Partial: Only about showing home and download buttons and pinning extensions. No free arrangement (`apps/views/ui/shell/settings/appearance.js:157`)
 - **Chrome** ✅ Yes: Add and remove buttons in 'Customize Chrome > Toolbar' †
 - **Edge** ✅ Yes: Choose which toolbar buttons (such as split screen) to show in Settings > Appearance ([explore.microsoft.com](<https://explore.microsoft.com/en-us/edge/features/split-screen>))

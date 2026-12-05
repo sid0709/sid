@@ -33,6 +33,36 @@ pub use shields::{ShieldPreferences, shield_host};
 pub use site::{SitePermission, SitePreferences, SiteRule};
 pub use theme::{ThemeTint, TintColor};
 
+/// The toolbar's optional buttons, besides Home and Downloads, which the profile keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ToolbarButtons {
+    pub forward: bool,
+    pub bookmarks: bool,
+    pub history: bool,
+    pub reading_list: bool,
+    pub share: bool,
+    pub extensions: bool,
+    pub shields: bool,
+    /// The Agent button; the agent stays a shortcut away when it is hidden.
+    pub agent: bool,
+}
+
+impl Default for ToolbarButtons {
+    fn default() -> Self {
+        Self {
+            forward: true,
+            bookmarks: false,
+            history: false,
+            reading_list: false,
+            share: false,
+            extensions: true,
+            shields: true,
+            agent: true,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BrowserPreferences {
@@ -63,6 +93,7 @@ pub struct BrowserPreferences {
     /// Every AI feature is off for the profile: no agent panel, Full Agent, Lasso, AI tab
     /// grouping or Ask in the address bar, and no call to a model.
     pub ai_off: bool,
+    pub toolbar: ToolbarButtons,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -180,4 +211,17 @@ pub fn site_origin(input: &str) -> Option<String> {
             .origin()
             .ascii_serialization(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_older_profile_keeps_the_toolbar_it_had() {
+        let preferences: BrowserPreferences = serde_json::from_str("{}").unwrap();
+        let toolbar = preferences.toolbar;
+        assert!(toolbar.forward && toolbar.extensions && toolbar.shields && toolbar.agent);
+        assert!(!toolbar.bookmarks && !toolbar.history && !toolbar.reading_list && !toolbar.share);
+    }
 }

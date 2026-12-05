@@ -102,7 +102,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Payment card autofill | todo | |
 | HTTPS-first fallback and warning | done | `scheme/https.rs` keeps the window's policy and the sites let through over HTTP; the page's request handler records the upgrade and the load handler sends `HttpsUnavailable` when the upgraded load fails; `window/https_fallback.rs` shows the bar. Tests: upgrade rules, exceptions, fallback only for the upgraded address. Manual: with Always use HTTPS on, open `http://http.badssl.com/` (no HTTPS) and continue; open a site with HTTPS and see no bar |
 | Manage extensions in the browser | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
-| Choose toolbar buttons | todo | |
+| Choose toolbar buttons | done | `ToolbarButtons` in the profile's preferences (committed by `apply_changes`); the toolbar builds its round buttons from one list for both layout width and drawing, which also fixes the width of a non-private window with AI off (one button short before). Test: older profiles keep their buttons. Manual: turn each button on and off, with the window narrow |
 | AI off switch | done | Suggested 11 |
 | sid:// diagnostic pages | partial | Unavailable ones now say so; Chromium WebUI is not routed (needs a run to see which CEF serves) |
 | Spelling suggestions | done | Suggestions and Add to Dictionary in the field menu |

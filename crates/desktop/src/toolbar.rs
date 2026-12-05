@@ -69,7 +69,10 @@ pub(crate) fn render(
     };
     let padding = if horizontal { 12. } else { 4. };
     let trailing_inset = trailing_inset(horizontal);
-    let nav_buttons = 3 + u8::from(hidden_tabs) + u8::from(browser.profile.show_home_button);
+    let nav_buttons = 2
+        + u8::from(browser.profile.preferences.toolbar.forward)
+        + u8::from(hidden_tabs)
+        + u8::from(browser.profile.show_home_button);
     let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP)
         - MENU_BUTTON_GAP
         + if hidden_tabs && browser.kind.is_private() {
@@ -159,7 +162,9 @@ fn navigation(
                 })
         })
         .child(navigation_button(true, nav.can_go_back, palette, cx))
-        .child(navigation_button(false, nav.can_go_forward, palette, cx))
+        .when(browser.profile.preferences.toolbar.forward, |row| {
+            row.child(navigation_button(false, nav.can_go_forward, palette, cx))
+        })
         .child(
             chrome_button(
                 if nav.loading { "close" } else { "reload" },
