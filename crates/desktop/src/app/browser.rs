@@ -4,7 +4,7 @@ use browser_core::{NEW_TAB, Profile, Session, Tabs};
 use engine_cef::Storage;
 use gpui::{App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 
-use crate::window::{BrowserWindow, initial_profile, initial_tabs, local_now};
+use crate::window::{BrowserWindow, demo_data, initial_profile, initial_tabs, local_now};
 
 use super::{Profiles, directory, profile_state::ProfileStore, update_profiles};
 
@@ -131,7 +131,7 @@ pub(crate) fn open_browser(
     }
     .into_iter();
     let mut tabs = restored.next().map(Tabs::restore).unwrap_or_else(|| {
-        if id == 0 && profile.restore_session && crash.is_none() {
+        if id == 0 && profile.restore_session && crash.is_none() && demo_data() {
             initial_tabs(local_now().date().to_julian_day())
         } else {
             startup_tabs(&profile)
@@ -230,7 +230,7 @@ fn profile_store(id: u64, cx: &mut App) -> Rc<ProfileStore> {
             Some(Profile::default())
         })
         .unwrap_or_else(|| {
-            if id == 0 {
+            if id == 0 && demo_data() {
                 initial_profile()
             } else {
                 Profile::default()

@@ -14,6 +14,7 @@ mod display;
 mod downloads;
 mod extensions;
 mod find;
+mod history_days;
 mod icons;
 mod languages;
 mod lasso;

@@ -64,7 +64,7 @@ pub(super) fn all_sites(snap: &PageSnapshot) -> String {
     let sites: BTreeSet<String> = snap
         .history
         .iter()
-        .map(|(_, address)| address.as_str())
+        .map(|visit| visit.address.as_str())
         .chain(snap.site.rules.keys().map(String::as_str))
         .chain(snap.site.cookie_exceptions.iter().map(String::as_str))
         .chain(snap.preferences.web.site_zoom.keys().map(String::as_str))

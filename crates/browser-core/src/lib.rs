@@ -34,7 +34,10 @@ pub use preferences::{
     TRANSLATION_LANGUAGES, ThemeTint, TintColor, WebPreferences, automatic_download_type, model_id,
     shield_host, site_origin, translation_language,
 };
-pub use profile::{Bookmark, BookmarkBar, Link, Profile, ProfileTransfer, SearchEngine, Theme};
+pub use profile::{
+    Bookmark, BookmarkBar, HISTORY_LIMIT, Link, Profile, ProfileFiles, ProfileTransfer,
+    SearchEngine, Theme,
+};
 pub use profiles::{ProfileDirectory, ProfileIdentity};
 pub use proxy::{ProxyKind, ProxySettings};
 

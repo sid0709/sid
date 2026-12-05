@@ -12,14 +12,14 @@
 | [Import and export bookmarks](#lib-bm_import_export) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Reading list / read later](#lib-reading_list) | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ❔ |
 | [Collect pages/clips into collections or boards](#lib-collections) | — | — | — | — | — | — | — | ❔ |
-| [History page grouped by day, searchable](#lib-history) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [History page grouped by day, searchable](#lib-history) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Ask or search history in natural language](#lib-history_ai) | — | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [Clear browsing data by range and type](#lib-clear_data) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Progress, pause/resume/cancel/retry, show in folder](#lib-downloads) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Warns about or blocks dangerous downloads](#lib-download_safety) | — | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Drag a finished download into other apps](#lib-download_drag) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Choose download folder or ask each time](#lib-download_location) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **46** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
+| **Score** | **50** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
 
 ## Details
 
@@ -121,7 +121,7 @@
 
 `lib.history`
 
-- **Sid** 🟡 Partial: Searchable flat list, up to 200 entries and one per URL, no grouping by date ([`crates/browser-core/src/profile.rs:192`](../../../crates/browser-core/src/profile.rs#L192))
+- **Sid** ✅ Yes: History page grouped by day (Today, Yesterday, dates; imported pages under Earlier) with search. Up to 10,000 pages, one entry a page, kept in `history.jsonl` beside the profile so a visit adds one line (2026-12-04, compiled, not run) ([`crates/desktop/src/pages/settings/history_days.rs`](../../../crates/desktop/src/pages/settings/history_days.rs), [`crates/browser-core/src/profile/history.rs`](../../../crates/browser-core/src/profile/history.rs))
 - **sid-browser** ✅ Yes: ⌘Y search and delete visit history (`apps/macos/Sources/App/App/SidBrowserApp.swift:305@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘Y: by date, with search. Pages visited by auto browse are marked with a Gemini icon ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
 - **Edge** ✅ Yes: History page: by date, search, tabs from other devices †

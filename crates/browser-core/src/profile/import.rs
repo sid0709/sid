@@ -29,7 +29,7 @@ impl Profile {
             });
         }
 
-        let capacity = 200_usize.saturating_sub(self.history.len());
+        let capacity = super::HISTORY_LIMIT.saturating_sub(self.history.len());
         let mut known_history = self.history.iter().map(|page| page.url.clone()).collect();
         let before = self.history.len();
         self.history

@@ -36,7 +36,7 @@ mod translation;
 mod view;
 
 pub(crate) use profile::ProfileWriter;
-pub(crate) use profile::{DIALS, initial_profile, initial_tabs};
+pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
 
 use std::{path::PathBuf, time::Duration};
 
@@ -512,8 +512,21 @@ impl BrowserWindow {
     }
 }
 
+/// The offset of local time, read at startup before any thread starts: later it cannot be
+/// read soundly, and `now_local` gives up.
+static LOCAL_OFFSET: std::sync::OnceLock<time::UtcOffset> = std::sync::OnceLock::new();
+
+pub(crate) fn set_local_offset(offset: time::UtcOffset) {
+    let _ = LOCAL_OFFSET.set(offset);
+}
+
 pub(crate) fn local_now() -> time::OffsetDateTime {
-    time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
+    match LOCAL_OFFSET.get() {
+        Some(offset) => time::OffsetDateTime::now_utc().to_offset(*offset),
+        None => {
+            time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
+        }
+    }
 }
 
 fn visible_address(tabs: &Tabs) -> String {

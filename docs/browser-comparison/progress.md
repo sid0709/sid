@@ -27,7 +27,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | 2 | Link opening behavior | done | Before this branch (2026-12-04) |
 | 3 | Login and payment popups keep `window.opener` | done (macOS) | `engine-cef/src/popups.rs`, `browser-core/src/tabs/popups.rs`, `desktop/src/window/page_popups.rs`. Windows and Linux keep the old behavior: their hosts need an `adopt` that could not be compiled here. Tests: tab placement and ids, engine bookkeeping, which addresses keep the opener. Manual: an OAuth popup (e.g. sign in with Google on a test site), `window.close()` in a popup closes only its tab |
 | 4 | Save tabs often, restore after a crash | done | Before this branch (2026-12-04) |
-| 5 | First-run demo data, 200-entry history cap | todo | |
+| 5 | First-run demo data, 200-entry history cap | done | Demo tabs and bookmarks only with `SID_DEMO=1`. History: 10,000 pages in `history.jsonl` (append per visit, whole rewrite on clear/edit/merge or at twice the limit), page grouped by day. Tests: append vs rewrite, migration from `browser.json`, limit, day grouping. Manual: first run with an empty data dir; history page after a day change |
 | 6 | Shortcuts shown but not bound; hard reload, ⌘1–9, back/forward list | todo | |
 | 7 | Address bar suggestions | done | Before this branch (2026-12-04) |
 | 8 | Download pause/resume/cancel and warnings | todo | |
@@ -90,7 +90,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Bookmark folders: nesting | todo | |
 | Bookmark manager: tree, edit, move | todo | |
 | Bookmark HTML export | todo | |
-| History grouped by day, more than 200 | todo | Same as suggested 5 |
+| History grouped by day, more than 200 | done | Same as suggested 5 |
 | Clear cookies and cache by time range | todo | |
 | Download pause/resume/cancel/retry, open item | todo | Same as suggested 8 |
 | Account sync | todo | |

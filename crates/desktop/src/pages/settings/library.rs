@@ -29,7 +29,7 @@ pub(super) fn history(url: &InternalUrl, snap: &PageSnapshot) -> String {
             return body;
         }
     }
-    body + &links(url, &snap.history, "History is empty", "Search history")
+    body + &super::history_days::render(url, &snap.history)
 }
 
 pub(super) fn bookmarks(url: &InternalUrl, snap: &PageSnapshot) -> String {

@@ -32,10 +32,11 @@ A suggested order determined by looking at how many browsers support each item, 
 - **How:** When tabs change, batch briefly and then save (already uses temp file replacement). Mark abnormal exits to ask ‘Restore?’ on the next run, and add a renderer crash screen.
 - **Estimated size:** Small–medium
 
-### 5. Clean up first-run data and history limit
+### 5. Clean up first-run data and history limit (done 2026-12-04, compiled, not run)
 
 - **Why:** New users receive demo tabs and bookmarks, and visit history is cut off at 200.
 - **How:** Move the sample data of initial_tabs and initial_profile to demo only, and change how visit history is stored to raise the limit greatly.
+- **Done:** a first run starts with the start page and an empty library; the sample tabs and bookmarks come only with `SID_DEMO=1`. History keeps 10,000 pages in `history.jsonl` beside the profile, one visit a line, so a visit no longer rewrites the whole profile; older profiles move their history there on the next save. The history page groups pages by day, in local time read at startup.
 - **Estimated size:** Small
 
 ### 6. Actually wire up the displayed shortcuts
@@ -104,7 +105,7 @@ A suggested order determined by looking at how many browsers support each item, 
 
 - Link handling: on macOS a page's popup (sign-in, payment) now becomes a tab right after its opener and keeps `window.opener`; on Windows and Linux it still opens as a new tab with the opener severed (2026-12-04, compiled, not run). ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run. A background tab from ⌘ or middle click starts loading at once.
 - Gaps in everyday basics: no hard reload, ⌘1–9 or back history list. Search suggestions are off by default. The ⌘P, ⌘U, ⇧⌘D and ⇧⌘B labels in context menus have no bindings, and there is also no macOS Edit/View/Window menu.
-- Data safety: the session is written as tabs change (at most every 2 seconds), after an abnormal exit the next launch asks whether to restore the session, and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history is capped at 200, and demo tabs and bookmarks are seeded on first run.
+- Data safety: the session is written as tabs change (at most every 2 seconds), after an abnormal exit the next launch asks whether to restore the session, and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history keeps 10,000 pages, and the sample tabs and bookmarks come only with `SID_DEMO=1` (2026-12-04, compiled, not run).
 - Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or auto-update. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
 - Passwords and extensions: no save prompt, generation or TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.
@@ -133,7 +134,7 @@ A suggested order determined by looking at how many browsers support each item, 
 | [Standard WebDriver / BiDi support](features/11-developer-tools.md#dev-webdriver) | —  | — No WebDriver/chromedriver support | Chrome, Edge, Safari, Firefox, Brave |
 | [Plays H.264/AAC and DRM (Widevine/FairPlay) video](features/12-performance-and-media.md#perf-proprietary_codecs) | — Uses the CEF standard minimal distribution: H.264/AAC and DRM presumed unsupported (execution unverified) | 🟡 H.264/AAC included in the own engine build. Widevine DRM playback (Netflix etc.) unverified<br>`engine/build.sh:417` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Partial basics (at least 4 support it; Sid is partial): 33
+## Partial basics (at least 4 support it; Sid is partial): 32
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
@@ -148,7 +149,6 @@ A suggested order determined by looking at how many browsers support each item, 
 | [Bookmark folders, open all](features/05-bookmarks-history-and-downloads.md#lib-folders) | 🟡 Only one folder level (no nesting). Open all, in a new window, or as a group | ✅ Folders and subfolders, folder menus<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:288@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Edit, move, search bookmarks](features/05-bookmarks-history-and-downloads.md#lib-manager) | 🟡 sid://bookmarks is a flat search list. Edit and move are in the context menu; no tree manager | ✅ ⌥⌘B sid://bookmarks manager<br>`apps/macos/Sources/App/Browser/SidPages.swift:152@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Import and export bookmarks](features/05-bookmarks-history-and-downloads.md#lib-bm_import_export) | 🟡 Chrome/Edge/Safari and HTML import (flattened into one folder). No HTML export | 🟡 Only Chrome/Safari import. No HTML file import or export<br>`crates/core/src/import/chrome.rs` | Chrome, Edge, Safari, Firefox, Brave, Aside |
-| [History page grouped by day, searchable](features/05-bookmarks-history-and-downloads.md#lib-history) | 🟡 Searchable flat list, up to 200 entries and one per URL, no grouping by date | ✅ ⌘Y search and delete visit history<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:305@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Clear browsing data by range and type](features/05-bookmarks-history-and-downloads.md#lib-clear_data) | 🟡 Choose items and time range in Settings > Privacy. Cookies, cache etc. only for all time | ✅ Settings > Privacy: choose time range; history, downloads, cookies, cache, passwords, autofill, permissions, conversations<br>`apps/views/ui/shell/settings/privacy.js:139` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Progress, pause/resume/cancel/retry, show in folder](features/05-bookmarks-history-and-downloads.md#lib-downloads) | 🟡 Progress display and list (current run only, up to 200). No pause, cancel, retry or open item; only open folder | ✅ ⇧⌘J (panel ⌥⌘L) list, pause, resume, retry, auto-open by type<br>`apps/macos/Sources/App/Browser/Downloads.swift:214@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Sync bookmarks, history, tabs, passwords across devices](features/06-profiles-and-sync.md#sync-account) | 🟡 No account sync. Manual WebDAV (HTTPS) Merge & sync: only bookmarks, history, reading list and shortcuts | 🖼️ E2EE sync client and UI exist but do not work because the service URL is empty. No server code<br>`apps/macos/Config/Info.plist:100`, `crates/core/src/sync/service.rs:109` | Chrome, Edge, Safari, Firefox, Brave, Aside |

@@ -109,6 +109,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     // Read before any thread starts: after that, the local offset cannot be read soundly.
     if let Ok(offset) = time::UtcOffset::current_local_offset() {
         sid_harness::prompt::set_utc_offset(i64::from(offset.whole_seconds()));
+        crate::window::set_local_offset(offset);
     }
     let root = data_dir()?;
     // Before the data folder is read or CEF starts: a Sid already running here takes the launch.

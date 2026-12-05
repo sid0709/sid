@@ -47,7 +47,7 @@ pub(crate) struct PageSnapshot {
     pub(super) profile_path: String,
     pub(super) profiles: Vec<browser_core::ProfileIdentity>,
     pub(super) profile_id: Option<u64>,
-    pub(super) history: Vec<(String, String)>,
+    pub(super) history: Vec<Visit>,
     pub(super) bookmarks: Vec<(String, String)>,
     pub(super) tabs: Vec<(String, String)>,
 }
@@ -105,16 +105,29 @@ pub(super) fn snapshot(
         profile_path: path.into(),
         profiles: Vec::new(),
         profile_id: None,
-        history: pairs(&profile.history),
+        history: visits(&profile.history),
         bookmarks: bookmark_pairs(&profile.bookmarks),
         tabs: Vec::new(),
     }
 }
 
-fn pairs(links: &[Link]) -> Vec<(String, String)> {
+/// A page in history, for the history page.
+#[derive(Clone)]
+pub(super) struct Visit {
+    pub(super) title: String,
+    pub(super) address: String,
+    /// When it was last visited, in seconds since 1970; none for an imported page.
+    pub(super) at: Option<u64>,
+}
+
+fn visits(links: &[Link]) -> Vec<Visit> {
     links
         .iter()
-        .map(|link| (link.title.clone(), link.url.clone()))
+        .map(|link| Visit {
+            title: link.title.clone(),
+            address: link.url.clone(),
+            at: link.visited_at,
+        })
         .collect()
 }
 

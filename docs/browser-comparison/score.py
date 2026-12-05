@@ -69,6 +69,59 @@ def percent(points, total):
     return int(points * 100 / total + 0.5) if total else 0
 
 
+def write_tables():
+    """Writes every category's Score row and the guide README's coverage and category tables
+    from the cells."""
+    readme = (HERE / "README.md").read_text()
+    totals, counts = {}, {}
+    for path in sorted((HERE / "features").glob("*.md")):
+        browsers, rows, written = table(path)
+        if not browsers:
+            continue
+        scores = []
+        for column, browser in enumerate(browsers):
+            marks = [mark(row[column]) for row in rows]
+            points, total = score(marks)
+            scores.append(percent(points, total))
+            if path.name != EXCLUDED:
+                kept = totals.setdefault(browser, [0, 0])
+                kept[0] += points
+                kept[1] += total
+                tally = counts.setdefault(browser, dict.fromkeys(MARKS.values(), 0))
+                for m in marks:
+                    tally[m] += 1
+        text = path.read_text()
+        old = "| **Score** | " + " | ".join(f"**{value}**" for value in written) + " |"
+        new = "| **Score** | " + " | ".join(f"**{value}**" for value in scores) + " |"
+        path.write_text(text.replace(old, new, 1))
+        lines = readme.splitlines()
+        for index, line in enumerate(lines):
+            if line.startswith("| [") and f"(features/{path.name})" in line:
+                head = line.split("|")[1]
+                lines[index] = f"|{head}| " + " | ".join(str(value) for value in scores) + " |"
+        readme = "\n".join(lines) + "\n"
+    lines = readme.splitlines()
+    for index, line in enumerate(lines):
+        name = line.split("|")[1].strip() if line.startswith("| ") else ""
+        if name in counts and len(line.split("|")) == 10:
+            t, (points, total) = counts[name], totals[name]
+            lines[index] = (f"| {name} | {t['yes']} | {t['partial']} | {t['extension']} | "
+                            f"{t['ui']} | {t['no']} | {t['unknown']} | {percent(points, total)} |")
+    (HERE / "README.md").write_text("\n".join(lines) + "\n")
+    # Each browser's profile opens with its count and score.
+    profiles = (HERE / "browsers.md").read_text().splitlines()
+    browser = None
+    for index, line in enumerate(profiles):
+        if line.startswith("## "):
+            browser = line[3:].strip()
+        elif browser in counts and "non-platform features supported, score" in line:
+            points, total = totals[browser]
+            profiles[index] = (f"{counts[browser]['yes']} of {total} non-platform features "
+                               f"supported, score {percent(points, total)}.")
+            browser = None
+    (HERE / "browsers.md").write_text("\n".join(profiles) + "\n")
+
+
 def main():
     totals, counts, problems = {}, {}, []
     for path in sorted((HERE / "features").glob("*.md")):
@@ -106,4 +159,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--gaps"]:
         gaps()
         sys.exit(0)
+    if sys.argv[1:] == ["--write"]:
+        write_tables()
     sys.exit(main())

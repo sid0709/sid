@@ -47,13 +47,18 @@ pub(crate) fn load_json<T: serde::de::DeserializeOwned>(path: &Path) -> io::Resu
 }
 
 pub(crate) fn save_json<T: serde::Serialize>(value: &T, path: &Path) -> io::Result<()> {
+    save_bytes(&serde_json::to_vec(value)?, path)
+}
+
+/// Replaces the file at `path` with `bytes` in one step, so that it is never half written.
+pub(crate) fn save_bytes(bytes: &[u8], path: &Path) -> io::Result<()> {
     let parent = path
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     fs::create_dir_all(parent)?;
     let mut file = tempfile::NamedTempFile::new_in(parent)?;
-    serde_json::to_writer(file.as_file_mut(), value)?;
+    io::Write::write_all(file.as_file_mut(), bytes)?;
     file.as_file().sync_all()?;
     file.persist(path)?;
     Ok(())
