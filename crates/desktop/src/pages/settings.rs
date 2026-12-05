@@ -25,6 +25,7 @@ mod performance;
 mod plugins;
 mod privacy;
 mod profiles;
+mod runs;
 mod search;
 mod sections;
 mod shields;

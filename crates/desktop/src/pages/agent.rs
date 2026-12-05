@@ -42,6 +42,8 @@ pub(super) struct AgentView {
     /// The provider whose key the agent runs on.
     pub in_use: Option<KeyProvider>,
     pub key_result: Option<KeyResult>,
+    /// The folder the runs are kept in.
+    pub runs: Option<std::path::PathBuf>,
     catalog: CatalogSummary,
 }
 
@@ -62,6 +64,7 @@ impl AgentView {
             .collect();
         let catalog = hub.catalog();
         Self {
+            runs: (!incognito).then(|| hub.runs_folder()),
             settings: hub.settings(),
             running,
             show_panel,

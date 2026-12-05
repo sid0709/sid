@@ -31,11 +31,11 @@
 | [Ask about pages visited earlier](#ai-history_recall) | — | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [Agent fills forms from user's stored info/files](#ai-form_fill) | ✅ | ✅ | 🟡 | 🟡 | — | 🟡 | ❔ | ✅ |
 | [Passwords/secrets used by agent without sending them to the model](#ai-secret_handling) | ✅ | ✅ | 🟡 | 🟡 | — | — | ❔ | ✅ |
-| [Task history with steps / screenshots](#ai-run_history) | 🟡 | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
+| [Task history with steps / screenshots](#ai-run_history) | ✅ | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
 | [Answers cite the page text or sources used](#ai-citations) | 🟡 | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
 | [Start page built around tasks / agent](#ai-start_page) | 🟡 | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
 | [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **71** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| **Score** | **72** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 
@@ -422,7 +422,7 @@
 
 `ai.run_history`
 
-- **Sid** 🟡 Partial: Diary: runs by date (type, status, duration). Steps and screenshots exist only as files in the runs folder ([`crates/desktop/src/pages/settings/diary.rs:7`](../../../crates/desktop/src/pages/settings/diary.rs#L7))
+- **Sid** ✅ Yes: Diary: runs by date (type, status, duration), and Steps and screens of each run (sid://settings/system/runs): the kept runs, newest first, each with its task and, on its own page, every step (status, what the model said, its actions) beside a thumbnail of the screen it saw, and the screen the run ended on (2026-12-04, compiled, not run) ([`crates/desktop/src/pages/settings/runs.rs`](../../../crates/desktop/src/pages/settings/runs.rs))
 - **sid-browser** ✅ Yes: Conversation history and step collapsing, Diary by date, `sid runs show --trace` (`crates/core/src/diary.rs:1`, `crates/cli/src/main.rs:283`)
 - **Chrome** 🟡 Partial: Gemini chat history + task icons in Chrome history for visited sites. Step-by-step screenshot logs unconfirmed ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
 - **Edge** 🟡 Partial: Prompts, responses, and task records remain in chat history, and screenshots are retained for up to 30 days ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/copilot/browse-with-copilot>))

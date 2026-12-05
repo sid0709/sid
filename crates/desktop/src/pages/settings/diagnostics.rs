@@ -43,6 +43,18 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
             "Policy", "info", "Enterprise policies applied to this browser.", policy_page(snap), "",
         ),
         "blocked" => make("Site blocked", "info", "", blocked(&url.query), ""),
+        "runs" => {
+            let runs = snap.agent.as_ref().and_then(|view| view.runs.clone());
+            let chosen = url::form_urlencoded::parse(url.query.as_bytes())
+                .find(|(key, _)| key == "run")
+                .map(|(_, value)| value.into_owned());
+            let body = match (&runs, chosen) {
+                (None, _) => card(&row("Runs are kept in regular windows.", "", "")),
+                (Some(runs), Some(run)) => super::runs::detail(runs, &run),
+                (Some(runs), None) => super::runs::list(runs),
+            };
+            make("Agent runs", "steps", "Each run's task, its steps and the screens the agent saw.", body, "")
+        }
         "untrusted" if CHROMIUM_EMBEDDED_PAGES.contains(&suffix) => make(
             "Embedded Chromium page", "info", "", card(&row("Chromium interface frame", suffix, "")), "",
         ),
