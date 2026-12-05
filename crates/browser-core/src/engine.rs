@@ -48,6 +48,10 @@ pub struct PageMenu {
     pub can_copy: bool,
     pub can_paste: bool,
     pub can_select_all: bool,
+    /// The misspelled word under the pointer in a field, if any, and the spell checker's
+    /// suggestions for it.
+    pub misspelled: String,
+    pub suggestions: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug)]

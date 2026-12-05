@@ -84,9 +84,9 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | iOS/iPadOS app | todo | |
 | Android app | todo | |
 | Site info panel: certificate | todo | |
-| Translate selected text | todo | |
+| Translate selected text | done | Selection menu, proxy-aware (`window/translation/selection.rs`) |
 | Save page to disk | todo | |
-| Context menus: media items, spelling suggestions | todo | |
+| Context menus: media items, spelling suggestions | partial | Spelling suggestions done; media items left |
 | Bookmark folders: nesting | todo | |
 | Bookmark manager: tree, edit, move | todo | |
 | Bookmark HTML export | todo | |
@@ -105,7 +105,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Choose toolbar buttons | todo | |
 | AI off switch | done | Suggested 11 |
 | sid:// diagnostic pages | partial | Unavailable ones now say so; Chromium WebUI is not routed (needs a run to see which CEF serves) |
-| Spelling suggestions | todo | |
+| Spelling suggestions | done | Suggestions and Add to Dictionary in the field menu |
 | Reduced motion in native UI | todo | |
 | Dock menu / Windows jump list | todo | |
 | Share sheet on Windows | todo | |
@@ -117,7 +117,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 
 | Feature | Status | Notes |
 |---|---|---|
-| Visual search on an image | todo | |
+| Visual search on an image | done | Search Image with Google Lens |
 | Media controls across tabs | todo | |
 | Per-profile user agent / fingerprint | todo | |
 | Chrome Web Store extensions in normal tabs | todo | |

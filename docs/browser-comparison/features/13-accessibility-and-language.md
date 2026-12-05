@@ -10,11 +10,11 @@
 | [Live captions for audio/video](#a11y-live_caption) | — | 🟡 | ✅ | ❔ | ✅ | — | ❔ | ❔ |
 | [Highlight focused object](#a11y-focus) | — | — | ✅ | ✅ | ✅ | ❔ | ❔ | ❔ |
 | [Minimum font size](#a11y-min_font) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Spell check with custom dictionary](#a11y-spellcheck) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Spell check with custom dictionary](#a11y-spellcheck) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Automatic image descriptions / alt text](#a11y-image_desc) | — | — | ✅ | ✅ | 🟡 | 🟡 | ❔ | ❔ |
 | [Browser UI and pages exposed to screen readers](#a11y-screen_reader) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Respects or offers reduced motion](#a11y-reduced_motion) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **38** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
+| **Score** | **44** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
 
 ## Details
 
@@ -86,7 +86,7 @@
 
 `a11y.spellcheck`
 
-- **Sid** 🟡 Partial: Chromium spellcheck + languages and user words. Because it uses its own right-click menu, there are no correction suggestion items ([`crates/engine-cef/src/runtime/preferences.rs:110`](../../../crates/engine-cef/src/runtime/preferences.rs#L110))
+- **Sid** ✅ Yes: Chromium spellcheck + languages and user words; Sid's own right-click menu now shows up to five suggestions for a misspelled word and Add to Dictionary (2026-12-04, compiled, not run) ([`crates/engine-cef/src/runtime/preferences.rs:110`](../../../crates/engine-cef/src/runtime/preferences.rs#L110))
 - **sid-browser** ✅ Yes: Settings > Languages spellcheck on/off, manage the list of words learned by the Mac (`apps/views/ui/shell/settings/languages.js:132`)
 - **Chrome** ✅ Yes: Basic/Enhanced spell check, custom dictionary editing †
 - **Edge** ✅ Yes: Spell check (Basic/Microsoft Editor), custom dictionary †

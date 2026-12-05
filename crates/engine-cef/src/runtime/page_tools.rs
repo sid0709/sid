@@ -1,7 +1,7 @@
 use std::sync::mpsc;
 
 use browser_core::{EditCommand, TabId};
-use cef::{ImplTaskManager as _, TaskInfo, task_manager_get};
+use cef::{CefString, ImplBrowserHost as _, ImplTaskManager as _, TaskInfo, task_manager_get};
 
 use super::Engine;
 
@@ -42,6 +42,13 @@ impl Engine {
                 .find(|(_, page)| page.browser_id() == browser)
                 .map(|(id, _)| *id)
         })
+    }
+
+    /// Replaces the misspelled word the page's menu was opened on.
+    pub fn replace_misspelling(&self, id: TabId, word: &str) {
+        if let Some(host) = self.pages.get(&id).and_then(|page| page.host()) {
+            host.replace_misspelling(Some(&CefString::from(word)));
+        }
     }
 
     pub fn edit_context(&self, id: TabId, frame: &str, command: EditCommand) {

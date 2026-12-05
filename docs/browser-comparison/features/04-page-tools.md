@@ -13,7 +13,7 @@
 | [Find in page](#page-find) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Reader mode](#page-reader) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Built-in full-page translation](#page-translate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Translate selected text](#page-translate_selection) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
+| [Translate selected text](#page-translate_selection) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
 | [Read page aloud (TTS)](#page-read_aloud) | — | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | 🟡 | ❔ |
 | [Capture visible area / region / full page from the browser](#page-screenshot) | — | 🟡 | 🟡 | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Built-in PDF viewer](#page-pdf_view) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -23,7 +23,7 @@
 | [Force dark appearance on web content](#page-force_dark) | — | — | 🟡 | 🟡 | 🟡 | 🧩 | 🟡 | ✅ |
 | [Copy link to highlighted text](#page-text_fragment) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ | ✅ | ✅ |
 | [Link / image / selection / media / field context menus](#page-context_menu) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Visual search on an image or region](#page-visual_search) | 🟡 | ✅ | ✅ | ✅ | ✅ | 🟡 | ❔ | ✅ |
+| [Visual search on an image or region](#page-visual_search) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ❔ | ✅ |
 | [Install a site as an app / web app](#page-web_apps) | — | — | ✅ | ✅ | ✅ | — | ✅ | ❔ |
 | [Preview a link without leaving the page](#page-link_preview) | — | — | 🟡 | ❔ | ✅ | ✅ | ❔ | — |
 | [Picture-in-picture video](#page-pip) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -31,7 +31,7 @@
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | — | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **52** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **56** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -148,7 +148,7 @@
 
 `page.translate_selection`
 
-- **Sid** 🟡 Partial: After selecting, Lasso 'Translate' quick question (requires AI model and key) ([`crates/browser-core/src/preferences/lasso/shortcut.rs:118`](../../../crates/browser-core/src/preferences/lasso/shortcut.rs#L118))
+- **Sid** ✅ Yes: Right-click a selection > Translate Selection to (the translation language) shows Google's translation with Copy; it goes out the way the window's pages do, through a profile's proxy too. The Lasso Translate quick question still uses the AI model (2026-12-04, compiled, not run) ([`crates/desktop/src/window/translation/selection.rs`](../../../crates/desktop/src/window/translation/selection.rs))
 - **sid-browser** ✅ Yes: After selecting, right-click Translate Selection to (configured language) (`crates/core/src/menu/page.rs:282`)
 - **Chrome** ✅ Yes: Select text, then right-click > translate the selected text †
 - **Edge** ✅ Yes: Right-click to translate selected text †
@@ -283,7 +283,7 @@
 
 `page.context_menu`
 
-- **Sid** 🟡 Partial: Builds its own macOS native link, image, selection and input menus. No video/audio items or spelling suggestions ([`crates/engine-cef/src/client/context_menu.rs:45`](../../../crates/engine-cef/src/client/context_menu.rs#L45))
+- **Sid** 🟡 Partial: Builds its own macOS native link, image, selection and input menus; a misspelled word in a field gets the spell checker's suggestions and Add to Dictionary (2026-12-04, compiled, not run). No video/audio items ([`crates/engine-cef/src/client/context_menu.rs:45`](../../../crates/engine-cef/src/client/context_menu.rs#L45))
 - **sid-browser** ✅ Yes: Shared Rust right-click menu (extension items, translate, lens, PIP etc.) (`crates/core/src/menu/page.rs:244`)
 - **Chrome** ✅ Yes: Menus for links (Split View, Incognito), images (Lens), selections (translate, Gemini), and input fields (passwords) †
 - **Edge** ✅ Yes: Separate menus for links, images, selections, and input fields. The mini menu on Mac was removed in 143 ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -298,7 +298,7 @@
 
 `page.visual_search`
 
-- **Sid** 🟡 Partial: Lasso area 'Search image': sends the picture to an AI model to get a description and search term suggestions (key required). Not a lens search ([`crates/browser-core/src/preferences/lasso/shortcut.rs:123`](../../../crates/browser-core/src/preferences/lasso/shortcut.rs#L123))
+- **Sid** ✅ Yes: Right-click an image > Search Image with Google Lens opens Lens with the image's address (2026-12-04, compiled, not run). Lasso's area 'Search image' still asks the AI model for a description and search terms ([`crates/desktop/src/chrome/popup/native/page.rs`](../../../crates/desktop/src/chrome/popup/native/page.rs))
 - **sid-browser** ✅ Yes: Image right-click Search Image with Google Lens (`crates/core/src/menu/page.rs:244`)
 - **Chrome** ✅ Yes: Right-click > Search with Google Lens: drag over a screen area, results and follow-up questions in the side panel †
 - **Edge** ✅ Yes: Right-click image > Bing Visual Search (area selection) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

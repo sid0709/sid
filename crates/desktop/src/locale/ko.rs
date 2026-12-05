@@ -36,6 +36,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Task Manager" => "작업 관리자",
         // Context menus.
         "Add Folder..." => "폴더 추가...",
+        "Add to Dictionary" => "사전에 추가",
+        "No Spelling Suggestions" => "추천 단어 없음",
         "Add Page..." => "페이지 추가...",
         "Add Tab to New Group" => "새 그룹에 탭 추가",
         "Add Tab to New Split View" => "새 분할 화면에 탭 추가",
@@ -112,6 +114,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Saved Groups" => "저장된 그룹",
         "Search Tabs..." => "탭 검색...",
         "Search for Selected Text" => "선택한 텍스트 검색",
+        "Search Image with Google Lens" => "Google 렌즈로 이미지 검색",
         "Select All" => "모두 선택",
         "Separate Split View" => "분할 화면 해제",
         "Show Bookmark Bar" => "북마크바 표시",
@@ -166,6 +169,9 @@ pub(super) fn sentence(english: &str) -> Option<String> {
     let count = |rest: &str, end: &str| rest.strip_suffix(end).map(str::to_owned);
     if let Some(language) = english.strip_prefix("Translate to ") {
         return Some(format!("번역: {language}"));
+    }
+    if let Some(language) = english.strip_prefix("Translate Selection to ") {
+        return Some(format!("선택한 텍스트 번역: {language}"));
     }
     if let Some(rest) = english.strip_prefix("Open All (") {
         for (end, korean) in [

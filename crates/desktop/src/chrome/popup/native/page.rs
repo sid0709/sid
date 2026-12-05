@@ -112,6 +112,7 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
     }
     if let Some(image) = &browser.page_menu.image {
         let (open, save) = (image.clone(), image.clone());
+        let lens = lens_search(image);
         entries.extend([
             Entry::item("Open Image in New Tab", move |view, window, cx| {
                 view.open_bookmark_tabs(vec![open], None, window, cx);
@@ -121,6 +122,12 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             })
             .enabled(web_address(image).is_some()),
             copy("Copy Image Address", image.clone()),
+            Entry::item("Search Image with Google Lens", move |view, window, cx| {
+                if let Some(lens) = lens {
+                    view.open_url(lens, true, window, cx);
+                }
+            })
+            .enabled(lens_search(image).is_some()),
             Separator,
         ]);
     }
@@ -139,14 +146,16 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
         .enabled(enabled)
     };
     if menu.editable {
-        return vec![
+        let mut entries = spelling(menu, id);
+        entries.extend([
             Entry::item("Autofill…", BrowserWindow::fill_page).enabled(browser.can_fill_page()),
             edit("Cut", EditCommand::Cut, menu.can_cut),
             edit("Copy", EditCommand::Copy, menu.can_copy),
             edit("Paste", EditCommand::Paste, menu.can_paste),
             edit("Select All", EditCommand::SelectAll, menu.can_select_all),
             Separator,
-        ];
+        ]);
+        return entries;
     }
     if menu.has_selection {
         let selected = menu.selection.clone();
@@ -161,6 +170,13 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
         let mut entries = vec![copy("Copy", selected.clone())];
         if let Some(link) = highlight {
             entries.push(copy("Copy Link to Highlight", link));
+        }
+        if browser.profile.preferences.web.page_translation {
+            let text = selected.clone();
+            entries.push(Entry::item(
+                format!("Translate Selection to {}", browser.translation_target().1),
+                move |view, window, cx| view.translate_selection(text, window, cx),
+            ));
         }
         entries.extend([
             Entry::item("Ask Sid About Selection", move |view, window, cx| {
@@ -177,6 +193,37 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
         return entries;
     }
     Vec::new()
+}
+
+/// The spell checker's suggestions for the misspelled word the menu was opened on, and Add to
+/// Dictionary; nothing when the word is spelled right.
+fn spelling(menu: &browser_core::PageMenu, id: TabId) -> Vec<Entry> {
+    if menu.misspelled.is_empty() {
+        return Vec::new();
+    }
+    let mut entries: Vec<Entry> = menu
+        .suggestions
+        .iter()
+        .map(|suggestion| {
+            let word = suggestion.clone();
+            Entry::item(suggestion.clone(), move |view, window, cx| {
+                view.close_popup(window, cx);
+                view.engine.replace_misspelling(id, &word);
+            })
+        })
+        .collect();
+    if entries.is_empty() {
+        entries.push(Entry::disabled("No Spelling Suggestions"));
+    }
+    let word = menu.misspelled.clone();
+    entries.extend([
+        Entry::item("Add to Dictionary", move |view, window, cx| {
+            view.close_popup(window, cx);
+            view.engine.add_dictionary_word(&word);
+        }),
+        Separator,
+    ]);
+    entries
 }
 
 fn copy(label: &'static str, value: String) -> Entry {
@@ -304,4 +351,29 @@ pub(super) fn navigation_history(browser: &BrowserWindow, tab: TabId) -> Vec<Ent
         }),
     ]);
     entries
+}
+
+/// Google Lens's search for a web image, by its address: the image's address goes to Google
+/// only when the person chooses this.
+fn lens_search(image: &str) -> Option<String> {
+    let image = web_address(image)?;
+    let mut lens = url::Url::parse("https://lens.google.com/uploadbyurl").ok()?;
+    lens.query_pairs_mut().append_pair("url", &image);
+    Some(lens.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lens_search;
+
+    #[test]
+    fn lens_searches_web_images_only() {
+        assert_eq!(
+            lens_search("https://images.example/cat.png?size=2").as_deref(),
+            Some(
+                "https://lens.google.com/uploadbyurl?url=https%3A%2F%2Fimages.example%2Fcat.png%3Fsize%3D2"
+            )
+        );
+        assert_eq!(lens_search("data:image/png;base64,AAAA"), None);
+    }
 }
