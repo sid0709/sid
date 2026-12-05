@@ -12,6 +12,7 @@ mod page_tools;
 mod pages;
 mod performance;
 mod preferences;
+mod security;
 mod shutdown;
 mod split;
 mod startup;
@@ -20,6 +21,7 @@ mod transfer;
 pub use extensions::ExtensionsPage;
 pub use network::ProxyRoute;
 pub use page_tools::BrowserTask;
+pub use security::{MixedContent, PageCertificate};
 pub use startup::Startup;
 
 use std::{

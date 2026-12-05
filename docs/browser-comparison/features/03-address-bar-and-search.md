@@ -19,12 +19,12 @@ Sid's column reflects the address bar work of 2026-12-04. It was judged from sou
 | [Run browser actions from the bar / command palette](#addr-actions) | ✅ | ✅ | 🟡 | 🟡 | — | ✅ | 🟡 | 🟡 |
 | [Choose the default search engine](#addr-default_engine) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Different default engine in private windows](#addr-private_engine) | ✅ | — | — | — | ✅ | ✅ | ✅ | ❔ |
-| [Lock/tune icon panel: permissions, cookies, certificate](#addr-site_info) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Lock/tune icon panel: permissions, cookies, certificate](#addr-site_info) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Generate a QR code for the page](#addr-qr) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ❔ |
 | [Copy a link with tracking parameters stripped](#addr-clean_link) | ✅ | — | 🧩 | 🧩 | 🟡 | ✅ | ✅ | ❔ |
 | [Paste and Go / Paste and Search](#addr-paste_go) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Ask AI directly from the address bar](#addr-ai_entry) | ✅ | ✅ | ✅ | ✅ | ❔ | 🟡 | ✅ | ✅ |
-| **Score** | **97** | **84** | **88** | **88** | **63** | **97** | **97** | **69** |
+| **Score** | **100** | **84** | **88** | **88** | **63** | **97** | **97** | **69** |
 
 ## Details
 
@@ -201,7 +201,7 @@ Sid's column reflects the address bar work of 2026-12-04. It was judged from sou
 
 `addr.site_info`
 
-- **Sid** 🟡 Partial: The site panel shows the connection, Copy Address, Copy Clean Link, Create QR Code, per-site permissions (ask, allow, block) and third-party cookie exceptions. No certificate details (`crates/desktop/src/chrome/popup/menus.rs`)
+- **Sid** ✅ Yes: The site panel shows the connection (protocol, or a warning when images or scripts came without encryption, or Not secure for HTTP), the certificate's subject, issuer and validity dates, Copy Address, Copy Clean Link, Create QR Code, per-site permissions (ask, allow, block) and third-party cookie exceptions (2026-12-04, compiled, not run) ([`crates/desktop/src/chrome/popup/menus.rs`](../../../crates/desktop/src/chrome/popup/menus.rs), [`crates/engine-cef/src/runtime/security.rs`](../../../crates/engine-cef/src/runtime/security.rs))
 - **sid-browser** ✅ Yes: Address bar lock → connection, permissions and cookies panel (shared web page) (`apps/views/ui/shell/site-info.js:105`, `apps/macos/Sources/App/Web/SiteInfoPage.swift:7@ff2938f8`)
 - **Chrome** ✅ Yes: Icon at the left of the address bar: connection, certificate, cookies, permission toggles, site settings †
 - **Edge** ✅ Yes: Site information and permissions panel from the address bar icon (permissions UI redesigned in 156) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))

@@ -24,8 +24,8 @@ pub use host::macos::capture::set_window_capture_excluded;
 pub use host::{OverlayRect, Viewport};
 pub use page_bridge::PageEvent;
 pub use runtime::{
-    BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, ProxyRoute, Runtime, Startup,
-    Storage,
+    BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, MixedContent, PageCertificate,
+    ProxyRoute, Runtime, Startup, Storage,
 };
 pub use scheme::{Extension, InternalPage, InternalRequest};
 

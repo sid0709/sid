@@ -83,7 +83,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Linux desktop app | blocked | Needs a Linux machine to build, package (deb or AppImage) and run; the offscreen rendering path is unverified |
 | iOS/iPadOS app | blocked | Needs Xcode runs on a simulator or device, which this work was told not to use; the app has tabs, the address bar and session only |
 | Android app | blocked | Needs Android SDK and NDK builds and an emulator or device run |
-| Site info panel: certificate | todo | |
+| Site info panel: certificate | done | Connection line, certificate subject, issuer and dates from CEF's SSL status (`engine-cef/src/runtime/security.rs`, `chrome/popup/menus.rs`). Content-status flags are read as a bit mask (the binding's enum cannot hold both). Tests: time conversion, mixed-content flags, panel lines. Manual: open the panel on an HTTPS page, an HTTP page and a page with HTTP images |
 | Translate selected text | done | Selection menu, proxy-aware (`window/translation/selection.rs`) |
 | Save page to disk | done | Save Page as Single File… (MHTML, `window/save_page.rs`). Manual: save and reopen a page |
 | Context menus: media items, spelling suggestions | partial | Spelling suggestions done; media items left |
