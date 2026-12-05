@@ -152,11 +152,10 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [OS share sheet / share page](features/14-system-integration.md#sys-share) | 🟡 File > Share Page… opens the macOS share sheet for the active web page; other pages are refused. No Windows share UI yet | — No macOS share sheet integration (substituted by link copy and QR) | Edge, Safari, Firefox, Brave |
 | [Keeps running after the last window closes / background apps](features/14-system-integration.md#sys-background) | 🟡 A macOS setting (on by default) keeps the app running after the window is closed | ✅ Settings > System: keeps running in the background after the window is closed. Windowless background mode for CLI<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:474@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Available in sid-browser, missing or partial in Sid: 9
+## Available in sid-browser, missing or partial in Sid: 8
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
-| [Different user-agent/fingerprint identity per profile](features/08-privacy-and-security.md#priv-identity_profile) | — Proxies are set per profile, but user-agent, time zone and fingerprint are not changed | ✅ Per-profile disguise of timezone, language, CPU, screen, canvas, WebGL, fonts and UA (requires own engine)<br>`engine/README.md:18` |  |
 | [Install Chrome Web Store extensions](features/09-customization-and-extensions.md#cust-cws) | 🟡 The extensions menu opens the Web Store in a separate Chrome runtime window. Whether extensions work in normal tabs is unverified | ✅ The web store button changes to "Add to Sid" for installation. Extension popups, toolbar and side panel require the own engine<br>`apps/macos/Sources/App/Browser/BrowserModel.swift:468@ff2938f8`, `engine/README.md:43` | Chrome, Edge, Brave, Aside |
 | [Side panel for tools / web apps / bookmarks](features/09-customization-and-extensions.md#cust-side_panel) | 🟡 Only the agent panel (left/right position selectable). No bookmark or web app panels | ✅ Agent sidebar (⌘K) and extension side panel, left/right position selectable<br>`apps/views/ui/shell/settings/appearance.js:194`, `engine/README.md:58` | Chrome, Firefox, Brave |
 | [Several agent tasks at once in background tabs](features/10-ai-and-agents.md#ai-parallel) | — One run per window; stops if the active tab changes | ✅ Multiple runs execute concurrently (each in a background tab), `sid batch --parallel 3`<br>`README.md:58`, `crates/cli/src/main.rs:284` | Aside |

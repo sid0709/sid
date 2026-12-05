@@ -178,6 +178,7 @@ impl Engine {
                     https: self.https.clone(),
                     upgraded: Arc::default(),
                     styles: self.styles.clone(),
+                    user_agent: self.user_agent.clone(),
                     blocks_ads: self.group.network.blocks_ads.clone(),
                     counts: counts.clone(),
                 },
@@ -211,6 +212,9 @@ impl Engine {
             page.set_foreground(false);
             self.apply_zoom(&page, &target);
             self.pages.insert(id, page);
+            if self.has_identity() {
+                self.apply_identity(id);
+            }
         }
         if let Some(page) = self.pages.get_mut(&id) {
             page.resize(viewport);
@@ -248,6 +252,9 @@ impl Engine {
         }
         self.apply_zoom(&page, &page.address());
         self.pages.insert(id, page);
+        if self.has_identity() {
+            self.apply_identity(id);
+        }
         Ok(true)
     }
 }

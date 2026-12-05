@@ -40,6 +40,8 @@ pub(crate) struct PageRules {
     pub(crate) upgraded: Arc<Mutex<Option<String>>>,
     /// The style rules the window's pages get as they load.
     pub(crate) styles: Arc<crate::page_styles::PageStyles>,
+    /// The user agent the profile's requests carry; empty, Sid's own.
+    pub(crate) user_agent: Arc<std::sync::RwLock<String>>,
     /// The page's profile blocks ads and trackers.
     pub(crate) blocks_ads: Arc<AtomicBool>,
     pub(crate) counts: Arc<PageCounts>,
@@ -73,6 +75,15 @@ wrap_resource_request_handler! {
             let Some(request) = request else {
                 return ReturnValue::CONTINUE;
             };
+            if let Ok(agent) = self.rules.user_agent.read()
+                && !agent.is_empty()
+            {
+                request.set_header_by_name(
+                    Some(&CefString::from("User-Agent")),
+                    Some(&CefString::from(agent.as_str())),
+                    1,
+                );
+            }
             let kind = request.resource_type();
             if is_page(kind) {
                 // A new page: its counts start again.

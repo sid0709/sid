@@ -79,6 +79,10 @@ pub enum PageRequest {
     Archive,
     /// Goes to an entry of that list, by its id.
     GoToHistoryEntry(i64),
+    /// The user agent the page's scripts and requests see.
+    UserAgent(String),
+    /// The time zone the page's scripts see; empty, the computer's.
+    TimeZone(String),
 }
 
 /// A file control, as DevTools names it.
@@ -95,6 +99,14 @@ impl PageRequest {
             Self::Translation(request) => request.protocol(),
             Self::Interact(request) => request.protocol(),
             Self::Frame => ("Page.getFrameTree", json!({})),
+            Self::UserAgent(agent) => (
+                "Emulation.setUserAgentOverride",
+                json!({ "userAgent": agent }),
+            ),
+            Self::TimeZone(zone) => (
+                "Emulation.setTimezoneOverride",
+                json!({ "timezoneId": zone }),
+            ),
             Self::NavigationHistory => ("Page.getNavigationHistory", json!({})),
             Self::LayoutMetrics => ("Page.getLayoutMetrics", json!({})),
             Self::Archive => ("Page.captureSnapshot", json!({ "format": "mhtml" })),

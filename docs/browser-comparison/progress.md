@@ -119,7 +119,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 |---|---|---|
 | Visual search on an image | done | Search Image with Google Lens |
 | Media controls across tabs | done | The page bridge's media reports are kept per tab (`media_tabs`, dropped on navigation and close); `Popup::Media` lists them and runs the bridge's play/pause verbs. Manual: play audio in two tabs, pause one from the list, go to the other |
-| Per-profile user agent / fingerprint | todo | |
+| Per-profile user agent / fingerprint | done | `web.user_agent` and `web.time_zone` per profile (checked: printable ASCII, IANA characters); the request handler sets the `User-Agent` header on every request, and DevTools' `Emulation.setUserAgentOverride` and `setTimezoneOverride` reach each new page and every page when they change. Test: presets valid, header injection and bad zones refused. Manual: pick Firefox on Windows and a far time zone, open a what-is-my-browser page and `new Date()` in DevTools |
 | Chrome Web Store extensions in normal tabs | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
 | Side panel for tools / bookmarks | todo | |
 | Parallel agent tasks in background tabs | todo | Suggested 13: the Full Agent already runs in a background page; a panel run stops on a tab change (`sidebar/events.rs`) and would need the same, then several `Run`s per window |

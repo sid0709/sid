@@ -33,6 +33,11 @@ impl Engine {
             preferences.focus_highlight,
             std::sync::atomic::Ordering::Relaxed,
         );
+        let identity_changed = preferences.user_agent != self.web_preferences.user_agent
+            || preferences.time_zone != self.web_preferences.time_zone;
+        if let Ok(mut agent) = self.user_agent.write() {
+            agent.clone_from(&preferences.user_agent);
+        }
         if self.guest {
             preferences.block_third_party_cookies = true;
         }
@@ -56,6 +61,12 @@ impl Engine {
         self.web_preferences = preferences;
         for page in self.pages.values() {
             self.apply_zoom(page, &page.address());
+        }
+        if identity_changed {
+            let ids: Vec<_> = self.pages.keys().copied().collect();
+            for id in ids {
+                self.apply_identity(id);
+            }
         }
         rejected
     }
@@ -232,4 +243,28 @@ pub(super) fn set_preference(
     // CEF needs somewhere to put its reason: given nowhere, it changes nothing at all.
     let mut reason = CefString::from("");
     store.set_preference(Some(key), value, Some(&mut reason)) != 0
+}
+
+impl Engine {
+    /// Whether the profile presents another browser or time zone than its own.
+    pub(super) fn has_identity(&self) -> bool {
+        !self.web_preferences.user_agent.is_empty() || !self.web_preferences.time_zone.is_empty()
+    }
+
+    /// Tells a page the browser and time zone its profile presents. Its requests carry the
+    /// user agent from the request handler too, before this reaches a new page.
+    pub(super) fn apply_identity(&mut self, id: browser_core::TabId) {
+        let (agent, zone) = (
+            self.web_preferences.user_agent.clone(),
+            self.web_preferences.time_zone.clone(),
+        );
+        let Some(page) = self.pages.get_mut(&id) else {
+            return;
+        };
+        let (reply, _) = std::sync::mpsc::channel();
+        if !agent.is_empty() {
+            page.agent_request(crate::PageRequest::UserAgent(agent), reply.clone());
+        }
+        page.agent_request(crate::PageRequest::TimeZone(zone), reply);
+    }
 }

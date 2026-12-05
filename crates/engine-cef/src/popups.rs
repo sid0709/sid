@@ -51,6 +51,7 @@ pub(crate) struct Shared {
     pub(crate) downloads: Downloads,
     pub(crate) https: Arc<crate::scheme::HttpsPolicy>,
     pub(crate) styles: Arc<crate::page_styles::PageStyles>,
+    pub(crate) user_agent: Arc<std::sync::RwLock<String>>,
     pub(crate) blocks_ads: Arc<AtomicBool>,
     pub(crate) drops: Drops,
 }
@@ -191,6 +192,7 @@ impl PopupLink {
                 https: shared.https.clone(),
                 upgraded: Arc::default(),
                 styles: shared.styles.clone(),
+                user_agent: shared.user_agent.clone(),
                 blocks_ads: shared.blocks_ads.clone(),
                 counts: parts.counts.clone(),
             },
@@ -261,6 +263,7 @@ mod tests {
             downloads: Default::default(),
             https: Default::default(),
             styles: Default::default(),
+            user_agent: Default::default(),
             blocks_ads: Default::default(),
             drops: Default::default(),
         })

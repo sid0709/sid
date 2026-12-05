@@ -22,13 +22,13 @@
 | [Tor private window](#priv-tor) | — | — | — | — | — | — | ✅ | ❔ |
 | [Hides IP from trackers/sites](#priv-ip_protect) | — | — | — | 🟡 | ✅ | 🟡 | 🟡 | ❔ |
 | [Proxy configured per profile](#priv-proxy_profile) | ✅ | ✅ | 🧩 | 🧩 | — | ✅ | — | ❔ |
-| [Different user-agent/fingerprint identity per profile](#priv-identity_profile) | — | ✅ | — | — | — | — | — | ❔ |
+| [Different user-agent/fingerprint identity per profile](#priv-identity_profile) | ✅ | ✅ | — | — | — | — | — | ❔ |
 | [Masked email aliases](#priv-email_alias) | — | — | 🧩 | 🧩 | 🟡 | ✅ | ✅ | ❔ |
 | [Process sandbox and site isolation](#priv-sandbox) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Telemetry off or user-controllable](#priv-telemetry) | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Auto-hide or auto-reject cookie banners](#priv-cookie_banner) | — | — | 🧩 | 🧩 | 🧩 | 🧩 | ✅ | ❔ |
 | [Lock private tabs / profile / passwords with Touch ID etc.](#priv-lock) | ✅ | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
-| **Score** | **55** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
+| **Score** | **59** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
 
 ## Details
 
@@ -280,7 +280,7 @@
 
 `priv.identity_profile`
 
-- **Sid** — No: Proxies are set per profile, but user-agent, time zone and fingerprint are not changed ([`crates/browser-core/src/profiles.rs:9`](../../../crates/browser-core/src/profiles.rs#L9))
+- **Sid** ✅ Yes: Each profile has its own proxy, and Settings > Privacy > Browser identity: the browser its pages are told they run in (Chrome or Firefox on Windows, Chrome or Safari on a Mac, Safari on an iPhone, or a custom user agent) in every request header and to scripts, and the time zone scripts see. No canvas or font fingerprint changes (2026-12-04, compiled, not run) ([`crates/engine-cef/src/runtime/preferences.rs`](../../../crates/engine-cef/src/runtime/preferences.rs), [`crates/engine-cef/src/scheme/shields.rs`](../../../crates/engine-cef/src/scheme/shields.rs))
 - **sid-browser** ✅ Yes: Per-profile disguise of timezone, language, CPU, screen, canvas, WebGL, fonts and UA (requires own engine) (`engine/README.md:18`)
 - **Chrome** — No: No per-profile separation of UA or fingerprint (DevTools UA override is temporary) †
 - **Edge** — No: No per-profile separation of browser identifiers †
