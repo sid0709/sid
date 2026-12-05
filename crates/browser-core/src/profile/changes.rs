@@ -73,6 +73,7 @@ impl Profile {
             preferences.web.spellcheck,
             preferences.web.do_not_track,
             preferences.web.https_only,
+            preferences.web.lock_private,
             preferences.web.block_third_party_cookies,
             preferences.web.preload_pages,
             preferences.web.extended_preload,
@@ -88,6 +89,9 @@ impl Profile {
             preferences.autofill.logins,
             preferences.autofill.cards,
             preferences.autofill.addresses,
+            preferences.autofill.save_logins,
+            preferences.autofill.never_save,
+            preferences.ai_off,
             preferences.lasso.selection,
             preferences.lasso.area,
             preferences.lasso.selection_prompt,
@@ -101,5 +105,39 @@ impl Profile {
             diary,
         );
         changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Profile;
+
+    #[test]
+    fn a_windows_privacy_and_ai_choices_are_committed() {
+        let previous = Profile::default();
+        let mut edited = previous.clone();
+        edited.preferences.ai_off = !previous.preferences.ai_off;
+        edited.preferences.autofill.save_logins = !previous.preferences.autofill.save_logins;
+        edited
+            .preferences
+            .autofill
+            .never_save
+            .push("https://example.com".into());
+        edited.preferences.web.lock_private = !previous.preferences.web.lock_private;
+        let mut stored = previous.clone();
+        assert!(stored.apply_changes(&previous, &edited));
+        assert_eq!(stored.preferences.ai_off, edited.preferences.ai_off);
+        assert_eq!(
+            stored.preferences.autofill.save_logins,
+            edited.preferences.autofill.save_logins
+        );
+        assert_eq!(
+            stored.preferences.autofill.never_save,
+            edited.preferences.autofill.never_save
+        );
+        assert_eq!(
+            stored.preferences.web.lock_private,
+            edited.preferences.web.lock_private
+        );
     }
 }

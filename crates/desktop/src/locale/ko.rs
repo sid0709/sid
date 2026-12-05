@@ -146,6 +146,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Never for This Site" => "이 사이트는 저장 안함",
         "Not Now" => "나중에",
         "Go Back" => "돌아가기",
+        "Unlock" => "잠금 해제",
+        "Unlocking…" => "잠금 해제 중…",
+        "Private Window Locked" => "시크릿 창이 잠겼습니다",
+        "Unlock with Touch ID or your Mac password to see its tabs." => {
+            "탭을 보려면 Touch ID나 Mac 암호로 잠금을 해제하세요."
+        }
         "Continue Without HTTPS" => "HTTPS 없이 계속",
         "Use Strong Password" => "강력한 비밀번호 사용",
         "Use a strong password Sid makes and saves for this site?" => {

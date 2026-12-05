@@ -126,10 +126,12 @@ impl BrowserWindow {
     }
 
     pub(super) fn sync_split(&mut self, window: &Window) {
-        if let (Some(id), Ok(parent)) = (
-            self.visible_split_partner(),
-            raw_window_handle::HasWindowHandle::window_handle(window),
-        ) && let Some(bounds) = self.viewport.bounds_for(id)
+        if !self.private_lock.locked()
+            && let (Some(id), Ok(parent)) = (
+                self.visible_split_partner(),
+                raw_window_handle::HasWindowHandle::window_handle(window),
+            )
+            && let Some(bounds) = self.viewport.bounds_for(id)
             && let Some(tab) = self
                 .tabs
                 .iter()

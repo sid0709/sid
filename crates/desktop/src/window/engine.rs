@@ -196,7 +196,12 @@ impl BrowserWindow {
             return false;
         }
         self.poll_page_bridge(window, cx);
-        if self.full_agent || self.shows_start_page() || self.shows_crash_page() {
+        self.check_private_lock(cx);
+        if self.full_agent
+            || self.private_lock.locked()
+            || self.shows_start_page()
+            || self.shows_crash_page()
+        {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
                 self.engine.hide_active();

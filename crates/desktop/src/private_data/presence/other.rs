@@ -8,3 +8,8 @@ pub(super) async fn confirm_card_use() -> Result<(), String> {
 pub(super) async fn confirm_password_access(_reason: &str) -> Result<(), String> {
     Err("Sid cannot yet check who is using this computer here, so saved passwords are not shown, copied or exported.".into())
 }
+
+/// Private windows are locked only where Sid can check who is at the computer.
+pub(super) async fn confirm_unlock() -> Result<(), String> {
+    Err("Sid cannot yet check who is using this computer here.".into())
+}

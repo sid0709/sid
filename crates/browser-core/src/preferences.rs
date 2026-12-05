@@ -132,6 +132,9 @@ pub struct WebPreferences {
     pub translation_target: String,
     pub do_not_track: bool,
     pub https_only: bool,
+    /// Private windows hide their tabs and pages while Sid is in the background, until the
+    /// person unlocks them.
+    pub lock_private: bool,
     pub block_third_party_cookies: bool,
     pub preload_pages: bool,
     pub extended_preload: bool,
@@ -155,6 +158,7 @@ impl Default for WebPreferences {
             translation_target: "ko".into(),
             do_not_track: false,
             https_only: false,
+            lock_private: false,
             block_third_party_cookies: false,
             preload_pages: true,
             extended_preload: false,

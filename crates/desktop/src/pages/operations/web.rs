@@ -86,7 +86,8 @@ impl PageSnapshot {
             | "third-party-cookies"
             | "preload"
             | "page-translation"
-            | "https-only" => {
+            | "https-only"
+            | "lock-private" => {
                 let Some(enabled) = toggle(value) else {
                     return false;
                 };
@@ -96,6 +97,7 @@ impl PageSnapshot {
                     "page-translation" => web.page_translation = enabled,
                     "dnt" => web.do_not_track = enabled,
                     "https-only" => web.https_only = enabled,
+                    "lock-private" => web.lock_private = enabled,
                     "third-party-cookies" => web.block_third_party_cookies = enabled,
                     _ => web.preload_pages = enabled,
                 }

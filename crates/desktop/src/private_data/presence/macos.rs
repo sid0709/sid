@@ -30,6 +30,15 @@ pub(super) async fn confirm_password_access(reason: &str) -> Result<(), String> 
     .await
 }
 
+pub(super) async fn confirm_unlock() -> Result<(), String> {
+    confirm(
+        "unlock a private window",
+        "Touch ID or a Mac password is needed to unlock a private window, and this Mac has neither set up.",
+        "The private window stays locked.",
+    )
+    .await
+}
+
 /// Asks for Touch ID or the Mac password, giving `reason`.
 async fn confirm(reason: &str, unusable: &str, cancelled: &'static str) -> Result<(), String> {
     let (sender, receiver) = oneshot::channel::<Result<(), String>>();

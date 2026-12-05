@@ -31,6 +31,7 @@ mod save_page;
 
 mod https_fallback;
 mod page_interaction;
+mod private_lock;
 mod profile;
 mod profile_state;
 mod recently_closed;
@@ -100,6 +101,7 @@ pub(crate) struct BrowserWindow {
     /// The sign-in bar's offer: save a sign-in a page sent, or use a strong password.
     sign_in_offer: Option<sign_in_bar::SignInOffer>,
     https_fallback: Option<https_fallback::HttpsFallback>,
+    private_lock: private_lock::PrivateLock,
     pub(crate) rail: RailMotion,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
@@ -202,6 +204,7 @@ impl BrowserWindow {
             navigation_lists: Default::default(),
             sign_in_offer: None,
             https_fallback: None,
+            private_lock: Default::default(),
             rail: RailMotion::default(),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),

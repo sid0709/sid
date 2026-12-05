@@ -144,7 +144,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Anti-fingerprinting | blocked | Needs engine changes (canvas, WebGL and audio noise, font lists) that the prebuilt CEF distribution does not allow |
 | Delete data on exit | todo | |
 | Masked email aliases | blocked | Needs an email relay service and accounts |
-| Lock with Touch ID | in progress | Passwords and cards are behind Touch ID (above). Next: lock private windows when Sid is in the background |
+| Lock with Touch ID | done | `web.lock_private`; `window/private_lock.rs` checks `NSApp.isActive` every half second from the engine poll, hides the page views and replaces the window with an unlock screen; unlock is LocalAuthentication. Also fixed: `Profile::apply_changes` did not commit `ai_off`, `autofill.save_logins` and `autofill.never_save` (added earlier on this branch), so a window's change to them was not saved. Tests: when a window locks, commit of those fields. Manual: turn the setting on, open a private window, switch to another app, come back, unlock with Touch ID and cancel once |
 | Remap keyboard shortcuts | todo | |
 | Several tabs as agent context | todo | |
 | Local models | todo | |

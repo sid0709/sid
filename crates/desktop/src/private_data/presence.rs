@@ -28,6 +28,11 @@ pub(crate) async fn confirm_card_use() -> Result<(), String> {
     os::confirm_card_use().await
 }
 
+/// Asks the user to unlock a private window that was locked while Sid was in the background.
+pub(crate) async fn confirm_unlock() -> Result<(), String> {
+    os::confirm_unlock().await
+}
+
 /// Asks the user to confirm that they are the one seeing, copying or exporting saved
 /// passwords; `reason` finishes the system's "Sid is trying to …" line.
 pub(crate) async fn confirm_password_access(reason: &str) -> Result<(), String> {

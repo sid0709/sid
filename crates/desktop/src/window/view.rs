@@ -13,6 +13,9 @@ use super::BrowserWindow;
 impl Render for BrowserWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
         self.publish_internal_pages(cx);
+        if self.private_lock.locked() {
+            return self.lock_screen(cx).into_any_element();
+        }
         if self.full_agent
             && let Some(agent) = &self.agent
         {
