@@ -62,27 +62,27 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Back/forward history list | done | Suggested 6 |
 | Hard reload | done | Suggested 6 |
 | Copy link to highlighted text | done | `browser-core/src/text_fragment.rs`, selection menu. Manual: copy and open the link |
-| Install a site as an app | todo | |
+| Install a site as an app | blocked | CEF's Alloy runtime has no PWA install. Needs a design decision (a small app shim per site that opens Sid in a window without tabs) and a run to check the shim launches and is allowed by Gatekeeper |
 | Block or limit autoplay | done | Runtime preference → `autoplay-policy=user-gesture-required` at launch. Manual: a page that autoplays, before and after |
 | Dangerous download warnings | done | Suggested 8 |
-| Drag a finished download into other apps | todo | Needs a native drag source or a run to check Chromium's `DownloadURL` drag from a sid:// page |
+| Drag a finished download into other apps | blocked | GPUI 0.2.2 cannot drag files out to other apps. Needs an AppKit drag source (NSDraggingSource) for the downloads list and a run to verify |
 | Suggest strong passwords | done | Suggested 9 |
 | Breach / weak password alerts | partial | Weak/reused marked locally (`private_data/password_health.rs`); a breach list needs a service (e.g. HIBP k-anonymity API) |
 | Safe browsing | blocked | Suggested 10: needs an API key or list supplier |
-| Own add-on store | todo | |
-| Pin extension buttons to the toolbar | todo | |
+| Own add-on store | blocked | A store is a service and an ecosystem (hosting, review, signing), not something code in Sid can provide |
+| Pin extension buttons to the toolbar | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
 | Remote debugging protocol | done | `SID_REMOTE_DEBUGGING_PORT`, loopback only, shown in System information. Manual: `chrome://inspect` from Chrome |
-| WebDriver / BiDi | todo | |
-| H.264/AAC and DRM | todo | |
+| WebDriver / BiDi | partial | No bundled driver. chromedriver should attach to a running Sid through `SID_REMOTE_DEBUGGING_PORT` with `goog:chromeOptions.debuggerAddress`; needs a run to confirm |
+| H.264/AAC and DRM | blocked | Needs a CEF build with proprietary codecs (patent licensing) and a Widevine CDM agreement with Google; the minimal CEF distribution has neither |
 
 ## Partial basics (33)
 
 | Feature | Status | Notes |
 |---|---|---|
-| Windows desktop app | todo | |
-| Linux desktop app | todo | |
-| iOS/iPadOS app | todo | |
-| Android app | todo | |
+| Windows desktop app | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run |
+| Linux desktop app | blocked | Needs a Linux machine to build, package (deb or AppImage) and run; the offscreen rendering path is unverified |
+| iOS/iPadOS app | blocked | Needs Xcode runs on a simulator or device, which this work was told not to use; the app has tabs, the address bar and session only |
+| Android app | blocked | Needs Android SDK and NDK builds and an emulator or device run |
 | Site info panel: certificate | todo | |
 | Translate selected text | done | Selection menu, proxy-aware (`window/translation/selection.rs`) |
 | Save page to disk | done | Save Page as Single File… (MHTML, `window/save_page.rs`). Manual: save and reopen a page |
@@ -91,9 +91,9 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Bookmark manager: tree, edit, move | todo | |
 | Bookmark HTML export | done | sid://settings/bookmarks > Export bookmarks (`browser-core/src/profile/bookmark_html.rs`) |
 | History grouped by day, more than 200 | done | Same as suggested 5 |
-| Clear cookies and cache by time range | todo | |
+| Clear cookies and cache by time range | blocked | CEF exposes no time-ranged removal of cookies or cache: Chromium's BrowsingDataRemover is not in CEF's API, and DevTools clears all of it or by origin |
 | Download pause/resume/cancel/retry, open item | done | Suggested 8 |
-| Account sync | todo | |
+| Account sync | blocked | Needs a sync server (accounts, end-to-end encryption, storage). The manual WebDAV merge exists |
 | Import passwords, cookies, Firefox | todo | |
 | Export HTML/CSV, passwords | partial | Bookmarks HTML done; password CSV export needs an owner check before it is safe |
 | Offer to save passwords | partial | Save/update bar done; filling still on request (no dropdown) |
@@ -101,16 +101,16 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Address autofill suggestions | todo | |
 | Payment card autofill | todo | |
 | HTTPS-first fallback and warning | todo | |
-| Manage extensions in the browser | todo | |
+| Manage extensions in the browser | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
 | Choose toolbar buttons | todo | |
 | AI off switch | done | Suggested 11 |
 | sid:// diagnostic pages | partial | Unavailable ones now say so; Chromium WebUI is not routed (needs a run to see which CEF serves) |
 | Spelling suggestions | done | Suggestions and Add to Dictionary in the field menu |
 | Reduced motion in native UI | todo | |
-| Dock menu / Windows jump list | todo | |
-| Share sheet on Windows | todo | |
-| OS keychain / Windows Hello | todo | |
-| Keep running after the last window closes | todo | |
+| Dock menu / Windows jump list | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run. The macOS Dock menu exists |
+| Share sheet on Windows | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run |
+| OS keychain / Windows Hello | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run. macOS Keychain and Touch ID are used |
+| Keep running after the last window closes | blocked | The Windows and Linux paths cannot be compiled or run here; macOS has it |
 | Managed policies | todo | |
 
 ## Available in sid-browser, missing or partial in Sid (14)
@@ -120,17 +120,17 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Visual search on an image | done | Search Image with Google Lens |
 | Media controls across tabs | todo | |
 | Per-profile user agent / fingerprint | todo | |
-| Chrome Web Store extensions in normal tabs | todo | |
+| Chrome Web Store extensions in normal tabs | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
 | Side panel for tools / bookmarks | todo | |
 | Parallel agent tasks in background tabs | todo | Suggested 13: the Full Agent already runs in a background page; a panel run stops on a tab change (`sidebar/events.rs`) and would need the same, then several `Run`s per window |
 | Image generation | todo | |
-| Gmail / Calendar connectors | todo | |
+| Gmail / Calendar connectors | blocked | Needs a Google OAuth client (client ID and secret) registered for Sid and Google's verification for Gmail scopes; today the user supplies their own client through environment variables |
 | Task history with steps and screenshots | todo | |
 | Citations in answers | todo | |
 | First-party CLI | todo | Suggested 13: `sid` opens addresses only; tab commands need a control channel to the running app |
 | HTTP API / MCP server | partial | Remote debugging port only (DevTools protocol); no MCP or HTTP API with scoped tokens |
-| Energy saver | todo | |
-| Exclude window from screen capture | todo | |
+| Energy saver | blocked | Sid sets Chromium's battery saver; whether CEF applies it needs a run on battery power |
+| Exclude window from screen capture | blocked | Linux has no API to exclude a window; on macOS 15+ ScreenCaptureKit may ignore NSWindow.sharingType, which needs a run to see |
 
 ## Other differentiators (16)
 
@@ -139,24 +139,22 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Capture visible area / full page | done | Page menu Capture Page / Capture Full Page → PNG in downloads (`window/page_capture.rs`). Manual: both on a long page |
 | Link preview | todo | |
 | Hide page elements | todo | |
-| Send a tab to another device | todo | |
+| Send a tab to another device | blocked | Needs a sync service between devices |
 | One-time codes | todo | |
-| Anti-fingerprinting | todo | |
+| Anti-fingerprinting | blocked | Needs engine changes (canvas, WebGL and audio noise, font lists) that the prebuilt CEF distribution does not allow |
 | Delete data on exit | todo | |
-| Masked email aliases | todo | |
+| Masked email aliases | blocked | Needs an email relay service and accounts |
 | Lock with Touch ID | todo | |
 | Remap keyboard shortcuts | todo | |
 | Several tabs as agent context | todo | |
 | Local models | todo | |
-| Voice input | todo | |
-| Live captions | todo | |
+| Voice input | blocked | Needs speech recognition (the macOS Speech framework, with a usage description in a signed build) and a run with a microphone |
+| Live captions | blocked | Chromium's Live Caption needs the SODA speech model, a Chrome-only component that CEF does not ship |
 | Highlight focused object | todo | |
 | Image descriptions | todo | |
 
 ## Needs a run to verify (8)
 
-| Feature | Status | Notes |
-|---|---|---|
 These depend on Chromium's own behavior inside CEF, so no unit test can settle them; each is a manual check. Unit tests already cover Sid's side where it has one (the page bridge's notification and media reports in `engine-cef/src/page_bridge.rs`).
 
 | Feature | Status | Manual check |
