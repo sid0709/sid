@@ -74,6 +74,7 @@ impl Profile {
             preferences.web.do_not_track,
             preferences.web.https_only,
             preferences.web.lock_private,
+            preferences.web.focus_highlight,
             preferences.web.block_third_party_cookies,
             preferences.web.preload_pages,
             preferences.web.extended_preload,

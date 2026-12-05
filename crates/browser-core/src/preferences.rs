@@ -163,6 +163,8 @@ pub struct WebPreferences {
     pub translation_target: String,
     pub do_not_track: bool,
     pub https_only: bool,
+    /// A ring around the element that has the keyboard, on every page.
+    pub focus_highlight: bool,
     /// Private windows hide their tabs and pages while Sid is in the background, until the
     /// person unlocks them.
     pub lock_private: bool,
@@ -189,6 +191,7 @@ impl Default for WebPreferences {
             translation_target: "ko".into(),
             do_not_track: false,
             https_only: false,
+            focus_highlight: false,
             lock_private: false,
             block_third_party_cookies: false,
             preload_pages: true,

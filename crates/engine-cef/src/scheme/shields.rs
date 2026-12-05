@@ -38,6 +38,8 @@ pub(crate) struct PageRules {
     pub(crate) https: Arc<HttpsPolicy>,
     /// The HTTPS address the page's last load was asked for at in place of its HTTP one.
     pub(crate) upgraded: Arc<Mutex<Option<String>>>,
+    /// The style rules the window's pages get as they load.
+    pub(crate) styles: Arc<crate::page_styles::PageStyles>,
     /// The page's profile blocks ads and trackers.
     pub(crate) blocks_ads: Arc<AtomicBool>,
     pub(crate) counts: Arc<PageCounts>,

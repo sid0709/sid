@@ -138,7 +138,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 |---|---|---|
 | Capture visible area / full page | done | Page menu Capture Page / Capture Full Page → PNG in downloads (`window/page_capture.rs`). Manual: both on a long page |
 | Link preview | todo | |
-| Hide page elements | todo | |
+| Hide page elements | done | Picker runs in an isolated world (`PageInteraction::PickElement`), hides at once and answers a selector; `SitePreferences.hidden_elements` per host (100 at most) reaches the engine with the site preferences and is added at each load by `page_styles.rs`. Tests: per-site rules, dedupe. Manual: hide a banner, reload, then Show Hidden Elements |
 | Send a tab to another device | blocked | Needs a sync service between devices |
 | One-time codes | todo | |
 | Anti-fingerprinting | blocked | Needs engine changes (canvas, WebGL and audio noise, font lists) that the prebuilt CEF distribution does not allow |
@@ -150,7 +150,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Local models | todo | |
 | Voice input | blocked | Needs speech recognition (the macOS Speech framework, with a usage description in a signed build) and a run with a microphone |
 | Live captions | blocked | Chromium's Live Caption needs the SODA speech model, a Chrome-only component that CEF does not ship |
-| Highlight focused object | todo | |
+| Highlight focused object | done | `web.focus_highlight`; `engine-cef/src/page_styles.rs` adds a constructed style sheet at load start (one `insertRule` per rule, so CSP on inline styles does not apply and a bad rule costs only itself). Tests: rules, quoting, per-site scope. Manual: turn it on, open a page and press Tab |
 | Image descriptions | todo | |
 
 ## Needs a run to verify (8)

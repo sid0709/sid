@@ -146,6 +146,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Never for This Site" => "이 사이트는 저장 안함",
         "Not Now" => "나중에",
         "Go Back" => "돌아가기",
+        "Hide Element" => "요소 숨기기",
+        "Show Hidden Elements" => "숨긴 요소 다시 표시",
         "Fill a saved sign-in?" => "저장된 로그인 정보를 입력할까요?",
         "Fill a saved card?" => "저장된 카드를 입력할까요?",
         "Fill a saved address?" => "저장된 주소를 입력할까요?",

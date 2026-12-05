@@ -55,6 +55,15 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.reading_mode(id, window, cx)
         })
         .enabled(web && available),
+        Entry::item("Hide Element", move |view, window, cx| {
+            view.hide_element_at(id, x, y, window, cx)
+        })
+        .enabled(web && available),
+        Entry::item("Show Hidden Elements", move |view, window, cx| {
+            view.close_popup(window, cx);
+            view.show_hidden_elements(id, cx)
+        })
+        .enabled(web && browser.has_hidden_elements(&address)),
         Separator,
         qr_entry(address).enabled(web),
         Separator,

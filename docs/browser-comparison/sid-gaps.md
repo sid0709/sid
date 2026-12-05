@@ -185,12 +185,11 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Web notifications / web push](features/14-system-integration.md#sys-notifications) | ❔ A Notifications permission item exists, but whether CEF actually displays notifications or web push is unverified | ❔ Site notification permission and Alerts helper exist. Whether CEF actually displays macOS notifications is unverified<br>`apps/macos/Sources/App/Browser/SitePermissions.swift:122@ff2938f8`, `apps/macos/scripts/build.sh:207@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Media keys and OS Now Playing](features/14-system-integration.md#sys-media_keys) | ❔ No app code. Media key integration of Chromium MediaSession unverified | ❔ No app code. Whether Chromium handles media keys by default needs verification by execution<br>`docs/chrome-ux-checklist.md:26` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Other differentiators (at least 2 competitors support it): 14
+## Other differentiators (at least 2 competitors support it): 12
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
 | [Preview a link without leaving the page](features/04-page-tools.md#page-link_preview) | — No link preview (Peek) | — No link Peek (peek is only for the sidebar edge) | Safari, Firefox |
-| [Hide chosen page elements (distraction control / element picker)](features/04-page-tools.md#page-hide_elements) | — Only automatic element hiding from ad list rules. No feature for the user to pick and hide elements | 🟡 No element picker tool; hiding only via Site Boosts (user CSS/JS)<br>`crates/core/src/boosts.rs:14` | Safari, Brave |
 | [Send a tab or file to another device](features/06-profiles-and-sync.md#sync-send_tab) | — No send tab to another device | — No send tab to device. Only sync's Open tabs (not working)<br>`apps/macos/Sources/App/Sync/SyncSettings.swift:3@ff2938f8` | Chrome, Edge, Firefox |
 | [Store or autofill one-time codes](features/07-passwords-and-autofill.md#fill-totp) | — No saving or autofill of verification codes | 🟡 No TOTP storage. The agent reads verification email codes and links from connected Gmail<br>`crates/runner/src/mail.rs:164` | Safari, Aside |
 | [Anti-fingerprinting protection](features/08-privacy-and-security.md#priv-fingerprint) | — No fingerprinting defense | 🟡 No general fingerprinting defense; identity-value disguise profiles (own engine) substitute canvas, WebGL, audio etc.<br>`engine/README.md:18` | Safari, Firefox, Brave |
@@ -201,5 +200,4 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [On-device or local model support](features/10-ai-and-agents.md#ai-local) | — Endpoints are fixed to OpenRouter/OpenAI. No local models or custom URL | — No local model setting (only the SID_OPENROUTER_URL environment variable for testing)<br>`crates/runner/src/main.rs:139` | Safari, Firefox, Brave, Aside |
 | [Voice input or voice conversation](features/10-ai-and-agents.md#ai-voice) | — No voice input; the Full Agent microphone shows only in the demo | — No voice input or conversation (only macOS dictation as ordinary input) | Chrome, Edge, Aside |
 | [Live captions for audio/video](features/13-accessibility-and-language.md#a11y-live_caption) | — Only a link to the system caption settings | 🟡 No captions of its own. Opens macOS Live Captions settings<br>`apps/views/ui/shell/settings/accessibility.js:31` | Chrome, Safari |
-| [Highlight focused object](features/13-accessibility-and-language.md#a11y-focus) | — No focus highlight option | — No focus highlight setting<br>`apps/views/ui/shell/settings/accessibility.js` | Chrome, Edge, Safari |
 | [Automatic image descriptions / alt text](features/13-accessibility-and-language.md#a11y-image_desc) | —  | — No image description generation (asking the agent is possible) | Chrome, Edge |

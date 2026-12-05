@@ -87,7 +87,8 @@ impl PageSnapshot {
             | "preload"
             | "page-translation"
             | "https-only"
-            | "lock-private" => {
+            | "lock-private"
+            | "focus-highlight" => {
                 let Some(enabled) = toggle(value) else {
                     return false;
                 };
@@ -98,6 +99,7 @@ impl PageSnapshot {
                     "dnt" => web.do_not_track = enabled,
                     "https-only" => web.https_only = enabled,
                     "lock-private" => web.lock_private = enabled,
+                    "focus-highlight" => web.focus_highlight = enabled,
                     "third-party-cookies" => web.block_third_party_cookies = enabled,
                     _ => web.preload_pages = enabled,
                 }

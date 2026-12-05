@@ -38,6 +38,15 @@ impl Engine {
         Ok(())
     }
 
+    /// Adds the page's style rules now, after a change to them, as a load would.
+    pub fn apply_page_styles(&self, id: TabId) {
+        if let Some(page) = self.pages.get(&id)
+            && let Some(script) = self.styles.script_for(&page.address())
+        {
+            page.run_page_script(&script);
+        }
+    }
+
     pub fn run_page_script(&self, id: TabId, script: &str) {
         if let Some(page) = self.pages.get(&id) {
             page.run_page_script(script);

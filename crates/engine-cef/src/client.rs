@@ -108,6 +108,7 @@ wrap_client! {
                 self.events.clone(),
                 self.rules.blocks_ads.clone(),
                 self.rules.upgraded.clone(),
+                self.rules.styles.clone(),
             ))
         }
 
@@ -176,18 +177,22 @@ wrap_load_handler! {
         events: Events,
         blocks_ads: Arc<AtomicBool>,
         upgraded: Arc<std::sync::Mutex<Option<String>>>,
+        styles: Arc<crate::page_styles::PageStyles>,
     }
     impl LoadHandler {
         fn on_load_start(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition: TransitionType) {
             let Some(frame) = frame.filter(|frame| frame.is_main() == 1) else {
                 return;
             };
-            if !self.blocks_ads.load(Ordering::Relaxed) {
-                return;
-            }
-            // What ads leave on the page's site, hidden as the page starts.
             let address = CefString::from(&frame.url()).to_string();
-            if let Some(script) = crate::shields::cosmetic_script(&address) {
+            // What ads leave on the page's site, hidden as the page starts; then the person's
+            // own rules.
+            let cosmetic = self
+                .blocks_ads
+                .load(Ordering::Relaxed)
+                .then(|| crate::shields::cosmetic_script(&address))
+                .flatten();
+            for script in cosmetic.into_iter().chain(self.styles.script_for(&address)) {
                 frame.execute_java_script(
                     Some(&CefString::from(script.as_str())),
                     Some(&CefString::from(address.as_str())),

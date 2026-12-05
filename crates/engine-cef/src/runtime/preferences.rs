@@ -22,12 +22,17 @@ impl Engine {
         for (_, context) in self.group.configured_containers() {
             apply_site_preferences(&context, &self.site_preferences, preferences, self.guest);
         }
+        self.styles.set_hidden(&preferences.hidden_elements);
         self.site_preferences = preferences.clone();
     }
 
     pub fn set_web_preferences(&mut self, preferences: &WebPreferences) -> Vec<&'static str> {
         let mut preferences = preferences.clone();
         crate::policy::apply_web(&mut preferences);
+        self.styles.focus.store(
+            preferences.focus_highlight,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         if self.guest {
             preferences.block_third_party_cookies = true;
         }

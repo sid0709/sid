@@ -29,6 +29,14 @@ pub enum PageInteraction {
         origin: String,
         password: String,
     },
+    /// Hides the element at a point of the page and answers a selector that finds it again,
+    /// or `null`.
+    PickElement {
+        world: i64,
+        origin: String,
+        x: i32,
+        y: i32,
+    },
 }
 
 impl PageInteraction {
@@ -67,6 +75,16 @@ impl PageInteraction {
                 world,
                 include_str!("new_password.js"),
                 json!([origin, password]),
+            ),
+            Self::PickElement {
+                world,
+                origin,
+                x,
+                y,
+            } => (
+                world,
+                include_str!("pick_element.js"),
+                json!([origin, x, y]),
             ),
         };
         (

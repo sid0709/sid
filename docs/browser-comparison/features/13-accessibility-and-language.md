@@ -8,13 +8,13 @@
 |---|---|---|---|---|---|---|---|---|
 | [Caret browsing](#a11y-caret) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 | [Live captions for audio/video](#a11y-live_caption) | — | 🟡 | ✅ | ❔ | ✅ | — | ❔ | ❔ |
-| [Highlight focused object](#a11y-focus) | — | — | ✅ | ✅ | ✅ | ❔ | ❔ | ❔ |
+| [Highlight focused object](#a11y-focus) | ✅ | — | ✅ | ✅ | ✅ | ❔ | ❔ | ❔ |
 | [Minimum font size](#a11y-min_font) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Spell check with custom dictionary](#a11y-spellcheck) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Automatic image descriptions / alt text](#a11y-image_desc) | — | — | ✅ | ✅ | 🟡 | 🟡 | ❔ | ❔ |
 | [Browser UI and pages exposed to screen readers](#a11y-screen_reader) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Respects or offers reduced motion](#a11y-reduced_motion) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **50** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
+| **Score** | **63** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
 
 ## Details
 
@@ -56,7 +56,7 @@
 
 `a11y.focus`
 
-- **Sid** — No: No focus highlight option ([`crates/desktop/src/pages/settings/accessibility.rs`](../../../crates/desktop/src/pages/settings/accessibility.rs))
+- **Sid** ✅ Yes: Settings > Accessibility > Highlight the focused object: a ring around the link, button or field that has the keyboard, on pages that open afterward. Sid's own controls keep their own focus look (2026-12-04, compiled, not run) ([`crates/engine-cef/src/page_styles.rs`](../../../crates/engine-cef/src/page_styles.rs))
 - **sid-browser** — No: No focus highlight setting (`apps/views/ui/shell/settings/accessibility.js`)
 - **Chrome** ✅ Yes: Settings > Accessibility > highlight the focused object †
 - **Edge** ✅ Yes: Focus highlighting in accessibility settings †

@@ -29,9 +29,9 @@
 | [Picture-in-picture video](#page-pip) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Control media playing in any tab from one place](#page-media_hub) | — | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
-| [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | — | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
+| [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | ✅ | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **62** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **66** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -388,7 +388,7 @@
 
 `page.hide_elements`
 
-- **Sid** — No: Only automatic element hiding from ad list rules. No feature for the user to pick and hide elements ([`crates/engine-cef/src/shields.rs:66`](../../../crates/engine-cef/src/shields.rs#L66))
+- **Sid** ✅ Yes: Right-click > Hide Element hides the element under the menu and remembers it for the site (by id, or a path of tags and classes); Show Hidden Elements brings the site's back. Ad list rules still hide ads automatically (2026-12-04, compiled, not run) ([`crates/desktop/src/window/hide_elements.rs`](../../../crates/desktop/src/window/hide_elements.rs), [`crates/engine-cef/src/automation/pick_element.js`](../../../crates/engine-cef/src/automation/pick_element.js))
 - **sid-browser** 🟡 Partial: No element picker tool; hiding only via Site Boosts (user CSS/JS) (`crates/core/src/boosts.rs:14`)
 - **Chrome** 🧩 Extension: No element hiding feature. Content blocking extension required †
 - **Edge** 🟡 Partial: Hide elements and simplify pages with a Web Remix 'Custom' request (experimental, MS account, gradual rollout) ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/web-remix-in-microsoft-edge>))
