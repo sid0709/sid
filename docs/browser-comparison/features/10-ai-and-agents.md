@@ -32,10 +32,10 @@
 | [Agent fills forms from user's stored info/files](#ai-form_fill) | ✅ | ✅ | 🟡 | 🟡 | — | 🟡 | ❔ | ✅ |
 | [Passwords/secrets used by agent without sending them to the model](#ai-secret_handling) | ✅ | ✅ | 🟡 | 🟡 | — | — | ❔ | ✅ |
 | [Task history with steps / screenshots](#ai-run_history) | ✅ | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
-| [Answers cite the page text or sources used](#ai-citations) | 🟡 | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
+| [Answers cite the page text or sources used](#ai-citations) | ✅ | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
 | [Start page built around tasks / agent](#ai-start_page) | 🟡 | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
 | [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **72** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| **Score** | **74** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 
@@ -437,7 +437,7 @@
 
 `ai.citations`
 
-- **Sid** 🟡 Partial: Web search drafts show source links and 'Checked on the page'. No citation UI for ordinary answers ([`crates/desktop/src/sidebar/draft.rs:124`](../../../crates/desktop/src/sidebar/draft.rs#L124))
+- **Sid** ✅ Yes: Answers list their sources under them as links: the web pages a panel run went to (newest first, named by tab title or host), or the page a picked part came from; web search drafts show source links and 'Checked on the page'. No inline quote markers (2026-12-04, compiled, not run) ([`crates/desktop/src/sidebar/sources.rs`](../../../crates/desktop/src/sidebar/sources.rs), [`crates/desktop/src/sidebar/draft.rs:124`](../../../crates/desktop/src/sidebar/draft.rs#L124))
 - **sid-browser** ✅ Yes: Answer cards show source page links and a Read from the page quote list, and mark items that could not be verified (`apps/views/ui/shell/agent/panel.js:80`)
 - **Chrome** 🟡 Partial: AI Mode provides web source links that open in a side view when clicked. Source attribution in the Gemini panel is limited ([blog.google](<https://blog.google/products-and-platforms/products/search/ai-mode-chrome/>))
 - **Edge** ✅ Yes: Web source links shown in Copilot answers †

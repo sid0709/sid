@@ -170,6 +170,7 @@ impl BrowserWindow {
                     };
                     let address_changed = match &event {
                         EngineEvent::Address(id, address) => {
+                            self.sidebar.note_visit(*id, address);
                             // A new page reports its own media.
                             self.media_tabs.remove(id);
                             self.forget_https_fallback(*id, Some(address));

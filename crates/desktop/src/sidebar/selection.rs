@@ -62,6 +62,16 @@ impl BrowserWindow {
         let (url, page_title) = self.tabs.active().map_or_else(Default::default, |tab| {
             (tab.address.clone(), tab.title.clone())
         });
+        let cited: Vec<(String, String)> = browser_core::web_address(&url)
+            .map(|_| {
+                let label = if page_title.trim().is_empty() {
+                    url.clone()
+                } else {
+                    page_title.clone()
+                };
+                vec![(label, url.clone())]
+            })
+            .unwrap_or_default();
         let picked = agent::Picked {
             area,
             text,
@@ -83,6 +93,9 @@ impl BrowserWindow {
                             cx.write_to_clipboard(ClipboardItem::new_string(value));
                         }
                         browser.sidebar.append(Entry::Reply(reply));
+                        if !cited.is_empty() {
+                            browser.sidebar.append(Entry::Sources(cited));
+                        }
                     }
                     Err(error) => browser.sidebar.append(Entry::Reply(error)),
                 }

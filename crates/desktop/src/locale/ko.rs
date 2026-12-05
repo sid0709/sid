@@ -150,6 +150,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Describe Image" => "이미지 설명",
         "Play" => "재생",
         "Media" => "미디어",
+        "Sources" => "출처",
         "Pause" => "일시정지",
         "Mute" => "음소거",
         "Unmute" => "음소거 해제",

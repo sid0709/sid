@@ -5,6 +5,7 @@ mod draft;
 mod events;
 mod key_card;
 mod selection;
+mod sources;
 mod view;
 
 use browser_core::TabId;
@@ -51,6 +52,8 @@ enum Entry {
     Offer(ask::Offer),
     /// The yes or no a run stopped on.
     Fact(ask::Fact),
+    /// The pages an answer drew on: a label and an address each.
+    Sources(Vec<(String, String)>),
 }
 
 pub(crate) struct Sidebar {
@@ -203,6 +206,13 @@ impl Sidebar {
     pub(crate) fn report_load_failure(&mut self, tab: TabId, reason: &str) {
         if let Some(run) = &mut self.run {
             run.report_load_failure(tab, reason);
+        }
+    }
+
+    /// A tab went to `address`: the run on it keeps it as a source.
+    pub(crate) fn note_visit(&mut self, tab: TabId, address: &str) {
+        if let Some(run) = &mut self.run {
+            run.note_visit(tab, address);
         }
     }
 

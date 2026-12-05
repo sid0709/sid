@@ -195,6 +195,25 @@ impl Sidebar {
                                 .child(gpui::SharedString::from(line.to_owned()))
                         }))
                 }
+                Entry::Sources(sources) => div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .text_size(px(12.))
+                    .text_color(rgb(palette.muted))
+                    .child(crate::locale::t("Sources"))
+                    .children(sources.iter().enumerate().map(|(index, (label, address))| {
+                        let address = address.clone();
+                        div()
+                            .id(("answer-source", index))
+                            .text_color(rgb(crate::lively::ACCENT))
+                            .cursor_pointer()
+                            .truncate()
+                            .child(format!("{}. {label}", index + 1))
+                            .on_click(cx.listener(move |view, _, window, cx| {
+                                view.open_url(address.clone(), true, window, cx)
+                            }))
+                    })),
                 Entry::Picture(picture) => {
                     let address = url::Url::from_file_path(&picture.path).ok();
                     div().child(

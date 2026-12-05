@@ -126,7 +126,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Image generation | done | `pictures::draw` uses `images/generations` (b64 answer, `response_format` for DALL·E) when the provider speaks OpenAI's API, OpenRouter's chat otherwise; the OpenRouter-only gate in `options.rs` is gone. Test: reading an images API answer. Manual: with an OpenAI key and gpt-image-1, ask the panel to draw a cat |
 | Gmail / Calendar connectors | blocked | Needs a Google OAuth client (client ID and secret) registered for Sid and Google's verification for Gmail scopes; today the user supplies their own client through environment variables |
 | Task history with steps and screenshots | done | Reads the runs folder the harness traces into (`task.md`, `NNN.json`, `NNN.marked.jpg`/`NNN.jpg`, `closing.jpg`); thumbnails are 480 px JPEG data addresses (the pages' CSP allows `img-src data:`). Run names are checked before use. Test: a sample run's list row and step page, a bad name. Manual: do a run, open the diary's link |
-| Citations in answers | todo | |
+| Citations in answers | done | The run keeps the web addresses its tab went to (`Run::note_visit` from the window's address events); a finished run's reply gets an `Entry::Sources`, as does a picked-part answer. Test: kept once, latest last, labels. Manual: ask the panel a question that needs two pages; open a source |
 | First-party CLI | todo | Suggested 13: `sid` opens addresses only; tab commands need a control channel to the running app |
 | HTTP API / MCP server | partial | Remote debugging port only (DevTools protocol); no MCP or HTTP API with scoped tokens |
 | Energy saver | blocked | Sid sets Chromium's battery saver; whether CEF applies it needs a run on battery power |
