@@ -24,6 +24,7 @@ mod tab_transfer;
 
 mod navigation;
 pub(crate) mod navigation_lists;
+mod page_capture;
 mod page_popups;
 mod popup;
 

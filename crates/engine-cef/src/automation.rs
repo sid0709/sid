@@ -71,6 +71,10 @@ pub enum PageRequest {
     },
     /// The page's back and forward list: its entries and the current one.
     NavigationHistory,
+    /// The page's sizes, its whole content included (`cssContentSize`).
+    LayoutMetrics,
+    /// A PNG of what shows, or of the whole page when its content size is given.
+    Capture(Option<(f64, f64)>),
     /// Goes to an entry of that list, by its id.
     GoToHistoryEntry(i64),
 }
@@ -90,6 +94,18 @@ impl PageRequest {
             Self::Interact(request) => request.protocol(),
             Self::Frame => ("Page.getFrameTree", json!({})),
             Self::NavigationHistory => ("Page.getNavigationHistory", json!({})),
+            Self::LayoutMetrics => ("Page.getLayoutMetrics", json!({})),
+            Self::Capture(None) => (
+                "Page.captureScreenshot",
+                json!({ "format": "png", "fromSurface": true }),
+            ),
+            Self::Capture(Some((width, height))) => (
+                "Page.captureScreenshot",
+                json!({
+                    "format": "png", "fromSurface": true, "captureBeyondViewport": true,
+                    "clip": { "x": 0, "y": 0, "width": width, "height": height, "scale": 1 }
+                }),
+            ),
             Self::GoToHistoryEntry(entry) => {
                 ("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
             }

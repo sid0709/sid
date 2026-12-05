@@ -197,11 +197,10 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Web notifications / web push](features/14-system-integration.md#sys-notifications) | ❔ A Notifications permission item exists, but whether CEF actually displays notifications or web push is unverified | ❔ Site notification permission and Alerts helper exist. Whether CEF actually displays macOS notifications is unverified<br>`apps/macos/Sources/App/Browser/SitePermissions.swift:122@ff2938f8`, `apps/macos/scripts/build.sh:207@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Media keys and OS Now Playing](features/14-system-integration.md#sys-media_keys) | ❔ No app code. Media key integration of Chromium MediaSession unverified | ❔ No app code. Whether Chromium handles media keys by default needs verification by execution<br>`docs/chrome-ux-checklist.md:26` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Other differentiators (at least 2 competitors support it): 16
+## Other differentiators (at least 2 competitors support it): 15
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
-| [Capture visible area / region / full page from the browser](features/04-page-tools.md#page-screenshot) | — No user-facing capture tool (CDP screenshots are for agent internal use) | 🟡 No UI tool. Only CLI `sid shot [element] [--full]`<br>`crates/cli/src/main.rs:292` | Edge, Firefox, Brave, Aside |
 | [Preview a link without leaving the page](features/04-page-tools.md#page-link_preview) | — No link preview (Peek) | — No link Peek (peek is only for the sidebar edge) | Safari, Firefox |
 | [Hide chosen page elements (distraction control / element picker)](features/04-page-tools.md#page-hide_elements) | — Only automatic element hiding from ad list rules. No feature for the user to pick and hide elements | 🟡 No element picker tool; hiding only via Site Boosts (user CSS/JS)<br>`crates/core/src/boosts.rs:14` | Safari, Brave |
 | [Send a tab or file to another device](features/06-profiles-and-sync.md#sync-send_tab) | — No send tab to another device | — No send tab to device. Only sync's Open tabs (not working)<br>`apps/macos/Sources/App/Sync/SyncSettings.swift:3@ff2938f8` | Chrome, Edge, Firefox |

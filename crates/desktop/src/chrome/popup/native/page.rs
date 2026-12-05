@@ -36,6 +36,14 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.save_page_context(id, save, window, cx)
         })
         .enabled(web && available),
+        Entry::item("Capture Page", |view, window, cx| {
+            view.capture_page(false, window, cx)
+        })
+        .enabled(available),
+        Entry::item("Capture Full Page", |view, window, cx| {
+            view.capture_page(true, window, cx)
+        })
+        .enabled(available),
         command(id, "Print...", NavigationCommand::Print)
             .shortcut("p", true, false)
             .enabled(available),

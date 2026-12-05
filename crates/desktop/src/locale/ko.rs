@@ -50,6 +50,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Bookmark All Tabs..." => "모든 탭 북마크...",
         "Bookmarked Tabs" => "북마크한 탭",
         "Bookmarks" => "북마크",
+        "Capture Page" => "페이지 캡처",
+        "Capture Full Page" => "전체 페이지 캡처",
         "Clear Selection" => "선택 해제",
         "Close Group" => "그룹 닫기",
         "Close Other Tabs" => "다른 탭 닫기",

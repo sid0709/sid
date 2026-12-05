@@ -15,7 +15,7 @@
 | [Built-in full-page translation](#page-translate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Translate selected text](#page-translate_selection) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
 | [Read page aloud (TTS)](#page-read_aloud) | — | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | 🟡 | ❔ |
-| [Capture visible area / region / full page from the browser](#page-screenshot) | — | 🟡 | 🟡 | ✅ | 🟡 | ✅ | ✅ | ✅ |
+| [Capture visible area / region / full page from the browser](#page-screenshot) | ✅ | 🟡 | 🟡 | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Built-in PDF viewer](#page-pdf_view) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Annotate / fill / sign PDF](#page-pdf_edit) | ❔ | ❔ | ✅ | ✅ | 🟡 | ✅ | ❔ | ❔ |
 | [Print and save as PDF](#page-print) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -31,7 +31,7 @@
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | — | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **56** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **60** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -178,7 +178,7 @@
 
 `page.screenshot`
 
-- **Sid** — No: No user-facing capture tool (CDP screenshots are for agent internal use) ([`crates/engine-cef/src/automation.rs:107`](../../../crates/engine-cef/src/automation.rs#L107))
+- **Sid** ✅ Yes: The page's right-click menu has Capture Page (what shows) and Capture Full Page (the whole page, up to 16,384 px tall), saved as a PNG in the downloads folder with Show in Finder; no region picker (2026-12-04, compiled, not run) ([`crates/desktop/src/window/page_capture.rs`](../../../crates/desktop/src/window/page_capture.rs))
 - **sid-browser** 🟡 Partial: No UI tool. Only CLI `sid shot [element] [--full]` (`crates/cli/src/main.rs:292`)
 - **Chrome** 🟡 Partial: No official button: DevTools 'Capture full size screenshot' or the experimental Desktop Screenshots flag ([windowsreport.com](<https://windowsreport.com/google-chrome-screenshot-is-back/>))
 - **Edge** ✅ Yes: Screenshot (⌘⇧S): area or full page, copy or save after pen markup ([explore.microsoft.com](<https://explore.microsoft.com/en-us/edge/features/screenshot>))

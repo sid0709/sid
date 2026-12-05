@@ -136,7 +136,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 
 | Feature | Status | Notes |
 |---|---|---|
-| Capture visible area / full page | todo | |
+| Capture visible area / full page | done | Page menu Capture Page / Capture Full Page → PNG in downloads (`window/page_capture.rs`). Manual: both on a long page |
 | Link preview | todo | |
 | Hide page elements | todo | |
 | Send a tab to another device | todo | |
