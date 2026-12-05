@@ -1,3 +1,4 @@
+mod bookmark_html;
 mod changes;
 mod history;
 mod import;
@@ -5,6 +6,7 @@ mod reading;
 mod theme;
 mod transfer;
 
+pub use bookmark_html::bookmarks_html;
 pub use history::{HISTORY_LIMIT, HistoryFile};
 pub use theme::Theme;
 pub use transfer::ProfileTransfer;

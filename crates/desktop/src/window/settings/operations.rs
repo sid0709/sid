@@ -115,6 +115,7 @@ impl BrowserWindow {
                 Operation::AddProfile => {
                     self.show_profile_picker(crate::profile_picker::PickerMode::Add, window, cx)
                 }
+                Operation::ExportBookmarks => self.export_bookmarks(cx),
                 Operation::RevealLicenses => match license_file() {
                     Some(file) => cx.reveal_path(&file),
                     None => {
@@ -311,4 +312,34 @@ fn license_file() -> Option<PathBuf> {
         folder.join("CEF-LICENSE.txt"),
     ];
     candidates.into_iter().find(|file| file.is_file())
+}
+
+impl BrowserWindow {
+    /// Asks where to save the profile's bookmarks as an HTML file, and saves them there.
+    fn export_bookmarks(&mut self, cx: &mut gpui::Context<Self>) {
+        let html = browser_core::bookmarks_html(&self.profile.bookmarks);
+        let folder = dirs::download_dir()
+            .or_else(dirs::home_dir)
+            .unwrap_or_else(|| PathBuf::from("."));
+        let chosen = cx.prompt_for_new_path(&folder, Some("Sid bookmarks.html"));
+        cx.spawn(async move |view, cx| {
+            let Ok(Ok(Some(path))) = chosen.await else {
+                return;
+            };
+            let saved = std::fs::write(&path, html);
+            let _ = view.update(cx, |browser, _| {
+                match saved {
+                    Ok(()) => browser
+                        .internal_pages
+                        .status(format!("Bookmarks exported to {}.", path.display()), false),
+                    Err(error) => browser.internal_pages.status(
+                        format!("The bookmarks could not be exported: {error}"),
+                        true,
+                    ),
+                }
+                browser.refresh_settings_page();
+            });
+        })
+        .detach();
+    }
 }

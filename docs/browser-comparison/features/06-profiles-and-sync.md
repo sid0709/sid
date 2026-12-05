@@ -148,7 +148,7 @@
 
 `sync.export`
 
-- **Sid** 🟡 Partial: Only encrypted file export (bookmarks, history, reading list, shortcuts). No HTML/CSV or password export ([`crates/desktop/src/window/settings/transfer.rs:7`](../../../crates/desktop/src/window/settings/transfer.rs#L7))
+\g<1>Encrypted file export (bookmarks, history, reading list, shortcuts) and bookmarks as an HTML file (2026-12-04, compiled, not run). No CSV or password export ([`crates/desktop/src/window/settings/transfer.rs:7`](../../../crates/desktop/src/window/settings/transfer.rs#L7))
 - **sid-browser** 🟡 Partial: Only about password CSV export. No bookmark or full data export (`apps/views/ui/shell/passwords.js:42`)
 - **Chrome** ✅ Yes: Bookmarks HTML, passwords CSV, Google Takeout †
 - **Edge** ✅ Yes: Export favorites HTML and passwords CSV †

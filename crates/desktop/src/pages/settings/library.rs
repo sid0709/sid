@@ -33,7 +33,16 @@ pub(super) fn history(url: &InternalUrl, snap: &PageSnapshot) -> String {
 }
 
 pub(super) fn bookmarks(url: &InternalUrl, snap: &PageSnapshot) -> String {
-    links(url, &snap.bookmarks, "No bookmarks yet", "Search bookmarks")
+    let export = if snap.guest || snap.bookmarks.is_empty() {
+        String::new()
+    } else {
+        card(&row(
+            "Export bookmarks",
+            "An HTML file other browsers import.",
+            &submit("bookmarks-export", "export", "bookmarks", "Export…"),
+        ))
+    };
+    export + &links(url, &snap.bookmarks, "No bookmarks yet", "Search bookmarks")
 }
 
 pub(super) fn tabs(url: &InternalUrl, snap: &PageSnapshot) -> String {

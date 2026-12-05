@@ -89,13 +89,13 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Context menus: media items, spelling suggestions | partial | Spelling suggestions done; media items left |
 | Bookmark folders: nesting | todo | |
 | Bookmark manager: tree, edit, move | todo | |
-| Bookmark HTML export | todo | |
+| Bookmark HTML export | done | sid://settings/bookmarks > Export bookmarks (`browser-core/src/profile/bookmark_html.rs`) |
 | History grouped by day, more than 200 | done | Same as suggested 5 |
 | Clear cookies and cache by time range | todo | |
 | Download pause/resume/cancel/retry, open item | done | Suggested 8 |
 | Account sync | todo | |
 | Import passwords, cookies, Firefox | todo | |
-| Export HTML/CSV, passwords | todo | |
+| Export HTML/CSV, passwords | partial | Bookmarks HTML done; password CSV export needs an owner check before it is safe |
 | Offer to save passwords | partial | Save/update bar done; filling still on request (no dropdown) |
 | View / export saved passwords | todo | |
 | Address autofill suggestions | todo | |

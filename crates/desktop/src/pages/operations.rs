@@ -66,6 +66,7 @@ pub(crate) enum Operation {
     SetUiLanguage(browser_core::UiLanguage),
     RevealLicenses,
     SetBlockAutoplay(bool),
+    ExportBookmarks,
 }
 
 impl State {
@@ -116,6 +117,7 @@ impl State {
             ("downloads-folder", "reveal") => Operation::RevealDownloads,
             ("reveal-engine-log", "open") if !self.snapshot.guest => Operation::RevealEngineLog,
             ("reveal-licenses", "open") => Operation::RevealLicenses,
+            ("bookmarks-export", "export") if !self.snapshot.guest => Operation::ExportBookmarks,
             ("reveal-profile", "open") if !self.snapshot.guest => Operation::RevealProfile,
             ("import-profile", "open") if !self.snapshot.guest => Operation::ImportProfile,
             ("profile-add", "open") if !self.snapshot.guest => Operation::AddProfile,
