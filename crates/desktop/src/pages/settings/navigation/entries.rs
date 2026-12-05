@@ -75,7 +75,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Command Line",
                 "terminal",
                 "The sid command, for your terminal and your coding agents.",
-                "command line terminal cli sid command shell zsh bash fish install path open address url new window help version"
+                "command line terminal cli sid command shell zsh bash fish install path open address url new window help version other programs mcp model context protocol claude cursor ai app automation control allow approve map click fill read shot"
             ),
             entry!(
                 "lasso",

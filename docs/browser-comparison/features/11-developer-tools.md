@@ -11,10 +11,10 @@
 | [Responsive design / device emulation](#dev-responsive) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Remote debugging protocol](#dev-remote_debug) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Standard WebDriver / BiDi support](#dev-webdriver) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
-| [Drive the browser from a first-party CLI](#dev-cli) | 🟡 | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | — | ✅ |
-| [HTTP API or MCP server so other agents/tools drive the browser](#dev-agent_api) | — | ✅ | ✅ | 🟡 | ✅ | 🟡 | — | ✅ |
+| [Drive the browser from a first-party CLI](#dev-cli) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | — | ✅ |
+| [HTTP API or MCP server so other agents/tools drive the browser](#dev-agent_api) | ✅ | ✅ | ✅ | 🟡 | ✅ | 🟡 | — | ✅ |
 | [chrome:// / sid:// style internal diagnostic pages](#dev-builtin_pages) | 🟡 | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
-| **Score** | **50** | **75** | **94** | **88** | **75** | **88** | **75** | **75** |
+| **Score** | **69** | **75** | **94** | **88** | **75** | **88** | **75** | **75** |
 
 ## Details
 
@@ -101,7 +101,7 @@
 
 `dev.cli`
 
-- **Sid** 🟡 Partial: Only sid &lt;URL>, --help/--version and PATH installation. No tab control commands ([`crates/desktop/src/app/command_line.rs:6`](../../../crates/desktop/src/app/command_line.rs#L6))
+- **Sid** ✅ Yes: Besides `sid <address>`: page commands named as sid-browser's (`open`, `tab`, `map`, `find`, `read`, `shot`, `click`, `fill`, `type`, `press`, `select`, `check`, `scroll`, `wait`, `back`, `forward`, `reload`) with `--json` and sid-browser's exit codes, talking to the running Sid over a socket in its data folder once Settings > Command Line > Let other programs use Sid is on; Sid asks before each new program and shows a bar while one is connected. No agent runs, flows or routines from the command line (2026-12-05, compiled, not run) ([`crates/desktop/src/control/cli.rs`](../../../crates/desktop/src/control/cli.rs), [`docs/external-control.md`](../../external-control.md))
 - **sid-browser** ✅ Yes: `sid` CLI: run, open, click, fill, read, shot, flow, routine etc. --json, exit codes (`crates/cli/src/main.rs:280`)
 - **Chrome** 🟡 Partial: --headless flag + official 'chrome-devtools' CLI (separate chrome-devtools-mcp npm install) ([developer.chrome.com](<https://developer.chrome.com/docs/devtools/agents/cli>))
 - **Edge** 🟡 Partial: Limited to launch flags such as --headless, no dedicated CLI †
@@ -116,7 +116,7 @@
 
 `dev.agent_api`
 
-- **Sid** — No: No HTTP API or MCP server for external agents (MCP client only) ([`crates/desktop/src/pages/settings/command_line.rs:3`](../../../crates/desktop/src/pages/settings/command_line.rs#L3))
+- **Sid** ✅ Yes: `sid mcp`: an MCP server (stdio) with sid-browser's tool names (`sid_open`, `sid_map`, `sid_click`, `sid_fill`, `sid_read`, `sid_shot`…), reaching the running Sid through the same socket, approval and bar as the command; Settings > Command Line copies the client entry. No HTTP API (`sid serve`) or scoped tokens (2026-12-05, compiled, not run) ([`crates/desktop/src/control/tools.rs`](../../../crates/desktop/src/control/tools.rs), [`crates/desktop/src/control/mcp.rs`](../../../crates/desktop/src/control/mcp.rs))
 - **sid-browser** ✅ Yes: `sid mcp` (MCP server), `sid serve` HTTP API on 127.0.0.1:8790 + scoped tokens (`crates/cli/src/main.rs:280`)
 - **Chrome** ✅ Yes: Official Chrome DevTools MCP, connects to a running session with --autoConnect (permission dialog per request and banner) ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-devtools-mcp-debug-your-browser-session>))
 - **Edge** 🟡 Partial: External tools connect via CDP and WebDriver. No built-in browser MCP server confirmed †

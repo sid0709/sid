@@ -87,7 +87,7 @@ A suggested order determined by looking at how many browsers support each item, 
 - **Done:** `locale.rs` chooses English or Korean at launch (Settings > Languages > Sid’s language, or the system's preferred language), and `locale/ko.rs` holds the Korean for the app menus, every context menu (a test checks each menu word has its Korean), the sign-in bar and download questions. **Left:** the settings pages (HTML), the agent panel, the toolbar's tooltips and the start page.
 - **Estimated size:** Medium
 
-### 13. Parallel agents and external control (remote debugging port done; the rest blocked: needs a run and your decision on external control)
+### 13. Parallel agents and external control (external control done 2026-12-05, compiled, not run; parallel runs blocked: needs a run)
 
 - **Why:** Currently it is one task per window and stops if you switch tabs. There is also no channel for external agents to use.
 - **How:** As in sid-browser, keep rendering run tabs in the background, then port the CLI and MCP server (crates/cli) in stages. External connections off by default, approved per connection, always indicated.
@@ -149,15 +149,13 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [OS share sheet / share page](features/14-system-integration.md#sys-share) | 🟡 File > Share Page… opens the macOS share sheet for the active web page; other pages are refused. No Windows share UI yet | — No macOS share sheet integration (substituted by link copy and QR) | Edge, Safari, Firefox, Brave |
 | [Keeps running after the last window closes / background apps](features/14-system-integration.md#sys-background) | 🟡 A macOS setting (on by default) keeps the app running after the window is closed | ✅ Settings > System: keeps running in the background after the window is closed. Windowless background mode for CLI<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:474@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Available in sid-browser, missing or partial in Sid: 7
+## Available in sid-browser, missing or partial in Sid: 5
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
 | [Install Chrome Web Store extensions](features/09-customization-and-extensions.md#cust-cws) | 🟡 The extensions menu opens the Web Store in a separate Chrome runtime window. Whether extensions work in normal tabs is unverified | ✅ The web store button changes to "Add to Sid" for installation. Extension popups, toolbar and side panel require the own engine<br>`apps/macos/Sources/App/Browser/BrowserModel.swift:468@ff2938f8`, `engine/README.md:43` | Chrome, Edge, Brave, Aside |
 | [Several agent tasks at once in background tabs](features/10-ai-and-agents.md#ai-parallel) | — One run per window; stops if the active tab changes | ✅ Multiple runs execute concurrently (each in a background tab), `sid batch --parallel 3`<br>`README.md:58`, `crates/cli/src/main.rs:284` | Aside |
 | [Connectors to Gmail, Calendar etc.](features/10-ai-and-agents.md#ai-connected_apps) | 🟡 Only reads the latest 5 Gmail messages and Calendar events. Requires an OAuth client from environment variables | ✅ Gmail and Google Calendar connection (OAuth) and an MCP catalog<br>`apps/views/ui/shell/connected-apps.js`, `crates/connect/catalog.json` | Chrome, Aside |
-| [Drive the browser from a first-party CLI](features/11-developer-tools.md#dev-cli) | 🟡 Only sid &lt;URL>, --help/--version and PATH installation. No tab control commands | ✅ `sid` CLI: run, open, click, fill, read, shot, flow, routine etc. --json, exit codes<br>`crates/cli/src/main.rs:280` | Aside |
-| [HTTP API or MCP server so other agents/tools drive the browser](features/11-developer-tools.md#dev-agent_api) | — No HTTP API or MCP server for external agents (MCP client only) | ✅ `sid mcp` (MCP server), `sid serve` HTTP API on 127.0.0.1:8790 + scoped tokens<br>`crates/cli/src/main.rs:280` | Chrome, Safari, Aside |
 | [Energy / battery saver](features/12-performance-and-media.md#perf-energy) | 🟡 Changes the Chromium battery saver setting value (20% or below/unplugged/always). Actual effect in CEF unverified | ✅ Performance > Energy Saver: at 20% battery or below / when unplugged (Chromium BatterySaver)<br>`apps/macos/Sources/Chromium/ChromiumBrowserView.mm:2659@ff2938f8` | Chrome, Edge, Brave |
 | [Exclude browser window from screen capture](features/14-system-integration.md#sys-capture_hide) | 🟡 'Stealth mode' excludes the window from capture on macOS and Windows (not Linux). Capture on macOS 15+ may ignore it (unverified) | ✅ Stealth mode: excludes all windows from screenshots, recording and screen sharing (menu bar and Dock remain visible)<br>`apps/views/ui/shell/settings/privacy.js:123`, `apps/macos/Sources/App/Privacy/Stealth.swift:9@ff2938f8` |  |
 

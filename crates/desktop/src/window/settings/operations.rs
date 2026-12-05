@@ -143,6 +143,7 @@ impl BrowserWindow {
                 }
                 Operation::ExportBookmarks => self.export_bookmarks(cx),
                 Operation::Bookmarks(edit) => self.edit_bookmark_folders(edit, cx),
+                Operation::Control(action) => self.run_control_action(action, cx),
                 Operation::Password(action) => self.run_password_action(action, window, cx),
                 Operation::RevealLicenses => match license_file() {
                     Some(file) => cx.reveal_path(&file),
@@ -369,5 +370,49 @@ impl BrowserWindow {
             });
         })
         .detach();
+    }
+}
+
+impl BrowserWindow {
+    /// Carries out a button of Settings > Command Line about other programs using Sid.
+    fn run_control_action(
+        &mut self,
+        action: crate::pages::ControlAction,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        #[cfg(unix)]
+        {
+            use crate::{app::control::ControlHub, pages::ControlAction};
+            let result = match action {
+                ControlAction::Enable(enabled) => {
+                    cx.global_mut::<ControlHub>().set_enabled(enabled)
+                }
+                ControlAction::Revoke(path) => cx.global_mut::<ControlHub>().revoke(&path),
+                ControlAction::Stop => {
+                    cx.global_mut::<ControlHub>().stop_all();
+                    Ok(())
+                }
+                ControlAction::CopyMcp => {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                        crate::control::cli::mcp_config(),
+                    ));
+                    self.internal_pages
+                        .status("The MCP entry is on the clipboard.", false);
+                    Ok(())
+                }
+            };
+            if let Err(error) = result {
+                self.internal_pages.status(error, true);
+            }
+            cx.refresh_windows();
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = action;
+            self.internal_pages
+                .status("Other programs cannot use Sid on this platform yet.", true);
+        }
+        self.publish_internal_pages(cx);
+        self.refresh_settings_page();
     }
 }

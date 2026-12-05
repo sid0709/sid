@@ -56,6 +56,7 @@ pub(crate) struct PageSnapshot {
     pub(super) bookmarks: Vec<(String, String)>,
     /// The bookmarks as they are kept, folders inside folders, for the bookmark manager.
     pub(super) bookmark_tree: Vec<browser_core::Bookmark>,
+    pub(super) control: super::ControlView,
     pub(super) tabs: Vec<(String, String)>,
 }
 
@@ -118,6 +119,7 @@ pub(super) fn snapshot(
         history: visits(&profile.history),
         bookmarks: bookmark_pairs(&profile.bookmarks),
         bookmark_tree: profile.bookmarks.clone(),
+        control: Default::default(),
         tabs: Vec::new(),
     }
 }

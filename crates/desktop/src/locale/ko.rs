@@ -146,6 +146,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Never for This Site" => "이 사이트는 저장 안함",
         "Not Now" => "나중에",
         "Go Back" => "돌아가기",
+        "Stop" => "중지",
+        "Don't Allow" => "허용 안 함",
+        "Allow Until Sid Quits" => "Sid를 종료할 때까지 허용",
+        "Always Allow" => "항상 허용",
         "Needs your input" => "입력이 필요합니다",
         "Working" => "작업 중",
         // Settings pages: their sections.

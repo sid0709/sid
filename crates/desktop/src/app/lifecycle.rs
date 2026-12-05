@@ -51,6 +51,9 @@ pub(super) async fn poll_engine(
                 }
             });
         }
+        // What other programs asked, when the person lets them use Sid.
+        #[cfg(unix)]
+        let _ = cx.update(super::control::poll);
     }
     // A launch now goes unconfirmed, so it starts on its own once this Sid has quit.
     drop(launches);

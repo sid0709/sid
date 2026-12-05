@@ -30,6 +30,10 @@ mod page_popups;
 mod popup;
 mod save_page;
 
+#[cfg(unix)]
+mod control;
+#[cfg(unix)]
+mod control_bar;
 mod describe_image;
 mod hide_elements;
 mod https_fallback;
@@ -587,4 +591,23 @@ fn visible_address(tabs: &Tabs) -> String {
         .filter(|address| *address != NEW_TAB)
         .unwrap_or_default()
         .into()
+}
+
+impl BrowserWindow {
+    /// The bar that says another program is using Sid, where it can be.
+    fn control_bar_shown(
+        &self,
+        palette: crate::lively::Palette,
+        cx: &gpui::Context<Self>,
+    ) -> Option<gpui::Div> {
+        #[cfg(unix)]
+        {
+            self.control_bar(palette, cx)
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (palette, cx);
+            None
+        }
+    }
 }

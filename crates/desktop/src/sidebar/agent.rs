@@ -3,7 +3,7 @@ mod chat;
 mod conduct;
 mod decisions;
 mod execution;
-mod input;
+pub(crate) mod input;
 mod options;
 mod pictures;
 mod search;

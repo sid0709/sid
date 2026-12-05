@@ -42,6 +42,12 @@ pub enum PageInteraction {
     PageText {
         world: i64,
     },
+    /// What another program asked of the page: a map of its controls, a search, a read, an
+    /// element's box, a focus, a choice in a list, a scroll (`control.js`).
+    Control {
+        world: i64,
+        request: Value,
+    },
     /// The box of the picture at a point of the page, in page coordinates, and its alt text.
     ElementBox {
         world: i64,
@@ -111,6 +117,9 @@ impl PageInteraction {
                 json!([origin, x, y, action]),
             ),
             Self::PageText { world } => (world, include_str!("page_text.js"), json!([])),
+            Self::Control { world, request } => {
+                (world, include_str!("control.js"), json!([request]))
+            }
             Self::ElementBox {
                 world,
                 origin,

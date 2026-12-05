@@ -12,7 +12,7 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> Strin
         "autofill" => super::autofill::autofill(snap),
         "connected-apps" => super::connections::apps(snap),
         "plugins" => super::plugins::page(snap),
-        "command-line" => super::command_line::page(),
+        "command-line" => super::command_line::page(snap),
         "lasso" => super::lasso::page(snap),
         "diary" => super::diary::page(snap),
         "appearance" => appearance(snap),

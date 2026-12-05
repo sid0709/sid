@@ -100,17 +100,34 @@ fn open_new(kind: WindowProfile, addresses: Vec<String>, cx: &mut App) -> io::Re
 }
 
 pub(crate) fn early_action() -> Option<u8> {
-    let mut args = std::env::args_os().skip(1);
-    let first = args.next()?;
-    if args.next().is_some() {
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let first = args.first()?;
+    // A page command for the running Sid: it never starts a window.
+    #[cfg(unix)]
+    if crate::control::cli::COMMANDS.contains(&first.as_str()) {
+        let data = match super::data_dir() {
+            Ok(data) => data,
+            Err(error) => {
+                eprintln!("sid: {error}");
+                return Some(crate::control::session::NOT_REACHABLE);
+            }
+        };
+        return Some(crate::control::cli::run(first, &args[1..], &data));
+    }
+    if args.len() > 1 {
         return None;
     }
-    match first.to_str()? {
+    match first.as_str() {
         "--help" | "-h" => {
             println!(
                 "Sid {}\n\nUsage: sid [URL ...]\n       sid {NEW_WINDOW} [URL ...]\n       sid {NEW_PRIVATE_WINDOW} [URL ...]\n       sid --version\n       sid --help\n\nOpen Settings: sid sid://settings",
                 env!("CARGO_PKG_VERSION")
             );
+            #[cfg(unix)]
+            println!("\n{}", crate::control::cli::HELP);
             Some(0)
         }
         "--version" | "-V" => {
