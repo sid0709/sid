@@ -220,3 +220,22 @@ fn profile_keeps_only_the_newest_closed_records() {
         "https://example.org/24"
     );
 }
+
+#[test]
+fn a_place_selects_tabs_as_the_strip_shows_them() {
+    let mut tabs = Tabs::default();
+    let first = tabs.open("https://a.example/".into());
+    let second = tabs.open("https://b.example/".into());
+    let pinned = tabs.open_page("https://pinned.example/".into(), "Pinned".into(), true);
+    let last = tabs.open("https://c.example/".into());
+    assert!(tabs.activate_place(1));
+    assert_eq!(tabs.active().unwrap().id, pinned, "pinned tabs come first");
+    assert!(tabs.activate_place(3));
+    assert_eq!(tabs.active().unwrap().id, second);
+    assert!(tabs.activate_place(9));
+    assert_eq!(tabs.active().unwrap().id, last);
+    assert!(!tabs.activate_place(7));
+    assert_eq!(tabs.active().unwrap().id, last);
+    assert!(tabs.activate_place(2));
+    assert_eq!(tabs.active().unwrap().id, first);
+}

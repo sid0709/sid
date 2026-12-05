@@ -63,7 +63,7 @@ impl BrowserWindow {
         if page_popup.is_none() && preview.is_none() {
             self.viewport.clear_overlay();
         }
-        self.key_handlers(cx)
+        self.shortcut_handlers(self.key_handlers(cx), cx)
             .size_full()
             .relative()
             .flex()

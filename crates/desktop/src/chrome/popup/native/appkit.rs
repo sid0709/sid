@@ -117,6 +117,7 @@ unsafe fn add_item(menu: id, title: &str, target: id, shortcut: &Shortcut) -> id
         let mut mask = NSEventModifierFlags::empty();
         mask.set(NSEventModifierFlags::NSCommandKeyMask, shortcut.command);
         mask.set(NSEventModifierFlags::NSShiftKeyMask, shortcut.shift);
+        mask.set(NSEventModifierFlags::NSAlternateKeyMask, shortcut.option);
         item.setKeyEquivalentModifierMask_(mask);
         item
     }

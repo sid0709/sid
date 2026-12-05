@@ -36,6 +36,7 @@ struct Shortcut {
     key: &'static str,
     command: bool,
     shift: bool,
+    option: bool,
 }
 
 impl Entry {
@@ -80,7 +81,16 @@ impl Entry {
                 key,
                 command,
                 shift,
+                option: false,
             };
+        }
+        self
+    }
+
+    /// Adds ⌥ to the shortcut on macOS, where the key alone means something else.
+    fn option_on_mac(mut self) -> Self {
+        if let Self::Item(item) = &mut self {
+            item.shortcut.option = cfg!(target_os = "macos");
         }
         self
     }
@@ -100,6 +110,7 @@ fn entries(
         Popup::Address => page::address(browser, window, cx),
         Popup::Page => page::web_page(browser),
         Popup::StartPage => page::start_page(),
+        Popup::NavigationHistory(tab) => page::navigation_history(browser, tab),
         _ => return None,
     })
 }

@@ -127,6 +127,7 @@ impl Page {
             NavigationCommand::Back => self.browser.go_back(),
             NavigationCommand::Forward => self.browser.go_forward(),
             NavigationCommand::Reload => self.browser.reload(),
+            NavigationCommand::ReloadIgnoringCache => self.browser.reload_ignore_cache(),
             NavigationCommand::Stop => self.browser.stop_load(),
             NavigationCommand::Print => {
                 if let Some(host) = self.host() {

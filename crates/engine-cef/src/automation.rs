@@ -69,6 +69,10 @@ pub enum PageRequest {
         control: FileTarget,
         path: String,
     },
+    /// The page's back and forward list: its entries and the current one.
+    NavigationHistory,
+    /// Goes to an entry of that list, by its id.
+    GoToHistoryEntry(i64),
 }
 
 /// A file control, as DevTools names it.
@@ -85,6 +89,10 @@ impl PageRequest {
             Self::Translation(request) => request.protocol(),
             Self::Interact(request) => request.protocol(),
             Self::Frame => ("Page.getFrameTree", json!({})),
+            Self::NavigationHistory => ("Page.getNavigationHistory", json!({})),
+            Self::GoToHistoryEntry(entry) => {
+                ("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
+            }
             Self::World(frame_id) => (
                 "Page.createIsolatedWorld",
                 json!({ "frameId": frame_id, "worldName": "Sid Agent Panel" }),

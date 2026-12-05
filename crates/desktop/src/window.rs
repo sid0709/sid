@@ -21,6 +21,7 @@ mod tab_previews;
 mod tab_transfer;
 
 mod navigation;
+pub(crate) mod navigation_lists;
 mod page_popups;
 mod popup;
 
@@ -30,6 +31,7 @@ mod profile_state;
 mod recently_closed;
 mod screen;
 mod settings;
+mod shortcuts;
 mod site_search;
 pub(crate) mod suggestions;
 mod translation;
@@ -86,6 +88,8 @@ pub(crate) struct BrowserWindow {
     /// The counts the open shield card shows, and when it was drawn with them.
     shield_counts: Option<((u32, u32), std::time::Instant)>,
     pub(crate) page_menu: PageMenu,
+    /// The back or forward list a long press or right click on Back or Forward shows.
+    pub(crate) navigation_lists: navigation_lists::NavigationLists,
     pub(crate) rail: RailMotion,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
@@ -185,6 +189,7 @@ impl BrowserWindow {
             proxy_chip: Default::default(),
             shield_counts: None,
             page_menu: PageMenu::default(),
+            navigation_lists: Default::default(),
             rail: RailMotion::default(),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),

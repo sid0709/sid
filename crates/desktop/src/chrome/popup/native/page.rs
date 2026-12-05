@@ -56,6 +56,7 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.show_page_source(id, source, window, cx)
         })
         .shortcut("u", true, false)
+        .option_on_mac()
         .enabled(available),
         Entry::item("Inspect", move |view, window, cx| {
             view.close_popup(window, cx);
@@ -267,4 +268,32 @@ pub(super) fn start_page() -> Vec<Entry> {
             view.toggle_popup(Popup::Bookmarks, window, cx);
         }),
     ]
+}
+
+/// The pages back or forward of a tab's page, nearest first, and the full history.
+pub(super) fn navigation_history(browser: &BrowserWindow, tab: TabId) -> Vec<Entry> {
+    let mut entries: Vec<Entry> = browser
+        .navigation_lists
+        .entries
+        .iter()
+        .map(|entry| {
+            let id = entry.id;
+            let title = if entry.title.is_empty() {
+                entry.address.clone()
+            } else {
+                entry.title.clone()
+            };
+            Entry::item(title, move |view, window, cx| {
+                view.go_to_history_entry(tab, id, window, cx)
+            })
+        })
+        .collect();
+    entries.extend([
+        Separator,
+        Entry::item("Show Full History", |view, window, cx| {
+            view.close_popup(window, cx);
+            view.open_builtin("sid://settings/history", window, cx);
+        }),
+    ]);
+    entries
 }

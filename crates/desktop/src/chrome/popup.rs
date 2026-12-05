@@ -59,6 +59,9 @@ pub(crate) enum Popup {
     /// Renames the group the tab is in.
     RenameGroup(TabId),
     AddShortcut,
+    /// The pages back or forward of the tab's page, from a long press or right click on Back
+    /// or Forward.
+    NavigationHistory(TabId),
     /// The menus that hang from the agent panel's composer.
     SidOptions,
     SidAutonomy,
@@ -108,6 +111,7 @@ impl Popup {
                 | Self::TabBar
                 | Self::BookmarkBar
                 | Self::BookmarkItem(..)
+                | Self::NavigationHistory(_)
         )
     }
 }
@@ -134,6 +138,7 @@ pub(crate) fn panel(
             | Popup::BookmarkBar
             | Popup::Tab(_)
             | Popup::BookmarkItem(..)
+            | Popup::NavigationHistory(_)
             | Popup::SidOptions
             | Popup::SidAutonomy
             | Popup::SidModel => div(),

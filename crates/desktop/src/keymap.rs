@@ -34,7 +34,22 @@ actions!(
         OpenSettings,
         Dismiss,
         Quit,
-        SharePage
+        SharePage,
+        HardReload,
+        PrintPage,
+        ViewSource,
+        BookmarkAllTabs,
+        ToggleBookmarksBar,
+        ShowTaskManager,
+        SelectTab1,
+        SelectTab2,
+        SelectTab3,
+        SelectTab4,
+        SelectTab5,
+        SelectTab6,
+        SelectTab7,
+        SelectTab8,
+        SelectLastTab
     ]
 );
 
@@ -95,6 +110,20 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-shift-c"), CopyAddress, None),
         KeyBinding::new(&format!("{primary}-y"), OpenHistory, None),
         KeyBinding::new(&format!("{primary}-,"), OpenSettings, None),
+        KeyBinding::new(&format!("{primary}-shift-r"), HardReload, None),
+        KeyBinding::new(&format!("{primary}-p"), PrintPage, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-shift-d"), BookmarkAllTabs, None),
+        KeyBinding::new(&format!("{primary}-shift-b"), ToggleBookmarksBar, None),
+        KeyBinding::new("shift-escape", ShowTaskManager, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-1"), SelectTab1, None),
+        KeyBinding::new(&format!("{primary}-2"), SelectTab2, None),
+        KeyBinding::new(&format!("{primary}-3"), SelectTab3, None),
+        KeyBinding::new(&format!("{primary}-4"), SelectTab4, None),
+        KeyBinding::new(&format!("{primary}-5"), SelectTab5, None),
+        KeyBinding::new(&format!("{primary}-6"), SelectTab6, None),
+        KeyBinding::new(&format!("{primary}-7"), SelectTab7, None),
+        KeyBinding::new(&format!("{primary}-8"), SelectTab8, None),
+        KeyBinding::new(&format!("{primary}-9"), SelectLastTab, None),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "ctrl-cmd-s"
@@ -110,6 +139,15 @@ pub(crate) fn install(cx: &mut App) {
             KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, address),
             KeyBinding::new("cmd-[", Back, None),
             KeyBinding::new("cmd-]", Forward, None),
+            // ⌘U underlines in editors: page source is ⌥⌘U, as in Safari and Chrome.
+            KeyBinding::new("alt-cmd-u", ViewSource, Some("Browser")),
+        ]);
+    } else {
+        cx.bind_keys([
+            KeyBinding::new("ctrl-u", ViewSource, Some("Browser")),
+            KeyBinding::new("f5", Refresh, None),
+            KeyBinding::new("ctrl-f5", HardReload, None),
+            KeyBinding::new("shift-f5", HardReload, None),
         ]);
     }
     // Bound last: in a field of many lines these keys come before the ones above.
@@ -135,6 +173,7 @@ pub(crate) fn install(cx: &mut App) {
         MenuItem::action("Close Window", CloseWindow),
     ];
     file_items.push(MenuItem::action("Share Page…", SharePage));
+    file_items.push(MenuItem::action("Print…", PrintPage));
     #[cfg(target_os = "macos")]
     {
         cx.on_action(|_: &DockNewWindow, cx| crate::app::open_dock_window(false, cx));
@@ -169,11 +208,25 @@ pub(crate) fn install(cx: &mut App) {
                 MenuItem::action("Back", Back),
                 MenuItem::action("Forward", Forward),
                 MenuItem::action("Reload", Refresh),
+                MenuItem::action("Reload Ignoring Cache", HardReload),
                 MenuItem::action("Toggle Sid Panel", ToggleSidebar),
                 MenuItem::action("Toggle Tab Sidebar", ToggleTabRail),
                 MenuItem::action("Bookmark Page", BookmarkPage),
+                MenuItem::action("Bookmark All Tabs…", BookmarkAllTabs),
                 MenuItem::action("Copy Page Address", CopyAddress),
                 MenuItem::action("History", OpenHistory),
+            ],
+        },
+        Menu {
+            name: "View".into(),
+            items: vec![
+                MenuItem::action("Show or Hide Bookmarks Bar", ToggleBookmarksBar),
+                MenuItem::action("Zoom In", ZoomIn),
+                MenuItem::action("Zoom Out", ZoomOut),
+                MenuItem::action("Actual Size", ResetZoom),
+                MenuItem::separator(),
+                MenuItem::action("View Page Source", ViewSource),
+                MenuItem::action("Task Manager", ShowTaskManager),
             ],
         },
     ]);
@@ -209,5 +262,22 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
         BrowserShortcut::CaretBrowsing => Box::new(ToggleCaretBrowsing),
         BrowserShortcut::TabSidebar => Box::new(ToggleTabRail),
         BrowserShortcut::Stop => Box::new(Dismiss),
+        BrowserShortcut::HardReload => Box::new(HardReload),
+        BrowserShortcut::Print => Box::new(PrintPage),
+        BrowserShortcut::ViewSource => Box::new(ViewSource),
+        BrowserShortcut::BookmarkAllTabs => Box::new(BookmarkAllTabs),
+        BrowserShortcut::BookmarksBar => Box::new(ToggleBookmarksBar),
+        BrowserShortcut::TaskManager => Box::new(ShowTaskManager),
+        BrowserShortcut::SelectTab(place) => match place {
+            1 => Box::new(SelectTab1),
+            2 => Box::new(SelectTab2),
+            3 => Box::new(SelectTab3),
+            4 => Box::new(SelectTab4),
+            5 => Box::new(SelectTab5),
+            6 => Box::new(SelectTab6),
+            7 => Box::new(SelectTab7),
+            8 => Box::new(SelectTab8),
+            _ => Box::new(SelectLastTab),
+        },
     }
 }

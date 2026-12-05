@@ -39,10 +39,11 @@ A suggested order determined by looking at how many browsers support each item, 
 - **Done:** a first run starts with the start page and an empty library; the sample tabs and bookmarks come only with `SID_DEMO=1`. History keeps 10,000 pages in `history.jsonl` beside the profile, one visit a line, so a visit no longer rewrites the whole profile; older profiles move their history there on the next save. The history page groups pages by day, in local time read at startup.
 - **Estimated size:** Small
 
-### 6. Actually wire up the displayed shortcuts
+### 6. Actually wire up the displayed shortcuts (done 2026-12-04, compiled, not run)
 
 - **Why:** When a shortcut written in a menu does nothing, it feels broken. Cache-bypassing reload, ⌘1–9, back history list and recently closed list are also basics.
 - **How:** Match bindings in keymap.rs and add ⇧⌘R and ⌘1–⌘9. Long press on the back button uses the DevTools history list.
+- **Done:** ⌘P, ⌥⌘U (Ctrl+U elsewhere; the menu now shows ⌥⌘U on macOS), ⇧⌘D, ⇧⌘B, ⇧Esc, ⇧⌘R, ⌘1–⌘8 and ⌘9 work from the window and from inside a page, F5 and Ctrl/Shift+F5 on Windows and Linux. Back and Forward list their pages on long press or right click. The app menu gains Print, Reload Ignoring Cache, Bookmark All Tabs and a View menu. Still no Edit or Window menu.
 - **Estimated size:** Small
 
 ### 7. Complete address bar suggestions (done 2026-12-04)
@@ -93,8 +94,6 @@ A suggested order determined by looking at how many browsers support each item, 
 - crates/desktop/src/pages/settings/diagnostics.rs:136 — help/credits pages are static content of a few lines
 - crates/desktop/src/pages/settings/content.rs:19 — Camera/Microphone 'System default' rows have no control
 - crates/desktop/src/pages/settings/navigation/entries.rs:31,45,71,78,125,144,184 — settings search terms imply nonexistent features (tab and extension sync, passkey, captcha, playwright, cron, API, hold command q, safe browsing, live captions)
-- crates/desktop/src/chrome/popup/native/page.rs:40,58 — ⌘P and ⌘U labels in menus have no key binding
-- crates/desktop/src/chrome/popup/native/tabs.rs:131,151,160 — ⇧⌘D, ⇧⌘B and ⇧Esc labels have no key binding
 - crates/desktop/src/chrome/popup/native/bookmarks.rs:80 — 'Rename...' item is always disabled
 - crates/agent-home/src/home/input.rs:19 — outside the demo, the Full Agent microphone button only shows a 'please type' notice (no speech recognition)
 - crates/agent-home/src/home.rs:308 — no code reads the Full Agent 'Sound' toggle value
@@ -104,7 +103,7 @@ A suggested order determined by looking at how many browsers support each item, 
 ## Sid weaknesses
 
 - Link handling: on macOS a page's popup (sign-in, payment) now becomes a tab right after its opener and keeps `window.opener`; on Windows and Linux it still opens as a new tab with the opener severed (2026-12-04, compiled, not run). ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run. A background tab from ⌘ or middle click starts loading at once.
-- Gaps in everyday basics: no hard reload, ⌘1–9 or back history list. Search suggestions are off by default. The ⌘P, ⌘U, ⇧⌘D and ⇧⌘B labels in context menus have no bindings, and there is also no macOS Edit/View/Window menu.
+- Gaps in everyday basics: hard reload, ⌘1–9, the back/forward list and the menus' ⌘P, ⌥⌘U, ⇧⌘D, ⇧⌘B and ⇧Esc shortcuts work as of 2026-12-04 (compiled, not run). Search suggestions are off by default, and there is no macOS Edit or Window menu.
 - Data safety: the session is written as tabs change (at most every 2 seconds), after an abnormal exit the next launch asks whether to restore the session, and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history keeps 10,000 pages, and the sample tabs and bookmarks come only with `SID_DEMO=1` (2026-12-04, compiled, not run).
 - Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or auto-update. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
 - Passwords and extensions: no save prompt, generation or TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
@@ -112,14 +111,12 @@ A suggested order determined by looking at how many browsers support each item, 
 - Unfinished UI: many sid:// pages show 'live panel unavailable', settings search terms point to nonexistent features (playwright, cron, safe browsing, live captions etc.), and the Full Agent microphone, Sound and Today do not work.
 - Accessibility and localization: the UI is English only, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
 
-## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 17
+## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 15
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
 | [Updates itself (or via OS) without manual reinstall](features/01-platform-and-basics.md#plat-autoupdate) | — About checks the latest GitHub release and only opens the release page. No self-update | 🟡 `sid update` CLI replaces the app after checking SHA-256, signature and bundle id. The in-app check is disabled because the service URL is empty<br>`crates/cli/src/update.rs:5`, `apps/macos/Config/Info.plist:100@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Interface available in Korean](features/01-platform-and-basics.md#plat-korean_ui) | — UI strings are fixed in English (settings page lang=en); no localization system. Only the default translation target is ko | 🟡 App strings in ko.lproj are only 153 machine-translated lines (key menus missing). Shared settings pages are fully in ko<br>`apps/macos/Sources/App/App/AppLanguages.swift:8@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave |
-| [Long-press or right-click Back/Forward list](features/04-page-tools.md#page-history_menu) | — Back/forward are click only. No history list on long press or right-click | ✅ Long press or right-click back/forward buttons for the history list (DevTools getNavigationHistory)<br>`apps/macos/Sources/App/Browser/BrowserModel.swift:317@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
-| [Hard reload](features/04-page-tools.md#page-hard_reload) | — Only reload; no shortcut or menu for cache-bypassing reload | ✅ ⇧⌘R cache-bypassing reload, stop<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:180@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Copy link to highlighted text](features/04-page-tools.md#page-text_fragment) | — No menu to copy a link to selected text | ✅ After selecting, right-click Copy Link to Highlight<br>`crates/core/src/menu/page.rs:258` | Chrome, Edge, Safari, Brave, Aside |
 | [Install a site as an app / web app](features/04-page-tools.md#page-web_apps) | — No feature to install sites as apps | — No installing sites as apps (PWA) | Chrome, Edge, Safari, Brave |
 | [Block or limit autoplaying video/audio](features/04-page-tools.md#page-autoplay) | — No autoplay blocking setting | — No autoplay policy setting (tab and site mute only) | Edge, Safari, Firefox, Brave |

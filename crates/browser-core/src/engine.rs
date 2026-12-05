@@ -13,6 +13,8 @@ pub enum NavigationCommand {
     Back,
     Forward,
     Reload,
+    /// Loads the page again without the cache, as ⇧⌘R does.
+    ReloadIgnoringCache,
     Stop,
     Edit(EditCommand),
     Print,
@@ -78,6 +80,14 @@ pub enum BrowserShortcut {
     CaretBrowsing,
     TabSidebar,
     Stop,
+    HardReload,
+    Print,
+    ViewSource,
+    BookmarkAllTabs,
+    BookmarksBar,
+    TaskManager,
+    /// ⌘1 to ⌘8 select the tab at that place in the strip; ⌘9 the last one (`9`).
+    SelectTab(u8),
 }
 
 /// Where a link the page asked to open should go: ⌘ or middle click opens it in the

@@ -63,6 +63,14 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
         (0x25, false, false, false, true, false) => Some(Back),
         (0x27, false, false, false, true, false) => Some(Forward),
         (0x1b, false, false, false, false, false) if loading => Some(Stop),
+        (0x1b, false, false, false, false, true) => Some(TaskManager),
+        // F5 reloads, and with Ctrl or Shift without the cache, on Windows and Linux.
+        (0x74, _, false, false, false, false) if !mac => Some(Reload),
+        (0x74, _, true, false, false, false) | (0x74, _, false, false, false, true) if !mac => {
+            Some(HardReload)
+        }
+        // View source is ⌥⌘U on macOS, where ⌘U underlines in editors.
+        (0x55, true, false, true, true, false) if mac => Some(ViewSource),
         (code, true, _, _, false, shift) if control != command => match (code, shift) {
             (0x4c, false) => Some(Address),
             (0x4c, true) => Some(Lasso),
@@ -80,7 +88,13 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
             (0x57, false) => Some(CloseTab),
             (0x57, true) => Some(CloseWindow),
             (0x52, false) => Some(Reload),
+            (0x52, true) => Some(HardReload),
+            (0x50, false) => Some(Print),
+            (0x55, false) if !mac => Some(ViewSource),
             (0x44, false) => Some(Bookmark),
+            (0x44, true) => Some(BookmarkAllTabs),
+            (0x42, true) => Some(BookmarksBar),
+            (0x31..=0x39, false) => Some(SelectTab((code - 0x30) as u8)),
             (0x43, true) => Some(CopyAddress),
             (0x59, false) => Some(History),
             (0xbc, false) => Some(Settings),
@@ -118,5 +132,44 @@ mod tests {
         ));
         key.type_ = KeyEventType::KEYUP;
         assert!(shortcut(&key, false, true).is_none());
+    }
+
+    fn press(code: i32, flags: &[Flags]) -> KeyEvent {
+        KeyEvent {
+            windows_key_code: code,
+            modifiers: flags.iter().fold(0, |all, flag| all | flag.0),
+            type_: KeyEventType::RAWKEYDOWN,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn menu_shortcuts_reach_the_browser_from_the_page() {
+        use BrowserShortcut::*;
+        let command = Flags::EVENTFLAG_COMMAND_DOWN;
+        let control = Flags::EVENTFLAG_CONTROL_DOWN;
+        let shift = Flags::EVENTFLAG_SHIFT_DOWN;
+        let option = Flags::EVENTFLAG_ALT_DOWN;
+        let on_mac = |code, flags: &[Flags]| shortcut(&press(code, flags), false, true);
+        let elsewhere = |code, flags: &[Flags]| shortcut(&press(code, flags), false, false);
+        assert!(matches!(on_mac(0x52, &[command, shift]), Some(HardReload)));
+        assert!(matches!(on_mac(0x50, &[command]), Some(Print)));
+        assert!(matches!(on_mac(0x55, &[command, option]), Some(ViewSource)));
+        assert!(on_mac(0x55, &[command]).is_none(), "⌘U stays with the page");
+        assert!(matches!(elsewhere(0x55, &[control]), Some(ViewSource)));
+        assert!(matches!(
+            on_mac(0x44, &[command, shift]),
+            Some(BookmarkAllTabs)
+        ));
+        assert!(matches!(
+            on_mac(0x42, &[command, shift]),
+            Some(BookmarksBar)
+        ));
+        assert!(matches!(on_mac(0x1b, &[shift]), Some(TaskManager)));
+        assert!(matches!(on_mac(0x31, &[command]), Some(SelectTab(1))));
+        assert!(matches!(elsewhere(0x39, &[control]), Some(SelectTab(9))));
+        assert!(matches!(elsewhere(0x74, &[]), Some(Reload)));
+        assert!(matches!(elsewhere(0x74, &[control]), Some(HardReload)));
+        assert!(on_mac(0x74, &[]).is_none());
     }
 }

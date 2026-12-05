@@ -70,4 +70,20 @@ impl Tabs {
             self.assign_group(*id, None);
         }
     }
+
+    /// Selects the tab at `place` (1 is the first) as the strip shows them, pinned tabs first,
+    /// or the last tab for 9, as ⌘1 to ⌘9 do. False when there is no such tab.
+    pub fn activate_place(&mut self, place: u8) -> bool {
+        let mut ordered: Vec<_> = self.visible().collect();
+        ordered.sort_by_key(|tab| !tab.pinned);
+        let tab = if place >= 9 {
+            ordered.last()
+        } else {
+            ordered.get(usize::from(place.max(1)) - 1)
+        };
+        match tab.map(|tab| tab.id) {
+            Some(id) => self.activate(id),
+            None => false,
+        }
+    }
 }

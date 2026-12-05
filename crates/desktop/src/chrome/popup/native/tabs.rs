@@ -291,13 +291,8 @@ pub(super) fn bar(browser: &BrowserWindow, window: &Window) -> Vec<Entry> {
             } else {
                 "Show Bookmarks Bar"
             },
-            move |view, window, cx| {
-                view.profile.bookmark_bar = if shown {
-                    BookmarkBar::Hidden
-                } else {
-                    BookmarkBar::Always
-                };
-                view.save_profile();
+            |view, window, cx| {
+                view.toggle_bookmarks_bar(cx);
                 view.close_popup(window, cx);
             },
         )

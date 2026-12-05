@@ -20,7 +20,7 @@ python3 packaging/build.py
 
 On Linux install your distribution's GPUI dependencies for X11/Wayland, Vulkan, ALSA, fontconfig, and xkbcommon, plus the shared libraries required by CEF. On Windows install the MSVC developer tools and Windows SDK. On macOS install Xcode and its Metal toolchain.
 
-Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. A first run starts with the start page and an empty library; set `SID_DEMO=1` for that run to get sample tabs and bookmarks instead. Visit history keeps 10,000 pages in `history.jsonl` beside each profile's `browser.json`. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, **R** to reload, and **comma** for Settings (`sid://settings`). Use **Ctrl+Tab** to cycle tabs.
+Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. A first run starts with the start page and an empty library; set `SID_DEMO=1` for that run to get sample tabs and bookmarks instead. Visit history keeps 10,000 pages in `history.jsonl` beside each profile's `browser.json`. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, **R** to reload (with **Shift** to skip the cache), **P** to print, **1**–**8** for a tab by its place and **9** for the last tab, and **comma** for Settings (`sid://settings`). Use **Ctrl+Tab** to cycle tabs. Long press or right-click Back or Forward for the list of pages that way.
 
 ### Built-in desktop pages
 

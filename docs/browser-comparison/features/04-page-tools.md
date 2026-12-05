@@ -6,8 +6,8 @@
 
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
-| [Long-press or right-click Back/Forward list](#page-history_menu) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Hard reload](#page-hard_reload) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Long-press or right-click Back/Forward list](#page-history_menu) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Hard reload](#page-hard_reload) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Home button / homepage](#page-home) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Page zoom remembered per site](#page-zoom) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Find in page](#page-find) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -31,7 +31,7 @@
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | — | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | — | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **36** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **44** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -43,7 +43,7 @@
 
 `page.history_menu`
 
-- **Sid** — No: Back/forward are click only. No history list on long press or right-click ([`crates/desktop/src/toolbar.rs:135`](../../../crates/desktop/src/toolbar.rs#L135))
+- **Sid** ✅ Yes: Long press or right click on Back or Forward lists up to 12 pages that way (DevTools `Page.getNavigationHistory`) and Show Full History (2026-12-04, compiled, not run) ([`crates/desktop/src/window/navigation_lists.rs`](../../../crates/desktop/src/window/navigation_lists.rs))
 - **sid-browser** ✅ Yes: Long press or right-click back/forward buttons for the history list (DevTools getNavigationHistory) (`apps/macos/Sources/App/Browser/BrowserModel.swift:317@ff2938f8`)
 - **Chrome** ✅ Yes: Long-press or right-click the Back/Forward buttons for the visit list †
 - **Edge** ✅ Yes: Long-press or right-click Back/Forward for the visit list †
@@ -58,7 +58,7 @@
 
 `page.hard_reload`
 
-- **Sid** — No: Only reload; no shortcut or menu for cache-bypassing reload ([`crates/engine-cef/src/page.rs:126`](../../../crates/engine-cef/src/page.rs#L126))
+- **Sid** ✅ Yes: ⇧⌘R (Ctrl+F5 or Shift+F5 on Windows and Linux) and Navigate ▸ Reload Ignoring Cache reload without the cache (2026-12-04, compiled, not run) ([`crates/desktop/src/window/shortcuts.rs`](../../../crates/desktop/src/window/shortcuts.rs))
 - **sid-browser** ✅ Yes: ⇧⌘R cache-bypassing reload, stop (`apps/macos/Sources/App/App/SidBrowserApp.swift:180@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘⇧R. With DevTools open, long-press reload to empty the cache †
 - **Edge** ✅ Yes: ⌘⇧R refresh ignoring cache †

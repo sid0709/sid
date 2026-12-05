@@ -28,7 +28,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | 3 | Login and payment popups keep `window.opener` | done (macOS) | `engine-cef/src/popups.rs`, `browser-core/src/tabs/popups.rs`, `desktop/src/window/page_popups.rs`. Windows and Linux keep the old behavior: their hosts need an `adopt` that could not be compiled here. Tests: tab placement and ids, engine bookkeeping, which addresses keep the opener. Manual: an OAuth popup (e.g. sign in with Google on a test site), `window.close()` in a popup closes only its tab |
 | 4 | Save tabs often, restore after a crash | done | Before this branch (2026-12-04) |
 | 5 | First-run demo data, 200-entry history cap | done | Demo tabs and bookmarks only with `SID_DEMO=1`. History: 10,000 pages in `history.jsonl` (append per visit, whole rewrite on clear/edit/merge or at twice the limit), page grouped by day. Tests: append vs rewrite, migration from `browser.json`, limit, day grouping. Manual: first run with an empty data dir; history page after a day change |
-| 6 | Shortcuts shown but not bound; hard reload, ⌘1–9, back/forward list | todo | |
+| 6 | Shortcuts shown but not bound; hard reload, ⌘1–9, back/forward list | done | `keymap.rs`, `window/shortcuts.rs`, `window/navigation_lists.rs`, page key handler. View source is ⌥⌘U on macOS (⌘U underlines in editors). Tests: page key mapping, tab places, list parsing. Manual: each shortcut with focus in the page and in the address bar; long press on Back |
 | 7 | Address bar suggestions | done | Before this branch (2026-12-04) |
 | 8 | Download pause/resume/cancel and warnings | todo | |
 | 9 | Password save and generate flow | todo | |
@@ -45,8 +45,8 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Help and credits pages of a few static lines | todo | |
 | Camera/Microphone "System default" rows with no control | todo | |
 | Settings search terms for features that do not exist | todo | |
-| ⌘P and ⌘U menu labels with no binding | todo | |
-| ⇧⌘D, ⇧⌘B and ⇧Esc menu labels with no binding | todo | |
+| ⌘P and ⌘U menu labels with no binding | done | Suggested 6 |
+| ⇧⌘D, ⇧⌘B and ⇧Esc menu labels with no binding | done | Suggested 6 |
 | Bookmark "Rename…" always disabled | todo | |
 | Full Agent microphone button outside the demo | todo | |
 | Full Agent "Sound" toggle that nothing reads | todo | |
@@ -59,8 +59,8 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 |---|---|---|
 | Updates itself | todo | |
 | Interface in Korean | todo | Same as suggested 12 |
-| Back/forward history list | todo | Same as suggested 6 |
-| Hard reload | todo | Same as suggested 6 |
+| Back/forward history list | done | Suggested 6 |
+| Hard reload | done | Suggested 6 |
 | Copy link to highlighted text | todo | |
 | Install a site as an app | todo | |
 | Block or limit autoplay | todo | |
