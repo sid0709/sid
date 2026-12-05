@@ -30,7 +30,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | 5 | First-run demo data, 200-entry history cap | done | Demo tabs and bookmarks only with `SID_DEMO=1`. History: 10,000 pages in `history.jsonl` (append per visit, whole rewrite on clear/edit/merge or at twice the limit), page grouped by day. Tests: append vs rewrite, migration from `browser.json`, limit, day grouping. Manual: first run with an empty data dir; history page after a day change |
 | 6 | Shortcuts shown but not bound; hard reload, ⌘1–9, back/forward list | done | `keymap.rs`, `window/shortcuts.rs`, `window/navigation_lists.rs`, page key handler. View source is ⌥⌘U on macOS (⌘U underlines in editors). Tests: page key mapping, tab places, list parsing. Manual: each shortcut with focus in the page and in the address bar; long press on Back |
 | 7 | Address bar suggestions | done | Before this branch (2026-12-04) |
-| 8 | Download pause/resume/cancel and warnings | todo | |
+| 8 | Download pause/resume/cancel and warnings | done except drag-out | `engine-cef/src/downloads/controls.rs`, `browser-core/src/download_safety.rs`, `desktop/src/window/downloads.rs`. Tests: which files are asked about, page button parsing. Manual: pause/resume/cancel/retry a large download; download an .exe/.dmg and an http:// file and answer Keep and Discard |
 | 9 | Password save and generate flow | todo | |
 | 10 | Updates, signing, safe browsing | todo | |
 | 11 | AI off switch and permission modes | todo | |
@@ -64,8 +64,8 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Copy link to highlighted text | todo | |
 | Install a site as an app | todo | |
 | Block or limit autoplay | todo | |
-| Dangerous download warnings | todo | Same as suggested 8 |
-| Drag a finished download into other apps | todo | Same as suggested 8 |
+| Dangerous download warnings | done | Suggested 8 |
+| Drag a finished download into other apps | todo | Needs a native drag source or a run to check Chromium's `DownloadURL` drag from a sid:// page |
 | Suggest strong passwords | todo | Same as suggested 9 |
 | Breach / weak password alerts | todo | |
 | Safe browsing | todo | Same as suggested 10 |
@@ -92,7 +92,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Bookmark HTML export | todo | |
 | History grouped by day, more than 200 | done | Same as suggested 5 |
 | Clear cookies and cache by time range | todo | |
-| Download pause/resume/cancel/retry, open item | todo | Same as suggested 8 |
+| Download pause/resume/cancel/retry, open item | done | Suggested 8 |
 | Account sync | todo | |
 | Import passwords, cookies, Firefox | todo | |
 | Export HTML/CSV, passwords | todo | |

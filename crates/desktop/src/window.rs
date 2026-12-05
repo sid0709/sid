@@ -9,6 +9,7 @@ pub(crate) mod context_tabs;
 mod crash_restore;
 mod default_browser;
 mod diary;
+pub(crate) mod downloads;
 mod engine;
 mod extensions;
 mod favicons;

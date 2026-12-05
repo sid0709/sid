@@ -16,7 +16,7 @@ mod inspector;
 mod offscreen;
 
 pub use automation::{FileTarget, PageInteraction, PageReply, PageRequest, TranslationRequest};
-pub use downloads::{Download, DownloadState};
+pub use downloads::{Download, DownloadAction, DownloadQuestion, DownloadState};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;
 #[cfg(target_os = "macos")]

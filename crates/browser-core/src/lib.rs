@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod calc;
+mod download_safety;
 mod engine;
 mod internal;
 mod omnibox;
@@ -14,6 +15,7 @@ mod tabs;
 mod tracking;
 
 pub use calc::instant_answer;
+pub use download_safety::{DownloadWarning, download_warning};
 pub use engine::{
     BrowserShortcut, EditCommand, EngineEvent, LinkTarget, Navigation, NavigationCommand, PageMenu,
     PermissionPrompt,

@@ -6,7 +6,7 @@ use std::{
 use cef::{CefString, ImplBrowserHost};
 
 use super::Engine;
-use crate::{PageReply, PageRequest};
+use crate::{DownloadAction, DownloadQuestion, PageReply, PageRequest};
 
 impl Engine {
     pub fn add_dictionary_word(&self, word: &str) -> bool {
@@ -35,6 +35,45 @@ impl Engine {
     pub fn take_completed_downloads(&self) -> (bool, Vec<PathBuf>) {
         self.downloads
             .take_completed(|id| self.pages.values().any(|page| page.browser_id() == id))
+    }
+
+    /// The downloads of this window's pages held until the person keeps or discards them,
+    /// once each.
+    pub fn take_download_questions(&self) -> Vec<DownloadQuestion> {
+        self.downloads
+            .take_questions(|id| self.pages.values().any(|page| page.browser_id() == id))
+    }
+
+    /// Keeps a held download, which then goes on, or discards it.
+    pub fn answer_download(&self, id: u32, keep: bool) {
+        self.downloads.answer(id, keep);
+    }
+
+    /// Pauses, resumes or cancels a download under way. False when it is not under way.
+    pub fn control_download(&self, id: u32, action: DownloadAction) -> bool {
+        self.downloads.control(id, action)
+    }
+
+    /// Fetches a download again from where it came from, through a page of this window.
+    pub fn retry_download(&self, id: u32) -> bool {
+        let Some(address) = self.downloads.address(id) else {
+            return false;
+        };
+        let host = self
+            .active
+            .and_then(|id| self.pages.get(&id))
+            .and_then(|page| page.host())
+            .or_else(|| self.pages.values().find_map(|page| page.host()));
+        let Some(host) = host else {
+            return false;
+        };
+        host.start_download(Some(&CefString::from(address.as_str())));
+        true
+    }
+
+    /// Where a finished download is, to open it or show it in its folder.
+    pub fn download_path(&self, id: u32) -> Option<PathBuf> {
+        self.downloads.finished_path(id)
     }
 
     pub fn clear_web_data(&mut self, request: PageRequest) -> Receiver<PageReply> {

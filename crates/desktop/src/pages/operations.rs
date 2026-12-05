@@ -61,6 +61,8 @@ pub(crate) enum Operation {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     SetCaptureExcluded(bool),
     ActivateSearch(browser_core::InactiveSearch),
+    /// A button of the downloads page, for a download.
+    Download(crate::window::downloads::DownloadCommand, u32),
 }
 
 impl State {
@@ -85,6 +87,13 @@ impl State {
                     return false;
                 };
                 Operation::SetBackgroundApps(enabled)
+            }
+            ("download", value) => {
+                let Some((command, id)) = crate::window::downloads::DownloadCommand::parse(value)
+                else {
+                    return false;
+                };
+                Operation::Download(command, id)
             }
             ("downloads-folder", "choose") => Operation::ChooseDownloads,
             ("downloads-folder", "reveal") => Operation::RevealDownloads,

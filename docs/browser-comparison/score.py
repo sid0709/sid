@@ -6,6 +6,7 @@ category whose written Score row disagrees. Yes = 1, Partial or Extension = 0.5,
 Run it after changing a cell: `python3 docs/browser-comparison/score.py`.
 """
 from pathlib import Path
+import re
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -107,7 +108,17 @@ def write_tables():
             t, (points, total) = counts[name], totals[name]
             lines[index] = (f"| {name} | {t['yes']} | {t['partial']} | {t['extension']} | "
                             f"{t['ui']} | {t['no']} | {t['unknown']} | {percent(points, total)} |")
-    (HERE / "README.md").write_text("\n".join(lines) + "\n")
+    text = "\n".join(lines) + "\n"
+    # The key findings quote Sid's overall score and its two lowest categories.
+    if "Sid" in totals:
+        text = re.sub(r"(excluding platforms is )\d+( for Sid)",
+                      rf"\g<1>{percent(*totals['Sid'])}\g<2>", text)
+        for name, file in (("Passwords and autofill", "07-passwords-and-autofill.md"),
+                           ("page tools", "04-page-tools.md")):
+            browsers, rows, _ = table(HERE / "features" / file)
+            value = percent(*score([mark(row[browsers.index("Sid")]) for row in rows]))
+            text = re.sub(rf"({name} \()\d+(\))", rf"\g<1>{value}\g<2>", text)
+    (HERE / "README.md").write_text(text)
     # Each browser's profile opens with its count and score.
     profiles = (HERE / "browsers.md").read_text().splitlines()
     browser = None

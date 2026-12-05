@@ -50,6 +50,7 @@ impl BrowserWindow {
                 self.open_builtin("sid://settings/downloads/history", window, cx);
             }
         }
+        self.ask_about_downloads(window, cx);
         self.reserve_popup_ids();
         for event in self.engine.take_events() {
             match event {

@@ -78,6 +78,7 @@ impl BrowserWindow {
                 Operation::Service(action) => self.run_service(action, window, cx),
                 Operation::Private(change) => self.update_private_data(change, window, cx),
                 Operation::ChooseDownloads => self.choose_downloads(window, cx),
+                Operation::Download(command, id) => self.run_download_command(command, id, cx),
                 Operation::RevealDownloads => {
                     let directory = self
                         .profile

@@ -85,10 +85,14 @@ pub(super) fn downloads(downloads: &[Download], preferences: &DownloadPreference
             .iter()
             .map(|item| {
                 let (name, status) = download_summary(item);
-                let action = automatic_open_action(item, preferences);
+                let action = download_buttons(item) + &automatic_open_action(item, preferences);
+                let detail = match item.warning {
+                    Some(warning) => warning.reason(),
+                    None => &item.path,
+                };
                 row(
                     name,
-                    &item.path,
+                    detail,
                     &format!(r#"<div class="form-controls"><span class="detail">{status}</span>{action}</div>"#),
                 )
             })
@@ -118,8 +122,43 @@ fn automatic_open_action(item: &Download, preferences: &DownloadPreferences) -> 
     String::new()
 }
 
+/// The buttons a download has for its state: keep or discard one held for an answer, pause or
+/// resume and cancel one under way, retry a failed one, open or show a finished one.
+fn download_buttons(item: &Download) -> String {
+    let back = "downloads/history";
+    let button =
+        |verb: &str, label: &str| submit("download", &format!("{verb}:{}", item.id), back, label);
+    if item.warning.is_some() {
+        return button("discard", "Discard") + &button("keep", "Keep");
+    }
+    match item.state {
+        DownloadState::Pending | DownloadState::Receiving(_) => {
+            let pause = if item.paused {
+                button("resume", "Resume")
+            } else {
+                button("pause", "Pause")
+            };
+            pause + &button("cancel", "Cancel")
+        }
+        DownloadState::Canceled | DownloadState::Interrupted if !item.url.is_empty() => {
+            button("retry", "Retry")
+        }
+        DownloadState::Complete => button("open", "Open") + &button("reveal", REVEAL),
+        _ => String::new(),
+    }
+}
+
+/// What the system calls showing a file in its folder.
+const REVEAL: &str = if cfg!(target_os = "macos") {
+    "Show in Finder"
+} else {
+    "Show in Folder"
+};
+
 fn download_summary(item: &Download) -> (&str, String) {
     let status = match item.state {
+        _ if item.warning.is_some() => "Waiting for your answer".into(),
+        DownloadState::Pending | DownloadState::Receiving(_) if item.paused => "Paused".into(),
         DownloadState::Pending => "Waiting".into(),
         DownloadState::Receiving(percent) if percent >= 0 => format!("{percent}% downloaded"),
         DownloadState::Receiving(_) => "Downloading".into(),

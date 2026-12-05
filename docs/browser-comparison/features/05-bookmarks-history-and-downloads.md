@@ -15,11 +15,11 @@
 | [History page grouped by day, searchable](#lib-history) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Ask or search history in natural language](#lib-history_ai) | — | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [Clear browsing data by range and type](#lib-clear_data) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Progress, pause/resume/cancel/retry, show in folder](#lib-downloads) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Warns about or blocks dangerous downloads](#lib-download_safety) | — | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
+| [Progress, pause/resume/cancel/retry, show in folder](#lib-downloads) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Warns about or blocks dangerous downloads](#lib-download_safety) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Drag a finished download into other apps](#lib-download_drag) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Choose download folder or ask each time](#lib-download_location) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **50** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
+| **Score** | **62** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
 
 ## Details
 
@@ -166,7 +166,7 @@
 
 `lib.downloads`
 
-- **Sid** 🟡 Partial: Progress display and list (current run only, up to 200). No pause, cancel, retry or open item; only open folder ([`crates/engine-cef/src/downloads.rs:262`](../../../crates/engine-cef/src/downloads.rs#L262))
+- **Sid** ✅ Yes: sid://settings/downloads/history shows progress and Pause/Resume and Cancel for a download under way, Retry for a canceled or interrupted one, Open and Show in Finder for a finished one (current run only, up to 200) (2026-12-04, compiled, not run) ([`crates/engine-cef/src/downloads/controls.rs`](../../../crates/engine-cef/src/downloads/controls.rs), [`crates/desktop/src/window/downloads.rs`](../../../crates/desktop/src/window/downloads.rs))
 - **sid-browser** ✅ Yes: ⇧⌘J (panel ⌥⌘L) list, pause, resume, retry, auto-open by type (`apps/macos/Sources/App/Browser/Downloads.swift:214@ff2938f8`)
 - **Chrome** ✅ Yes: Toolbar download bubble + chrome://downloads: pause, resume, cancel, show in Finder †
 - **Edge** ✅ Yes: Download popup and edge://downloads: pause, resume, open folder †
@@ -181,7 +181,7 @@
 
 `lib.download_safety`
 
-- **Sid** — No: can_download always allows; no dangerous file warning ([`crates/engine-cef/src/downloads.rs:237`](../../../crates/engine-cef/src/downloads.rs#L237))
+- **Sid** ✅ Yes: Programs, installers, scripts and disk images, and any file over plain HTTP from another computer, are held until the person chooses Keep or Discard (Discard is the default); by file type, with no reputation service (2026-12-04, compiled, not run) ([`crates/browser-core/src/download_safety.rs`](../../../crates/browser-core/src/download_safety.rs))
 - **sid-browser** — No: No dangerous file or insecure download warning. The threat list is also disabled for lack of a service (`crates/core/src/library/downloads.rs`)
 - **Chrome** ✅ Yes: Safe Browsing warns about or blocks dangerous and suspicious files; Enhanced protection does deep scanning †
 - **Edge** ✅ Yes: Microsoft Defender SmartScreen warns about or blocks dangerous downloads †

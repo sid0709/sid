@@ -52,10 +52,11 @@ A suggested order determined by looking at how many browsers support each item, 
 - **How:** Use the bookmark and history lookup already in private windows (suggest_private_pages in window/suggestions.rs) in normal windows too. Then add ‘switch to tab’, inline autocomplete and paste and go. For ranking, refer to sid-browser's crates/core/src/suggest_rank.rs.
 - **Estimated size:** Small–medium
 
-### 8. Download controls and warnings
+### 8. Download controls and warnings (done 2026-12-04, compiled, not run; drag-out left)
 
 - **Why:** There is no pause or cancel, and dangerous files are received without warning.
 - **How:** Wire pause, resume and cancel of the CEF download callback, and require confirmation for executables and insecure (HTTP) downloads. Also add drag-and-drop of completed files.
+- **Done:** the downloads page has Pause/Resume, Cancel, Retry, Open and Show in Finder. Programs, scripts, installers and disk images, and plain-HTTP files from another computer, wait for Keep or Discard in a dialog of the window that started them (or on the downloads page). **Left:** dragging a finished file out needs a native drag source, or a check that Chromium allows a `DownloadURL` drag of a `file://` address from a sid:// page; not attempted without a run.
 - **Estimated size:** Medium
 
 ### 9. Complete the password flow
@@ -105,13 +106,13 @@ A suggested order determined by looking at how many browsers support each item, 
 - Link handling: on macOS a page's popup (sign-in, payment) now becomes a tab right after its opener and keeps `window.opener`; on Windows and Linux it still opens as a new tab with the opener severed (2026-12-04, compiled, not run). ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run. A background tab from ⌘ or middle click starts loading at once.
 - Gaps in everyday basics: hard reload, ⌘1–9, the back/forward list and the menus' ⌘P, ⌥⌘U, ⇧⌘D, ⇧⌘B and ⇧Esc shortcuts work as of 2026-12-04 (compiled, not run). Search suggestions are off by default, and there is no macOS Edit or Window menu.
 - Data safety: the session is written as tabs change (at most every 2 seconds), after an abnormal exit the next launch asks whether to restore the session, and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history keeps 10,000 pages, and the sample tabs and bookmarks come only with `SID_DEMO=1` (2026-12-04, compiled, not run).
-- Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or auto-update. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
+- Downloads, security and distribution: downloads can be paused, resumed, canceled and retried, and programs and plain-HTTP files wait for Keep or Discard (2026-12-04, compiled, not run); no Safe Browsing or auto-update. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
 - Passwords and extensions: no save prompt, generation or TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.
 - Unfinished UI: many sid:// pages show 'live panel unavailable', settings search terms point to nonexistent features (playwright, cron, safe browsing, live captions etc.), and the Full Agent microphone, Sound and Today do not work.
 - Accessibility and localization: the UI is English only, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
 
-## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 15
+## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 14
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
@@ -120,7 +121,6 @@ A suggested order determined by looking at how many browsers support each item, 
 | [Copy link to highlighted text](features/04-page-tools.md#page-text_fragment) | — No menu to copy a link to selected text | ✅ After selecting, right-click Copy Link to Highlight<br>`crates/core/src/menu/page.rs:258` | Chrome, Edge, Safari, Brave, Aside |
 | [Install a site as an app / web app](features/04-page-tools.md#page-web_apps) | — No feature to install sites as apps | — No installing sites as apps (PWA) | Chrome, Edge, Safari, Brave |
 | [Block or limit autoplaying video/audio](features/04-page-tools.md#page-autoplay) | — No autoplay blocking setting | — No autoplay policy setting (tab and site mute only) | Edge, Safari, Firefox, Brave |
-| [Warns about or blocks dangerous downloads](features/05-bookmarks-history-and-downloads.md#lib-download_safety) | — can_download always allows; no dangerous file warning | — No dangerous file or insecure download warning. The threat list is also disabled for lack of a service<br>`crates/core/src/library/downloads.rs` | Chrome, Edge, Firefox, Brave |
 | [Drag a finished download into other apps](features/05-bookmarks-history-and-downloads.md#lib-download_drag) | — No drag-and-drop of download items | — 2.75.1's drag-and-drop of completed files disappeared after the download list moved to a web page<br>`apps/macos/Sources/App/Browser/Downloads.swift:390@ff2938f8`, `apps/views/ui/shell/downloads.js` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Suggest strong passwords](features/07-passwords-and-autofill.md#fill-generate) | — No strong password generation | ✅ Suggests a strong password (20 characters) in sign-up fields<br>`crates/core/src/page_scripts.rs:48`, `apps/macos/Sources/App/Profiles/PasswordManager.swift:70@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Breach / weak password alerts](features/07-passwords-and-autofill.md#fill-breach) | — No leaked or weak password warnings | 🟡 Reused and weak passwords are checked locally. Breach lookup is disabled because it needs a service<br>`crates/core/src/pages/passwords.rs:270` | Chrome, Edge, Safari, Firefox |
@@ -131,7 +131,7 @@ A suggested order determined by looking at how many browsers support each item, 
 | [Standard WebDriver / BiDi support](features/11-developer-tools.md#dev-webdriver) | —  | — No WebDriver/chromedriver support | Chrome, Edge, Safari, Firefox, Brave |
 | [Plays H.264/AAC and DRM (Widevine/FairPlay) video](features/12-performance-and-media.md#perf-proprietary_codecs) | — Uses the CEF standard minimal distribution: H.264/AAC and DRM presumed unsupported (execution unverified) | 🟡 H.264/AAC included in the own engine build. Widevine DRM playback (Netflix etc.) unverified<br>`engine/build.sh:417` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Partial basics (at least 4 support it; Sid is partial): 32
+## Partial basics (at least 4 support it; Sid is partial): 31
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
@@ -147,7 +147,6 @@ A suggested order determined by looking at how many browsers support each item, 
 | [Edit, move, search bookmarks](features/05-bookmarks-history-and-downloads.md#lib-manager) | 🟡 sid://bookmarks is a flat search list. Edit and move are in the context menu; no tree manager | ✅ ⌥⌘B sid://bookmarks manager<br>`apps/macos/Sources/App/Browser/SidPages.swift:152@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Import and export bookmarks](features/05-bookmarks-history-and-downloads.md#lib-bm_import_export) | 🟡 Chrome/Edge/Safari and HTML import (flattened into one folder). No HTML export | 🟡 Only Chrome/Safari import. No HTML file import or export<br>`crates/core/src/import/chrome.rs` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Clear browsing data by range and type](features/05-bookmarks-history-and-downloads.md#lib-clear_data) | 🟡 Choose items and time range in Settings > Privacy. Cookies, cache etc. only for all time | ✅ Settings > Privacy: choose time range; history, downloads, cookies, cache, passwords, autofill, permissions, conversations<br>`apps/views/ui/shell/settings/privacy.js:139` | Chrome, Edge, Safari, Firefox, Brave, Aside |
-| [Progress, pause/resume/cancel/retry, show in folder](features/05-bookmarks-history-and-downloads.md#lib-downloads) | 🟡 Progress display and list (current run only, up to 200). No pause, cancel, retry or open item; only open folder | ✅ ⇧⌘J (panel ⌥⌘L) list, pause, resume, retry, auto-open by type<br>`apps/macos/Sources/App/Browser/Downloads.swift:214@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Sync bookmarks, history, tabs, passwords across devices](features/06-profiles-and-sync.md#sync-account) | 🟡 No account sync. Manual WebDAV (HTTPS) Merge & sync: only bookmarks, history, reading list and shortcuts | 🖼️ E2EE sync client and UI exist but do not work because the service URL is empty. No server code<br>`apps/macos/Config/Info.plist:100`, `crates/core/src/sync/service.rs:109` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Import data from other browsers](features/06-profiles-and-sync.md#sync-import) | 🟡 Chrome/Edge/Safari bookmarks and history (latest 1000), Netscape HTML. No passwords, cookies or Firefox | ✅ All Chrome profiles (bookmarks, history, cookies, passwords, extensions, tabs, search engines, addresses, cards), parts of Safari<br>`crates/core/src/import/chrome.rs`, `crates/core/src/import/job.rs` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Export bookmarks/passwords/data](features/06-profiles-and-sync.md#sync-export) | 🟡 Only encrypted file export (bookmarks, history, reading list, shortcuts). No HTML/CSV or password export | 🟡 Only about password CSV export. No bookmark or full data export<br>`apps/views/ui/shell/passwords.js:42` | Chrome, Edge, Safari, Firefox, Brave, Aside |
