@@ -91,11 +91,17 @@ document.querySelector('.search').addEventListener('click', event => {
   if (!event.target.closest('button')) find.focus();
 });
 
-const initialWords = wordsOf(sections.dataset.find);
-if (initialWords.length) {
+// A search that led to this section lights the rows it matched.
+function lightFound() {
+  const words = wordsOf(sections.dataset.find);
+  if (!words.length) return;
   for (const row of sections.querySelectorAll('.row')) {
-    row.classList.toggle('lit', includesWords(row.textContent, initialWords));
+    row.classList.toggle('lit', includesWords(row.textContent, words));
   }
   sections.querySelector('.lit')?.scrollIntoView({block: 'nearest'});
 }
-findSettings();
+
+onSettingsContent(() => {
+  lightFound();
+  findSettings();
+});

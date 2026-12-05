@@ -131,6 +131,7 @@ pub(super) fn page(
         .map_or_else(String::new, |canvas| format!(":root{{--canvas:{canvas};}}"));
     let script = include_str!("settings.js");
     let find_script = include_str!("settings/find.js");
+    let inplace_script = include_str!("settings/inplace.js");
     // The key's status in the search's index is the one this page was drawn with.
     let key_status = snap
         .agent
@@ -144,6 +145,12 @@ pub(super) fn page(
         (String::new(), "")
     };
     let agent_css = include_str!("settings/agent.css");
+    // A page with scripts of its own is entered and left by a real page load; see inplace.js.
+    let reload = if !agent_script.is_empty() || !extra_script.is_empty() || carries_script(&pages) {
+        " data-reload"
+    } else {
+        ""
+    };
     let status = snap
         .status
         .as_ref()
@@ -157,11 +164,11 @@ pub(super) fn page(
     let html = format!(
         r#"<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{}</title><style>{css}{controls}{agent_css}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}">
+<title>{}</title><style>{css}{controls}{agent_css}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}"{reload}>
 <div class="app"><nav class="nav" aria-label="Settings sections">{nav}</nav>
 <main><div class="search-bar"><div class="search">{}<input id="find" type="text" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false" value="{}"><button class="erase" type="button" aria-label="Clear the search" hidden>{}</button></div></div>
 <div class="scroll"><div class="content" id="sections" data-find="{}">{status}{pages}</div><div class="content" id="matches" aria-live="polite" hidden></div></div>
-</main></div>{overlays}<template id="settings-index">{index}</template><script>{script}</script><script>{find_script}</script><script>{theme_script}</script><script>{agent_script}</script><script>{extra_script}</script></body></html>"#,
+</main></div>{overlays}<template id="settings-index">{index}</template><script>{script}</script><script>{find_script}</script><script>{theme_script}</script><script>{inplace_script}</script><script>{agent_script}</script><script>{extra_script}</script></body></html>"#,
         esc(window_title),
         icon("search", 19, 2.0),
         esc(&global_query),
@@ -185,6 +192,12 @@ fn panel(title: &str, glyph: &str, detail: &str, body: &str) -> String {
     )
 }
 
+/// Whether content has a script of its own, which only runs as the page loads. A data block is
+/// `<script type="...">`; a script of its own has no attributes.
+fn carries_script(html: &str) -> bool {
+    html.contains("<script>")
+}
+
 fn unavailable() -> String {
     panel(
         "Page unavailable",
@@ -192,4 +205,95 @@ fn unavailable() -> String {
         "",
         r#"<p><a href="sid://settings">Open Settings</a></p>"#,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use browser_core::{InternalUrl, Profile};
+
+    use super::{navigation::GROUPS, page};
+
+    fn render(path: &str) -> String {
+        let snap = super::super::snapshot(&Profile::default(), false, "", "", false, true);
+        let url = InternalUrl {
+            host: "settings".into(),
+            path: path.into(),
+            query: String::new(),
+            fragment: String::new(),
+        };
+        let request = engine_cef::InternalRequest {
+            url: format!("sid://settings/{path}"),
+            form: None,
+            form_token: "token".into(),
+            downloads: Vec::new(),
+            extensions: Vec::new(),
+        };
+        page(&url, &snap, &request).0
+    }
+
+    /// The tag that starts with `marker`, as far as its closing bracket.
+    fn tag<'a>(html: &'a str, marker: &str) -> &'a str {
+        let start = html
+            .find(marker)
+            .unwrap_or_else(|| panic!("no {marker} in the page"));
+        &html[start..start + html[start..].find('>').unwrap()]
+    }
+
+    fn pages() -> impl Iterator<Item = (&'static str, String)> {
+        GROUPS
+            .iter()
+            .flat_map(|(_, entries)| *entries)
+            .map(|entry| {
+                let path = entry
+                    .href()
+                    .strip_prefix("sid://settings/")
+                    .unwrap()
+                    .to_owned();
+                (entry.id, path)
+            })
+    }
+
+    /// inplace.js puts the content of a page into the page that is open, and looks at the rest
+    /// of the page it came with: these are the parts it relies on.
+    #[test]
+    fn every_page_has_the_parts_the_in_place_script_swaps() {
+        for (id, path) in pages() {
+            let html = render(&path);
+            for part in [
+                r#"id="sections""#,
+                r#"<nav class="nav""#,
+                r#"id="find""#,
+                "<title>",
+                "<style>",
+            ] {
+                assert!(html.contains(part), "{id}: no {part}");
+            }
+            assert!(tag(&html, "<body").contains("data-section="), "{id}");
+            // The section being shown is marked once in the list of sections. (The scripts name
+            // the mark too, so count it as an attribute.)
+            assert_eq!(html.matches(r#"" aria-current="page""#).count(), 1, "{id}");
+        }
+    }
+
+    /// A page with scripts of its own cannot be swapped in: its scripts only run as it loads. It
+    /// says so on its body, and the link to it says so too, so that no request is wasted.
+    #[test]
+    fn a_page_with_scripts_of_its_own_says_so_on_its_body_and_on_the_link_to_it() {
+        let mut loaded = Vec::new();
+        for (id, path) in pages() {
+            let html = render(&path);
+            let link = format!(r#"<a class="item" href="sid://settings/{path}""#);
+            let page_says = tag(&html, "<body").contains("data-reload");
+            assert_eq!(page_says, tag(&html, &link).contains("data-reload"), "{id}");
+            if page_says {
+                loaded.push(id);
+            }
+        }
+        assert_eq!(loaded, ["agent", "memory"]);
+    }
+
+    #[test]
+    fn a_diagnostics_page_with_a_script_is_loaded_not_swapped() {
+        assert!(tag(&render("system/dino"), "<body").contains("data-reload"));
+    }
 }
