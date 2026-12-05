@@ -277,6 +277,7 @@ impl State {
                 return self.snapshot.change_performance(action, &field)
                     || self.snapshot.change_lasso(action, &field)
                     || self.snapshot.change_autofill(action, value)
+                    || self.snapshot.change_ai(action, value)
                     || self.snapshot.change_agent(action, &field)
                     || search::change(&mut self.snapshot.preferences, action, &field)
                     || self.snapshot.change_browsing(action, &field)

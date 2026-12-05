@@ -4,6 +4,15 @@ use super::{Field, toggle};
 use crate::pages::PageSnapshot;
 
 impl PageSnapshot {
+    /// The profile's switch for every AI feature.
+    pub(super) fn change_ai(&mut self, action: &str, value: &str) -> bool {
+        let Some(enabled) = toggle(value).filter(|_| action == "ai-features" && !self.guest) else {
+            return false;
+        };
+        self.preferences.ai_off = !enabled;
+        true
+    }
+
     pub(super) fn change_agent(&mut self, action: &str, field: Field<'_>) -> bool {
         let value = field("value").trim();
         let preferences = &mut self.preferences;

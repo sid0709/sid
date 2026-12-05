@@ -21,7 +21,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.kind.is_private() {
+        if !self.uses_ai() {
             return;
         }
         let prefs = &self.profile.preferences.lasso;
@@ -132,7 +132,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.kind.is_private() {
+        if !self.uses_ai() {
             return;
         }
         self.dismiss_popup();

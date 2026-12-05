@@ -37,6 +37,9 @@ pub struct AgentSettings {
     pub view: AgentViewMode,
     /// Whether the agent makes every decision instead of asking first.
     pub decides: bool,
+    /// The agent only reads: it may open, search and scroll pages, never click, type, fill or
+    /// send. It wins over `decides`.
+    pub read_only: bool,
 }
 
 impl Default for AgentSettings {
@@ -53,6 +56,7 @@ impl Default for AgentSettings {
             image: String::new(),
             view: AgentViewMode::default(),
             decides: false,
+            read_only: false,
         }
     }
 }
@@ -64,6 +68,17 @@ impl AgentSettings {
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
         save_json(self, path)
+    }
+
+    /// The agent's permission, in words: read only, ask first or auto.
+    pub fn permission(&self) -> &'static str {
+        if self.read_only {
+            "Read only"
+        } else if self.decides {
+            "Auto"
+        } else {
+            "Ask first"
+        }
     }
 
     /// The driving model, or the default when it was left blank.
@@ -92,6 +107,7 @@ impl AgentSettings {
             image: text(&agent["image_model"]),
             view: AgentViewMode::deserialize(&agent["view_mode"]).unwrap_or_default(),
             decides: agent["decide_actions"].as_bool().unwrap_or(false),
+            read_only: false,
         }))
     }
 }
@@ -153,8 +169,20 @@ mod tests {
                 image: "i/i".into(),
                 view: AgentViewMode::Image,
                 decides: true,
+                read_only: false,
             }
         );
+        assert_eq!(earlier.permission(), "Auto");
+        let reading = AgentSettings {
+            read_only: true,
+            ..earlier
+        };
+        assert_eq!(
+            reading.permission(),
+            "Read only",
+            "Read only wins over Auto"
+        );
+        assert_eq!(AgentSettings::default().permission(), "Ask first");
         std::fs::write(&path, "{}").unwrap();
         let empty = AgentSettings::from_earlier_profile(&path).unwrap().unwrap();
         assert_eq!(empty.driving, "");

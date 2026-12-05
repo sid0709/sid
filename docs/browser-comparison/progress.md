@@ -33,7 +33,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | 8 | Download pause/resume/cancel and warnings | done except drag-out | `engine-cef/src/downloads/controls.rs`, `browser-core/src/download_safety.rs`, `desktop/src/window/downloads.rs`. Tests: which files are asked about, page button parsing. Manual: pause/resume/cancel/retry a large download; download an .exe/.dmg and an http:// file and answer Keep and Discard |
 | 9 | Password save and generate flow | done (save, update, generate) | Page bridge `login`/`newpassword` events, `window/sign_in_bar.rs`, `private_data/strong_password.rs`, `automation/new_password.js`. Tests: event parsing and redaction, latest sign-in wins, save/update choice, generator. Manual: sign in on an HTTPS test site (save, update, never); a sign-up form (Use Strong Password, then sign in) |
 | 10 | Updates, signing, safe browsing | todo | |
-| 11 | AI off switch and permission modes | todo | |
+| 11 | AI off switch and permission modes | done | `ai_off` preference and `BrowserWindow::uses_ai`, `pages/settings/ai_features.rs`, `window/ai_switch.rs`; `AgentSettings.read_only` enforced in `sidebar/agent/browser/actions.rs`. Tests: permission words, read-only action list. Manual: turn AI off with the panel open and a run going; Read only on a form |
 | 12 | Korean UI | todo | |
 | 13 | Parallel agents and external control | todo | |
 
@@ -103,7 +103,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | HTTPS-first fallback and warning | todo | |
 | Manage extensions in the browser | todo | |
 | Choose toolbar buttons | todo | |
-| AI off switch | todo | Same as suggested 11 |
+| AI off switch | done | Suggested 11 |
 | sid:// diagnostic pages | todo | Same as the unwired screens |
 | Spelling suggestions | todo | |
 | Reduced motion in native UI | todo | |

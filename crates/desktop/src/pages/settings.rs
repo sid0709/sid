@@ -1,6 +1,7 @@
 mod about;
 mod accessibility;
 mod agent;
+mod ai_features;
 mod appearance;
 mod autofill;
 mod browsing;

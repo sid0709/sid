@@ -14,6 +14,7 @@ impl BrowserWindow {
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
         self.refresh_shared_profile(cx);
+        self.close_ai_when_off(window, cx);
         self.watch_shield_counts(cx);
         #[cfg(target_os = "windows")]
         if let Err(error) = self.engine.update_extensions_capture(

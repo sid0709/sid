@@ -21,7 +21,7 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         command(id, "Forward", NavigationCommand::Forward).enabled(tab.navigation.can_go_forward),
         command(id, "Reload", NavigationCommand::Reload).shortcut("r", true, false),
     ]);
-    if !browser.kind.is_private() {
+    if browser.uses_ai() {
         entries.extend([
             Separator,
             Entry::item(
@@ -159,7 +159,7 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             Entry::item("Ask Sid About Selection", move |view, window, cx| {
                 view.compose_selection(false, &selected, window, cx);
             })
-            .enabled(!browser.kind.is_private() && browser.profile.preferences.lasso.selection),
+            .enabled(browser.uses_ai() && browser.profile.preferences.lasso.selection),
             Entry::item("Search for Selected Text", move |view, window, cx| {
                 if let Some(query) = query {
                     view.open_url(query.into(), true, window, cx);

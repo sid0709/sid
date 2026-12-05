@@ -41,7 +41,7 @@ impl BrowserWindow {
             .tabs
             .active()
             .filter(|tab| {
-                !self.kind.is_private()
+                self.uses_ai()
                     && !self.full_agent
                     && !self.sidebar.working()
                     && self.popup.is_none()

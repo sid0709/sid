@@ -342,6 +342,11 @@ impl Browser for TabBrowser {
                 results.push(result);
                 continue;
             }
+            if self.read_only && changes_page(&action.kind) {
+                result.error = READ_ONLY.into();
+                results.push(result);
+                continue;
+            }
             if let Some(why) = self.missing_detail(action) {
                 result.error.clone_from(&why);
                 stopped = Some(why);
@@ -416,6 +421,25 @@ impl Browser for TabBrowser {
 }
 
 /// Whether an action is one a page may answer by opening its file picker.
+/// Why an action was not run in Read only mode.
+const READ_ONLY: &str = "not run: the person set the agent to Read only, so it may read, scroll, open and search pages but not click, type, choose, drag or upload";
+
+/// Whether an action could change a page or send something: Read only runs none of these.
+pub(super) fn changes_page(kind: &Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Click { .. }
+            | Kind::DoubleClick { .. }
+            | Kind::TripleClick { .. }
+            | Kind::RightClick { .. }
+            | Kind::Drag { .. }
+            | Kind::Type { .. }
+            | Kind::Key { .. }
+            | Kind::Upload { .. }
+            | Kind::Choose { .. }
+    )
+}
+
 fn may_open_picker(kind: &Kind) -> bool {
     matches!(
         kind,
@@ -429,4 +453,31 @@ fn may_open_picker(kind: &Kind) -> bool {
 
 fn browser_error(message: String) -> Error {
     Error::new(ErrorKind::Browser, message)
+}
+
+#[cfg(test)]
+mod tests {
+    use sid_harness::action::Kind;
+
+    use super::changes_page;
+
+    #[test]
+    fn read_only_runs_reading_and_moving_but_no_keys() {
+        assert!(changes_page(&Kind::Key {
+            keys: "Enter".into()
+        }));
+        for reading in [
+            Kind::Navigate {
+                url: "https://example.org/".into(),
+            },
+            Kind::Back,
+            Kind::Read,
+            Kind::Search {
+                query: "rust".into(),
+            },
+            Kind::Wait { ms: 10 },
+        ] {
+            assert!(!changes_page(&reading));
+        }
+    }
 }

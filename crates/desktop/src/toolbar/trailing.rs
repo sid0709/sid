@@ -17,9 +17,9 @@ const AGENT_WIDTH: f32 = 80.;
 pub(super) fn width(browser: &BrowserWindow, compact: bool, horizontal: bool) -> f32 {
     let stride = MENU_BUTTON_SIZE + MENU_BUTTON_GAP;
     let buttons = 3. + f32::from(u8::from(browser.shows_download_button()));
-    if browser.kind.is_private() {
+    if !browser.uses_ai() {
         buttons * stride - MENU_BUTTON_GAP
-            + if horizontal {
+            + if browser.kind.is_private() && horizontal {
                 PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP
             } else {
                 0.
@@ -62,7 +62,7 @@ pub(super) fn render(
         .flex()
         .items_center()
         .gap(px(MENU_BUTTON_GAP))
-        .when(!browser.kind.is_private(), |row| {
+        .when(browser.uses_ai(), |row| {
             row.child(
                 div()
                     .id("agent-mode")

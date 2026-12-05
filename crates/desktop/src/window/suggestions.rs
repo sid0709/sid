@@ -297,10 +297,11 @@ impl BrowserWindow {
         Some((engine, query.into()))
     }
 
-    /// The line that sends the text to the agent. A private window has no agent.
+    /// The line that sends the text to the agent. A private window, or a profile with AI
+    /// turned off, has no agent.
     fn ask_suggestion(&self) -> Option<Suggestion> {
         let (scope, text) = scope(&self.suggestions.query);
-        (scope.is_none() && !text.is_empty() && !self.kind.is_private())
+        (scope.is_none() && !text.is_empty() && self.uses_ai())
             .then(|| Suggestion::Ask(text.to_owned()))
     }
 

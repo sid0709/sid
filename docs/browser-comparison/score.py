@@ -118,6 +118,9 @@ def write_tables():
             browsers, rows, _ = table(HERE / "features" / file)
             value = percent(*score([mark(row[browsers.index("Sid")]) for row in rows]))
             text = re.sub(rf"({name} \()\d+(\))", rf"\g<1>{value}\g<2>", text)
+        browsers, rows, _ = table(HERE / "features" / "10-ai-and-agents.md")
+        value = percent(*score([mark(row[browsers.index("Sid")]) for row in rows]))
+        text = re.sub(r"(Its AI category score is )\d+", rf"\g<1>{value}", text)
     (HERE / "README.md").write_text(text)
     # Each browser's profile opens with its count and score.
     profiles = (HERE / "browsers.md").read_text().splitlines()

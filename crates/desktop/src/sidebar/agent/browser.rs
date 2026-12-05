@@ -52,6 +52,8 @@ pub(super) struct TabBrowser {
     kit: Kit,
     /// Whether the page's file pickers are held back.
     holding: bool,
+    /// The person chose Read only: actions that would change a page are not run.
+    read_only: bool,
 }
 
 impl TabBrowser {
@@ -68,7 +70,14 @@ impl TabBrowser {
             survey_focus: Vec::new(),
             kit: Kit::default(),
             holding: false,
+            read_only: false,
         }
+    }
+
+    /// Runs only actions that read: no click, typing, key, choice, drag or upload.
+    pub(super) fn reading_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
     }
 
     pub(super) fn event(&self, event: Event) {

@@ -34,8 +34,8 @@
 | [Task history with steps / screenshots](#ai-run_history) | 🟡 | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
 | [Answers cite the page text or sources used](#ai-citations) | 🟡 | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
 | [Start page built around tasks / agent](#ai-start_page) | 🟡 | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
-| [User can turn AI features off](#ai-off_switch) | 🟡 | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **64** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
+| **Score** | **66** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 
@@ -122,7 +122,7 @@
 
 `ai.approvals`
 
-- **Sid** ✅ Yes: Choose Ask first/Auto, allow button before tool calls and submissions, per-site remembered permission (payment and deletion every time) ([`crates/desktop/src/sidebar/composer/menus.rs:200`](../../../crates/desktop/src/sidebar/composer/menus.rs#L200))
+- **Sid** ✅ Yes: Choose Read only (reads, scrolls, opens and searches pages; clicks, typing, keys, choices, drags, uploads and connected-app tools are refused; 2026-12-04, compiled, not run), Ask first or Auto; allow button before tool calls and submissions, per-site remembered permission (payment and deletion every time) ([`crates/desktop/src/sidebar/composer/menus.rs:200`](../../../crates/desktop/src/sidebar/composer/menus.rs#L200))
 - **sid-browser** ✅ Yes: Sending, payment, posting, deletion and account creation show an Allow this step? card. Ask first/Auto autonomy (`apps/views/ui/shell/agent/panel.js:127`, `crates/harness/README.md:137`)
 - **Chrome** 🟡 Partial: Start Task after reviewing the plan. Confirms before sending, modifying data, submitting forms, scheduling, and on financial/health sites (auto browse) ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
 - **Edge** 🟡 Partial: Confirms before purchases, bookings, sending mail, and deletion; requests supervision on high-risk sites such as banking and mail ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/copilot/browse-with-copilot>))
@@ -467,7 +467,7 @@
 
 `ai.off_switch`
 
-- **Sid** 🟡 Partial: The Lasso selection dot and area can be turned off, but there is no setting to turn off AI entirely (does nothing without a key) ([`crates/browser-core/src/preferences/lasso.rs:9`](../../../crates/browser-core/src/preferences/lasso.rs#L9))
+- **Sid** ✅ Yes: Settings > You and the Agent > Use AI features turns every AI feature of the profile off: the agent panel, Full Agent, Lasso, Group Tabs with AI and Ask in the address bar hide, a run stops, and no model is called. The same section shows each feature's state, the agent's permission and whether a key is set (2026-12-04, compiled, not run) ([`crates/desktop/src/pages/settings/ai_features.rs`](../../../crates/desktop/src/pages/settings/ai_features.rs), [`crates/desktop/src/window/ai_switch.rs`](../../../crates/desktop/src/window/ai_switch.rs))
 - **sid-browser** — No: No switch to turn off AI entirely. Without a key set, no model calls and the sidebar is hidden (`apps/macos/Sources/App/Agent/AgentPageHost.swift:29@ff2938f8`)
 - **Chrome** ✅ Yes: Turn off Gemini and auto browse in Settings > AI innovations, hide the AI Mode button, turn off System > On-device AI ([pcworld.com](<https://www.pcworld.com/article/3132803/chrome-silently-downloads-a-4gb-ai-model-heres-how-to-remove-it.html>))
 - **Edge** 🟡 Partial: Settings > Copilot and AI to turn off features individually and hide icons. No single switch for everything ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

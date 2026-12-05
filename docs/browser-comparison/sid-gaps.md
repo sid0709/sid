@@ -72,10 +72,11 @@ A suggested order determined by looking at how many browsers support each item, 
 - **How:** Do signed and notarized distribution and verify-then-replace updates first. For the dangerous site list, decide the supply method first (sid-browser has only the client, with an empty service).
 - **Estimated size:** Large
 
-### 11. AI off switch and permission modes
+### 11. AI off switch and permission modes (done 2026-12-04, compiled, not run)
 
 - **Why:** Being able to turn it off when unwanted and seeing what has been allowed are becoming the basis of trust.
 - **How:** In Settings > You and the Agent, add a full off switch and per-feature status, and read-only, confirm-then-run and allow-all modes. Payment and deletion confirmation on by default.
+- **Done:** Use AI features (per profile) hides every AI entry point and stops runs; the section lists each feature's state. The agent panel's permission menu offers Read only, Ask first (the default, which asks before payments and deletions) and Auto; Read only refuses page-changing actions in the browser port, drops connected-app tools and tells the model.
 - **Estimated size:** Small–medium
 
 ### 12. Korean UI
@@ -131,7 +132,7 @@ A suggested order determined by looking at how many browsers support each item, 
 | [Standard WebDriver / BiDi support](features/11-developer-tools.md#dev-webdriver) | —  | — No WebDriver/chromedriver support | Chrome, Edge, Safari, Firefox, Brave |
 | [Plays H.264/AAC and DRM (Widevine/FairPlay) video](features/12-performance-and-media.md#perf-proprietary_codecs) | — Uses the CEF standard minimal distribution: H.264/AAC and DRM presumed unsupported (execution unverified) | 🟡 H.264/AAC included in the own engine build. Widevine DRM playback (Netflix etc.) unverified<br>`engine/build.sh:417` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Partial basics (at least 4 support it; Sid is partial): 31
+## Partial basics (at least 4 support it; Sid is partial): 30
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
@@ -157,7 +158,6 @@ A suggested order determined by looking at how many browsers support each item, 
 | [HTTPS-first / HTTPS-only](features/08-privacy-and-security.md#priv-https_first) | 🟡 HTTPS-only toggle (off by default): upgrades all but localhost; no HTTP fallback or warning page | ✅ Secure connections warning: public internet/all connections. Off by default, per profile<br>`crates/core/src/pages/privacy.rs:76`, `apps/views/ui/shell/settings/privacy.js:186` | Chrome, Safari, Firefox, Brave |
 | [Manage / enable / remove extensions](features/09-customization-and-extensions.md#cust-ext_manage) | 🟡 Opens chrome://extensions in a separate window; list, details and shortcuts | ✅ sid://extensions (Chromium extension management page)<br>`apps/macos/Sources/App/Browser/SidPages.swift:54@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Choose which toolbar buttons appear](features/09-customization-and-extensions.md#cust-toolbar) | 🟡 Only whether to show the Home and Downloads buttons | 🟡 Only about showing home and download buttons and pinning extensions. No free arrangement<br>`apps/views/ui/shell/settings/appearance.js:157` | Chrome, Edge, Safari, Firefox, Brave, Aside |
-| [User can turn AI features off](features/10-ai-and-agents.md#ai-off_switch) | 🟡 The Lasso selection dot and area can be turned off, but there is no setting to turn off AI entirely (does nothing without a key) | — No switch to turn off AI entirely. Without a key set, no model calls and the sidebar is hidden<br>`apps/macos/Sources/App/Agent/AgentPageHost.swift:29@ff2938f8` | Chrome, Safari, Firefox, Brave |
 | [chrome:// / sid:// style internal diagnostic pages](features/11-developer-tools.md#dev-builtin_pages) | 🟡 About 175 sid:// addresses registered. Apart from settings and some diagnostics, many show 'live panel is unavailable' | ✅ Internal pages such as sid://version<br>`apps/macos/Sources/App/Browser/SidPages.swift:17@ff2938f8` | Chrome, Edge, Firefox, Brave, Aside |
 | [Spell check with custom dictionary](features/13-accessibility-and-language.md#a11y-spellcheck) | 🟡 Chromium spellcheck + languages and user words. Because it uses its own right-click menu, there are no correction suggestion items | ✅ Settings > Languages spellcheck on/off, manage the list of words learned by the Mac<br>`apps/views/ui/shell/settings/languages.js:132` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Respects or offers reduced motion](features/13-accessibility-and-language.md#a11y-reduced_motion) | 🟡 Settings pages and the agent cursor honor prefers-reduced-motion; 'Still' selectable on the start screen. Native UI does not honor it | 🟡 Start page and Sid mode honor macOS Reduce Motion. Native chrome in general unverified<br>`apps/macos/Sources/App/Web/SidModeHost.swift:21@ff2938f8`, `apps/views/ui/shell/start.html:336` | Chrome, Edge, Safari, Firefox, Brave |

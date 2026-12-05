@@ -22,7 +22,7 @@ pub(super) fn render(
     let editing = browser.address.read(cx).focus_handle(cx).is_focused(window);
     let start = browser.shows_start_page();
     let accent = chrome::accent(palette);
-    let ask_reveal = if browser.kind.is_private() {
+    let ask_reveal = if !browser.uses_ai() {
         0.
     } else {
         1. - browser.sidebar.motion().0

@@ -266,12 +266,13 @@ pub(super) fn bar(browser: &BrowserWindow, window: &Window) -> Vec<Entry> {
             view.group_tabs_with_ai(window, cx)
         })
         .enabled(
-            browser
-                .tabs
-                .visible()
-                .filter(|tab| !tab.pinned && tab.group.is_none())
-                .count()
-                > 1,
+            browser.uses_ai()
+                && browser
+                    .tabs
+                    .visible()
+                    .filter(|tab| !tab.pinned && tab.group.is_none())
+                    .count()
+                    > 1,
         ),
         Entry::item("Search Tabs...", |view, window, cx| {
             view.begin_input(Popup::TabSearch, "", window, cx)

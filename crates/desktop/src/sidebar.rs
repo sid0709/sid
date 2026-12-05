@@ -218,7 +218,7 @@ impl BrowserWindow {
 
     pub(crate) fn submit_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.sidebar.input.read(cx).text().trim().to_owned();
-        if text.is_empty() || self.sidebar.selection.is_some() {
+        if text.is_empty() || self.sidebar.selection.is_some() || !self.uses_ai() {
             return;
         }
         if self.full_run.is_some() {

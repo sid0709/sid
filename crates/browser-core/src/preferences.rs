@@ -60,6 +60,9 @@ pub struct BrowserPreferences {
     pub performance: PerformancePreferences,
     pub theme_tint: Option<ThemeTint>,
     pub tab_previews: TabPreviewPreferences,
+    /// Every AI feature is off for the profile: no agent panel, Full Agent, Lasso, AI tab
+    /// grouping or Ask in the address bar, and no call to a model.
+    pub ai_off: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -257,7 +257,7 @@ impl BrowserWindow {
     }
 
     pub(crate) fn toggle_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.kind.is_private() {
+        if !self.uses_ai() {
             return;
         }
         self.dismiss_popup();

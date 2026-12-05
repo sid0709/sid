@@ -1,6 +1,7 @@
 mod address_actions;
 mod agent;
 mod ai_groups;
+mod ai_switch;
 mod appearance;
 mod bookmark_editor;
 mod bookmarks;
@@ -434,6 +435,12 @@ impl BrowserWindow {
             )
     }
 
+    /// Whether the window offers AI features: not in a private window, and not when the
+    /// profile turned them off.
+    pub(crate) fn uses_ai(&self) -> bool {
+        !self.kind.is_private() && !self.profile.preferences.ai_off
+    }
+
     /// Whether the window's profile goes out through a proxy, private windows of it
     /// included: what the app itself would ask about the person's browsing is then not
     /// asked, as it would not take the proxy.
@@ -469,7 +476,7 @@ impl BrowserWindow {
     }
 
     pub(crate) fn show_full_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.kind.is_private() {
+        if !self.uses_ai() {
             return;
         }
         self.stop_agent("Stopped when leaving the browser.", cx);
