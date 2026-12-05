@@ -197,3 +197,60 @@ pub(in crate::chrome::popup) fn reading_list(
                 }),
         )
 }
+
+/// The tabs whose page has media: a row per tab goes to it, its button plays or pauses.
+pub(in crate::chrome::popup) fn media(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
+    // In the order of the tabs.
+    let rows = browser.tabs.iter().filter_map(|tab| {
+        let id = tab.id;
+        let (playing, title) = browser.media_tabs.get(&id)?;
+        let playing = *playing;
+        let name = if title.is_empty() {
+            tab.label().to_owned()
+        } else {
+            title.clone()
+        };
+        let toggle = round_button("media-toggle", 26., palette, true)
+            .child(icon(
+                if playing { "pause" } else { "play" },
+                12.,
+                palette.ink,
+            ))
+            .on_click(cx.listener(move |view, _, _, cx| {
+                let command = if playing {
+                    crate::app::media::MediaCommand::Pause
+                } else {
+                    crate::app::media::MediaCommand::Play
+                };
+                view.engine.run_page_script(id, command.script());
+                cx.stop_propagation();
+            }));
+        Some(
+            actionable(
+                menu_row(("media-tab", id.value() as usize), "media", name, palette),
+                palette,
+            )
+            .child(div().flex_1())
+            .child(toggle)
+            .on_click(cx.listener(move |view, _, window, cx| {
+                view.close_popup(window, cx);
+                view.activate(id, window, cx);
+            })),
+        )
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .p(px(12.))
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(crate::locale::t("Media")),
+        )
+        .children(rows)
+}

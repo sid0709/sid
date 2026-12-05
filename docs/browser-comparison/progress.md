@@ -118,7 +118,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Feature | Status | Notes |
 |---|---|---|
 | Visual search on an image | done | Search Image with Google Lens |
-| Media controls across tabs | todo | |
+| Media controls across tabs | done | The page bridge's media reports are kept per tab (`media_tabs`, dropped on navigation and close); `Popup::Media` lists them and runs the bridge's play/pause verbs. Manual: play audio in two tabs, pause one from the list, go to the other |
 | Per-profile user agent / fingerprint | todo | |
 | Chrome Web Store extensions in normal tabs | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
 | Side panel for tools / bookmarks | todo | |

@@ -148,6 +148,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Go Back" => "돌아가기",
         "Hide Element" => "요소 숨기기",
         "Play" => "재생",
+        "Media" => "미디어",
         "Pause" => "일시정지",
         "Mute" => "음소거",
         "Unmute" => "음소거 해제",

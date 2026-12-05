@@ -27,11 +27,11 @@
 | [Install a site as an app / web app](#page-web_apps) | — | — | ✅ | ✅ | ✅ | — | ✅ | ❔ |
 | [Preview a link without leaving the page](#page-link_preview) | — | — | 🟡 | ❔ | ✅ | ✅ | ❔ | — |
 | [Picture-in-picture video](#page-pip) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Control media playing in any tab from one place](#page-media_hub) | — | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
+| [Control media playing in any tab from one place](#page-media_hub) | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | ✅ | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **68** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **72** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -358,7 +358,7 @@
 
 `page.media_hub`
 
-- **Sid** — No: No media controls across all tabs
+- **Sid** ✅ Yes: A media button appears in the toolbar while a tab of the window has video or audio; its list shows each such tab's media title, plays or pauses it, and goes to the tab. Media keys and Now Playing control the last tab that played (2026-12-04, compiled, not run) ([`crates/desktop/src/chrome/popup/toolbar/extras.rs`](../../../crates/desktop/src/chrome/popup/toolbar/extras.rs))
 - **sid-browser** ✅ Yes: Control playing tabs from the toolbar media control (`apps/macos/Sources/App/Browser/UI/MediaControls.swift:56@ff2938f8`)
 - **Chrome** ✅ Yes: Toolbar media controls manage playback, PIP, and Cast for all tabs †
 - **Edge** ✅ Yes: Per-tab playback control in the toolbar media controls †

@@ -157,6 +157,7 @@ impl BrowserWindow {
                     self.forget_sign_in_offer(id);
                     self.forget_https_fallback(id, None);
                     self.forget_fill_offer(id, None);
+                    self.media_tabs.remove(&id);
                     self.discard_tab_preview(id, window);
                     if self.change_tabs(|tabs| tabs.close(id)) {
                         self.ensure_tab(window, cx);
@@ -169,6 +170,8 @@ impl BrowserWindow {
                     };
                     let address_changed = match &event {
                         EngineEvent::Address(id, address) => {
+                            // A new page reports its own media.
+                            self.media_tabs.remove(id);
                             self.forget_https_fallback(*id, Some(address));
                             self.forget_fill_offer(*id, Some(address));
                             Some(*id)
@@ -320,6 +323,8 @@ impl BrowserWindow {
                 }
                 PageEvent::Media { playing, title } => {
                     media::report(window, tab, playing, &title);
+                    self.media_tabs.insert(tab, (playing, title));
+                    cx.notify();
                 }
                 PageEvent::Login {
                     origin,

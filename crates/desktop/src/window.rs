@@ -107,6 +107,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) fill_offer: Option<settings::FillOffer>,
     /// Tabs and sites whose suggestion the person turned down, until the tab leaves the site.
     pub(crate) fill_declined: Vec<(TabId, String)>,
+    /// Tabs whose page has media, whether it plays, and its title.
+    pub(crate) media_tabs: std::collections::HashMap<TabId, (bool, String)>,
     pub(crate) rail: RailMotion,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
@@ -212,6 +214,7 @@ impl BrowserWindow {
             private_lock: Default::default(),
             fill_offer: None,
             fill_declined: Vec::new(),
+            media_tabs: Default::default(),
             rail: RailMotion::default(),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),

@@ -28,6 +28,7 @@ enum Button {
 fn shown(browser: &BrowserWindow) -> Vec<Button> {
     let chosen = browser.profile.preferences.toolbar;
     [
+        (!browser.media_tabs.is_empty(), Button::Menu(Popup::Media)),
         (browser.shows_download_button(), Button::Downloads),
         (chosen.bookmarks, Button::Bookmarks),
         (chosen.history, Button::History),
@@ -126,6 +127,7 @@ pub(super) fn render(
                         Popup::Extensions => ("extensions-menu", "extension", 17.),
                         Popup::Shields => ("shields-menu", shield, 17.),
                         Popup::ReadingList => ("reading-list-menu", "reading-list", 17.),
+                        Popup::Media => ("media-menu", "media", 17.),
                         _ => ("profile", "", 22.),
                     };
                     return round_button(id, MENU_BUTTON_SIZE, palette, true)
