@@ -2,6 +2,18 @@
 
 [← Guide](README.md)
 
+## Completed
+
+Completed on 2026-12-04 in the `feat/platform-parity` worktree, not yet committed. These items came from the platform and basics tables below. Their rows in [features/01](features/01-platform-and-basics.md) are now ✅.
+
+| Item | What was done | What is left |
+|---|---|---|
+| Ships a Windows desktop app | `packaging/build.py` writes `SID-windows-x86_64.zip` with a `.sid-package` marker and `SHA256SUMS` | Not built or run on Windows. Some features are still macOS-only |
+| Ships a Linux desktop app | `packaging/build.py` writes `SID-linux-x86_64.tar.gz` with the CEF runtime, marker and `SHA256SUMS` | Not built or run on Linux. Keyboard layouts, IME, accessibility, rendering speed, and Chromium sandbox setup on user machines are unvalidated |
+| Updates itself without manual reinstall | Settings > About > Check downloads the platform archive, verifies it against `SHA256SUMS`, and replaces the packaged copy on restart. Development builds are never replaced | Starts only when the user asks, with no background checks. Not yet run against a published release. Trust rests on the release checksum, not a signature |
+| Ships an iOS/iPadOS app | One universal target for iPhone and iPad, with bookmarks, visit history (remove and clear), and a bookmark star. Both use the shared Rust library in `library.json` | No AI on mobile. Type-checked against the simulator SDK, not run in a simulator |
+| Ships an Android app | Bookmarks, visit history (remove and clear), and a bookmark star, from the same Rust library | No AI on mobile. Not compiled here, because no JDK or Android SDK is installed |
+
 ## Suggested order
 
 A suggested order determined by looking at how many browsers support each item, the harm when it is missing, and whether a reference implementation exists. Sizes are rough guesses from reading code and are not firm estimates.
@@ -60,10 +72,11 @@ A suggested order determined by looking at how many browsers support each item, 
 - **How:** Detect login submission and offer to save, and suggest long passwords in sign-up fields (sid-browser crates/core/src/page_scripts.rs). Verify passkey behavior by running it.
 - **Estimated size:** Medium–large
 
-### 10. Distribution trust: updates, signing, dangerous site warnings
+### 10. Distribution trust: background updates, signing, dangerous site warnings
 
-- **Why:** There is no self-update, signing is ad-hoc, and there is no Safe Browsing.
-- **How:** Do signed and notarized distribution and verify-then-replace updates first. For the dangerous site list, decide the supply method first (sid-browser has only the client, with an empty service).
+- **Status:** In-app updates and release archives are done (2026-12-04). Signing, background checks and dangerous site warnings remain.
+- **Why:** Updates start only when the user asks, signing is ad-hoc, and there is no Safe Browsing.
+- **How:** Do signed and notarized distribution first, since the in-app update trusts only the release's SHA256SUMS. Then add background checks, after deciding how they use the profile proxy, because the check does not go through it today. For the dangerous site list, decide the supply method first (sid-browser has only the client, with an empty service).
 - **Estimated size:** Large
 
 ### 11. AI off switch and permission modes
@@ -104,17 +117,16 @@ A suggested order determined by looking at how many browsers support each item, 
 - Link handling: there is no background tab for ⌘/middle click (presumed from code to navigate the current tab), and all page popups are turned into foreground new tabs with window.opener severed, so there is a risk of breaking OAuth and payment popups.
 - Gaps in everyday basics: no hard reload, ⌘1–9, back history list, recently closed list, tab multi-select, or history/bookmark autocomplete in normal windows (only in private windows, and search suggestions are off by default). The ⌘P, ⌘U, ⇧⌘D and ⇧⌘B labels in context menus have no bindings, and there is also no macOS Edit/View/Window menu.
 - Data safety: the session is saved only when the last window is closed or on quit, so tabs are lost on a crash, and there is no crash page. Visit history is capped at 200, and demo tabs and bookmarks are seeded on first run.
-- Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or auto-update. Even in proxy profiles, for page translation the app requests Google directly, exposing the real IP. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
+- Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or background auto-update. Even in proxy profiles, for page translation the app requests Google directly, exposing the real IP. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
 - Passwords and extensions: no save prompt, generation or TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.
 - Unfinished UI: many sid:// pages show 'live panel unavailable', settings search terms point to nonexistent features (playwright, cron, safe browsing, live captions etc.), and the Full Agent microphone, Sound and Today do not work.
 - Accessibility and localization: the UI is English only, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
 
-## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 29
+## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 28
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
-| [Updates itself (or via OS) without manual reinstall](features/01-platform-and-basics.md#plat-autoupdate) | — About checks the latest GitHub release and only opens the release page. No self-update | 🟡 `sid update` CLI replaces the app after checking SHA-256, signature and bundle id. The in-app check is disabled because the service URL is empty<br>`crates/cli/src/update.rs:5`, `apps/macos/Config/Info.plist:100@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Interface available in Korean](features/01-platform-and-basics.md#plat-korean_ui) | — UI strings are fixed in English (settings page lang=en); no localization system. Only the default translation target is ko | 🟡 App strings in ko.lproj are only 153 machine-translated lines (key menus missing). Shared settings pages are fully in ko<br>`apps/macos/Sources/App/App/AppLanguages.swift:8@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave |
 | [Close a group and reopen it later](features/02-tabs-and-windows.md#tab-saved_groups) | — No feature to close and save a group (only opening a bookmark folder as a new tab group) | ✅ Save while closing a group (Close and Save), reopen from Saved Tab Groups in the Tab menu<br>`apps/macos/Sources/App/Browser/TabStore.swift:1315@ff2938f8` | Chrome, Safari, Firefox, Brave, Aside |
 | [Select several tabs and act on them together](features/02-tabs-and-windows.md#tab-multiselect) | — No multi-select of tabs with shift/⌘ click | ✅ Select with ⌘/⇧ click, then batch actions from the right-click menu<br>`apps/macos/Sources/App/Browser/TabStore.swift:1297@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
@@ -144,14 +156,10 @@ A suggested order determined by looking at how many browsers support each item, 
 | [OS share sheet / share page](features/14-system-integration.md#sys-share) | — No system share sheet | — No macOS share sheet integration (substituted by link copy and QR) | Edge, Safari, Firefox, Brave |
 | [Managed / enterprise policies](features/14-system-integration.md#sys-policies) | — No managed policy support (sid://policy is an empty notice) | — No code handling enterprise policy (Managed Preferences) | Chrome, Edge, Safari, Firefox, Brave |
 
-## Partial basics (at least 4 support it; Sid is partial): 37
+## Partial basics (at least 4 support it; Sid is partial): 33
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
-| [Ships a Windows desktop app](features/01-platform-and-basics.md#plat-windows) | 🟡 Windows host, sandbox and packaging code exists (SID.exe required). Some features are macOS-only; execution unverified | 🟡 Only apps/views Windows shell code exists. No release or execution verification<br>`README.md:119`, `apps/views/README.md:3` | Chrome, Edge, Firefox, Brave, Aside |
-| [Ships a Linux desktop app](features/01-platform-and-basics.md#plat-linux) | 🟡 Only an offscreen rendering path exists, and build.py produces only an executable (no package). Execution unverified | 🟡 Only apps/views Linux shell code exists. No release or execution verification<br>`README.md:119`, `apps/views/README.md:3` | Chrome, Edge, Firefox, Brave |
-| [Ships an iOS/iPadOS app](features/01-platform-and-basics.md#plat-ios) | 🟡 Early SwiftUI+WKWebView app: only tabs, address bar, back/forward and session saving. No bookmarks, history or AI | — No iOS target | Chrome, Edge, Safari, Firefox, Brave |
-| [Ships an Android app](features/01-platform-and-basics.md#plat-android) | 🟡 Early Compose+WebView app (minSdk 26): roughly tabs, address bar and session. No bookmarks, history or AI | — No Android target | Chrome, Edge, Firefox, Brave |
 | [Named/colored, collapsible tab groups](features/02-tabs-and-windows.md#tab-groups) | 🟡 Name-only groups, collapsible. No color assignment | ✅ Groups with color and name, collapse, group right-click menu<br>`apps/macos/Sources/App/Browser/UI/TabStrip.swift:667@ff2938f8` | Chrome, Edge, Firefox, Brave, Aside |
 | [Drag a tab out to a new window or into another window](features/02-tabs-and-windows.md#tab-tear_off) | 🟡 Tab menu 'Move Tab to New Window' (moves the live page). No drag-out or drag between windows | ✅ Dragging out makes a new window follow the pointer. Also a Move Tab to New Window menu<br>`apps/macos/Sources/App/Browser/UI/TabDrag.swift:286@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Audio indicator and mute tab/site](features/02-tabs-and-windows.md#tab-mute) | 🟡 Mute tab or site from the tab menu (site is saved). No audio-playing or muted icon on the tab | ✅ Click the sound icon or Mute Tab. Detects only video/audio elements (excludes Web Audio)<br>`apps/macos/Sources/App/Browser/UI/TabStrip.swift:710@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |

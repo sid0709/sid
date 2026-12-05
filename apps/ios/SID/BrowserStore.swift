@@ -5,9 +5,12 @@ import WebKit
 @MainActor
 final class BrowserStore: ObservableObject {
     @Published private(set) var state: MobileState
+    @Published private(set) var bookmarks: [MobileBookmark] = []
+    @Published private(set) var history: [MobileVisit] = []
     @Published var address = ""
 
     private let browser: MobileBrowser
+    private let library: MobileLibrary
     private var pages: [UInt64: BrowserPage] = [:]
     private let sessionKey = "sid.browser.session"
 
@@ -15,6 +18,14 @@ final class BrowserStore: ObservableObject {
         let browser = MobileBrowser(session: UserDefaults.standard.string(forKey: sessionKey) ?? "")
         self.browser = browser
         state = browser.state()
+        library = MobileLibrary(path: Self.libraryFile.path)
+        refreshLibrary()
+    }
+
+    /// Bookmarks and visit history, saved by the shared Rust profile model in Application Support.
+    private static var libraryFile: URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return support.appendingPathComponent("SID", isDirectory: true).appendingPathComponent("library.json")
     }
 
     func page(for tab: MobileTab) -> WKWebView {
@@ -65,6 +76,41 @@ final class BrowserStore: ObservableObject {
         refresh()
     }
 
+    /// Records a visit once the main frame has finished loading a real web page.
+    func pageFinished(_ tabID: UInt64, _ view: WKWebView) {
+        guard pages[tabID]?.view === view, let address = view.url?.absoluteString,
+              allowedPageAddress(address: address) else { return }
+        if library.recordVisit(title: view.title ?? "", address: address) {
+            refreshLibrary()
+        }
+    }
+
+    var activeIsBookmarked: Bool {
+        guard let address = state.active?.address else { return false }
+        return library.isBookmarked(address: address)
+    }
+
+    func toggleBookmark() {
+        guard let tab = state.active else { return }
+        _ = library.toggleBookmark(title: tab.title, address: tab.address)
+        refreshLibrary()
+    }
+
+    func removeBookmark(_ bookmark: MobileBookmark) {
+        _ = library.toggleBookmark(title: bookmark.title, address: bookmark.address)
+        refreshLibrary()
+    }
+
+    func removeVisit(_ visit: MobileVisit) {
+        _ = library.removeVisit(address: visit.address)
+        refreshLibrary()
+    }
+
+    func clearHistory() {
+        library.clearHistory()
+        refreshLibrary()
+    }
+
     private var currentPage: WKWebView? {
         state.active.flatMap { pages[$0.id]?.view }
     }
@@ -72,5 +118,10 @@ final class BrowserStore: ObservableObject {
     private func refresh() {
         state = browser.state()
         UserDefaults.standard.set(browser.session(), forKey: sessionKey)
+    }
+
+    private func refreshLibrary() {
+        bookmarks = library.bookmarks()
+        history = library.history()
     }
 }

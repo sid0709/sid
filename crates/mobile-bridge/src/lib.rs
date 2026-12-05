@@ -4,6 +4,10 @@ use browser_core::{EngineEvent, NEW_TAB, Navigation, Tab, Tabs, resolve_web_addr
 
 uniffi::setup_scaffolding!();
 
+mod library;
+
+pub use library::{MobileBookmark, MobileLibrary, MobileVisit};
+
 #[derive(uniffi::Record)]
 pub struct MobileTab {
     pub id: u64,

@@ -25,6 +25,8 @@ internal fun BrowserScreen(browser: BrowserStore) {
     val tab = state.active
     var address by remember(tab?.id) { mutableStateOf(tab?.address.visible()) }
     var editing by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var section by remember { mutableStateOf<LibrarySection?>(null) }
     val focus = LocalFocusManager.current
 
     LaunchedEffect(tab?.address, editing) {
@@ -64,7 +66,24 @@ internal fun BrowserScreen(browser: BrowserStore) {
                         focus.clearFocus()
                         browser.navigate(input)
                     }))
+                TextButton(
+                    onClick = browser::toggleBookmark,
+                    enabled = tab != null && tab.address != "about:blank",
+                ) { Text(if (browser.isBookmarked) "★" else "☆") }
                 TextButton(onClick = browser::reload) { Text(if (tab?.loading == true) "×" else "↻") }
+                Box {
+                    TextButton(onClick = { menuOpen = true }) { Text("⋮") }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Bookmarks") }, onClick = {
+                            menuOpen = false
+                            section = LibrarySection.Bookmarks
+                        })
+                        DropdownMenuItem(text = { Text("History") }, onClick = {
+                            menuOpen = false
+                            section = LibrarySection.History
+                        })
+                    }
+                }
             }
             HorizontalDivider()
             if (tab != null) {
@@ -73,6 +92,18 @@ internal fun BrowserScreen(browser: BrowserStore) {
                         browser.page(tab).also { view -> (view.parent as? ViewGroup)?.removeView(view) }
                     }, modifier = Modifier.fillMaxSize())
                 }
+            }
+            section?.let { current ->
+                LibrarySheet(
+                    browser = browser,
+                    section = current,
+                    onOpen = { target ->
+                        section = null
+                        focus.clearFocus()
+                        browser.navigate(target)
+                    },
+                    onDismiss = { section = null },
+                )
             }
         }
     }

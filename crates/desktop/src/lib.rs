@@ -16,6 +16,7 @@ mod relative;
 mod services;
 mod sidebar;
 mod toolbar;
+mod update;
 mod vault;
 mod viewport;
 mod window;

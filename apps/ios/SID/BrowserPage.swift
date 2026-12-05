@@ -47,6 +47,7 @@ final class BrowserPage: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
         store?.pageChanged(tabID, webView)
+        store?.pageFinished(tabID, webView)
     }
 
     func webView(_ webView: WKWebView, didFail _: WKNavigation!, withError _: Error) {

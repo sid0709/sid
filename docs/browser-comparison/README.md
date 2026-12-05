@@ -1,6 +1,6 @@
 # Browser comparison guide
 
-Sid compared with sid-browser, Chrome, Edge, Safari, Firefox, Brave and Aside across 203 features. Snapshot of 2026-12-04: Sid at commit `3805e53`, sid-browser at 2.121.0 (`ff2938f8`).
+Sid compared with sid-browser, Chrome, Edge, Safari, Firefox, Brave and Aside across 203 features. Snapshot of 2026-12-04: Sid at commit `3805e53` plus the platform and mobile work in [sid-gaps](sid-gaps.md#completed), sid-browser at 2.121.0 (`ff2938f8`).
 
 Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Firefox, Brave and Aside across 203 items. The two Sids were judged by reading source code, and the rest are based on official documentation, press coverage and some background knowledge. None of the browsers were run for testing.
 
@@ -19,9 +19,9 @@ Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Fire
 ## Key findings
 
 1. **Sid's weapon is its AI agent.** Its AI category score is 64, higher than Chrome (60), Edge (57), Brave (55), Firefox (36) and Safari (31). The core is asking directly with Lasso, a Memory Vault that does not give secret values to the model, approval and asking back, and your own API key. Aside (95) and sid-browser (78) are further ahead. Outside AI, built-in ad blocking (partial only in Chrome and Edge, extensions in Safari and Firefox) and the newly added per-profile proxy stand out.
-2. **The biggest gap is everyday fundamentals.** The overall score excluding platforms is 48 for Sid and 70–80 for the other five major browsers. There are 29 items that 4 or more of them support but Sid lacks, and 37 that it only half supports. Passwords and autofill (22), page tools (36) and address bar (38) are especially low.
+2. **The biggest gap is everyday fundamentals.** The overall score excluding platforms is 48 for Sid and 70–80 for the other five major browsers. There are 28 items that 4 or more of them support but Sid lacks, and 33 that it only half supports. Passwords and autofill (22), page tools (36) and address bar (38) are especially low.
 3. **Fix first: translation bypass, links, popups and sessions.** Even in profiles with a proxy assigned, for page translation the app requests Google directly, exposing the real IP. There is no code handling ⌘/middle click, and page popups become new tabs with the opener severed, which can break login and payment popups. Open tabs are saved only when the last window is closed or on quit. Confirmed in code; not run.
-4. **sid-browser is the closest shortcut.** Of the 29 basics missing from Sid, 14 already exist in sid-browser. The gap list notes the implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
+4. **sid-browser is the closest shortcut.** Of the 28 basics missing from Sid, 14 already exist in sid-browser. The gap list notes the implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
 5. **Check the version before referring to sid-browser.** The latest commit e4b2a110 (2.124.0) deletes the Swift app and is moving to a Rust shell, so this comparison is based on the preceding 2.121.0 (ff2938f8). Even in 2.121.0 the service address is empty, so sync, dangerous site list and in-app update do not work, and mock keychain is used for cookie encryption.
 6. **The market's topic is how to control AI.** Firefox added a switch to turn AI off, Safari 27 added tab Topics, page watching and an MCP server, and Chrome's auto browse is paid and region-limited. Edge removed Copilot Mode and Collections, and ChatGPT Atlas (August 9) and Arc (December 22) are shutting down.
 
@@ -44,7 +44,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 | Category (features) | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
-| [Platform and basics](features/01-platform-and-basics.md) (9) | 44 | 39 | 94 | 89 | 56 | 100 | 100 | 44 |
+| [Platform and basics](features/01-platform-and-basics.md) (9) | 78 | 39 | 94 | 89 | 56 | 100 | 100 | 44 |
 | [Tabs and windows](features/02-tabs-and-windows.md) (24) | 60 | 88 | 83 | 90 | 88 | 90 | 92 | 92 |
 | [Address bar and search](features/03-address-bar-and-search.md) (16) | 38 | 84 | 88 | 88 | 63 | 97 | 97 | 69 |
 | [Page tools](features/04-page-tools.md) (25) | 36 | 70 | 86 | 90 | 90 | 80 | 78 | 64 |
@@ -70,7 +70,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 7. [Complete address bar suggestions](sid-gaps.md#suggested-order) (Small–medium)
 8. [Download controls and warnings](sid-gaps.md#suggested-order) (Medium)
 9. [Complete the password flow](sid-gaps.md#suggested-order) (Medium–large)
-10. [Distribution trust: updates, signing, dangerous site warnings](sid-gaps.md#suggested-order) (Large)
+10. [Distribution trust: background updates, signing, dangerous site warnings](sid-gaps.md#suggested-order) (Large; in-app updates done 2026-12-04)
 11. [AI off switch and permission modes](sid-gaps.md#suggested-order) (Small–medium)
 12. [Korean UI](sid-gaps.md#suggested-order) (Medium)
 13. [Parallel agents and external control](sid-gaps.md#suggested-order) (Large)

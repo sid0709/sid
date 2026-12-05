@@ -9,7 +9,7 @@
 - **Name:** Sid
 - **Vendor:** Personal development project (Sid)
 - **Engine:** Chromium 156.0.8078.100 / CEF 156.0.31 (minimal) + own Rust and GPUI 0.2.2 UI. CEF native view on macOS and Windows, offscreen rendering on Linux
-- **Platforms:** macOS-centered (13.0+). Windows code and packaging, Linux executable build, iOS and Android are early WebView-based apps
+- **Platforms:** macOS (13.0+) is the main desktop target. Windows and Linux archives are built by `packaging/build.py` but have not been run. iOS/iPadOS (one universal app) and Android are WebView-based apps with bookmarks and visit history, and no AI on mobile
 - **License:** MIT OR Apache-2.0 per Cargo metadata (publish=false). LICENSE file and public distribution unverified
 - **Price:** Free. AI features incur usage fees on your own OpenRouter or OpenAI API key
 - **Version:** workspace 0.1.0, HEAD 3805e531ebb5ea362d9fba5893dfc70d34223102 (committed 2026-12-04 13:49), CEF 156.0.31 / Chromium 156.0.8078.100

@@ -1,27 +1,27 @@
 use gpui::{AppContext as _, Context, PromptLevel, Window};
-use semver::Version;
-use serde_json::Value;
 
-use crate::window::BrowserWindow;
-
-const RELEASES: &str = "https://github.com/sid0709/sid/releases";
+use crate::{
+    app::request_quit,
+    update::{self, Available},
+    window::BrowserWindow,
+};
 
 impl BrowserWindow {
     pub(super) fn check_release(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let check = cx.background_spawn(async { latest_release() });
+        let check = cx.background_spawn(async { update::check() });
         cx.spawn_in(window, async move |view, cx| {
             let result = check.await;
-            let answer = view
+            let prompt = view
                 .update_in(cx, |browser, window, cx| match result {
-                    Ok(Some(version)) => {
-                        let message = format!("Sid {version} is available.");
-                        Some(window.prompt(
-                            PromptLevel::Info,
-                            &message,
-                            None,
-                            &["Close", "Open releases"],
-                            cx,
-                        ))
+                    Ok(Some(update)) => {
+                        let message = format!("Sid {} is available.", update.version);
+                        let buttons: &[&str] = if update.can_install() {
+                            &["Close", "Install update", "Open releases"]
+                        } else {
+                            &["Close", "Open releases"]
+                        };
+                        let answer = window.prompt(PromptLevel::Info, &message, None, buttons, cx);
+                        Some((update, answer))
                     }
                     Ok(None) => {
                         browser
@@ -38,43 +38,71 @@ impl BrowserWindow {
                 })
                 .ok()
                 .flatten();
-            if let Some(answer) = answer
-                && answer.await == Ok(1)
-            {
+            let Some((update, answer)) = prompt else {
+                return;
+            };
+            let can_install = update.can_install();
+            let answer = answer.await;
+            if can_install && answer == Ok(1) {
                 let _ = view.update_in(cx, |browser, window, cx| {
-                    browser.open_url(RELEASES.into(), true, window, cx)
+                    browser.install_release(update, window, cx)
+                });
+            } else if answer == Ok(if can_install { 2 } else { 1 }) {
+                let _ = view.update_in(cx, |browser, window, cx| {
+                    browser.open_url(update::RELEASES_PAGE.into(), true, window, cx)
                 });
             }
         })
         .detach();
     }
-}
 
-fn latest_release() -> Result<Option<Version>, String> {
-    let current = Version::parse(env!("CARGO_PKG_VERSION"))
-        .map_err(|_| "Could not read this build’s version.")?;
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(12)))
-        .max_redirects(0)
-        .build()
-        .into();
-    let response = agent
-        .get("https://api.github.com/repos/sid0709/sid/releases/latest")
-        .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "Sid")
-        .call();
-    let mut response = match response {
-        Ok(response) => response,
-        Err(ureq::Error::StatusCode(404)) => return Ok(None),
-        Err(_) => return Err("Could not check GitHub for a Sid update.".into()),
-    };
-    let release: Value =
-        serde_json::from_reader(response.body_mut().with_config().limit(1_000_000).reader())
-            .map_err(|_| "GitHub returned an invalid release.")?;
-    let tag = release["tag_name"]
-        .as_str()
-        .ok_or("GitHub did not return a release version.")?;
-    let version = Version::parse(tag.strip_prefix('v').unwrap_or(tag))
-        .map_err(|_| "The published release has an invalid version.")?;
-    Ok((version > current).then_some(version))
+    /// Downloads and verifies the release, then offers to restart into it.
+    fn install_release(&self, update: Available, window: &mut Window, cx: &mut Context<Self>) {
+        let version = update.version.to_string();
+        self.internal_pages
+            .status(format!("Downloading Sid {version}…"), false);
+        self.refresh_settings_page();
+        let download = cx.background_spawn(async move { update::download(&update) });
+        cx.spawn_in(window, async move |view, cx| {
+            let result = download.await;
+            let prompt = view
+                .update_in(cx, |browser, window, cx| match result {
+                    Ok(staged) => {
+                        let message = format!("Sid {version} is ready to install.");
+                        browser.internal_pages.status(message.clone(), false);
+                        browser.refresh_settings_page();
+                        let answer = window.prompt(
+                            PromptLevel::Info,
+                            &message,
+                            None,
+                            &["Later", "Restart Sid"],
+                            cx,
+                        );
+                        Some((staged, answer))
+                    }
+                    Err(error) => {
+                        browser.internal_pages.status(error, true);
+                        browser.refresh_settings_page();
+                        None
+                    }
+                })
+                .ok()
+                .flatten();
+            let Some((staged, answer)) = prompt else {
+                return;
+            };
+            if answer.await == Ok(1) {
+                let _ = view.update_in(cx, |browser, _, cx| {
+                    match update::install_on_exit(&staged) {
+                        Ok(()) => request_quit(cx),
+                        Err(error) => {
+                            browser.internal_pages.status(error, true);
+                            browser.refresh_settings_page();
+                        }
+                    }
+                });
+            }
+        })
+        .detach();
+    }
 }

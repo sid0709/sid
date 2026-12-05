@@ -61,7 +61,7 @@
 
 `lib.manager`
 
-- **Sid** 🟡 Partial: sid://bookmarks is a flat search list. Edit and move are in the context menu; no tree manager ([`crates/desktop/src/pages/settings/library.rs:35`](../../../crates/desktop/src/pages/settings/library.rs#L35))
+- **Sid** 🟡 Partial: sid://bookmarks is a flat search list. Edit and move are in the context menu; no tree manager ([`crates/desktop/src/pages/settings/library.rs:35`](../../../crates/desktop/src/pages/settings/library.rs#L35)). iOS and Android show the same bookmarks as a flat list with remove, and no edit or move ([`crates/mobile-bridge/src/library.rs`](../../../crates/mobile-bridge/src/library.rs))
 - **sid-browser** ✅ Yes: ⌥⌘B sid://bookmarks manager (`apps/macos/Sources/App/Browser/SidPages.swift:152@ff2938f8`)
 - **Chrome** ✅ Yes: chrome://bookmarks: search, organize by dragging, sort †
 - **Edge** ✅ Yes: edge://favorites: search, organize, remove duplicate favorites †
@@ -121,7 +121,7 @@
 
 `lib.history`
 
-- **Sid** 🟡 Partial: Searchable flat list, up to 200 entries and one per URL, no grouping by date ([`crates/browser-core/src/profile.rs:192`](../../../crates/browser-core/src/profile.rs#L192))
+- **Sid** 🟡 Partial: Searchable flat list, up to 200 entries and one per URL, no grouping by date ([`crates/browser-core/src/profile.rs:192`](../../../crates/browser-core/src/profile.rs#L192)). iOS and Android keep the same 200-visit list without search, and can remove entries or clear it ([`crates/mobile-bridge/src/library.rs`](../../../crates/mobile-bridge/src/library.rs))
 - **sid-browser** ✅ Yes: ⌘Y search and delete visit history (`apps/macos/Sources/App/App/SidBrowserApp.swift:305@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘Y: by date, with search. Pages visited by auto browse are marked with a Gemini icon ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
 - **Edge** ✅ Yes: History page: by date, search, tabs from other devices †

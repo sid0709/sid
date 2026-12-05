@@ -1,0 +1,476 @@
+//! Self-update for packaged builds. A newer GitHub release is downloaded for this platform,
+//! checked against the release's SHA256SUMS, unpacked, and swapped in once Sid has quit.
+//! Development builds carry no package marker, so they are never replaced.
+
+mod helper;
+#[cfg(test)]
+mod tests;
+
+use std::{
+    env, fs,
+    io::{self, Read},
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::Duration,
+};
+
+use ring::digest::{Context, SHA256};
+use semver::Version;
+use serde_json::Value;
+
+pub(crate) const RELEASES_PAGE: &str = "https://github.com/sid0709/sid/releases";
+const LATEST_RELEASE: &str = "https://api.github.com/repos/sid0709/sid/releases/latest";
+const DOWNLOAD_PREFIX: &str = "https://github.com/sid0709/sid/releases/download/";
+const CHECKSUMS: &str = "SHA256SUMS";
+const PACKAGE_MARKER: &str = ".sid-package";
+const BUNDLE_ID: &str = "org.sid.browser";
+const MAX_TEXT_BYTES: u64 = 1_000_000;
+const MAX_ARCHIVE_BYTES: u64 = 1 << 30;
+
+/// A newer release. `package` is set only when this running copy can be replaced in place.
+pub(crate) struct Available {
+    pub(crate) version: Version,
+    package: Option<Package>,
+}
+
+impl Available {
+    pub(crate) fn can_install(&self) -> bool {
+        self.package.is_some()
+    }
+}
+
+/// A verified copy, unpacked and ready to replace the installed one.
+pub(crate) struct Staged {
+    root: PathBuf,
+    installed: PathBuf,
+    executable: PathBuf,
+}
+
+struct Package {
+    archive: Asset,
+    checksums: Asset,
+    installed: PathBuf,
+    executable: PathBuf,
+}
+
+struct Asset {
+    name: String,
+    url: String,
+}
+
+/// Looks for a published release newer than this build. `Ok(None)` means this build is current
+/// or no release has been published yet.
+pub(crate) fn check() -> Result<Option<Available>, String> {
+    let current = Version::parse(env!("CARGO_PKG_VERSION"))
+        .map_err(|_| "Could not read this build’s version.")?;
+    let Some(release) = latest_release()? else {
+        return Ok(None);
+    };
+    let tag = release["tag_name"]
+        .as_str()
+        .ok_or("GitHub did not return a release version.")?;
+    let version = Version::parse(tag.strip_prefix('v').unwrap_or(tag))
+        .map_err(|_| "The published release has an invalid version.")?;
+    if version <= current {
+        return Ok(None);
+    }
+    Ok(Some(Available {
+        version,
+        package: package_for(&release),
+    }))
+}
+
+/// Downloads this platform's archive, checks it against the release checksums, and unpacks it.
+pub(crate) fn download(update: &Available) -> Result<Staged, String> {
+    let package = update
+        .package
+        .as_ref()
+        .ok_or("This copy of Sid cannot be updated in place.")?;
+    let base = updates_dir()?.join(update.version.to_string());
+    if base.exists() {
+        fs::remove_dir_all(&base).map_err(|_| "Could not clear an earlier update download.")?;
+    }
+    fs::create_dir_all(&base).map_err(|_| "Could not create the update folder.")?;
+
+    let sums = read_text(&package.checksums.url)?;
+    let expected = checksum_for(&sums, &package.archive.name)?;
+    let archive = base.join(&package.archive.name);
+    download_to(&package.archive.url, &archive)?;
+    if sha256_file(&archive)? != expected {
+        let _ = fs::remove_file(&archive);
+        return Err(
+            "The downloaded Sid update did not match its published checksum and was discarded."
+                .into(),
+        );
+    }
+
+    let unpacked = base.join("unpacked");
+    fs::create_dir_all(&unpacked).map_err(|_| "Could not create the unpack folder.")?;
+    extract(&archive, &unpacked)?;
+    let root = only_entry(&unpacked)?;
+    verify_root(&root, &update.version, &package.executable)?;
+    let staged = base.join("app");
+    fs::rename(&root, &staged).map_err(|_| "Could not stage the Sid update.")?;
+    let _ = fs::remove_dir_all(&unpacked);
+    let _ = fs::remove_file(&archive);
+    Ok(Staged {
+        root: staged,
+        installed: package.installed.clone(),
+        executable: package.executable.clone(),
+    })
+}
+
+/// Starts a helper that waits for this process to exit, swaps the installed copy, and starts Sid
+/// again. The caller quits Sid after this returns `Ok`.
+pub(crate) fn install_on_exit(staged: &Staged) -> Result<(), String> {
+    let folder = staged
+        .installed
+        .parent()
+        .ok_or("Sid could not find its install folder.")?;
+    probe_writable(folder)?;
+    let updates = updates_dir()?;
+    fs::create_dir_all(&updates).map_err(|_| "Could not create the update folder.")?;
+    let log = updates.join("update.log");
+    let pid = std::process::id().to_string();
+
+    let mut command = if cfg!(windows) {
+        let script = updates.join("apply-update.ps1");
+        fs::write(&script, helper::WINDOWS).map_err(|_| "Could not write the update helper.")?;
+        let mut command = Command::new("powershell.exe");
+        command
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+            ])
+            .arg(&script)
+            .arg("-ProcessId")
+            .arg(&pid)
+            .arg("-Installed")
+            .arg(&staged.installed)
+            .arg("-Staged")
+            .arg(&staged.root)
+            .arg("-Executable")
+            .arg(&staged.executable)
+            .arg("-Log")
+            .arg(&log);
+        command
+    } else {
+        let script = updates.join("apply-update.sh");
+        fs::write(&script, helper::POSIX).map_err(|_| "Could not write the update helper.")?;
+        let mut command = Command::new("/bin/sh");
+        command
+            .arg(&script)
+            .arg(&pid)
+            .arg(&staged.installed)
+            .arg(&staged.root)
+            .arg(&staged.executable)
+            .arg(&log);
+        command
+    };
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    detach(&mut command);
+    command
+        .spawn()
+        .map(|_child| ())
+        .map_err(|_| "Could not start the update helper.".into())
+}
+
+#[cfg(unix)]
+fn detach(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // Keep the helper alive when Sid's terminal or process group goes away.
+    command.process_group(0);
+}
+
+#[cfg(windows)]
+fn detach(command: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(DETACHED_PROCESS | CREATE_NO_WINDOW);
+}
+
+#[cfg(not(any(unix, windows)))]
+fn detach(_command: &mut Command) {}
+
+fn latest_release() -> Result<Option<Value>, String> {
+    let mut response = match agent(Duration::from_secs(12), 0)
+        .get(LATEST_RELEASE)
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "Sid")
+        .call()
+    {
+        Ok(response) => response,
+        Err(ureq::Error::StatusCode(404)) => return Ok(None),
+        Err(_) => return Err("Could not check GitHub for a Sid update.".into()),
+    };
+    serde_json::from_reader::<_, Value>(
+        response
+            .body_mut()
+            .with_config()
+            .limit(MAX_TEXT_BYTES)
+            .reader(),
+    )
+    .map(Some)
+    .map_err(|_| "GitHub returned an invalid release.".into())
+}
+
+fn agent(timeout: Duration, redirects: u32) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(timeout))
+        .max_redirects(redirects)
+        .build()
+        .into()
+}
+
+fn package_for(release: &Value) -> Option<Package> {
+    let (installed, executable) = installed_copy().ok()?;
+    let archive = asset(release, &archive_name(env::consts::OS, env::consts::ARCH)?)?;
+    let checksums = asset(release, CHECKSUMS)?;
+    Some(Package {
+        archive,
+        checksums,
+        installed,
+        executable,
+    })
+}
+
+/// The release asset called `name`, if it is served from this repository's releases.
+fn asset(release: &Value, name: &str) -> Option<Asset> {
+    release["assets"]
+        .as_array()?
+        .iter()
+        .filter(|asset| asset["name"].as_str() == Some(name))
+        .find_map(|found| {
+            let url = found["browser_download_url"].as_str()?;
+            url.starts_with(DOWNLOAD_PREFIX).then(|| Asset {
+                name: name.to_owned(),
+                url: url.to_owned(),
+            })
+        })
+}
+
+/// Archive names produced by `packaging/build.py`.
+fn archive_name(os: &str, arch: &str) -> Option<String> {
+    let arch = match arch {
+        "aarch64" => "arm64",
+        "x86_64" => "x86_64",
+        _ => return None,
+    };
+    match os {
+        "macos" => Some(format!("SID-macos-{arch}.zip")),
+        "windows" => Some(format!("SID-windows-{arch}.zip")),
+        "linux" => Some(format!("SID-linux-{arch}.tar.gz")),
+        _ => None,
+    }
+}
+
+/// The installed copy this process runs from, and the executable's path inside that copy.
+fn installed_copy() -> Result<(PathBuf, PathBuf), String> {
+    let executable = env::current_exe().map_err(|_| "Could not locate this Sid app.")?;
+    let found: Option<PathBuf> = if cfg!(target_os = "macos") {
+        executable
+            .ancestors()
+            .find(|path| path.extension().and_then(|ext| ext.to_str()) == Some("app"))
+            .filter(|bundle| {
+                bundle_string(bundle, "CFBundleIdentifier").as_deref() == Some(BUNDLE_ID)
+            })
+            .map(Path::to_path_buf)
+    } else {
+        executable
+            .parent()
+            .filter(|folder| folder.join(PACKAGE_MARKER).is_file())
+            .map(Path::to_path_buf)
+    };
+    let installed = found.ok_or(
+        "This copy of Sid was not installed from a release package, so it cannot update itself.",
+    )?;
+    let relative = executable
+        .strip_prefix(&installed)
+        .map_err(|_| "Sid could not find its executable in its install folder.")?
+        .to_path_buf();
+    Ok((installed, relative))
+}
+
+fn bundle_string(bundle: &Path, key: &str) -> Option<String> {
+    let info = plist::Value::from_file(bundle.join("Contents/Info.plist"))
+        .ok()?
+        .into_dictionary()?;
+    info.get(key)?.as_string().map(str::to_owned)
+}
+
+/// Checks an unpacked copy before it may replace the installed one.
+fn verify_root(root: &Path, version: &Version, executable: &Path) -> Result<(), String> {
+    if !root.join(executable).is_file() {
+        return Err("The downloaded Sid update does not contain this app’s executable.".into());
+    }
+    let expected = version.to_string();
+    if cfg!(target_os = "macos") {
+        let identity_matches = bundle_string(root, "CFBundleIdentifier").as_deref()
+            == Some(BUNDLE_ID)
+            && bundle_string(root, "CFBundleShortVersionString").as_deref()
+                == Some(expected.as_str());
+        if !identity_matches {
+            return Err("The downloaded Sid update is not the expected app.".into());
+        }
+        let signed = Command::new("/usr/bin/codesign")
+            .args(["--verify", "--deep", "--strict"])
+            .arg(root)
+            .status()
+            .is_ok_and(|status| status.success());
+        if !signed {
+            return Err("The downloaded Sid update failed its signature check.".into());
+        }
+    } else {
+        let marker = fs::read_to_string(root.join(PACKAGE_MARKER)).unwrap_or_default();
+        if marker.lines().next().map(str::trim) != Some(expected.as_str()) {
+            return Err("The downloaded Sid update is not the expected version.".into());
+        }
+    }
+    Ok(())
+}
+
+fn updates_dir() -> Result<PathBuf, String> {
+    crate::app::data_dir()
+        .map(|data| data.join("updates"))
+        .map_err(|_| "Sid could not find its data folder.".into())
+}
+
+fn probe_writable(folder: &Path) -> Result<(), String> {
+    let probe = folder.join(".sid-update-probe");
+    let created = fs::File::create(&probe).map(drop);
+    created
+        .and_then(|()| fs::remove_file(&probe))
+        .map_err(|_| {
+            "Sid cannot replace its own folder here. Download the release from the releases page instead."
+                .into()
+        })
+}
+
+fn read_text(url: &str) -> Result<String, String> {
+    let mut response = agent(Duration::from_secs(30), 5)
+        .get(url)
+        .header("User-Agent", "Sid")
+        .call()
+        .map_err(|_| "Could not download the Sid release checksums.")?;
+    let mut text = String::new();
+    response
+        .body_mut()
+        .with_config()
+        .limit(MAX_TEXT_BYTES)
+        .reader()
+        .read_to_string(&mut text)
+        .map_err(|_| "The Sid release checksums are invalid.")?;
+    Ok(text)
+}
+
+fn download_to(url: &str, path: &Path) -> Result<(), String> {
+    let mut response = agent(Duration::from_secs(900), 5)
+        .get(url)
+        .header("User-Agent", "Sid")
+        .call()
+        .map_err(|_| "Could not download the Sid update.")?;
+    let mut file = fs::File::create(path).map_err(|_| "Could not save the Sid update.")?;
+    io::copy(
+        &mut response
+            .body_mut()
+            .with_config()
+            .limit(MAX_ARCHIVE_BYTES)
+            .reader(),
+        &mut file,
+    )
+    .map_err(|_| "The Sid update download failed or was too large.")?;
+    Ok(())
+}
+
+/// Finds the expected digest in `sha256sum` output, which may use text or binary mode markers.
+fn checksum_for(sums: &str, name: &str) -> Result<String, String> {
+    sums.lines()
+        .find_map(|line| {
+            let mut parts = line.split_whitespace();
+            let digest = parts.next()?;
+            let file = parts.next()?.trim_start_matches('*');
+            let well_formed =
+                digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit());
+            (file == name && well_formed).then(|| digest.to_ascii_lowercase())
+        })
+        .ok_or_else(|| format!("The release has no checksum for {name}."))
+}
+
+fn sha256_file(path: &Path) -> Result<String, String> {
+    let mut file = fs::File::open(path).map_err(|_| "Could not read the downloaded update.")?;
+    let mut context = Context::new(&SHA256);
+    let mut buffer = vec![0; 64 * 1024];
+    loop {
+        let read = file
+            .read(&mut buffer)
+            .map_err(|_| "Could not read the downloaded update.")?;
+        if read == 0 {
+            break;
+        }
+        context.update(&buffer[..read]);
+    }
+    Ok(context
+        .finish()
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+fn extract(archive: &Path, destination: &Path) -> Result<(), String> {
+    let status = match env::consts::OS {
+        "macos" => Command::new("/usr/bin/ditto")
+            .arg("-x")
+            .arg("-k")
+            .arg(archive)
+            .arg(destination)
+            .status(),
+        "windows" => Command::new(windows_tar())
+            .arg("-xf")
+            .arg(archive)
+            .arg("-C")
+            .arg(destination)
+            .status(),
+        _ => Command::new("tar")
+            .arg("-xzf")
+            .arg(archive)
+            .arg("-C")
+            .arg(destination)
+            .status(),
+    };
+    match status {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err("The downloaded Sid update could not be unpacked.".into()),
+    }
+}
+
+/// The system bsdtar reads zip archives. A GNU `tar` earlier on PATH, such as Git for Windows,
+/// does not.
+fn windows_tar() -> PathBuf {
+    env::var_os("SystemRoot")
+        .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from)
+        .join("System32")
+        .join("tar.exe")
+}
+
+fn only_entry(folder: &Path) -> Result<PathBuf, String> {
+    let mut entries = fs::read_dir(folder)
+        .map_err(|_| "Could not read the unpacked update.")?
+        .filter_map(Result::ok);
+    let entry = entries
+        .next()
+        .ok_or("The downloaded Sid update is empty.")?;
+    let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
+    if entries.next().is_some() || !is_folder {
+        return Err("The downloaded Sid update has an unexpected layout.".into());
+    }
+    Ok(entry.path())
+}

@@ -238,7 +238,7 @@ pub(crate) fn open_picker(
     Ok(())
 }
 
-fn data_dir() -> io::Result<PathBuf> {
+pub(crate) fn data_dir() -> io::Result<PathBuf> {
     if let Some(path) = env::var_os("SID_DATA_DIR") {
         return Ok(path.into());
     }
