@@ -140,7 +140,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Link preview | todo | |
 | Hide page elements | done | Picker runs in an isolated world (`PageInteraction::PickElement`), hides at once and answers a selector; `SitePreferences.hidden_elements` per host (100 at most) reaches the engine with the site preferences and is added at each load by `page_styles.rs`. Tests: per-site rules, dedupe. Manual: hide a banner, reload, then Show Hidden Elements |
 | Send a tab to another device | blocked | Needs a sync service between devices |
-| One-time codes | todo | |
+| One-time codes | done | `Login.totp` (encrypted with the record, zeroized on drop), `private_data/totp.rs` with ring's HMAC, `fillfield` kind `code` and fill.js filling the focused field. Tests: RFC 6238 SHA-1 and SHA-256 vectors, base32, imported keys. Manual: add a key from a site's 2FA setup, copy a code and compare with an authenticator app; fill a code field |
 | Anti-fingerprinting | blocked | Needs engine changes (canvas, WebGL and audio noise, font lists) that the prebuilt CEF distribution does not allow |
 | Delete data on exit | done | `preferences.clear_on_exit`; `app/clear_on_exit.rs` runs after `finish_shutdown` in the quit loop and deletes a fixed list of Chromium site-data entries (HSTS kept) in the profile's engine folder and containers, and `history.jsonl`. Test: what is found and removed in a sample folder, what stays. Manual: sign in to a site, turn the setting on, quit, start again: signed out, history empty |
 | Masked email aliases | blocked | Needs an email relay service and accounts |

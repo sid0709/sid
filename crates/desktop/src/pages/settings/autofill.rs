@@ -157,8 +157,14 @@ fn entries(snap: &PageSnapshot, kind: RecordKind, back: &str) -> String {
             };
             let reveal = if kind == RecordKind::Login {
                 let id = hidden("id", &record.id);
+                let code = if record.code {
+                    form("password-code", back, &id, "Copy Code")
+                } else {
+                    String::new()
+                };
                 form("password-copy", back, &id, "Copy Password")
                     + &form("password-show", back, &id, "Show")
+                    + &code
             } else {
                 String::new()
             };
@@ -180,6 +186,10 @@ fn editor(kind: RecordKind, back: &str, entry: Option<&Summary>, label: &str) ->
             input("origin", "Site", title, "https://example.com"),
             input("username", "Username", detail, "Username"),
             password("password", "Password"),
+            optional_secret(
+                "totp",
+                "Verification code setup key (optional; empty removes it)",
+            ),
         ]
         .concat(),
         RecordKind::Card => [
@@ -231,6 +241,13 @@ fn editor(kind: RecordKind, back: &str, entry: Option<&Summary>, label: &str) ->
         hidden("id", id),
     );
     disclosure(label, &form)
+}
+
+/// A secret field that may stay empty; saving with it empty removes what it held.
+fn optional_secret(name: &str, label: &str) -> String {
+    format!(
+        r#"<input class="field" type="password" maxlength="1000" name="{name}" aria-label="{label}" placeholder="{label}" autocomplete="off">"#
+    )
 }
 
 fn password(name: &str, label: &str) -> String {

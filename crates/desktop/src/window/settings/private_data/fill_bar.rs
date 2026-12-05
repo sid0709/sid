@@ -7,7 +7,7 @@ use browser_core::TabId;
 use engine_cef::FillField;
 use gpui::{AppContext as _, Context, Div, Window, div, prelude::*, px, rgb};
 
-use super::fill::{fill_entry, label};
+use super::fill::{fill_code, fill_entry, label};
 use crate::{
     lively::Palette,
     locale::t,
@@ -38,10 +38,17 @@ fn fitting(
             FillField::Login => entry.kind == RecordKind::Login && entry.title == origin,
             FillField::Card => entry.kind == RecordKind::Card,
             FillField::Address => entry.kind == RecordKind::Address,
+            FillField::Code => {
+                entry.kind == RecordKind::Login && entry.title == origin && entry.code
+            }
         })
         .take(SHOWN)
         .map(|entry| {
-            let label = label(&entry);
+            let label = if field == FillField::Code {
+                format!("Code for {}", entry.detail)
+            } else {
+                label(&entry)
+            };
             (entry.id, entry.kind, label)
         })
         .collect()
@@ -59,7 +66,7 @@ impl BrowserWindow {
     ) {
         let preferences = self.managed_autofill();
         let enabled = match field {
-            FillField::Login => preferences.logins,
+            FillField::Login | FillField::Code => preferences.logins,
             FillField::Card => preferences.cards,
             FillField::Address => preferences.addresses,
         };
@@ -133,9 +140,15 @@ impl BrowserWindow {
             address: tab.address.clone(),
         };
         let origin = offer.origin;
+        let code = offer.field == FillField::Code;
         cx.notify();
         cx.spawn_in(window, async move |_, cx| {
-            if let Err(error) = fill_entry(&page, store, origin, id, kind, cx).await {
+            let filled = if code {
+                fill_code(&page, store, origin, id, cx).await
+            } else {
+                fill_entry(&page, store, origin, id, kind, cx).await
+            };
+            if let Err(error) = filled {
                 let _ = page.view.update_in(cx, |browser, _, cx| {
                     browser.internal_pages.status(error, true);
                     cx.notify();
@@ -161,6 +174,7 @@ impl BrowserWindow {
             FillField::Login => "Fill a saved sign-in?",
             FillField::Card => "Fill a saved card?",
             FillField::Address => "Fill a saved address?",
+            FillField::Code => "Fill a verification code?",
         });
         let choices = offer
             .entries
@@ -215,6 +229,7 @@ mod tests {
             enabled: true,
             address: None,
             warning: None,
+            code: false,
         }
     }
 

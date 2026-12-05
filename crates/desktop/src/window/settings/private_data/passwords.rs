@@ -23,6 +23,8 @@ const ON_CLIPBOARD: Duration = Duration::from_secs(60);
 /// A button of the saved sign-ins.
 pub(crate) enum PasswordAction {
     Copy(String),
+    /// Copies the verification code a sign-in makes now.
+    CopyCode(String),
     Show(String),
     Export,
     Import,
@@ -64,6 +66,37 @@ impl BrowserWindow {
                         if still {
                             cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
                         }
+                    });
+                })
+                .detach();
+            }
+            PasswordAction::CopyCode(id) => {
+                cx.spawn_in(window, async move |view, cx| {
+                    let Some(login) =
+                        checked_login(store, id, "copy a verification code", &view, cx).await
+                    else {
+                        return;
+                    };
+                    let Some(code) = login
+                        .totp
+                        .as_deref()
+                        .and_then(crate::private_data::CodeGenerator::parse)
+                        .map(|generator| generator.code())
+                    else {
+                        report(
+                            &view,
+                            cx,
+                            "This sign-in makes no verification codes.".into(),
+                            true,
+                        );
+                        return;
+                    };
+                    let _ = view.update_in(cx, |browser, _, cx| {
+                        cx.write_to_clipboard(ClipboardItem::new_string(code));
+                        browser
+                            .internal_pages
+                            .status("Verification code copied.", false);
+                        browser.refresh_settings_page();
                     });
                 })
                 .detach();

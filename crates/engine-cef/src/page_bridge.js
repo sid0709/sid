@@ -219,6 +219,9 @@
       if (!(field instanceof Input) && !(field instanceof HTMLSelectElement)) return null;
       const auto = token(field);
       const hint = [field.name, field.id, field.getAttribute("placeholder")].join(" ").toLowerCase();
+      if (/(^|\s)one-time-code(\s|$)/.test(auto) || /otp|one.?time|verification.?code|2fa|totp|mfa.?code/.test(hint)) {
+        return "code";
+      }
       if (/(^|\s)cc-/.test(auto) || /card.?num|cc.?num|cvc|cvv|card.?holder|expir/.test(hint)) return "card";
       if (isPassword(field)) return isNew(field) ? null : "login";
       const nearPassword = () => around(field).some(isPassword);

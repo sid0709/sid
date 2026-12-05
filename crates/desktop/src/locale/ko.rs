@@ -160,6 +160,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Fill a saved sign-in?" => "저장된 로그인 정보를 입력할까요?",
         "Fill a saved card?" => "저장된 카드를 입력할까요?",
         "Fill a saved address?" => "저장된 주소를 입력할까요?",
+        "Fill a verification code?" => "인증 코드를 입력할까요?",
         "Unlock" => "잠금 해제",
         "Unlocking…" => "잠금 해제 중…",
         "Private Window Locked" => "시크릿 창이 잠겼습니다",

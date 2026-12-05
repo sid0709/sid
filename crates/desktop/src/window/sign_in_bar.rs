@@ -184,12 +184,18 @@ impl BrowserWindow {
             return;
         };
         let saving = cx.background_spawn(async move {
+            // An updated password keeps the verification codes the sign-in makes.
+            let totp = match update.as_deref().map(|id| store.entry(id)) {
+                Some(Ok(Some(Record::Login(saved)))) => saved.totp.clone(),
+                _ => None,
+            };
             store.update(Change::Save {
                 id: update,
                 record: Record::Login(Login {
                     origin,
                     username: user,
                     password,
+                    totp,
                 }),
             })
         });
@@ -275,6 +281,7 @@ impl BrowserWindow {
                         origin,
                         username: user,
                         password,
+                        totp: None,
                     }),
                 })
             });

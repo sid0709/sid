@@ -11,11 +11,11 @@
 | [Suggest strong passwords](#fill-generate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Breach / weak password alerts](#fill-breach) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ |
 | [Create and use passkeys](#fill-passkeys) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Store or autofill one-time codes](#fill-totp) | — | 🟡 | — | — | ✅ | 🧩 | — | ✅ |
+| [Store or autofill one-time codes](#fill-totp) | ✅ | 🟡 | — | — | ✅ | 🧩 | — | ✅ |
 | [Address / contact autofill](#fill-address) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
 | [Payment card autofill](#fill-cards) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Works with 1Password/Bitwarden-style managers](#fill-third_party) | ❔ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **61** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
+| **Score** | **72** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
 
 ## Details
 
@@ -102,7 +102,7 @@
 
 `fill.totp`
 
-- **Sid** — No: No saving or autofill of verification codes
+- **Sid** ✅ Yes: A saved sign-in can keep the verification-code setup key a site gives (base32 or the otpauth:// address of its QR code; imported from Safari and Bitwarden CSV too). Sid makes the codes (TOTP, SHA-1/256/512, 6–8 digits): Copy Code in Settings > Autofill, and when a code field takes the keyboard the bar offers to fill it, both after Touch ID or the Mac password (2026-12-04, compiled, not run) ([`crates/desktop/src/private_data/totp.rs`](../../../crates/desktop/src/private_data/totp.rs))
 - **sid-browser** 🟡 Partial: No TOTP storage. The agent reads verification email codes and links from connected Gmail (`crates/runner/src/mail.rs:164`)
 - **Chrome** — No: No TOTP storage or autofill in the password manager. Gmail OTP autofill is a Canary flag experiment ([piunikaweb.com](<https://piunikaweb.com/2026/08/26/chrome-testing-gmail-otp-autofill/>))
 - **Edge** — No: No TOTP autofill in the password manager (separate authenticator app) †

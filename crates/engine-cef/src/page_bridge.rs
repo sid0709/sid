@@ -85,6 +85,8 @@ pub enum FillField {
     Login,
     Card,
     Address,
+    /// A verification code's field.
+    Code,
 }
 
 // The password never reaches a log through a debug print.

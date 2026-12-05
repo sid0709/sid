@@ -70,6 +70,8 @@ pub(crate) fn read(text: &str, saved: &[(String, String)]) -> Result<Import, Str
     ) else {
         return Err("The file has no url, username and password columns: export the passwords from the other browser as CSV.".into());
     };
+    // Safari's and Bitwarden's exports carry verification-code keys.
+    let code = column(&["otpauth", "login_totp", "totp"]);
     let mut known: HashSet<(String, String)> = saved.iter().cloned().collect();
     let mut import = Import::default();
     for row in rows {
@@ -93,10 +95,16 @@ pub(crate) fn read(text: &str, saved: &[(String, String)]) -> Result<Import, Str
             import.already_saved += 1;
             continue;
         }
+        let totp = code
+            .map(field)
+            .map(str::trim)
+            .filter(|key| super::totp::Generator::parse(key).is_some())
+            .map(str::to_owned);
         import.logins.push(Login {
             origin,
             username: user.to_owned(),
             password: secret.to_owned(),
+            totp,
         });
     }
     Ok(import)
@@ -148,6 +156,7 @@ mod tests {
             origin: origin.into(),
             username: username.into(),
             password: password.into(),
+            totp: None,
         }
     }
 
@@ -210,6 +219,19 @@ mod tests {
             one("https://a.example", "ana", "three")
         );
         assert!(read("name,notes\nA,B\n", &[]).is_err());
+    }
+
+    #[test]
+    fn verification_code_keys_come_along() {
+        let safari = "Title,URL,Username,Password,Notes,OTPAuth\nA,https://a.example,ana,pw,,otpauth://totp/A:ana?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ\nB,https://b.example,bo,pw,,not a key\n";
+        let import = read(safari, &[]).unwrap();
+        assert!(
+            import.logins[0]
+                .totp
+                .as_deref()
+                .is_some_and(|key| key.starts_with("otpauth://"))
+        );
+        assert!(import.logins[1].totp.is_none());
     }
 
     #[test]

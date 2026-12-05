@@ -49,10 +49,20 @@ pub(super) fn change(action: &str, field: Field<'_>) -> Option<Change> {
             if username.is_empty() || password.is_empty() || password.len() > 2048 {
                 return None;
             }
+            let key = field("totp").trim();
+            let totp = if key.is_empty() {
+                None
+            } else if key.len() <= 1000 && crate::private_data::CodeGenerator::parse(key).is_some()
+            {
+                Some(key.to_owned())
+            } else {
+                return None;
+            };
             Record::Login(Login {
                 origin,
                 username,
                 password: password.into(),
+                totp,
             })
         }
         RecordKind::Card => Record::Card(Card::new(

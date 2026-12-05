@@ -134,14 +134,14 @@ impl State {
             ("passwords-import", "import") if !self.snapshot.guest => {
                 Operation::Password(crate::window::PasswordAction::Import)
             }
-            ("password-copy" | "password-show", _) if !self.snapshot.guest => {
+            ("password-copy" | "password-show" | "password-code", _) if !self.snapshot.guest => {
                 let Some(id) = private::record_id(&field) else {
                     return false;
                 };
-                Operation::Password(if action == "password-copy" {
-                    crate::window::PasswordAction::Copy(id)
-                } else {
-                    crate::window::PasswordAction::Show(id)
+                Operation::Password(match action {
+                    "password-copy" => crate::window::PasswordAction::Copy(id),
+                    "password-code" => crate::window::PasswordAction::CopyCode(id),
+                    _ => crate::window::PasswordAction::Show(id),
                 })
             }
             ("reveal-profile", "open") if !self.snapshot.guest => Operation::RevealProfile,
