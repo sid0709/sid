@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|
 | [Assistant in a side panel](#ai-sidebar) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 | [Ask about or summarize the current page](#ai-page_qa) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
-| [Use several tabs as context](#ai-multi_tab) | — | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
+| [Use several tabs as context](#ai-multi_tab) | ✅ | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [Autonomously clicks / types / navigates to finish a task](#ai-agent) | ✅ | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
 | [Several agent tasks at once in background tabs](#ai-parallel) | — | ✅ | 🟡 | ❔ | — | — | ❔ | ✅ |
 | [Asks before sensitive actions; permission controls](#ai-approvals) | ✅ | ✅ | 🟡 | 🟡 | — | 🟡 | 🟡 | ✅ |
@@ -35,7 +35,7 @@
 | [Answers cite the page text or sources used](#ai-citations) | ✅ | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
 | [Start page built around tasks / agent](#ai-start_page) | 🟡 | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
 | [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **74** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| **Score** | **78** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 
@@ -77,7 +77,7 @@
 
 `ai.multi_tab`
 
-- **Sid** — No: A run is bound to the single current tab. No selecting other tabs as references ([`crates/desktop/src/sidebar/agent/browser/actions.rs:282`](../../../crates/desktop/src/sidebar/agent/browser/actions.rs#L282))
+- **Sid** ✅ Yes: Select tabs, then Use as Agent Context in the tab menu: the visible text of up to five loaded tabs goes to the agent with the next request as reference, while the run works in the current tab; the answer can say which tab a fact came from (2026-12-04, compiled, not run) ([`crates/desktop/src/window/tab_context.rs`](../../../crates/desktop/src/window/tab_context.rs))
 - **sid-browser** 🟡 Partial: The agent opens its own set of task tabs and switches between them to compare. No @attaching user tabs (`crates/core/src/driver/run_tabs.rs:1`, `crates/harness/src/person/skills/browser-tabs/SKILL.md`)
 - **Chrome** ✅ Yes: Share up to 10 tabs besides the current one ('Add tabs' or @), compare and synthesize ([support.google.com](<https://support.google.com/chrome/answer/16283624>))
 - **Edge** ✅ Yes: Copilot multi-tab reasoning: if allowed, compares and synthesizes open tabs (desktop and mobile) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))

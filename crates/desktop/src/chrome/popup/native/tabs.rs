@@ -148,11 +148,15 @@ fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
             .find(|tab| tab.id == *id)
             .is_some_and(|tab| tab.group.is_some())
     });
-    let (close, mute, ungroup) = (ids.clone(), ids.clone(), ids.clone());
+    let (close, mute, ungroup, context) = (ids.clone(), ids.clone(), ids.clone(), ids.clone());
     vec![
         Entry::item(format!("Close {count} Tabs"), move |view, window, cx| {
             view.close_tabs(&close, window, cx)
         }),
+        Entry::item("Use as Agent Context", move |view, window, cx| {
+            view.use_tabs_as_context(context, window, cx)
+        })
+        .enabled(browser.uses_ai()),
         Entry::item(
             format!("Add {count} Tabs to New Group…"),
             move |view, window, cx| view.begin_input(Popup::GroupTab(first), "", window, cx),

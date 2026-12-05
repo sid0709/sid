@@ -38,6 +38,10 @@ pub enum PageInteraction {
         y: i32,
         action: &'static str,
     },
+    /// The page's title, address and visible text, for the agent to read as reference.
+    PageText {
+        world: i64,
+    },
     /// The box of the picture at a point of the page, in page coordinates, and its alt text.
     ElementBox {
         world: i64,
@@ -106,6 +110,7 @@ impl PageInteraction {
                 include_str!("media.js"),
                 json!([origin, x, y, action]),
             ),
+            Self::PageText { world } => (world, include_str!("page_text.js"), json!([])),
             Self::ElementBox {
                 world,
                 origin,

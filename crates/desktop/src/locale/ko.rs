@@ -151,6 +151,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Play" => "재생",
         "Media" => "미디어",
         "Sources" => "출처",
+        "Use as Agent Context" => "에이전트 참고 자료로 사용",
         "Pause" => "일시정지",
         "Mute" => "음소거",
         "Unmute" => "음소거 해제",

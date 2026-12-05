@@ -44,6 +44,7 @@ mod shortcuts;
 mod sign_in_bar;
 mod site_search;
 pub(crate) mod suggestions;
+mod tab_context;
 mod translation;
 mod view;
 
