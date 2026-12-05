@@ -18,7 +18,7 @@
 | [Bring your own API key / provider](#ai-byok) | ✅ | ✅ | — | — | — | 🟡 | ✅ | ✅ |
 | [On-device or local model support](#ai-local) | ✅ | — | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Rewrite / compose inside text fields](#ai-writing) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | ✅ | 🟡 |
-| [Generate images](#ai-image_gen) | 🟡 | ✅ | ✅ | ✅ | 🟡 | — | — | ✅ |
+| [Generate images](#ai-image_gen) | ✅ | ✅ | ✅ | ✅ | 🟡 | — | — | ✅ |
 | [Voice input or voice conversation](#ai-voice) | — | — | ✅ | ✅ | 🟡 | — | 🟡 | ✅ |
 | [Remembers facts / preferences across chats](#ai-memory) | ✅ | ✅ | 🟡 | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [User-managed notes/files the agent can use](#ai-vault) | ✅ | ✅ | 🟡 | — | — | — | — | ✅ |
@@ -35,7 +35,7 @@
 | [Answers cite the page text or sources used](#ai-citations) | 🟡 | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
 | [Start page built around tasks / agent](#ai-start_page) | 🟡 | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
 | [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **69** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| **Score** | **71** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 
@@ -227,7 +227,7 @@
 
 `ai.image_gen`
 
-- **Sid** 🟡 Partial: When an image model is set and OpenRouter is used, draws an image, saves it to the downloads folder and shows it in the panel ([`crates/desktop/src/sidebar/agent/pictures.rs:49`](../../../crates/desktop/src/sidebar/agent/pictures.rs#L49))
+- **Sid** ✅ Yes: With an image model set in Settings > Agent, asking for a picture draws it: through OpenRouter (a model with image output) or OpenAI's images API (an OpenAI key or a server of the person's own, e.g. gpt-image-1); it is saved in Downloads and shown in the chat (2026-12-04, compiled, not run) ([`crates/desktop/src/sidebar/agent/pictures.rs`](../../../crates/desktop/src/sidebar/agent/pictures.rs))
 - **sid-browser** ✅ Yes: Calls an image generation model, saves the result to Downloads and offers Show in Finder (`crates/runner/src/image.rs`, `apps/views/ui/shell/agent/panel.js:99`)
 - **Chrome** ✅ Yes: Nano Banana in the Gemini panel: transform or generate page images by prompt without downloading them (supported countries) ([9to5google.com](<https://9to5google.com/2026/04/20/gemini-chrome-more-countries/>))
 - **Edge** ✅ Yes: Image generation with Copilot Image Creator (also included on the Korean introduction page) ([explore.microsoft.com](<https://explore.microsoft.com/ko-kr/edge/copilot>))

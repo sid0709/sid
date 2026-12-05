@@ -123,7 +123,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Chrome Web Store extensions in normal tabs | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
 | Side panel for tools / bookmarks | todo | |
 | Parallel agent tasks in background tabs | todo | Suggested 13: the Full Agent already runs in a background page; a panel run stops on a tab change (`sidebar/events.rs`) and would need the same, then several `Run`s per window |
-| Image generation | todo | |
+| Image generation | done | `pictures::draw` uses `images/generations` (b64 answer, `response_format` for DALL·E) when the provider speaks OpenAI's API, OpenRouter's chat otherwise; the OpenRouter-only gate in `options.rs` is gone. Test: reading an images API answer. Manual: with an OpenAI key and gpt-image-1, ask the panel to draw a cat |
 | Gmail / Calendar connectors | blocked | Needs a Google OAuth client (client ID and secret) registered for Sid and Google's verification for Gmail scopes; today the user supplies their own client through environment variables |
 | Task history with steps and screenshots | todo | |
 | Citations in answers | todo | |

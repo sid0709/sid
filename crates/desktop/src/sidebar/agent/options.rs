@@ -142,9 +142,10 @@ impl RunOptions {
             && (model_id(&self.settings.quick).is_some() || model_id(&self.settings.deep).is_some())
     }
 
-    /// The model that draws a picture, which only OpenRouter serves.
+    /// The model that draws a picture: OpenRouter's, or OpenAI's images API with an OpenAI key
+    /// or a server of the person's own.
     pub(super) fn image(&self) -> Option<&str> {
-        model_id(&self.settings.image).filter(|_| self.openrouter())
+        model_id(&self.settings.image)
     }
 
     /// The client of the web search, which only OpenRouter serves; it takes no reasoning setting.
