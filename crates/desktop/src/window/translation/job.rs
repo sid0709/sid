@@ -9,6 +9,7 @@ use gpui::{AppContext as _, AsyncWindowContext, PromptLevel, Timer, WeakEntity};
 use serde_json::Value;
 
 use super::{BrowserWindow, service};
+use crate::app::proxy::AppRoute;
 
 pub(super) struct TranslationJob {
     pub(super) view: WeakEntity<BrowserWindow>,
@@ -81,7 +82,7 @@ impl TranslationJob {
             return Err("The page has no translatable document.".into());
         }
 
-        let agent = service::agent();
+        let mut agent: Option<(AppRoute, ureq::Agent)> = None;
         loop {
             let result = self
                 .request(
@@ -95,9 +96,20 @@ impl TranslationJob {
                 Timer::after(Duration::from_millis(850)).await;
                 continue;
             }
-            let agent = agent.clone();
+            // Asked again for every batch: a proxy given to the profile meanwhile takes the rest.
+            let route = self.route(cx)?;
+            let current = match &agent {
+                Some((used, current)) if *used == route => current.clone(),
+                _ => agent
+                    .insert((route, route.agent(service::LIMIT)?))
+                    .1
+                    .clone(),
+            };
+            let proxied = route != AppRoute::Direct;
             let result = cx
-                .background_spawn(async move { service::translate(&agent, language, batch) })
+                .background_spawn(
+                    async move { service::translate(&current, proxied, language, batch) },
+                )
                 .await?;
             self.request(
                 PageRequest::Translation(TranslationRequest::Apply(world, result)),
@@ -105,6 +117,13 @@ impl TranslationJob {
             )
             .await?;
         }
+    }
+
+    /// The way out the window's pages take now.
+    fn route(&self, cx: &mut AsyncWindowContext) -> Result<AppRoute, String> {
+        self.view
+            .update_in(cx, |browser, _, cx| browser.network_route(cx))
+            .map_err(|_| "The translation was closed.".to_owned())
     }
 
     fn current(&self, browser: &BrowserWindow) -> bool {

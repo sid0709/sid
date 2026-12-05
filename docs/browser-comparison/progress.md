@@ -23,7 +23,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 
 | # | Item | Status | Notes |
 |---|---|---|---|
-| 1 | Translation must not bypass the profile proxy | in progress | |
+| 1 | Translation must not bypass the profile proxy | done | `app/proxy/route.rs`: relay port per profile, `socks5h`, refused while the relay is down; private windows of a proxied profile now count as proxied. Unit tests: route choice, agent config, a request reaching a stub relay by name. Manual: translate a page in a proxied profile and watch the relay |
 | 2 | Link opening behavior | done | Before this branch (2026-12-04) |
 | 3 | Login and payment popups keep `window.opener` | todo | |
 | 4 | Save tabs often, restore after a crash | done | Before this branch (2026-12-04) |

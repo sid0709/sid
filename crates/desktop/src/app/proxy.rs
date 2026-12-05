@@ -1,6 +1,10 @@
 //! The proxied profiles' relays, Chromium pointed at them, and the checks of what sites see
 //! through them. A profile without a proxy has nothing here: no relay, no check, no setting.
 
+mod route;
+
+pub(crate) use route::{AppRoute, route};
+
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     fs, io,
@@ -72,8 +76,8 @@ pub(crate) struct ProxyStore {
     /// The profiles whose proxy answered a check this run, as it is set now. Not kept
     /// between launches: an answer from an earlier run never vouches for the proxy.
     verified: HashSet<u64>,
-    /// The profiles with a relay at work.
-    relayed: HashSet<u64>,
+    /// The profiles with a relay at work, and the loopback port it listens on.
+    relayed: HashMap<u64, u16>,
     /// The profiles whose proxy has been checked this run.
     opened: HashSet<u64>,
     /// How often each profile's proxy was changed this run.
@@ -207,7 +211,7 @@ fn checked(profile: u64, change: u64, answer: Result<ProxyExit, String>, cx: &mu
         Ok(exit) => {
             store.exits.insert(profile, exit);
             // The check goes to the provider by itself: with no relay, pages still fail.
-            if store.relayed.contains(&profile) {
+            if store.relayed.contains_key(&profile) {
                 store.problems.remove(&profile);
                 store.verified.insert(profile);
             }
@@ -275,7 +279,7 @@ pub(crate) fn set(
 pub(crate) fn forget(profile: u64, cx: &mut App) {
     let store = cx.global_mut::<ProxyStore>();
     *store.changes.entry(profile).or_default() += 1;
-    if store.relayed.remove(&profile) {
+    if store.relayed.remove(&profile).is_some() {
         proxy_relay::stop(&relay_name(profile));
     }
     store.exits.remove(&profile);
@@ -297,7 +301,7 @@ fn prepare(profile: u64, password: &str, cx: &mut App) {
     store.verified.remove(&profile);
     let route = match proxy {
         None => {
-            if store.relayed.remove(&profile) {
+            if store.relayed.remove(&profile).is_some() {
                 proxy_relay::stop(&relay_name(profile));
             }
             store.problems.remove(&profile);
@@ -305,10 +309,14 @@ fn prepare(profile: u64, password: &str, cx: &mut App) {
         }
         Some(proxy) => match proxy_relay::start(&relay_name(profile), upstream(&proxy, password)) {
             Ok(port) => {
-                store.relayed.insert(profile);
+                store.relayed.insert(profile, port);
                 ProxyRoute::Relay(port)
             }
             Err(error) => {
+                // The old relay, if any, still leads to the earlier proxy: not used again.
+                if store.relayed.remove(&profile).is_some() {
+                    proxy_relay::stop(&relay_name(profile));
+                }
                 eprintln!("Sid: could not start a proxy relay: {error}");
                 store
                     .problems

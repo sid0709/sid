@@ -6,10 +6,11 @@
 
 A suggested order determined by looking at how many browsers support each item, the harm when it is missing, and whether a reference implementation exists. Sizes are rough guesses from reading code and are not firm estimates.
 
-### 1. Keep translation from bypassing the profile proxy
+### 1. Keep translation from bypassing the profile proxy (done 2026-12-04, compiled, not run)
 
 - **Why:** Even in profiles with a proxy assigned, for page translation the app requests Google directly, exposing the real IP along with the text to translate.
 - **How:** Send the requests in window/translation/service.rs through the profile proxy relay. Until then, turn translation off in proxy profiles, as with search suggestions, and tell the user why.
+- **Done:** `app/proxy/route.rs` gives the app's own requests the way out a window's pages take: the relay's loopback SOCKS5 port (`socks5h`, so the site's name is never looked up here) for a proxied profile and its private windows, refused with a reason while the relay is not up. Translation asks for the route again for each batch.
 - **Estimated size:** Small
 
 ### 2. Fix link opening behavior (done 2026-12-04)
@@ -103,7 +104,7 @@ A suggested order determined by looking at how many browsers support each item, 
 - Link handling: page popups are still turned into foreground new tabs with window.opener severed, so there is a risk of breaking OAuth and payment popups. ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run. A background tab from ⌘ or middle click starts loading at once.
 - Gaps in everyday basics: no hard reload, ⌘1–9 or back history list. Search suggestions are off by default. The ⌘P, ⌘U, ⇧⌘D and ⇧⌘B labels in context menus have no bindings, and there is also no macOS Edit/View/Window menu.
 - Data safety: the session is written as tabs change (at most every 2 seconds), after an abnormal exit the next launch asks whether to restore the session, and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history is capped at 200, and demo tabs and bookmarks are seeded on first run.
-- Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or auto-update. Even in proxy profiles, for page translation the app requests Google directly, exposing the real IP. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
+- Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or auto-update. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
 - Passwords and extensions: no save prompt, generation or TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.
 - Unfinished UI: many sid:// pages show 'live panel unavailable', settings search terms point to nonexistent features (playwright, cron, safe browsing, live captions etc.), and the Full Agent microphone, Sound and Today do not work.

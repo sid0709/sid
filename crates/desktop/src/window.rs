@@ -423,12 +423,20 @@ impl BrowserWindow {
             )
     }
 
-    /// Whether the window's profile goes out through a proxy: what the app itself would
-    /// ask about the person's browsing is then not asked, as it would not take the proxy.
+    /// Whether the window's profile goes out through a proxy, private windows of it
+    /// included: what the app itself would ask about the person's browsing is then not
+    /// asked, as it would not take the proxy.
     pub(crate) fn uses_proxy(&self, cx: &gpui::App) -> bool {
-        self.profile_id
+        self.kind
+            .source_id()
             .and_then(|id| app::directory(cx).get(id))
             .is_some_and(|profile| profile.proxy.is_some())
+    }
+
+    /// The way out of the app's own requests about this window's browsing: the one its
+    /// pages take.
+    pub(crate) fn network_route(&self, cx: &gpui::App) -> app::proxy::AppRoute {
+        app::proxy::route(self.kind.source_id(), cx)
     }
 
     pub(crate) fn dismiss_popup(&mut self) {

@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::mpsc};
 
 use browser_core::TabId;
 use engine_cef::{PageRequest, TranslationRequest};
-use gpui::{Context, Window};
+use gpui::{Context, PromptLevel, Window};
 
 use super::BrowserWindow;
 
@@ -56,6 +56,17 @@ impl BrowserWindow {
         };
         self.forget_translation(tab);
         self.close_popup(window, cx);
+        // The page's text goes out the way its pages do, and not at all when that is closed.
+        if let Some(reason) = self.network_route(cx).refusal() {
+            drop(window.prompt(
+                PromptLevel::Warning,
+                "Could not translate the page",
+                Some(reason),
+                &["OK"],
+                cx,
+            ));
+            return;
+        }
         self.translation.next += 1;
         let run = self.translation.next;
         self.translation

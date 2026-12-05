@@ -265,7 +265,7 @@
 
 `priv.proxy_profile`
 
-- **Sid** ✅ Yes: Per-profile HTTP/HTTPS/SOCKS5 (authenticated) proxy: local relay, loading blocked on failure, exit IP and country check, translation is an exception ([`crates/desktop/src/app/proxy.rs:247`](../../../crates/desktop/src/app/proxy.rs#L247))
+- **Sid** ✅ Yes: Per-profile HTTP/HTTPS/SOCKS5 (authenticated) proxy: local relay, loading blocked on failure, exit IP and country check. Page translation goes through the relay too since 2026-12-04 (compiled, not run) ([`crates/desktop/src/app/proxy.rs:247`](../../../crates/desktop/src/app/proxy.rs#L247))
 - **sid-browser** ✅ Yes: Assign per-profile proxy (HTTP/SOCKS), local relay (`apps/macos/Sources/App/Privacy/Proxy.swift:9@ff2938f8`)
 - **Chrome** 🧩 Extension: No per-profile proxy setting (uses the OS proxy). Possible with a proxy extension †
 - **Edge** 🧩 Extension: No per-profile proxy setting (OS settings or extensions) †

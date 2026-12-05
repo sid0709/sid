@@ -133,7 +133,7 @@
 
 `page.translate`
 
-- **Sid** ✅ Yes: ⋯ menu and right-click Translate (default target ko), restore original. Unofficial Google translation; proxy profiles also connect directly ([`crates/desktop/src/window/translation/service.rs:7`](../../../crates/desktop/src/window/translation/service.rs#L7))
+- **Sid** ✅ Yes: ⋯ menu and right-click Translate (default target ko), restore original. Unofficial Google translation; in a proxied profile, private windows included, the text goes through the profile's relay and is not sent while the relay is down (2026-12-04, compiled, not run) ([`crates/desktop/src/window/translation/service.rs:7`](../../../crates/desktop/src/window/translation/service.rs#L7), [`crates/desktop/src/app/proxy/route.rs`](../../../crates/desktop/src/app/proxy/route.rs))
 - **sid-browser** ✅ Yes: Translate Page / Translate Page To (Google translation endpoint), sites and languages excluded from translation (`crates/core/src/translate.rs:40`, `apps/macos/Sources/App/App/SidBrowserApp.swift:280@ff2938f8`)
 - **Chrome** ✅ Yes: Translate icon in the address bar or right-click > Translate, per-language always-translate setting †
 - **Edge** ✅ Yes: Built-in Microsoft Translator: translate icon in the address bar, per-language automatic translation †

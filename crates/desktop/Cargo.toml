@@ -38,7 +38,8 @@ tempfile = "3"
 unicode-linebreak = "0.1"
 unicode-segmentation = "1"
 url.workspace = true
-ureq = "3.5"
+# socks-proxy: the app's own requests for a proxied profile go through its loopback relay.
+ureq = { version = "3.5", features = ["socks-proxy"] }
 plist = "1.8"
 quick-xml = "0.38"
 rusqlite = { version = "0.32", features = ["bundled"] }

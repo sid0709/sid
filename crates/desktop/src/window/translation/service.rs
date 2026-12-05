@@ -4,7 +4,17 @@ use serde_json::Value;
 
 pub(super) type Batch = Vec<(u32, String)>;
 
-pub(super) fn translate(agent: &ureq::Agent, target: &str, batch: Batch) -> Result<Batch, String> {
+/// How long one batch may take, through a proxy too.
+pub(super) const LIMIT: Duration = Duration::from_secs(20);
+
+/// Sends a batch of the page's text to Google Translate with `agent`, which takes the
+/// window's route: `proxied` says it goes through the profile's proxy.
+pub(super) fn translate(
+    agent: &ureq::Agent,
+    proxied: bool,
+    target: &str,
+    batch: Batch,
+) -> Result<Batch, String> {
     let url = format!(
         "https://translate.googleapis.com/translate_a/t?client=gtx&sl=auto&tl={target}&format=text"
     );
@@ -14,6 +24,7 @@ pub(super) fn translate(agent: &ureq::Agent, target: &str, batch: Batch) -> Resu
     }
     let request_failed = |error: ureq::Error| match error {
         ureq::Error::StatusCode(status) => format!("Google Translate returned HTTP {status}."),
+        _ if proxied => "Could not reach Google Translate through the profile’s proxy.".to_owned(),
         _ => "Could not reach Google Translate.".to_owned(),
     };
     let mut response = agent
@@ -53,14 +64,6 @@ pub(super) fn translate(agent: &ureq::Agent, target: &str, batch: Batch) -> Resu
         .zip(translated)
         .map(|((id, _), text)| (id, text.to_owned()))
         .collect())
-}
-
-pub(super) fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(20)))
-        .max_redirects(0)
-        .build()
-        .into()
 }
 
 fn piece(value: &Value) -> Option<&str> {
