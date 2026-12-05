@@ -112,6 +112,7 @@ impl PageSnapshot {
         let fill = &mut self.preferences.autofill;
         match action {
             "fill-logins" => fill.logins = enabled,
+            "save-logins" => fill.save_logins = enabled,
             "fill-cards" => fill.cards = enabled,
             "fill-addresses" => fill.addresses = enabled,
             _ => return false,

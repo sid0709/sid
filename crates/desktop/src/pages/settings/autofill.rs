@@ -16,12 +16,31 @@ pub(super) fn sign_in(snap: &PageSnapshot) -> String {
             snap.preferences.autofill.logins,
         ),
     );
+    let never = snap.preferences.autofill.never_save.len();
+    let offer = row(
+        "Offer to save passwords",
+        &if never == 0 {
+            "Offer to save a sign-in an HTTPS page sends, and a strong password for a new one."
+                .to_owned()
+        } else {
+            format!(
+                "Offer to save a sign-in an HTTPS page sends, and a strong password for a new one. Never offered on {never} site{}.",
+                if never == 1 { "" } else { "s" }
+            )
+        },
+        &switch(
+            "save-logins",
+            "sign-in",
+            "Offer to save passwords",
+            snap.preferences.autofill.save_logins,
+        ),
+    );
     let records = entries(snap, RecordKind::Login, "sign-in");
     let editable = editor(RecordKind::Login, "sign-in", None, "Add a sign-in");
     group(
         "Saved sign-ins",
         "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store.",
-        &(toggle + &records + &editable + &refresh("sign-in")),
+        &(toggle + &offer + &records + &editable + &refresh("sign-in")),
     )
 }
 

@@ -22,6 +22,13 @@ pub enum PageInteraction {
         origin: String,
         area: bool,
     },
+    /// Fills a new password into the focused password field and its repeat; answers how many
+    /// fields took it and the user name the form holds.
+    NewPassword {
+        world: i64,
+        origin: String,
+        password: String,
+    },
 }
 
 impl PageInteraction {
@@ -52,6 +59,15 @@ impl PageInteraction {
                 origin,
                 area,
             } => (world, include_str!("select.js"), json!([origin, area])),
+            Self::NewPassword {
+                world,
+                origin,
+                password,
+            } => (
+                world,
+                include_str!("new_password.js"),
+                json!([origin, password]),
+            ),
         };
         (
             "Runtime.evaluate",

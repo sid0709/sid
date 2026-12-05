@@ -31,7 +31,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | 6 | Shortcuts shown but not bound; hard reload, ⌘1–9, back/forward list | done | `keymap.rs`, `window/shortcuts.rs`, `window/navigation_lists.rs`, page key handler. View source is ⌥⌘U on macOS (⌘U underlines in editors). Tests: page key mapping, tab places, list parsing. Manual: each shortcut with focus in the page and in the address bar; long press on Back |
 | 7 | Address bar suggestions | done | Before this branch (2026-12-04) |
 | 8 | Download pause/resume/cancel and warnings | done except drag-out | `engine-cef/src/downloads/controls.rs`, `browser-core/src/download_safety.rs`, `desktop/src/window/downloads.rs`. Tests: which files are asked about, page button parsing. Manual: pause/resume/cancel/retry a large download; download an .exe/.dmg and an http:// file and answer Keep and Discard |
-| 9 | Password save and generate flow | todo | |
+| 9 | Password save and generate flow | done (save, update, generate) | Page bridge `login`/`newpassword` events, `window/sign_in_bar.rs`, `private_data/strong_password.rs`, `automation/new_password.js`. Tests: event parsing and redaction, latest sign-in wins, save/update choice, generator. Manual: sign in on an HTTPS test site (save, update, never); a sign-up form (Use Strong Password, then sign in) |
 | 10 | Updates, signing, safe browsing | todo | |
 | 11 | AI off switch and permission modes | todo | |
 | 12 | Korean UI | todo | |
@@ -66,7 +66,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Block or limit autoplay | todo | |
 | Dangerous download warnings | done | Suggested 8 |
 | Drag a finished download into other apps | todo | Needs a native drag source or a run to check Chromium's `DownloadURL` drag from a sid:// page |
-| Suggest strong passwords | todo | Same as suggested 9 |
+| Suggest strong passwords | done | Suggested 9 |
 | Breach / weak password alerts | todo | |
 | Safe browsing | todo | Same as suggested 10 |
 | Own add-on store | todo | |
@@ -96,7 +96,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Account sync | todo | |
 | Import passwords, cookies, Firefox | todo | |
 | Export HTML/CSV, passwords | todo | |
-| Offer to save passwords | todo | Same as suggested 9 |
+| Offer to save passwords | partial | Save/update bar done; filling still on request (no dropdown) |
 | View / export saved passwords | todo | |
 | Address autofill suggestions | todo | |
 | Payment card autofill | todo | |

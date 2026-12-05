@@ -1,5 +1,6 @@
 //! A narrow channel from web pages to the browser for what the system shows on their behalf:
-//! notifications a site may show, and whether it is playing media.
+//! notifications a site may show, whether it is playing media, and the sign-ins it sends, which
+//! the browser offers to save.
 //!
 //! The renderer gives each web page's main frame a bridge function before the page's own
 //! scripts run. Reports arrive here on the browser's main thread and wait, keyed by Chromium's
@@ -27,9 +28,11 @@ const NOTIFICATION_INTERVAL: Duration = Duration::from_millis(500);
 const STALE: Duration = Duration::from_secs(10);
 const MAX_TITLE: usize = 256;
 const MAX_BODY: usize = 1024;
+const MAX_USER: usize = 256;
+const MAX_PASSWORD: usize = 512;
 
 /// What a page reported through the bridge.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum PageEvent {
     /// The page showed a web notification while it holds the notification permission.
@@ -50,6 +53,46 @@ pub enum PageEvent {
         #[serde(default)]
         title: String,
     },
+    /// The page sent a sign-in: a user name and password, to offer to save. HTTPS pages only.
+    Login {
+        /// The page's origin, taken from the frame here rather than from the page's report.
+        #[serde(skip)]
+        origin: String,
+        #[serde(default)]
+        user: String,
+        #[serde(default)]
+        password: String,
+    },
+    /// A field for a new password took the keyboard, to offer a strong password.
+    NewPassword {
+        #[serde(skip)]
+        origin: String,
+    },
+}
+
+// The password never reaches a log through a debug print.
+impl std::fmt::Debug for PageEvent {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Notification { site, title, .. } => formatter
+                .debug_struct("Notification")
+                .field("site", site)
+                .field("title", title)
+                .finish_non_exhaustive(),
+            Self::Media { playing, .. } => formatter
+                .debug_struct("Media")
+                .field("playing", playing)
+                .finish_non_exhaustive(),
+            Self::Login { origin, .. } => formatter
+                .debug_struct("Login")
+                .field("origin", origin)
+                .finish_non_exhaustive(),
+            Self::NewPassword { origin } => formatter
+                .debug_struct("NewPassword")
+                .field("origin", origin)
+                .finish(),
+        }
+    }
 }
 
 impl PageEvent {
@@ -63,8 +106,18 @@ impl PageEvent {
                 clip(tag, MAX_TITLE);
             }
             Self::Media { title, .. } => clip(title, MAX_TITLE),
+            Self::Login { user, .. } => clip(user, MAX_USER),
+            Self::NewPassword { .. } => {}
         }
     }
+}
+
+/// The origin of a page on HTTPS, the only pages whose sign-ins are offered for saving.
+fn secure_origin(address: &str) -> Option<String> {
+    url::Url::parse(address)
+        .ok()
+        .filter(|address| address.scheme() == "https")
+        .map(|address| address.origin().ascii_serialization())
 }
 
 fn clip(text: &mut String, limit: usize) {
@@ -101,6 +154,13 @@ impl Queue {
             // Only the latest playback state matters, so it replaces any still waiting.
             PageEvent::Media { .. } => self.pending.retain(|item| {
                 item.browser != browser || !matches!(item.event, PageEvent::Media { .. })
+            }),
+            // Only the latest sign-in a page sent is offered.
+            PageEvent::Login { .. } => self.pending.retain(|item| {
+                item.browser != browser || !matches!(item.event, PageEvent::Login { .. })
+            }),
+            PageEvent::NewPassword { .. } => self.pending.retain(|item| {
+                item.browser != browser || !matches!(item.event, PageEvent::NewPassword { .. })
             }),
         }
         if self
@@ -154,16 +214,31 @@ pub(crate) fn receive(browser: &Browser, frame: &Frame, message: &ProcessMessage
     let Ok(mut event) = serde_json::from_str::<PageEvent>(&payload) else {
         return true;
     };
-    if let PageEvent::Notification { site, .. } = &mut event {
-        // The renderer is not trusted with the permission: the site's setting is checked here.
-        let address = CefString::from(&frame.url()).to_string();
-        let host = url::Url::parse(&address)
-            .ok()
-            .and_then(|address| address.host_str().map(str::to_owned));
-        match host {
-            Some(host) if notifications_allowed(browser, &address) => *site = host,
-            _ => return true,
+    let address = CefString::from(&frame.url()).to_string();
+    match &mut event {
+        PageEvent::Notification { site, .. } => {
+            // The renderer is not trusted with the permission: the site's setting is checked here.
+            let host = url::Url::parse(&address)
+                .ok()
+                .and_then(|address| address.host_str().map(str::to_owned));
+            match host {
+                Some(host) if notifications_allowed(browser, &address) => *site = host,
+                _ => return true,
+            }
         }
+        PageEvent::Login {
+            origin, password, ..
+        } => match secure_origin(&address) {
+            Some(secure) if !password.is_empty() && password.chars().count() <= MAX_PASSWORD => {
+                *origin = secure;
+            }
+            _ => return true,
+        },
+        PageEvent::NewPassword { origin } => match secure_origin(&address) {
+            Some(secure) => *origin = secure,
+            None => return true,
+        },
+        PageEvent::Media { .. } => {}
     }
     event.clip();
     let id = browser.identifier();
@@ -291,6 +366,51 @@ mod tests {
     }
 
     #[test]
+    fn a_sign_in_parses_keeps_only_https_and_hides_its_password() {
+        let event: PageEvent = serde_json::from_str(
+            r#"{"kind":"login","user":"ana","password":"s3cret","origin":"https://evil.example"}"#,
+        )
+        .unwrap();
+        let PageEvent::Login {
+            origin,
+            user,
+            password,
+        } = &event
+        else {
+            panic!("a sign-in");
+        };
+        assert!(origin.is_empty(), "the page never names the origin");
+        assert_eq!((user.as_str(), password.as_str()), ("ana", "s3cret"));
+        assert!(!format!("{event:?}").contains("s3cret"));
+        assert_eq!(
+            secure_origin("https://accounts.example:8443/login?next=/"),
+            Some("https://accounts.example:8443".into())
+        );
+        assert_eq!(secure_origin("http://accounts.example/login"), None);
+        assert_eq!(secure_origin("sid://settings"), None);
+        let focus: PageEvent = serde_json::from_str(r#"{"kind":"newpassword"}"#).unwrap();
+        assert!(matches!(focus, PageEvent::NewPassword { .. }));
+    }
+
+    #[test]
+    fn only_the_latest_sign_in_of_a_page_waits() {
+        let tab = browser_core::Tabs::default().open("https://example.com/".into());
+        let mut queue = Queue::default();
+        let now = Instant::now();
+        for password in ["first", "second"] {
+            let login = PageEvent::Login {
+                origin: "https://example.com".into(),
+                user: "ana".into(),
+                password: password.into(),
+            };
+            queue.push(4, login, now);
+        }
+        let taken = queue.take(|_| Some(tab));
+        assert_eq!(taken.len(), 1);
+        assert!(matches!(&taken[0].1, PageEvent::Login { password, .. } if password == "second"));
+    }
+
+    #[test]
     fn notifications_are_rate_limited_per_page() {
         let tab = browser_core::Tabs::default().open("https://example.com/".into());
         let mut queue = Queue::default();
@@ -304,7 +424,7 @@ mod tests {
             .into_iter()
             .map(|(_, event)| match event {
                 PageEvent::Notification { title, .. } => title,
-                PageEvent::Media { .. } => unreachable!(),
+                _ => unreachable!(),
             })
             .collect();
         assert_eq!(titles, ["a", "d"]);

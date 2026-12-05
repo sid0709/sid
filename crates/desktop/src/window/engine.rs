@@ -144,6 +144,7 @@ impl BrowserWindow {
                 EngineEvent::Closed(id) => {
                     self.favicons.remove(id, window);
                     self.forget_translation(id);
+                    self.forget_sign_in_offer(id);
                     self.discard_tab_preview(id, window);
                     if self.change_tabs(|tabs| tabs.close(id)) {
                         self.ensure_tab(window, cx);
@@ -186,7 +187,7 @@ impl BrowserWindow {
         if self.closing {
             return false;
         }
-        self.poll_page_bridge(cx);
+        self.poll_page_bridge(window, cx);
         if self.full_agent || self.shows_start_page() || self.shows_crash_page() {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
@@ -278,7 +279,7 @@ impl BrowserWindow {
 
     /// Hands what this window's pages reported through the page bridge to macOS, and runs media
     /// key commands when the Now Playing tab is in this window.
-    fn poll_page_bridge(&self, cx: &Context<Self>) {
+    fn poll_page_bridge(&mut self, gpui_window: &mut Window, cx: &mut Context<Self>) {
         use crate::app::{media, notifications};
         use engine_cef::PageEvent;
 
@@ -299,6 +300,12 @@ impl BrowserWindow {
                 PageEvent::Media { playing, title } => {
                     media::report(window, tab, playing, &title);
                 }
+                PageEvent::Login {
+                    origin,
+                    user,
+                    password,
+                } => self.offer_login(tab, origin, user, password, gpui_window, cx),
+                PageEvent::NewPassword { origin } => self.offer_strong_password(tab, origin, cx),
             }
         }
         if let Some((tab, command)) =

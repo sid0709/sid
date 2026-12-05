@@ -8,14 +8,14 @@
 |---|---|---|---|---|---|---|---|---|
 | [Offer to save and autofill passwords](#fill-save) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [View / edit / export saved passwords](#fill-manage) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Suggest strong passwords](#fill-generate) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Suggest strong passwords](#fill-generate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Breach / weak password alerts](#fill-breach) | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ |
 | [Create and use passkeys](#fill-passkeys) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Store or autofill one-time codes](#fill-totp) | — | 🟡 | — | — | ✅ | 🧩 | — | ✅ |
 | [Address / contact autofill](#fill-address) | 🟡 | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
 | [Payment card autofill](#fill-cards) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Works with 1Password/Bitwarden-style managers](#fill-third_party) | ❔ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **22** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
+| **Score** | **33** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
 
 ## Details
 
@@ -27,7 +27,7 @@
 
 `fill.save`
 
-- **Sid** 🟡 Partial: No save prompt. Register manually in settings, then fill by choosing via right-click Autofill…/⇧⌘J (HTTPS and same origin) ([`crates/desktop/src/window/settings/private_data/fill.rs:59`](../../../crates/desktop/src/window/settings/private_data/fill.rs#L59))
+- **Sid** 🟡 Partial: After an HTTPS page sends a sign-in, a bar under the toolbar offers Save, Update (same user, new password), Never for This Site or Not Now (2026-12-04, compiled, not run). Filling is still on request: right-click Autofill…/⇧⌘J (HTTPS and same origin), no suggestions under the field ([`crates/desktop/src/window/settings/private_data/fill.rs:59`](../../../crates/desktop/src/window/settings/private_data/fill.rs#L59))
 - **sid-browser** ✅ Yes: Login save prompt and autofill (own Keychain store) (`apps/macos/Sources/App/Profiles/LoginStore.swift:94@ff2938f8`, `apps/macos/Sources/App/Profiles/PasswordManager.swift:188@ff2938f8`)
 - **Chrome** ✅ Yes: Google Password Manager offers to save and autofills; option for Touch ID confirmation on Mac †
 - **Edge** ✅ Yes: Microsoft password manager saving and autofill †
@@ -57,7 +57,7 @@
 
 `fill.generate`
 
-- **Sid** — No: No strong password generation
+- **Sid** ✅ Yes: When a new password field takes the keyboard, the sign-in bar offers Use Strong Password: 20 characters from the system's secure random numbers, filled into the field and its repeat and saved at once with the form's user name (2026-12-04, compiled, not run) ([`crates/desktop/src/window/sign_in_bar.rs`](../../../crates/desktop/src/window/sign_in_bar.rs), [`crates/desktop/src/private_data/strong_password.rs`](../../../crates/desktop/src/private_data/strong_password.rs))
 - **sid-browser** ✅ Yes: Suggests a strong password (20 characters) in sign-up fields (`crates/core/src/page_scripts.rs:48`, `apps/macos/Sources/App/Profiles/PasswordManager.swift:70@ff2938f8`)
 - **Chrome** ✅ Yes: Automatically suggests strong passwords on sign-up forms †
 - **Edge** ✅ Yes: Strong password suggestions †

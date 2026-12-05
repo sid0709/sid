@@ -33,6 +33,7 @@ mod recently_closed;
 mod screen;
 mod settings;
 mod shortcuts;
+mod sign_in_bar;
 mod site_search;
 pub(crate) mod suggestions;
 mod translation;
@@ -91,6 +92,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) page_menu: PageMenu,
     /// The back or forward list a long press or right click on Back or Forward shows.
     pub(crate) navigation_lists: navigation_lists::NavigationLists,
+    /// The sign-in bar's offer: save a sign-in a page sent, or use a strong password.
+    sign_in_offer: Option<sign_in_bar::SignInOffer>,
     pub(crate) rail: RailMotion,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
@@ -191,6 +194,7 @@ impl BrowserWindow {
             shield_counts: None,
             page_menu: PageMenu::default(),
             navigation_lists: Default::default(),
+            sign_in_offer: None,
             rail: RailMotion::default(),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),

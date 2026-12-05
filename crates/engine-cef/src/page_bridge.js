@@ -148,4 +148,78 @@
     enumerable: false,
     configurable: false,
   });
+
+  // Sign-ins, on HTTPS pages only: the user name and password the page sends, for the browser
+  // to offer to save, and a new password's field taking the keyboard, for it to offer a strong
+  // password. The browser takes the page's origin from the frame, not from here.
+  if (location.protocol === "https:" && typeof globalThis.HTMLInputElement === "function") {
+    const Input = globalThis.HTMLInputElement;
+    const isPassword = (field) => field instanceof Input && field.type === "password";
+    const textual = (field) => field instanceof Input && ["text", "email", "tel"].includes(field.type);
+    const token = (field) => String(field.autocomplete || "").toLowerCase();
+    const around = (field) =>
+      field.form ? Array.from(field.form.elements) : Array.from(document.querySelectorAll("input")).slice(0, 512);
+    const isNew = (field) => {
+      if (token(field).includes("new-password")) return true;
+      if (token(field).includes("current-password")) return false;
+      if (around(field).filter(isPassword).length >= 2) return true;
+      const hint = [field.form?.id, field.form?.name, field.form?.getAttribute?.("action"), field.id, field.name]
+        .join(" ")
+        .toLowerCase();
+      return /regist|sign.?up|join|create.?account|new.?pass/.test(hint);
+    };
+    let sent = "";
+    const capture = (field) => {
+      try {
+        const fields = around(field);
+        const passwords = fields.filter((each) => isPassword(each) && each.value);
+        if (passwords.length === 0 || passwords.length > 3) return;
+        const chosen =
+          passwords.find((each) => token(each).includes("new-password")) ||
+          (passwords.length === 3 ? passwords[1] : passwords[passwords.length - 1]);
+        const named = fields.find((each) => textual(each) && each.value && /username|email/.test(token(each)));
+        const before = fields.slice(0, fields.indexOf(passwords[0])).filter((each) => textual(each) && each.value);
+        const user = String((named || before[before.length - 1])?.value ?? "").slice(0, 256);
+        const password = String(chosen.value).slice(0, 512);
+        if (`${user}\n${password}` === sent) return;
+        sent = `${user}\n${password}`;
+        report({ kind: "login", user, password });
+      } catch (_) {}
+    };
+    document.addEventListener(
+      "submit",
+      (event) => {
+        const form = event.target;
+        const field = form instanceof HTMLFormElement ? Array.from(form.elements).find(isPassword) : null;
+        if (field) capture(field);
+      },
+      true,
+    );
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Enter" && isPassword(event.target)) capture(event.target);
+      },
+      true,
+    );
+    document.addEventListener(
+      "click",
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const button = target?.closest("button, input[type=submit], [role=button]");
+        if (!button) return;
+        const field = around(button).find((each) => isPassword(each) && each.value);
+        if (field) capture(field);
+      },
+      true,
+    );
+    document.addEventListener(
+      "focusin",
+      (event) => {
+        const field = event.target;
+        if (isPassword(field) && !field.value && isNew(field)) report({ kind: "newpassword" });
+      },
+      true,
+    );
+  }
 })();
