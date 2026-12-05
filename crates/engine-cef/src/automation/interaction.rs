@@ -38,6 +38,13 @@ pub enum PageInteraction {
         y: i32,
         action: &'static str,
     },
+    /// The box of the picture at a point of the page, in page coordinates, and its alt text.
+    ElementBox {
+        world: i64,
+        origin: String,
+        x: i32,
+        y: i32,
+    },
     /// Hides the element at a point of the page and answers a selector that finds it again,
     /// or `null`.
     PickElement {
@@ -99,6 +106,12 @@ impl PageInteraction {
                 include_str!("media.js"),
                 json!([origin, x, y, action]),
             ),
+            Self::ElementBox {
+                world,
+                origin,
+                x,
+                y,
+            } => (world, include_str!("element_box.js"), json!([origin, x, y])),
             Self::PickElement {
                 world,
                 origin,

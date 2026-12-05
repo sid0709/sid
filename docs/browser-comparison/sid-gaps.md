@@ -182,7 +182,7 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Web notifications / web push](features/14-system-integration.md#sys-notifications) | ❔ A Notifications permission item exists, but whether CEF actually displays notifications or web push is unverified | ❔ Site notification permission and Alerts helper exist. Whether CEF actually displays macOS notifications is unverified<br>`apps/macos/Sources/App/Browser/SitePermissions.swift:122@ff2938f8`, `apps/macos/scripts/build.sh:207@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Media keys and OS Now Playing](features/14-system-integration.md#sys-media_keys) | ❔ No app code. Media key integration of Chromium MediaSession unverified | ❔ No app code. Whether Chromium handles media keys by default needs verification by execution<br>`docs/chrome-ux-checklist.md:26` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Other differentiators (at least 2 competitors support it): 9
+## Other differentiators (at least 2 competitors support it): 8
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
@@ -194,4 +194,3 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Use several tabs as context](features/10-ai-and-agents.md#ai-multi_tab) | — A run is bound to the single current tab. No selecting other tabs as references | 🟡 The agent opens its own set of task tabs and switches between them to compare. No @attaching user tabs<br>`crates/core/src/driver/run_tabs.rs:1`, `crates/harness/src/person/skills/browser-tabs/SKILL.md` | Chrome, Edge, Brave, Aside |
 | [Voice input or voice conversation](features/10-ai-and-agents.md#ai-voice) | — No voice input; the Full Agent microphone shows only in the demo | — No voice input or conversation (only macOS dictation as ordinary input) | Chrome, Edge, Aside |
 | [Live captions for audio/video](features/13-accessibility-and-language.md#a11y-live_caption) | — Only a link to the system caption settings | 🟡 No captions of its own. Opens macOS Live Captions settings<br>`apps/views/ui/shell/settings/accessibility.js:31` | Chrome, Safari |
-| [Automatic image descriptions / alt text](features/13-accessibility-and-language.md#a11y-image_desc) | —  | — No image description generation (asking the agent is possible) | Chrome, Edge |

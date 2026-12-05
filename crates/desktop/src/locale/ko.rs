@@ -147,6 +147,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Not Now" => "나중에",
         "Go Back" => "돌아가기",
         "Hide Element" => "요소 숨기기",
+        "Describe Image" => "이미지 설명",
         "Play" => "재생",
         "Media" => "미디어",
         "Pause" => "일시정지",

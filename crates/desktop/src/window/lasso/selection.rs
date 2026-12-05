@@ -62,7 +62,22 @@ impl Selection {
 }
 
 impl Clip {
-    pub(super) fn request(self) -> PageRequest {
+    /// A box the page gave, when it is one a capture can take.
+    pub(in crate::window) fn from_box(value: &serde_json::Value) -> Option<Self> {
+        let clip = Self {
+            x: value["x"].as_f64()?,
+            y: value["y"].as_f64()?,
+            width: value["width"].as_f64()?,
+            height: value["height"].as_f64()?,
+        };
+        (clip.x >= 0.
+            && clip.y >= 0.
+            && (8.0..=8192.0).contains(&clip.width)
+            && (8.0..=8192.0).contains(&clip.height))
+        .then_some(clip)
+    }
+
+    pub(in crate::window) fn request(self) -> PageRequest {
         PageRequest::LassoPicture {
             x: self.x,
             y: self.y,

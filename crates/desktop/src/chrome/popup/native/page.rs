@@ -157,8 +157,14 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
                 }
             })
             .enabled(lens_search(image).is_some()),
-            Separator,
         ]);
+        if browser.uses_ai() {
+            let (x, y) = (browser.page_menu.x, browser.page_menu.y);
+            entries.push(Entry::item("Describe Image", move |view, window, cx| {
+                view.describe_image(id, x, y, window, cx)
+            }));
+        }
+        entries.push(Separator);
     }
     entries.extend(edit_entries(browser, id));
     entries

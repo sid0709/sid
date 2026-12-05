@@ -31,7 +31,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 | Browser | ✅ Yes | 🟡 Partial | 🧩 Extension | 🖼️ UI only | — No | ❔ Unknown | Score |
 |---|---|---|---|---|---|---|---|
-| Sid | 126 | 26 | 0 | 0 | 34 | 8 | 72 |
+| Sid | 127 | 26 | 0 | 0 | 33 | 8 | 72 |
 | sid-browser | 126 | 24 | 0 | 3 | 36 | 5 | 71 |
 | Chrome | 133 | 36 | 7 | 0 | 18 | 0 | 80 |
 | Edge | 133 | 38 | 5 | 0 | 13 | 5 | 80 |
@@ -56,7 +56,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 | [AI and agents](features/10-ai-and-agents.md) (29) | 69 | 78 | 60 | 57 | 31 | 36 | 55 | 95 |
 | [Developer tools](features/11-developer-tools.md) (8) | 50 | 75 | 94 | 88 | 75 | 88 | 75 | 75 |
 | [Performance and media](features/12-performance-and-media.md) (6) | 58 | 75 | 83 | 92 | 42 | 50 | 67 | 50 |
-| [Accessibility and language](features/13-accessibility-and-language.md) (8) | 63 | 50 | 100 | 88 | 81 | 69 | 63 | 50 |
+| [Accessibility and language](features/13-accessibility-and-language.md) (8) | 75 | 50 | 100 | 88 | 81 | 69 | 63 | 50 |
 | [System integration](features/14-system-integration.md) (11) | 59 | 59 | 86 | 91 | 73 | 86 | 95 | 59 |
 
 ## What to fix first

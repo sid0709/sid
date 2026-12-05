@@ -11,10 +11,10 @@
 | [Highlight focused object](#a11y-focus) | ✅ | — | ✅ | ✅ | ✅ | ❔ | ❔ | ❔ |
 | [Minimum font size](#a11y-min_font) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Spell check with custom dictionary](#a11y-spellcheck) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Automatic image descriptions / alt text](#a11y-image_desc) | — | — | ✅ | ✅ | 🟡 | 🟡 | ❔ | ❔ |
+| [Automatic image descriptions / alt text](#a11y-image_desc) | ✅ | — | ✅ | ✅ | 🟡 | 🟡 | ❔ | ❔ |
 | [Browser UI and pages exposed to screen readers](#a11y-screen_reader) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Respects or offers reduced motion](#a11y-reduced_motion) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **63** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
+| **Score** | **75** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
 
 ## Details
 
@@ -101,7 +101,7 @@
 
 `a11y.image_desc`
 
-- **Sid** — No
+- **Sid** ✅ Yes: Right-click an image > Describe Image: what shows of the picture is captured and the agent describes it in the panel (what it shows, its text, its purpose), with the page's alt text as a hint. On request only, with AI on; no automatic descriptions for every unlabeled image (2026-12-04, compiled, not run) ([`crates/desktop/src/window/describe_image.rs`](../../../crates/desktop/src/window/describe_image.rs))
 - **sid-browser** — No: No image description generation (asking the agent is possible)
 - **Chrome** ✅ Yes: Option to get image descriptions from Google for screen readers †
 - **Edge** ✅ Yes: Option to generate image descriptions for screen readers †

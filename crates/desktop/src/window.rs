@@ -29,6 +29,7 @@ mod page_popups;
 mod popup;
 mod save_page;
 
+mod describe_image;
 mod hide_elements;
 mod https_fallback;
 mod page_interaction;

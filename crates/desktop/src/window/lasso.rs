@@ -11,7 +11,7 @@ use gpui::{Context, PromptLevel, Window};
 use super::{BrowserWindow, page_interaction::PageInteraction};
 use crate::chrome::popup::Popup;
 
-pub(super) use selection::Selection;
+pub(super) use selection::{Clip, Selection};
 pub(super) use watch::LiveWatch;
 
 impl BrowserWindow {

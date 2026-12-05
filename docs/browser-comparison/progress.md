@@ -151,7 +151,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Voice input | blocked | Needs speech recognition (the macOS Speech framework, with a usage description in a signed build) and a run with a microphone |
 | Live captions | blocked | Chromium's Live Caption needs the SODA speech model, a Chrome-only component that CEF does not ship |
 | Highlight focused object | done | `web.focus_highlight`; `engine-cef/src/page_styles.rs` adds a constructed style sheet at load start (one `insertRule` per rule, so CSP on inline styles does not apply and a bad rule costs only itself). Tests: rules, quoting, per-site scope. Manual: turn it on, open a page and press Tab |
-| Image descriptions | todo | |
+| Image descriptions | done (on request) | Isolated-world `element_box.js` finds the picture's box, `Page.captureScreenshot` takes that clip, and the lasso's ask path sends it with the prompt. Test: which boxes are captured. Manual: right-click a photo and a chart, read the descriptions |
 
 ## Needs a run to verify (8)
 
