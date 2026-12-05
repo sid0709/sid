@@ -13,7 +13,7 @@
 | [HTTPS-first / HTTPS-only](#priv-https_first) | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ❔ |
 | [Safe browsing / phishing protection](#priv-safe_browsing) | — | 🖼️ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [DNS over HTTPS setting](#priv-secure_dns) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
-| [Delete data on exit](#priv-clear_on_exit) | — | — | 🟡 | ✅ | 🟡 | ✅ | ✅ | ❔ |
+| [Delete data on exit](#priv-clear_on_exit) | ✅ | — | 🟡 | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Per-site permissions and global defaults](#priv-permissions) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Pop-up blocker](#priv-popups) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Report of blocked trackers etc.](#priv-report) | 🟡 | 🟡 | — | 🟡 | ✅ | ✅ | 🟡 | ❔ |
@@ -28,7 +28,7 @@
 | [Telemetry off or user-controllable](#priv-telemetry) | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Auto-hide or auto-reject cookie banners](#priv-cookie_banner) | — | — | 🧩 | 🧩 | 🧩 | 🧩 | ✅ | ❔ |
 | [Lock private tabs / profile / passwords with Touch ID etc.](#priv-lock) | ✅ | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
-| **Score** | **50** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
+| **Score** | **55** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
 
 ## Details
 
@@ -145,7 +145,7 @@
 
 `priv.clear_on_exit`
 
-- **Sid** — No: No clear-on-exit setting (session cookies are also kept) ([`crates/engine-cef/src/runtime/startup.rs:111`](../../../crates/engine-cef/src/runtime/startup.rs#L111))
+- **Sid** ✅ Yes: Settings > Privacy > Delete data when Sid quits (per profile): once Chromium has shut down, the profile's cookies and other site data, caches and visit history are deleted, its containers' too. Bookmarks, passwords, settings and open tabs stay (2026-12-04, compiled, not run) ([`crates/desktop/src/app/clear_on_exit.rs`](../../../crates/desktop/src/app/clear_on_exit.rs))
 - **sid-browser** — No: No automatic clear-on-exit setting (substituted by private and guest windows) (`apps/views/ui/shell/settings/privacy.js`)
 - **Chrome** 🟡 Partial: 'Delete site data when you close all windows' setting (cookies and site data). No automatic history deletion †
 - **Edge** ✅ Yes: Setting 'Choose what to clear every time you close the browser' (policy ClearBrowsingDataOnExit) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))

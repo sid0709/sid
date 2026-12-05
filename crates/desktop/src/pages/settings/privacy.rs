@@ -95,6 +95,20 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
                 &switch("https-only", "privacy", "Always use HTTPS", web.https_only),
             ),
             lock_private(web.lock_private),
+            if snap.guest {
+                String::new()
+            } else {
+                row(
+                    "Delete data when Sid quits",
+                    "Cookies and other site data, caches and the history of visits go each time Sid quits. Bookmarks, passwords, settings and open tabs stay.",
+                    &switch(
+                        "clear-on-exit",
+                        "privacy",
+                        "Delete data when Sid quits",
+                        snap.preferences.clear_on_exit,
+                    ),
+                )
+            },
             row(
                 "Send a “Do Not Track” request",
                 "Websites decide how to respond to the request.",

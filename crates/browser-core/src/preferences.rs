@@ -93,6 +93,8 @@ pub struct BrowserPreferences {
     /// Every AI feature is off for the profile: no agent panel, Full Agent, Lasso, AI tab
     /// grouping or Ask in the address bar, and no call to a model.
     pub ai_off: bool,
+    /// Cookies, site data, caches and visit history go when Sid quits.
+    pub clear_on_exit: bool,
     pub toolbar: ToolbarButtons,
 }
 

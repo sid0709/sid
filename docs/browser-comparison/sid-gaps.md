@@ -184,7 +184,7 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Web notifications / web push](features/14-system-integration.md#sys-notifications) | ❔ A Notifications permission item exists, but whether CEF actually displays notifications or web push is unverified | ❔ Site notification permission and Alerts helper exist. Whether CEF actually displays macOS notifications is unverified<br>`apps/macos/Sources/App/Browser/SitePermissions.swift:122@ff2938f8`, `apps/macos/scripts/build.sh:207@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Media keys and OS Now Playing](features/14-system-integration.md#sys-media_keys) | ❔ No app code. Media key integration of Chromium MediaSession unverified | ❔ No app code. Whether Chromium handles media keys by default needs verification by execution<br>`docs/chrome-ux-checklist.md:26` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Other differentiators (at least 2 competitors support it): 12
+## Other differentiators (at least 2 competitors support it): 11
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
@@ -192,7 +192,6 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Send a tab or file to another device](features/06-profiles-and-sync.md#sync-send_tab) | — No send tab to another device | — No send tab to device. Only sync's Open tabs (not working)<br>`apps/macos/Sources/App/Sync/SyncSettings.swift:3@ff2938f8` | Chrome, Edge, Firefox |
 | [Store or autofill one-time codes](features/07-passwords-and-autofill.md#fill-totp) | — No saving or autofill of verification codes | 🟡 No TOTP storage. The agent reads verification email codes and links from connected Gmail<br>`crates/runner/src/mail.rs:164` | Safari, Aside |
 | [Anti-fingerprinting protection](features/08-privacy-and-security.md#priv-fingerprint) | — No fingerprinting defense | 🟡 No general fingerprinting defense; identity-value disguise profiles (own engine) substitute canvas, WebGL, audio etc.<br>`engine/README.md:18` | Safari, Firefox, Brave |
-| [Delete data on exit](features/08-privacy-and-security.md#priv-clear_on_exit) | — No clear-on-exit setting (session cookies are also kept) | — No automatic clear-on-exit setting (substituted by private and guest windows)<br>`apps/views/ui/shell/settings/privacy.js` | Edge, Firefox, Brave |
 | [Masked email aliases](features/08-privacy-and-security.md#priv-email_alias) | —  | — No email aliases | Firefox, Brave |
 | [Remap keyboard shortcuts](features/09-customization-and-extensions.md#cust-shortcuts) | — No remapping of browser shortcuts (only the Lasso invocation key can be chosen) | 🟡 Only extension shortcuts and Lasso and Mini Popup hotkeys can be changed. Browser commands cannot be remapped<br>`apps/views/ui/shell/settings/system.js:48` | Firefox, Brave, Aside |
 | [Use several tabs as context](features/10-ai-and-agents.md#ai-multi_tab) | — A run is bound to the single current tab. No selecting other tabs as references | 🟡 The agent opens its own set of task tabs and switches between them to compare. No @attaching user tabs<br>`crates/core/src/driver/run_tabs.rs:1`, `crates/harness/src/person/skills/browser-tabs/SKILL.md` | Chrome, Edge, Brave, Aside |

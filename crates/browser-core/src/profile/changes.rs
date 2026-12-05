@@ -93,6 +93,7 @@ impl Profile {
             preferences.autofill.save_logins,
             preferences.autofill.never_save,
             preferences.ai_off,
+            preferences.clear_on_exit,
             preferences.toolbar,
             preferences.lasso.selection,
             preferences.lasso.area,

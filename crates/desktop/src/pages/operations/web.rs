@@ -3,6 +3,13 @@ use crate::pages::PageSnapshot;
 
 impl PageSnapshot {
     pub(super) fn change_web(&mut self, action: &str, value: &str) -> bool {
+        if action == "clear-on-exit" && !self.guest {
+            let Some(enabled) = toggle(value) else {
+                return false;
+            };
+            self.preferences.clear_on_exit = enabled;
+            return true;
+        }
         let web = &mut self.preferences.web;
         match action {
             "zoom" => {
