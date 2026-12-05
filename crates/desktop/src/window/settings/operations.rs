@@ -87,6 +87,25 @@ impl BrowserWindow {
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
                 }
+                Operation::SetShortcut(name, keys) => {
+                    match crate::shortcuts::set(&name, &keys) {
+                        Ok(()) => self
+                            .internal_pages
+                            .status("The shortcut changes when Sid starts again.", false),
+                        Err(error) => self.internal_pages.status(error, true),
+                    }
+                    self.refresh_settings_page();
+                }
+                Operation::ResetKeyShortcuts => {
+                    match crate::shortcuts::reset() {
+                        Ok(()) => self.internal_pages.status(
+                            "Keyboard shortcuts go back to their defaults when Sid starts again.",
+                            false,
+                        ),
+                        Err(error) => self.internal_pages.status(error, true),
+                    }
+                    self.refresh_settings_page();
+                }
                 Operation::SetReduceMotion(enabled) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()
                         .set_reduce_motion(enabled);

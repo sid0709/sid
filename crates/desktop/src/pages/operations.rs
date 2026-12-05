@@ -67,6 +67,9 @@ pub(crate) enum Operation {
     RevealLicenses,
     SetBlockAutoplay(bool),
     SetReduceMotion(bool),
+    /// Gives a command new keys, or its default with none.
+    SetShortcut(String, String),
+    ResetKeyShortcuts,
     ExportBookmarks,
     /// Copy, show, export or import saved passwords.
     Password(crate::window::PasswordAction),
@@ -102,6 +105,17 @@ impl State {
                 self.snapshot.block_autoplay = enabled;
                 Operation::SetBlockAutoplay(enabled)
             }
+            ("shortcut-set", _) => {
+                let name = field("name");
+                if !browser_core::REMAPPABLE
+                    .iter()
+                    .any(|command| command.name == name)
+                {
+                    return false;
+                }
+                Operation::SetShortcut(name.to_owned(), field("keys").trim().to_owned())
+            }
+            ("shortcuts-reset", "confirm") => Operation::ResetKeyShortcuts,
             ("reduce-motion", value) => {
                 let Some(enabled) = toggle(value) else {
                     return false;

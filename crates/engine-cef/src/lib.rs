@@ -18,6 +18,7 @@ mod inspector;
 mod offscreen;
 
 pub use automation::{FileTarget, PageInteraction, PageReply, PageRequest, TranslationRequest};
+pub use client::set_custom_shortcuts;
 pub use downloads::{Download, DownloadAction, DownloadQuestion, DownloadState};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;

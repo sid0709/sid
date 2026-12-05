@@ -15,11 +15,11 @@
 | [Accent color / per-profile color](#cust-accent) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Customize new tab / start page](#cust-ntp) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [Choose which toolbar buttons appear](#cust-toolbar) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Remap keyboard shortcuts](#cust-shortcuts) | — | 🟡 | 🟡 | ❔ | 🟡 | ✅ | ✅ | ✅ |
+| [Remap keyboard shortcuts](#cust-shortcuts) | ✅ | 🟡 | 🟡 | ❔ | 🟡 | ✅ | ✅ | ✅ |
 | [Side panel for tools / web apps / bookmarks](#cust-side_panel) | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | 🟡 |
 | [Default fonts and font size](#cust-fonts) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Mouse gestures (beyond swipe back/forward)](#cust-gestures) | — | — | 🧩 | 🟡 | 🟡 | 🧩 | — | ❔ |
-| **Score** | **58** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
+| **Score** | **65** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
 
 ## Details
 
@@ -166,7 +166,7 @@
 
 `cust.shortcuts`
 
-- **Sid** — No: No remapping of browser shortcuts (only the Lasso invocation key can be chosen) ([`crates/desktop/src/keymap.rs:40`](../../../crates/desktop/src/keymap.rs#L40))
+- **Sid** ✅ Yes: Settings > Accessibility > Keyboard shortcuts: new keys for 17 browser commands (new tab and window, close and reopen, find, history, bookmarks, settings, the Sid panel, print…), kept in `shortcuts.json`; the default keys of a changed command stop working, in Sid's windows and inside pages. Takes effect at the next launch (2026-12-04, compiled, not run) ([`crates/desktop/src/shortcuts.rs`](../../../crates/desktop/src/shortcuts.rs), [`crates/browser-core/src/key_chord.rs`](../../../crates/browser-core/src/key_chord.rs))
 - **sid-browser** 🟡 Partial: Only extension shortcuts and Lasso and Mini Popup hotkeys can be changed. Browser commands cannot be remapped (`apps/views/ui/shell/settings/system.js:48`)
 - **Chrome** 🟡 Partial: Browser shortcuts cannot be remapped. Only extension shortcuts (chrome://extensions/shortcuts) and Gemini shortcuts ([support.google.com](<https://support.google.com/chrome/answer/16988996>))
 - **Edge** ❔ Unknown: No UI for remapping browser shortcuts confirmed (DevTools shortcuts can be changed; some can be disabled by policy) †

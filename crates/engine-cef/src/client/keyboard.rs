@@ -1,4 +1,6 @@
-use browser_core::{BrowserShortcut, EngineEvent};
+use std::sync::OnceLock;
+
+use browser_core::{BrowserShortcut, EngineEvent, KeyChord};
 use cef::{
     Browser, ImplBrowser as _, ImplKeyboardHandler, KeyEvent, KeyEventType, KeyboardHandler,
     WrapKeyboardHandler, rc::Rc as _, sys::cef_event_flags_t as Flags, wrap_keyboard_handler,
@@ -8,6 +10,38 @@ use super::Events;
 
 pub(super) fn new(events: Events) -> KeyboardHandler {
     Keyboard::new(events)
+}
+
+/// The keys the person chose for commands, set once at launch.
+static CUSTOM: OnceLock<Vec<(KeyChord, BrowserShortcut)>> = OnceLock::new();
+
+/// Sets the person's keys for commands in pages until Sid quits. A changed command no longer
+/// answers its default keys there.
+pub fn set_custom_shortcuts(custom: Vec<(KeyChord, BrowserShortcut)>) {
+    let _ = CUSTOM.set(custom);
+}
+
+/// The command the person's own keys give, or `None` when the press is not one of them, and
+/// whether the default command of this press was moved to other keys.
+fn custom(event: &KeyEvent, default: Option<BrowserShortcut>) -> Option<Option<BrowserShortcut>> {
+    let custom = CUSTOM.get()?;
+    let down = |flag: Flags| event.modifiers & flag.0 != 0;
+    let pressed = KeyChord {
+        code: event.windows_key_code,
+        command: down(Flags::EVENTFLAG_COMMAND_DOWN),
+        control: down(Flags::EVENTFLAG_CONTROL_DOWN),
+        alt: down(Flags::EVENTFLAG_ALT_DOWN),
+        shift: down(Flags::EVENTFLAG_SHIFT_DOWN),
+    };
+    if let Some((_, shortcut)) = custom.iter().find(|(chord, _)| *chord == pressed) {
+        return Some(Some(*shortcut));
+    }
+    let moved = default.is_some_and(|default| {
+        custom.iter().any(|(_, shortcut)| {
+            std::mem::discriminant(shortcut) == std::mem::discriminant(&default)
+        })
+    });
+    moved.then_some(None)
 }
 
 wrap_keyboard_handler! {
@@ -22,7 +56,13 @@ wrap_keyboard_handler! {
         ) -> i32 {
             let (Some(browser), Some(event)) = (browser, event) else { return 0 };
             let loading = browser.is_loading() == 1;
-            let Some(shortcut) = shortcut(event, loading, cfg!(target_os = "macos")) else { return 0 };
+            let default = shortcut(event, loading, cfg!(target_os = "macos"));
+            let chosen = if matches!(event.type_, KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN) {
+                custom(event, default).unwrap_or(default)
+            } else {
+                default
+            };
+            let Some(shortcut) = chosen else { return 0 };
             self.events.send(EngineEvent::Shortcut(self.events.id(), shortcut));
             1
         }

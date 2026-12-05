@@ -4,6 +4,7 @@ mod calc;
 mod download_safety;
 mod engine;
 mod internal;
+mod key_chord;
 mod omnibox;
 mod preferences;
 mod profile;
@@ -25,6 +26,7 @@ pub use engine::{
 pub use internal::{
     BuiltinGroup, BuiltinPage, CHROMIUM_EMBEDDED_PAGES, InternalUrl, Route, builtin_pages, route,
 };
+pub use key_chord::{KeyChord, REMAPPABLE, Remappable};
 pub use omnibox::{
     NEW_TAB, navigation_address, resolve_address, resolve_address_with_search, resolve_web_address,
     search_address, web_address,

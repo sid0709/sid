@@ -152,6 +152,7 @@ pub(crate) fn install(cx: &mut App) {
             KeyBinding::new("shift-f5", HardReload, None),
         ]);
     }
+    cx.bind_keys(custom_bindings());
     // Bound last: in a field of many lines these keys come before the ones above.
     cx.bind_keys(crate::address_bar::multiline_key_bindings());
     cx.on_action(|_: &Quit, cx| {
@@ -285,4 +286,37 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
             _ => Box::new(SelectLastTab),
         },
     }
+}
+
+/// The person's own keys for commands: the default keys of a changed command do nothing, in
+/// the context they were bound in, and the new ones run it there.
+fn custom_bindings() -> Vec<KeyBinding> {
+    let keys = crate::shortcuts::current();
+    let mac = cfg!(target_os = "macos");
+    let mut bindings = Vec::new();
+    for command in &browser_core::REMAPPABLE {
+        let Some(chosen) = keys.get(command.name) else {
+            continue;
+        };
+        let context = command.context.map(|context| {
+            std::rc::Rc::new(
+                gpui::KeyBindingContextPredicate::parse(context)
+                    .expect("keymap contexts are written to parse"),
+            )
+        });
+        let bind = |keys: &str, action: Box<dyn Action>| {
+            KeyBinding::load(
+                keys,
+                action,
+                context.clone(),
+                false,
+                None,
+                &gpui::DummyKeyboardMapper,
+            )
+            .ok()
+        };
+        bindings.extend(bind(&command.default_keys(mac), Box::new(gpui::NoAction)));
+        bindings.extend(bind(chosen, action_for(command.shortcut)));
+    }
+    bindings
 }

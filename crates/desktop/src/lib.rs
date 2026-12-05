@@ -15,6 +15,7 @@ mod profile_picker;
 mod profile_transfer;
 mod relative;
 mod services;
+mod shortcuts;
 mod sidebar;
 mod toolbar;
 mod vault;

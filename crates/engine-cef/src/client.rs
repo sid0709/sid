@@ -12,6 +12,7 @@ pub(crate) use navigation::{open_from_tab, render_terminated};
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod keyboard;
+pub use keyboard::set_custom_shortcuts;
 
 use std::sync::{
     Arc,
