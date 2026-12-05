@@ -15,6 +15,8 @@ pub struct RuntimePreferences {
     pub ui_language: UiLanguage,
     /// Media plays only after the person interacts with the page, read at launch.
     pub block_autoplay: bool,
+    /// Sid's panels and tabs appear without sliding, as with the system's Reduce motion.
+    pub reduce_motion: bool,
 }
 
 /// The language of Sid's own screens.
@@ -73,6 +75,7 @@ impl Default for RuntimePreferences {
             secure_dns: SecureDns::System,
             ui_language: UiLanguage::System,
             block_autoplay: false,
+            reduce_motion: false,
         }
     }
 }

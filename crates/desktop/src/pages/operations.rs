@@ -66,6 +66,7 @@ pub(crate) enum Operation {
     SetUiLanguage(browser_core::UiLanguage),
     RevealLicenses,
     SetBlockAutoplay(bool),
+    SetReduceMotion(bool),
     ExportBookmarks,
     /// Copy, show, export or import saved passwords.
     Password(crate::window::PasswordAction),
@@ -100,6 +101,13 @@ impl State {
                 };
                 self.snapshot.block_autoplay = enabled;
                 Operation::SetBlockAutoplay(enabled)
+            }
+            ("reduce-motion", value) => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.reduce_motion = enabled;
+                Operation::SetReduceMotion(enabled)
             }
             ("ui-language", key) => {
                 let Some(language) = browser_core::UiLanguage::from_key(key) else {

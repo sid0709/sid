@@ -117,7 +117,8 @@ impl ProfilePicker {
             return container.child("Looking for browser profiles…");
         };
         if sources.is_empty() {
-            return container.child("No readable Chrome, Edge, Safari or Firefox profiles were found.");
+            return container
+                .child("No readable Chrome, Edge, Safari or Firefox profiles were found.");
         }
         container.children(sources.iter().enumerate().map(|(index, source)| {
             let bookmarks = self.imports.choices.bookmarks && source.bookmarks.is_some();

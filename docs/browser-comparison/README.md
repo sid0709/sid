@@ -19,7 +19,7 @@ Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Fire
 ## Key findings
 
 1. **Sid's weapon is its AI agent.** Its AI category score is 66, higher than Chrome (60), Edge (57), Brave (55), Firefox (36) and Safari (31). The core is asking directly with Lasso, a Memory Vault that does not give secret values to the model, approval and asking back, and your own API key. Aside (95) and sid-browser (78) are further ahead. Outside AI, built-in ad blocking (partial only in Chrome and Edge, extensions in Safari and Firefox) and the newly added per-profile proxy stand out.
-2. **The biggest gap is everyday fundamentals.** The overall score excluding platforms is 66 for Sid and 70–80 for the other five major browsers. There are 8 items that 4 or more of them support but Sid lacks, and 24 that it only half supports. Passwords and autofill (44) and page tools (62) are especially low.
+2. **The biggest gap is everyday fundamentals.** The overall score excluding platforms is 67 for Sid and 70–80 for the other five major browsers. There are 8 items that 4 or more of them support but Sid lacks, and 23 that it only half supports. Passwords and autofill (44) and page tools (62) are especially low.
 3. **Fix first: the remaining basics.** Page translation in a proxied profile now goes through the profile's relay instead of straight to Google, and on macOS page popups keep their opener as tabs after it (2026-12-04, compiled, not run). On Windows and Linux popups still lose their opener. Link modifiers, tab sessions saved as tabs change, and the crashed-page screen were added on 2026-12-04 (see [tabs and windows](features/02-tabs-and-windows.md)). Confirmed in code; not run.
 4. **sid-browser is the closest shortcut.** Of the 17 basics missing from Sid, 5 already exist in sid-browser. The gap list notes the implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
 5. **Check the version before referring to sid-browser.** The latest commit e4b2a110 (2.124.0) deletes the Swift app and is moving to a Rust shell, so this comparison is based on the preceding 2.121.0 (ff2938f8). Even in 2.121.0 the service address is empty, so sync, dangerous site list and in-app update do not work, and mock keychain is used for cookie encryption.
@@ -31,7 +31,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 | Browser | ✅ Yes | 🟡 Partial | 🧩 Extension | 🖼️ UI only | — No | ❔ Unknown | Score |
 |---|---|---|---|---|---|---|---|
-| Sid | 112 | 34 | 0 | 0 | 40 | 8 | 66 |
+| Sid | 113 | 33 | 0 | 0 | 40 | 8 | 67 |
 | sid-browser | 126 | 24 | 0 | 3 | 36 | 5 | 71 |
 | Chrome | 133 | 36 | 7 | 0 | 18 | 0 | 80 |
 | Edge | 133 | 38 | 5 | 0 | 13 | 5 | 80 |
@@ -56,7 +56,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 | [AI and agents](features/10-ai-and-agents.md) (29) | 66 | 78 | 60 | 57 | 31 | 36 | 55 | 95 |
 | [Developer tools](features/11-developer-tools.md) (8) | 50 | 75 | 94 | 88 | 75 | 88 | 75 | 75 |
 | [Performance and media](features/12-performance-and-media.md) (6) | 58 | 75 | 83 | 92 | 42 | 50 | 67 | 50 |
-| [Accessibility and language](features/13-accessibility-and-language.md) (8) | 44 | 50 | 100 | 88 | 81 | 69 | 63 | 50 |
+| [Accessibility and language](features/13-accessibility-and-language.md) (8) | 50 | 50 | 100 | 88 | 81 | 69 | 63 | 50 |
 | [System integration](features/14-system-integration.md) (11) | 55 | 59 | 86 | 91 | 73 | 86 | 95 | 59 |
 
 ## What to fix first

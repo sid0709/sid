@@ -13,8 +13,8 @@
 | [Spell check with custom dictionary](#a11y-spellcheck) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Automatic image descriptions / alt text](#a11y-image_desc) | — | — | ✅ | ✅ | 🟡 | 🟡 | ❔ | ❔ |
 | [Browser UI and pages exposed to screen readers](#a11y-screen_reader) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Respects or offers reduced motion](#a11y-reduced_motion) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **44** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
+| [Respects or offers reduced motion](#a11y-reduced_motion) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
+| **Score** | **50** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
 
 ## Details
 
@@ -131,7 +131,7 @@
 
 `a11y.reduced_motion`
 
-- **Sid** 🟡 Partial: Settings pages and the agent cursor honor prefers-reduced-motion; 'Still' selectable on the start screen. Native UI does not honor it ([`crates/desktop/src/pages/settings.css:131`](../../../crates/desktop/src/pages/settings.css#L131))
+- **Sid** ✅ Yes: Sid's own interface follows macOS Reduce motion and a Reduce motion switch in Settings > Accessibility: the agent panel and tabs take their place without sliding and the start page does not spin (fades stay). Settings pages and the agent cursor honor prefers-reduced-motion (2026-12-04, compiled, not run) ([`crates/desktop/src/chrome/motion.rs`](../../../crates/desktop/src/chrome/motion.rs), [`crates/desktop/src/pages/settings.css:131`](../../../crates/desktop/src/pages/settings.css#L131))
 - **sid-browser** 🟡 Partial: Start page and Sid mode honor macOS Reduce Motion. Native chrome in general unverified (`apps/macos/Sources/App/Web/SidModeHost.swift:21@ff2938f8`, `apps/views/ui/shell/start.html:336`)
 - **Chrome** ✅ Yes: Follows the OS reduce motion setting and passes prefers-reduced-motion to the web †
 - **Edge** ✅ Yes: Honors the OS reduce motion setting †

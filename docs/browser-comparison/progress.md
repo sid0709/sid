@@ -106,7 +106,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | AI off switch | done | Suggested 11 |
 | sid:// diagnostic pages | partial | Unavailable ones now say so; Chromium WebUI is not routed (needs a run to see which CEF serves) |
 | Spelling suggestions | done | Suggestions and Add to Dictionary in the field menu |
-| Reduced motion in native UI | todo | |
+| Reduced motion in native UI | done | `chrome/motion.rs`: a global read from `NSWorkspace.accessibilityDisplayShouldReduceMotion` at launch and each window activation, or the app-wide `reduce_motion` runtime preference; `Reveal::sample` (sidebar, tab transitions) jumps to the end and the start page uses Still. Spinners and fades are kept. Test: a reveal mid-way vs reduced. Manual: turn on System Settings > Accessibility > Display > Reduce motion, toggle the agent panel and open tabs |
 | Dock menu / Windows jump list | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run. The macOS Dock menu exists |
 | Share sheet on Windows | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run |
 | OS keychain / Windows Hello | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run. macOS Keychain and Touch ID are used |

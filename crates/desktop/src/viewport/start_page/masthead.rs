@@ -147,6 +147,12 @@ fn mark_layers(
 ) -> [gpui::AnyElement; 2] {
     use browser_core::StartMotion;
 
+    let motion = if crate::chrome::motion::reduced() {
+        StartMotion::Still
+    } else {
+        motion
+    };
+
     let glow = gpui::svg()
         .path("sid-glow.svg")
         .absolute()

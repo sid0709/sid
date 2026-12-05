@@ -87,6 +87,13 @@ impl BrowserWindow {
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
                 }
+                Operation::SetReduceMotion(enabled) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_reduce_motion(enabled);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                    cx.notify();
+                }
                 Operation::SetUiLanguage(language) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()
                         .set_ui_language(language);

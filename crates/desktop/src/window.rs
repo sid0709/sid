@@ -249,6 +249,12 @@ impl BrowserWindow {
         browser.refresh_default_browser(window, cx);
         cx.observe_window_activation(window, |browser, window, cx| {
             if window.is_window_active() {
+                // The system's Reduce motion may have changed while Sid was away.
+                let reduce = cx
+                    .global::<app::RuntimeSettings>()
+                    .preferences()
+                    .reduce_motion;
+                crate::chrome::motion::refresh(reduce);
                 browser.refresh_default_browser(window, cx);
                 // The key file can be changed outside Sid: look again when the person comes back.
                 if !browser.kind.is_private() {

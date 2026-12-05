@@ -80,6 +80,11 @@ impl RuntimeSettings {
         self.update(|preferences| preferences.block_autoplay = block);
     }
 
+    pub(crate) fn set_reduce_motion(&mut self, reduce: bool) {
+        self.update(|preferences| preferences.reduce_motion = reduce);
+        crate::chrome::motion::refresh(reduce);
+    }
+
     pub(crate) fn set_ui_language(&mut self, language: browser_core::UiLanguage) {
         self.update(|preferences| preferences.ui_language = language);
     }
