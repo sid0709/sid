@@ -115,4 +115,4 @@ function bindTintEditor(editor) {
   paint();
 }
 
-document.querySelectorAll('.tint-editor').forEach(bindTintEditor);
+onSettingsContent(root => root.querySelectorAll('.tint-editor').forEach(bindTintEditor));

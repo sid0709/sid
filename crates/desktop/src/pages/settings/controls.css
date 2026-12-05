@@ -17,6 +17,8 @@
 .switch::after { position: absolute; top: 2px; left: 2px; content: ""; width: 20px; height: 20px; border-radius: 50%; background: white; box-shadow: 0 1px 2px #0003; }
 .switch[aria-checked="true"] { background: var(--accent-strong); }
 .switch[aria-checked="true"]::after { transform: translateX(16px); }
+.switch, .switch::after { transition: background-color .15s, transform .15s; }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 .form-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .row .form-controls { justify-content: flex-end; }
 .row .form-controls .field { width: min(200px, 100%); }
