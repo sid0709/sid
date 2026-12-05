@@ -31,7 +31,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 | Browser | ✅ Yes | 🟡 Partial | 🧩 Extension | 🖼️ UI only | — No | ❔ Unknown | Score |
 |---|---|---|---|---|---|---|---|
-| Sid | 134 | 23 | 0 | 0 | 29 | 8 | 75 |
+| Sid | 135 | 22 | 0 | 0 | 29 | 8 | 75 |
 | sid-browser | 126 | 24 | 0 | 3 | 36 | 5 | 71 |
 | Chrome | 133 | 36 | 7 | 0 | 18 | 0 | 80 |
 | Edge | 133 | 38 | 5 | 0 | 13 | 5 | 80 |
@@ -52,7 +52,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 | [Profiles and sync](features/06-profiles-and-sync.md) (10) | 75 | 55 | 85 | 75 | 75 | 90 | 80 | 65 |
 | [Passwords and autofill](features/07-passwords-and-autofill.md) (9) | 78 | 72 | 89 | 89 | 100 | 89 | 78 | 89 |
 | [Privacy and security](features/08-privacy-and-security.md) (22) | 59 | 55 | 52 | 61 | 64 | 75 | 77 | 34 |
-| [Customization and extensions](features/09-customization-and-extensions.md) (13) | 65 | 77 | 92 | 85 | 65 | 88 | 85 | 69 |
+| [Customization and extensions](features/09-customization-and-extensions.md) (13) | 69 | 77 | 92 | 85 | 65 | 88 | 85 | 69 |
 | [AI and agents](features/10-ai-and-agents.md) (29) | 78 | 78 | 60 | 57 | 31 | 36 | 55 | 95 |
 | [Developer tools](features/11-developer-tools.md) (8) | 50 | 75 | 94 | 88 | 75 | 88 | 75 | 75 |
 | [Performance and media](features/12-performance-and-media.md) (6) | 58 | 75 | 83 | 92 | 42 | 50 | 67 | 50 |

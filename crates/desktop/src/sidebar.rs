@@ -6,6 +6,7 @@ mod events;
 mod key_card;
 mod selection;
 mod sources;
+mod tools;
 mod view;
 
 use browser_core::TabId;
@@ -65,6 +66,8 @@ pub(crate) struct TabContext {
 pub(crate) struct Sidebar {
     /// Tabs to give the agent with the next request.
     pub tab_context: Option<TabContext>,
+    /// The chat, or a tool the panel shows in its place.
+    pub(crate) tool: tools::SideTool,
     pub open: bool,
     reveal: crate::chrome::motion::Reveal,
     pub input: Entity<AddressBar>,
@@ -95,6 +98,7 @@ impl Sidebar {
     pub(crate) fn new(cx: &mut Context<BrowserWindow>) -> Self {
         Self {
             tab_context: None,
+            tool: Default::default(),
             open: false,
             reveal: Default::default(),
             // Up to eight lines, as many as the composer shows before it scrolls.

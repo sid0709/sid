@@ -33,18 +33,33 @@ impl Sidebar {
             .text_color(rgb(palette.ink))
             .shadow(palette.panel_lift())
             .child(self.header(palette, cx))
-            .child(
+            .child(self.tools_row(palette, cx));
+        panel = if self.tool == super::tools::SideTool::Chat {
+            panel
+                .child(
+                    div()
+                        .id("sid-flow")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.scroll)
+                        .px(px(16.))
+                        .py(px(10.))
+                        .child(self.content(browser, expanded, palette, cx)),
+                )
+                .child(self.composer(browser, expanded, palette, window, cx))
+        } else {
+            panel.child(
                 div()
-                    .id("sid-flow")
+                    .id("sid-tool")
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .px(px(16.))
-                    .py(px(10.))
-                    .child(self.content(browser, expanded, palette, cx)),
+                    .px(px(12.))
+                    .py(px(6.))
+                    .child(self.tool_list(browser, palette, cx)),
             )
-            .child(self.composer(browser, expanded, palette, window, cx));
+        };
         if self.history_open {
             panel = panel.child(self.history_menu(palette, cx));
         }
@@ -398,7 +413,7 @@ fn glyph_button(id: &'static str, glyph: &'static str, palette: Palette) -> gpui
         .child(icon(glyph, 15., palette.muted))
 }
 
-fn text_button(id: String, text: String, palette: Palette) -> gpui::Stateful<Div> {
+pub(super) fn text_button(id: String, text: String, palette: Palette) -> gpui::Stateful<Div> {
     div()
         .id(gpui::SharedString::from(id))
         .px(px(10.))

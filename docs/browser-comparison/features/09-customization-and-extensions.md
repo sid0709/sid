@@ -16,10 +16,10 @@
 | [Customize new tab / start page](#cust-ntp) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [Choose which toolbar buttons appear](#cust-toolbar) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Remap keyboard shortcuts](#cust-shortcuts) | ✅ | 🟡 | 🟡 | ❔ | 🟡 | ✅ | ✅ | ✅ |
-| [Side panel for tools / web apps / bookmarks](#cust-side_panel) | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | 🟡 |
+| [Side panel for tools / web apps / bookmarks](#cust-side_panel) | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | 🟡 |
 | [Default fonts and font size](#cust-fonts) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Mouse gestures (beyond swipe back/forward)](#cust-gestures) | — | — | 🧩 | 🟡 | 🟡 | 🧩 | — | ❔ |
-| **Score** | **65** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
+| **Score** | **69** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
 
 ## Details
 
@@ -181,7 +181,7 @@
 
 `cust.side_panel`
 
-- **Sid** 🟡 Partial: Only the agent panel (left/right position selectable). No bookmark or web app panels ([`crates/desktop/src/pages/settings/appearance.rs:94`](../../../crates/desktop/src/pages/settings/appearance.rs#L94))
+- **Sid** ✅ Yes: The side panel (left or right) shows Sid's chat, or in its place Bookmarks (with their folders), the Reading List or recent History, chosen from a row under its header; a page opens in the current tab. No web apps in the panel (2026-12-04, compiled, not run) ([`crates/desktop/src/sidebar/tools.rs`](../../../crates/desktop/src/sidebar/tools.rs))
 - **sid-browser** ✅ Yes: Agent sidebar (⌘K) and extension side panel, left/right position selectable (`apps/views/ui/shell/settings/appearance.js:194`, `engine/README.md:58`)
 - **Chrome** ✅ Yes: Side panel: bookmarks, reading list, reading mode, Gemini, extensions; left/right position selectable †
 - **Edge** 🟡 Partial: Sidebar app list being retired (new apps cannot be added). The Copilot side panel remains ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/streamline-access-to-your-favorite-sites-and-apps-with-sidebar-in-microsoft-edge>))

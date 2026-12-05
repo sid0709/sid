@@ -151,6 +151,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Play" => "재생",
         "Media" => "미디어",
         "Sources" => "출처",
+        "Reading List" => "읽기 목록",
+        "Nothing here yet." => "아직 아무것도 없습니다.",
         "Preview Link" => "링크 미리보기",
         "Preview of" => "미리보기:",
         "Keep as Tab" => "탭으로 유지",
