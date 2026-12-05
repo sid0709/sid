@@ -4,6 +4,7 @@ mod downloads;
 mod host;
 mod page;
 mod page_bridge;
+mod popups;
 mod runtime;
 mod scheme;
 pub mod shields;

@@ -20,7 +20,7 @@ Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Fire
 
 1. **Sid's weapon is its AI agent.** Its AI category score is 64, higher than Chrome (60), Edge (57), Brave (55), Firefox (36) and Safari (31). The core is asking directly with Lasso, a Memory Vault that does not give secret values to the model, approval and asking back, and your own API key. Aside (95) and sid-browser (78) are further ahead. Outside AI, built-in ad blocking (partial only in Chrome and Edge, extensions in Safari and Firefox) and the newly added per-profile proxy stand out.
 2. **The biggest gap is everyday fundamentals.** The overall score excluding platforms is 59 for Sid and 70–80 for the other five major browsers. There are 17 items that 4 or more of them support but Sid lacks, and 33 that it only half supports. Passwords and autofill (22) and page tools (36) are especially low.
-3. **Fix first: popups.** Page translation in a proxied profile now goes through the profile's relay instead of straight to Google (2026-12-04, compiled, not run). Page popups still become new tabs with the opener severed, which can break login and payment popups. Link modifiers, tab sessions saved as tabs change, and the crashed-page screen were added on 2026-12-04 (see [tabs and windows](features/02-tabs-and-windows.md)). Confirmed in code; not run.
+3. **Fix first: the remaining basics.** Page translation in a proxied profile now goes through the profile's relay instead of straight to Google, and on macOS page popups keep their opener as tabs after it (2026-12-04, compiled, not run). On Windows and Linux popups still lose their opener. Link modifiers, tab sessions saved as tabs change, and the crashed-page screen were added on 2026-12-04 (see [tabs and windows](features/02-tabs-and-windows.md)). Confirmed in code; not run.
 4. **sid-browser is the closest shortcut.** Of the 17 basics missing from Sid, 5 already exist in sid-browser. The gap list notes the implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
 5. **Check the version before referring to sid-browser.** The latest commit e4b2a110 (2.124.0) deletes the Swift app and is moving to a Rust shell, so this comparison is based on the preceding 2.121.0 (ff2938f8). Even in 2.121.0 the service address is empty, so sync, dangerous site list and in-app update do not work, and mock keychain is used for cookie encryption.
 6. **The market's topic is how to control AI.** Firefox added a switch to turn AI off, Safari 27 added tab Topics, page watching and an MCP server, and Chrome's auto browse is paid and region-limited. Edge removed Copilot Mode and Collections, and ChatGPT Atlas (August 9) and Arc (December 22) are shutting down.
@@ -63,7 +63,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 1. ~~[Keep translation from bypassing the profile proxy](sid-gaps.md#suggested-order) (Small)~~ done 2026-12-04, compiled, not run
 2. ~~[Fix link opening behavior](sid-gaps.md#suggested-order) (Small)~~ done 2026-12-04
-3. [Revive login and payment popups](sid-gaps.md#suggested-order) (Medium)
+3. ~~[Revive login and payment popups](sid-gaps.md#suggested-order) (Medium)~~ done on macOS 2026-12-04, compiled, not run
 4. ~~[Save tabs frequently and restore after a crash](sid-gaps.md#suggested-order) (Small–medium)~~ done 2026-12-04
 5. [Clean up first-run data and history limit](sid-gaps.md#suggested-order) (Small)
 6. [Actually wire up the displayed shortcuts](sid-gaps.md#suggested-order) (Small)

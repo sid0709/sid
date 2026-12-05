@@ -25,7 +25,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 |---|---|---|---|
 | 1 | Translation must not bypass the profile proxy | done | `app/proxy/route.rs`: relay port per profile, `socks5h`, refused while the relay is down; private windows of a proxied profile now count as proxied. Unit tests: route choice, agent config, a request reaching a stub relay by name. Manual: translate a page in a proxied profile and watch the relay |
 | 2 | Link opening behavior | done | Before this branch (2026-12-04) |
-| 3 | Login and payment popups keep `window.opener` | todo | |
+| 3 | Login and payment popups keep `window.opener` | done (macOS) | `engine-cef/src/popups.rs`, `browser-core/src/tabs/popups.rs`, `desktop/src/window/page_popups.rs`. Windows and Linux keep the old behavior: their hosts need an `adopt` that could not be compiled here. Tests: tab placement and ids, engine bookkeeping, which addresses keep the opener. Manual: an OAuth popup (e.g. sign in with Google on a test site), `window.close()` in a popup closes only its tab |
 | 4 | Save tabs often, restore after a crash | done | Before this branch (2026-12-04) |
 | 5 | First-run demo data, 200-entry history cap | todo | |
 | 6 | Shortcuts shown but not bound; hard reload, ⌘1–9, back/forward list | todo | |

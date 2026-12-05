@@ -50,6 +50,7 @@ impl BrowserWindow {
                 self.open_builtin("sid://settings/downloads/history", window, cx);
             }
         }
+        self.reserve_popup_ids();
         for event in self.engine.take_events() {
             match event {
                 EngineEvent::FindResult { tab, count, active } => {
@@ -117,6 +118,12 @@ impl BrowserWindow {
                 EngineEvent::OpenLink(source, address, target) => {
                     self.open_link(source, address, target, window, cx);
                 }
+                EngineEvent::PopupOpened {
+                    opener,
+                    tab,
+                    address,
+                    background,
+                } => self.adopt_popup(opener, tab, address, background, window, cx),
                 EngineEvent::Favicon { tab, address, png } => {
                     if self
                         .tabs

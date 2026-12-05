@@ -118,6 +118,15 @@ pub enum EngineEvent {
     Audible(TabId, bool),
     /// The page's renderer process ended unexpectedly.
     Crashed(TabId),
+    /// A page opened a popup (`window.open`, a link with a target) that the engine keeps as a
+    /// page of its own, so that it can still talk to its opener. `tab` is an id the window
+    /// reserved ahead with `Tabs::reserve_id`; the page is taken in when that tab is shown.
+    PopupOpened {
+        opener: TabId,
+        tab: TabId,
+        address: String,
+        background: bool,
+    },
 }
 
 #[derive(Debug)]

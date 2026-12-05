@@ -9,6 +9,7 @@ use raw_window_handle::WindowHandle;
 use crate::{
     Viewport,
     client::permissions::Permissions,
+    popups::PopupLink,
     scheme::{InternalPages, SchemeRoutes},
 };
 
@@ -38,8 +39,9 @@ impl Page {
         permissions: Permissions,
         routes: &SchemeRoutes,
         internal_pages: Option<Arc<InternalPages>>,
+        popups: PopupLink,
     ) {
-        self.events.retarget(id, sender, permissions);
+        self.events.retarget(id, sender, permissions, popups);
         if let Some(pages) = internal_pages {
             routes.attach(&self.browser, pages);
         }

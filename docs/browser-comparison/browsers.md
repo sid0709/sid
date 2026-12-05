@@ -39,7 +39,7 @@
 
 ### Weak points
 
-- Link handling: page popups are still turned into foreground new tabs with window.opener severed, so there is a risk of breaking OAuth and payment popups. ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run.
+- Link handling: on macOS a page's popup (sign-in, payment) now becomes a tab right after its opener and keeps `window.opener`; on Windows and Linux it still opens as a new tab with the opener severed (2026-12-04, compiled, not run). ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run.
 - Gaps in everyday basics: no hard reload, ⌘1–9 or back history list. Search suggestions are off by default. The ⌘P, ⌘U, ⇧⌘D and ⇧⌘B labels in context menus have no bindings, and there is also no macOS Edit/View/Window menu.
 - Data safety: the session is written as tabs change (at most every 2 seconds), and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history is capped at 200, and demo tabs and bookmarks are seeded on first run.
 - Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or auto-update. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.

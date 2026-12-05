@@ -5,6 +5,7 @@ mod favicon;
 mod find;
 mod navigation;
 pub(crate) mod permissions;
+mod popup;
 
 pub(crate) use events::Events;
 pub(crate) use navigation::{open_from_tab, render_terminated};
@@ -22,7 +23,7 @@ use cef::*;
 
 use crate::scheme::{InternalPages, PageRules, SchemeRoutes};
 
-type PageRoute = (Arc<SchemeRoutes>, Arc<InternalPages>);
+pub(crate) type PageRoute = (Arc<SchemeRoutes>, Arc<InternalPages>);
 
 #[cfg(target_os = "linux")]
 type RenderState = crate::offscreen::RenderState;
@@ -221,31 +222,69 @@ wrap_life_span_handler! {
     struct Lifespan { events: Events, route: Option<PageRoute> }
     impl LifeSpanHandler {
         fn on_before_popup(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>,
-            _popup_id: i32, url: Option<&CefString>, _name: Option<&CefString>,
-            _disposition: WindowOpenDisposition, gesture: i32, _features: Option<&PopupFeatures>,
-            _info: Option<&mut WindowInfo>, _client: Option<&mut Option<Client>>,
+            popup_id: i32, url: Option<&CefString>, _name: Option<&CefString>,
+            disposition: WindowOpenDisposition, gesture: i32, _features: Option<&PopupFeatures>,
+            info: Option<&mut WindowInfo>, client: Option<&mut Option<Client>>,
             _settings: Option<&mut BrowserSettings>, _extra: Option<&mut Option<DictionaryValue>>,
             _no_js: Option<&mut i32>
         ) -> i32 {
-            let target = url.and_then(|url| {
-                if gesture != 0 {
-                    navigation_address(&url.to_string())
-                } else if popups_allowed(browser, frame) {
-                    browser_core::web_address(&url.to_string())
-                } else {
-                    None
-                }
-            });
+            let mut browser = browser;
+            let requested = url.map(ToString::to_string).unwrap_or_default();
+            let allowed = gesture != 0 || popups_allowed(browser.as_deref_mut(), frame);
+            // A web page, or a blank one a sign-in script fills in, is made as a page of
+            // Sid's so that it keeps its opener.
+            if allowed
+                && popup::keeps_opener(&requested)
+                && let (Some(opener), Some(info), Some(client)) = (browser, info, client)
+                && let Some((made_info, made_client)) = self.events.popups().open(
+                    &self.events,
+                    self.route.clone(),
+                    (opener.identifier(), popup_id),
+                    requested.clone(),
+                    disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB,
+                )
+            {
+                *info = made_info;
+                *client = Some(made_client);
+                return 0;
+            }
+            let target = if gesture != 0 {
+                navigation_address(&requested)
+            } else if allowed {
+                browser_core::web_address(&requested)
+            } else {
+                None
+            };
             if let Some(url) = target {
                 self.events.send(EngineEvent::OpenTab(self.events.id(), url));
             }
             1
         }
 
+        fn on_before_popup_aborted(&self, browser: Option<&mut Browser>, popup_id: i32) {
+            if let Some(opener) = browser {
+                self.events.popups().aborted((opener.identifier(), popup_id));
+            }
+        }
+
         fn on_after_created(&self, browser: Option<&mut Browser>) {
-            if let (Some(browser), Some((routes, pages))) = (browser, &self.route) {
+            let Some(browser) = browser else {
+                return;
+            };
+            if let Some((routes, pages)) = &self.route {
                 routes.attach(browser, pages.clone());
             }
+            self.events.popups().made(self.events.id(), browser);
+        }
+
+        // A page closed by its own script (a popup's `window.close()`) is let go of its window
+        // first: CEF would otherwise ask the whole Sid window to close.
+        #[cfg(target_os = "macos")]
+        fn do_close(&self, browser: Option<&mut Browser>) -> i32 {
+            if let Some(host) = browser.and_then(|browser| browser.host()) {
+                crate::host::macos::detach_view(&host);
+            }
+            0
         }
 
         fn on_before_close(&self, browser: Option<&mut Browser>) {

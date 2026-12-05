@@ -59,6 +59,31 @@ impl PageHost {
         }
     }
 
+    /// A container for a page CEF made parked in the window (a popup), with the page's view
+    /// moved into it.
+    pub(crate) fn adopt(
+        parent: WindowHandle<'_>,
+        viewport: Viewport,
+        host: &BrowserHost,
+    ) -> io::Result<Self> {
+        let child: id = host.window_handle().cast();
+        if child.is_null() {
+            return Err(io::Error::other("The popup's page has no view"));
+        }
+        let page = Self::new(parent, viewport)?;
+        // SAFETY: CEF's live view and the new container belong to the AppKit thread. The view
+        // is kept alive while it changes superview.
+        unsafe {
+            let _: id = msg_send![child, retain];
+            let _: () = msg_send![child, removeFromSuperview];
+            let _: () = msg_send![page.container, addSubview: child];
+            let _: () = msg_send![child, release];
+            let bounds: NSRect = msg_send![page.container, bounds];
+            let _: () = msg_send![child, setFrame: bounds];
+        }
+        Ok(page)
+    }
+
     pub(crate) fn reparent(
         &mut self,
         _host: &BrowserHost,
@@ -125,6 +150,22 @@ impl PageHost {
             overlay::apply(self.container, self.viewport, self.overlay);
         }
     }
+}
+
+/// Where CEF makes a popup's page until its tab takes it: in the window, outside its bounds.
+pub(crate) fn parked_window_info(parent: RawWindowHandle) -> Option<WindowInfo> {
+    let RawWindowHandle::AppKit(parent) = parent else {
+        return None;
+    };
+    let parked = cef::Rect {
+        x: -10_000,
+        y: 0,
+        width: 800,
+        height: 600,
+    };
+    let mut info = WindowInfo::default().set_as_child(parent.ns_view.as_ptr().cast(), &parked);
+    info.runtime_style = cef::RuntimeStyle::ALLOY;
+    Some(info)
 }
 
 pub(crate) fn detach_view(host: &BrowserHost) {

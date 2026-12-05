@@ -33,6 +33,15 @@ impl PageHost {
         })
     }
 
+    /// Popups are kept as pages on macOS only so far: here there is never one to take in.
+    pub(crate) fn adopt(
+        _parent: WindowHandle<'_>,
+        _bounds: Viewport,
+        _host: &BrowserHost,
+    ) -> io::Result<Self> {
+        Err(io::Error::other("Popups are kept as pages on macOS only"))
+    }
+
     pub(crate) fn render_state(&self) -> RenderState {
         self.render.clone()
     }

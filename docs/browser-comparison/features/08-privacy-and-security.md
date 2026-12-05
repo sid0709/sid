@@ -175,7 +175,7 @@
 
 `priv.popups`
 
-- **Sid** ✅ Yes: Blocked by default (new tabs only on user gesture or for allowed sites). window.opener is severed ([`crates/engine-cef/src/client.rs:243`](../../../crates/engine-cef/src/client.rs#L243))
+- **Sid** ✅ Yes: Blocked by default (new tabs only on user gesture or for allowed sites). On macOS an allowed popup to a web or blank page becomes a tab right after its opener and keeps `window.opener` (2026-12-04, compiled, not run); on Windows and Linux the opener is still severed ([`crates/engine-cef/src/client.rs:224`](../../../crates/engine-cef/src/client.rs#L224), [`crates/engine-cef/src/popups.rs`](../../../crates/engine-cef/src/popups.rs))
 - **sid-browser** ✅ Yes: Popups without user action are blocked; allow in site settings Pop-ups and redirects. No block notification UI found (`apps/macos/Sources/Chromium/ChromiumBrowserView.mm:4855@ff2938f8`, `apps/views/ui/shell/settings/content.js:63`)
 - **Chrome** ✅ Yes: Pop-ups and redirects blocked by default, exceptions allowed from the address bar icon †
 - **Edge** ✅ Yes: Pop-up and redirect blocking †

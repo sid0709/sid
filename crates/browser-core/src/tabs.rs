@@ -2,6 +2,7 @@ mod archive;
 mod containers;
 mod groups;
 mod organization;
+mod popups;
 mod selection;
 mod split;
 

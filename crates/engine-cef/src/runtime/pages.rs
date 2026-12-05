@@ -147,7 +147,12 @@ impl Engine {
         if !self.runtime.0.ready.load(Ordering::Acquire) {
             return Ok(false);
         }
-        if !self.pages.contains_key(&id) {
+        self.popups.set_parent(parent.as_raw());
+        if !self.pages.contains_key(&id) && !self.adopt_popup(id, parent, viewport)? {
+            // A popup's page is being made for this tab: it is taken in once it is.
+            if self.popups.is_waiting(id) {
+                return Ok(false);
+            }
             let Some((mut context, routes)) = self.page_context(id)? else {
                 return Ok(false);
             };
@@ -156,7 +161,12 @@ impl Engine {
             let platform = host::PageHost::new(parent, viewport)?;
             let accepts_focus = Arc::new(AtomicBool::new(false));
             let counts: Arc<crate::scheme::PageCounts> = Arc::default();
-            let events = client::Events::new(id, self.sender.clone(), self.permissions.clone());
+            let events = client::Events::new(
+                id,
+                self.sender.clone(),
+                self.permissions.clone(),
+                self.popups.link(),
+            );
             let mut client = client::new(
                 events.clone(),
                 self.internal_pages
@@ -203,6 +213,39 @@ impl Engine {
         if let Some(page) = self.pages.get_mut(&id) {
             page.resize(viewport);
         }
+        Ok(true)
+    }
+
+    /// Takes a popup's page, made parked in the window, into its tab: it keeps its opener.
+    /// False when the tab has no such page.
+    fn adopt_popup(
+        &mut self,
+        id: TabId,
+        parent: WindowHandle<'_>,
+        viewport: Viewport,
+    ) -> io::Result<bool> {
+        let Some((parts, browser)) = self.popups.take_made(id) else {
+            return Ok(false);
+        };
+        // Closed meanwhile: its tab goes with the close it reported.
+        let Some(page_host) = browser.host() else {
+            return Ok(false);
+        };
+        let platform = host::PageHost::adopt(parent, viewport, &page_host)?;
+        let page = Page::new(
+            browser,
+            platform,
+            parts.accepts_focus,
+            parts.events,
+            parts.counts,
+        );
+        page.set_foreground(false);
+        // The popup shares its opener's storage.
+        if let Some(name) = self.containers.get(&parts.opener).cloned() {
+            self.containers.insert(id, name);
+        }
+        self.apply_zoom(&page, &page.address());
+        self.pages.insert(id, page);
         Ok(true)
     }
 }

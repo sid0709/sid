@@ -21,6 +21,7 @@ mod tab_previews;
 mod tab_transfer;
 
 mod navigation;
+mod page_popups;
 mod popup;
 
 mod page_interaction;

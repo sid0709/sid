@@ -19,10 +19,11 @@ A suggested order determined by looking at how many browsers support each item, 
 - **How:** Add OnOpenURLFromTab handling to engine-cef. ⌘ and middle click open a background tab, ⇧⌘ a foreground tab, ⇧ click a new window.
 - **Estimated size:** Small
 
-### 3. Revive login and payment popups
+### 3. Revive login and payment popups (done on macOS 2026-12-04, compiled, not run)
 
 - **Why:** on_before_popup cancels the popup and opens a new tab, severing window.opener.
 - **How:** Do not cancel the popup; adopt it into a Sid tab or window to keep the opener. sid-browser's adoptPopup approach is a reference.
+- **Done (macOS):** the window keeps four tab ids reserved in the engine (`Tabs::reserve_id`). An allowed popup to a web or blank page is made by CEF parked in the window under one of them, the window adds its tab after the opener (`Tabs::adopt_popup`), and the engine moves the page into the tab when it is first shown. A page's `window.close()` now lets go of its view first, so it closes its tab and not the Sid window. Agent runs that follow popups keep loading them in their own tab. **Left:** Windows and Linux still open popups as tabs without the opener (their page hosts need the same adoption, which could not be compiled here).
 - **Estimated size:** Medium
 
 ### 4. Save tabs frequently and restore after a crash (done 2026-12-04)
@@ -101,7 +102,7 @@ A suggested order determined by looking at how many browsers support each item, 
 
 ## Sid weaknesses
 
-- Link handling: page popups are still turned into foreground new tabs with window.opener severed, so there is a risk of breaking OAuth and payment popups. ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run. A background tab from ⌘ or middle click starts loading at once.
+- Link handling: on macOS a page's popup (sign-in, payment) now becomes a tab right after its opener and keeps `window.opener`; on Windows and Linux it still opens as a new tab with the opener severed (2026-12-04, compiled, not run). ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run. A background tab from ⌘ or middle click starts loading at once.
 - Gaps in everyday basics: no hard reload, ⌘1–9 or back history list. Search suggestions are off by default. The ⌘P, ⌘U, ⇧⌘D and ⇧⌘B labels in context menus have no bindings, and there is also no macOS Edit/View/Window menu.
 - Data safety: the session is written as tabs change (at most every 2 seconds), after an abnormal exit the next launch asks whether to restore the session, and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history is capped at 200, and demo tabs and bookmarks are seeded on first run.
 - Downloads, security and distribution: no pause, cancel or dangerous file warning, Safe Browsing or auto-update. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
