@@ -27,8 +27,8 @@
 | [Process sandbox and site isolation](#priv-sandbox) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Telemetry off or user-controllable](#priv-telemetry) | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Auto-hide or auto-reject cookie banners](#priv-cookie_banner) | — | — | 🧩 | 🧩 | 🧩 | 🧩 | ✅ | ❔ |
-| [Lock private tabs / profile / passwords with Touch ID etc.](#priv-lock) | — | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
-| **Score** | **45** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
+| [Lock private tabs / profile / passwords with Touch ID etc.](#priv-lock) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
+| **Score** | **48** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
 
 ## Details
 
@@ -355,7 +355,7 @@
 
 `priv.lock`
 
-- **Sid** — No: No lock such as Touch ID
+- **Sid** 🟡 Partial: Touch ID or the Mac password before saved passwords are shown, copied or exported, and before a saved card is filled. No private window or profile lock (2026-12-04, compiled, not run) ([`crates/desktop/src/private_data/presence.rs`](../../../crates/desktop/src/private_data/presence.rs))
 - **sid-browser** 🟡 Partial: Touch ID before viewing, copying or exporting saved passwords and cards. No private or profile lock (`apps/macos/Sources/App/Profiles/OwnerCheck.swift:12@ff2938f8`)
 - **Chrome** 🟡 Partial: Touch ID confirmation possible for viewing and filling passwords. No biometric lock for desktop Incognito windows or profiles †
 - **Edge** 🟡 Partial: Device authentication (Touch ID/Windows Hello) for password autofill. The custom primary password was retired (06-04) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

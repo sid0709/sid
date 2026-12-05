@@ -1,4 +1,7 @@
 mod fill;
+mod passwords;
+
+pub(crate) use passwords::PasswordAction;
 
 use gpui::{AppContext as _, Context, Window};
 

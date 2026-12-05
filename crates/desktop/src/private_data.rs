@@ -1,5 +1,6 @@
 mod card;
 mod keychain;
+mod password_csv;
 mod password_health;
 mod presence;
 mod records;
@@ -8,7 +9,8 @@ mod strong_password;
 
 pub(crate) use card::Card;
 pub(crate) use keychain::{proxy_password, set_proxy_password};
-pub(crate) use presence::confirm_card_use;
+pub(crate) use password_csv::{read as read_password_csv, write as password_csv};
+pub(crate) use presence::{confirm_card_use, confirm_password_access};
 pub(crate) use records::{Address, Login, Record, RecordKind, Summary};
 pub(crate) use store::Store;
 pub(crate) use strong_password::strong_password;

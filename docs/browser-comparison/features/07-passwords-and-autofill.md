@@ -7,7 +7,7 @@
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
 | [Offer to save and autofill passwords](#fill-save) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [View / edit / export saved passwords](#fill-manage) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [View / edit / export saved passwords](#fill-manage) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Suggest strong passwords](#fill-generate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Breach / weak password alerts](#fill-breach) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ |
 | [Create and use passkeys](#fill-passkeys) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -15,7 +15,7 @@
 | [Address / contact autofill](#fill-address) | 🟡 | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
 | [Payment card autofill](#fill-cards) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Works with 1Password/Bitwarden-style managers](#fill-third_party) | ❔ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **39** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
+| **Score** | **44** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
 
 ## Details
 
@@ -42,7 +42,7 @@
 
 `fill.manage`
 
-- **Sid** 🟡 Partial: Settings > Autofill: add, edit and delete logins. No password viewing or export ([`crates/desktop/src/pages/settings/autofill.rs:117`](../../../crates/desktop/src/pages/settings/autofill.rs#L117))
+- **Sid** ✅ Yes: Settings > Autofill > Saved sign-ins: add, edit and delete logins; Copy Password (cleared from the clipboard after a minute) and Show, each after Touch ID or the Mac password; Export… to a CSV file (owner-only permissions) and Import… from the CSV of Chrome, Edge, Brave, Firefox, Safari, Bitwarden or 1Password (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/private_data/passwords.rs`](../../../crates/desktop/src/window/settings/private_data/passwords.rs), [`crates/desktop/src/private_data/password_csv.rs`](../../../crates/desktop/src/private_data/password_csv.rs))
 - **sid-browser** ✅ Yes: Passwords page: add, edit, delete, view, copy, CSV, agent access Ask/Allow/Never (`apps/views/ui/shell/passwords.js:247`)
 - **Chrome** ✅ Yes: chrome://password-manager: view, edit, notes, import/CSV export †
 - **Edge** ✅ Yes: Copy username, view password, and notes from the key icon panel in the address bar (154~156) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))

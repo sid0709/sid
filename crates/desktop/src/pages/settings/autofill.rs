@@ -54,10 +54,19 @@ pub(super) fn sign_in(snap: &PageSnapshot) -> String {
     };
     let records = health + &entries(snap, RecordKind::Login, "sign-in");
     let editable = editor(RecordKind::Login, "sign-in", None, "Add a sign-in");
+    let transfer = row(
+        "Import passwords",
+        "From a CSV file another browser or password manager exported. Sign-ins already saved are kept.",
+        &submit("passwords-import", "import", "sign-in", "Import…"),
+    ) + &row(
+        "Export passwords",
+        "To a CSV file other browsers import, after Touch ID or your Mac password. The file is not encrypted.",
+        &submit("passwords-export", "export", "sign-in", "Export…"),
+    );
     group(
         "Saved sign-ins",
-        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store.",
-        &(toggle + &offer + &records + &editable + &refresh("sign-in")),
+        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store; showing, copying or exporting them asks for Touch ID or your Mac password.",
+        &(toggle + &offer + &records + &editable + &transfer + &refresh("sign-in")),
     )
 }
 
@@ -146,10 +155,17 @@ fn entries(snap: &PageSnapshot, kind: RecordKind, back: &str) -> String {
                 Some(warning) => format!("{} · ⚠ {warning}", record.detail),
                 None => record.detail.clone(),
             };
+            let reveal = if kind == RecordKind::Login {
+                let id = hidden("id", &record.id);
+                form("password-copy", back, &id, "Copy Password")
+                    + &form("password-show", back, &id, "Show")
+            } else {
+                String::new()
+            };
             row(
                 &record.title,
                 &detail,
-                &(editor(kind, back, Some(record), "Edit") + &remove),
+                &(reveal + &editor(kind, back, Some(record), "Edit") + &remove),
             )
         })
         .collect()

@@ -1,6 +1,7 @@
-//! The local user check before a saved card is filled. The card's details are read only after it
-//! passes. The platform modules under presence/ ask the user: Touch ID or the Mac password on
-//! macOS, and the platforms that follow.
+//! The local user check before a saved card is filled, or saved passwords are shown, copied or
+//! exported. The details are read only after it passes. The platform modules under presence/
+//! ask the user: Touch ID or the Mac password on macOS; Windows and Linux have no check yet, so
+//! cards fill as before and passwords stay hidden.
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -25,4 +26,10 @@ use other as os;
 /// Asks the user to confirm that they are filling a saved card.
 pub(crate) async fn confirm_card_use() -> Result<(), String> {
     os::confirm_card_use().await
+}
+
+/// Asks the user to confirm that they are the one seeing, copying or exporting saved
+/// passwords; `reason` finishes the system's "Sid is trying to …" line.
+pub(crate) async fn confirm_password_access(reason: &str) -> Result<(), String> {
+    os::confirm_password_access(reason).await
 }

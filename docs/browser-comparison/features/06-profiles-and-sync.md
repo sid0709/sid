@@ -14,9 +14,9 @@
 | [Sync end-to-end encrypted by default or by option](#sync-e2ee) | 🟡 | 🖼️ | 🟡 | ❔ | ✅ | ✅ | ✅ | 🟡 |
 | [Send a tab or file to another device](#sync-send_tab) | — | — | ✅ | ✅ | 🟡 | ✅ | ❔ | ❔ |
 | [Import data from other browsers](#sync-import) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Export bookmarks/passwords/data](#sync-export) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Export bookmarks/passwords/data](#sync-export) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Back up or move a whole profile](#sync-profile_transfer) | 🟡 | — | — | — | 🟡 | ✅ | — | — |
-| **Score** | **65** | **55** | **85** | **75** | **75** | **90** | **80** | **65** |
+| **Score** | **70** | **55** | **85** | **75** | **75** | **90** | **80** | **65** |
 
 ## Details
 
@@ -148,7 +148,7 @@
 
 `sync.export`
 
-\g<1>Encrypted file export (bookmarks, history, reading list, shortcuts) and bookmarks as an HTML file (2026-12-04, compiled, not run). No CSV or password export ([`crates/desktop/src/window/settings/transfer.rs:7`](../../../crates/desktop/src/window/settings/transfer.rs#L7))
+- **Sid** ✅ Yes: Encrypted file export (bookmarks, history, reading list, shortcuts), bookmarks as an HTML file, and saved passwords as a CSV file after Touch ID or the Mac password (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/transfer.rs:7`](../../../crates/desktop/src/window/settings/transfer.rs#L7), [`crates/desktop/src/window/settings/private_data/passwords.rs`](../../../crates/desktop/src/window/settings/private_data/passwords.rs), [`crates/desktop/src/private_data/password_csv.rs`](../../../crates/desktop/src/private_data/password_csv.rs))
 - **sid-browser** 🟡 Partial: Only about password CSV export. No bookmark or full data export (`apps/views/ui/shell/passwords.js:42`)
 - **Chrome** ✅ Yes: Bookmarks HTML, passwords CSV, Google Takeout †
 - **Edge** ✅ Yes: Export favorites HTML and passwords CSV †

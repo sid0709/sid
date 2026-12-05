@@ -67,6 +67,8 @@ pub(crate) enum Operation {
     RevealLicenses,
     SetBlockAutoplay(bool),
     ExportBookmarks,
+    /// Copy, show, export or import saved passwords.
+    Password(crate::window::PasswordAction),
 }
 
 impl State {
@@ -118,6 +120,22 @@ impl State {
             ("reveal-engine-log", "open") if !self.snapshot.guest => Operation::RevealEngineLog,
             ("reveal-licenses", "open") => Operation::RevealLicenses,
             ("bookmarks-export", "export") if !self.snapshot.guest => Operation::ExportBookmarks,
+            ("passwords-export", "export") if !self.snapshot.guest => {
+                Operation::Password(crate::window::PasswordAction::Export)
+            }
+            ("passwords-import", "import") if !self.snapshot.guest => {
+                Operation::Password(crate::window::PasswordAction::Import)
+            }
+            ("password-copy" | "password-show", _) if !self.snapshot.guest => {
+                let Some(id) = private::record_id(&field) else {
+                    return false;
+                };
+                Operation::Password(if action == "password-copy" {
+                    crate::window::PasswordAction::Copy(id)
+                } else {
+                    crate::window::PasswordAction::Show(id)
+                })
+            }
             ("reveal-profile", "open") if !self.snapshot.guest => Operation::RevealProfile,
             ("import-profile", "open") if !self.snapshot.guest => Operation::ImportProfile,
             ("profile-add", "open") if !self.snapshot.guest => Operation::AddProfile,

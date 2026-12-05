@@ -3,3 +3,8 @@
 pub(super) async fn confirm_card_use() -> Result<(), String> {
     Ok(())
 }
+
+/// With no check of who is at the computer, saved passwords are not shown, copied or exported.
+pub(super) async fn confirm_password_access(_reason: &str) -> Result<(), String> {
+    Err("Sid cannot yet check who is using this computer here, so saved passwords are not shown, copied or exported.".into())
+}

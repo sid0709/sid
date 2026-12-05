@@ -45,6 +45,7 @@ mod view;
 
 pub(crate) use profile::ProfileWriter;
 pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
+pub(crate) use settings::PasswordAction;
 
 use std::{path::PathBuf, time::Duration};
 

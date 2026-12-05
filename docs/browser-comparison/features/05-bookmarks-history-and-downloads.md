@@ -76,7 +76,7 @@
 
 `lib.bm_import_export`
 
-\g<1>Chrome/Edge/Safari and HTML import (flattened into one folder); sid://settings/bookmarks > Export bookmarks saves the Netscape HTML file other browsers import (2026-12-04, compiled, not run) ([`crates/desktop/src/profile_transfer.rs`](../../../crates/desktop/src/profile_transfer.rs))
+- **Sid** 🟡 Partial: Chrome/Edge/Safari and HTML import (flattened into one folder); sid://settings/bookmarks > Export bookmarks saves the Netscape HTML file other browsers import (2026-12-04, compiled, not run) ([`crates/desktop/src/profile_transfer.rs`](../../../crates/desktop/src/profile_transfer.rs))
 - **sid-browser** 🟡 Partial: Only Chrome/Safari import. No HTML file import or export (`crates/core/src/import/chrome.rs`)
 - **Chrome** ✅ Yes: Bookmark manager ⋮ > Import/Export HTML †
 - **Edge** ✅ Yes: HTML import/export †

@@ -95,9 +95,9 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Download pause/resume/cancel/retry, open item | done | Suggested 8 |
 | Account sync | blocked | Needs a sync server (accounts, end-to-end encryption, storage). The manual WebDAV merge exists |
 | Import passwords, cookies, Firefox | todo | |
-| Export HTML/CSV, passwords | partial | Bookmarks HTML done; password CSV export needs an owner check before it is safe |
+| Export HTML/CSV, passwords | done | Bookmarks HTML and passwords CSV (after the owner check), as above |
 | Offer to save passwords | partial | Save/update bar done; filling still on request (no dropdown) |
-| View / export saved passwords | todo | |
+| View / export saved passwords | done | Copy Password and Show per sign-in and Export… ask for Touch ID or the Mac password first (`private_data/presence.rs`; Windows and Linux refuse, having no check yet); CSV in Chrome's columns, written 0600; Import… reads other browsers' CSV by header names and keeps saved sign-ins. Tests: CSV quoting and round trip, other browsers' columns, skipped rows, file permissions. Manual: copy, show and export with Touch ID; import a Chrome and a Firefox CSV |
 | Address autofill suggestions | todo | |
 | Payment card autofill | todo | |
 | HTTPS-first fallback and warning | done | `scheme/https.rs` keeps the window's policy and the sites let through over HTTP; the page's request handler records the upgrade and the load handler sends `HttpsUnavailable` when the upgraded load fails; `window/https_fallback.rs` shows the bar. Tests: upgrade rules, exceptions, fallback only for the upgraded address. Manual: with Always use HTTPS on, open `http://http.badssl.com/` (no HTTPS) and continue; open a site with HTTPS and see no bar |
@@ -144,7 +144,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Anti-fingerprinting | blocked | Needs engine changes (canvas, WebGL and audio noise, font lists) that the prebuilt CEF distribution does not allow |
 | Delete data on exit | todo | |
 | Masked email aliases | blocked | Needs an email relay service and accounts |
-| Lock with Touch ID | todo | |
+| Lock with Touch ID | in progress | Passwords and cards are behind Touch ID (above). Next: lock private windows when Sid is in the background |
 | Remap keyboard shortcuts | todo | |
 | Several tabs as agent context | todo | |
 | Local models | todo | |

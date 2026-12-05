@@ -6,15 +6,18 @@ use crate::{
     private_data::{Address, Card, Change, Login, Record, RecordKind, secure_origin},
 };
 
+/// The saved entry a form names: 22 URL-safe characters, as the store makes them.
+pub(super) fn record_id(field: Field<'_>) -> Option<String> {
+    let value = field("id");
+    (value.len() == 22
+        && value
+            .bytes()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_')))
+    .then(|| value.to_owned())
+}
+
 pub(super) fn change(action: &str, field: Field<'_>) -> Option<Change> {
-    let id = || {
-        let value = field("id");
-        (value.len() == 22
-            && value
-                .bytes()
-                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_')))
-        .then(|| value.to_owned())
-    };
+    let id = || record_id(field);
     let kind = match field("kind") {
         "login" => Some(RecordKind::Login),
         "card" => Some(RecordKind::Card),
