@@ -110,6 +110,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Rename..." => "이름 변경...",
         "Reopen Closed Tab" => "닫은 탭 다시 열기",
         "Save As..." => "다른 이름으로 저장...",
+        "Save Page as Single File…" => "페이지를 단일 파일로 저장…",
         "Save Image As..." => "이미지를 다른 이름으로 저장...",
         "Save Link As..." => "링크를 다른 이름으로 저장...",
         "Save and Close Group" => "그룹 저장 후 닫기",

@@ -131,7 +131,7 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Standard WebDriver / BiDi support](features/11-developer-tools.md#dev-webdriver) | —  | — No WebDriver/chromedriver support | Chrome, Edge, Safari, Firefox, Brave |
 | [Plays H.264/AAC and DRM (Widevine/FairPlay) video](features/12-performance-and-media.md#perf-proprietary_codecs) | — Uses the CEF standard minimal distribution: H.264/AAC and DRM presumed unsupported (execution unverified) | 🟡 H.264/AAC included in the own engine build. Widevine DRM playback (Netflix etc.) unverified<br>`engine/build.sh:417` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Partial basics (at least 4 support it; Sid is partial): 30
+## Partial basics (at least 4 support it; Sid is partial): 29
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
@@ -141,7 +141,6 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Ships an iOS/iPadOS app](features/01-platform-and-basics.md#plat-ios) | 🟡 Early SwiftUI+WKWebView app: only tabs, address bar, back/forward and session saving. No bookmarks, history or AI | — No iOS target | Chrome, Edge, Safari, Firefox, Brave |
 | [Ships an Android app](features/01-platform-and-basics.md#plat-android) | 🟡 Early Compose+WebView app (minSdk 26): roughly tabs, address bar and session. No bookmarks, history or AI | — No Android target | Chrome, Edge, Firefox, Brave |
 | [Lock/tune icon panel: permissions, cookies, certificate](features/03-address-bar-and-search.md#addr-site_info) | 🟡 Site panel: connection, Copy Address, Copy Clean Link, Create QR Code, per-site Location, Camera, Microphone and Notifications choices, and a third-party cookie exception. No certificate details | ✅ Address bar lock → connection, permissions and cookies panel (shared web page)<br>`apps/views/ui/shell/site-info.js:105`, `apps/macos/Sources/App/Web/SiteInfoPage.swift:7@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
-| [Save page to disk](features/04-page-tools.md#page-save) | 🟡 Right-click Save As downloads the URL again (no choice of full-page save format) | ✅ ⌘S save page<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:130@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Link / image / selection / media / field context menus](features/04-page-tools.md#page-context_menu) | 🟡 Own native link, image, selection and input menus, with spelling suggestions and Add to Dictionary (2026-12-04, compiled, not run). No video/audio items | ✅ Shared Rust right-click menu (extension items, translate, lens, PIP etc.)<br>`crates/core/src/menu/page.rs:244` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Bookmark folders, open all](features/05-bookmarks-history-and-downloads.md#lib-folders) | 🟡 Only one folder level (no nesting). Open all, in a new window, or as a group | ✅ Folders and subfolders, folder menus<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:288@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Edit, move, search bookmarks](features/05-bookmarks-history-and-downloads.md#lib-manager) | 🟡 sid://bookmarks is a flat search list. Edit and move are in the context menu; no tree manager | ✅ ⌥⌘B sid://bookmarks manager<br>`apps/macos/Sources/App/Browser/SidPages.swift:152@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |

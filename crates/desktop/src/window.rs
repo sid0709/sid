@@ -27,6 +27,7 @@ pub(crate) mod navigation_lists;
 mod page_capture;
 mod page_popups;
 mod popup;
+mod save_page;
 
 mod page_interaction;
 mod profile;

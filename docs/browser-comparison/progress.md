@@ -85,7 +85,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Android app | todo | |
 | Site info panel: certificate | todo | |
 | Translate selected text | done | Selection menu, proxy-aware (`window/translation/selection.rs`) |
-| Save page to disk | todo | |
+| Save page to disk | done | Save Page as Single File… (MHTML, `window/save_page.rs`). Manual: save and reopen a page |
 | Context menus: media items, spelling suggestions | partial | Spelling suggestions done; media items left |
 | Bookmark folders: nesting | todo | |
 | Bookmark manager: tree, edit, move | todo | |

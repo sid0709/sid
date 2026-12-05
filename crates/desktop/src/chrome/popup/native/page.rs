@@ -36,6 +36,10 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.save_page_context(id, save, window, cx)
         })
         .enabled(web && available),
+        Entry::item("Save Page as Single File…", |view, window, cx| {
+            view.save_page_archive(window, cx)
+        })
+        .enabled(web && available),
         Entry::item("Capture Page", |view, window, cx| {
             view.capture_page(false, window, cx)
         })

@@ -19,7 +19,7 @@
 | [Built-in PDF viewer](#page-pdf_view) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Annotate / fill / sign PDF](#page-pdf_edit) | ❔ | ❔ | ✅ | ✅ | 🟡 | ✅ | ❔ | ❔ |
 | [Print and save as PDF](#page-print) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Save page to disk](#page-save) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Save page to disk](#page-save) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Force dark appearance on web content](#page-force_dark) | — | — | 🟡 | 🟡 | 🟡 | 🧩 | 🟡 | ✅ |
 | [Copy link to highlighted text](#page-text_fragment) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ | ✅ | ✅ |
 | [Link / image / selection / media / field context menus](#page-context_menu) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -31,7 +31,7 @@
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | — | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **60** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **62** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -238,7 +238,7 @@
 
 `page.save`
 
-- **Sid** 🟡 Partial: Right-click Save As downloads the URL again (no choice of full-page save format) ([`crates/desktop/src/window/context_page.rs:25`](../../../crates/desktop/src/window/context_page.rs#L25))
+- **Sid** ✅ Yes: Right-click > Save Page as Single File… saves the page with its images and styles as one MHTML file where you choose; Save As still downloads the address again (2026-12-04, compiled, not run) ([`crates/desktop/src/window/save_page.rs`](../../../crates/desktop/src/window/save_page.rs))
 - **sid-browser** ✅ Yes: ⌘S save page (`apps/macos/Sources/App/App/SidBrowserApp.swift:130@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘S: complete webpage / HTML only / single file (MHTML) †
 - **Edge** ✅ Yes: ⌘S save page †

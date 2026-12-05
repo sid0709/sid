@@ -75,6 +75,8 @@ pub enum PageRequest {
     LayoutMetrics,
     /// A PNG of what shows, or of the whole page when its content size is given.
     Capture(Option<(f64, f64)>),
+    /// The page and its resources as one MHTML file.
+    Archive,
     /// Goes to an entry of that list, by its id.
     GoToHistoryEntry(i64),
 }
@@ -95,6 +97,7 @@ impl PageRequest {
             Self::Frame => ("Page.getFrameTree", json!({})),
             Self::NavigationHistory => ("Page.getNavigationHistory", json!({})),
             Self::LayoutMetrics => ("Page.getLayoutMetrics", json!({})),
+            Self::Archive => ("Page.captureSnapshot", json!({ "format": "mhtml" })),
             Self::Capture(None) => (
                 "Page.captureScreenshot",
                 json!({ "format": "png", "fromSurface": true }),
