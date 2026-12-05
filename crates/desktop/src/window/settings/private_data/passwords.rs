@@ -28,6 +28,8 @@ pub(crate) enum PasswordAction {
     Show(String),
     Export,
     Import,
+    /// Looks the saved passwords up in Have I Been Pwned.
+    CheckBreaches,
 }
 
 impl BrowserWindow {
@@ -126,9 +128,58 @@ impl BrowserWindow {
                 })
                 .detach();
             }
+            PasswordAction::CheckBreaches => self.check_breaches(store, window, cx),
             PasswordAction::Export => self.export_passwords(store, window, cx),
             PasswordAction::Import => self.import_passwords(store, window, cx),
         }
+    }
+
+    fn check_breaches(&mut self, store: Store, window: &mut Window, cx: &mut Context<Self>) {
+        let route = self.network_route(cx);
+        if let Some(refusal) = route.refusal() {
+            self.internal_pages.status(refusal, true);
+            self.refresh_settings_page();
+            return;
+        }
+        let agent = match route.agent(Duration::from_secs(20)) {
+            Ok(agent) => agent,
+            Err(error) => {
+                self.internal_pages.status(error, true);
+                self.refresh_settings_page();
+                return;
+            }
+        };
+        self.internal_pages
+            .status("Checking saved passwords against known breaches…", false);
+        self.refresh_settings_page();
+        cx.spawn_in(window, async move |view, cx| {
+            let checked = cx
+                .background_spawn(async move {
+                    let logins = saved_logins(&store)?;
+                    let passwords: Vec<String> =
+                        logins.iter().map(|login| login.password.clone()).collect();
+                    let found = crate::private_data::check_breaches(&agent, &passwords)?;
+                    Ok::<_, String>((found, passwords.len(), store.update(Change::Refresh)?))
+                })
+                .await;
+            match checked {
+                Ok((found, total, rows)) => {
+                    let _ = view.update_in(cx, |browser, _, _| {
+                        browser.internal_pages.update_private_rows(rows);
+                    });
+                    let text = match found {
+                        0 => format!("None of the {total} saved passwords is in a known breach."),
+                        1 => "1 saved password is in a known breach: change it on its site.".into(),
+                        found => format!(
+                            "{found} saved passwords are in known breaches: change them on their sites."
+                        ),
+                    };
+                    report(&view, cx, text, found > 0);
+                }
+                Err(error) => report(&view, cx, error, true),
+            }
+        })
+        .detach();
     }
 
     fn export_passwords(&mut self, store: Store, window: &mut Window, cx: &mut Context<Self>) {

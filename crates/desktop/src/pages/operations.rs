@@ -131,6 +131,9 @@ impl State {
             ("passwords-export", "export") if !self.snapshot.guest => {
                 Operation::Password(crate::window::PasswordAction::Export)
             }
+            ("passwords-breaches", "check") if !self.snapshot.guest => {
+                Operation::Password(crate::window::PasswordAction::CheckBreaches)
+            }
             ("passwords-import", "import") if !self.snapshot.guest => {
                 Operation::Password(crate::window::PasswordAction::Import)
             }

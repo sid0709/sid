@@ -48,13 +48,17 @@ pub(super) fn sign_in(snap: &PageSnapshot) -> String {
                 "{flagged} password{} to change",
                 if flagged == 1 { "" } else { "s" }
             ),
-            "Weak or reused, judged on this computer. Sid checks no breach list.",
+            "Weak or reused, judged on this computer, or found in a breach when you check.",
             "",
         )
     };
     let records = health + &entries(snap, RecordKind::Login, "sign-in");
     let editable = editor(RecordKind::Login, "sign-in", None, "Add a sign-in");
     let transfer = row(
+        "Check for breached passwords",
+        "Sends only the first five characters of each password’s SHA-1 hash to Have I Been Pwned, through the profile’s proxy when it has one.",
+        &submit("passwords-breaches", "check", "sign-in", "Check"),
+    ) + &row(
         "Import passwords",
         "From a CSV file another browser or password manager exported. Sign-ins already saved are kept.",
         &submit("passwords-import", "import", "sign-in", "Import…"),

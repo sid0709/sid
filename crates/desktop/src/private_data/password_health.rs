@@ -66,13 +66,17 @@ pub(crate) fn warnings(logins: &[(String, &str)]) -> HashMap<String, String> {
     logins
         .iter()
         .filter_map(|(id, password)| {
-            let warning = weakness(password).map(str::to_owned).or_else(|| {
-                let others = uses[password] - 1;
-                (others > 0).then(|| match others {
-                    1 => "Reused: another saved sign-in has this password".to_owned(),
-                    count => format!("Reused: {count} other saved sign-ins have this password"),
-                })
-            })?;
+            let breached = super::breaches::is_breached(password)
+                .then(|| "Found in a data breach: change it".to_owned());
+            let warning = breached
+                .or_else(|| weakness(password).map(str::to_owned))
+                .or_else(|| {
+                    let others = uses[password] - 1;
+                    (others > 0).then(|| match others {
+                        1 => "Reused: another saved sign-in has this password".to_owned(),
+                        count => format!("Reused: {count} other saved sign-ins have this password"),
+                    })
+                })?;
             Some((id.clone(), warning))
         })
         .collect()

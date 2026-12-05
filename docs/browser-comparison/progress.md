@@ -67,7 +67,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Dangerous download warnings | done | Suggested 8 |
 | Drag a finished download into other apps | blocked | GPUI 0.2.2 cannot drag files out to other apps. Needs an AppKit drag source (NSDraggingSource) for the downloads list and a run to verify |
 | Suggest strong passwords | done | Suggested 9 |
-| Breach / weak password alerts | partial | Weak/reused marked locally (`private_data/password_health.rs`); a breach list needs a service (e.g. HIBP k-anonymity API) |
+| Breach / weak password alerts | done | Pwned Passwords range API with `Add-Padding`, grouped by prefix, via `AppRoute` (refused while a profile's relay is down); found hashes kept in memory and turned into warnings in `summaries()`. Tests: hash format, padding lines. Manual: save a sign-in with password `password1`, Check, see it marked |
 | Safe browsing | blocked | Suggested 10: needs an API key or list supplier |
 | Own add-on store | blocked | A store is a service and an ecosystem (hosting, review, signing), not something code in Sid can provide |
 | Pin extension buttons to the toolbar | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |

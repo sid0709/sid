@@ -9,13 +9,13 @@
 | [Offer to save and autofill passwords](#fill-save) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [View / edit / export saved passwords](#fill-manage) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Suggest strong passwords](#fill-generate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Breach / weak password alerts](#fill-breach) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ |
+| [Breach / weak password alerts](#fill-breach) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ |
 | [Create and use passkeys](#fill-passkeys) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Store or autofill one-time codes](#fill-totp) | ✅ | 🟡 | — | — | ✅ | 🧩 | — | ✅ |
 | [Address / contact autofill](#fill-address) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
 | [Payment card autofill](#fill-cards) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Works with 1Password/Bitwarden-style managers](#fill-third_party) | ❔ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **72** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
+| **Score** | **78** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
 
 ## Details
 
@@ -72,7 +72,7 @@
 
 `fill.breach`
 
-- **Sid** 🟡 Partial: Settings > Sign-ins marks a saved password that is short, among the first guessed, of one kind of character, or used for another saved sign-in, and counts them; judged on this computer, with no breach list (2026-12-04, compiled, not run) ([`crates/desktop/src/private_data/password_health.rs`](../../../crates/desktop/src/private_data/password_health.rs))
+- **Sid** ✅ Yes: Settings > Autofill marks weak and reused passwords, and Check for breached passwords looks them up in Have I Been Pwned (only the first five characters of each SHA-1 hash are sent, padded answers, through the profile's proxy); breached ones are marked until Sid quits. No automatic background check (2026-12-04, compiled, not run) ([`crates/desktop/src/private_data/breaches.rs`](../../../crates/desktop/src/private_data/breaches.rs), [`crates/desktop/src/private_data/password_health.rs`](../../../crates/desktop/src/private_data/password_health.rs))
 - **sid-browser** 🟡 Partial: Reused and weak passwords are checked locally. Breach lookup is disabled because it needs a service (`crates/core/src/pages/passwords.rs:270`)
 - **Chrome** ✅ Yes: Password checkup warnings (breached, weak, reused); automatic change offered on supported sites †
 - **Edge** ✅ Yes: Password Monitor breach alerts and password health check †
