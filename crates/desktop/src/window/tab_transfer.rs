@@ -85,8 +85,9 @@ pub(crate) fn tear_off_listener(view: WeakEntity<BrowserWindow>) -> AnyElement {
                 if phase != DispatchPhase::Bubble {
                     return;
                 }
-                let dragging = cx.try_global::<DraggingTab>().map(|dragging| dragging.0);
-                cx.remove_global::<DraggingTab>();
+                // The record goes with every release, even one that ends no drag, so a drag that
+                // ended some other way cannot be taken for a later one.
+                let dragging = DraggingTab::take(cx);
                 let Some(dragging) = dragging.filter(|_| cx.has_active_drag()) else {
                     return;
                 };
@@ -196,5 +197,55 @@ impl BrowserWindow {
         self.tabs.detach(id);
         self.ensure_tab(window, cx);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use browser_core::Tabs;
+    use gpui::{
+        Modifiers, MouseButton, TestAppContext, VisualTestContext, WeakEntity, point, px, size,
+    };
+
+    use super::{BrowserWindow, tear_off_listener};
+    use crate::chrome::tabs::DraggingTab;
+
+    /// A window with the listener drawn in it, as the browser window draws it. The listener only
+    /// reaches for its window when a tab drag ends outside, which none of these tests do.
+    fn window_with_listener(cx: &mut TestAppContext) -> &mut VisualTestContext {
+        let cx = cx.add_empty_window();
+        cx.draw(point(px(0.), px(0.)), size(px(400.), px(300.)), |_, _| {
+            tear_off_listener(WeakEntity::<BrowserWindow>::new_invalid())
+        });
+        cx
+    }
+
+    fn release(cx: &mut VisualTestContext, button: MouseButton) {
+        cx.simulate_mouse_up(point(px(20.), px(20.)), button, Modifiers::none());
+    }
+
+    /// Every release of a mouse button in the window reaches the listener, and nearly all of them
+    /// end no tab drag. One of those used to panic, and a panic in a mouse handler ends the whole
+    /// browser.
+    #[test]
+    fn a_release_that_ends_no_tab_drag_is_harmless() {
+        for button in [MouseButton::Left, MouseButton::Middle, MouseButton::Right] {
+            let mut cx = TestAppContext::single();
+            let cx = window_with_listener(&mut cx);
+            release(cx, button);
+            assert!(!cx.update(|_, cx| cx.has_global::<DraggingTab>()));
+        }
+    }
+
+    /// A drag that ended some other way than a release leaves its record behind. The next release
+    /// clears it, so it can never be taken for a later drag.
+    #[test]
+    fn a_release_clears_the_record_of_a_drag_that_is_over() {
+        let mut cx = TestAppContext::single();
+        let id = Tabs::default().open("https://example.com".into());
+        let cx = window_with_listener(&mut cx);
+        cx.update(|_, cx| cx.set_global(DraggingTab(id)));
+        release(cx, MouseButton::Left);
+        assert!(!cx.update(|_, cx| cx.has_global::<DraggingTab>()));
     }
 }
