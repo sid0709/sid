@@ -61,9 +61,9 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Interface in Korean | partial | Suggested 12 |
 | Back/forward history list | done | Suggested 6 |
 | Hard reload | done | Suggested 6 |
-| Copy link to highlighted text | todo | |
+| Copy link to highlighted text | done | `browser-core/src/text_fragment.rs`, selection menu. Manual: copy and open the link |
 | Install a site as an app | todo | |
-| Block or limit autoplay | todo | |
+| Block or limit autoplay | done | Runtime preference → `autoplay-policy=user-gesture-required` at launch. Manual: a page that autoplays, before and after |
 | Dangerous download warnings | done | Suggested 8 |
 | Drag a finished download into other apps | todo | Needs a native drag source or a run to check Chromium's `DownloadURL` drag from a sid:// page |
 | Suggest strong passwords | done | Suggested 9 |
@@ -71,7 +71,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Safe browsing | blocked | Suggested 10: needs an API key or list supplier |
 | Own add-on store | todo | |
 | Pin extension buttons to the toolbar | todo | |
-| Remote debugging protocol | todo | |
+| Remote debugging protocol | done | `SID_REMOTE_DEBUGGING_PORT`, loopback only, shown in System information. Manual: `chrome://inspect` from Chrome |
 | WebDriver / BiDi | todo | |
 | H.264/AAC and DRM | todo | |
 

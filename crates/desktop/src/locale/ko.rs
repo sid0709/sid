@@ -59,6 +59,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Copy Image Address" => "이미지 주소 복사",
         "Copy Link Address" => "링크 주소 복사",
         "Copy Link" => "링크 복사",
+        "Copy Link to Highlight" => "강조 표시 링크 복사",
         "Copy" => "복사",
         "Could not open Developer Tools" => "개발자 도구를 열 수 없습니다",
         "Create QR Code for This Page..." => "이 페이지의 QR 코드 만들기...",

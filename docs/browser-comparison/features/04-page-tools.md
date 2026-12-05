@@ -21,7 +21,7 @@
 | [Print and save as PDF](#page-print) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Save page to disk](#page-save) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Force dark appearance on web content](#page-force_dark) | — | — | 🟡 | 🟡 | 🟡 | 🧩 | 🟡 | ✅ |
-| [Copy link to highlighted text](#page-text_fragment) | — | ✅ | ✅ | ✅ | ✅ | ❔ | ✅ | ✅ |
+| [Copy link to highlighted text](#page-text_fragment) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ | ✅ | ✅ |
 | [Link / image / selection / media / field context menus](#page-context_menu) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Visual search on an image or region](#page-visual_search) | 🟡 | ✅ | ✅ | ✅ | ✅ | 🟡 | ❔ | ✅ |
 | [Install a site as an app / web app](#page-web_apps) | — | — | ✅ | ✅ | ✅ | — | ✅ | ❔ |
@@ -30,8 +30,8 @@
 | [Control media playing in any tab from one place](#page-media_hub) | — | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | — | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
-| [Block or limit autoplaying video/audio](#page-autoplay) | — | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **44** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
+| **Score** | **52** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -268,7 +268,7 @@
 
 `page.text_fragment`
 
-- **Sid** — No: No menu to copy a link to selected text ([`crates/desktop/src/chrome/popup/native/page.rs:136`](../../../crates/desktop/src/chrome/popup/native/page.rs#L136))
+- **Sid** ✅ Yes: Right-click a selection on a web page > Copy Link to Highlight copies the address with a text fragment (`#:~:text=`; the first and last words of a long selection) (2026-12-04, compiled, not run) ([`crates/browser-core/src/text_fragment.rs`](../../../crates/browser-core/src/text_fragment.rs))
 - **sid-browser** ✅ Yes: After selecting, right-click Copy Link to Highlight (`crates/core/src/menu/page.rs:258`)
 - **Chrome** ✅ Yes: Select, then right-click > 'Copy link to highlight' (#:~:text=) †
 - **Edge** ✅ Yes: Select, then right-click > Copy link to highlight †
@@ -403,7 +403,7 @@
 
 `page.autoplay`
 
-- **Sid** — No: No autoplay blocking setting ([`crates/browser-core/src/preferences/site.rs:41`](../../../crates/browser-core/src/preferences/site.rs#L41))
+- **Sid** ✅ Yes: Site Settings > Block autoplay makes video and sound wait for a click or key on the page (Chromium's `autoplay-policy=user-gesture-required`, for every profile from the next launch) (2026-12-04, compiled, not run) ([`crates/engine-cef/src/runtime/startup.rs`](../../../crates/engine-cef/src/runtime/startup.rs))
 - **sid-browser** — No: No autoplay policy setting (tab and site mute only)
 - **Chrome** 🟡 Partial: No autoplay blocking setting (automatic policy based on visit history). Only per-site sound blocking †
 - **Edge** ✅ Yes: Settings > Site permissions > Media autoplay: Allow/Limit (policy also 'Limit' in 148) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

@@ -13,6 +13,8 @@ pub struct RuntimePreferences {
     pub secure_dns: SecureDns,
     /// The language of Sid's own menus and bars, read at launch.
     pub ui_language: UiLanguage,
+    /// Media plays only after the person interacts with the page, read at launch.
+    pub block_autoplay: bool,
 }
 
 /// The language of Sid's own screens.
@@ -70,8 +72,21 @@ impl Default for RuntimePreferences {
             exclude_from_capture: false,
             secure_dns: SecureDns::System,
             ui_language: UiLanguage::System,
+            block_autoplay: false,
         }
     }
+}
+
+/// The loopback port of Chromium's DevTools protocol for other programs (Puppeteer,
+/// Playwright, `chrome://inspect`), when Sid is started with `SID_REMOTE_DEBUGGING_PORT` set
+/// to a port from 1024 to 65535. Off otherwise: any program on this computer could drive the
+/// browser through it.
+pub fn remote_debugging_port() -> Option<u16> {
+    debugging_port(std::env::var("SID_REMOTE_DEBUGGING_PORT").ok().as_deref())
+}
+
+fn debugging_port(value: Option<&str>) -> Option<u16> {
+    value?.trim().parse().ok().filter(|port| *port >= 1024)
 }
 
 impl RuntimePreferences {
@@ -116,6 +131,16 @@ impl SecureDns {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_debugging_takes_only_a_port_of_its_own() {
+        assert_eq!(debugging_port(Some("9222")), Some(9222));
+        assert_eq!(debugging_port(Some(" 9333 ")), Some(9333));
+        assert_eq!(debugging_port(Some("80")), None);
+        assert_eq!(debugging_port(Some("70000")), None);
+        assert_eq!(debugging_port(Some("yes")), None);
+        assert_eq!(debugging_port(None), None);
+    }
 
     #[test]
     fn the_screens_follow_the_choice_or_the_system() {

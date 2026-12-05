@@ -65,6 +65,7 @@ pub(crate) enum Operation {
     Download(crate::window::downloads::DownloadCommand, u32),
     SetUiLanguage(browser_core::UiLanguage),
     RevealLicenses,
+    SetBlockAutoplay(bool),
 }
 
 impl State {
@@ -89,6 +90,13 @@ impl State {
                     return false;
                 };
                 Operation::SetBackgroundApps(enabled)
+            }
+            ("block-autoplay", value) if !self.snapshot.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.block_autoplay = enabled;
+                Operation::SetBlockAutoplay(enabled)
             }
             ("ui-language", key) => {
                 let Some(language) = browser_core::UiLanguage::from_key(key) else {

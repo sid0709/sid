@@ -79,6 +79,14 @@ impl BrowserWindow {
                 Operation::Private(change) => self.update_private_data(change, window, cx),
                 Operation::ChooseDownloads => self.choose_downloads(window, cx),
                 Operation::Download(command, id) => self.run_download_command(command, id, cx),
+                Operation::SetBlockAutoplay(enabled) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_block_autoplay(enabled);
+                    self.internal_pages
+                        .status("Autoplay changes when Sid starts again.", false);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
                 Operation::SetUiLanguage(language) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()
                         .set_ui_language(language);

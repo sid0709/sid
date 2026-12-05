@@ -27,6 +27,8 @@ pub(crate) struct PageSnapshot {
     pub(super) background_apps: bool,
     /// The language of Sid's menus and bars, as chosen.
     pub(super) ui_language: browser_core::UiLanguage,
+    /// Whether media waits for a gesture, from the next launch.
+    pub(super) block_autoplay: bool,
     /// The enterprise policy in force, shown on the Policy page and locking the settings it sets.
     pub(super) policy: crate::app::policy::PolicySource,
     pub(super) private_rows: Vec<crate::private_data::Summary>,
@@ -88,6 +90,7 @@ pub(super) fn snapshot(
         exclude_from_capture: false,
         background_apps: false,
         ui_language: browser_core::UiLanguage::System,
+        block_autoplay: false,
         policy: Default::default(),
         private_rows: Vec::new(),
         vault: None,

@@ -9,12 +9,12 @@
 | [Developer tools / inspector](#dev-devtools) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [View page source](#dev-view_source) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Responsive design / device emulation](#dev-responsive) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Remote debugging protocol](#dev-remote_debug) | — | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
+| [Remote debugging protocol](#dev-remote_debug) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Standard WebDriver / BiDi support](#dev-webdriver) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Drive the browser from a first-party CLI](#dev-cli) | 🟡 | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | — | ✅ |
 | [HTTP API or MCP server so other agents/tools drive the browser](#dev-agent_api) | — | ✅ | ✅ | 🟡 | ✅ | 🟡 | — | ✅ |
 | [chrome:// / sid:// style internal diagnostic pages](#dev-builtin_pages) | 🟡 | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
-| **Score** | **38** | **75** | **94** | **88** | **75** | **88** | **75** | **75** |
+| **Score** | **50** | **75** | **94** | **88** | **75** | **88** | **75** | **75** |
 
 ## Details
 
@@ -71,7 +71,7 @@
 
 `dev.remote_debug`
 
-- **Sid** — No: CEF command-line arguments disabled, no debugging port (CDP is in-process only) ([`crates/engine-cef/src/runtime/startup.rs:110`](../../../crates/engine-cef/src/runtime/startup.rs#L110))
+- **Sid** ✅ Yes: Start Sid with `SID_REMOTE_DEBUGGING_PORT` (1024–65535) to open Chromium's DevTools protocol on 127.0.0.1 for Puppeteer, Playwright or chrome://inspect; off otherwise, and System information says when it is on (2026-12-04, compiled, not run) ([`crates/browser-core/src/preferences/runtime.rs`](../../../crates/browser-core/src/preferences/runtime.rs))
 - **sid-browser** — No: No setting or guidance for an external remote CDP port. Instead the `sid` CLI and HTTP API
 - **Chrome** ✅ Yes: CDP: --remote-debugging-port (separate profile required), chrome://inspect remote debugging toggle (144+) ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-devtools-mcp-debug-your-browser-session>))
 - **Edge** ✅ Yes: CDP remote debugging port, edge://inspect †

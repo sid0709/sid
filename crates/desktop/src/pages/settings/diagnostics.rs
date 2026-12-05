@@ -121,6 +121,13 @@ fn facts(snap: &PageSnapshot) -> String {
                 "Off"
             },
         ),
+        (
+            "Remote debugging",
+            &browser_core::remote_debugging_port().map_or_else(
+                || "Off. Start Sid with SID_REMOTE_DEBUGGING_PORT to turn it on.".to_owned(),
+                |port| format!("On at 127.0.0.1:{port}: programs on this computer can drive Sid"),
+            ),
+        ),
     ]
     .into_iter()
     .map(|(title, value)| row(title, value, ""))

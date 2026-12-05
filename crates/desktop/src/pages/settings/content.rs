@@ -38,6 +38,20 @@ pub(super) fn site_settings(url: &InternalUrl, snap: &PageSnapshot) -> String {
         ]
         .concat(),
     );
+    let autoplay = if snap.guest {
+        String::new()
+    } else {
+        card(&row(
+            "Block autoplay",
+            "Video and sound play only after you click or type on the page. For every profile; applies when Sid starts again.",
+            &switch(
+                "block-autoplay",
+                "content",
+                "Block autoplay",
+                snap.block_autoplay,
+            ),
+        ))
+    };
     let mut defaults: String = [
         ("JavaScript", "javascript", snap.site.javascript),
         ("Images", "images", snap.site.images),
@@ -89,6 +103,7 @@ pub(super) fn site_settings(url: &InternalUrl, snap: &PageSnapshot) -> String {
     [
         profile,
         devices,
+        autoplay,
         card(
             &(row(
                 "On every page",

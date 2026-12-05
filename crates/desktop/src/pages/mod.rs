@@ -151,6 +151,7 @@ impl Pages {
             state.snapshot.exclude_from_capture = runtime.exclude_from_capture;
             state.snapshot.background_apps = runtime.background_apps;
             state.snapshot.ui_language = runtime.ui_language;
+            state.snapshot.block_autoplay = runtime.block_autoplay;
             state.snapshot.policy = policy;
             state.snapshot.profile_id = profile_info.id;
             if !state.snapshot.guest {

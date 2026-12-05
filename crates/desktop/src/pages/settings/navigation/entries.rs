@@ -148,7 +148,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Site Settings",
                 "sliders",
                 "What sites may do, and the devices they may use.",
-                "site settings permissions camera microphone location notifications clipboard apps links protocols javascript images pop-ups popups pdf sound mute zoom"
+                "site settings permissions camera microphone location notifications clipboard apps links protocols javascript images pop-ups popups pdf sound mute zoom autoplay block video audio"
             ),
         ],
     ),

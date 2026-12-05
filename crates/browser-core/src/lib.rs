@@ -12,6 +12,7 @@ mod proxy;
 
 mod session;
 mod tabs;
+mod text_fragment;
 mod tracking;
 
 pub use calc::instant_answer;
@@ -34,7 +35,8 @@ pub use preferences::{
     ManagedPolicy, PerformancePreferences, RunOutcome, RuntimePreferences, SecureDns,
     ShieldPreferences, SitePermission, SitePreferences, SiteRule, SiteSearch, StartMotion,
     TRANSLATION_LANGUAGES, ThemeTint, TintColor, UiLanguage, WebPreferences,
-    automatic_download_type, model_id, shield_host, site_origin, translation_language,
+    automatic_download_type, model_id, remote_debugging_port, shield_host, site_origin,
+    translation_language,
 };
 pub use profile::{
     Bookmark, BookmarkBar, HISTORY_LIMIT, Link, Profile, ProfileFiles, ProfileTransfer,
@@ -48,4 +50,5 @@ pub use tabs::{
     CONTAINERS, ClosedEntry, ClosedRecord, ClosedTab, GroupColor, SavedGroup, Tab, TabId, Tabs,
     container_color,
 };
+pub use text_fragment::text_fragment_link;
 pub use tracking::clean_link;

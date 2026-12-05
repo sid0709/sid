@@ -154,8 +154,15 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
         if let Some(query) = &mut query {
             query.query_pairs_mut().append_pair("q", &selected);
         }
-        return vec![
-            copy("Copy", selected.clone()),
+        let highlight = browser
+            .tabs
+            .active()
+            .and_then(|tab| browser_core::text_fragment_link(&tab.address, &selected));
+        let mut entries = vec![copy("Copy", selected.clone())];
+        if let Some(link) = highlight {
+            entries.push(copy("Copy Link to Highlight", link));
+        }
+        entries.extend([
             Entry::item("Ask Sid About Selection", move |view, window, cx| {
                 view.compose_selection(false, &selected, window, cx);
             })
@@ -166,7 +173,8 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
                 }
             }),
             Separator,
-        ];
+        ]);
+        return entries;
     }
     Vec::new()
 }
