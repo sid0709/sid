@@ -6,16 +6,16 @@
 
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
-| [Offer to save and autofill passwords](#fill-save) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Offer to save and autofill passwords](#fill-save) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [View / edit / export saved passwords](#fill-manage) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Suggest strong passwords](#fill-generate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Breach / weak password alerts](#fill-breach) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ |
 | [Create and use passkeys](#fill-passkeys) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Store or autofill one-time codes](#fill-totp) | — | 🟡 | — | — | ✅ | 🧩 | — | ✅ |
-| [Address / contact autofill](#fill-address) | 🟡 | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
-| [Payment card autofill](#fill-cards) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Address / contact autofill](#fill-address) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
+| [Payment card autofill](#fill-cards) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Works with 1Password/Bitwarden-style managers](#fill-third_party) | ❔ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **44** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
+| **Score** | **61** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
 
 ## Details
 
@@ -27,7 +27,7 @@
 
 `fill.save`
 
-- **Sid** 🟡 Partial: After an HTTPS page sends a sign-in, a bar under the toolbar offers Save, Update (same user, new password), Never for This Site or Not Now (2026-12-04, compiled, not run). Filling is still on request: right-click Autofill…/⇧⌘J (HTTPS and same origin), no suggestions under the field ([`crates/desktop/src/window/settings/private_data/fill.rs:59`](../../../crates/desktop/src/window/settings/private_data/fill.rs#L59))
+- **Sid** ✅ Yes: After an HTTPS page sends a sign-in, a bar under the toolbar offers Save, Update (same user, new password), Never for This Site or Not Now; when a sign-in field takes the keyboard, a bar suggests the site's saved sign-ins and fills the chosen one; also from the field's right-click Autofill…/⇧⌘J (HTTPS and same origin) (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/private_data/fill_bar.rs`](../../../crates/desktop/src/window/settings/private_data/fill_bar.rs), [`crates/engine-cef/src/page_bridge.js`](../../../crates/engine-cef/src/page_bridge.js))
 - **sid-browser** ✅ Yes: Login save prompt and autofill (own Keychain store) (`apps/macos/Sources/App/Profiles/LoginStore.swift:94@ff2938f8`, `apps/macos/Sources/App/Profiles/PasswordManager.swift:188@ff2938f8`)
 - **Chrome** ✅ Yes: Google Password Manager offers to save and autofills; option for Touch ID confirmation on Mac †
 - **Edge** ✅ Yes: Microsoft password manager saving and autofill †
@@ -117,7 +117,7 @@
 
 `fill.address`
 
-- **Sid** 🟡 Partial: Fill a saved address by choosing it via input field right-click Autofill…/⇧⌘J (HTTPS only, no automatic suggestions) ([`crates/desktop/src/window/settings/private_data/fill.rs:59`](../../../crates/desktop/src/window/settings/private_data/fill.rs#L59))
+- **Sid** ✅ Yes: When an address field of an HTTPS page takes the keyboard, a bar under the toolbar suggests up to three saved addresses and fills the chosen one into that form; all of them from the field's right-click Autofill…/⇧⌘J. The page reports only the kind of field (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/private_data/fill_bar.rs`](../../../crates/desktop/src/window/settings/private_data/fill_bar.rs), [`crates/engine-cef/src/page_bridge.js`](../../../crates/engine-cef/src/page_bridge.js))
 - **sid-browser** ✅ Yes: Address saving and autofill (`apps/macos/Sources/App/Profiles/Autofill.swift:129@ff2938f8`)
 - **Chrome** ✅ Yes: Addresses + enhanced autofill (passport, driver's license, vehicle), 2026-06 integration with Google Wallet ID information ([9to5google.com](<https://9to5google.com/2026/06/23/chrome-autofill-google-wallet-2/>))
 - **Edge** ✅ Yes: Addresses + Enhanced Autofill: special forms such as passport and driver's license (148/156) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -132,7 +132,7 @@
 
 `fill.cards`
 
-- **Sid** 🟡 Partial: Fill a saved card by choosing it via input field right-click Autofill…/⇧⌘J (HTTPS only) ([`crates/desktop/src/window/settings/private_data/fill.rs:59`](../../../crates/desktop/src/window/settings/private_data/fill.rs#L59))
+- **Sid** ✅ Yes: When a card field of an HTTPS page takes the keyboard, a bar under the toolbar suggests saved cards and fills the chosen one after Touch ID or the Mac password; also from the field's right-click Autofill…/⇧⌘J (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/private_data/fill_bar.rs`](../../../crates/desktop/src/window/settings/private_data/fill_bar.rs), [`crates/engine-cef/src/page_bridge.js`](../../../crates/engine-cef/src/page_bridge.js))
 - **sid-browser** ✅ Yes: Card saving and autofill (`apps/macos/Sources/App/Profiles/Autofill.swift:217@ff2938f8`)
 - **Chrome** ✅ Yes: Google Pay/local card saving and autofill, CVC or biometric verification on use †
 - **Edge** ✅ Yes: Card autofill is under Settings > Passwords and autofill. Wallet and Express checkout were retired ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/wallet-is-retired-in-microsoft-edge>))

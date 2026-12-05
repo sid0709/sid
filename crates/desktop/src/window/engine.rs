@@ -156,6 +156,7 @@ impl BrowserWindow {
                     self.forget_translation(id);
                     self.forget_sign_in_offer(id);
                     self.forget_https_fallback(id, None);
+                    self.forget_fill_offer(id, None);
                     self.discard_tab_preview(id, window);
                     if self.change_tabs(|tabs| tabs.close(id)) {
                         self.ensure_tab(window, cx);
@@ -169,6 +170,7 @@ impl BrowserWindow {
                     let address_changed = match &event {
                         EngineEvent::Address(id, address) => {
                             self.forget_https_fallback(*id, Some(address));
+                            self.forget_fill_offer(*id, Some(address));
                             Some(*id)
                         }
                         _ => None,
@@ -325,6 +327,9 @@ impl BrowserWindow {
                     password,
                 } => self.offer_login(tab, origin, user, password, gpui_window, cx),
                 PageEvent::NewPassword { origin } => self.offer_strong_password(tab, origin, cx),
+                PageEvent::FillField { origin, field } => {
+                    self.suggest_fill(tab, origin, field, gpui_window, cx)
+                }
             }
         }
         if let Some((tab, command)) =

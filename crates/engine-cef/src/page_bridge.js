@@ -213,11 +213,35 @@
       },
       true,
     );
+    // A field that saved entries could fill: the kind of form only, once a page.
+    const offered = new Set();
+    const fillKind = (field) => {
+      if (!(field instanceof Input) && !(field instanceof HTMLSelectElement)) return null;
+      const auto = token(field);
+      const hint = [field.name, field.id, field.getAttribute("placeholder")].join(" ").toLowerCase();
+      if (/(^|\s)cc-/.test(auto) || /card.?num|cc.?num|cvc|cvv|card.?holder|expir/.test(hint)) return "card";
+      if (isPassword(field)) return isNew(field) ? null : "login";
+      const nearPassword = () => around(field).some(isPassword);
+      if (textual(field) && (/username/.test(auto) || (/email|user|login/.test(`${auto} ${hint}`) && nearPassword()))) {
+        return "login";
+      }
+      const address =
+        /(^|\s)(name|given-name|family-name|street-address|address-line\d|address-level\d|postal-code|country|country-name|tel|organization)(\s|$)/;
+      if (address.test(auto) || /address|street|zip|postal|city|phone/.test(hint)) return "address";
+      return null;
+    };
     document.addEventListener(
       "focusin",
       (event) => {
         const field = event.target;
         if (isPassword(field) && !field.value && isNew(field)) report({ kind: "newpassword" });
+        try {
+          const kind = fillKind(field);
+          if (kind && !offered.has(kind)) {
+            offered.add(kind);
+            report({ kind: "fillfield", field: kind });
+          }
+        } catch (_) {}
       },
       true,
     );

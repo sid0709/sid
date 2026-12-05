@@ -23,7 +23,7 @@ pub use host::capture::CapturePolicy;
 #[cfg(target_os = "macos")]
 pub use host::macos::capture::set_window_capture_excluded;
 pub use host::{OverlayRect, Viewport};
-pub use page_bridge::PageEvent;
+pub use page_bridge::{FillField, PageEvent};
 pub use policy::set_managed_policy;
 pub use runtime::{
     BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, MixedContent, PageCertificate,

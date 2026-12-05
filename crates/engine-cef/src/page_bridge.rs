@@ -68,6 +68,23 @@ pub enum PageEvent {
         #[serde(skip)]
         origin: String,
     },
+    /// A sign-in, card or address field took the keyboard, to suggest a saved entry. Nothing
+    /// the page holds comes with it.
+    #[serde(rename = "fillfield")]
+    FillField {
+        #[serde(skip)]
+        origin: String,
+        field: FillField,
+    },
+}
+
+/// What kind of form a focused field belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FillField {
+    Login,
+    Card,
+    Address,
 }
 
 // The password never reaches a log through a debug print.
@@ -91,6 +108,11 @@ impl std::fmt::Debug for PageEvent {
                 .debug_struct("NewPassword")
                 .field("origin", origin)
                 .finish(),
+            Self::FillField { origin, field } => formatter
+                .debug_struct("FillField")
+                .field("origin", origin)
+                .field("field", field)
+                .finish(),
         }
     }
 }
@@ -107,7 +129,7 @@ impl PageEvent {
             }
             Self::Media { title, .. } => clip(title, MAX_TITLE),
             Self::Login { user, .. } => clip(user, MAX_USER),
-            Self::NewPassword { .. } => {}
+            Self::NewPassword { .. } | Self::FillField { .. } => {}
         }
     }
 }
@@ -161,6 +183,9 @@ impl Queue {
             }),
             PageEvent::NewPassword { .. } => self.pending.retain(|item| {
                 item.browser != browser || !matches!(item.event, PageEvent::NewPassword { .. })
+            }),
+            PageEvent::FillField { .. } => self.pending.retain(|item| {
+                item.browser != browser || !matches!(item.event, PageEvent::FillField { .. })
             }),
         }
         if self
@@ -234,10 +259,12 @@ pub(crate) fn receive(browser: &Browser, frame: &Frame, message: &ProcessMessage
             }
             _ => return true,
         },
-        PageEvent::NewPassword { origin } => match secure_origin(&address) {
-            Some(secure) => *origin = secure,
-            None => return true,
-        },
+        PageEvent::NewPassword { origin } | PageEvent::FillField { origin, .. } => {
+            match secure_origin(&address) {
+                Some(secure) => *origin = secure,
+                None => return true,
+            }
+        }
         PageEvent::Media { .. } => {}
     }
     event.clip();
@@ -390,6 +417,20 @@ mod tests {
         assert_eq!(secure_origin("sid://settings"), None);
         let focus: PageEvent = serde_json::from_str(r#"{"kind":"newpassword"}"#).unwrap();
         assert!(matches!(focus, PageEvent::NewPassword { .. }));
+        let field: PageEvent = serde_json::from_str(
+            r#"{"kind":"fillfield","field":"card","origin":"https://evil.example"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            field,
+            PageEvent::FillField {
+                origin: String::new(),
+                field: FillField::Card
+            }
+        );
+        assert!(
+            serde_json::from_str::<PageEvent>(r#"{"kind":"fillfield","field":"vault"}"#).is_err()
+        );
     }
 
     #[test]

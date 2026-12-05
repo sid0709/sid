@@ -10,6 +10,13 @@ use crate::{
 };
 
 impl BrowserWindow {
+    /// The profile's autofill choices, with what the administrator turned off kept off.
+    pub(crate) fn managed_autofill(&self) -> AutofillPreferences {
+        let mut managed = self.profile.preferences.clone();
+        crate::app::policy::current().apply_profile(&mut managed);
+        managed.autofill
+    }
+
     pub(crate) fn can_fill_page(&self) -> bool {
         self.profile_id.is_some()
             && !self.sidebar.has_run()
@@ -31,10 +38,7 @@ impl BrowserWindow {
         let id = tab.id;
         let address = tab.address.clone();
         self.close_popup(window, cx);
-        // What the administrator turned off stays off.
-        let mut managed = self.profile.preferences.clone();
-        crate::app::policy::current().apply_profile(&mut managed);
-        let preferences = managed.autofill;
+        let preferences = self.managed_autofill();
         cx.spawn_in(window, async move |view, cx| {
             let page = PageInteraction {
                 view,
@@ -110,10 +114,22 @@ async fn fill(
     let Some(entry) = index.checked_sub(1).and_then(|index| matching.get(index)) else {
         return Ok(());
     };
-    if matches!(entry.kind, RecordKind::Card) {
+    fill_entry(page, store, origin, entry.id.clone(), entry.kind, cx).await
+}
+
+/// Fills the saved entry `id` into the page's focused form; a card only after Touch ID or the
+/// Mac password.
+pub(super) async fn fill_entry(
+    page: &PageInteraction,
+    store: Store,
+    origin: String,
+    id: String,
+    kind: RecordKind,
+    cx: &mut AsyncWindowContext,
+) -> Result<(), String> {
+    if matches!(kind, RecordKind::Card) {
         crate::private_data::confirm_card_use().await?;
     }
-    let id = entry.id.clone();
     let expected = origin.clone();
     let values = cx
         .background_spawn(async move {
@@ -147,7 +163,7 @@ async fn fill(
     Ok(())
 }
 
-fn label(entry: &Summary) -> String {
+pub(super) fn label(entry: &Summary) -> String {
     match entry.kind {
         RecordKind::Login => format!("Sign in as {}", entry.detail),
         RecordKind::Card => entry.title.clone(),

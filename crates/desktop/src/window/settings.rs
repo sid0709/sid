@@ -15,7 +15,7 @@ pub(super) use services::GoogleSignIn;
 pub(super) use vault::VaultWatch;
 mod private_data;
 
-pub(crate) use private_data::PasswordAction;
+pub(crate) use private_data::{FillOffer, PasswordAction};
 
 use gpui::{Context, Focusable as _, Window};
 

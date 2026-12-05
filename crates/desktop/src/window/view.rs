@@ -112,6 +112,7 @@ impl BrowserWindow {
                     .children(self.find_bar(palette, cx))
                     .children(self.default_browser_bar(palette, cx))
                     .children(self.https_fallback_bar(palette, cx))
+                    .children(self.fill_bar(palette, cx))
                     .children(self.sign_in_bar(palette, cx))
                     .child(
                         div()
