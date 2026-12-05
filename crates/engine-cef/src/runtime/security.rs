@@ -40,11 +40,7 @@ impl Engine {
     /// Loads with certificate errors never commit (Sid does not offer to proceed), so a page
     /// that has one passed Chromium's checks.
     pub fn certificate(&self, id: TabId) -> Option<PageCertificate> {
-        let entry = self
-            .pages
-            .get(&id)?
-            .host()?
-            .visible_navigation_entry()?;
+        let entry = self.pages.get(&id)?.host()?.visible_navigation_entry()?;
         let status = entry.sslstatus()?;
         if status.is_secure_connection() == 0 {
             return None;
@@ -169,7 +165,10 @@ mod tests {
             "example.com (Example Inc.)"
         );
         assert_eq!(describe("R11".into(), String::new()), "R11");
-        assert_eq!(describe(String::new(), "Let's Encrypt".into()), "Let's Encrypt");
+        assert_eq!(
+            describe(String::new(), "Let's Encrypt".into()),
+            "Let's Encrypt"
+        );
         assert_eq!(describe("Same".into(), "Same".into()), "Same");
     }
 }

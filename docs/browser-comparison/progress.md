@@ -100,7 +100,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | View / export saved passwords | todo | |
 | Address autofill suggestions | todo | |
 | Payment card autofill | todo | |
-| HTTPS-first fallback and warning | todo | |
+| HTTPS-first fallback and warning | done | `scheme/https.rs` keeps the window's policy and the sites let through over HTTP; the page's request handler records the upgrade and the load handler sends `HttpsUnavailable` when the upgraded load fails; `window/https_fallback.rs` shows the bar. Tests: upgrade rules, exceptions, fallback only for the upgraded address. Manual: with Always use HTTPS on, open `http://http.badssl.com/` (no HTTPS) and continue; open a site with HTTPS and see no bar |
 | Manage extensions in the browser | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
 | Choose toolbar buttons | todo | |
 | AI off switch | done | Suggested 11 |

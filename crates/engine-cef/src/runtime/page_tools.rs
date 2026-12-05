@@ -14,6 +14,12 @@ pub struct BrowserTask {
 }
 
 impl Engine {
+    /// Lets a site load over HTTP in this window until Sid quits, after HTTPS failed and the
+    /// person chose to continue.
+    pub fn allow_http(&self, host: &str) {
+        self.https.allow_http(host);
+    }
+
     pub fn set_audio_muted(&self, id: TabId, muted: bool) {
         if let Some(page) = self.pages.get(&id) {
             page.set_audio_muted(muted);

@@ -145,6 +145,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Update" => "업데이트",
         "Never for This Site" => "이 사이트는 저장 안함",
         "Not Now" => "나중에",
+        "Go Back" => "돌아가기",
+        "Continue Without HTTPS" => "HTTPS 없이 계속",
         "Use Strong Password" => "강력한 비밀번호 사용",
         "Use a strong password Sid makes and saves for this site?" => {
             "Sid가 만든 강력한 비밀번호를 이 사이트에 사용하고 저장할까요?"

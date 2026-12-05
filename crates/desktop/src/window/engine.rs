@@ -142,10 +142,14 @@ impl BrowserWindow {
                         run.report_load_failure(id, &reason);
                     }
                 }
+                EngineEvent::HttpsUnavailable { tab, address } => {
+                    self.offer_http(tab, address, cx);
+                }
                 EngineEvent::Closed(id) => {
                     self.favicons.remove(id, window);
                     self.forget_translation(id);
                     self.forget_sign_in_offer(id);
+                    self.forget_https_fallback(id, None);
                     self.discard_tab_preview(id, window);
                     if self.change_tabs(|tabs| tabs.close(id)) {
                         self.ensure_tab(window, cx);
@@ -157,7 +161,10 @@ impl BrowserWindow {
                         _ => None,
                     };
                     let address_changed = match &event {
-                        EngineEvent::Address(id, _) => Some(*id),
+                        EngineEvent::Address(id, address) => {
+                            self.forget_https_fallback(*id, Some(address));
+                            Some(*id)
+                        }
                         _ => None,
                     };
                     if self.tabs.apply(event) {

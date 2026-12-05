@@ -10,7 +10,7 @@
 | [Blocks trackers by default or by built-in setting](#priv-trackers) | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Third-party cookies blocked or partitioned by default](#priv-cookies3p) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
 | [Anti-fingerprinting protection](#priv-fingerprint) | — | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
-| [HTTPS-first / HTTPS-only](#priv-https_first) | 🟡 | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ❔ |
+| [HTTPS-first / HTTPS-only](#priv-https_first) | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ❔ |
 | [Safe browsing / phishing protection](#priv-safe_browsing) | — | 🖼️ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [DNS over HTTPS setting](#priv-secure_dns) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 | [Delete data on exit](#priv-clear_on_exit) | — | — | 🟡 | ✅ | 🟡 | ✅ | ✅ | ❔ |
@@ -28,7 +28,7 @@
 | [Telemetry off or user-controllable](#priv-telemetry) | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Auto-hide or auto-reject cookie banners](#priv-cookie_banner) | — | — | 🧩 | 🧩 | 🧩 | 🧩 | ✅ | ❔ |
 | [Lock private tabs / profile / passwords with Touch ID etc.](#priv-lock) | — | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
-| **Score** | **43** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
+| **Score** | **45** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
 
 ## Details
 
@@ -100,7 +100,7 @@
 
 `priv.https_first`
 
-- **Sid** 🟡 Partial: HTTPS-only toggle (off by default): upgrades all but localhost; no HTTP fallback or warning page ([`crates/engine-cef/src/scheme/shields.rs:69`](../../../crates/engine-cef/src/scheme/shields.rs#L69))
+- **Sid** ✅ Yes: Always use HTTPS (off by default) asks every page but localhost for HTTPS first; when that fails, a bar warns that the site has no secure connection and offers Go Back or Continue Without HTTPS, which lets the site through over HTTP in that window until Sid quits (2026-12-04, compiled, not run) ([`crates/engine-cef/src/scheme/https.rs`](../../../crates/engine-cef/src/scheme/https.rs), [`crates/desktop/src/window/https_fallback.rs`](../../../crates/desktop/src/window/https_fallback.rs))
 - **sid-browser** ✅ Yes: Secure connections warning: public internet/all connections. Off by default, per profile (`crates/core/src/pages/privacy.rs:76`, `apps/views/ui/shell/settings/privacy.js:186`)
 - **Chrome** ✅ Yes: The 'Always use secure connections' HTTP warning for public sites is the default for everyone (announced 10-21). Private IPs and internal hosts excluded ([blog.google](<https://blog.google/security/chrome-now-warns-before-insecure-http-connections/>))
 - **Edge** 🟡 Partial: Automatic HTTPS upgrade and secure connection settings. Whether strict mode is the default is unconfirmed †

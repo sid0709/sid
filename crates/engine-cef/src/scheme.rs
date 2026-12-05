@@ -13,6 +13,7 @@ use cef::*;
 
 use crate::downloads::{Download, Downloads};
 
+pub(crate) use https::{HttpsPolicy, fallback as https_fallback};
 pub(crate) use shields::{PageCounts, PageRules, worker_handler};
 
 pub struct InternalPage {

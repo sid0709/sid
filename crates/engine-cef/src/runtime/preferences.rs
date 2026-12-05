@@ -44,7 +44,8 @@ impl Engine {
                 &preferences,
             ));
         }
-        self.https_only
+        self.https
+            .only
             .store(preferences.https_only, std::sync::atomic::Ordering::Relaxed);
         self.web_preferences = preferences;
         for page in self.pages.values() {

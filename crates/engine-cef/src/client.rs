@@ -104,7 +104,11 @@ wrap_client! {
         }
 
         fn load_handler(&self) -> Option<LoadHandler> {
-            Some(Loading::new(self.events.clone(), self.rules.blocks_ads.clone()))
+            Some(Loading::new(
+                self.events.clone(),
+                self.rules.blocks_ads.clone(),
+                self.rules.upgraded.clone(),
+            ))
         }
 
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
@@ -168,7 +172,11 @@ wrap_display_handler! {
 }
 
 wrap_load_handler! {
-    struct Loading { events: Events, blocks_ads: Arc<AtomicBool> }
+    struct Loading {
+        events: Events,
+        blocks_ads: Arc<AtomicBool>,
+        upgraded: Arc<std::sync::Mutex<Option<String>>>,
+    }
     impl LoadHandler {
         fn on_load_start(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition: TransitionType) {
             let Some(frame) = frame.filter(|frame| frame.is_main() == 1) else {
@@ -207,6 +215,14 @@ wrap_load_handler! {
                     .filter(|message| !message.is_empty())
                     .unwrap_or_else(|| format!("Chromium error {:?}", error.get_raw()));
                 self.events.send(EngineEvent::LoadFailed(self.events.id(), reason));
+                if let Some(address) = failed_url
+                    .and_then(|failed| crate::scheme::https_fallback(&self.upgraded, &failed.to_string()))
+                {
+                    self.events.send(EngineEvent::HttpsUnavailable {
+                        tab: self.events.id(),
+                        address,
+                    });
+                }
             }
         }
 

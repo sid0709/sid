@@ -49,7 +49,7 @@ pub(crate) struct Parts {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) struct Shared {
     pub(crate) downloads: Downloads,
-    pub(crate) https_only: Arc<AtomicBool>,
+    pub(crate) https: Arc<crate::scheme::HttpsPolicy>,
     pub(crate) blocks_ads: Arc<AtomicBool>,
     pub(crate) drops: Drops,
 }
@@ -187,7 +187,8 @@ impl PopupLink {
             shared.downloads.clone(),
             parts.accepts_focus.clone(),
             crate::scheme::PageRules {
-                https_only: shared.https_only.clone(),
+                https: shared.https.clone(),
+                upgraded: Arc::default(),
                 blocks_ads: shared.blocks_ads.clone(),
                 counts: parts.counts.clone(),
             },
@@ -256,7 +257,7 @@ mod tests {
     fn popups() -> Popups {
         Popups::new(Shared {
             downloads: Default::default(),
-            https_only: Default::default(),
+            https: Default::default(),
             blocks_ads: Default::default(),
             drops: Default::default(),
         })

@@ -65,7 +65,7 @@ pub struct Engine {
     internal_pages: Option<Arc<InternalPages>>,
     site_preferences: SitePreferences,
     web_preferences: WebPreferences,
-    https_only: Arc<AtomicBool>,
+    https: Arc<crate::scheme::HttpsPolicy>,
     last_idle_check: Instant,
     permissions: client::permissions::Permissions,
     guest: bool,
@@ -119,11 +119,11 @@ impl Engine {
         if guest {
             web_preferences.block_third_party_cookies = true;
         }
-        let https_only = Arc::new(AtomicBool::new(false));
+        let https = Arc::<crate::scheme::HttpsPolicy>::default();
         let drops = client::drops::Drops::default();
         let popups = crate::popups::Popups::new(crate::popups::Shared {
             downloads: group.downloads.clone(),
-            https_only: https_only.clone(),
+            https: https.clone(),
             blocks_ads: group.network.blocks_ads.clone(),
             drops: drops.clone(),
         });
@@ -144,7 +144,7 @@ impl Engine {
             internal_pages: None,
             site_preferences: SitePreferences::default(),
             web_preferences,
-            https_only,
+            https,
             last_idle_check: Instant::now(),
             permissions: Default::default(),
             guest,

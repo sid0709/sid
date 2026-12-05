@@ -108,6 +108,7 @@ impl BrowserWindow {
                     .children(bookmarks::bar(self, rail_width > 0., palette, cx))
                     .children(self.find_bar(palette, cx))
                     .children(self.default_browser_bar(palette, cx))
+                    .children(self.https_fallback_bar(palette, cx))
                     .children(self.sign_in_bar(palette, cx))
                     .child(
                         div()

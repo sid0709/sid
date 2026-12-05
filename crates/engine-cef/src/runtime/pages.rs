@@ -175,7 +175,8 @@ impl Engine {
                 self.downloads.clone(),
                 accepts_focus.clone(),
                 crate::scheme::PageRules {
-                    https_only: self.https_only.clone(),
+                    https: self.https.clone(),
+                    upgraded: Arc::default(),
                     blocks_ads: self.group.network.blocks_ads.clone(),
                     counts: counts.clone(),
                 },

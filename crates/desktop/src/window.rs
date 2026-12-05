@@ -29,6 +29,7 @@ mod page_popups;
 mod popup;
 mod save_page;
 
+mod https_fallback;
 mod page_interaction;
 mod profile;
 mod profile_state;
@@ -97,6 +98,7 @@ pub(crate) struct BrowserWindow {
     pub(crate) navigation_lists: navigation_lists::NavigationLists,
     /// The sign-in bar's offer: save a sign-in a page sent, or use a strong password.
     sign_in_offer: Option<sign_in_bar::SignInOffer>,
+    https_fallback: Option<https_fallback::HttpsFallback>,
     pub(crate) rail: RailMotion,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
@@ -198,6 +200,7 @@ impl BrowserWindow {
             page_menu: PageMenu::default(),
             navigation_lists: Default::default(),
             sign_in_offer: None,
+            https_fallback: None,
             rail: RailMotion::default(),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),
