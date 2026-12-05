@@ -19,6 +19,15 @@ use super::State;
 type Form<'a> = HashMap<Cow<'a, str>, Cow<'a, str>>;
 type Field<'a> = &'a dyn Fn(&str) -> &'a str;
 
+/// What Settings > Command Line asks of other programs using Sid.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum ControlAction {
+    Enable(bool),
+    Revoke(PathBuf),
+    Stop,
+    CopyMcp,
+}
+
 pub(crate) enum Operation {
     ChooseDownloads,
     RevealDownloads,
@@ -75,6 +84,8 @@ pub(crate) enum Operation {
     Password(crate::window::PasswordAction),
     /// A change to the bookmark folders.
     Bookmarks(crate::window::BookmarkEdit),
+    /// Other programs using Sid.
+    Control(ControlAction),
 }
 
 impl State {
@@ -144,6 +155,18 @@ impl State {
             ("reveal-engine-log", "open") if !self.snapshot.guest => Operation::RevealEngineLog,
             ("reveal-licenses", "open") => Operation::RevealLicenses,
             ("bookmarks-export", "export") if !self.snapshot.guest => Operation::ExportBookmarks,
+            ("control-enabled", value) if !self.snapshot.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.control.enabled = enabled;
+                Operation::Control(ControlAction::Enable(enabled))
+            }
+            ("control-revoke", path) if !self.snapshot.guest && !path.is_empty() => {
+                Operation::Control(ControlAction::Revoke(PathBuf::from(path)))
+            }
+            ("control-stop", "stop") => Operation::Control(ControlAction::Stop),
+            ("control-copy-mcp", "copy") => Operation::Control(ControlAction::CopyMcp),
             (
                 "bookmark-folder-add"
                 | "bookmark-folder-rename"

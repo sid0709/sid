@@ -19,8 +19,8 @@ Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Fire
 ## Key findings
 
 1. **Sid's weapon is its AI agent.** Its AI category score is 78, higher than Chrome (60), Edge (57), Brave (55), Firefox (36) and Safari (31). The core is asking directly with Lasso, a Memory Vault that does not give secret values to the model, approval and asking back, and your own API key. Aside (95) and sid-browser (78) are further ahead. Outside AI, built-in ad blocking (partial only in Chrome and Edge, extensions in Safari and Firefox) and the newly added per-profile proxy stand out.
-2. **Everyday fundamentals are mostly closed.** The overall score excluding platforms is 76 for Sid and 70–80 for the other five major browsers. There are 8 items that 4 or more of them support but Sid lacks, and 13 that it only half supports; most of them need credentials, licences, a service or a platform Sid does not build for yet. Passwords and autofill (78) and page tools (76) caught up on 2026-12-04 (compiled, not run).
-3. **What is left needs outside help.** Signing and self-update need a Developer ID and an update-signing key, Safe Browsing a list supplier, H.264 and DRM licences, Windows and Linux builds their machines, and external control (CLI tab commands, an MCP server) a decision on how other programs may drive Sid. [progress.md](progress.md) lists each with what it needs. On Windows and Linux popups still lose their opener.
+2. **Everyday fundamentals are mostly closed.** The overall score excluding platforms is 77 for Sid and 70–80 for the other five major browsers. There are 8 items that 4 or more of them support but Sid lacks, and 13 that it only half supports; most of them need credentials, licences, a service or a platform Sid does not build for yet. Passwords and autofill (78) and page tools (76) caught up on 2026-12-04 (compiled, not run).
+3. **What is left needs outside help.** Signing and self-update need a Developer ID and an update-signing key, Safe Browsing a list supplier, H.264 and DRM licences, Windows and Linux builds their machines; external control (the `sid` page commands and `sid mcp`, with an approval per program) was added on 2026-12-05, compiled, not run ([external-control.md](../external-control.md)). [progress.md](progress.md) lists each with what it needs. On Windows and Linux popups still lose their opener.
 4. **sid-browser was the closest shortcut.** It was the model for much of the 2026-12-04 work, and the gap list notes its implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
 5. **Check the version before referring to sid-browser.** The latest commit e4b2a110 (2.124.0) deletes the Swift app and is moving to a Rust shell, so this comparison is based on the preceding 2.121.0 (ff2938f8). Even in 2.121.0 the service address is empty, so sync, dangerous site list and in-app update do not work, and mock keychain is used for cookie encryption.
 6. **The market's topic is how to control AI.** Firefox added a switch to turn AI off, Safari 27 added tab Topics, page watching and an MCP server, and Chrome's auto browse is paid and region-limited. Edge removed Copilot Mode and Collections, and ChatGPT Atlas (August 9) and Arc (December 22) are shutting down.
@@ -31,7 +31,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 | Browser | ✅ Yes | 🟡 Partial | 🧩 Extension | 🖼️ UI only | — No | ❔ Unknown | Score |
 |---|---|---|---|---|---|---|---|
-| Sid | 138 | 19 | 0 | 0 | 29 | 8 | 76 |
+| Sid | 140 | 18 | 0 | 0 | 28 | 8 | 77 |
 | sid-browser | 126 | 24 | 0 | 3 | 36 | 5 | 71 |
 | Chrome | 133 | 36 | 7 | 0 | 18 | 0 | 80 |
 | Edge | 133 | 38 | 5 | 0 | 13 | 5 | 80 |
@@ -54,7 +54,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 | [Privacy and security](features/08-privacy-and-security.md) (22) | 59 | 55 | 52 | 61 | 64 | 75 | 77 | 34 |
 | [Customization and extensions](features/09-customization-and-extensions.md) (13) | 69 | 77 | 92 | 85 | 65 | 88 | 85 | 69 |
 | [AI and agents](features/10-ai-and-agents.md) (29) | 78 | 78 | 60 | 57 | 31 | 36 | 55 | 95 |
-| [Developer tools](features/11-developer-tools.md) (8) | 50 | 75 | 94 | 88 | 75 | 88 | 75 | 75 |
+| [Developer tools](features/11-developer-tools.md) (8) | 69 | 75 | 94 | 88 | 75 | 88 | 75 | 75 |
 | [Performance and media](features/12-performance-and-media.md) (6) | 58 | 75 | 83 | 92 | 42 | 50 | 67 | 50 |
 | [Accessibility and language](features/13-accessibility-and-language.md) (8) | 75 | 50 | 100 | 88 | 81 | 69 | 63 | 50 |
 | [System integration](features/14-system-integration.md) (11) | 59 | 59 | 86 | 91 | 73 | 86 | 95 | 59 |

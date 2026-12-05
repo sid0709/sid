@@ -83,6 +83,9 @@ impl BrowserWindow {
         );
         self.internal_pages
             .set_shields(crate::app::shields::view(cx));
+        #[cfg(unix)]
+        self.internal_pages
+            .set_control(crate::app::control::view(cx));
     }
 
     pub(crate) fn apply_internal_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -4,7 +4,7 @@ mod mutations;
 mod operations;
 
 pub(crate) use agent::AgentRequest;
-pub(crate) use operations::{Operation, Transfer};
+pub(crate) use operations::{ControlAction, Operation, Transfer};
 mod context_documents;
 mod frame;
 mod response;
@@ -26,6 +26,19 @@ const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
 // Match the Chromium and CEF runtime in third_party/cef/manifest.toml.
 const CHROMIUM_VERSION: &str = "156.0.8078.100";
 const CEF_VERSION: &str = "156.0.31";
+
+/// What Settings > Command Line shows of other programs using Sid.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ControlView {
+    /// Whether this platform has it at all.
+    pub available: bool,
+    pub enabled: bool,
+    /// Programs always allowed: name, path, since.
+    pub programs: Vec<(String, String, String)>,
+    /// Programs connected now, by name.
+    pub connected: Vec<String>,
+    pub failure: Option<String>,
+}
 
 pub(crate) struct PageUpdate {
     pub theme: Theme,
@@ -167,6 +180,10 @@ impl Pages {
 
     pub(crate) fn set_shields(&self, shields: crate::app::shields::View) {
         self.lock().snapshot.shields = shields;
+    }
+
+    pub(crate) fn set_control(&self, control: ControlView) {
+        self.lock().snapshot.control = control;
     }
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();

@@ -12,7 +12,7 @@ pub(super) fn modifiers(keys: &str) -> u8 {
         .fold(0, |mask, flag| mask | flag)
 }
 
-pub(super) fn key(chord: &str) -> Result<Value, String> {
+pub(crate) fn key(chord: &str) -> Result<Value, String> {
     let (held, key) = chord.rsplit_once('+').unwrap_or(("", chord));
     let modifiers = modifiers(held);
     let (key, code, vk) = match key {

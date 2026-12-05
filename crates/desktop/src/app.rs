@@ -2,6 +2,8 @@
 pub(crate) mod capture;
 mod clear_on_exit;
 pub(crate) mod command_line;
+#[cfg(unix)]
+pub(crate) mod control;
 pub(crate) mod default_browser;
 pub(crate) mod media;
 pub(crate) mod notifications;
@@ -178,6 +180,11 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         });
         proxy::start(cx);
         shields::start(cx);
+        #[cfg(unix)]
+        {
+            let data = cx.global::<Profiles>().root.clone();
+            control::ControlHub::install(&data, cx);
+        }
         #[cfg(target_os = "windows")]
         instance::keeper::keep_running(cx);
         cx.spawn(async move |cx| poll_engine(pump, incoming_urls, launches, cx).await)
@@ -260,7 +267,7 @@ pub(crate) fn open_picker(
     Ok(())
 }
 
-fn data_dir() -> io::Result<PathBuf> {
+pub(crate) fn data_dir() -> io::Result<PathBuf> {
     if let Some(path) = env::var_os("SID_DATA_DIR") {
         return Ok(path.into());
     }

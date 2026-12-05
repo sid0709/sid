@@ -3,6 +3,8 @@ mod agent_settings;
 mod app;
 mod appearance;
 mod chrome;
+#[cfg(unix)]
+mod control;
 mod controls;
 mod hint;
 mod icons;
