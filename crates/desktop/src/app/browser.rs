@@ -333,7 +333,7 @@ fn show_window(
 pub(crate) fn import_profile_data(
     id: u64,
     source: String,
-    bookmarks: Vec<browser_core::Link>,
+    bookmarks: Vec<browser_core::Bookmark>,
     history: Vec<browser_core::Link>,
     cx: &mut App,
 ) -> io::Result<(usize, usize)> {

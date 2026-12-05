@@ -19,7 +19,7 @@ Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Fire
 ## Key findings
 
 1. **Sid's weapon is its AI agent.** Its AI category score is 78, higher than Chrome (60), Edge (57), Brave (55), Firefox (36) and Safari (31). The core is asking directly with Lasso, a Memory Vault that does not give secret values to the model, approval and asking back, and your own API key. Aside (95) and sid-browser (78) are further ahead. Outside AI, built-in ad blocking (partial only in Chrome and Edge, extensions in Safari and Firefox) and the newly added per-profile proxy stand out.
-2. **Everyday fundamentals are mostly closed.** The overall score excluding platforms is 76 for Sid and 70–80 for the other five major browsers. There are 8 items that 4 or more of them support but Sid lacks, and 14 that it only half supports; most of them need credentials, licences, a service or a platform Sid does not build for yet. Passwords and autofill (78) and page tools (76) caught up on 2026-12-04 (compiled, not run).
+2. **Everyday fundamentals are mostly closed.** The overall score excluding platforms is 76 for Sid and 70–80 for the other five major browsers. There are 8 items that 4 or more of them support but Sid lacks, and 13 that it only half supports; most of them need credentials, licences, a service or a platform Sid does not build for yet. Passwords and autofill (78) and page tools (76) caught up on 2026-12-04 (compiled, not run).
 3. **What is left needs outside help.** Signing and self-update need a Developer ID and an update-signing key, Safe Browsing a list supplier, H.264 and DRM licences, Windows and Linux builds their machines, and external control (CLI tab commands, an MCP server) a decision on how other programs may drive Sid. [progress.md](progress.md) lists each with what it needs. On Windows and Linux popups still lose their opener.
 4. **sid-browser was the closest shortcut.** It was the model for much of the 2026-12-04 work, and the gap list notes its implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
 5. **Check the version before referring to sid-browser.** The latest commit e4b2a110 (2.124.0) deletes the Swift app and is moving to a Rust shell, so this comparison is based on the preceding 2.121.0 (ff2938f8). Even in 2.121.0 the service address is empty, so sync, dangerous site list and in-app update do not work, and mock keychain is used for cookie encryption.
@@ -31,7 +31,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 | Browser | ✅ Yes | 🟡 Partial | 🧩 Extension | 🖼️ UI only | — No | ❔ Unknown | Score |
 |---|---|---|---|---|---|---|---|
-| Sid | 137 | 20 | 0 | 0 | 29 | 8 | 76 |
+| Sid | 138 | 19 | 0 | 0 | 29 | 8 | 76 |
 | sid-browser | 126 | 24 | 0 | 3 | 36 | 5 | 71 |
 | Chrome | 133 | 36 | 7 | 0 | 18 | 0 | 80 |
 | Edge | 133 | 38 | 5 | 0 | 13 | 5 | 80 |
@@ -48,7 +48,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 | [Tabs and windows](features/02-tabs-and-windows.md) (24) | 100 | 88 | 83 | 90 | 88 | 90 | 92 | 92 |
 | [Address bar and search](features/03-address-bar-and-search.md) (16) | 100 | 84 | 88 | 88 | 63 | 97 | 97 | 69 |
 | [Page tools](features/04-page-tools.md) (25) | 76 | 70 | 86 | 90 | 90 | 80 | 78 | 64 |
-| [Bookmarks, history and downloads](features/05-bookmarks-history-and-downloads.md) (13) | 69 | 65 | 88 | 81 | 85 | 81 | 88 | 77 |
+| [Bookmarks, history and downloads](features/05-bookmarks-history-and-downloads.md) (13) | 73 | 65 | 88 | 81 | 85 | 81 | 88 | 77 |
 | [Profiles and sync](features/06-profiles-and-sync.md) (10) | 75 | 55 | 85 | 75 | 75 | 90 | 80 | 65 |
 | [Passwords and autofill](features/07-passwords-and-autofill.md) (9) | 78 | 72 | 89 | 89 | 100 | 89 | 78 | 89 |
 | [Privacy and security](features/08-privacy-and-security.md) (22) | 59 | 55 | 52 | 61 | 64 | 75 | 77 | 34 |

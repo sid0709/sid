@@ -131,7 +131,7 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Standard WebDriver / BiDi support](features/11-developer-tools.md#dev-webdriver) | —  | — No WebDriver/chromedriver support | Chrome, Edge, Safari, Firefox, Brave |
 | [Plays H.264/AAC and DRM (Widevine/FairPlay) video](features/12-performance-and-media.md#perf-proprietary_codecs) | — Uses the CEF standard minimal distribution: H.264/AAC and DRM presumed unsupported (execution unverified) | 🟡 H.264/AAC included in the own engine build. Widevine DRM playback (Netflix etc.) unverified<br>`engine/build.sh:417` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Partial basics (at least 4 support it; Sid is partial): 14
+## Partial basics (at least 4 support it; Sid is partial): 13
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
@@ -140,7 +140,6 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Ships a Linux desktop app](features/01-platform-and-basics.md#plat-linux) | 🟡 Only an offscreen rendering path exists, and build.py produces only an executable (no package). Execution unverified | 🟡 Only apps/views Linux shell code exists. No release or execution verification<br>`README.md:119`, `apps/views/README.md:3` | Chrome, Edge, Firefox, Brave |
 | [Ships an iOS/iPadOS app](features/01-platform-and-basics.md#plat-ios) | 🟡 Early SwiftUI+WKWebView app: only tabs, address bar, back/forward and session saving. No bookmarks, history or AI | — No iOS target | Chrome, Edge, Safari, Firefox, Brave |
 | [Ships an Android app](features/01-platform-and-basics.md#plat-android) | 🟡 Early Compose+WebView app (minSdk 26): roughly tabs, address bar and session. No bookmarks, history or AI | — No Android target | Chrome, Edge, Firefox, Brave |
-| [Import and export bookmarks](features/05-bookmarks-history-and-downloads.md#lib-bm_import_export) | 🟡 Chrome/Edge/Safari and HTML import (flattened into one folder); HTML export (2026-12-04, compiled, not run) | 🟡 Only Chrome/Safari import. No HTML file import or export<br>`crates/core/src/import/chrome.rs` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Clear browsing data by range and type](features/05-bookmarks-history-and-downloads.md#lib-clear_data) | 🟡 Choose items and time range in Settings > Privacy. Cookies, cache etc. only for all time | ✅ Settings > Privacy: choose time range; history, downloads, cookies, cache, passwords, autofill, permissions, conversations<br>`apps/views/ui/shell/settings/privacy.js:139` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Sync bookmarks, history, tabs, passwords across devices](features/06-profiles-and-sync.md#sync-account) | 🟡 No account sync. Manual WebDAV (HTTPS) Merge & sync: only bookmarks, history, reading list and shortcuts | 🖼️ E2EE sync client and UI exist but do not work because the service URL is empty. No server code<br>`apps/macos/Config/Info.plist:100`, `crates/core/src/sync/service.rs:109` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Manage / enable / remove extensions](features/09-customization-and-extensions.md#cust-ext_manage) | 🟡 Opens chrome://extensions in a separate window; list, details and shortcuts | ✅ sid://extensions (Chromium extension management page)<br>`apps/macos/Sources/App/Browser/SidPages.swift:54@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |

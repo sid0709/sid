@@ -9,7 +9,7 @@
 | [Bookmarks bar](#lib-bookmarks_bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Bookmark folders, open all](#lib-folders) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Edit, move, search bookmarks](#lib-manager) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Import and export bookmarks](#lib-bm_import_export) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Import and export bookmarks](#lib-bm_import_export) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Reading list / read later](#lib-reading_list) | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ❔ |
 | [Collect pages/clips into collections or boards](#lib-collections) | — | — | — | — | — | — | — | ❔ |
 | [History page grouped by day, searchable](#lib-history) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -19,7 +19,7 @@
 | [Warns about or blocks dangerous downloads](#lib-download_safety) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Drag a finished download into other apps](#lib-download_drag) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Choose download folder or ask each time](#lib-download_location) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **69** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
+| **Score** | **73** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
 
 ## Details
 
@@ -76,7 +76,7 @@
 
 `lib.bm_import_export`
 
-- **Sid** 🟡 Partial: Chrome/Edge/Safari and HTML import (flattened into one folder); sid://settings/bookmarks > Export bookmarks saves the Netscape HTML file other browsers import (2026-12-04, compiled, not run) ([`crates/desktop/src/profile_transfer.rs`](../../../crates/desktop/src/profile_transfer.rs))
+- **Sid** ✅ Yes: Import from Chrome, Edge, Safari, Firefox and Netscape HTML files keeps the other browser's folders, folders inside folders included, in a folder named after it, without bookmarks already saved; sid://settings/bookmarks > Export bookmarks saves the Netscape HTML file other browsers import, nesting kept (2026-12-04, compiled, not run) ([`crates/desktop/src/profile_picker/import/sources.rs`](../../../crates/desktop/src/profile_picker/import/sources.rs), [`crates/desktop/src/profile_picker/import/sources/html.rs`](../../../crates/desktop/src/profile_picker/import/sources/html.rs))
 - **sid-browser** 🟡 Partial: Only Chrome/Safari import. No HTML file import or export (`crates/core/src/import/chrome.rs`)
 - **Chrome** ✅ Yes: Bookmark manager ⋮ > Import/Export HTML †
 - **Edge** ✅ Yes: HTML import/export †

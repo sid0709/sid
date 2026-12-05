@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use browser_core::Link;
+use browser_core::{Bookmark, Link};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::Value;
 
@@ -28,7 +28,8 @@ pub(super) struct Source {
 
 pub(super) struct Imported {
     pub(super) name: String,
-    pub(super) bookmarks: Vec<Link>,
+    /// The bookmarks with their folders.
+    pub(super) bookmarks: Vec<Bookmark>,
     pub(super) history: Vec<Link>,
     pub(super) errors: Vec<String>,
 }
@@ -200,53 +201,131 @@ impl Source {
     }
 }
 
-fn read_bookmarks(path: &Path, format: Format) -> io::Result<Vec<Link>> {
+fn read_bookmarks(path: &Path, format: Format) -> io::Result<Vec<Bookmark>> {
     if html::is_export(path) {
         return html::read(path);
     }
-    let mut links = Vec::new();
     match format {
         Format::Firefox => {
             let copy = snapshot(path)?;
-            return firefox_bookmarks(&copy.1).map_err(io::Error::other);
+            firefox_bookmarks(&copy.1).map_err(io::Error::other)
         }
         Format::Chromium => {
             let value: Value = open_json(path)?;
             let roots = value["roots"]
                 .as_object()
                 .ok_or_else(|| io::Error::other("Choose a Chrome Bookmarks file"))?;
-            let mut nodes: Vec<_> = roots.values().collect();
-            while let Some(node) = nodes.pop() {
-                if let Some(url) = node["url"].as_str() {
-                    links.push(Link::new(node["name"].as_str().unwrap_or(url), url));
-                }
-                if let Some(children) = node["children"].as_array() {
-                    nodes.extend(children.iter().rev());
+            // The bar's bookmarks at the top; the other roots as folders of their own.
+            let mut entries = roots
+                .get("bookmark_bar")
+                .map(|bar| chromium_children(bar, 0))
+                .unwrap_or_default();
+            for (key, title) in [("other", "Other Bookmarks"), ("synced", "Mobile Bookmarks")] {
+                if let Some(root) = roots.get(key) {
+                    entries.extend(folder(title, chromium_children(root, 0)));
                 }
             }
+            Ok(entries)
         }
         Format::Safari => {
             let value = plist::Value::from_file(path).map_err(io::Error::other)?;
-            let mut nodes = vec![&value];
-            while let Some(node) = nodes.pop() {
-                let Some(node) = node.as_dictionary() else {
+            let mut entries = Vec::new();
+            for child in value
+                .as_dictionary()
+                .and_then(|root| root.get("Children"))
+                .and_then(plist::Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let Some(node) = child.as_dictionary() else {
                     continue;
                 };
-                if let Some(url) = node.get("URLString").and_then(plist::Value::as_string) {
-                    let title = node
-                        .get("URIDictionary")
-                        .and_then(plist::Value::as_dictionary)
-                        .and_then(|uri| uri.get("title"))
-                        .and_then(plist::Value::as_string);
-                    links.push(Link::new(title.unwrap_or(url), url));
-                }
-                if let Some(children) = node.get("Children").and_then(plist::Value::as_array) {
-                    nodes.extend(children.iter().rev());
+                let title = node.get("Title").and_then(plist::Value::as_string);
+                match title {
+                    // The reading list is not bookmarks.
+                    Some("com.apple.ReadingList") => {}
+                    Some("BookmarksBar") => entries.extend(safari_children(node, 0)),
+                    Some("BookmarksMenu") => {
+                        entries.extend(folder("Bookmarks Menu", safari_children(node, 0)))
+                    }
+                    _ => entries.extend(safari_entry(child, 0)),
                 }
             }
+            Ok(entries)
         }
     }
-    Ok(links)
+}
+
+/// Folders as deep as this are read; deeper ones are left out.
+const DEEPEST: usize = 12;
+
+/// A folder of `entries`, when it holds any.
+fn folder(title: &str, entries: Vec<Bookmark>) -> Option<Bookmark> {
+    let (pages, folders): (Vec<_>, Vec<_>) = entries
+        .into_iter()
+        .partition(|entry| matches!(entry, Bookmark::Page(_)));
+    let pages: Vec<Link> = pages
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Bookmark::Page(page) => Some(page),
+            Bookmark::Folder { .. } => None,
+        })
+        .collect();
+    (!pages.is_empty() || !folders.is_empty()).then(|| Bookmark::Folder {
+        title: title.to_owned(),
+        pages,
+        folders,
+    })
+}
+
+fn chromium_children(node: &Value, depth: usize) -> Vec<Bookmark> {
+    if depth >= DEEPEST {
+        return Vec::new();
+    }
+    node["children"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|child| {
+            if let Some(url) = child["url"].as_str() {
+                return Some(Bookmark::Page(Link::new(
+                    child["name"].as_str().unwrap_or(url),
+                    url,
+                )));
+            }
+            let title = child["name"].as_str().unwrap_or("Folder");
+            folder(title, chromium_children(child, depth + 1))
+        })
+        .collect()
+}
+
+fn safari_children(node: &plist::Dictionary, depth: usize) -> Vec<Bookmark> {
+    if depth >= DEEPEST {
+        return Vec::new();
+    }
+    node.get("Children")
+        .and_then(plist::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|child| safari_entry(child, depth + 1))
+        .collect()
+}
+
+fn safari_entry(value: &plist::Value, depth: usize) -> Option<Bookmark> {
+    let node = value.as_dictionary()?;
+    if let Some(url) = node.get("URLString").and_then(plist::Value::as_string) {
+        let title = node
+            .get("URIDictionary")
+            .and_then(plist::Value::as_dictionary)
+            .and_then(|uri| uri.get("title"))
+            .and_then(plist::Value::as_string);
+        return Some(Bookmark::Page(Link::new(title.unwrap_or(url), url)));
+    }
+    let title = node
+        .get("Title")
+        .and_then(plist::Value::as_string)
+        .unwrap_or("Folder");
+    folder(title, safari_children(node, depth))
 }
 
 fn read_history(path: &Path, format: Format) -> io::Result<Vec<Link>> {
@@ -260,12 +339,94 @@ fn read_history(path: &Path, format: Format) -> io::Result<Vec<Link>> {
     .map_err(io::Error::other)
 }
 
-/// Firefox's bookmarks in its folders' order, without its smart folders (`place:` queries).
-fn firefox_bookmarks(path: &Path) -> Result<Vec<Link>, rusqlite::Error> {
-    links(
+/// A row of Firefox's bookmarks: id, kind (1 page, 2 folder), parent, title, address.
+type PlaceRow = (i64, i64, i64, String, Option<String>);
+type Children<'a> = std::collections::HashMap<i64, Vec<&'a PlaceRow>>;
+
+/// Firefox's bookmarks with their folders, in its order: the toolbar's at the top, its menu
+/// and other bookmarks as folders, without tags or smart folders (`place:` queries).
+fn firefox_bookmarks(path: &Path) -> Result<Vec<Bookmark>, rusqlite::Error> {
+    let db = Connection::open_with_flags(
         path,
-        "SELECT COALESCE(b.title, p.title, ''), p.url FROM moz_bookmarks b JOIN moz_places p ON b.fk = p.id WHERE b.type = 1 AND p.url NOT LIKE 'place:%' ORDER BY b.parent, b.position",
-    )
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    let mut query = db.prepare(
+        "SELECT b.id, b.type, b.parent, COALESCE(b.title, p.title, ''), p.url FROM moz_bookmarks b LEFT JOIN moz_places p ON b.fk = p.id WHERE b.type IN (1, 2) ORDER BY b.parent, b.position",
+    )?;
+    let rows: Vec<PlaceRow> = query
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut children: Children<'_> = std::collections::HashMap::new();
+    for row in &rows {
+        children.entry(row.2).or_default().push(row);
+    }
+    fn under(parent: i64, children: &Children<'_>, depth: usize) -> Vec<Bookmark> {
+        if depth >= DEEPEST {
+            return Vec::new();
+        }
+        children
+            .get(&parent)
+            .into_iter()
+            .flatten()
+            .filter_map(|(id, kind, _, title, url)| match (kind, url) {
+                (1, Some(url)) if !url.starts_with("place:") => {
+                    Some(Bookmark::Page(Link::new(title.clone(), url.clone())))
+                }
+                (2, _) => folder(title, under(*id, children, depth + 1)),
+                _ => None,
+            })
+            .collect()
+    }
+    // Firefox's fixed folders, by the GUIDs it gives them.
+    let root_of = |guid: &str| -> Option<i64> {
+        db.query_row(
+            "SELECT id FROM moz_bookmarks WHERE guid = ?1",
+            [guid],
+            |row| row.get(0),
+        )
+        .ok()
+    };
+    let toolbar = root_of("toolbar_____");
+    let menu = root_of("menu________");
+    let unfiled = root_of("unfiled_____");
+    let mobile = root_of("mobile______");
+    if toolbar.is_none() && menu.is_none() && unfiled.is_none() {
+        // Not Firefox's layout: every folder with no known parent stands at the top.
+        let known: std::collections::HashSet<i64> = rows.iter().map(|row| row.0).collect();
+        let mut entries = Vec::new();
+        let mut parents: Vec<i64> = rows
+            .iter()
+            .map(|row| row.2)
+            .filter(|parent| !known.contains(parent))
+            .collect();
+        parents.sort_unstable();
+        parents.dedup();
+        for parent in parents {
+            entries.extend(under(parent, &children, 0));
+        }
+        return Ok(entries);
+    }
+    let mut entries = toolbar
+        .map(|id| under(id, &children, 0))
+        .unwrap_or_default();
+    for (root, title) in [
+        (menu, "Bookmarks Menu"),
+        (unfiled, "Other Bookmarks"),
+        (mobile, "Mobile Bookmarks"),
+    ] {
+        if let Some(id) = root {
+            entries.extend(folder(title, under(id, &children, 0)));
+        }
+    }
+    Ok(entries)
 }
 
 /// A copy of a browser's database and its write-ahead log in a folder of its own, which goes
@@ -345,8 +506,13 @@ mod tests {
         let source = Source::from_file(path);
         let imported = source.read(true, true);
         assert!(imported.errors.is_empty(), "{:?}", imported.errors);
+        // A database without Firefox's fixed folders: its folders stand at the top.
+        let [Bookmark::Folder { title, pages, .. }] = imported.bookmarks.as_slice() else {
+            panic!("one folder");
+        };
+        assert_eq!(title, "Toolbar");
         assert_eq!(
-            pairs(&imported.bookmarks),
+            pairs(pages),
             [
                 ("Renamed A".to_owned(), "https://a.example/".to_owned()),
                 ("B page".into(), "https://b.example/".into()),
