@@ -35,7 +35,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | 10 | Updates, signing, safe browsing | blocked | Prepared opt-in Developer ID signing and notarization in `packaging/macos/bundle.py` (syntax-checked only). Needs: a Developer ID Application certificate and notary credentials for signing; signed release artifacts and an update-signing key pair for self-update; a Safe Browsing API key or list supplier |
 | 11 | AI off switch and permission modes | done | `ai_off` preference and `BrowserWindow::uses_ai`, `pages/settings/ai_features.rs`, `window/ai_switch.rs`; `AgentSettings.read_only` enforced in `sidebar/agent/browser/actions.rs`. Tests: permission words, read-only action list. Manual: turn AI off with the panel open and a run going; Read only on a form |
 | 12 | Korean UI | partial | Menus, context menus, sign-in bar and download questions (`locale.rs`, `locale/ko.rs`, Settings > Languages > Sid’s language). Left: settings pages (HTML), agent panel, toolbar tooltips, start page. Manual: set 한국어, restart, check the app and context menus |
-| 13 | Parallel agents and external control | todo | |
+| 13 | Parallel agents and external control | partial | External control: `SID_REMOTE_DEBUGGING_PORT` gives other programs Chromium's DevTools protocol (off by default, loopback, shown in System information). Not done: a panel run that keeps going in a background tab, several runs at once, CLI tab commands and an MCP/HTTP server; each needs a run to verify, and the server needs per-connection approval and an always-on indicator first |
 
 ## Screens that are not wired up
 
@@ -122,13 +122,13 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Per-profile user agent / fingerprint | todo | |
 | Chrome Web Store extensions in normal tabs | todo | |
 | Side panel for tools / bookmarks | todo | |
-| Parallel agent tasks in background tabs | todo | Same as suggested 13 |
+| Parallel agent tasks in background tabs | todo | Suggested 13: the Full Agent already runs in a background page; a panel run stops on a tab change (`sidebar/events.rs`) and would need the same, then several `Run`s per window |
 | Image generation | todo | |
 | Gmail / Calendar connectors | todo | |
 | Task history with steps and screenshots | todo | |
 | Citations in answers | todo | |
-| First-party CLI | todo | Same as suggested 13 |
-| HTTP API / MCP server | todo | Same as suggested 13 |
+| First-party CLI | todo | Suggested 13: `sid` opens addresses only; tab commands need a control channel to the running app |
+| HTTP API / MCP server | partial | Remote debugging port only (DevTools protocol); no MCP or HTTP API with scoped tokens |
 | Energy saver | todo | |
 | Exclude window from screen capture | todo | |
 
@@ -157,11 +157,15 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 
 | Feature | Status | Notes |
 |---|---|---|
-| Annotate / fill / sign PDF | todo | |
-| Picture-in-picture | todo | |
-| Passkeys | todo | |
-| 1Password / Bitwarden extensions | todo | |
-| Device emulation in DevTools | todo | |
-| Screen readers | todo | |
-| Web notifications / push | todo | |
-| Media keys / Now Playing | todo | |
+These depend on Chromium's own behavior inside CEF, so no unit test can settle them; each is a manual check. Unit tests already cover Sid's side where it has one (the page bridge's notification and media reports in `engine-cef/src/page_bridge.rs`).
+
+| Feature | Status | Manual check |
+|---|---|---|
+| Annotate / fill / sign PDF | manual check | Open a PDF form: can you type in fields, draw or highlight, and save the filled copy? |
+| Picture-in-picture | manual check | On a video site with its own PiP button (YouTube's miniplayer is not PiP), does a floating window open and stay above other apps? |
+| Passkeys | manual check | On webauthn.io, register and sign in with a passkey (Touch ID, iCloud Keychain or a security key). An ad hoc signed build may lack the entitlement |
+| 1Password / Bitwarden extensions | manual check | Install from the Web Store window; does the extension fill a sign-in form in a normal Sid tab? |
+| Device emulation in DevTools | manual check | Inspect a page, toggle the device toolbar, pick a phone: does the page re-lay out? |
+| Screen readers | manual check | With VoiceOver on: are the tab strip, toolbar, address bar and menus announced, and can you read a web page? |
+| Web notifications / push | manual check | On a test page, allow notifications and call `new Notification("Hi")`: does a system notification show (Sid's bridge shows it)? Push needs a service worker test page |
+| Media keys / Now Playing | manual check | Play audio, press the keyboard's play/pause key and use Control Center's Now Playing: does Sid pause and resume? |

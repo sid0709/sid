@@ -1,6 +1,6 @@
 # Browser comparison guide
 
-Sid compared with sid-browser, Chrome, Edge, Safari, Firefox, Brave and Aside across 203 features. Snapshot of 2026-12-04: Sid judged at commit `3805e53`, with the tabs, address bar and system integration rows updated for that day's work; sid-browser at 2.121.0 (`ff2938f8`).
+Sid compared with sid-browser, Chrome, Edge, Safari, Firefox, Brave and Aside across 203 features. Snapshot of 2026-12-04: Sid judged at commit `3805e53`, with the tabs, address bar and system integration rows updated for that day's work, and the rows the `feat/gap-closing` branch changed judged again on its code (see [progress](progress.md)); sid-browser at 2.121.0 (`ff2938f8`).
 
 Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Firefox, Brave and Aside across 203 items. The two Sids were judged by reading source code, and the rest are based on official documentation, press coverage and some background knowledge. None of the browsers were run for testing.
 
