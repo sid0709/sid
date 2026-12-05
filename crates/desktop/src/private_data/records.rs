@@ -55,6 +55,8 @@ pub(crate) struct Summary {
     pub tool_details: BTreeMap<String, mcp::ToolDetails>,
     pub enabled: bool,
     pub address: Option<Address>,
+    /// For a saved sign-in: why its password is weak or reused, judged on this computer.
+    pub warning: Option<String>,
 }
 
 impl Record {
@@ -102,6 +104,7 @@ impl Record {
             tool_details,
             enabled,
             address,
+            warning: None,
         }
     }
 

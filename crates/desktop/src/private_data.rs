@@ -1,5 +1,6 @@
 mod card;
 mod keychain;
+mod password_health;
 mod presence;
 mod records;
 mod store;

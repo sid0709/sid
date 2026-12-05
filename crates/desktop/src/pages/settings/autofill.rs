@@ -35,7 +35,24 @@ pub(super) fn sign_in(snap: &PageSnapshot) -> String {
             snap.preferences.autofill.save_logins,
         ),
     );
-    let records = entries(snap, RecordKind::Login, "sign-in");
+    let flagged = snap
+        .private_rows
+        .iter()
+        .filter(|record| record.kind == RecordKind::Login && record.warning.is_some())
+        .count();
+    let health = if flagged == 0 {
+        String::new()
+    } else {
+        row(
+            &format!(
+                "{flagged} password{} to change",
+                if flagged == 1 { "" } else { "s" }
+            ),
+            "Weak or reused, judged on this computer. Sid checks no breach list.",
+            "",
+        )
+    };
+    let records = health + &entries(snap, RecordKind::Login, "sign-in");
     let editable = editor(RecordKind::Login, "sign-in", None, "Add a sign-in");
     group(
         "Saved sign-ins",
@@ -124,9 +141,14 @@ fn entries(snap: &PageSnapshot, kind: RecordKind, back: &str) -> String {
                 "Remove",
             );
             let remove = disclosure("Remove", &remove);
+            let detail = match &record.warning {
+                Some(warning) if record.detail.is_empty() => format!("⚠ {warning}"),
+                Some(warning) => format!("{} · ⚠ {warning}", record.detail),
+                None => record.detail.clone(),
+            };
             row(
                 &record.title,
-                &record.detail,
+                &detail,
                 &(editor(kind, back, Some(record), "Edit") + &remove),
             )
         })

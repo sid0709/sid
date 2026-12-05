@@ -67,7 +67,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Dangerous download warnings | done | Suggested 8 |
 | Drag a finished download into other apps | todo | Needs a native drag source or a run to check Chromium's `DownloadURL` drag from a sid:// page |
 | Suggest strong passwords | done | Suggested 9 |
-| Breach / weak password alerts | todo | |
+| Breach / weak password alerts | partial | Weak/reused marked locally (`private_data/password_health.rs`); a breach list needs a service (e.g. HIBP k-anonymity API) |
 | Safe browsing | blocked | Suggested 10: needs an API key or list supplier |
 | Own add-on store | todo | |
 | Pin extension buttons to the toolbar | todo | |
