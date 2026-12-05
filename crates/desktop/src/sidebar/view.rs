@@ -102,9 +102,9 @@ impl Sidebar {
             )
             .when(self.has_run(), |row| {
                 let (label, color) = if self.waiting {
-                    ("Needs your input", palette.amber)
+                    (crate::locale::t("Needs your input"), palette.amber)
                 } else {
-                    ("Working", ACCENT)
+                    (crate::locale::t("Working"), ACCENT)
                 };
                 row.child(
                     div()
@@ -120,7 +120,12 @@ impl Sidebar {
             .child(div().flex_1())
             .when(!self.has_run(), |row| {
                 row.child(
-                    text_button("sid-agent-settings".into(), "Settings".into(), palette).on_click(
+                    text_button(
+                        "sid-agent-settings".into(),
+                        crate::locale::t("Settings").into(),
+                        palette,
+                    )
+                    .on_click(
                         cx.listener(|browser, _, window, cx| {
                             browser.open_agent_settings(window, cx)
                         }),

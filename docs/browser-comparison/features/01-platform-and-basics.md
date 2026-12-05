@@ -147,7 +147,7 @@
 
 `plat.korean_ui`
 
-- **Sid** 🟡 Partial: The app menus, context menus, the sign-in bar and download questions are in Korean when Settings > Languages > Sid’s language is 한국어, or Same as the system on a Korean system (read at launch). Settings pages, the agent panel and most other screens are still in English (2026-12-04, compiled, not run) ([`crates/desktop/src/locale.rs`](../../../crates/desktop/src/locale.rs), [`crates/desktop/src/locale/ko.rs`](../../../crates/desktop/src/locale/ko.rs))
+- **Sid** 🟡 Partial: Menus, context menus, the bars (sign-in, autofill, HTTPS, link preview, private lock), download questions, the settings navigation and page titles, and the Sid panel's header in Korean (Settings > Languages, or a Korean system); the settings pages' own rows, the agent's messages and the start page are still English (2026-12-04, compiled, not run) ([`crates/desktop/src/locale/ko.rs`](../../../crates/desktop/src/locale/ko.rs))
 - **sid-browser** 🟡 Partial: App strings in ko.lproj are only 153 machine-translated lines (key menus missing). Shared settings pages are fully in ko (`apps/macos/Sources/App/App/AppLanguages.swift:8@ff2938f8`)
 - **Chrome** ✅ Yes: Korean UI supported. Gemini in Chrome's supported languages also include Korean ([support.google.com](<https://support.google.com/chrome/answer/17140089>))
 - **Edge** ✅ Yes: Korean UI supported †

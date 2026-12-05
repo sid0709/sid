@@ -82,8 +82,13 @@ pub(super) fn page(
             _ => sections::section(path, url, snap),
         };
         (
-            entry.title,
-            panel(entry.title, entry.icon, entry.detail, &body),
+            crate::locale::t(entry.title),
+            panel(
+                crate::locale::t(entry.title),
+                entry.icon,
+                entry.detail,
+                &body,
+            ),
             200,
             "",
         )

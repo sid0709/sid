@@ -34,7 +34,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | 9 | Password save and generate flow | done (save, update, generate) | Page bridge `login`/`newpassword` events, `window/sign_in_bar.rs`, `private_data/strong_password.rs`, `automation/new_password.js`. Tests: event parsing and redaction, latest sign-in wins, save/update choice, generator. Manual: sign in on an HTTPS test site (save, update, never); a sign-up form (Use Strong Password, then sign in) |
 | 10 | Updates, signing, safe browsing | blocked | Prepared opt-in Developer ID signing and notarization in `packaging/macos/bundle.py` (syntax-checked only). Needs: a Developer ID Application certificate and notary credentials for signing; signed release artifacts and an update-signing key pair for self-update; a Safe Browsing API key or list supplier |
 | 11 | AI off switch and permission modes | done | `ai_off` preference and `BrowserWindow::uses_ai`, `pages/settings/ai_features.rs`, `window/ai_switch.rs`; `AgentSettings.read_only` enforced in `sidebar/agent/browser/actions.rs`. Tests: permission words, read-only action list. Manual: turn AI off with the panel open and a run going; Read only on a form |
-| 12 | Korean UI | partial | Menus, context menus, sign-in bar and download questions (`locale.rs`, `locale/ko.rs`, Settings > Languages > Sid’s language). Left: settings pages (HTML), agent panel, toolbar tooltips, start page. Manual: set 한국어, restart, check the app and context menus |
+| 12 | Korean UI | partial | Menus, context menus, every bar, download questions, the settings navigation and page titles and the panel header (`locale.rs`, `locale/ko.rs`, Settings > Languages > Sid’s language). Left: the settings pages' rows and descriptions (several hundred strings), the agent's messages, the start page. Manual: set 한국어, restart, check the menus, bars and settings navigation |
 | 13 | Parallel agents and external control | partial | External control: `SID_REMOTE_DEBUGGING_PORT` gives other programs Chromium's DevTools protocol (off by default, loopback, shown in System information). Not done: a panel run that keeps going in a background tab, several runs at once, CLI tab commands and an MCP/HTTP server; each needs a run to verify, and the server needs per-connection approval and an always-on indicator first |
 
 ## Screens that are not wired up
@@ -58,7 +58,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Feature | Status | Notes |
 |---|---|---|
 | Updates itself | blocked | Suggested 10: needs signed releases and an update-signing key |
-| Interface in Korean | partial | Suggested 12 |
+| Interface in Korean | partial | Suggested 12. Added this pass: settings navigation and page titles, the panel header, every new bar and menu item. Left: the settings pages' rows and descriptions (several hundred strings in `pages/settings/*.rs`), the agent's own messages, the start page |
 | Back/forward history list | done | Suggested 6 |
 | Hard reload | done | Suggested 6 |
 | Copy link to highlighted text | done | `browser-core/src/text_fragment.rs`, selection menu. Manual: copy and open the link |
