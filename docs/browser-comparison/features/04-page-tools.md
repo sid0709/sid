@@ -22,7 +22,7 @@
 | [Save page to disk](#page-save) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Force dark appearance on web content](#page-force_dark) | — | — | 🟡 | 🟡 | 🟡 | 🧩 | 🟡 | ✅ |
 | [Copy link to highlighted text](#page-text_fragment) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ | ✅ | ✅ |
-| [Link / image / selection / media / field context menus](#page-context_menu) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Link / image / selection / media / field context menus](#page-context_menu) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Visual search on an image or region](#page-visual_search) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ❔ | ✅ |
 | [Install a site as an app / web app](#page-web_apps) | — | — | ✅ | ✅ | ✅ | — | ✅ | ❔ |
 | [Preview a link without leaving the page](#page-link_preview) | — | — | 🟡 | ❔ | ✅ | ✅ | ❔ | — |
@@ -31,7 +31,7 @@
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | ✅ | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **66** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **68** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -283,7 +283,7 @@
 
 `page.context_menu`
 
-- **Sid** 🟡 Partial: Builds its own macOS native link, image, selection and input menus; a misspelled word in a field gets the spell checker's suggestions and Add to Dictionary (2026-12-04, compiled, not run). No video/audio items ([`crates/engine-cef/src/client/context_menu.rs:45`](../../../crates/engine-cef/src/client/context_menu.rs#L45))
+- **Sid** ✅ Yes: Link, image (with Google Lens), selection, field (spelling suggestions, Add to Dictionary, Autofill…), video and audio (Play/Pause, Mute, Loop, Show Controls, Picture in Picture, Open/Save/Copy address) and page menus, drawn natively (2026-12-04, compiled, not run) ([`crates/desktop/src/chrome/popup/native/page.rs`](../../../crates/desktop/src/chrome/popup/native/page.rs), [`crates/engine-cef/src/automation/media.js`](../../../crates/engine-cef/src/automation/media.js))
 - **sid-browser** ✅ Yes: Shared Rust right-click menu (extension items, translate, lens, PIP etc.) (`crates/core/src/menu/page.rs:244`)
 - **Chrome** ✅ Yes: Menus for links (Split View, Incognito), images (Lens), selections (translate, Gemini), and input fields (passwords) †
 - **Edge** ✅ Yes: Separate menus for links, images, selections, and input fields. The mini menu on Mac was removed in 143 ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

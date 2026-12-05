@@ -19,8 +19,8 @@ mod url_filter;
 pub use calc::instant_answer;
 pub use download_safety::{DownloadWarning, download_warning};
 pub use engine::{
-    BrowserShortcut, EditCommand, EngineEvent, LinkTarget, Navigation, NavigationCommand, PageMenu,
-    PermissionPrompt,
+    BrowserShortcut, EditCommand, EngineEvent, LinkTarget, Navigation, NavigationCommand,
+    PageMedia, PageMenu, PermissionPrompt,
 };
 pub use internal::{
     BuiltinGroup, BuiltinPage, CHROMIUM_EMBEDDED_PAGES, InternalUrl, Route, builtin_pages, route,

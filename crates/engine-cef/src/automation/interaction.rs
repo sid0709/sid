@@ -29,6 +29,15 @@ pub enum PageInteraction {
         origin: String,
         password: String,
     },
+    /// Plays, pauses, mutes, loops, shows the controls of, or floats the video or audio at a
+    /// point of the page, as the person asked from the page menu.
+    Media {
+        world: i64,
+        origin: String,
+        x: i32,
+        y: i32,
+        action: &'static str,
+    },
     /// Hides the element at a point of the page and answers a selector that finds it again,
     /// or `null`.
     PickElement {
@@ -41,6 +50,9 @@ pub enum PageInteraction {
 
 impl PageInteraction {
     pub(super) fn protocol(self) -> (&'static str, Value) {
+        // Only what the person chose from the page menu runs as their gesture: playing media
+        // and picture-in-picture need one.
+        let gesture = matches!(self, Self::Media { .. });
         let (world, script, input) = match self {
             Self::Fill {
                 world,
@@ -76,6 +88,17 @@ impl PageInteraction {
                 include_str!("new_password.js"),
                 json!([origin, password]),
             ),
+            Self::Media {
+                world,
+                origin,
+                x,
+                y,
+                action,
+            } => (
+                world,
+                include_str!("media.js"),
+                json!([origin, x, y, action]),
+            ),
             Self::PickElement {
                 world,
                 origin,
@@ -95,6 +118,7 @@ impl PageInteraction {
                 "returnByValue": true,
                 "awaitPromise": true,
                 "silent": true,
+                "userGesture": gesture,
             }),
         )
     }

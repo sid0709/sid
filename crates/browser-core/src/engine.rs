@@ -52,6 +52,25 @@ pub struct PageMenu {
     /// suggestions for it.
     pub misspelled: String,
     pub suggestions: Vec<String>,
+    /// The video or audio under the pointer, if any.
+    pub media: Option<PageMedia>,
+}
+
+/// A video or audio element the page menu was opened on, and its state.
+#[derive(Clone, Debug, Default)]
+pub struct PageMedia {
+    pub video: bool,
+    /// Its address, when it is a web address.
+    pub source: Option<String>,
+    pub paused: bool,
+    pub muted: bool,
+    pub looping: bool,
+    pub controls: bool,
+    pub can_loop: bool,
+    pub can_toggle_controls: bool,
+    pub has_audio: bool,
+    pub can_picture_in_picture: bool,
+    pub in_picture_in_picture: bool,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -32,6 +32,7 @@ mod save_page;
 mod hide_elements;
 mod https_fallback;
 mod page_interaction;
+mod page_media;
 mod private_lock;
 mod profile;
 mod profile_state;

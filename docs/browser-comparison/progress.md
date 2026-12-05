@@ -86,7 +86,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Site info panel: certificate | done | Connection line, certificate subject, issuer and dates from CEF's SSL status (`engine-cef/src/runtime/security.rs`, `chrome/popup/menus.rs`). Content-status flags are read as a bit mask (the binding's enum cannot hold both). Tests: time conversion, mixed-content flags, panel lines. Manual: open the panel on an HTTPS page, an HTTP page and a page with HTTP images |
 | Translate selected text | done | Selection menu, proxy-aware (`window/translation/selection.rs`) |
 | Save page to disk | done | Save Page as Single File… (MHTML, `window/save_page.rs`). Manual: save and reopen a page |
-| Context menus: media items, spelling suggestions | partial | Spelling suggestions done; media items left |
+| Context menus: media items, spelling suggestions | done | Media state from CEF's context menu flags (`PageMedia`), actions run in an isolated world with a user gesture (play and picture-in-picture need one) only for these. Media inside a cross-origin frame gets the address items only. Manual: right-click a video and an audio element; try each item |
 | Bookmark folders: nesting | todo | |
 | Bookmark manager: tree, edit, move | todo | |
 | Bookmark HTML export | done | sid://settings/bookmarks > Export bookmarks (`browser-core/src/profile/bookmark_html.rs`) |
