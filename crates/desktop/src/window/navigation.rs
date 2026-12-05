@@ -163,8 +163,11 @@ impl BrowserWindow {
     }
 
     pub(crate) fn open_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let address = browser_core::web_address(&self.profile.preferences.home_url)
-            .unwrap_or_else(|| NEW_TAB.into());
+        let home = crate::app::policy::current()
+            .homepage_location
+            .as_deref()
+            .unwrap_or(&self.profile.preferences.home_url);
+        let address = browser_core::web_address(home).unwrap_or_else(|| NEW_TAB.into());
         self.open_url(address, false, window, cx);
     }
 

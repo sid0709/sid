@@ -42,6 +42,7 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
         "policy" => make(
             "Policy", "info", "Enterprise policies applied to this browser.", policy_page(snap), "",
         ),
+        "blocked" => make("Site blocked", "info", "", blocked(&url.query), ""),
         "untrusted" if CHROMIUM_EMBEDDED_PAGES.contains(&suffix) => make(
             "Embedded Chromium page", "info", "", card(&row("Chromium interface frame", suffix, "")), "",
         ),
@@ -201,6 +202,29 @@ fn credits() -> String {
                 "License files",
                 "The notices that ship with Sid, in its folder.",
                 &submit("reveal-licenses", "open", "help/credits", "Show"),
+            ),
+        ]
+        .concat(),
+    )
+}
+
+/// What a tab shows in place of a site the administrator's policy blocks.
+fn blocked(query: &str) -> String {
+    let address = url::form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key == "address")
+        .map(|(_, value)| value.into_owned())
+        .unwrap_or_default();
+    let site = url::Url::parse(&address)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .unwrap_or(address);
+    card(
+        &[
+            row("Your organization blocked this site", &site, ""),
+            row_link(
+                "Policy",
+                "The policies your organization set for Sid.",
+                "sid://settings/system/policy",
             ),
         ]
         .concat(),

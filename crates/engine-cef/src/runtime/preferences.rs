@@ -27,6 +27,7 @@ impl Engine {
 
     pub fn set_web_preferences(&mut self, preferences: &WebPreferences) -> Vec<&'static str> {
         let mut preferences = preferences.clone();
+        crate::policy::apply_web(&mut preferences);
         if self.guest {
             preferences.block_third_party_cookies = true;
         }

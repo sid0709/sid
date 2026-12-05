@@ -52,6 +52,21 @@ wrap_request_handler! {
             open_from_tab(&self.events, target_url, target_disposition, user_gesture)
         }
 
+        fn on_before_browse(
+            &self,
+            _browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            request: Option<&mut Request>,
+            _gesture: c_int,
+            _redirect: c_int,
+        ) -> c_int {
+            let main = frame.is_some_and(|frame| frame.is_main() == 1);
+            let address = request.map(|request| CefString::from(&request.url()).to_string());
+            c_int::from(address.is_some_and(|address| {
+                crate::policy::stops_navigation(&self.events, main, &address)
+            }))
+        }
+
         fn on_render_process_terminated(
             &self,
             _browser: Option<&mut Browser>,

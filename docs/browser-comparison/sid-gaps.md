@@ -131,7 +131,7 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Standard WebDriver / BiDi support](features/11-developer-tools.md#dev-webdriver) | —  | — No WebDriver/chromedriver support | Chrome, Edge, Safari, Firefox, Brave |
 | [Plays H.264/AAC and DRM (Widevine/FairPlay) video](features/12-performance-and-media.md#perf-proprietary_codecs) | — Uses the CEF standard minimal distribution: H.264/AAC and DRM presumed unsupported (execution unverified) | 🟡 H.264/AAC included in the own engine build. Widevine DRM playback (Netflix etc.) unverified<br>`engine/build.sh:417` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Partial basics (at least 4 support it; Sid is partial): 23
+## Partial basics (at least 4 support it; Sid is partial): 22
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
@@ -156,7 +156,6 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Dock / taskbar menu and shortcuts](features/14-system-integration.md#sys-dock) | 🟡 Dock menu with New Window and New Private Window for the last-used profile, on macOS. No Windows taskbar menu or jump list yet | ✅ Dock menu (new window, private window etc.)<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:496@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Uses OS keychain / Touch ID / Windows Hello](features/14-system-integration.md#sys-keychain) | 🟡 Per-profile encryption key and proxy password in the OS credential store; Touch ID or the Mac password before a saved card is filled. Windows Hello is not used | 🟡 Password, card and Vault secrets in Keychain, Touch ID before viewing. Cookie encryption uses mock keychain<br>`apps/macos/Sources/App/Profiles/OwnerCheck.swift:12@ff2938f8` | Chrome, Edge, Safari, Brave, Aside |
 | [OS share sheet / share page](features/14-system-integration.md#sys-share) | 🟡 File > Share Page… opens the macOS share sheet for the active web page; other pages are refused. No Windows share UI yet | — No macOS share sheet integration (substituted by link copy and QR) | Edge, Safari, Firefox, Brave |
-| [Managed / enterprise policies](features/14-system-integration.md#sys-policies) | 🟡 Reads a policy an administrator deploys (managed preferences plist on macOS, JSON on Windows and Linux). Four settings: private windows, screen-capture hiding, keep running after the last window closes, and secure DNS | — No code handling enterprise policy (Managed Preferences) | Chrome, Edge, Safari, Firefox, Brave |
 | [Keeps running after the last window closes / background apps](features/14-system-integration.md#sys-background) | 🟡 A macOS setting (on by default) keeps the app running after the window is closed | ✅ Settings > System: keeps running in the background after the window is closed. Windowless background mode for CLI<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:474@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
 ## Available in sid-browser, missing or partial in Sid: 13

@@ -217,8 +217,16 @@ wrap_request_handler! {
             _gesture: c_int,
             _redirect: c_int,
         ) -> c_int {
-            if frame.is_some_and(|frame| frame.is_main() == 1)
-                && request.is_some_and(|request| is_extensions(&text(request.url())))
+            let main = frame.is_some_and(|frame| frame.is_main() == 1);
+            let address = request.as_ref().map(|request| text(request.url()));
+            if address
+                .as_deref()
+                .is_some_and(|address| crate::policy::stops_navigation(&self.events, main, address))
+            {
+                return 1;
+            }
+            if main
+                && address.as_deref().is_some_and(is_extensions)
                 && let Some(browser) = browser
                 && let Some(context) = browser.host().and_then(|host| host.request_context())
                 && let Some(pages) = self.routes.routes().get(&browser.identifier()).cloned()

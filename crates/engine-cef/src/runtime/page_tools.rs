@@ -27,6 +27,11 @@ impl Engine {
     }
 
     pub fn inspect(&mut self, id: TabId, x: i32, y: i32) -> std::io::Result<()> {
+        if !crate::policy::allows_devtools() {
+            return Err(std::io::Error::other(
+                "Developer tools are turned off by your organization.",
+            ));
+        }
         if let Some(page) = self.pages.get_mut(&id) {
             page.inspect(x, y)?;
         }

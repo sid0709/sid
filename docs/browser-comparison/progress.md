@@ -111,7 +111,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Share sheet on Windows | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run |
 | OS keychain / Windows Hello | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run. macOS Keychain and Touch ID are used |
 | Keep running after the last window closes | blocked | The Windows and Linux paths cannot be compiled or run here; macOS has it |
-| Managed policies | todo | |
+| Managed policies | done | Policy fields and `apply_profile`/`apply_web` in browser-core, `UrlFilter` for Chrome's URLBlocklist patterns, engine-cef `policy.rs` (set once at launch: blocked navigations stopped in `on_before_browse` and reported as `EngineEvent::Blocked`, web settings forced in `set_web_preferences`, DevTools refused), desktop read sites (AI, save/fill passwords, autofill, home). Tests: pattern forms, allow exceptions, Chrome names from JSON, overrides. Manual: deploy a plist with URLBlocklist and PasswordManagerEnabled=false; open a blocked site and its allowed subdomain |
 
 ## Available in sid-browser, missing or partial in Sid (14)
 

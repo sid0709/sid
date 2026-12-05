@@ -98,6 +98,7 @@ impl BrowserWindow {
         !self.kind.is_private()
             && self.profile_id.is_some()
             && self.profile.preferences.autofill.offers_saving(origin)
+            && crate::app::policy::current().password_manager_enabled != Some(false)
     }
 
     /// A page sent a sign-in: offers to save it, or to update the saved one.

@@ -142,6 +142,12 @@ impl BrowserWindow {
                         run.report_load_failure(id, &reason);
                     }
                 }
+                EngineEvent::Blocked { tab, address } => {
+                    self.engine.command(
+                        tab,
+                        NavigationCommand::Load(crate::app::policy::blocked_page(&address)),
+                    );
+                }
                 EngineEvent::HttpsUnavailable { tab, address } => {
                     self.offer_http(tab, address, cx);
                 }

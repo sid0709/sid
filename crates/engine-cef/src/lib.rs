@@ -4,6 +4,7 @@ mod downloads;
 mod host;
 mod page;
 mod page_bridge;
+mod policy;
 mod popups;
 mod runtime;
 mod scheme;
@@ -23,6 +24,7 @@ pub use host::capture::CapturePolicy;
 pub use host::macos::capture::set_window_capture_excluded;
 pub use host::{OverlayRect, Viewport};
 pub use page_bridge::PageEvent;
+pub use policy::set_managed_policy;
 pub use runtime::{
     BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, MixedContent, PageCertificate,
     ProxyRoute, Runtime, Startup, Storage,

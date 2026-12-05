@@ -115,6 +115,11 @@ pub enum EngineEvent {
     Navigation(TabId, Navigation),
     Inactive(TabId, bool),
     LoadFailed(TabId, String),
+    /// The administrator's policy blocks the site a tab was about to open.
+    Blocked {
+        tab: TabId,
+        address: String,
+    },
     /// HTTPS-first asked for a page over HTTPS and that failed; `address` is its HTTP address.
     HttpsUnavailable {
         tab: TabId,

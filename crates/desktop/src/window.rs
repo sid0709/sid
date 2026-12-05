@@ -453,7 +453,9 @@ impl BrowserWindow {
     /// Whether the window offers AI features: not in a private window, and not when the
     /// profile turned them off.
     pub(crate) fn uses_ai(&self) -> bool {
-        !self.kind.is_private() && !self.profile.preferences.ai_off
+        !self.kind.is_private()
+            && !self.profile.preferences.ai_off
+            && app::policy::current().ai_features_enabled != Some(false)
     }
 
     /// Whether the window's profile goes out through a proxy, private windows of it

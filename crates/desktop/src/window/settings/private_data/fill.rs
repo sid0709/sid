@@ -31,7 +31,10 @@ impl BrowserWindow {
         let id = tab.id;
         let address = tab.address.clone();
         self.close_popup(window, cx);
-        let preferences = self.profile.preferences.autofill.clone();
+        // What the administrator turned off stays off.
+        let mut managed = self.profile.preferences.clone();
+        crate::app::policy::current().apply_profile(&mut managed);
+        let preferences = managed.autofill;
         cx.spawn_in(window, async move |view, cx| {
             let page = PageInteraction {
                 view,

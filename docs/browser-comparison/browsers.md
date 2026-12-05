@@ -4,7 +4,7 @@
 
 ## Sid
 
-113 of 194 non-platform features supported, score 67.
+114 of 194 non-platform features supported, score 67.
 
 - **Name:** Sid
 - **Vendor:** Personal development project (Sid)

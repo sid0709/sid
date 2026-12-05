@@ -3,6 +3,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 
 use browser_core::ManagedPolicy;
@@ -14,9 +15,29 @@ pub(crate) struct PolicySource {
     pub(crate) note: String,
 }
 
-/// Reads the policy from its platform location. A missing or unreadable file means no
-/// policy, and the Policy page says why.
+static CURRENT: OnceLock<ManagedPolicy> = OnceLock::new();
+
+/// The policy in force, read once at launch.
+pub(crate) fn current() -> &'static ManagedPolicy {
+    CURRENT.get_or_init(ManagedPolicy::default)
+}
+
+/// Reads the policy from its platform location and puts it in force for the app and its
+/// engine. A missing or unreadable file means no policy, and the Policy page says why.
 pub(crate) fn load() -> PolicySource {
+    let source = read_source();
+    let _ = CURRENT.set(source.policy.clone());
+    engine_cef::set_managed_policy(current());
+    source
+}
+
+/// The address of the page that says a site is blocked.
+pub(crate) fn blocked_page(address: &str) -> String {
+    let encoded: String = url::form_urlencoded::byte_serialize(address.as_bytes()).collect();
+    format!("sid://settings/system/blocked?address={encoded}")
+}
+
+fn read_source() -> PolicySource {
     let Some(path) = source_path() else {
         return PolicySource {
             policy: ManagedPolicy::default(),

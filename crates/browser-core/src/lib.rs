@@ -14,6 +14,7 @@ mod session;
 mod tabs;
 mod text_fragment;
 mod tracking;
+mod url_filter;
 
 pub use calc::instant_answer;
 pub use download_safety::{DownloadWarning, download_warning};
@@ -52,3 +53,4 @@ pub use tabs::{
 };
 pub use text_fragment::text_fragment_link;
 pub use tracking::clean_link;
+pub use url_filter::UrlFilter;
