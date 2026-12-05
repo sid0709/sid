@@ -32,7 +32,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | 7 | Address bar suggestions | done | Before this branch (2026-12-04) |
 | 8 | Download pause/resume/cancel and warnings | done except drag-out | `engine-cef/src/downloads/controls.rs`, `browser-core/src/download_safety.rs`, `desktop/src/window/downloads.rs`. Tests: which files are asked about, page button parsing. Manual: pause/resume/cancel/retry a large download; download an .exe/.dmg and an http:// file and answer Keep and Discard |
 | 9 | Password save and generate flow | done (save, update, generate) | Page bridge `login`/`newpassword` events, `window/sign_in_bar.rs`, `private_data/strong_password.rs`, `automation/new_password.js`. Tests: event parsing and redaction, latest sign-in wins, save/update choice, generator. Manual: sign in on an HTTPS test site (save, update, never); a sign-up form (Use Strong Password, then sign in) |
-| 10 | Updates, signing, safe browsing | todo | |
+| 10 | Updates, signing, safe browsing | blocked | Prepared opt-in Developer ID signing and notarization in `packaging/macos/bundle.py` (syntax-checked only). Needs: a Developer ID Application certificate and notary credentials for signing; signed release artifacts and an update-signing key pair for self-update; a Safe Browsing API key or list supplier |
 | 11 | AI off switch and permission modes | done | `ai_off` preference and `BrowserWindow::uses_ai`, `pages/settings/ai_features.rs`, `window/ai_switch.rs`; `AgentSettings.read_only` enforced in `sidebar/agent/browser/actions.rs`. Tests: permission words, read-only action list. Manual: turn AI off with the panel open and a run going; Read only on a form |
 | 12 | Korean UI | partial | Menus, context menus, sign-in bar and download questions (`locale.rs`, `locale/ko.rs`, Settings > Languages > Sid’s language). Left: settings pages (HTML), agent panel, toolbar tooltips, start page. Manual: set 한국어, restart, check the app and context menus |
 | 13 | Parallel agents and external control | todo | |
@@ -57,7 +57,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 
 | Feature | Status | Notes |
 |---|---|---|
-| Updates itself | todo | |
+| Updates itself | blocked | Suggested 10: needs signed releases and an update-signing key |
 | Interface in Korean | partial | Suggested 12 |
 | Back/forward history list | done | Suggested 6 |
 | Hard reload | done | Suggested 6 |
@@ -68,7 +68,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Drag a finished download into other apps | todo | Needs a native drag source or a run to check Chromium's `DownloadURL` drag from a sid:// page |
 | Suggest strong passwords | done | Suggested 9 |
 | Breach / weak password alerts | todo | |
-| Safe browsing | todo | Same as suggested 10 |
+| Safe browsing | blocked | Suggested 10: needs an API key or list supplier |
 | Own add-on store | todo | |
 | Pin extension buttons to the toolbar | todo | |
 | Remote debugging protocol | todo | |

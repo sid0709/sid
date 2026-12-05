@@ -66,10 +66,11 @@ A suggested order determined by looking at how many browsers support each item, 
 - **Done:** the page bridge reports a sign-in an HTTPS page sends (form submit, Enter in a password field, or a click on a button by a filled one) and a new password field taking the keyboard; the browser takes the origin from the frame. A bar under the toolbar offers Save/Update/Never/Not Now, or Use Strong Password, which fills and saves at once. Settings > Sign-ins has Offer to save passwords. **Left:** suggestions under the field while typing, and passkeys (need a run).
 - **Estimated size:** Medium–large
 
-### 10. Distribution trust: updates, signing, dangerous site warnings
+### 10. Distribution trust: updates, signing, dangerous site warnings (blocked: needs credentials and a service)
 
 - **Why:** There is no self-update, signing is ad-hoc, and there is no Safe Browsing.
 - **How:** Do signed and notarized distribution and verify-then-replace updates first. For the dangerous site list, decide the supply method first (sid-browser has only the client, with an empty service).
+- **Prepared:** `packaging/macos/bundle.py` signs with a Developer ID identity, the hardened runtime and the helpers' entitlements when `SID_SIGN_IDENTITY` is set, and notarizes and staples when `SID_NOTARY_PROFILE` is also set (not run: no identity here). **Blocked:** signing needs an Apple Developer ID Application certificate in the keychain and notary credentials (`xcrun notarytool store-credentials`); self-update needs signed release artifacts plus an update manifest signed with a key whose public half ships in Sid, so a download is verified before it replaces the app; Safe Browsing needs an API key (Google Safe Browsing v4/v5) or another list supplier, and a decision on which.
 - **Estimated size:** Large
 
 ### 11. AI off switch and permission modes (done 2026-12-04, compiled, not run)

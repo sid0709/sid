@@ -14,7 +14,7 @@ python3 packaging/build.py
 
 | OS | Launch |
 |---|---|
-| macOS | Open `target/SID.app`. The builder includes the framework and helper apps and verifies the ad-hoc signature. |
+| macOS | Open `target/SID.app`. The builder includes the framework and helper apps and verifies the signature: ad hoc, or with `SID_SIGN_IDENTITY` set to a Developer ID Application identity, signed with the hardened runtime and the helpers' entitlements (`packaging/macos/entitlements.py`). With `SID_NOTARY_PROFILE` also set to a `notarytool` keychain profile, the app is notarized and stapled. |
 | Windows | Run `target/SID-windows/SID.exe`. The package uses CEF's Windows executable to provide its Chromium sandbox broker. |
 | Linux | Run `target/release/sid` from its directory with the accompanying CEF runtime files. Use a graphical Wayland or X11 session with Chromium's sandbox available. |
 
