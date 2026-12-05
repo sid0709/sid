@@ -23,7 +23,9 @@ const DRAG_WIDTH: f32 = 24.;
 const TRAILING_INSET: f32 = 14.;
 const PIN_WIDTH: f32 = 34.;
 const MIN_TAB_WIDTH: f32 = 36.;
-const MIN_ACTIVE_WIDTH: f32 = 76.;
+/// The narrowest the active tab gets, however many tabs share the strip. It is wide enough for
+/// the title beside the ×, so the tab you are on can always be told by its name.
+const MIN_ACTIVE_WIDTH: f32 = 112.;
 const MAX_TAB_WIDTH: f32 = 216.;
 
 pub(crate) fn horizontal(
@@ -181,5 +183,68 @@ impl HorizontalTabScroll {
         };
         self.handle
             .set_offset(point(px(-offset.clamp(0., max_offset)), px(0.)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use browser_core::Tabs;
+
+    use super::{MIN_ACTIVE_WIDTH, measure, tab::Fit};
+    use crate::chrome::tabs::TabTransitions;
+
+    /// The width `measure` gives each tab of a strip of `count` tabs, the last of them active, in
+    /// `limit` px, and the width of the whole strip.
+    fn strip(count: usize, limit: f32) -> (Vec<f32>, f32) {
+        let mut tabs = Tabs::default();
+        for index in 0..count {
+            tabs.open(format!("https://example.com/{index}"));
+        }
+        let mut transitions = TabTransitions::default();
+        transitions.sync(&tabs);
+        let slots: Vec<_> = transitions.iter().collect();
+        let (_, content, widths) = measure(slots.iter().copied(), limit);
+        (
+            widths.into_iter().map(|(width, _)| width).collect(),
+            content,
+        )
+    }
+
+    const ACTIVE: Fit = Fit {
+        close: true,
+        title: true,
+    };
+
+    /// Sixteen tabs in a window about 1,300 px wide, as in the screenshot that showed the problem:
+    /// the active tab had no title, and its × sat in the middle of the tab.
+    #[test]
+    fn a_crowded_strip_still_gives_the_active_tab_its_title_and_close_button() {
+        let (widths, content) = strip(16, 1200.);
+        let (active, others) = widths.split_last().unwrap();
+        assert!(*active >= MIN_ACTIVE_WIDTH, "{active} px");
+        assert_eq!(Fit::of(*active, true, false), ACTIVE);
+        for &width in others {
+            assert!(width < *active, "{width} px");
+            // The others keep what they had: a title, and a × only when there is room to spare.
+            let fit = Fit {
+                close: false,
+                title: true,
+            };
+            assert_eq!(Fit::of(width, false, false), fit, "{width} px");
+        }
+        assert!(content <= 1200., "the strip fits without scrolling");
+    }
+
+    #[test]
+    fn however_many_tabs_are_open_the_active_tab_keeps_its_title_and_close_button() {
+        for count in [1, 2, 5, 16, 40, 100] {
+            for limit in [200., 600., 1200., 2400.] {
+                let (widths, _) = strip(count, limit);
+                let active = *widths.last().unwrap();
+                let which = format!("{count} tabs in {limit} px: {active} px");
+                assert!(active >= MIN_ACTIVE_WIDTH, "{which}");
+                assert_eq!(Fit::of(active, true, false), ACTIVE, "{which}");
+            }
+        }
     }
 }
