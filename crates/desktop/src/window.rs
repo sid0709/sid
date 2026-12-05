@@ -32,6 +32,7 @@ mod save_page;
 mod describe_image;
 mod hide_elements;
 mod https_fallback;
+mod link_preview;
 mod page_interaction;
 mod page_media;
 mod private_lock;
@@ -111,6 +112,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) fill_declined: Vec<(TabId, String)>,
     /// Tabs whose page has media, whether it plays, and its title.
     pub(crate) media_tabs: std::collections::HashMap<TabId, (bool, String)>,
+    /// The tab that shows a link's preview beside the page.
+    link_preview: Option<TabId>,
     pub(crate) rail: RailMotion,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
@@ -217,6 +220,7 @@ impl BrowserWindow {
             fill_offer: None,
             fill_declined: Vec::new(),
             media_tabs: Default::default(),
+            link_preview: None,
             rail: RailMotion::default(),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),

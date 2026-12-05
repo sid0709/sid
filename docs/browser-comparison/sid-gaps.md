@@ -178,11 +178,10 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Web notifications / web push](features/14-system-integration.md#sys-notifications) | ❔ A Notifications permission item exists, but whether CEF actually displays notifications or web push is unverified | ❔ Site notification permission and Alerts helper exist. Whether CEF actually displays macOS notifications is unverified<br>`apps/macos/Sources/App/Browser/SitePermissions.swift:122@ff2938f8`, `apps/macos/scripts/build.sh:207@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Media keys and OS Now Playing](features/14-system-integration.md#sys-media_keys) | ❔ No app code. Media key integration of Chromium MediaSession unverified | ❔ No app code. Whether Chromium handles media keys by default needs verification by execution<br>`docs/chrome-ux-checklist.md:26` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Other differentiators (at least 2 competitors support it): 6
+## Other differentiators (at least 2 competitors support it): 5
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
-| [Preview a link without leaving the page](features/04-page-tools.md#page-link_preview) | — No link preview (Peek) | — No link Peek (peek is only for the sidebar edge) | Safari, Firefox |
 | [Send a tab or file to another device](features/06-profiles-and-sync.md#sync-send_tab) | — No send tab to another device | — No send tab to device. Only sync's Open tabs (not working)<br>`apps/macos/Sources/App/Sync/SyncSettings.swift:3@ff2938f8` | Chrome, Edge, Firefox |
 | [Anti-fingerprinting protection](features/08-privacy-and-security.md#priv-fingerprint) | — No fingerprinting defense | 🟡 No general fingerprinting defense; identity-value disguise profiles (own engine) substitute canvas, WebGL, audio etc.<br>`engine/README.md:18` | Safari, Firefox, Brave |
 | [Masked email aliases](features/08-privacy-and-security.md#priv-email_alias) | —  | — No email aliases | Firefox, Brave |

@@ -137,7 +137,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Feature | Status | Notes |
 |---|---|---|
 | Capture visible area / full page | done | Page menu Capture Page / Capture Full Page → PNG in downloads (`window/page_capture.rs`). Manual: both on a long page |
-| Link preview | todo | |
+| Link preview | done | Uses split view (`open_split`) and marks the new tab as the preview; the bar shows while that split is on screen. A popover over the page would need a second native page view over GPUI content, so it is beside the page instead. Manual: preview a link, keep one, close another |
 | Hide page elements | done | Picker runs in an isolated world (`PageInteraction::PickElement`), hides at once and answers a selector; `SitePreferences.hidden_elements` per host (100 at most) reaches the engine with the site preferences and is added at each load by `page_styles.rs`. Tests: per-site rules, dedupe. Manual: hide a banner, reload, then Show Hidden Elements |
 | Send a tab to another device | blocked | Needs a sync service between devices |
 | One-time codes | done | `Login.totp` (encrypted with the record, zeroized on drop), `private_data/totp.rs` with ring's HMAC, `fillfield` kind `code` and fill.js filling the focused field. Tests: RFC 6238 SHA-1 and SHA-256 vectors, base32, imported keys. Manual: add a key from a site's 2FA setup, copy a code and compare with an authenticator app; fill a code field |

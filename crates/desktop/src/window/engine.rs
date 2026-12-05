@@ -158,6 +158,7 @@ impl BrowserWindow {
                     self.forget_https_fallback(id, None);
                     self.forget_fill_offer(id, None);
                     self.media_tabs.remove(&id);
+                    self.forget_link_preview(id);
                     self.discard_tab_preview(id, window);
                     if self.change_tabs(|tabs| tabs.close(id)) {
                         self.ensure_tab(window, cx);

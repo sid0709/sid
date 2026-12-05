@@ -25,13 +25,13 @@
 | [Link / image / selection / media / field context menus](#page-context_menu) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Visual search on an image or region](#page-visual_search) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ❔ | ✅ |
 | [Install a site as an app / web app](#page-web_apps) | — | — | ✅ | ✅ | ✅ | — | ✅ | ❔ |
-| [Preview a link without leaving the page](#page-link_preview) | — | — | 🟡 | ❔ | ✅ | ✅ | ❔ | — |
+| [Preview a link without leaving the page](#page-link_preview) | ✅ | — | 🟡 | ❔ | ✅ | ✅ | ❔ | — |
 | [Picture-in-picture video](#page-pip) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Control media playing in any tab from one place](#page-media_hub) | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | ✅ | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **72** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **76** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -328,7 +328,7 @@
 
 `page.link_preview`
 
-- **Sid** — No: No link preview (Peek)
+- **Sid** ✅ Yes: Right-click a link > Preview Link: the link opens beside the page as a preview (split view), with a bar to Keep as Tab or Close Preview; a new preview replaces the last. No floating popover over the page (2026-12-04, compiled, not run) ([`crates/desktop/src/window/link_preview.rs`](../../../crates/desktop/src/window/link_preview.rs))
 - **sid-browser** — No: No link Peek (peek is only for the sidebar edge)
 - **Chrome** 🟡 Partial: chrome://flags/#link-preview experiment (Alt+click, long press). Not an official feature ([sources.debian.org](<https://sources.debian.org/src/chromium/139.0.7258.138-1/chrome/browser/preloading/preview/README.md>))
 - **Edge** ❔ Unknown: Could not confirm an official desktop link preview feature †

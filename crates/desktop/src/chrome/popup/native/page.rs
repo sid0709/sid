@@ -106,6 +106,13 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
     let mut entries = Vec::new();
     if let Some(link) = &browser.page_menu.link {
         let (new, other, private, save) = (link.clone(), link.clone(), link.clone(), link.clone());
+        let preview = link.clone();
+        entries.push(
+            Entry::item("Preview Link", move |view, window, cx| {
+                view.preview_link(preview, window, cx)
+            })
+            .enabled(web_address(link).is_some()),
+        );
         entries.extend([
             Entry::item("Open Link in New Tab", move |view, window, cx| {
                 view.open_bookmark_tabs(vec![new], None, window, cx);
