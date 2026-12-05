@@ -94,7 +94,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Clear cookies and cache by time range | blocked | CEF exposes no time-ranged removal of cookies or cache: Chromium's BrowsingDataRemover is not in CEF's API, and DevTools clears all of it or by origin |
 | Download pause/resume/cancel/retry, open item | done | Suggested 8 |
 | Account sync | blocked | Needs a sync server (accounts, end-to-end encryption, storage). The manual WebDAV merge exists |
-| Import passwords, cookies, Firefox | todo | |
+| Import passwords, cookies, Firefox | done (no cookies) | Firefox profiles (places.sqlite) on macOS, Windows and Linux; databases copied with their WAL before reading (Firefox and Chrome lock theirs); passwords by CSV. Cookies left: Chrome's are encrypted with a Keychain key and Safari's sit in its sandbox, and a profile's cookie store is CEF's, which the importer does not reach. Tests: Firefox bookmarks and history, a locked database, profile names. Manual: import a Firefox profile with Firefox open |
 | Export HTML/CSV, passwords | done | Bookmarks HTML and passwords CSV (after the owner check), as above |
 | Offer to save passwords | partial | Save/update bar done; filling still on request (no dropdown) |
 | View / export saved passwords | done | Copy Password and Show per sign-in and Export… ask for Touch ID or the Mac password first (`private_data/presence.rs`; Windows and Linux refuse, having no check yet); CSV in Chrome's columns, written 0600; Import… reads other browsers' CSV by header names and keeps saved sign-ins. Tests: CSV quoting and round trip, other browsers' columns, skipped rows, file permissions. Manual: copy, show and export with Touch ID; import a Chrome and a Firefox CSV |
