@@ -178,7 +178,9 @@
       location.reload();
       return;
     }
-    await Promise.allSettled(moving);
+    // Let the switch finish sliding, but not for long: a page that is not being drawn does not
+    // move, and the redraw must not wait for it.
+    await Promise.race([Promise.allSettled(moving), new Promise(resolve => setTimeout(resolve, 400))]);
     if (mine !== latest) return;
     if (page.doc.body.hasAttribute('data-reload')) {
       location.assign(page.url);
