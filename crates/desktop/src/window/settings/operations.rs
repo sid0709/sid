@@ -142,6 +142,7 @@ impl BrowserWindow {
                     self.show_profile_picker(crate::profile_picker::PickerMode::Add, window, cx)
                 }
                 Operation::ExportBookmarks => self.export_bookmarks(cx),
+                Operation::Bookmarks(edit) => self.edit_bookmark_folders(edit, cx),
                 Operation::Password(action) => self.run_password_action(action, window, cx),
                 Operation::RevealLicenses => match license_file() {
                     Some(file) => cx.reveal_path(&file),

@@ -133,21 +133,21 @@ impl Sidebar {
     }
 }
 
-/// Bookmarks in order, each page with the folder it is in.
+/// Bookmarks in order, each page with the folder it is in, folders inside folders named in
+/// full ("Work › Projects").
 fn bookmarks(bookmarks: &[Bookmark]) -> Vec<(Option<String>, Link)> {
-    let mut pages = Vec::new();
-    for bookmark in bookmarks {
-        match bookmark {
-            Bookmark::Page(page) => pages.push((None, page.clone())),
-            Bookmark::Folder {
-                title,
-                pages: inside,
-                ..
-            } => pages.extend(
-                inside
-                    .iter()
-                    .map(|page| (Some(title.clone()), page.clone())),
-            ),
+    let mut pages: Vec<(Option<String>, Link)> = bookmarks
+        .iter()
+        .filter_map(|bookmark| match bookmark {
+            Bookmark::Page(page) => Some((None, page.clone())),
+            Bookmark::Folder { .. } => None,
+        })
+        .collect();
+    for (path, name) in browser_core::bookmark_tree::folder_paths(bookmarks) {
+        if let Some(Bookmark::Folder { pages: inside, .. }) =
+            browser_core::bookmark_tree::folder(bookmarks, &path)
+        {
+            pages.extend(inside.iter().map(|page| (Some(name.clone()), page.clone())));
         }
     }
     pages
@@ -164,6 +164,11 @@ mod tests {
             Bookmark::Folder {
                 title: "Work".into(),
                 pages: vec![Link::new("B", "https://b.example/")],
+                folders: vec![Bookmark::Folder {
+                    title: "Projects".into(),
+                    pages: vec![Link::new("C", "https://c.example/")],
+                    folders: Vec::new(),
+                }],
             },
         ];
         let listed: Vec<_> = bookmarks(&saved)
@@ -174,7 +179,8 @@ mod tests {
             listed,
             [
                 (None, "A".to_owned()),
-                (Some("Work".to_owned()), "B".to_owned())
+                (Some("Work".to_owned()), "B".to_owned()),
+                (Some("Work › Projects".to_owned()), "C".to_owned())
             ]
         );
     }

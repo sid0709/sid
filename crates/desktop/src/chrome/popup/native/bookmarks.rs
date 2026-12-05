@@ -45,8 +45,9 @@ pub(super) fn item(
         }
         entries.extend(common(browser, child.map(|_| index)));
         entries
-    } else if let (Bookmark::Folder { title, pages }, None) = (bookmark, child) {
-        let mut entries = open_all(browser, pages.iter(), title);
+    } else if let (Bookmark::Folder { title, .. }, None) = (bookmark, child) {
+        let every = browser_core::bookmark_tree::all_pages(bookmark);
+        let mut entries = open_all(browser, every.iter(), title);
         if browser.kind.is_private() {
             entries.push(edit_item("Copy", Some((index, None)), false));
             return entries;

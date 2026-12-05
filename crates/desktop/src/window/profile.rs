@@ -89,10 +89,12 @@ pub(crate) fn initial_profile() -> Profile {
                     Link::new("Sloth — Wikipedia", WIKI),
                     Link::new("Hacker News", HN),
                 ],
+                folders: Vec::new(),
             },
             Bookmark::Folder {
                 title: "Travel".into(),
                 pages: vec![Link::new("Google Flights", FLIGHTS)],
+                folders: Vec::new(),
             },
             page("Wikipedia", WIKI),
         ],

@@ -4,6 +4,7 @@ mod ai_groups;
 mod ai_switch;
 mod appearance;
 mod bookmark_editor;
+mod bookmark_folders;
 mod bookmarks;
 mod context_page;
 pub(crate) mod context_tabs;
@@ -49,6 +50,7 @@ mod tab_context;
 mod translation;
 mod view;
 
+pub(crate) use bookmark_folders::BookmarkEdit;
 pub(crate) use profile::ProfileWriter;
 pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
 pub(crate) use settings::PasswordAction;

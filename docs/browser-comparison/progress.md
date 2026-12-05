@@ -87,8 +87,8 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Translate selected text | done | Selection menu, proxy-aware (`window/translation/selection.rs`) |
 | Save page to disk | done | Save Page as Single File… (MHTML, `window/save_page.rs`). Manual: save and reopen a page |
 | Context menus: media items, spelling suggestions | done | Media state from CEF's context menu flags (`PageMedia`), actions run in an isolated world with a user gesture (play and picture-in-picture need one) only for these. Media inside a cross-origin frame gets the address items only. Manual: right-click a video and an audio element; try each item |
-| Bookmark folders: nesting | todo | |
-| Bookmark manager: tree, edit, move | todo | |
+| Bookmark folders: nesting | done | `Bookmark::Folder` gains `folders` (serde default, so older profiles read as before); `bookmark_tree.rs` finds folders by path and adds, renames, removes and moves; the WebDAV merge merges folders inside by title. Tests: paths, add/rename/remove, moves across levels, edits, HTML export nesting, side panel listing. Manual: make Work › Projects, add a bookmark there from the manager, open the Work folder on the bar |
+| Bookmark manager: tree, edit, move | done | Forms post `bookmark-folder-add/rename/delete`, `bookmark-edit` and `bookmark-move` with folder paths (`1/0`) and places (`t:3`, `f:1/0:2`); `window/bookmark_folders.rs` applies them and says when the bookmarks changed meanwhile. Test: form parsing. Manual: each form once, then reopen the page |
 | Bookmark HTML export | done | sid://settings/bookmarks > Export bookmarks (`browser-core/src/profile/bookmark_html.rs`) |
 | History grouped by day, more than 200 | done | Same as suggested 5 |
 | Clear cookies and cache by time range | blocked | CEF exposes no time-ranged removal of cookies or cache: Chromium's BrowsingDataRemover is not in CEF's API, and DevTools clears all of it or by origin |

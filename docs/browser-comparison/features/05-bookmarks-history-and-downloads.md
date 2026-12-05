@@ -7,8 +7,8 @@
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
 | [Bookmarks bar](#lib-bookmarks_bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Bookmark folders, open all](#lib-folders) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Edit, move, search bookmarks](#lib-manager) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Bookmark folders, open all](#lib-folders) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Edit, move, search bookmarks](#lib-manager) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Import and export bookmarks](#lib-bm_import_export) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Reading list / read later](#lib-reading_list) | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ❔ |
 | [Collect pages/clips into collections or boards](#lib-collections) | — | — | — | — | — | — | — | ❔ |
@@ -19,7 +19,7 @@
 | [Warns about or blocks dangerous downloads](#lib-download_safety) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Drag a finished download into other apps](#lib-download_drag) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Choose download folder or ask each time](#lib-download_location) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **62** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
+| **Score** | **69** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
 
 ## Details
 
@@ -46,7 +46,7 @@
 
 `lib.folders`
 
-- **Sid** 🟡 Partial: Only one folder level (no nesting). Open all, in a new window, or as a group ([`crates/browser-core/src/profile.rs:40`](../../../crates/browser-core/src/profile.rs#L40))
+- **Sid** ✅ Yes: Folders inside folders (up to 12 deep), made, renamed and deleted in the bookmark manager; the bar's folder list shows the folders inside with their pages; Open all, in a new window, or as a group takes the pages of the folders inside too; HTML export keeps the nesting (2026-12-04, compiled, not run) ([`crates/browser-core/src/profile/bookmark_tree.rs`](../../../crates/browser-core/src/profile/bookmark_tree.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
 - **sid-browser** ✅ Yes: Folders and subfolders, folder menus (`apps/macos/Sources/App/App/SidBrowserApp.swift:288@ff2938f8`)
 - **Chrome** ✅ Yes: Right-click folder > Open all / Open in new tab group †
 - **Edge** ✅ Yes: Favorites folders, Open all †
@@ -61,7 +61,7 @@
 
 `lib.manager`
 
-- **Sid** 🟡 Partial: sid://bookmarks is a flat search list. Edit and move are in the context menu; no tree manager ([`crates/desktop/src/pages/settings/library.rs:35`](../../../crates/desktop/src/pages/settings/library.rs#L35))
+- **Sid** ✅ Yes: sid://settings/bookmarks: the folder tree (New Folder, New Folder Inside, Rename, Delete), Edit a bookmark (name and address, in any folder), Move a bookmark (into any folder or to the top), Export, and the search list of every bookmark; edit and move are also in the bar's context menus (2026-12-04, compiled, not run) ([`crates/browser-core/src/profile/bookmark_tree.rs`](../../../crates/browser-core/src/profile/bookmark_tree.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
 - **sid-browser** ✅ Yes: ⌥⌘B sid://bookmarks manager (`apps/macos/Sources/App/Browser/SidPages.swift:152@ff2938f8`)
 - **Chrome** ✅ Yes: chrome://bookmarks: search, organize by dragging, sort †
 - **Edge** ✅ Yes: edge://favorites: search, organize, remove duplicate favorites †

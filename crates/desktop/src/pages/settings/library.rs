@@ -42,7 +42,133 @@ pub(super) fn bookmarks(url: &InternalUrl, snap: &PageSnapshot) -> String {
             &submit("bookmarks-export", "export", "bookmarks", "Export…"),
         ))
     };
-    export + &links(url, &snap.bookmarks, "No bookmarks yet", "Search bookmarks")
+    let manage = if snap.guest {
+        String::new()
+    } else {
+        folders(&snap.bookmark_tree)
+    };
+    export + &manage + &links(url, &snap.bookmarks, "No bookmarks yet", "Search bookmarks")
+}
+
+/// The folders, folders inside folders shown in full, with what can be done to each, and a
+/// form that moves a bookmark into another folder.
+fn folders(tree: &[browser_core::Bookmark]) -> String {
+    use browser_core::{Bookmark, bookmark_tree};
+    let paths = bookmark_tree::folder_paths(tree);
+    let disclosure = |label: &str, control: &str| {
+        format!(
+            r#"<details class="confirm"><summary class="button">{}</summary><div>{control}</div></details>"#,
+            esc(label)
+        )
+    };
+    let name_field = |value: &str| input("title", "Folder name", value, "Folder name");
+    let mut rows = row(
+        "New folder",
+        "At the top of the bookmarks.",
+        &disclosure(
+            "New Folder",
+            &form(
+                "bookmark-folder-add",
+                "bookmarks",
+                &(hidden("parent", "") + &name_field("")),
+                "Create",
+            ),
+        ),
+    );
+    for (path, name) in &paths {
+        let Some(Bookmark::Folder { title, pages, .. }) = bookmark_tree::folder(tree, path) else {
+            continue;
+        };
+        let at = bookmark_tree::path_text(path);
+        let count = pages.len();
+        let controls = disclosure(
+            "New Folder Inside",
+            &form(
+                "bookmark-folder-add",
+                "bookmarks",
+                &(hidden("parent", &at) + &name_field("")),
+                "Create",
+            ),
+        ) + &disclosure(
+            "Rename",
+            &form(
+                "bookmark-folder-rename",
+                "bookmarks",
+                &(hidden("path", &at) + &name_field(title)),
+                "Save",
+            ),
+        ) + &confirm(
+            "bookmark-folder-delete",
+            &at,
+            "bookmarks",
+            "Delete",
+            "Delete this folder, the folders inside it and their bookmarks?",
+        );
+        rows.push_str(&row(
+            name,
+            &format!("{count} bookmark{}", if count == 1 { "" } else { "s" }),
+            &controls,
+        ));
+    }
+    // Every bookmark, where it is, and every folder it can go to.
+    let mut places: Vec<(String, String)> = tree
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entry)| match entry {
+            Bookmark::Page(page) => Some((format!("t:{index}"), page.title.clone())),
+            Bookmark::Folder { .. } => None,
+        })
+        .collect();
+    for (path, name) in &paths {
+        if let Some(Bookmark::Folder { pages, .. }) = bookmark_tree::folder(tree, path) {
+            places.extend(pages.iter().enumerate().map(|(index, page)| {
+                (
+                    format!("f:{}:{index}", bookmark_tree::path_text(path)),
+                    format!("{name} / {}", page.title),
+                )
+            }));
+        }
+    }
+    if !places.is_empty() {
+        let pages: Vec<(&str, &str)> = places
+            .iter()
+            .map(|(value, label)| (value.as_str(), label.as_str()))
+            .collect();
+        let path_texts: Vec<String> = paths
+            .iter()
+            .map(|(path, _)| bookmark_tree::path_text(path))
+            .collect();
+        let mut targets: Vec<(&str, &str)> = vec![("", "The top of the bookmarks")];
+        targets.extend(
+            path_texts
+                .iter()
+                .zip(&paths)
+                .map(|(value, (_, name))| (value.as_str(), name.as_str())),
+        );
+        rows.push_str(&row(
+            "Edit a bookmark",
+            "A new name and address for a bookmark in any folder.",
+            &form(
+                "bookmark-edit",
+                "bookmarks",
+                &(select("page", "Bookmark", &pages, "")
+                    + &input("title", "Name", "", "Name")
+                    + &input("url", "Address", "", "https://example.com")),
+                "Save",
+            ),
+        ));
+        rows.push_str(&row(
+            "Move a bookmark",
+            "Into another folder, or to the top.",
+            &form(
+                "bookmark-move",
+                "bookmarks",
+                &(select("page", "Bookmark", &pages, "") + &select("to", "Folder", &targets, "")),
+                "Move",
+            ),
+        ));
+    }
+    group("Folders", "", &rows)
 }
 
 pub(super) fn tabs(url: &InternalUrl, snap: &PageSnapshot) -> String {

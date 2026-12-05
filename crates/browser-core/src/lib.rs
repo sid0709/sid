@@ -43,7 +43,7 @@ pub use preferences::{
 };
 pub use profile::{
     Bookmark, BookmarkBar, HISTORY_LIMIT, Link, Profile, ProfileFiles, ProfileTransfer,
-    SearchEngine, Theme, bookmarks_html,
+    SearchEngine, Theme, bookmark_tree, bookmarks_html,
 };
 pub use profiles::{ProfileDirectory, ProfileIdentity};
 pub use proxy::{ProxyKind, ProxySettings};

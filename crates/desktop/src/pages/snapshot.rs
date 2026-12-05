@@ -54,6 +54,8 @@ pub(crate) struct PageSnapshot {
     pub(super) profile_id: Option<u64>,
     pub(super) history: Vec<Visit>,
     pub(super) bookmarks: Vec<(String, String)>,
+    /// The bookmarks as they are kept, folders inside folders, for the bookmark manager.
+    pub(super) bookmark_tree: Vec<browser_core::Bookmark>,
     pub(super) tabs: Vec<(String, String)>,
 }
 
@@ -115,6 +117,7 @@ pub(super) fn snapshot(
         profile_id: None,
         history: visits(&profile.history),
         bookmarks: bookmark_pairs(&profile.bookmarks),
+        bookmark_tree: profile.bookmarks.clone(),
         tabs: Vec::new(),
     }
 }
@@ -140,16 +143,34 @@ fn visits(links: &[Link]) -> Vec<Visit> {
 }
 
 fn bookmark_pairs(bookmarks: &[Bookmark]) -> Vec<(String, String)> {
-    let mut pairs = Vec::new();
-    for entry in bookmarks {
-        match entry {
-            Bookmark::Page(link) => pairs.push((link.title.clone(), link.url.clone())),
-            Bookmark::Folder { title, pages } => {
-                for page in pages {
-                    pairs.push((format!("{title} / {}", page.title), page.url.clone()));
+    fn walk(entries: &[Bookmark], name: &str, pairs: &mut Vec<(String, String)>) {
+        for entry in entries {
+            match entry {
+                Bookmark::Page(link) if name.is_empty() => {
+                    pairs.push((link.title.clone(), link.url.clone()))
+                }
+                Bookmark::Page(link) => {
+                    pairs.push((format!("{name} / {}", link.title), link.url.clone()))
+                }
+                Bookmark::Folder {
+                    title,
+                    pages,
+                    folders,
+                } => {
+                    let full = if name.is_empty() {
+                        title.clone()
+                    } else {
+                        format!("{name} / {title}")
+                    };
+                    for page in pages {
+                        pairs.push((format!("{full} / {}", page.title), page.url.clone()));
+                    }
+                    walk(folders, &full, pairs);
                 }
             }
         }
     }
+    let mut pairs = Vec::new();
+    walk(bookmarks, "", &mut pairs);
     pairs
 }

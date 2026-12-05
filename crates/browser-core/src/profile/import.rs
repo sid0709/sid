@@ -26,6 +26,7 @@ impl Profile {
             self.bookmarks.push(Bookmark::Folder {
                 title: source,
                 pages,
+                folders: Vec::new(),
             });
         }
 

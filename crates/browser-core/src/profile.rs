@@ -1,4 +1,5 @@
 mod bookmark_html;
+pub mod bookmark_tree;
 mod changes;
 mod history;
 mod import;
@@ -52,7 +53,13 @@ impl Link {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Bookmark {
     Page(Link),
-    Folder { title: String, pages: Vec<Link> },
+    Folder {
+        title: String,
+        pages: Vec<Link>,
+        /// Folders inside this one, each a `Folder`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        folders: Vec<Bookmark>,
+    },
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -332,6 +339,7 @@ mod tests {
             bookmarks: vec![Bookmark::Folder {
                 title: "Reference".into(),
                 pages: vec![Link::new("Example", "https://example.org/")],
+                folders: Vec::new(),
             }],
             ..Profile::default()
         };

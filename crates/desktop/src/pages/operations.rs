@@ -73,6 +73,8 @@ pub(crate) enum Operation {
     ExportBookmarks,
     /// Copy, show, export or import saved passwords.
     Password(crate::window::PasswordAction),
+    /// A change to the bookmark folders.
+    Bookmarks(crate::window::BookmarkEdit),
 }
 
 impl State {
@@ -142,6 +144,19 @@ impl State {
             ("reveal-engine-log", "open") if !self.snapshot.guest => Operation::RevealEngineLog,
             ("reveal-licenses", "open") => Operation::RevealLicenses,
             ("bookmarks-export", "export") if !self.snapshot.guest => Operation::ExportBookmarks,
+            (
+                "bookmark-folder-add"
+                | "bookmark-folder-rename"
+                | "bookmark-folder-delete"
+                | "bookmark-move"
+                | "bookmark-edit",
+                _,
+            ) if !self.snapshot.guest => {
+                let Some(edit) = crate::window::BookmarkEdit::parse(action, &field) else {
+                    return false;
+                };
+                Operation::Bookmarks(edit)
+            }
             ("passwords-export", "export") if !self.snapshot.guest => {
                 Operation::Password(crate::window::PasswordAction::Export)
             }

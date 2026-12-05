@@ -12,22 +12,35 @@ pub fn bookmarks_html(bookmarks: &[Bookmark]) -> String {
          <TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n",
     );
     for bookmark in bookmarks {
-        match bookmark {
-            Bookmark::Page(page) => link(&mut html, page, 1),
-            Bookmark::Folder { title, pages } => {
-                html.push_str(&format!(
-                    "    <DT><H3>{}</H3>\n    <DL><p>\n",
-                    escape(title)
-                ));
-                for page in pages {
-                    link(&mut html, page, 2);
-                }
-                html.push_str("    </DL><p>\n");
-            }
-        }
+        entry(&mut html, bookmark, 1);
     }
     html.push_str("</DL><p>\n");
     html
+}
+
+/// A page, or a folder with its folders and pages, `depth` levels in.
+fn entry(html: &mut String, bookmark: &Bookmark, depth: usize) {
+    match bookmark {
+        Bookmark::Page(page) => link(html, page, depth),
+        Bookmark::Folder {
+            title,
+            pages,
+            folders,
+        } => {
+            let indent = "    ".repeat(depth);
+            html.push_str(&format!(
+                "{indent}<DT><H3>{}</H3>\n{indent}<DL><p>\n",
+                escape(title)
+            ));
+            for folder in folders {
+                entry(html, folder, depth + 1);
+            }
+            for page in pages {
+                link(html, page, depth + 1);
+            }
+            html.push_str(&format!("{indent}</DL><p>\n"));
+        }
+    }
 }
 
 fn link(html: &mut String, page: &Link, depth: usize) {
@@ -61,6 +74,11 @@ mod tests {
             Bookmark::Folder {
                 title: "<Work>".into(),
                 pages: vec![Link::new("", "https://work.example/")],
+                folders: vec![Bookmark::Folder {
+                    title: "Inside".into(),
+                    pages: vec![Link::new("Deep", "https://deep.example/")],
+                    folders: Vec::new(),
+                }],
             },
         ]);
         assert!(html.starts_with("<!DOCTYPE NETSCAPE-Bookmark-file-1>"));
@@ -73,6 +91,10 @@ mod tests {
                 "        <DT><A HREF=\"https://work.example/\">https://work.example/</A>\n"
             )
         );
+        // A folder inside a folder, one level further in.
+        assert!(html.contains(
+            "        <DT><H3>Inside</H3>\n        <DL><p>\n            <DT><A HREF=\"https://deep.example/\">Deep</A>\n"
+        ));
         assert!(html.trim_end().ends_with("</DL><p>"));
     }
 }
