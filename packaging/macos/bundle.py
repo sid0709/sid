@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
-"""Bundle the SID executable with the CEF SDK selected by Cargo."""
+"""Bundle the SID executable with the CEF SDK selected by Cargo.
+
+The bundle is signed ad hoc, as for a build on this Mac. With SID_SIGN_IDENTITY set to a
+Developer ID Application identity in the keychain, it is signed with that identity, the
+hardened runtime and a secure timestamp instead; with SID_NOTARY_PROFILE also set to a
+`xcrun notarytool store-credentials` profile, it is then sent to Apple's notary service and
+the ticket is stapled to it.
+"""
 import argparse
 import os
 import plistlib
 import shutil
 import struct
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import entitlements  # noqa: E402
 
 
 FRAMEWORK = "Chromium Embedded Framework.framework"
@@ -67,8 +79,34 @@ def executable(bundle, name, binary):
     shutil.copy2(binary, destination)
 
 
-def sign(bundle):
-    subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)
+def sign(bundle, granted=None):
+    """Signs ad hoc, or with SID_SIGN_IDENTITY, the hardened runtime and `granted`
+    entitlements."""
+    identity = os.environ.get("SID_SIGN_IDENTITY", "").strip()
+    if not identity:
+        subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        command = ["codesign", "--force", "--timestamp", "--options", "runtime",
+                   "--sign", identity]
+        path = entitlements.write(granted or {}, folder, Path(bundle).stem)
+        if path:
+            command += ["--entitlements", str(path)]
+        subprocess.run(command + [str(bundle)], check=True)
+
+
+def notarize(app):
+    """Sends a Developer ID build to Apple's notary service and staples its ticket, when
+    SID_NOTARY_PROFILE names stored credentials."""
+    profile = os.environ.get("SID_NOTARY_PROFILE", "").strip()
+    if not profile or not os.environ.get("SID_SIGN_IDENTITY", "").strip():
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        archive = Path(folder) / f"{app.stem}.zip"
+        subprocess.run(["ditto", "-c", "-k", "--keepParent", str(app), str(archive)], check=True)
+        subprocess.run(["xcrun", "notarytool", "submit", str(archive), "--keychain-profile",
+                        profile, "--wait"], check=True)
+    subprocess.run(["xcrun", "stapler", "staple", str(app)], check=True)
 
 
 def build_bundle(binary, sdk, output):
@@ -98,17 +136,18 @@ def build_bundle(binary, sdk, output):
         helper = frameworks / f"{name}.app"
         executable(helper, name, binary)
         plist(helper, name, f"org.sid.browser.helper{identifier_suffix}")
-        sign(helper)
+        sign(helper, entitlements.HELPERS[suffix])
 
     licenses = staging / "Contents/Resources/CEF"
     licenses.mkdir(parents=True)
     for name in ("LICENSE.txt", "CREDITS.html"):
         if (sdk / name).is_file():
             shutil.copy2(sdk / name, licenses / name)
-    sign(staging)
+    sign(staging, entitlements.APP)
     if output.exists():
         shutil.rmtree(output)
     os.rename(staging, output)
+    notarize(output)
 
 
 if __name__ == "__main__":

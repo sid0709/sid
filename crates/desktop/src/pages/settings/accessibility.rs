@@ -53,5 +53,59 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         "Open the Chrome Web Store.",
         STORE,
     ));
-    caret + &card(&links)
+    let focus = card(&row(
+        "Highlight the focused object",
+        "A ring around the link, button or field that has the keyboard, on pages that open afterward.",
+        &switch(
+            "focus-highlight",
+            BACK,
+            "Highlight the focused object",
+            snap.preferences.web.focus_highlight,
+        ),
+    ));
+    let motion = card(&row(
+        "Reduce motion",
+        "Panels and tabs appear without sliding, and the start page does not spin. Sid also follows your system’s Reduce motion setting.",
+        &switch("reduce-motion", BACK, "Reduce motion", snap.reduce_motion),
+    ));
+    caret + &focus + &motion + &shortcuts() + &card(&links)
+}
+
+/// The commands whose keys can change, with their keys now and a field for new ones.
+fn shortcuts() -> String {
+    let chosen = crate::shortcuts::current();
+    let mac = cfg!(target_os = "macos");
+    let rows: String = browser_core::REMAPPABLE
+        .iter()
+        .map(|command| {
+            let default = command.default_keys(mac);
+            let detail = match chosen.get(command.name) {
+                Some(keys) => format!("{keys} (default {default})"),
+                None => default.clone(),
+            };
+            let fields = hidden("name", command.name)
+                + &format!(
+                    r#"<input class="field" name="keys" maxlength="40" aria-label="New keys for {label}" placeholder="{placeholder}" autocomplete="off" spellcheck="false">"#,
+                    label = super::esc(command.label),
+                    placeholder = super::esc(&default),
+                );
+            row(command.label, &detail, &form("shortcut-set", BACK, &fields, "Set"))
+        })
+        .collect();
+    group(
+        "Keyboard shortcuts",
+        "Write modifiers and a key, such as cmd-shift-y or ctrl-alt-5; leave the field empty to go back to the default. Changes take effect when Sid starts again, in pages too.",
+        &(rows
+            + &row(
+                "Reset all shortcuts",
+                "",
+                &confirm(
+                    "shortcuts-reset",
+                    "confirm",
+                    BACK,
+                    "Reset",
+                    "Reset every keyboard shortcut?",
+                ),
+            )),
+    )
 }

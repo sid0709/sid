@@ -1,17 +1,19 @@
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) mod capture;
+mod clear_on_exit;
 pub(crate) mod command_line;
 pub(crate) mod default_browser;
 pub(crate) mod media;
 pub(crate) mod notifications;
 pub(crate) mod policy;
-pub(crate) mod share;
 mod runtime_preferences;
+pub(crate) mod share;
 pub(crate) mod system_pane;
 
 pub(crate) use runtime_preferences::RuntimeSettings;
 
 mod browser;
+mod instance;
 mod lifecycle;
 mod profile_state;
 pub(crate) mod proxy;
@@ -43,7 +45,7 @@ pub(crate) fn open_dock_window(private: bool, cx: &mut gpui::App) {
 
 use std::{collections::HashMap, env, io, path::PathBuf, rc::Weak, sync::mpsc};
 
-use browser_core::{ProfileDirectory, resolve_address};
+use browser_core::ProfileDirectory;
 use engine_cef::{Runtime, Startup};
 use gpui::{
     App, AppContext as _, Application, Bounds, Global, TitlebarOptions, WindowBounds, WindowHandle,
@@ -108,16 +110,17 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     // Read before any thread starts: after that, the local offset cannot be read soundly.
     if let Ok(offset) = time::UtcOffset::current_local_offset() {
         sid_harness::prompt::set_utc_offset(i64::from(offset.whole_seconds()));
+        crate::window::set_local_offset(offset);
     }
     let root = data_dir()?;
+    // Before the data folder is read or CEF starts: a Sid already running here takes the launch.
+    let Some((_instance, launches)) = instance::claim(&root) else {
+        return Ok(0);
+    };
     let directory = ProfileDirectory::load(&root.join("profiles.json"), default_profile_name())?;
     let engine_settings = RuntimeSettings::load(root.join("engine.json"))?;
     let agent = AgentHub::open(&root, directory.last_used)?;
-    let addresses: Vec<_> = env::args()
-        .skip(1)
-        .filter(|arg| !arg.starts_with('-'))
-        .map(|arg| resolve_address(&arg))
-        .collect();
+    let launch = command_line::Launch::parse(env::args().skip(1));
     let app = Application::new().with_assets(Icons);
     let (opened, incoming_urls) = mpsc::channel();
     app.on_open_urls(move |addresses| {
@@ -155,16 +158,15 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         ) {
             eprintln!("Sid: could not restore the window capture preference: {error}");
         }
+        crate::locale::init(engine_settings.preferences().ui_language);
+        crate::chrome::motion::refresh(engine_settings.preferences().reduce_motion);
+        crate::shortcuts::load(&root);
+        engine_cef::set_custom_shortcuts(crate::shortcuts::engine_overrides());
         cx.set_global(engine_settings);
         cx.set_global(agent);
         keymap::install(cx);
         agent_home::install_keymap(cx);
-        let show_picker = directory.show_on_startup && addresses.is_empty();
-        let selected = if directory.get(directory.last_used).is_some() {
-            directory.last_used
-        } else {
-            0
-        };
+        let show_picker = directory.show_on_startup && launch.is_empty();
         let pump = runtime.message_pump();
         cx.set_global(Profiles {
             root,
@@ -176,7 +178,9 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         });
         proxy::start(cx);
         shields::start(cx);
-        cx.spawn(async move |cx| poll_engine(pump, incoming_urls, cx).await)
+        #[cfg(target_os = "windows")]
+        instance::keeper::keep_running(cx);
+        cx.spawn(async move |cx| poll_engine(pump, incoming_urls, launches, cx).await)
             .detach();
         cx.on_window_closed(|cx| {
             let open = cx.windows();
@@ -200,7 +204,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         let result = if show_picker {
             open_picker(PickerMode::List, browser_core::Theme::System, cx)
         } else {
-            open_browser(Some(selected), addresses, cx)
+            launch.open(cx)
         };
         if let Err(error) = result {
             let _ = send.send(error);

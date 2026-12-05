@@ -2,7 +2,7 @@ use std::sync::mpsc;
 
 use gpui::{Context, Window};
 
-use super::{Entry, Event, ask};
+use super::{Entry, Event, ask, sources};
 use crate::window::BrowserWindow;
 
 impl BrowserWindow {
@@ -106,6 +106,13 @@ impl BrowserWindow {
                     updated = true;
                 }
                 Some(Event::Finished(result)) => {
+                    let sources = self
+                        .sidebar
+                        .run
+                        .as_ref()
+                        .filter(|_| result.is_ok())
+                        .map(|run| sources::labelled(run.visited(), &self.tabs))
+                        .unwrap_or_default();
                     if let Some(run) = &self.sidebar.run {
                         let outcome = if result.is_ok() {
                             browser_core::RunOutcome::Completed
@@ -123,6 +130,9 @@ impl BrowserWindow {
                     } else if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == &message)
                     {
                         self.sidebar.append(Entry::Reply(message));
+                    }
+                    if !sources.is_empty() {
+                        self.sidebar.append(Entry::Sources(sources));
                     }
                     updated = true;
                 }

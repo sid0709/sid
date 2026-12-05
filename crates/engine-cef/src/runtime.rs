@@ -12,6 +12,7 @@ mod page_tools;
 mod pages;
 mod performance;
 mod preferences;
+mod security;
 mod shutdown;
 mod split;
 mod startup;
@@ -20,6 +21,7 @@ mod transfer;
 pub use extensions::ExtensionsPage;
 pub use network::ProxyRoute;
 pub use page_tools::BrowserTask;
+pub use security::{MixedContent, PageCertificate};
 pub use startup::Startup;
 
 use std::{
@@ -63,7 +65,9 @@ pub struct Engine {
     internal_pages: Option<Arc<InternalPages>>,
     site_preferences: SitePreferences,
     web_preferences: WebPreferences,
-    https_only: Arc<AtomicBool>,
+    https: Arc<crate::scheme::HttpsPolicy>,
+    styles: Arc<crate::page_styles::PageStyles>,
+    user_agent: Arc<std::sync::RwLock<String>>,
     last_idle_check: Instant,
     permissions: client::permissions::Permissions,
     guest: bool,
@@ -74,6 +78,8 @@ pub struct Engine {
     /// The container each tab's page is kept in, when it is not the profile's own.
     containers: HashMap<TabId, String>,
     last_discard_check: Instant,
+    /// Popups the window's pages opened, kept until their tabs take them.
+    popups: crate::popups::Popups,
 }
 
 #[derive(Clone)]
@@ -115,6 +121,18 @@ impl Engine {
         if guest {
             web_preferences.block_third_party_cookies = true;
         }
+        let https = Arc::<crate::scheme::HttpsPolicy>::default();
+        let styles = Arc::<crate::page_styles::PageStyles>::default();
+        let user_agent = Arc::<std::sync::RwLock<String>>::default();
+        let drops = client::drops::Drops::default();
+        let popups = crate::popups::Popups::new(crate::popups::Shared {
+            downloads: group.downloads.clone(),
+            https: https.clone(),
+            styles: styles.clone(),
+            user_agent: user_agent.clone(),
+            blocks_ads: group.network.blocks_ads.clone(),
+            drops: drops.clone(),
+        });
         Self {
             pages: HashMap::new(),
             events,
@@ -132,17 +150,20 @@ impl Engine {
             internal_pages: None,
             site_preferences: SitePreferences::default(),
             web_preferences,
-            https_only: Arc::new(AtomicBool::new(false)),
+            https,
+            styles,
+            user_agent,
             last_idle_check: Instant::now(),
             permissions: Default::default(),
             guest,
             closing: false,
             downloads: group.downloads.clone(),
-            drops: Default::default(),
+            drops,
             group,
             runtime,
             containers: HashMap::new(),
             last_discard_check: Instant::now(),
+            popups,
         }
     }
 
@@ -164,6 +185,7 @@ impl Engine {
         for event in self.events.try_iter() {
             if let EngineEvent::Closed(id) = event {
                 self.permissions.cancel(id);
+                self.popups.forget(id);
                 self.containers.remove(&id);
                 if let Some(page) = self.pages.remove(&id)
                     && !page.is_closed()
@@ -243,6 +265,7 @@ impl Engine {
 
     pub fn close(&mut self, id: TabId) {
         self.permissions.cancel(id);
+        self.popups.refuse(id);
         if let Some(page) = self.pages.get_mut(&id) {
             page.close();
         }
@@ -251,9 +274,25 @@ impl Engine {
     pub fn close_all(&mut self) {
         self.release_window();
         self.retire_extensions();
+        self.popups.close_all();
         for page in self.pages.values_mut() {
             page.close();
         }
+    }
+
+    /// Whether the engine would take another tab id for a popup its pages may open.
+    pub fn wants_popup_id(&self) -> bool {
+        self.popups.wants_id()
+    }
+
+    /// An id from `Tabs::reserve_id` for a popup a page opens later.
+    pub fn give_popup_id(&self, id: TabId) {
+        self.popups.give_id(id);
+    }
+
+    /// The window will not take in a popup it was told about: its page goes.
+    pub fn refuse_popup(&mut self, id: TabId) {
+        self.popups.refuse(id);
     }
 
     #[cfg(target_os = "linux")]
@@ -287,6 +326,7 @@ impl Drop for Engine {
     fn drop(&mut self) {
         self.release_window();
         self.retire_extensions();
+        self.popups.close_all();
         self.runtime.retire(
             self.pages.drain().map(|(_, page)| page).collect(),
             self.group.clone(),

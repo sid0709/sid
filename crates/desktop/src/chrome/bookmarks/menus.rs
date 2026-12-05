@@ -57,17 +57,49 @@ pub(crate) fn folder(
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Div {
-    let Some(Bookmark::Folder { title, pages }) = browser.profile.bookmarks.get(index) else {
+    let Some(Bookmark::Folder {
+        title,
+        pages,
+        folders,
+    }) = browser.profile.bookmarks.get(index)
+    else {
         return popup::body("Bookmarks", palette);
     };
+    // The folders inside, each with its pages, after this folder's own pages; those pages
+    // open from here and are edited in the bookmark manager.
+    let inside: Vec<_> = browser_core::bookmark_tree::folder_paths(folders)
+        .into_iter()
+        .filter_map(|(path, name)| {
+            let folder = browser_core::bookmark_tree::folder(folders, &path)?;
+            let Bookmark::Folder { pages, .. } = folder else {
+                return None;
+            };
+            Some((name, pages.clone()))
+        })
+        .collect();
+    let mut row_index = pages.len();
+    let nested = inside.into_iter().flat_map(|(name, pages)| {
+        let heading = popup::detail(name, palette).into_any_element();
+        let rows: Vec<_> = pages
+            .iter()
+            .map(|page| {
+                row_index += 1;
+                link_row(page, None, palette, cx, row_index).into_any_element()
+            })
+            .collect();
+        std::iter::once(heading).chain(rows)
+    });
     popup::body(title.clone(), palette)
         .child(
-            popup::scroll("folder-bookmarks").children(
-                pages
-                    .iter()
-                    .enumerate()
-                    .map(|(i, page)| link_row(page, Some((index, Some(i))), palette, cx, i)),
-            ),
+            popup::scroll("folder-bookmarks")
+                .children(
+                    pages
+                        .iter()
+                        .enumerate()
+                        .map(|(i, page)| link_row(page, Some((index, Some(i))), palette, cx, i))
+                        .map(IntoElement::into_any_element),
+                )
+                .children(nested.collect::<Vec<_>>()),
         )
         .when(!browser.kind.is_private(), |menu| {
             menu.child(

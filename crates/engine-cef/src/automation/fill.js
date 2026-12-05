@@ -16,6 +16,10 @@
   const fields = [...document.querySelectorAll("input, select, textarea")].slice(0, 2048);
   const explicit = fields.filter(field => get(field, key(field)) !== null);
   const active = document.activeElement;
+  // A verification code goes to the focused field when no field names itself one.
+  const code = Object.hasOwn(values, "one-time-code") && !explicit.length &&
+    active instanceof HTMLInputElement && visible(active) ? active : null;
+  if (code) explicit.push(code);
   const form = active?.form || explicit[0]?.form;
   const preferred = explicit.filter(field => field.form === form);
   if (form && new URL(form.action, location.href).origin !== origin) return 0;
@@ -33,7 +37,7 @@
   }
   let count = 0;
   for (const field of preferred) {
-    const token = field.type === "password" ? "current-password" :
+    const token = field === code ? "one-time-code" : field.type === "password" ? "current-password" :
       (Object.hasOwn(values, "username") && !get(field, key(field)) ? "username" : key(field));
     const value = get(field, token);
     if (value === null || (field.tagName === "SELECT" && ![...field.options].some(option => option.value === value))) continue;

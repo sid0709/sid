@@ -22,10 +22,48 @@ pub enum PageInteraction {
         origin: String,
         area: bool,
     },
+    /// Fills a new password into the focused password field and its repeat; answers how many
+    /// fields took it and the user name the form holds.
+    NewPassword {
+        world: i64,
+        origin: String,
+        password: String,
+    },
+    /// Plays, pauses, mutes, loops, shows the controls of, or floats the video or audio at a
+    /// point of the page, as the person asked from the page menu.
+    Media {
+        world: i64,
+        origin: String,
+        x: i32,
+        y: i32,
+        action: &'static str,
+    },
+    /// The page's title, address and visible text, for the agent to read as reference.
+    PageText {
+        world: i64,
+    },
+    /// The box of the picture at a point of the page, in page coordinates, and its alt text.
+    ElementBox {
+        world: i64,
+        origin: String,
+        x: i32,
+        y: i32,
+    },
+    /// Hides the element at a point of the page and answers a selector that finds it again,
+    /// or `null`.
+    PickElement {
+        world: i64,
+        origin: String,
+        x: i32,
+        y: i32,
+    },
 }
 
 impl PageInteraction {
     pub(super) fn protocol(self) -> (&'static str, Value) {
+        // Only what the person chose from the page menu runs as their gesture: playing media
+        // and picture-in-picture need one.
+        let gesture = matches!(self, Self::Media { .. });
         let (world, script, input) = match self {
             Self::Fill {
                 world,
@@ -52,6 +90,43 @@ impl PageInteraction {
                 origin,
                 area,
             } => (world, include_str!("select.js"), json!([origin, area])),
+            Self::NewPassword {
+                world,
+                origin,
+                password,
+            } => (
+                world,
+                include_str!("new_password.js"),
+                json!([origin, password]),
+            ),
+            Self::Media {
+                world,
+                origin,
+                x,
+                y,
+                action,
+            } => (
+                world,
+                include_str!("media.js"),
+                json!([origin, x, y, action]),
+            ),
+            Self::PageText { world } => (world, include_str!("page_text.js"), json!([])),
+            Self::ElementBox {
+                world,
+                origin,
+                x,
+                y,
+            } => (world, include_str!("element_box.js"), json!([origin, x, y])),
+            Self::PickElement {
+                world,
+                origin,
+                x,
+                y,
+            } => (
+                world,
+                include_str!("pick_element.js"),
+                json!([origin, x, y]),
+            ),
         };
         (
             "Runtime.evaluate",
@@ -61,6 +136,7 @@ impl PageInteraction {
                 "returnByValue": true,
                 "awaitPromise": true,
                 "silent": true,
+                "userGesture": gesture,
             }),
         )
     }

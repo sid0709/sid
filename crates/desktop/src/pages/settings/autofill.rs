@@ -16,12 +16,61 @@ pub(super) fn sign_in(snap: &PageSnapshot) -> String {
             snap.preferences.autofill.logins,
         ),
     );
-    let records = entries(snap, RecordKind::Login, "sign-in");
+    let never = snap.preferences.autofill.never_save.len();
+    let offer = row(
+        "Offer to save passwords",
+        &if never == 0 {
+            "Offer to save a sign-in an HTTPS page sends, and a strong password for a new one."
+                .to_owned()
+        } else {
+            format!(
+                "Offer to save a sign-in an HTTPS page sends, and a strong password for a new one. Never offered on {never} site{}.",
+                if never == 1 { "" } else { "s" }
+            )
+        },
+        &switch(
+            "save-logins",
+            "sign-in",
+            "Offer to save passwords",
+            snap.preferences.autofill.save_logins,
+        ),
+    );
+    let flagged = snap
+        .private_rows
+        .iter()
+        .filter(|record| record.kind == RecordKind::Login && record.warning.is_some())
+        .count();
+    let health = if flagged == 0 {
+        String::new()
+    } else {
+        row(
+            &format!(
+                "{flagged} password{} to change",
+                if flagged == 1 { "" } else { "s" }
+            ),
+            "Weak or reused, judged on this computer, or found in a breach when you check.",
+            "",
+        )
+    };
+    let records = health + &entries(snap, RecordKind::Login, "sign-in");
     let editable = editor(RecordKind::Login, "sign-in", None, "Add a sign-in");
+    let transfer = row(
+        "Check for breached passwords",
+        "Sends only the first five characters of each password’s SHA-1 hash to Have I Been Pwned, through the profile’s proxy when it has one.",
+        &submit("passwords-breaches", "check", "sign-in", "Check"),
+    ) + &row(
+        "Import passwords",
+        "From a CSV file another browser or password manager exported. Sign-ins already saved are kept.",
+        &submit("passwords-import", "import", "sign-in", "Import…"),
+    ) + &row(
+        "Export passwords",
+        "To a CSV file other browsers import, after Touch ID or your Mac password. The file is not encrypted.",
+        &submit("passwords-export", "export", "sign-in", "Export…"),
+    );
     group(
         "Saved sign-ins",
-        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store.",
-        &(toggle + &records + &editable + &refresh("sign-in")),
+        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store; showing, copying or exporting them asks for Touch ID or your Mac password.",
+        &(toggle + &offer + &records + &editable + &transfer + &refresh("sign-in")),
     )
 }
 
@@ -105,10 +154,28 @@ fn entries(snap: &PageSnapshot, kind: RecordKind, back: &str) -> String {
                 "Remove",
             );
             let remove = disclosure("Remove", &remove);
+            let detail = match &record.warning {
+                Some(warning) if record.detail.is_empty() => format!("⚠ {warning}"),
+                Some(warning) => format!("{} · ⚠ {warning}", record.detail),
+                None => record.detail.clone(),
+            };
+            let reveal = if kind == RecordKind::Login {
+                let id = hidden("id", &record.id);
+                let code = if record.code {
+                    form("password-code", back, &id, "Copy Code")
+                } else {
+                    String::new()
+                };
+                form("password-copy", back, &id, "Copy Password")
+                    + &form("password-show", back, &id, "Show")
+                    + &code
+            } else {
+                String::new()
+            };
             row(
                 &record.title,
-                &record.detail,
-                &(editor(kind, back, Some(record), "Edit") + &remove),
+                &detail,
+                &(reveal + &editor(kind, back, Some(record), "Edit") + &remove),
             )
         })
         .collect()
@@ -123,6 +190,10 @@ fn editor(kind: RecordKind, back: &str, entry: Option<&Summary>, label: &str) ->
             input("origin", "Site", title, "https://example.com"),
             input("username", "Username", detail, "Username"),
             password("password", "Password"),
+            optional_secret(
+                "totp",
+                "Verification code setup key (optional; empty removes it)",
+            ),
         ]
         .concat(),
         RecordKind::Card => [
@@ -174,6 +245,13 @@ fn editor(kind: RecordKind, back: &str, entry: Option<&Summary>, label: &str) ->
         hidden("id", id),
     );
     disclosure(label, &form)
+}
+
+/// A secret field that may stay empty; saving with it empty removes what it held.
+fn optional_secret(name: &str, label: &str) -> String {
+    format!(
+        r#"<input class="field" type="password" maxlength="1000" name="{name}" aria-label="{label}" placeholder="{label}" autocomplete="off">"#
+    )
 }
 
 fn password(name: &str, label: &str) -> String {

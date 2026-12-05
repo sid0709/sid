@@ -69,14 +69,14 @@ fn favorite(
         palette,
         cx,
     )
-        .h(px(44.))
-        .flex_1()
-        .min_w_0()
-        .justify_center()
-        .rounded(px(14.))
-        .bg(rgb(palette.surface))
-        .shadow(palette.tab_lift())
-        .child(tab_icon(tab, browser, 22., palette.ink, palette, false))
+    .h(px(44.))
+    .flex_1()
+    .min_w_0()
+    .justify_center()
+    .rounded(px(14.))
+    .bg(rgb(palette.surface))
+    .shadow(palette.tab_lift())
+    .child(tab_icon(tab, browser, 22., palette.ink, palette, false))
 }
 
 fn row(
@@ -97,28 +97,28 @@ fn row(
         palette,
         cx,
     )
-        .group(group.clone())
-        .h(px(34.))
-        .flex_none()
-        .when(selected, |row| row.shadow(palette.tab_lift()))
-        .pl(px(10.))
-        .pr(px(4.))
-        .gap(px(8.))
-        .child(tab_icon(
-            tab,
-            browser,
-            16.,
-            palette.muted,
-            palette,
-            show_ring,
-        ))
-        .when(tab.audible || tab.muted, |row| {
-            row.child(audio_button(tab, palette, cx))
-        })
-        .child(tab_title(tab, selected, palette).flex_1().min_w_0())
-        .when(!slot.closing, |row| {
-            row.child(tab_close(tab.id, selected, group, palette, cx))
-        });
+    .group(group.clone())
+    .h(px(34.))
+    .flex_none()
+    .when(selected, |row| row.shadow(palette.tab_lift()))
+    .pl(px(10.))
+    .pr(px(4.))
+    .gap(px(8.))
+    .child(tab_icon(
+        tab,
+        browser,
+        16.,
+        palette.muted,
+        palette,
+        show_ring,
+    ))
+    .when(tab.audible || tab.muted, |row| {
+        row.child(audio_button(tab, palette, cx))
+    })
+    .child(tab_title(tab, selected, palette).flex_1().min_w_0())
+    .when(!slot.closing, |row| {
+        row.child(tab_close(tab.id, selected, group, palette, cx))
+    });
     div()
         .h(px(34. * slot.extent))
         .flex_none()
@@ -173,7 +173,11 @@ fn tab_icon(
 }
 
 /// The speaker shown on a tab that is playing sound or is muted. A click mutes or unmutes it.
-pub(super) fn audio_button(tab: &Tab, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+pub(super) fn audio_button(
+    tab: &Tab,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
     let id = tab.id;
     let color = if tab.muted {
         palette.muted

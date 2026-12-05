@@ -5,6 +5,8 @@ mod draft;
 mod events;
 mod key_card;
 mod selection;
+mod sources;
+mod tools;
 mod view;
 
 use browser_core::TabId;
@@ -51,9 +53,21 @@ enum Entry {
     Offer(ask::Offer),
     /// The yes or no a run stopped on.
     Fact(ask::Fact),
+    /// The pages an answer drew on: a label and an address each.
+    Sources(Vec<(String, String)>),
+}
+
+/// Open tabs the person gave the agent to read with their next request.
+pub(crate) struct TabContext {
+    pub count: usize,
+    pub text: String,
 }
 
 pub(crate) struct Sidebar {
+    /// Tabs to give the agent with the next request.
+    pub tab_context: Option<TabContext>,
+    /// The chat, or a tool the panel shows in its place.
+    pub(crate) tool: tools::SideTool,
     pub open: bool,
     reveal: crate::chrome::motion::Reveal,
     pub input: Entity<AddressBar>,
@@ -83,6 +97,8 @@ pub(crate) struct Sidebar {
 impl Sidebar {
     pub(crate) fn new(cx: &mut Context<BrowserWindow>) -> Self {
         Self {
+            tab_context: None,
+            tool: Default::default(),
             open: false,
             reveal: Default::default(),
             // Up to eight lines, as many as the composer shows before it scrolls.
@@ -149,6 +165,11 @@ impl Sidebar {
         self.has_run() && !self.waiting
     }
 
+    /// Says a line of what is happening in the chat.
+    pub(crate) fn say(&mut self, text: impl Into<String>) {
+        self.append(Entry::Activity(text.into()));
+    }
+
     fn append(&mut self, entry: Entry) {
         if matches!((&self.transcript.last(), &entry),
             (Some(Entry::Activity(previous)), Entry::Activity(current)) if previous == current)
@@ -206,6 +227,13 @@ impl Sidebar {
         }
     }
 
+    /// A tab went to `address`: the run on it keeps it as a source.
+    pub(crate) fn note_visit(&mut self, tab: TabId, address: &str) {
+        if let Some(run) = &mut self.run {
+            run.note_visit(tab, address);
+        }
+    }
+
     pub(crate) fn follows_popup(&self, tab: TabId) -> bool {
         !self.waiting && self.run.as_ref().is_some_and(|run| run.follows_popup(tab))
     }
@@ -218,7 +246,7 @@ impl BrowserWindow {
 
     pub(crate) fn submit_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.sidebar.input.read(cx).text().trim().to_owned();
-        if text.is_empty() || self.sidebar.selection.is_some() {
+        if text.is_empty() || self.sidebar.selection.is_some() || !self.uses_ai() {
             return;
         }
         if self.full_run.is_some() {
@@ -279,9 +307,17 @@ impl BrowserWindow {
             return true;
         }
         let kit = self.vault_kit(cx);
+        let context = self.sidebar.tab_context.take();
+        let goal = match &context {
+            Some(context) => format!(
+                "{text}\n\nThe person gave these open tabs to read as reference; use what they say, and say which tab a fact comes from:\n\n{}",
+                context.text
+            ),
+            None => text.clone(),
+        };
         match Run::start(
             tab,
-            text.clone(),
+            goal,
             self.sidebar.chat.clone(),
             cx.global::<AgentHub>(),
             &self.profile,
@@ -290,6 +326,13 @@ impl BrowserWindow {
         ) {
             Ok(run) => {
                 self.sidebar.append(Entry::User(text));
+                if let Some(context) = context {
+                    self.sidebar.append(Entry::Activity(format!(
+                        "Reading {} tab{} given as reference",
+                        context.count,
+                        if context.count == 1 { "" } else { "s" }
+                    )));
+                }
                 self.sidebar
                     .append(Entry::Activity("Looking at the current tab".into()));
                 self.sidebar.runs += 1;

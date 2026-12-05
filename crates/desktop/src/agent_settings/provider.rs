@@ -11,6 +11,8 @@ use super::model_key::{self, Kept, KeyProvider};
 pub(crate) struct ProviderConfig {
     pub provider: KeyProvider,
     key: Zeroizing<String>,
+    /// A model server of the person's own, which takes every call.
+    server: Option<String>,
 }
 
 impl ProviderConfig {
@@ -33,11 +35,42 @@ impl ProviderConfig {
                 .map(|value| Zeroizing::new(value.trim().to_owned()))
                 .filter(|value| !value.is_empty())
                 .or_else(|| kept.get(provider).map(|key| Zeroizing::new(key.to_owned())))?;
-            Some(Self { provider, key })
+            Some(Self {
+                provider,
+                key,
+                server: None,
+            })
         })
     }
 
-    pub(crate) fn endpoint(&self) -> &'static str {
+    /// A model server of the person's own, spoken to as OpenAI's API is: Ollama, LM Studio,
+    /// llama.cpp's server. A key, when it needs one, is read from `SID_LOCAL_MODEL_KEY`.
+    pub(crate) fn local(address: &str) -> Result<Self, String> {
+        let url = url::Url::parse(address.trim())
+            .ok()
+            .filter(|url| matches!(url.scheme(), "http" | "https") && url.host().is_some())
+            .ok_or_else(|| {
+                format!(
+                    "The model server address “{}” is not a web address.",
+                    address.trim()
+                )
+            })?;
+        let key = env::var("SID_LOCAL_MODEL_KEY")
+            .ok()
+            .map(|key| key.trim().to_owned())
+            .filter(|key| !key.is_empty())
+            .unwrap_or_else(|| "local".into());
+        Ok(Self {
+            provider: KeyProvider::OpenAi,
+            key: Zeroizing::new(key),
+            server: Some(url.as_str().trim_end_matches('/').to_owned()),
+        })
+    }
+
+    pub(crate) fn endpoint(&self) -> &str {
+        if let Some(server) = &self.server {
+            return server;
+        }
         match self.provider {
             KeyProvider::OpenRouter => "https://openrouter.ai/api/v1",
             KeyProvider::OpenAi => "https://api.openai.com/v1",
@@ -102,5 +135,14 @@ mod tests {
         assert_eq!(found.bearer().as_str(), "Bearer sk-env");
         let found = ProviderConfig::choose(&kept, |_| Some("  ".to_owned())).unwrap();
         assert_eq!(found.bearer().as_str(), "Bearer sk-file-openai");
+    }
+
+    #[test]
+    fn a_local_server_takes_every_call() {
+        let local = ProviderConfig::local(" http://localhost:11434/v1/ ").unwrap();
+        assert_eq!(local.endpoint(), "http://localhost:11434/v1");
+        assert_eq!(local.provider, KeyProvider::OpenAi);
+        assert!(ProviderConfig::local("localhost:11434").is_err());
+        assert!(ProviderConfig::local("file:///tmp/model").is_err());
     }
 }

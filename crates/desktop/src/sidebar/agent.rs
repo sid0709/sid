@@ -120,6 +120,8 @@ pub(crate) struct Run {
     last_input: Option<Instant>,
     load_failure: Option<String>,
     navigating: bool,
+    /// The web pages the run's tab went to, oldest first, for the answer's sources.
+    visited: Vec<String>,
     pub events: Receiver<Event>,
     commands: Sender<Command>,
     cancelled: Arc<AtomicBool>,
@@ -167,6 +169,7 @@ impl Run {
             last_input: None,
             load_failure: None,
             navigating: false,
+            visited: Vec::new(),
             events: events_rx,
             commands,
             cancelled,
@@ -214,6 +217,17 @@ impl Run {
         if self.tab == tab {
             self.load_failure = Some(reason.to_owned());
         }
+    }
+
+    /// Keeps a web page the run's tab went to.
+    pub(crate) fn note_visit(&mut self, tab: TabId, address: &str) {
+        if self.tab == tab {
+            super::sources::remember(&mut self.visited, address);
+        }
+    }
+
+    pub(crate) fn visited(&self) -> &[String] {
+        &self.visited
     }
 
     pub(crate) fn dispatch(

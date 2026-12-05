@@ -63,6 +63,14 @@ impl State {
                 snap.preferences.theme_tint = None;
             }
             "home-button" if toggle => snap.show_home_button = enabled,
+            "toolbar-forward" if toggle => snap.preferences.toolbar.forward = enabled,
+            "toolbar-bookmarks" if toggle => snap.preferences.toolbar.bookmarks = enabled,
+            "toolbar-history" if toggle => snap.preferences.toolbar.history = enabled,
+            "toolbar-reading-list" if toggle => snap.preferences.toolbar.reading_list = enabled,
+            "toolbar-share" if toggle => snap.preferences.toolbar.share = enabled,
+            "toolbar-extensions" if toggle => snap.preferences.toolbar.extensions = enabled,
+            "toolbar-shields" if toggle => snap.preferences.toolbar.shields = enabled,
+            "toolbar-agent" if toggle => snap.preferences.toolbar.agent = enabled,
             "download-button" if toggle => snap.show_download_button = enabled,
             "agent-panel-left" if toggle => snap.agent_panel_left = enabled,
             "full-urls" if toggle => snap.show_full_urls = enabled,

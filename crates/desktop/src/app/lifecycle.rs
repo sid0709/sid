@@ -64,6 +64,8 @@ pub(super) async fn poll_engine(
         }
         Timer::after(Duration::from_millis(10)).await;
     }
+    // Chromium has let go of its files.
+    let _ = cx.update(|cx| super::clear_on_exit::clear(cx));
     let _ = cx.update(|cx| cx.quit());
 }
 

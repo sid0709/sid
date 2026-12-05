@@ -61,7 +61,11 @@ unsafe fn add_command_handlers(request: fn(Option<MediaCommand>) -> bool) {
         ] {
             let _: () = msg_send![command, setEnabled: YES];
             let handler = ConcreteBlock::new(move |_event: id| -> isize {
-                if request(verb) { HANDLED } else { NOTHING_PLAYING }
+                if request(verb) {
+                    HANDLED
+                } else {
+                    NOTHING_PLAYING
+                }
             })
             .copy();
             let _: id = msg_send![command, addTargetWithHandler: &*handler];

@@ -176,11 +176,27 @@ fn summaries(db: &Connection, key: &LessSafeKey) -> Result<Vec<Summary>, String>
             Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
         })
         .map_err(storage)?;
-    rows.map(|row| {
+    let mut records = Vec::new();
+    for row in rows {
         let (id, data) = row.map_err(storage)?;
-        Ok(decrypt(key, &id, &data)?.summary(id))
-    })
-    .collect()
+        records.push((id.clone(), decrypt(key, &id, &data)?));
+    }
+    let logins: Vec<(String, &str)> = records
+        .iter()
+        .filter_map(|(id, record)| match record {
+            Record::Login(login) => Some((id.clone(), login.password.as_str())),
+            _ => None,
+        })
+        .collect();
+    let mut warnings = super::password_health::warnings(&logins);
+    Ok(records
+        .iter()
+        .map(|(id, record)| {
+            let mut summary = record.summary(id.clone());
+            summary.warning = warnings.remove(id);
+            summary
+        })
+        .collect())
 }
 
 fn read(db: &Connection, key: &LessSafeKey, id: &str) -> Result<Option<Record>, String> {

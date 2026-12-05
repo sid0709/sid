@@ -1,0 +1,247 @@
+//! The agent's run history: each run kept in the runs folder, with its task, and on its own
+//! page every step the model took (what it saw, what it said, what it did) beside the screen
+//! it looked at. Screens are shown small, as JPEG thumbnails in the page.
+
+use std::{
+    fs,
+    io::Cursor,
+    path::{Path, PathBuf},
+};
+
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use serde_json::Value;
+
+use super::{controls::*, esc};
+
+/// Runs listed, newest first.
+const LISTED: usize = 50;
+/// Steps shown on a run's page.
+const STEPS: usize = 60;
+const THUMBNAIL_WIDTH: u32 = 480;
+
+/// A run folder's name: its start, `YYYYMMDD-HHMMSS-xxxx`.
+fn valid_name(name: &str) -> bool {
+    name.len() <= 32
+        && !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+}
+
+/// "2026-12-04 14:03" from a run folder's name.
+fn started(name: &str) -> String {
+    let digits: Vec<char> = name.chars().filter(char::is_ascii_digit).collect();
+    if digits.len() < 12 {
+        return name.to_owned();
+    }
+    let part = |range: std::ops::Range<usize>| digits[range].iter().collect::<String>();
+    format!(
+        "{}-{}-{} {}:{}",
+        part(0..4),
+        part(4..6),
+        part(6..8),
+        part(8..10),
+        part(10..12)
+    )
+}
+
+fn task(folder: &Path) -> String {
+    let text = fs::read_to_string(folder.join("task.md")).unwrap_or_default();
+    let first = text
+        .lines()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or("");
+    let mut task: String = first.trim().chars().take(140).collect();
+    if task.is_empty() {
+        task = "Untitled run".into();
+    }
+    task
+}
+
+/// The folder the model's steps were traced in: the run folder or one inside it.
+fn trace(folder: &Path) -> Option<PathBuf> {
+    if folder.join("timeline.txt").exists() {
+        return Some(folder.to_path_buf());
+    }
+    fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| path.join("timeline.txt").exists())
+}
+
+/// The numbered step files of a trace, in order.
+fn steps(trace: &Path) -> Vec<(String, Value)> {
+    let mut steps: Vec<(String, Value)> = fs::read_dir(trace)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_str()?.to_owned();
+            let number = name.strip_suffix(".json")?;
+            (number.len() == 3 && number.bytes().all(|byte| byte.is_ascii_digit())).then_some(())?;
+            let value = serde_json::from_slice(&fs::read(entry.path()).ok()?).ok()?;
+            Some((number.to_owned(), value))
+        })
+        .collect();
+    steps.sort_by(|a, b| a.0.cmp(&b.0));
+    steps
+}
+
+pub(super) fn list(runs: &Path) -> String {
+    let mut names: Vec<String> = fs::read_dir(runs)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
+        .filter(|name| valid_name(name))
+        .collect();
+    names.sort_unstable_by(|a, b| b.cmp(a));
+    if names.is_empty() {
+        return card(&row(
+            "No runs kept yet",
+            "Each agent run's task, steps and screens appear here.",
+            "",
+        ));
+    }
+    let rows: String = names
+        .iter()
+        .take(LISTED)
+        .map(|name| {
+            let folder = runs.join(name);
+            let count = trace(&folder).map_or(0, |trace| steps(&trace).len());
+            let detail = format!(
+                "{} · {count} step{}",
+                started(name),
+                if count == 1 { "" } else { "s" }
+            );
+            row_link(
+                &task(&folder),
+                &detail,
+                &format!("sid://settings/system/runs?run={name}"),
+            )
+        })
+        .collect();
+    card(&rows)
+}
+
+pub(super) fn detail(runs: &Path, name: &str) -> String {
+    if !valid_name(name) {
+        return card(&row("No such run", "", ""));
+    }
+    let folder = runs.join(name);
+    let Some(trace) = trace(&folder) else {
+        return card(&row(&task(&folder), "This run kept no steps.", ""));
+    };
+    let mut body = row(&task(&folder), &started(name), "");
+    for (number, step) in steps(&trace).into_iter().take(STEPS) {
+        let status = step["status"].as_str().unwrap_or("");
+        let said = step["message"]
+            .as_str()
+            .or_else(|| step["observation"].as_str())
+            .unwrap_or("");
+        let actions: Vec<String> = step["actions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(describe)
+            .collect();
+        let screen = ["marked.jpg", "jpg", "png"]
+            .iter()
+            .find_map(|kind| thumbnail(&trace.join(format!("{number}.{kind}"))))
+            .map(|data| {
+                format!(
+                    r#"<img class="run-shot" style="max-width:100%;border-radius:8px" alt="Screen at step {}" src="{data}">"#,
+                    esc(&number)
+                )
+            })
+            .unwrap_or_default();
+        let mut text = esc(said);
+        if !actions.is_empty() {
+            text.push_str("<br>");
+            text.push_str(&esc(&actions.join("; ")));
+        }
+        body.push_str(&format!(
+            r#"<div class="row" style="display:block"><strong>Step {} · {}</strong><p>{text}</p>{screen}</div>"#,
+            esc(number.trim_start_matches('0')),
+            esc(status),
+        ));
+    }
+    if let Some(data) = thumbnail(&trace.join("closing.jpg")) {
+        body.push_str(&format!(
+            r#"<div class="row" style="display:block"><strong>Where the run ended</strong><img class="run-shot" style="max-width:100%;border-radius:8px" alt="Last screen" src="{data}"></div>"#
+        ));
+    }
+    card(&body)
+}
+
+/// An action as the trace keeps it, in a few words.
+fn describe(action: &Value) -> String {
+    let kind = action["kind"].as_str().unwrap_or("act");
+    let what = action["label"]
+        .as_str()
+        .or_else(|| action["text"].as_str())
+        .or_else(|| action["url"].as_str())
+        .unwrap_or("");
+    if what.is_empty() {
+        kind.to_owned()
+    } else {
+        format!("{kind} {}", what.chars().take(80).collect::<String>())
+    }
+}
+
+/// A small JPEG of a screen, as a data address.
+fn thumbnail(path: &Path) -> Option<String> {
+    let bytes = fs::read(path).ok()?;
+    let image = image::load_from_memory(&bytes).ok()?;
+    let small = if image.width() > THUMBNAIL_WIDTH {
+        image.resize(
+            THUMBNAIL_WIDTH,
+            u32::MAX,
+            image::imageops::FilterType::Triangle,
+        )
+    } else {
+        image
+    };
+    let mut out = Cursor::new(Vec::new());
+    small
+        .to_rgb8()
+        .write_to(&mut out, image::ImageFormat::Jpeg)
+        .ok()?;
+    Some(format!(
+        "data:image/jpeg;base64,{}",
+        STANDARD.encode(out.into_inner())
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_run_shows_its_task_steps_and_screens() {
+        let runs = tempfile::tempdir().unwrap();
+        let folder = runs.path().join("20261204-140312-a1b2");
+        let trace = folder.join("agent-1");
+        fs::create_dir_all(&trace).unwrap();
+        fs::write(folder.join("task.md"), "Find a <b>flight</b>\nmore").unwrap();
+        fs::write(trace.join("timeline.txt"), "001 step 1 working").unwrap();
+        fs::write(
+            trace.join("001.json"),
+            r#"{"status":"working","message":"Opening the site.","actions":[{"kind":"click","label":"Search"}]}"#,
+        )
+        .unwrap();
+        let picture = image::RgbImage::from_pixel(960, 600, image::Rgb([200, 30, 30]));
+        picture.save(trace.join("001.jpg")).unwrap();
+        let listed = list(runs.path());
+        assert!(listed.contains("Find a &lt;b&gt;flight&lt;/b&gt;"));
+        assert!(listed.contains("2026-12-04 14:03 · 1 step"));
+        assert!(listed.contains("sid://settings/system/runs?run=20261204-140312-a1b2"));
+        let page = detail(runs.path(), "20261204-140312-a1b2");
+        assert!(page.contains("Opening the site."));
+        assert!(page.contains("click Search"));
+        assert!(page.contains("data:image/jpeg;base64,"));
+        assert!(detail(runs.path(), "../etc").contains("No such run"));
+    }
+}

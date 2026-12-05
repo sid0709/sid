@@ -94,6 +94,22 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
                 "Upgrade top-level web requests to HTTPS. Localhost remains available for local development.",
                 &switch("https-only", "privacy", "Always use HTTPS", web.https_only),
             ),
+            lock_private(web.lock_private),
+            identity(&web.user_agent, &web.time_zone),
+            if snap.guest {
+                String::new()
+            } else {
+                row(
+                    "Delete data when Sid quits",
+                    "Cookies and other site data, caches and the history of visits go each time Sid quits. Bookmarks, passwords, settings and open tabs stay.",
+                    &switch(
+                        "clear-on-exit",
+                        "privacy",
+                        "Delete data when Sid quits",
+                        snap.preferences.clear_on_exit,
+                    ),
+                )
+            },
             row(
                 "Send a “Do Not Track” request",
                 "Websites decide how to respond to the request.",
@@ -148,4 +164,68 @@ fn capture(snap: &PageSnapshot) -> String {
             snap.exclude_from_capture,
         ),
     ))
+}
+
+/// The lock of private windows, offered where Sid can check who is at the computer.
+fn lock_private(enabled: bool) -> String {
+    if !cfg!(target_os = "macos") {
+        return String::new();
+    }
+    row(
+        "Lock private windows",
+        "When Sid is in the background, private windows hide their tabs and pages until Touch ID or your Mac password unlocks them.",
+        &switch("lock-private", "privacy", "Lock private windows", enabled),
+    )
+}
+
+/// The browser and time zone the profile's pages are told.
+fn identity(agent: &str, zone: &str) -> String {
+    let chosen = if agent.is_empty() {
+        "default"
+    } else {
+        browser_core::USER_AGENTS
+            .iter()
+            .find(|(_, _, known)| *known == agent)
+            .map_or("custom", |(key, _, _)| key)
+    };
+    let mut choices = vec![("default", "Sid (as it is)")];
+    choices.extend(
+        browser_core::USER_AGENTS
+            .iter()
+            .map(|(key, name, _)| (*key, *name)),
+    );
+    choices.push(("custom", "Custom"));
+    let custom = form(
+        "user-agent-custom",
+        "privacy",
+        &input("value", "Custom user agent", agent, "Mozilla/5.0 …"),
+        "Use",
+    );
+    let time_zone = form(
+        "time-zone",
+        "privacy",
+        &input(
+            "value",
+            "Time zone",
+            zone,
+            "Europe/Paris; empty for this computer's",
+        ),
+        "Use",
+    );
+    row(
+        "Browser identity",
+        "The browser this profile's pages are told they run in, in requests and to their scripts. Pages that open afterward see it.",
+        &popup(
+            "user-agent",
+            "privacy",
+            "Browser identity",
+            &choices,
+            chosen,
+        ),
+    ) + &row("Custom user agent", "", &custom)
+        + &row(
+            "Time zone pages see",
+            "An IANA name such as America/New_York. Empty, this computer's.",
+            &time_zone,
+        )
 }

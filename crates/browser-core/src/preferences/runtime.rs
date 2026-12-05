@@ -11,6 +11,59 @@ pub struct RuntimePreferences {
     pub background_apps: bool,
     pub exclude_from_capture: bool,
     pub secure_dns: SecureDns,
+    /// The language of Sid's own menus and bars, read at launch.
+    pub ui_language: UiLanguage,
+    /// Media plays only after the person interacts with the page, read at launch.
+    pub block_autoplay: bool,
+    /// Sid's panels and tabs appear without sliding, as with the system's Reduce motion.
+    pub reduce_motion: bool,
+}
+
+/// The language of Sid's own screens.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UiLanguage {
+    /// The system's preferred language, when Sid speaks it; English otherwise.
+    #[default]
+    System,
+    English,
+    Korean,
+}
+
+impl UiLanguage {
+    /// Each choice: its form value and its name, in its own language.
+    pub const OPTIONS: [(Self, &'static str, &'static str); 3] = [
+        (Self::System, "system", "Same as the system"),
+        (Self::English, "en", "English"),
+        (Self::Korean, "ko", "한국어"),
+    ];
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::OPTIONS
+            .into_iter()
+            .find(|(_, word, _)| *word == key)
+            .map(|(language, _, _)| language)
+    }
+
+    pub fn key(self) -> &'static str {
+        Self::OPTIONS
+            .into_iter()
+            .find(|(language, _, _)| *language == self)
+            .map_or("system", |(_, word, _)| word)
+    }
+
+    /// Whether Sid's screens are in Korean, given the system's preferred language tag, such
+    /// as `ko-KR`.
+    pub fn is_korean(self, system: Option<&str>) -> bool {
+        match self {
+            Self::Korean => true,
+            Self::English => false,
+            Self::System => system.is_some_and(|tag| {
+                let tag = tag.trim().to_ascii_lowercase();
+                tag == "ko" || tag.starts_with("ko-") || tag.starts_with("ko_")
+            }),
+        }
+    }
 }
 
 impl Default for RuntimePreferences {
@@ -20,8 +73,23 @@ impl Default for RuntimePreferences {
             background_apps: cfg!(target_os = "macos"),
             exclude_from_capture: false,
             secure_dns: SecureDns::System,
+            ui_language: UiLanguage::System,
+            block_autoplay: false,
+            reduce_motion: false,
         }
     }
+}
+
+/// The loopback port of Chromium's DevTools protocol for other programs (Puppeteer,
+/// Playwright, `chrome://inspect`), when Sid is started with `SID_REMOTE_DEBUGGING_PORT` set
+/// to a port from 1024 to 65535. Off otherwise: any program on this computer could drive the
+/// browser through it.
+pub fn remote_debugging_port() -> Option<u16> {
+    debugging_port(std::env::var("SID_REMOTE_DEBUGGING_PORT").ok().as_deref())
+}
+
+fn debugging_port(value: Option<&str>) -> Option<u16> {
+    value?.trim().parse().ok().filter(|port| *port >= 1024)
 }
 
 impl RuntimePreferences {
@@ -60,5 +128,34 @@ impl SecureDns {
             .iter()
             .find(|(mode, _, _)| *mode == self)
             .map_or("system", |entry| entry.1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remote_debugging_takes_only_a_port_of_its_own() {
+        assert_eq!(debugging_port(Some("9222")), Some(9222));
+        assert_eq!(debugging_port(Some(" 9333 ")), Some(9333));
+        assert_eq!(debugging_port(Some("80")), None);
+        assert_eq!(debugging_port(Some("70000")), None);
+        assert_eq!(debugging_port(Some("yes")), None);
+        assert_eq!(debugging_port(None), None);
+    }
+
+    #[test]
+    fn the_screens_follow_the_choice_or_the_system() {
+        assert!(UiLanguage::Korean.is_korean(None));
+        assert!(!UiLanguage::English.is_korean(Some("ko-KR")));
+        assert!(UiLanguage::System.is_korean(Some("ko-KR")));
+        assert!(UiLanguage::System.is_korean(Some("ko_KR.UTF-8")));
+        assert!(!UiLanguage::System.is_korean(Some("en-US")));
+        assert!(!UiLanguage::System.is_korean(Some("kok")));
+        assert!(!UiLanguage::System.is_korean(None));
+        assert_eq!(UiLanguage::from_key("ko"), Some(UiLanguage::Korean));
+        assert_eq!(UiLanguage::Korean.key(), "ko");
+        assert_eq!(UiLanguage::from_key("fr"), None);
     }
 }

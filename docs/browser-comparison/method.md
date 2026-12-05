@@ -5,7 +5,7 @@
 ## Method
 
 - The comparison covers 203 features in 14 categories. Scores are a simple sum of supported 1, partial/extension 0.5, otherwise 0, and the platform category is excluded from the total. There is no importance weighting.
-- Sid: the source at 3805e53 was read on 2026-12-04. Rows judged again that day for the tabs, address bar and system integration work reflect the code after it. Changed code was compiled, not run.
+- Sid: the source at 3805e53 was read on 2026-12-04. Rows judged again that day for the tabs, address bar and system integration work reflect the code after it, and rows marked "(2026-12-04, compiled, not run)" reflect the `feat/gap-closing` branch. Changed code was compiled and unit-tested, not run.
 - sid-browser: the source of 2.121.0 (commit ff2938f8) was read. The latest commit e4b2a110 (2.124.0) deletes the Swift app and is moving to a Rust shell, so it was excluded from judgment.
 - Chrome, Edge, Safari, Firefox, Brave, Aside: 2026 changes, AI features and discontinued items were confirmed by web search and official documentation; many long-standing basic features are background knowledge. In the feature files, † marks background knowledge.
 - High-impact claims (Sid's translation request path, popups, session saving and shortcuts, sid-browser's keychain setting, Aside's defaults, the Arc and Atlas shutdowns) were separately checked once more.

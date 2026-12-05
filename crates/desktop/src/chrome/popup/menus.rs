@@ -1,4 +1,5 @@
 use browser_core::{NEW_TAB, SitePermission, TabId, site_origin};
+use engine_cef::{MixedContent, PageCertificate};
 use gpui::{Context, Div, div, prelude::*};
 
 use crate::{
@@ -59,12 +60,19 @@ pub(super) fn site(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
     if tab.address == NEW_TAB {
         return body("Sid Start Page", palette).child(detail("Built into Sid", palette));
     }
+    let certificate = tab
+        .address
+        .starts_with("https://")
+        .then(|| browser.engine.certificate(tab.id))
+        .flatten();
     let security = if tab.address.starts_with("sid://") {
-        "Built into Sid"
+        "Built into Sid".to_owned()
     } else if tab.address.starts_with("https://") {
-        "HTTPS"
+        certificate
+            .as_ref()
+            .map_or_else(|| "HTTPS".to_owned(), connection)
     } else {
-        "HTTP"
+        "Not secure: loaded without encryption (HTTP)".to_owned()
     };
     let host = url::Url::parse(&tab.address)
         .ok()
@@ -74,6 +82,13 @@ pub(super) fn site(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
     let origin = web.then(|| site_origin(&address)).flatten();
     body(host.unwrap_or_else(|| "Site Information".into()), palette)
         .child(detail(security, palette))
+        .children(
+            certificate
+                .map(|certificate| certificate_lines(&certificate, now_seconds()))
+                .into_iter()
+                .flatten()
+                .map(|line| detail(line, palette)),
+        )
         .child(
             row("site-copy-address", "link", "Copy Address", palette).on_click(cx.listener(
                 |view, _, window, cx| {
@@ -107,6 +122,55 @@ pub(super) fn site(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
         .when_some(origin, |panel, origin| {
             site_controls(panel, browser, origin, palette, cx)
         })
+}
+
+/// How the page was fetched, as the panel's first line.
+fn connection(certificate: &PageCertificate) -> String {
+    match certificate.mixed {
+        MixedContent::None => format!("Secure connection ({})", certificate.protocol),
+        MixedContent::Shown => "Partly secure: images or media came without encryption".into(),
+        MixedContent::Ran => "Not fully secure: scripts came without encryption".into(),
+    }
+}
+
+/// The certificate's lines in the panel: who it names, who issued it, when it is valid.
+fn certificate_lines(certificate: &PageCertificate, now: i64) -> Vec<String> {
+    let mut lines = Vec::new();
+    if !certificate.subject.is_empty() {
+        lines.push(format!("Certificate issued to {}", certificate.subject));
+    }
+    if !certificate.issuer.is_empty() {
+        lines.push(format!("Issued by {}", certificate.issuer));
+    }
+    let until = day(certificate.valid_until);
+    lines.push(if now > certificate.valid_until {
+        format!("Expired on {until}")
+    } else if now < certificate.valid_from {
+        format!("Not valid until {}", day(certificate.valid_from))
+    } else {
+        format!("Valid from {} to {until}", day(certificate.valid_from))
+    });
+    lines
+}
+
+fn day(seconds: i64) -> String {
+    time::OffsetDateTime::from_unix_timestamp(seconds).map_or_else(
+        |_| "an unknown date".into(),
+        |moment| {
+            format!(
+                "{:04}-{:02}-{:02}",
+                moment.year(),
+                u8::from(moment.month()),
+                moment.day()
+            )
+        },
+    )
+}
+
+fn now_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs() as i64)
 }
 
 const SITE_PERMISSIONS: [(SitePermission, &str); 4] = [
@@ -164,4 +228,46 @@ fn site_controls(
             )
         }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn certificate(mixed: MixedContent) -> PageCertificate {
+        PageCertificate {
+            subject: "example.com (Example Inc.)".into(),
+            issuer: "R11 (Let's Encrypt)".into(),
+            // 2026-01-01 and 2026-04-01.
+            valid_from: 1_767_225_600,
+            valid_until: 1_775_001_600,
+            protocol: "TLS 1.3",
+            mixed,
+        }
+    }
+
+    #[test]
+    fn the_panel_names_the_certificate_and_its_dates() {
+        let lines = certificate_lines(&certificate(MixedContent::None), 1_770_000_000);
+        assert_eq!(
+            lines,
+            [
+                "Certificate issued to example.com (Example Inc.)",
+                "Issued by R11 (Let's Encrypt)",
+                "Valid from 2026-01-01 to 2026-04-01",
+            ]
+        );
+        let expired = certificate_lines(&certificate(MixedContent::None), 1_780_000_000);
+        assert_eq!(expired[2], "Expired on 2026-04-01");
+    }
+
+    #[test]
+    fn unencrypted_content_is_named_in_the_first_line() {
+        assert_eq!(
+            connection(&certificate(MixedContent::None)),
+            "Secure connection (TLS 1.3)"
+        );
+        assert!(connection(&certificate(MixedContent::Ran)).starts_with("Not fully secure"));
+        assert!(connection(&certificate(MixedContent::Shown)).starts_with("Partly secure"));
+    }
 }

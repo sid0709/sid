@@ -15,9 +15,9 @@
 | [Uses OS keychain / Touch ID / Windows Hello](#sys-keychain) | 🟡 | 🟡 | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
 | [Keeps running after the last window closes / background apps](#sys-background) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Exclude browser window from screen capture](#sys-capture_hide) | 🟡 | ✅ | — | 🟡 | — | — | 🟡 | ❔ |
-| [Managed / enterprise policies](#sys-policies) | 🟡 | — | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
+| [Managed / enterprise policies](#sys-policies) | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [Reset settings to defaults](#sys-reset) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ❔ |
-| **Score** | **45** | **59** | **86** | **91** | **73** | **86** | **95** | **59** |
+| **Score** | **59** | **59** | **86** | **91** | **73** | **86** | **95** | **59** |
 
 ## Details
 
@@ -164,7 +164,7 @@
 
 `sys.policies`
 
-- **Sid** 🟡 Partial: Reads a policy an administrator deploys: a managed preferences plist at `/Library/Managed Preferences/com.sid.browser.plist` on macOS, `%ProgramData%\Sid\policy.json` on Windows, `/etc/sid/policy.json` on Linux. Four settings: private windows, screen-capture hiding, keep running after the last window closes, and secure DNS. A set policy overrides the user's choice, and the capture and background rows say so on the settings page. Nothing else is managed ([`crates/browser-core/src/preferences/policy.rs`](../../../crates/browser-core/src/preferences/policy.rs), [`crates/desktop/src/app/policy.rs`](../../../crates/desktop/src/app/policy.rs), Policy page at [`sid://policy`](../../../crates/desktop/src/pages/settings/diagnostics.rs))
+- **Sid** ✅ Yes: Reads a policy an administrator deploys: a managed preferences plist at `/Library/Managed Preferences/com.sid.browser.plist` on macOS, `%ProgramData%\Sid\policy.json` on Windows, `/etc/sid/policy.json` on Linux. Chrome's names where Chrome has one: URLBlocklist and URLAllowlist (Chrome's pattern format; a blocked page shows Sid's Site blocked page), PasswordManagerEnabled, AutofillAddressEnabled, AutofillCreditCardEnabled, BlockThirdPartyCookies, DeveloperToolsAvailability, HomepageLocation; Sid's HttpsOnly and AiFeaturesEnabled; and private windows, screen-capture hiding, keep running, secure DNS. A set policy wins over the person's choice without overwriting it, and sid://settings/system/policy lists what is in force (2026-12-04, compiled, not run) ([`crates/browser-core/src/preferences/policy.rs`](../../../crates/browser-core/src/preferences/policy.rs), [`crates/browser-core/src/url_filter.rs`](../../../crates/browser-core/src/url_filter.rs), [`crates/engine-cef/src/policy.rs`](../../../crates/engine-cef/src/policy.rs))
 - **sid-browser** — No: No code handling enterprise policy (Managed Preferences)
 - **Chrome** ✅ Yes: Chrome Enterprise policies and cloud management (chrome://policy) †
 - **Edge** ✅ Yes: Extensive group policies and the Edge management service ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))

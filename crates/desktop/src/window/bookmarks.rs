@@ -14,9 +14,11 @@ impl BrowserWindow {
             })
             .collect();
         if !pages.is_empty() {
-            self.profile
-                .bookmarks
-                .push(Bookmark::Folder { title, pages });
+            self.profile.bookmarks.push(Bookmark::Folder {
+                title,
+                pages,
+                folders: Vec::new(),
+            });
             self.save_profile();
             cx.notify();
         }

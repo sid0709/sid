@@ -1,20 +1,30 @@
 mod completion;
+mod controls;
+
+pub use controls::{DownloadAction, DownloadQuestion};
 
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard},
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use browser_core::DownloadPreferences;
+use browser_core::{DownloadPreferences, DownloadWarning};
 use cef::*;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Download {
+    pub id: u32,
     pub name: String,
     pub path: String,
+    /// Where it came from, to fetch it again.
+    pub url: String,
     pub state: DownloadState,
+    /// Paused by the person; it goes on when resumed.
+    pub paused: bool,
+    /// Held until the person keeps or discards it, and why.
+    pub warning: Option<DownloadWarning>,
     started_at: Option<u64>,
     finished_at: Option<u64>,
 }
@@ -38,9 +48,17 @@ struct State {
     preferences: DownloadPreferences,
     completed: completion::Completions,
     prompt_urls: BTreeMap<String, std::time::Instant>,
+    /// The handles of the downloads under way, to pause, resume or cancel them.
+    controls: BTreeMap<u32, DownloadItemCallback>,
+    /// The downloads held for an answer.
+    held: BTreeMap<u32, controls::Held>,
 }
 
 impl Downloads {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
     pub(crate) fn set_preferences(&self, preferences: &DownloadPreferences) {
         self.0
             .lock()
@@ -171,17 +189,26 @@ impl Downloads {
             DownloadState::Pending
         };
         let path = CefString::from(&item.full_path()).to_string();
+        let url = CefString::from(&item.original_url()).to_string();
         let mut records = self.0.lock().unwrap_or_else(|error| error.into_inner());
         let entry = records
             .entries
             .entry(item.id())
             .or_insert_with(|| Download {
+                id: item.id(),
                 name: String::new(),
                 path: String::new(),
+                url: String::new(),
                 state: DownloadState::Pending,
+                paused: false,
+                warning: None,
                 started_at: unix_seconds(),
                 finished_at: None,
             });
+        if !url.is_empty() {
+            entry.url = url;
+        }
+        entry.paused = item.is_paused() != 0;
         let name = suggested.map(ToString::to_string).or_else(|| {
             let name = CefString::from(&item.suggested_file_name()).to_string();
             (!name.is_empty()).then_some(name)
@@ -209,6 +236,12 @@ impl Downloads {
             DownloadState::Complete | DownloadState::Canceled | DownloadState::Interrupted
         ) {
             records.targets.remove(&item.id());
+            records.controls.remove(&item.id());
+            records.held.remove(&item.id());
+            if let Some(entry) = records.entries.get_mut(&item.id()) {
+                entry.warning = None;
+                entry.paused = false;
+            }
         }
         if let Some(path) = completed {
             let settings = records.preferences.clone();
@@ -251,10 +284,27 @@ wrap_download_handler! {
             callback: Option<&mut BeforeDownloadCallback>,
         ) -> i32 {
             if let (Some(item), Some(callback)) = (item, callback) {
-                self.downloads.update(browser.map_or(0, |browser| browser.identifier()), item, name);
-                let name = name.map(ToString::to_string).unwrap_or_default();
-                let (path, prompt) = self.downloads.destination(item.id(), &name, &CefString::from(&item.original_url()).to_string());
-                callback.cont(path.as_ref(), i32::from(prompt));
+                let browser = browser.map_or(0, |browser| browser.identifier());
+                self.downloads.update(browser, item, name);
+                let name = name
+                    .map(ToString::to_string)
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| CefString::from(&item.suggested_file_name()).to_string());
+                let address = CefString::from(&item.original_url()).to_string();
+                let (path, prompt) = self.downloads.destination(item.id(), &name, &address);
+                let url = CefString::from(&item.url()).to_string();
+                // Programs and plain-HTTP files wait for the person to keep them.
+                match browser_core::download_warning(&name, &url) {
+                    Some(warning) => self.downloads.hold(
+                        browser,
+                        item.id(),
+                        warning,
+                        callback.clone(),
+                        path.map(|path| path.to_string()),
+                        prompt,
+                    ),
+                    None => callback.cont(path.as_ref(), i32::from(prompt)),
+                }
             }
             1
         }
@@ -263,9 +313,14 @@ wrap_download_handler! {
             &self,
             browser: Option<&mut Browser>,
             item: Option<&mut DownloadItem>,
-            _callback: Option<&mut DownloadItemCallback>,
+            callback: Option<&mut DownloadItemCallback>,
         ) {
             if let Some(item) = item {
+                if let Some(callback) = callback
+                    && item.is_in_progress() != 0
+                {
+                    self.downloads.keep_control(item.id(), callback);
+                }
                 self.downloads.update(browser.map_or(0, |browser| browser.identifier()), item, None);
             }
         }

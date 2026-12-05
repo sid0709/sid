@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|
 | [Assistant in a side panel](#ai-sidebar) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 | [Ask about or summarize the current page](#ai-page_qa) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
-| [Use several tabs as context](#ai-multi_tab) | — | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
+| [Use several tabs as context](#ai-multi_tab) | ✅ | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [Autonomously clicks / types / navigates to finish a task](#ai-agent) | ✅ | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
 | [Several agent tasks at once in background tabs](#ai-parallel) | — | ✅ | 🟡 | ❔ | — | — | ❔ | ✅ |
 | [Asks before sensitive actions; permission controls](#ai-approvals) | ✅ | ✅ | 🟡 | 🟡 | — | 🟡 | 🟡 | ✅ |
@@ -16,10 +16,10 @@
 | [Agent can pause to ask the user a question](#ai-ask_user) | ✅ | ✅ | 🟡 | 🟡 | — | — | ✅ | ✅ |
 | [User picks the model](#ai-model_choice) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
 | [Bring your own API key / provider](#ai-byok) | ✅ | ✅ | — | — | — | 🟡 | ✅ | ✅ |
-| [On-device or local model support](#ai-local) | — | — | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
+| [On-device or local model support](#ai-local) | ✅ | — | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Rewrite / compose inside text fields](#ai-writing) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | ✅ | 🟡 |
-| [Generate images](#ai-image_gen) | 🟡 | ✅ | ✅ | ✅ | 🟡 | — | — | ✅ |
-| [Voice input or voice conversation](#ai-voice) | 🖼️ | — | ✅ | ✅ | 🟡 | — | 🟡 | ✅ |
+| [Generate images](#ai-image_gen) | ✅ | ✅ | ✅ | ✅ | 🟡 | — | — | ✅ |
+| [Voice input or voice conversation](#ai-voice) | — | — | ✅ | ✅ | 🟡 | — | 🟡 | ✅ |
 | [Remembers facts / preferences across chats](#ai-memory) | ✅ | ✅ | 🟡 | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [User-managed notes/files the agent can use](#ai-vault) | ✅ | ✅ | 🟡 | — | — | — | — | ✅ |
 | [Reusable skills, shortcuts or workflows](#ai-skills) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ❔ | ✅ | ✅ |
@@ -31,11 +31,11 @@
 | [Ask about pages visited earlier](#ai-history_recall) | — | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [Agent fills forms from user's stored info/files](#ai-form_fill) | ✅ | ✅ | 🟡 | 🟡 | — | 🟡 | ❔ | ✅ |
 | [Passwords/secrets used by agent without sending them to the model](#ai-secret_handling) | ✅ | ✅ | 🟡 | 🟡 | — | — | ❔ | ✅ |
-| [Task history with steps / screenshots](#ai-run_history) | 🟡 | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
-| [Answers cite the page text or sources used](#ai-citations) | 🟡 | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
+| [Task history with steps / screenshots](#ai-run_history) | ✅ | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
+| [Answers cite the page text or sources used](#ai-citations) | ✅ | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
 | [Start page built around tasks / agent](#ai-start_page) | 🟡 | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
-| [User can turn AI features off](#ai-off_switch) | 🟡 | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **64** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
+| **Score** | **78** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 
@@ -77,7 +77,7 @@
 
 `ai.multi_tab`
 
-- **Sid** — No: A run is bound to the single current tab. No selecting other tabs as references ([`crates/desktop/src/sidebar/agent/browser/actions.rs:282`](../../../crates/desktop/src/sidebar/agent/browser/actions.rs#L282))
+- **Sid** ✅ Yes: Select tabs, then Use as Agent Context in the tab menu: the visible text of up to five loaded tabs goes to the agent with the next request as reference, while the run works in the current tab; the answer can say which tab a fact came from (2026-12-04, compiled, not run) ([`crates/desktop/src/window/tab_context.rs`](../../../crates/desktop/src/window/tab_context.rs))
 - **sid-browser** 🟡 Partial: The agent opens its own set of task tabs and switches between them to compare. No @attaching user tabs (`crates/core/src/driver/run_tabs.rs:1`, `crates/harness/src/person/skills/browser-tabs/SKILL.md`)
 - **Chrome** ✅ Yes: Share up to 10 tabs besides the current one ('Add tabs' or @), compare and synthesize ([support.google.com](<https://support.google.com/chrome/answer/16283624>))
 - **Edge** ✅ Yes: Copilot multi-tab reasoning: if allowed, compares and synthesizes open tabs (desktop and mobile) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
@@ -122,7 +122,7 @@
 
 `ai.approvals`
 
-- **Sid** ✅ Yes: Choose Ask first/Auto, allow button before tool calls and submissions, per-site remembered permission (payment and deletion every time) ([`crates/desktop/src/sidebar/composer/menus.rs:200`](../../../crates/desktop/src/sidebar/composer/menus.rs#L200))
+- **Sid** ✅ Yes: Choose Read only (reads, scrolls, opens and searches pages; clicks, typing, keys, choices, drags, uploads and connected-app tools are refused; 2026-12-04, compiled, not run), Ask first or Auto; allow button before tool calls and submissions, per-site remembered permission (payment and deletion every time) ([`crates/desktop/src/sidebar/composer/menus.rs:200`](../../../crates/desktop/src/sidebar/composer/menus.rs#L200))
 - **sid-browser** ✅ Yes: Sending, payment, posting, deletion and account creation show an Allow this step? card. Ask first/Auto autonomy (`apps/views/ui/shell/agent/panel.js:127`, `crates/harness/README.md:137`)
 - **Chrome** 🟡 Partial: Start Task after reviewing the plan. Confirms before sending, modifying data, submitting forms, scheduling, and on financial/health sites (auto browse) ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
 - **Edge** 🟡 Partial: Confirms before purchases, bookings, sending mail, and deletion; requests supervision on high-risk sites such as banking and mail ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/copilot/browse-with-copilot>))
@@ -197,7 +197,7 @@
 
 `ai.local`
 
-- **Sid** — No: Endpoints are fixed to OpenRouter/OpenAI. No local models or custom URL ([`crates/desktop/src/agent_settings/provider.rs:40`](../../../crates/desktop/src/agent_settings/provider.rs#L40))
+- **Sid** ✅ Yes: Settings > Agent > Model server: an OpenAI-compatible server of the person's own (Ollama, LM Studio, llama.cpp) takes every model call, with the models named in the agent settings (names like `llama3.2` or `qwen2.5:7b`), and nothing goes to OpenRouter or OpenAI; an optional key comes from `SID_LOCAL_MODEL_KEY`. OpenRouter-only features (web search through Sonar, routing) are off then (2026-12-04, compiled, not run) ([`crates/desktop/src/agent_settings/provider.rs`](../../../crates/desktop/src/agent_settings/provider.rs))
 - **sid-browser** — No: No local model setting (only the SID_OPENROUTER_URL environment variable for testing) (`crates/runner/src/main.rs:139`)
 - **Chrome** 🟡 Partial: Built-in Gemini Nano: scam detection and Prompt API for the web (148 stable). Chat runs in the cloud, 'On-device AI' can be turned off ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-at-io26>))
 - **Edge** 🟡 Partial: Built-in small model Aion Instruct (November, replaces Phi-4-mini), Prompt API in origin trial. Chat runs in the cloud ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/11/19/hybrid-intelligence-on-the-web-introducing-aion-instruct-and-prompt-api-in-microsoft-edge/>))
@@ -227,7 +227,7 @@
 
 `ai.image_gen`
 
-- **Sid** 🟡 Partial: When an image model is set and OpenRouter is used, draws an image, saves it to the downloads folder and shows it in the panel ([`crates/desktop/src/sidebar/agent/pictures.rs:49`](../../../crates/desktop/src/sidebar/agent/pictures.rs#L49))
+- **Sid** ✅ Yes: With an image model set in Settings > Agent, asking for a picture draws it: through OpenRouter (a model with image output) or OpenAI's images API (an OpenAI key or a server of the person's own, e.g. gpt-image-1); it is saved in Downloads and shown in the chat (2026-12-04, compiled, not run) ([`crates/desktop/src/sidebar/agent/pictures.rs`](../../../crates/desktop/src/sidebar/agent/pictures.rs))
 - **sid-browser** ✅ Yes: Calls an image generation model, saves the result to Downloads and offers Show in Finder (`crates/runner/src/image.rs`, `apps/views/ui/shell/agent/panel.js:99`)
 - **Chrome** ✅ Yes: Nano Banana in the Gemini panel: transform or generate page images by prompt without downloading them (supported countries) ([9to5google.com](<https://9to5google.com/2026/04/20/gemini-chrome-more-countries/>))
 - **Edge** ✅ Yes: Image generation with Copilot Image Creator (also included on the Korean introduction page) ([explore.microsoft.com](<https://explore.microsoft.com/ko-kr/edge/copilot>))
@@ -242,7 +242,7 @@
 
 `ai.voice`
 
-- **Sid** 🖼️ UI only: The Full Agent microphone button only shows a 'please type' message outside the demo. No voice input ([`crates/agent-home/src/home/input.rs:19`](../../../crates/agent-home/src/home/input.rs#L19))
+- **Sid** — No: No voice input. The Full Agent's microphone button, which only asked to type outside the demo, now shows only in the demo (2026-12-04) ([`crates/agent-home/src/top_bar/command.rs`](../../../crates/agent-home/src/top_bar/command.rs))
 - **sid-browser** — No: No voice input or conversation (only macOS dictation as ordinary input)
 - **Chrome** ✅ Yes: Gemini 'Live' voice conversation (18+), microphone input in AI Mode ([support.google.com](<https://support.google.com/chrome/answer/16283624>))
 - **Edge** ✅ Yes: Copilot Voice and Vision: with permission, voice conversation while viewing the screen (markets where Copilot is offered) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
@@ -422,7 +422,7 @@
 
 `ai.run_history`
 
-- **Sid** 🟡 Partial: Diary: runs by date (type, status, duration). Steps and screenshots exist only as files in the runs folder ([`crates/desktop/src/pages/settings/diary.rs:7`](../../../crates/desktop/src/pages/settings/diary.rs#L7))
+- **Sid** ✅ Yes: Diary: runs by date (type, status, duration), and Steps and screens of each run (sid://settings/system/runs): the kept runs, newest first, each with its task and, on its own page, every step (status, what the model said, its actions) beside a thumbnail of the screen it saw, and the screen the run ended on (2026-12-04, compiled, not run) ([`crates/desktop/src/pages/settings/runs.rs`](../../../crates/desktop/src/pages/settings/runs.rs))
 - **sid-browser** ✅ Yes: Conversation history and step collapsing, Diary by date, `sid runs show --trace` (`crates/core/src/diary.rs:1`, `crates/cli/src/main.rs:283`)
 - **Chrome** 🟡 Partial: Gemini chat history + task icons in Chrome history for visited sites. Step-by-step screenshot logs unconfirmed ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
 - **Edge** 🟡 Partial: Prompts, responses, and task records remain in chat history, and screenshots are retained for up to 30 days ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/copilot/browse-with-copilot>))
@@ -437,7 +437,7 @@
 
 `ai.citations`
 
-- **Sid** 🟡 Partial: Web search drafts show source links and 'Checked on the page'. No citation UI for ordinary answers ([`crates/desktop/src/sidebar/draft.rs:124`](../../../crates/desktop/src/sidebar/draft.rs#L124))
+- **Sid** ✅ Yes: Answers list their sources under them as links: the web pages a panel run went to (newest first, named by tab title or host), or the page a picked part came from; web search drafts show source links and 'Checked on the page'. No inline quote markers (2026-12-04, compiled, not run) ([`crates/desktop/src/sidebar/sources.rs`](../../../crates/desktop/src/sidebar/sources.rs), [`crates/desktop/src/sidebar/draft.rs:124`](../../../crates/desktop/src/sidebar/draft.rs#L124))
 - **sid-browser** ✅ Yes: Answer cards show source page links and a Read from the page quote list, and mark items that could not be verified (`apps/views/ui/shell/agent/panel.js:80`)
 - **Chrome** 🟡 Partial: AI Mode provides web source links that open in a side view when clicked. Source attribution in the Gemini panel is limited ([blog.google](<https://blog.google/products-and-platforms/products/search/ai-mode-chrome/>))
 - **Edge** ✅ Yes: Web source links shown in Copilot answers †
@@ -467,7 +467,7 @@
 
 `ai.off_switch`
 
-- **Sid** 🟡 Partial: The Lasso selection dot and area can be turned off, but there is no setting to turn off AI entirely (does nothing without a key) ([`crates/browser-core/src/preferences/lasso.rs:9`](../../../crates/browser-core/src/preferences/lasso.rs#L9))
+- **Sid** ✅ Yes: Settings > You and the Agent > Use AI features turns every AI feature of the profile off: the agent panel, Full Agent, Lasso, Group Tabs with AI and Ask in the address bar hide, a run stops, and no model is called. The same section shows each feature's state, the agent's permission and whether a key is set (2026-12-04, compiled, not run) ([`crates/desktop/src/pages/settings/ai_features.rs`](../../../crates/desktop/src/pages/settings/ai_features.rs), [`crates/desktop/src/window/ai_switch.rs`](../../../crates/desktop/src/window/ai_switch.rs))
 - **sid-browser** — No: No switch to turn off AI entirely. Without a key set, no model calls and the sidebar is hidden (`apps/macos/Sources/App/Agent/AgentPageHost.swift:29@ff2938f8`)
 - **Chrome** ✅ Yes: Turn off Gemini and auto browse in Settings > AI innovations, hide the AI Mode button, turn off System > On-device AI ([pcworld.com](<https://www.pcworld.com/article/3132803/chrome-silently-downloads-a-4gb-ai-model-heres-how-to-remove-it.html>))
 - **Edge** 🟡 Partial: Settings > Copilot and AI to turn off features individually and hide icons. No single switch for everything ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

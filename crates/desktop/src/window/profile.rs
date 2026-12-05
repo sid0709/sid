@@ -1,6 +1,6 @@
 use std::{path::PathBuf, sync::mpsc, thread};
 
-use browser_core::{Bookmark, Link, NEW_TAB, Profile, Tabs};
+use browser_core::{Bookmark, Link, NEW_TAB, Profile, ProfileFiles, Tabs};
 
 pub(crate) struct ProfileWriter {
     sender: Option<mpsc::Sender<Profile>>,
@@ -11,11 +11,12 @@ impl ProfileWriter {
     pub(crate) fn new(path: PathBuf) -> Self {
         let (sender, inbox) = mpsc::channel::<Profile>();
         let worker = thread::spawn(move || {
+            let mut files = ProfileFiles::default();
             while let Ok(mut profile) = inbox.recv() {
                 for update in inbox.try_iter() {
                     profile = update;
                 }
-                if let Err(error) = profile.save(&path) {
+                if let Err(error) = profile.save_to(&path, &mut files) {
                     eprintln!("Sid: could not save browser profile: {error}");
                 }
             }
@@ -51,6 +52,12 @@ const MDN: &str = "https://developer.mozilla.org/en-US/docs/Web/CSS/box-shadow";
 const HN: &str = "https://news.ycombinator.com/";
 const FLIGHTS: &str = "https://www.google.com/travel/flights";
 
+/// Whether a first run gets the sample tabs and bookmarks, for demos and screenshots:
+/// `SID_DEMO=1`. A first run otherwise starts with an empty library and the start page.
+pub(crate) fn demo_data() -> bool {
+    std::env::var_os("SID_DEMO").is_some_and(|value| value == "1")
+}
+
 pub(crate) fn initial_tabs(day: i32) -> Tabs {
     let mut tabs = Tabs::default();
     for (title, url) in [("GitHub", GITHUB), ("Linear", LINEAR), ("YouTube", YOUTUBE)] {
@@ -82,10 +89,12 @@ pub(crate) fn initial_profile() -> Profile {
                     Link::new("Sloth — Wikipedia", WIKI),
                     Link::new("Hacker News", HN),
                 ],
+                folders: Vec::new(),
             },
             Bookmark::Folder {
                 title: "Travel".into(),
                 pages: vec![Link::new("Google Flights", FLIGHTS)],
+                folders: Vec::new(),
             },
             page("Wikipedia", WIKI),
         ],

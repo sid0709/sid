@@ -93,6 +93,7 @@ impl AgentHome {
         );
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn spawn_ready(
         &mut self,
         title: &str,

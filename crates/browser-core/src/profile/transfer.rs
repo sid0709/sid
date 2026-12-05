@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Bookmark, Link, NEW_TAB, Profile, web_address};
+use crate::{Bookmark, HISTORY_LIMIT, Link, NEW_TAB, Profile, web_address};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -27,14 +27,14 @@ impl ProfileTransfer {
 
     pub fn merge(&mut self, other: &Self) {
         merge_bookmarks(&mut self.bookmarks, &other.bookmarks);
-        merge_links(&mut self.history, &other.history, 1_000);
+        merge_links(&mut self.history, &other.history, HISTORY_LIMIT);
         merge_links(&mut self.reading_list, &other.reading_list, 1_000);
         merge_links(&mut self.shortcuts, &other.shortcuts, 100);
     }
 
     pub fn apply(&self, profile: &mut Profile) {
         merge_bookmarks(&mut profile.bookmarks, &self.bookmarks);
-        merge_links(&mut profile.history, &self.history, 1_000);
+        merge_links(&mut profile.history, &self.history, HISTORY_LIMIT);
         merge_links(&mut profile.reading_list, &self.reading_list, 1_000);
         merge_links(&mut profile.shortcuts, &self.shortcuts, 100);
     }
@@ -57,23 +57,34 @@ fn merge_bookmarks(target: &mut Vec<Bookmark>, incoming: &[Bookmark]) {
                     target.push(Bookmark::Page(link));
                 }
             }
-            Bookmark::Folder { title, pages } => {
+            Bookmark::Folder {
+                title,
+                pages,
+                folders,
+            } => {
                 if title.is_empty() || title.len() > 400 {
                     continue;
                 }
                 if let Some(Bookmark::Folder {
-                    pages: existing, ..
+                    pages: existing,
+                    folders: existing_folders,
+                    ..
                 }) = target.iter_mut().find(
                     |entry| matches!(entry, Bookmark::Folder { title: name, .. } if name == title),
                 ) {
                     merge_links(existing, pages, 2_000);
+                    // Folders inside merge the same way, by title.
+                    merge_bookmarks(existing_folders, folders);
                 } else if target.len() < 2_000 {
                     let mut folder = Vec::new();
                     merge_links(&mut folder, pages, 2_000);
-                    if !folder.is_empty() {
+                    let mut inside = Vec::new();
+                    merge_bookmarks(&mut inside, folders);
+                    if !folder.is_empty() || !inside.is_empty() {
                         target.push(Bookmark::Folder {
                             title: title.clone(),
                             pages: folder,
+                            folders: inside,
                         });
                     }
                 }

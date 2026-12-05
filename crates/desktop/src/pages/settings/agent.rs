@@ -65,7 +65,7 @@ fn page(view: &AgentView, status: &str) -> String {
         model_row(
             "image",
             "Pictures",
-            "Draws a picture you ask for (\u{201c}draw a cat\u{201d}), saved in Downloads and shown in the chat. Choose a model whose output includes images. Unset, no picture is drawn.",
+            "Draws a picture you ask for (\u{201c}draw a cat\u{201d}), saved in Downloads and shown in the chat. Choose a model whose output includes images; with an OpenAI key or your own server, an images model such as gpt-image-1. Unset, no picture is drawn.",
             &settings.image,
             "None",
             Some("Unset"),
@@ -86,6 +86,13 @@ fn page(view: &AgentView, status: &str) -> String {
             "The decision model that checks the screen and routes each request: a model of the Decisions API. Empty, the runner's default.",
             &settings.decider,
             "~typesafe/jev-latest",
+        ),
+        text_row(
+            "local_server",
+            "Model server",
+            "An OpenAI-compatible server of your own, such as Ollama (http://localhost:11434/v1) or LM Studio. Set, every model call goes there, with the models named above, and nothing goes to OpenRouter or OpenAI. A key, if it needs one, comes from SID_LOCAL_MODEL_KEY.",
+            &settings.local_server,
+            "http://localhost:11434/v1",
         ),
         text_row(
             "search",

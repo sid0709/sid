@@ -35,9 +35,65 @@ fn toolbar(snap: &PageSnapshot) -> String {
                     snap.show_download_button,
                 ),
             ),
+            toolbar_buttons(snap),
         ]
         .concat(),
     )
+}
+
+/// The other buttons a person can add to the toolbar or take away.
+fn toolbar_buttons(snap: &PageSnapshot) -> String {
+    let buttons = &snap.preferences.toolbar;
+    [
+        (
+            "toolbar-forward",
+            "Forward",
+            "Next to Back.",
+            buttons.forward,
+        ),
+        (
+            "toolbar-bookmarks",
+            "Bookmarks",
+            "Opens the bookmarks.",
+            buttons.bookmarks,
+        ),
+        (
+            "toolbar-history",
+            "History",
+            "Opens the history.",
+            buttons.history,
+        ),
+        (
+            "toolbar-reading-list",
+            "Reading list",
+            "Opens the reading list.",
+            buttons.reading_list,
+        ),
+        ("toolbar-share", "Share", "Shares the page.", buttons.share),
+        (
+            "toolbar-extensions",
+            "Extensions",
+            "The extensions menu.",
+            buttons.extensions,
+        ),
+        (
+            "toolbar-shields",
+            "Ad and tracker blocking",
+            "The shield that shows and changes blocking on the site.",
+            buttons.shields,
+        ),
+        (
+            "toolbar-agent",
+            "Agent",
+            "When off, the agent stays in the menu and its shortcut.",
+            buttons.agent,
+        ),
+    ]
+    .into_iter()
+    .map(|(key, label, detail, enabled)| {
+        row(label, detail, &switch(key, "appearance", label, enabled))
+    })
+    .collect()
 }
 
 fn layout(snap: &PageSnapshot) -> String {

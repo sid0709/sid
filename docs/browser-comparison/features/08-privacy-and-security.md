@@ -10,10 +10,10 @@
 | [Blocks trackers by default or by built-in setting](#priv-trackers) | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Third-party cookies blocked or partitioned by default](#priv-cookies3p) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
 | [Anti-fingerprinting protection](#priv-fingerprint) | — | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
-| [HTTPS-first / HTTPS-only](#priv-https_first) | 🟡 | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ❔ |
+| [HTTPS-first / HTTPS-only](#priv-https_first) | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ❔ |
 | [Safe browsing / phishing protection](#priv-safe_browsing) | — | 🖼️ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [DNS over HTTPS setting](#priv-secure_dns) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
-| [Delete data on exit](#priv-clear_on_exit) | — | — | 🟡 | ✅ | 🟡 | ✅ | ✅ | ❔ |
+| [Delete data on exit](#priv-clear_on_exit) | ✅ | — | 🟡 | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Per-site permissions and global defaults](#priv-permissions) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Pop-up blocker](#priv-popups) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Report of blocked trackers etc.](#priv-report) | 🟡 | 🟡 | — | 🟡 | ✅ | ✅ | 🟡 | ❔ |
@@ -22,13 +22,13 @@
 | [Tor private window](#priv-tor) | — | — | — | — | — | — | ✅ | ❔ |
 | [Hides IP from trackers/sites](#priv-ip_protect) | — | — | — | 🟡 | ✅ | 🟡 | 🟡 | ❔ |
 | [Proxy configured per profile](#priv-proxy_profile) | ✅ | ✅ | 🧩 | 🧩 | — | ✅ | — | ❔ |
-| [Different user-agent/fingerprint identity per profile](#priv-identity_profile) | — | ✅ | — | — | — | — | — | ❔ |
+| [Different user-agent/fingerprint identity per profile](#priv-identity_profile) | ✅ | ✅ | — | — | — | — | — | ❔ |
 | [Masked email aliases](#priv-email_alias) | — | — | 🧩 | 🧩 | 🟡 | ✅ | ✅ | ❔ |
 | [Process sandbox and site isolation](#priv-sandbox) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Telemetry off or user-controllable](#priv-telemetry) | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Auto-hide or auto-reject cookie banners](#priv-cookie_banner) | — | — | 🧩 | 🧩 | 🧩 | 🧩 | ✅ | ❔ |
-| [Lock private tabs / profile / passwords with Touch ID etc.](#priv-lock) | — | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
-| **Score** | **43** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
+| [Lock private tabs / profile / passwords with Touch ID etc.](#priv-lock) | ✅ | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
+| **Score** | **59** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
 
 ## Details
 
@@ -100,7 +100,7 @@
 
 `priv.https_first`
 
-- **Sid** 🟡 Partial: HTTPS-only toggle (off by default): upgrades all but localhost; no HTTP fallback or warning page ([`crates/engine-cef/src/scheme/shields.rs:69`](../../../crates/engine-cef/src/scheme/shields.rs#L69))
+- **Sid** ✅ Yes: Always use HTTPS (off by default) asks every page but localhost for HTTPS first; when that fails, a bar warns that the site has no secure connection and offers Go Back or Continue Without HTTPS, which lets the site through over HTTP in that window until Sid quits (2026-12-04, compiled, not run) ([`crates/engine-cef/src/scheme/https.rs`](../../../crates/engine-cef/src/scheme/https.rs), [`crates/desktop/src/window/https_fallback.rs`](../../../crates/desktop/src/window/https_fallback.rs))
 - **sid-browser** ✅ Yes: Secure connections warning: public internet/all connections. Off by default, per profile (`crates/core/src/pages/privacy.rs:76`, `apps/views/ui/shell/settings/privacy.js:186`)
 - **Chrome** ✅ Yes: The 'Always use secure connections' HTTP warning for public sites is the default for everyone (announced 10-21). Private IPs and internal hosts excluded ([blog.google](<https://blog.google/security/chrome-now-warns-before-insecure-http-connections/>))
 - **Edge** 🟡 Partial: Automatic HTTPS upgrade and secure connection settings. Whether strict mode is the default is unconfirmed †
@@ -145,7 +145,7 @@
 
 `priv.clear_on_exit`
 
-- **Sid** — No: No clear-on-exit setting (session cookies are also kept) ([`crates/engine-cef/src/runtime/startup.rs:111`](../../../crates/engine-cef/src/runtime/startup.rs#L111))
+- **Sid** ✅ Yes: Settings > Privacy > Delete data when Sid quits (per profile): once Chromium has shut down, the profile's cookies and other site data, caches and visit history are deleted, its containers' too. Bookmarks, passwords, settings and open tabs stay (2026-12-04, compiled, not run) ([`crates/desktop/src/app/clear_on_exit.rs`](../../../crates/desktop/src/app/clear_on_exit.rs))
 - **sid-browser** — No: No automatic clear-on-exit setting (substituted by private and guest windows) (`apps/views/ui/shell/settings/privacy.js`)
 - **Chrome** 🟡 Partial: 'Delete site data when you close all windows' setting (cookies and site data). No automatic history deletion †
 - **Edge** ✅ Yes: Setting 'Choose what to clear every time you close the browser' (policy ClearBrowsingDataOnExit) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -175,7 +175,7 @@
 
 `priv.popups`
 
-- **Sid** ✅ Yes: Blocked by default (new tabs only on user gesture or for allowed sites). window.opener is severed ([`crates/engine-cef/src/client.rs:243`](../../../crates/engine-cef/src/client.rs#L243))
+- **Sid** ✅ Yes: Blocked by default (new tabs only on user gesture or for allowed sites). On macOS an allowed popup to a web or blank page becomes a tab right after its opener and keeps `window.opener` (2026-12-04, compiled, not run); on Windows and Linux the opener is still severed ([`crates/engine-cef/src/client.rs:224`](../../../crates/engine-cef/src/client.rs#L224), [`crates/engine-cef/src/popups.rs`](../../../crates/engine-cef/src/popups.rs))
 - **sid-browser** ✅ Yes: Popups without user action are blocked; allow in site settings Pop-ups and redirects. No block notification UI found (`apps/macos/Sources/Chromium/ChromiumBrowserView.mm:4855@ff2938f8`, `apps/views/ui/shell/settings/content.js:63`)
 - **Chrome** ✅ Yes: Pop-ups and redirects blocked by default, exceptions allowed from the address bar icon †
 - **Edge** ✅ Yes: Pop-up and redirect blocking †
@@ -265,7 +265,7 @@
 
 `priv.proxy_profile`
 
-- **Sid** ✅ Yes: Per-profile HTTP/HTTPS/SOCKS5 (authenticated) proxy: local relay, loading blocked on failure, exit IP and country check, translation is an exception ([`crates/desktop/src/app/proxy.rs:247`](../../../crates/desktop/src/app/proxy.rs#L247))
+- **Sid** ✅ Yes: Per-profile HTTP/HTTPS/SOCKS5 (authenticated) proxy: local relay, loading blocked on failure, exit IP and country check. Page translation goes through the relay too since 2026-12-04 (compiled, not run) ([`crates/desktop/src/app/proxy.rs:247`](../../../crates/desktop/src/app/proxy.rs#L247))
 - **sid-browser** ✅ Yes: Assign per-profile proxy (HTTP/SOCKS), local relay (`apps/macos/Sources/App/Privacy/Proxy.swift:9@ff2938f8`)
 - **Chrome** 🧩 Extension: No per-profile proxy setting (uses the OS proxy). Possible with a proxy extension †
 - **Edge** 🧩 Extension: No per-profile proxy setting (OS settings or extensions) †
@@ -280,7 +280,7 @@
 
 `priv.identity_profile`
 
-- **Sid** — No: Proxies are set per profile, but user-agent, time zone and fingerprint are not changed ([`crates/browser-core/src/profiles.rs:9`](../../../crates/browser-core/src/profiles.rs#L9))
+- **Sid** ✅ Yes: Each profile has its own proxy, and Settings > Privacy > Browser identity: the browser its pages are told they run in (Chrome or Firefox on Windows, Chrome or Safari on a Mac, Safari on an iPhone, or a custom user agent) in every request header and to scripts, and the time zone scripts see. No canvas or font fingerprint changes (2026-12-04, compiled, not run) ([`crates/engine-cef/src/runtime/preferences.rs`](../../../crates/engine-cef/src/runtime/preferences.rs), [`crates/engine-cef/src/scheme/shields.rs`](../../../crates/engine-cef/src/scheme/shields.rs))
 - **sid-browser** ✅ Yes: Per-profile disguise of timezone, language, CPU, screen, canvas, WebGL, fonts and UA (requires own engine) (`engine/README.md:18`)
 - **Chrome** — No: No per-profile separation of UA or fingerprint (DevTools UA override is temporary) †
 - **Edge** — No: No per-profile separation of browser identifiers †
@@ -355,7 +355,7 @@
 
 `priv.lock`
 
-- **Sid** — No: No lock such as Touch ID
+- **Sid** ✅ Yes: Lock private windows (Settings > Privacy, macOS, off by default): once Sid is in the background, private windows hide their tabs, toolbar and pages until Touch ID or the Mac password unlocks them. Showing, copying or exporting saved passwords and filling a saved card also ask first (2026-12-04, compiled, not run) ([`crates/desktop/src/window/private_lock.rs`](../../../crates/desktop/src/window/private_lock.rs), [`crates/desktop/src/private_data/presence.rs`](../../../crates/desktop/src/private_data/presence.rs))
 - **sid-browser** 🟡 Partial: Touch ID before viewing, copying or exporting saved passwords and cards. No private or profile lock (`apps/macos/Sources/App/Profiles/OwnerCheck.swift:12@ff2938f8`)
 - **Chrome** 🟡 Partial: Touch ID confirmation possible for viewing and filling passwords. No biometric lock for desktop Incognito windows or profiles †
 - **Edge** 🟡 Partial: Device authentication (Touch ID/Windows Hello) for password autofill. The custom primary password was retired (06-04) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

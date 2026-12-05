@@ -7,19 +7,19 @@
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
 | [Bookmarks bar](#lib-bookmarks_bar) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Bookmark folders, open all](#lib-folders) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Edit, move, search bookmarks](#lib-manager) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Import and export bookmarks](#lib-bm_import_export) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Bookmark folders, open all](#lib-folders) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Edit, move, search bookmarks](#lib-manager) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Import and export bookmarks](#lib-bm_import_export) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Reading list / read later](#lib-reading_list) | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ❔ |
 | [Collect pages/clips into collections or boards](#lib-collections) | — | — | — | — | — | — | — | ❔ |
-| [History page grouped by day, searchable](#lib-history) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [History page grouped by day, searchable](#lib-history) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Ask or search history in natural language](#lib-history_ai) | — | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [Clear browsing data by range and type](#lib-clear_data) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Progress, pause/resume/cancel/retry, show in folder](#lib-downloads) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Warns about or blocks dangerous downloads](#lib-download_safety) | — | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
+| [Progress, pause/resume/cancel/retry, show in folder](#lib-downloads) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Warns about or blocks dangerous downloads](#lib-download_safety) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Drag a finished download into other apps](#lib-download_drag) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Choose download folder or ask each time](#lib-download_location) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **46** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
+| **Score** | **73** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
 
 ## Details
 
@@ -46,7 +46,7 @@
 
 `lib.folders`
 
-- **Sid** 🟡 Partial: Only one folder level (no nesting). Open all, in a new window, or as a group ([`crates/browser-core/src/profile.rs:40`](../../../crates/browser-core/src/profile.rs#L40))
+- **Sid** ✅ Yes: Folders inside folders (up to 12 deep), made, renamed and deleted in the bookmark manager; the bar's folder list shows the folders inside with their pages; Open all, in a new window, or as a group takes the pages of the folders inside too; HTML export keeps the nesting (2026-12-04, compiled, not run) ([`crates/browser-core/src/profile/bookmark_tree.rs`](../../../crates/browser-core/src/profile/bookmark_tree.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
 - **sid-browser** ✅ Yes: Folders and subfolders, folder menus (`apps/macos/Sources/App/App/SidBrowserApp.swift:288@ff2938f8`)
 - **Chrome** ✅ Yes: Right-click folder > Open all / Open in new tab group †
 - **Edge** ✅ Yes: Favorites folders, Open all †
@@ -61,7 +61,7 @@
 
 `lib.manager`
 
-- **Sid** 🟡 Partial: sid://bookmarks is a flat search list. Edit and move are in the context menu; no tree manager ([`crates/desktop/src/pages/settings/library.rs:35`](../../../crates/desktop/src/pages/settings/library.rs#L35))
+- **Sid** ✅ Yes: sid://settings/bookmarks: the folder tree (New Folder, New Folder Inside, Rename, Delete), Edit a bookmark (name and address, in any folder), Move a bookmark (into any folder or to the top), Export, and the search list of every bookmark; edit and move are also in the bar's context menus (2026-12-04, compiled, not run) ([`crates/browser-core/src/profile/bookmark_tree.rs`](../../../crates/browser-core/src/profile/bookmark_tree.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
 - **sid-browser** ✅ Yes: ⌥⌘B sid://bookmarks manager (`apps/macos/Sources/App/Browser/SidPages.swift:152@ff2938f8`)
 - **Chrome** ✅ Yes: chrome://bookmarks: search, organize by dragging, sort †
 - **Edge** ✅ Yes: edge://favorites: search, organize, remove duplicate favorites †
@@ -76,7 +76,7 @@
 
 `lib.bm_import_export`
 
-- **Sid** 🟡 Partial: Chrome/Edge/Safari and HTML import (flattened into one folder). No HTML export ([`crates/desktop/src/profile_transfer.rs`](../../../crates/desktop/src/profile_transfer.rs))
+- **Sid** ✅ Yes: Import from Chrome, Edge, Safari, Firefox and Netscape HTML files keeps the other browser's folders, folders inside folders included, in a folder named after it, without bookmarks already saved; sid://settings/bookmarks > Export bookmarks saves the Netscape HTML file other browsers import, nesting kept (2026-12-04, compiled, not run) ([`crates/desktop/src/profile_picker/import/sources.rs`](../../../crates/desktop/src/profile_picker/import/sources.rs), [`crates/desktop/src/profile_picker/import/sources/html.rs`](../../../crates/desktop/src/profile_picker/import/sources/html.rs))
 - **sid-browser** 🟡 Partial: Only Chrome/Safari import. No HTML file import or export (`crates/core/src/import/chrome.rs`)
 - **Chrome** ✅ Yes: Bookmark manager ⋮ > Import/Export HTML †
 - **Edge** ✅ Yes: HTML import/export †
@@ -121,7 +121,7 @@
 
 `lib.history`
 
-- **Sid** 🟡 Partial: Searchable flat list, up to 200 entries and one per URL, no grouping by date ([`crates/browser-core/src/profile.rs:192`](../../../crates/browser-core/src/profile.rs#L192))
+- **Sid** ✅ Yes: History page grouped by day (Today, Yesterday, dates; imported pages under Earlier) with search. Up to 10,000 pages, one entry a page, kept in `history.jsonl` beside the profile so a visit adds one line (2026-12-04, compiled, not run) ([`crates/desktop/src/pages/settings/history_days.rs`](../../../crates/desktop/src/pages/settings/history_days.rs), [`crates/browser-core/src/profile/history.rs`](../../../crates/browser-core/src/profile/history.rs))
 - **sid-browser** ✅ Yes: ⌘Y search and delete visit history (`apps/macos/Sources/App/App/SidBrowserApp.swift:305@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘Y: by date, with search. Pages visited by auto browse are marked with a Gemini icon ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
 - **Edge** ✅ Yes: History page: by date, search, tabs from other devices †
@@ -166,7 +166,7 @@
 
 `lib.downloads`
 
-- **Sid** 🟡 Partial: Progress display and list (current run only, up to 200). No pause, cancel, retry or open item; only open folder ([`crates/engine-cef/src/downloads.rs:262`](../../../crates/engine-cef/src/downloads.rs#L262))
+- **Sid** ✅ Yes: sid://settings/downloads/history shows progress and Pause/Resume and Cancel for a download under way, Retry for a canceled or interrupted one, Open and Show in Finder for a finished one (current run only, up to 200) (2026-12-04, compiled, not run) ([`crates/engine-cef/src/downloads/controls.rs`](../../../crates/engine-cef/src/downloads/controls.rs), [`crates/desktop/src/window/downloads.rs`](../../../crates/desktop/src/window/downloads.rs))
 - **sid-browser** ✅ Yes: ⇧⌘J (panel ⌥⌘L) list, pause, resume, retry, auto-open by type (`apps/macos/Sources/App/Browser/Downloads.swift:214@ff2938f8`)
 - **Chrome** ✅ Yes: Toolbar download bubble + chrome://downloads: pause, resume, cancel, show in Finder †
 - **Edge** ✅ Yes: Download popup and edge://downloads: pause, resume, open folder †
@@ -181,7 +181,7 @@
 
 `lib.download_safety`
 
-- **Sid** — No: can_download always allows; no dangerous file warning ([`crates/engine-cef/src/downloads.rs:237`](../../../crates/engine-cef/src/downloads.rs#L237))
+- **Sid** ✅ Yes: Programs, installers, scripts and disk images, and any file over plain HTTP from another computer, are held until the person chooses Keep or Discard (Discard is the default); by file type, with no reputation service (2026-12-04, compiled, not run) ([`crates/browser-core/src/download_safety.rs`](../../../crates/browser-core/src/download_safety.rs))
 - **sid-browser** — No: No dangerous file or insecure download warning. The threat list is also disabled for lack of a service (`crates/core/src/library/downloads.rs`)
 - **Chrome** ✅ Yes: Safe Browsing warns about or blocks dangerous and suspicious files; Enhanced protection does deep scanning †
 - **Edge** ✅ Yes: Microsoft Defender SmartScreen warns about or blocks dangerous downloads †

@@ -61,6 +61,20 @@ pub(crate) enum Operation {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     SetCaptureExcluded(bool),
     ActivateSearch(browser_core::InactiveSearch),
+    /// A button of the downloads page, for a download.
+    Download(crate::window::downloads::DownloadCommand, u32),
+    SetUiLanguage(browser_core::UiLanguage),
+    RevealLicenses,
+    SetBlockAutoplay(bool),
+    SetReduceMotion(bool),
+    /// Gives a command new keys, or its default with none.
+    SetShortcut(String, String),
+    ResetKeyShortcuts,
+    ExportBookmarks,
+    /// Copy, show, export or import saved passwords.
+    Password(crate::window::PasswordAction),
+    /// A change to the bookmark folders.
+    Bookmarks(crate::window::BookmarkEdit),
 }
 
 impl State {
@@ -86,9 +100,82 @@ impl State {
                 };
                 Operation::SetBackgroundApps(enabled)
             }
+            ("block-autoplay", value) if !self.snapshot.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.block_autoplay = enabled;
+                Operation::SetBlockAutoplay(enabled)
+            }
+            ("shortcut-set", _) => {
+                let name = field("name");
+                if !browser_core::REMAPPABLE
+                    .iter()
+                    .any(|command| command.name == name)
+                {
+                    return false;
+                }
+                Operation::SetShortcut(name.to_owned(), field("keys").trim().to_owned())
+            }
+            ("shortcuts-reset", "confirm") => Operation::ResetKeyShortcuts,
+            ("reduce-motion", value) => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.reduce_motion = enabled;
+                Operation::SetReduceMotion(enabled)
+            }
+            ("ui-language", key) => {
+                let Some(language) = browser_core::UiLanguage::from_key(key) else {
+                    return false;
+                };
+                self.snapshot.ui_language = language;
+                Operation::SetUiLanguage(language)
+            }
+            ("download", value) => {
+                let Some((command, id)) = crate::window::downloads::DownloadCommand::parse(value)
+                else {
+                    return false;
+                };
+                Operation::Download(command, id)
+            }
             ("downloads-folder", "choose") => Operation::ChooseDownloads,
             ("downloads-folder", "reveal") => Operation::RevealDownloads,
             ("reveal-engine-log", "open") if !self.snapshot.guest => Operation::RevealEngineLog,
+            ("reveal-licenses", "open") => Operation::RevealLicenses,
+            ("bookmarks-export", "export") if !self.snapshot.guest => Operation::ExportBookmarks,
+            (
+                "bookmark-folder-add"
+                | "bookmark-folder-rename"
+                | "bookmark-folder-delete"
+                | "bookmark-move"
+                | "bookmark-edit",
+                _,
+            ) if !self.snapshot.guest => {
+                let Some(edit) = crate::window::BookmarkEdit::parse(action, &field) else {
+                    return false;
+                };
+                Operation::Bookmarks(edit)
+            }
+            ("passwords-export", "export") if !self.snapshot.guest => {
+                Operation::Password(crate::window::PasswordAction::Export)
+            }
+            ("passwords-breaches", "check") if !self.snapshot.guest => {
+                Operation::Password(crate::window::PasswordAction::CheckBreaches)
+            }
+            ("passwords-import", "import") if !self.snapshot.guest => {
+                Operation::Password(crate::window::PasswordAction::Import)
+            }
+            ("password-copy" | "password-show" | "password-code", _) if !self.snapshot.guest => {
+                let Some(id) = private::record_id(&field) else {
+                    return false;
+                };
+                Operation::Password(match action {
+                    "password-copy" => crate::window::PasswordAction::Copy(id),
+                    "password-code" => crate::window::PasswordAction::CopyCode(id),
+                    _ => crate::window::PasswordAction::Show(id),
+                })
+            }
             ("reveal-profile", "open") if !self.snapshot.guest => Operation::RevealProfile,
             ("import-profile", "open") if !self.snapshot.guest => Operation::ImportProfile,
             ("profile-add", "open") if !self.snapshot.guest => Operation::AddProfile,
@@ -268,6 +355,7 @@ impl State {
                 return self.snapshot.change_performance(action, &field)
                     || self.snapshot.change_lasso(action, &field)
                     || self.snapshot.change_autofill(action, value)
+                    || self.snapshot.change_ai(action, value)
                     || self.snapshot.change_agent(action, &field)
                     || search::change(&mut self.snapshot.preferences, action, &field)
                     || self.snapshot.change_browsing(action, &field)

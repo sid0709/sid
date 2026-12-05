@@ -109,8 +109,16 @@ impl Runtime {
             external_message_pump: i32::from(cfg!(target_os = "macos")),
             command_line_args_disabled: 1,
             persist_session_cookies: 1,
+            // Off unless Sid was started with SID_REMOTE_DEBUGGING_PORT; Chromium listens on the
+            // loopback only.
+            remote_debugging_port: browser_core::remote_debugging_port().map_or(0, i32::from),
             ..Default::default()
         };
+        if let Some(port) = browser_core::remote_debugging_port() {
+            eprintln!(
+                "Sid: remote debugging is on at 127.0.0.1:{port} (SID_REMOTE_DEBUGGING_PORT)"
+            );
+        }
         if initialize(
             Some(args.main.as_main_args()),
             Some(&settings),
@@ -263,11 +271,19 @@ wrap_app! {
         fn on_before_command_line_processing(
             &self, process_type: Option<&CefString>, command_line: Option<&mut CommandLine>,
         ) {
-            if !self.preferences.graphics_acceleration
-                && process_type.is_none_or(|kind| kind.to_string().is_empty())
-                && let Some(command_line) = command_line
-            {
+            let browser = process_type.is_none_or(|kind| kind.to_string().is_empty());
+            let Some(command_line) = command_line.filter(|_| browser) else {
+                return;
+            };
+            if !self.preferences.graphics_acceleration {
                 command_line.append_switch(Some(&CefString::from("disable-gpu")));
+            }
+            // Chromium lets media play only after a gesture on the page.
+            if self.preferences.block_autoplay {
+                command_line.append_switch_with_value(
+                    Some(&CefString::from("autoplay-policy")),
+                    Some(&CefString::from("user-gesture-required")),
+                );
             }
         }
 

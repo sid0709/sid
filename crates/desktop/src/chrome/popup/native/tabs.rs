@@ -148,11 +148,15 @@ fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
             .find(|tab| tab.id == *id)
             .is_some_and(|tab| tab.group.is_some())
     });
-    let (close, mute, ungroup) = (ids.clone(), ids.clone(), ids.clone());
+    let (close, mute, ungroup, context) = (ids.clone(), ids.clone(), ids.clone(), ids.clone());
     vec![
         Entry::item(format!("Close {count} Tabs"), move |view, window, cx| {
             view.close_tabs(&close, window, cx)
         }),
+        Entry::item("Use as Agent Context", move |view, window, cx| {
+            view.use_tabs_as_context(context, window, cx)
+        })
+        .enabled(browser.uses_ai()),
         Entry::item(
             format!("Add {count} Tabs to New Group…"),
             move |view, window, cx| view.begin_input(Popup::GroupTab(first), "", window, cx),
@@ -266,12 +270,13 @@ pub(super) fn bar(browser: &BrowserWindow, window: &Window) -> Vec<Entry> {
             view.group_tabs_with_ai(window, cx)
         })
         .enabled(
-            browser
-                .tabs
-                .visible()
-                .filter(|tab| !tab.pinned && tab.group.is_none())
-                .count()
-                > 1,
+            browser.uses_ai()
+                && browser
+                    .tabs
+                    .visible()
+                    .filter(|tab| !tab.pinned && tab.group.is_none())
+                    .count()
+                    > 1,
         ),
         Entry::item("Search Tabs...", |view, window, cx| {
             view.begin_input(Popup::TabSearch, "", window, cx)
@@ -291,13 +296,8 @@ pub(super) fn bar(browser: &BrowserWindow, window: &Window) -> Vec<Entry> {
             } else {
                 "Show Bookmarks Bar"
             },
-            move |view, window, cx| {
-                view.profile.bookmark_bar = if shown {
-                    BookmarkBar::Hidden
-                } else {
-                    BookmarkBar::Always
-                };
-                view.save_profile();
+            |view, window, cx| {
+                view.toggle_bookmarks_bar(cx);
                 view.close_popup(window, cx);
             },
         )

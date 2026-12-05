@@ -8,13 +8,13 @@
 |---|---|---|---|---|---|---|---|---|
 | [Caret browsing](#a11y-caret) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 | [Live captions for audio/video](#a11y-live_caption) | — | 🟡 | ✅ | ❔ | ✅ | — | ❔ | ❔ |
-| [Highlight focused object](#a11y-focus) | — | — | ✅ | ✅ | ✅ | ❔ | ❔ | ❔ |
+| [Highlight focused object](#a11y-focus) | ✅ | — | ✅ | ✅ | ✅ | ❔ | ❔ | ❔ |
 | [Minimum font size](#a11y-min_font) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Spell check with custom dictionary](#a11y-spellcheck) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Automatic image descriptions / alt text](#a11y-image_desc) | — | — | ✅ | ✅ | 🟡 | 🟡 | ❔ | ❔ |
+| [Spell check with custom dictionary](#a11y-spellcheck) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Automatic image descriptions / alt text](#a11y-image_desc) | ✅ | — | ✅ | ✅ | 🟡 | 🟡 | ❔ | ❔ |
 | [Browser UI and pages exposed to screen readers](#a11y-screen_reader) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Respects or offers reduced motion](#a11y-reduced_motion) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **38** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
+| [Respects or offers reduced motion](#a11y-reduced_motion) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
+| **Score** | **75** | **50** | **100** | **88** | **81** | **69** | **63** | **50** |
 
 ## Details
 
@@ -56,7 +56,7 @@
 
 `a11y.focus`
 
-- **Sid** — No: No focus highlight option ([`crates/desktop/src/pages/settings/accessibility.rs`](../../../crates/desktop/src/pages/settings/accessibility.rs))
+- **Sid** ✅ Yes: Settings > Accessibility > Highlight the focused object: a ring around the link, button or field that has the keyboard, on pages that open afterward. Sid's own controls keep their own focus look (2026-12-04, compiled, not run) ([`crates/engine-cef/src/page_styles.rs`](../../../crates/engine-cef/src/page_styles.rs))
 - **sid-browser** — No: No focus highlight setting (`apps/views/ui/shell/settings/accessibility.js`)
 - **Chrome** ✅ Yes: Settings > Accessibility > highlight the focused object †
 - **Edge** ✅ Yes: Focus highlighting in accessibility settings †
@@ -86,7 +86,7 @@
 
 `a11y.spellcheck`
 
-- **Sid** 🟡 Partial: Chromium spellcheck + languages and user words. Because it uses its own right-click menu, there are no correction suggestion items ([`crates/engine-cef/src/runtime/preferences.rs:110`](../../../crates/engine-cef/src/runtime/preferences.rs#L110))
+- **Sid** ✅ Yes: Chromium spellcheck + languages and user words; Sid's own right-click menu now shows up to five suggestions for a misspelled word and Add to Dictionary (2026-12-04, compiled, not run) ([`crates/engine-cef/src/runtime/preferences.rs:110`](../../../crates/engine-cef/src/runtime/preferences.rs#L110))
 - **sid-browser** ✅ Yes: Settings > Languages spellcheck on/off, manage the list of words learned by the Mac (`apps/views/ui/shell/settings/languages.js:132`)
 - **Chrome** ✅ Yes: Basic/Enhanced spell check, custom dictionary editing †
 - **Edge** ✅ Yes: Spell check (Basic/Microsoft Editor), custom dictionary †
@@ -101,7 +101,7 @@
 
 `a11y.image_desc`
 
-- **Sid** — No
+- **Sid** ✅ Yes: Right-click an image > Describe Image: what shows of the picture is captured and the agent describes it in the panel (what it shows, its text, its purpose), with the page's alt text as a hint. On request only, with AI on; no automatic descriptions for every unlabeled image (2026-12-04, compiled, not run) ([`crates/desktop/src/window/describe_image.rs`](../../../crates/desktop/src/window/describe_image.rs))
 - **sid-browser** — No: No image description generation (asking the agent is possible)
 - **Chrome** ✅ Yes: Option to get image descriptions from Google for screen readers †
 - **Edge** ✅ Yes: Option to generate image descriptions for screen readers †
@@ -131,7 +131,7 @@
 
 `a11y.reduced_motion`
 
-- **Sid** 🟡 Partial: Settings pages and the agent cursor honor prefers-reduced-motion; 'Still' selectable on the start screen. Native UI does not honor it ([`crates/desktop/src/pages/settings.css:131`](../../../crates/desktop/src/pages/settings.css#L131))
+- **Sid** ✅ Yes: Sid's own interface follows macOS Reduce motion and a Reduce motion switch in Settings > Accessibility: the agent panel and tabs take their place without sliding and the start page does not spin (fades stay). Settings pages and the agent cursor honor prefers-reduced-motion (2026-12-04, compiled, not run) ([`crates/desktop/src/chrome/motion.rs`](../../../crates/desktop/src/chrome/motion.rs), [`crates/desktop/src/pages/settings.css:131`](../../../crates/desktop/src/pages/settings.css#L131))
 - **sid-browser** 🟡 Partial: Start page and Sid mode honor macOS Reduce Motion. Native chrome in general unverified (`apps/macos/Sources/App/Web/SidModeHost.swift:21@ff2938f8`, `apps/views/ui/shell/start.html:336`)
 - **Chrome** ✅ Yes: Follows the OS reduce motion setting and passes prefers-reduced-motion to the web †
 - **Edge** ✅ Yes: Honors the OS reduce motion setting †

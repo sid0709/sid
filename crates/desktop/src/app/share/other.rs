@@ -5,5 +5,7 @@ use std::io;
 use gpui::Window;
 
 pub(super) fn show(_window: &Window, _address: &str) -> io::Result<()> {
-    Err(io::Error::other("Sharing is not available on this platform."))
+    Err(io::Error::other(
+        "Sharing is not available on this platform.",
+    ))
 }

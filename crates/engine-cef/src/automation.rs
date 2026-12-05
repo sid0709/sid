@@ -69,6 +69,20 @@ pub enum PageRequest {
         control: FileTarget,
         path: String,
     },
+    /// The page's back and forward list: its entries and the current one.
+    NavigationHistory,
+    /// The page's sizes, its whole content included (`cssContentSize`).
+    LayoutMetrics,
+    /// A PNG of what shows, or of the whole page when its content size is given.
+    Capture(Option<(f64, f64)>),
+    /// The page and its resources as one MHTML file.
+    Archive,
+    /// Goes to an entry of that list, by its id.
+    GoToHistoryEntry(i64),
+    /// The user agent the page's scripts and requests see.
+    UserAgent(String),
+    /// The time zone the page's scripts see; empty, the computer's.
+    TimeZone(String),
 }
 
 /// A file control, as DevTools names it.
@@ -85,6 +99,31 @@ impl PageRequest {
             Self::Translation(request) => request.protocol(),
             Self::Interact(request) => request.protocol(),
             Self::Frame => ("Page.getFrameTree", json!({})),
+            Self::UserAgent(agent) => (
+                "Emulation.setUserAgentOverride",
+                json!({ "userAgent": agent }),
+            ),
+            Self::TimeZone(zone) => (
+                "Emulation.setTimezoneOverride",
+                json!({ "timezoneId": zone }),
+            ),
+            Self::NavigationHistory => ("Page.getNavigationHistory", json!({})),
+            Self::LayoutMetrics => ("Page.getLayoutMetrics", json!({})),
+            Self::Archive => ("Page.captureSnapshot", json!({ "format": "mhtml" })),
+            Self::Capture(None) => (
+                "Page.captureScreenshot",
+                json!({ "format": "png", "fromSurface": true }),
+            ),
+            Self::Capture(Some((width, height))) => (
+                "Page.captureScreenshot",
+                json!({
+                    "format": "png", "fromSurface": true, "captureBeyondViewport": true,
+                    "clip": { "x": 0, "y": 0, "width": width, "height": height, "scale": 1 }
+                }),
+            ),
+            Self::GoToHistoryEntry(entry) => {
+                ("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
+            }
             Self::World(frame_id) => (
                 "Page.createIsolatedWorld",
                 json!({ "frameId": frame_id, "worldName": "Sid Agent Panel" }),

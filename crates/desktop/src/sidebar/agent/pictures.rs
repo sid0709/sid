@@ -1,6 +1,7 @@
 //! A picture the person asks for ("draw a cat"), as the reference runner draws it: one call to
-//! the image model chosen in Settings, through OpenRouter, saved in the person's download folder
-//! and shown in the chat. No page is opened.
+//! the image model chosen in Settings (OpenRouter's chat with an image output, or OpenAI's
+//! images API with an OpenAI key or a server of the person's own), saved in the person's
+//! download folder and shown in the chat. No page is opened.
 
 use std::{
     fs,
@@ -22,7 +23,7 @@ use sid_harness::{
     openrouter::{Transport, UreqTransport},
 };
 
-use crate::agent_settings::ProviderConfig;
+use crate::agent_settings::{KeyProvider, ProviderConfig};
 
 /// The most of an error's body told to the person.
 const ERROR_CHARS: usize = 300;
@@ -53,15 +54,40 @@ pub(super) fn draw(
     folder: &Path,
     cancelled: &AtomicBool,
 ) -> Result<Drawing, String> {
-    let body = json!({
-        "model": model,
-        "messages": [{"role": "user", "content": request.trim()}],
-        "modalities": ["image", "text"],
-        "usage": {"include": true},
-    });
+    let drawn = if provider.provider == KeyProvider::OpenAi {
+        // OpenAI names its models without the vendor OpenRouter puts first.
+        let model = model.strip_prefix("openai/").unwrap_or(model);
+        let mut body = json!({"model": model, "prompt": request.trim(), "n": 1});
+        if model.starts_with("dall-e") {
+            body["response_format"] = json!("b64_json");
+        }
+        read_images(&ask(provider, "images/generations", &body)?)?
+    } else {
+        let body = json!({
+            "model": model,
+            "messages": [{"role": "user", "content": request.trim()}],
+            "modalities": ["image", "text"],
+            "usage": {"include": true},
+        });
+        read(&ask(provider, "chat/completions", &body)?)?
+    };
+    if cancelled.load(Ordering::Acquire) {
+        return Err("Stopped.".into());
+    }
+    let path = save(&drawn, folder)?;
+    let answer = match drawn.words.as_str() {
+        "" => format!("The picture is saved as {}.", path.display()),
+        words => format!("{words}\n\nThe picture is saved as {}.", path.display()),
+    };
+    let picture = shown(&drawn.bytes).map(|image| Picture { image, path });
+    Ok(Drawing { answer, picture })
+}
+
+/// One call to the provider's `path`, and its answer.
+fn ask(provider: &ProviderConfig, path: &str, body: &Value) -> Result<Value, String> {
     let http = UreqTransport::default()
         .post(
-            &format!("{}/chat/completions", provider.endpoint()),
+            &format!("{}/{path}", provider.endpoint()),
             &provider.bearer(),
             body.to_string().as_bytes(),
         )
@@ -73,19 +99,33 @@ pub(super) fn draw(
             clip_text(http.body.trim(), ERROR_CHARS)
         ));
     }
-    let answer: Value = serde_json::from_str(&http.body)
-        .map_err(|error| format!("the image model's answer is not JSON: {error}"))?;
-    let drawn = read(&answer)?;
-    if cancelled.load(Ordering::Acquire) {
-        return Err("Stopped.".into());
-    }
-    let path = save(&drawn, folder)?;
-    let answer = match drawn.words.as_str() {
-        "" => format!("The picture is saved as {}.", path.display()),
-        words => format!("{words}\n\nThe picture is saved as {}.", path.display()),
+    serde_json::from_str(&http.body)
+        .map_err(|error| format!("the image model's answer is not JSON: {error}"))
+}
+
+/// The picture of an answer from OpenAI's images API, with the prompt it was drawn from when
+/// the model rewrote it.
+fn read_images(answer: &Value) -> Result<Drawn, String> {
+    let first = &answer["data"][0];
+    let data = first["b64_json"]
+        .as_str()
+        .ok_or("the image model answered with no picture")?;
+    let bytes = STANDARD
+        .decode(data.trim())
+        .map_err(|error| format!("the picture could not be read: {error}"))?;
+    let extension = match answer["output_format"].as_str() {
+        Some("jpeg") => "jpg",
+        Some("webp") => "webp",
+        _ => "png",
     };
-    let picture = shown(&drawn.bytes).map(|image| Picture { image, path });
-    Ok(Drawing { answer, picture })
+    Ok(Drawn {
+        bytes,
+        extension,
+        words: first["revised_prompt"]
+            .as_str()
+            .map(|prompt| format!("Drawn from: {}", prompt.trim()))
+            .unwrap_or_default(),
+    })
 }
 
 /// The first picture of an answer, as OpenRouter documents it or as a part of the message, with
@@ -182,6 +222,15 @@ mod tests {
     #[test]
     fn a_picture_is_read_from_either_shape_of_the_answer() {
         let data = STANDARD.encode([137u8, 80, 78, 71]);
+        let images =
+            json!({"created": 1, "data": [{"b64_json": data, "revised_prompt": "A grey cat"}]});
+        let drawn = read_images(&images).unwrap();
+        assert_eq!(
+            (drawn.extension, drawn.words.as_str()),
+            ("png", "Drawn from: A grey cat")
+        );
+        assert!(!drawn.bytes.is_empty());
+        assert!(read_images(&json!({"data": []})).is_err());
         let documented = json!({"choices": [{"message": {"content": "A cat.", "images": [{"image_url": {"url": format!("data:image/png;base64,{data}")}}]}}]});
         let drawn = read(&documented).unwrap();
         assert_eq!(

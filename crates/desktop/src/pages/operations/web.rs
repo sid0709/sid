@@ -3,6 +3,45 @@ use crate::pages::PageSnapshot;
 
 impl PageSnapshot {
     pub(super) fn change_web(&mut self, action: &str, value: &str) -> bool {
+        if action == "user-agent" {
+            let chosen = match value {
+                "default" => String::new(),
+                "custom" => return true,
+                key => match browser_core::USER_AGENTS
+                    .iter()
+                    .find(|(name, _, _)| *name == key)
+                {
+                    Some((_, _, agent)) => (*agent).to_owned(),
+                    None => return false,
+                },
+            };
+            self.preferences.web.user_agent = chosen;
+            return true;
+        }
+        if action == "user-agent-custom" || action == "time-zone" {
+            let value = value.trim();
+            let valid = if action == "time-zone" {
+                browser_core::valid_time_zone(value)
+            } else {
+                browser_core::valid_user_agent(value)
+            };
+            if !valid {
+                return false;
+            }
+            if action == "time-zone" {
+                self.preferences.web.time_zone = value.to_owned();
+            } else {
+                self.preferences.web.user_agent = value.to_owned();
+            }
+            return true;
+        }
+        if action == "clear-on-exit" && !self.guest {
+            let Some(enabled) = toggle(value) else {
+                return false;
+            };
+            self.preferences.clear_on_exit = enabled;
+            return true;
+        }
         let web = &mut self.preferences.web;
         match action {
             "zoom" => {
@@ -86,7 +125,9 @@ impl PageSnapshot {
             | "third-party-cookies"
             | "preload"
             | "page-translation"
-            | "https-only" => {
+            | "https-only"
+            | "lock-private"
+            | "focus-highlight" => {
                 let Some(enabled) = toggle(value) else {
                     return false;
                 };
@@ -96,6 +137,8 @@ impl PageSnapshot {
                     "page-translation" => web.page_translation = enabled,
                     "dnt" => web.do_not_track = enabled,
                     "https-only" => web.https_only = enabled,
+                    "lock-private" => web.lock_private = enabled,
+                    "focus-highlight" => web.focus_highlight = enabled,
                     "third-party-cookies" => web.block_third_party_cookies = enabled,
                     _ => web.preload_pages = enabled,
                 }

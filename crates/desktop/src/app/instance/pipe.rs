@@ -83,7 +83,11 @@ fn accept(mut pipe: OwnedHandle, name: &[u16], launches: &Sender<Launch>) {
 
 fn create_pipe(name: &[u16], first: bool) -> io::Result<OwnedHandle> {
     // The first instance fails if someone else already serves this name.
-    let first = if first { FILE_FLAG_FIRST_PIPE_INSTANCE } else { 0 };
+    let first = if first {
+        FILE_FLAG_FIRST_PIPE_INSTANCE
+    } else {
+        0
+    };
     // SAFETY: `name` is NUL-terminated and outlives the call; null attributes give the
     // default security.
     let handle = unsafe {

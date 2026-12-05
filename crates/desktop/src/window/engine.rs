@@ -14,6 +14,7 @@ impl BrowserWindow {
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
         self.refresh_shared_profile(cx);
+        self.close_ai_when_off(window, cx);
         self.watch_shield_counts(cx);
         #[cfg(target_os = "windows")]
         if let Err(error) = self.engine.update_extensions_capture(
@@ -50,6 +51,8 @@ impl BrowserWindow {
                 self.open_builtin("sid://settings/downloads/history", window, cx);
             }
         }
+        self.ask_about_downloads(window, cx);
+        self.reserve_popup_ids();
         for event in self.engine.take_events() {
             match event {
                 EngineEvent::FindResult { tab, count, active } => {
@@ -117,6 +120,12 @@ impl BrowserWindow {
                 EngineEvent::OpenLink(source, address, target) => {
                     self.open_link(source, address, target, window, cx);
                 }
+                EngineEvent::PopupOpened {
+                    opener,
+                    tab,
+                    address,
+                    background,
+                } => self.adopt_popup(opener, tab, address, background, window, cx),
                 EngineEvent::Favicon { tab, address, png } => {
                     if self
                         .tabs
@@ -133,9 +142,23 @@ impl BrowserWindow {
                         run.report_load_failure(id, &reason);
                     }
                 }
+                EngineEvent::Blocked { tab, address } => {
+                    self.engine.command(
+                        tab,
+                        NavigationCommand::Load(crate::app::policy::blocked_page(&address)),
+                    );
+                }
+                EngineEvent::HttpsUnavailable { tab, address } => {
+                    self.offer_http(tab, address, cx);
+                }
                 EngineEvent::Closed(id) => {
                     self.favicons.remove(id, window);
                     self.forget_translation(id);
+                    self.forget_sign_in_offer(id);
+                    self.forget_https_fallback(id, None);
+                    self.forget_fill_offer(id, None);
+                    self.media_tabs.remove(&id);
+                    self.forget_link_preview(id);
                     self.discard_tab_preview(id, window);
                     if self.change_tabs(|tabs| tabs.close(id)) {
                         self.ensure_tab(window, cx);
@@ -147,7 +170,14 @@ impl BrowserWindow {
                         _ => None,
                     };
                     let address_changed = match &event {
-                        EngineEvent::Address(id, _) => Some(*id),
+                        EngineEvent::Address(id, address) => {
+                            self.sidebar.note_visit(*id, address);
+                            // A new page reports its own media.
+                            self.media_tabs.remove(id);
+                            self.forget_https_fallback(*id, Some(address));
+                            self.forget_fill_offer(*id, Some(address));
+                            Some(*id)
+                        }
                         _ => None,
                     };
                     if self.tabs.apply(event) {
@@ -178,8 +208,13 @@ impl BrowserWindow {
         if self.closing {
             return false;
         }
-        self.poll_page_bridge(cx);
-        if self.full_agent || self.shows_start_page() || self.shows_crash_page() {
+        self.poll_page_bridge(window, cx);
+        self.check_private_lock(cx);
+        if self.full_agent
+            || self.private_lock.locked()
+            || self.shows_start_page()
+            || self.shows_crash_page()
+        {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
                 self.engine.hide_active();
@@ -270,7 +305,7 @@ impl BrowserWindow {
 
     /// Hands what this window's pages reported through the page bridge to macOS, and runs media
     /// key commands when the Now Playing tab is in this window.
-    fn poll_page_bridge(&self, cx: &Context<Self>) {
+    fn poll_page_bridge(&mut self, gpui_window: &mut Window, cx: &mut Context<Self>) {
         use crate::app::{media, notifications};
         use engine_cef::PageEvent;
 
@@ -290,6 +325,17 @@ impl BrowserWindow {
                 }
                 PageEvent::Media { playing, title } => {
                     media::report(window, tab, playing, &title);
+                    self.media_tabs.insert(tab, (playing, title));
+                    cx.notify();
+                }
+                PageEvent::Login {
+                    origin,
+                    user,
+                    password,
+                } => self.offer_login(tab, origin, user, password, gpui_window, cx),
+                PageEvent::NewPassword { origin } => self.offer_strong_password(tab, origin, cx),
+                PageEvent::FillField { origin, field } => {
+                    self.suggest_fill(tab, origin, field, gpui_window, cx)
                 }
             }
         }

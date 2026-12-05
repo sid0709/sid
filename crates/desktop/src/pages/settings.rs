@@ -1,6 +1,7 @@
 mod about;
 mod accessibility;
 mod agent;
+mod ai_features;
 mod appearance;
 mod autofill;
 mod browsing;
@@ -14,6 +15,7 @@ mod display;
 mod downloads;
 mod extensions;
 mod find;
+mod history_days;
 mod icons;
 mod languages;
 mod lasso;
@@ -23,6 +25,7 @@ mod performance;
 mod plugins;
 mod privacy;
 mod profiles;
+mod runs;
 mod search;
 mod sections;
 mod shields;
@@ -79,8 +82,13 @@ pub(super) fn page(
             _ => sections::section(path, url, snap),
         };
         (
-            entry.title,
-            panel(entry.title, entry.icon, entry.detail, &body),
+            crate::locale::t(entry.title),
+            panel(
+                crate::locale::t(entry.title),
+                entry.icon,
+                entry.detail,
+                &body,
+            ),
             200,
             "",
         )

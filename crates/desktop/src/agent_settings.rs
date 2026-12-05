@@ -41,7 +41,7 @@ struct Shared {
 impl gpui::Global for AgentHub {}
 
 enum Write {
-    Settings(AgentSettings),
+    Settings(Box<AgentSettings>),
     Flush(mpsc::Sender<()>),
 }
 
@@ -97,7 +97,7 @@ impl AgentHub {
                     let mut waiting = Vec::new();
                     for write in std::iter::once(first).chain(writes.try_iter()) {
                         match write {
-                            Write::Settings(settings) => latest = Some(settings),
+                            Write::Settings(settings) => latest = Some(*settings),
                             Write::Flush(done) => waiting.push(done),
                         }
                     }
@@ -138,7 +138,12 @@ impl AgentHub {
     }
 
     fn save(&self, settings: AgentSettings) {
-        if self.0.writer.send(Write::Settings(settings)).is_err() {
+        if self
+            .0
+            .writer
+            .send(Write::Settings(Box::new(settings)))
+            .is_err()
+        {
             eprintln!("Sid: could not save the agent settings.");
         }
     }
@@ -178,6 +183,10 @@ impl AgentHub {
     }
 
     pub(crate) fn provider(&self) -> Result<ProviderConfig, String> {
+        let server = self.settings().local_server;
+        if !server.trim().is_empty() {
+            return ProviderConfig::local(&server);
+        }
         ProviderConfig::find(&self.env_file())
     }
 

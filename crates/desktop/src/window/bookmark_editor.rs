@@ -175,9 +175,14 @@ fn normalize_bookmark(bookmark: Bookmark) -> Option<Bookmark> {
     }
     match bookmark {
         Bookmark::Page(page) => normalize(page).map(Bookmark::Page),
-        Bookmark::Folder { title, pages } => Some(Bookmark::Folder {
+        Bookmark::Folder {
+            title,
+            pages,
+            folders,
+        } => Some(Bookmark::Folder {
             title,
             pages: pages.into_iter().filter_map(normalize).collect(),
+            folders: folders.into_iter().filter_map(normalize_bookmark).collect(),
         }),
     }
 }

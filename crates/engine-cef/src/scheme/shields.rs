@@ -2,13 +2,13 @@
 //! page itself, and the blocker over everything it asks for.
 
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
 use cef::*;
 
-use super::{https, text};
+use super::{https::HttpsPolicy, text};
 
 /// What a page asked for since it began, and how much of it the blocker stopped.
 #[derive(Default)]
@@ -35,10 +35,24 @@ impl PageCounts {
 /// How one page's requests are treated.
 #[derive(Clone)]
 pub(crate) struct PageRules {
-    pub(crate) https_only: Arc<AtomicBool>,
+    pub(crate) https: Arc<HttpsPolicy>,
+    /// The HTTPS address the page's last load was asked for at in place of its HTTP one.
+    pub(crate) upgraded: Arc<Mutex<Option<String>>>,
+    /// The style rules the window's pages get as they load.
+    pub(crate) styles: Arc<crate::page_styles::PageStyles>,
+    /// The user agent the profile's requests carry; empty, Sid's own.
+    pub(crate) user_agent: Arc<std::sync::RwLock<String>>,
     /// The page's profile blocks ads and trackers.
     pub(crate) blocks_ads: Arc<AtomicBool>,
     pub(crate) counts: Arc<PageCounts>,
+}
+
+impl PageRules {
+    fn record_upgrade(&self, address: Option<url::Url>) {
+        if let Ok(mut upgraded) = self.upgraded.lock() {
+            *upgraded = address.map(String::from);
+        }
+    }
 }
 
 pub(super) fn handler(rules: PageRules, initiator: Option<String>) -> ResourceRequestHandler {
@@ -61,15 +75,24 @@ wrap_resource_request_handler! {
             let Some(request) = request else {
                 return ReturnValue::CONTINUE;
             };
+            if let Ok(agent) = self.rules.user_agent.read()
+                && !agent.is_empty()
+            {
+                request.set_header_by_name(
+                    Some(&CefString::from("User-Agent")),
+                    Some(&CefString::from(agent.as_str())),
+                    1,
+                );
+            }
             let kind = request.resource_type();
             if is_page(kind) {
                 // A new page: its counts start again.
                 self.rules.counts.restart();
-                if self.rules.https_only.load(Ordering::Relaxed)
-                    && let Some(address) = https::upgrade(&text(request.url()))
-                {
+                let upgrade = self.rules.https.upgrade(&text(request.url()));
+                if let Some(address) = &upgrade {
                     request.set_url(Some(&CefString::from(address.as_str())));
                 }
+                self.rules.record_upgrade(upgrade);
                 return ReturnValue::CONTINUE;
             }
             self.rules.counts.requests.fetch_add(1, Ordering::Relaxed);
@@ -97,11 +120,11 @@ wrap_resource_request_handler! {
             request: Option<&mut Request>, _response: Option<&mut Response>, new_url: Option<&mut CefString>,
         ) {
             if request.is_some_and(|request| is_page(request.resource_type()))
-                && self.rules.https_only.load(Ordering::Relaxed)
                 && let Some(new_url) = new_url
-                && let Some(address) = https::upgrade(&new_url.to_string())
+                && let Some(address) = self.rules.https.upgrade(&new_url.to_string())
             {
                 *new_url = CefString::from(address.as_str());
+                self.rules.record_upgrade(Some(address));
             }
         }
     }

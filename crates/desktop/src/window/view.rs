@@ -13,6 +13,9 @@ use super::BrowserWindow;
 impl Render for BrowserWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
         self.publish_internal_pages(cx);
+        if self.private_lock.locked() {
+            return self.lock_screen(cx).into_any_element();
+        }
         if self.full_agent
             && let Some(agent) = &self.agent
         {
@@ -63,7 +66,7 @@ impl BrowserWindow {
         if page_popup.is_none() && preview.is_none() {
             self.viewport.clear_overlay();
         }
-        self.key_handlers(cx)
+        self.shortcut_handlers(self.key_handlers(cx), cx)
             .size_full()
             .relative()
             .flex()
@@ -108,6 +111,10 @@ impl BrowserWindow {
                     .children(bookmarks::bar(self, rail_width > 0., palette, cx))
                     .children(self.find_bar(palette, cx))
                     .children(self.default_browser_bar(palette, cx))
+                    .children(self.https_fallback_bar(palette, cx))
+                    .children(self.fill_bar(palette, cx))
+                    .children(self.link_preview_bar(palette, cx))
+                    .children(self.sign_in_bar(palette, cx))
                     .child(
                         div()
                             .relative()

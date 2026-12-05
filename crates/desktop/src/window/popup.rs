@@ -157,6 +157,7 @@ impl BrowserWindow {
             Some(Popup::AddFolder) => self.profile.bookmarks.push(Bookmark::Folder {
                 title: input,
                 pages: Vec::new(),
+                folders: Vec::new(),
             }),
             Some(Popup::RenameBookmark(index, child)) => self.rename_bookmark(index, child, input),
             Some(Popup::AddWorkspace) => {
@@ -257,7 +258,7 @@ impl BrowserWindow {
     }
 
     pub(crate) fn toggle_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.kind.is_private() {
+        if !self.uses_ai() {
             return;
         }
         self.dismiss_popup();

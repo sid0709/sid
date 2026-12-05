@@ -69,7 +69,10 @@ pub(crate) fn render(
     };
     let padding = if horizontal { 12. } else { 4. };
     let trailing_inset = trailing_inset(horizontal);
-    let nav_buttons = 3 + u8::from(hidden_tabs) + u8::from(browser.profile.show_home_button);
+    let nav_buttons = 2
+        + u8::from(browser.profile.preferences.toolbar.forward)
+        + u8::from(hidden_tabs)
+        + u8::from(browser.profile.show_home_button);
     let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP)
         - MENU_BUTTON_GAP
         + if hidden_tabs && browser.kind.is_private() {
@@ -158,22 +161,10 @@ fn navigation(
                     row.child(chrome::private_badge(browser.kind, palette))
                 })
         })
-        .child(chrome_button("back", 34., palette, nav.can_go_back).when(
-            nav.can_go_back,
-            |button| {
-                button.on_click(cx.listener(|view, _, _, _| view.command(NavigationCommand::Back)))
-            },
-        ))
-        .child(
-            chrome_button("forward", 34., palette, nav.can_go_forward).when(
-                nav.can_go_forward,
-                |button| {
-                    button.on_click(
-                        cx.listener(|view, _, _, _| view.command(NavigationCommand::Forward)),
-                    )
-                },
-            ),
-        )
+        .child(navigation_button(true, nav.can_go_back, palette, cx))
+        .when(browser.profile.preferences.toolbar.forward, |row| {
+            row.child(navigation_button(false, nav.can_go_forward, palette, cx))
+        })
         .child(
             chrome_button(
                 if nav.loading { "close" } else { "reload" },
@@ -189,6 +180,45 @@ fn navigation(
                     .on_click(cx.listener(|view, _, window, cx| view.open_home(window, cx))),
             )
         })
+}
+
+/// Back or Forward: a click goes one page, a long press or right click lists the pages that
+/// way.
+fn navigation_button(
+    back: bool,
+    enabled: bool,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    let glyph = if back { "back" } else { "forward" };
+    chrome_button(glyph, 34., palette, enabled).when(enabled, |button| {
+        button
+            .on_click(cx.listener(move |view, _, _, _| {
+                if !view.take_held_navigation() {
+                    view.command(if back {
+                        NavigationCommand::Back
+                    } else {
+                        NavigationCommand::Forward
+                    });
+                }
+            }))
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
+                    view.press_navigation(back, event.position, window, cx)
+                }),
+            )
+            .on_mouse_up(
+                gpui::MouseButton::Left,
+                cx.listener(|view, _, _, _| view.release_navigation()),
+            )
+            .on_mouse_down(
+                gpui::MouseButton::Right,
+                cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
+                    view.show_navigation_list(back, event.position, window, cx)
+                }),
+            )
+    })
 }
 
 pub(crate) fn close_button(palette: Palette) -> Stateful<Div> {

@@ -166,7 +166,8 @@ pub(super) fn browse(
     } = leg;
     let cancelled = &*window.cancelled;
     let mut browser = TabBrowser::new(window.events.clone(), window.cancelled.clone())
-        .with_vault(job.kit.clone());
+        .with_vault(job.kit.clone())
+        .reading_only(job.options.settings.read_only);
     // A run that goes on with the chat works on the page as it is when it already shows where the
     // run starts: opening it again would lose what was typed on it.
     if let Some(url) = &task.start_url

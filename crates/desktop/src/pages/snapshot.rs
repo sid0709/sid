@@ -25,6 +25,11 @@ pub(crate) struct PageSnapshot {
     pub(super) default_browser: Option<bool>,
     pub(super) exclude_from_capture: bool,
     pub(super) background_apps: bool,
+    /// The language of Sid's menus and bars, as chosen.
+    pub(super) ui_language: browser_core::UiLanguage,
+    /// Whether media waits for a gesture, from the next launch.
+    pub(super) block_autoplay: bool,
+    pub(super) reduce_motion: bool,
     /// The enterprise policy in force, shown on the Policy page and locking the settings it sets.
     pub(super) policy: crate::app::policy::PolicySource,
     pub(super) private_rows: Vec<crate::private_data::Summary>,
@@ -47,8 +52,10 @@ pub(crate) struct PageSnapshot {
     pub(super) profile_path: String,
     pub(super) profiles: Vec<browser_core::ProfileIdentity>,
     pub(super) profile_id: Option<u64>,
-    pub(super) history: Vec<(String, String)>,
+    pub(super) history: Vec<Visit>,
     pub(super) bookmarks: Vec<(String, String)>,
+    /// The bookmarks as they are kept, folders inside folders, for the bookmark manager.
+    pub(super) bookmark_tree: Vec<browser_core::Bookmark>,
     pub(super) tabs: Vec<(String, String)>,
 }
 
@@ -85,6 +92,9 @@ pub(super) fn snapshot(
         default_browser: None,
         exclude_from_capture: false,
         background_apps: false,
+        ui_language: browser_core::UiLanguage::System,
+        block_autoplay: false,
+        reduce_motion: false,
         policy: Default::default(),
         private_rows: Vec::new(),
         vault: None,
@@ -105,30 +115,62 @@ pub(super) fn snapshot(
         profile_path: path.into(),
         profiles: Vec::new(),
         profile_id: None,
-        history: pairs(&profile.history),
+        history: visits(&profile.history),
         bookmarks: bookmark_pairs(&profile.bookmarks),
+        bookmark_tree: profile.bookmarks.clone(),
         tabs: Vec::new(),
     }
 }
 
-fn pairs(links: &[Link]) -> Vec<(String, String)> {
+/// A page in history, for the history page.
+#[derive(Clone)]
+pub(super) struct Visit {
+    pub(super) title: String,
+    pub(super) address: String,
+    /// When it was last visited, in seconds since 1970; none for an imported page.
+    pub(super) at: Option<u64>,
+}
+
+fn visits(links: &[Link]) -> Vec<Visit> {
     links
         .iter()
-        .map(|link| (link.title.clone(), link.url.clone()))
+        .map(|link| Visit {
+            title: link.title.clone(),
+            address: link.url.clone(),
+            at: link.visited_at,
+        })
         .collect()
 }
 
 fn bookmark_pairs(bookmarks: &[Bookmark]) -> Vec<(String, String)> {
-    let mut pairs = Vec::new();
-    for entry in bookmarks {
-        match entry {
-            Bookmark::Page(link) => pairs.push((link.title.clone(), link.url.clone())),
-            Bookmark::Folder { title, pages } => {
-                for page in pages {
-                    pairs.push((format!("{title} / {}", page.title), page.url.clone()));
+    fn walk(entries: &[Bookmark], name: &str, pairs: &mut Vec<(String, String)>) {
+        for entry in entries {
+            match entry {
+                Bookmark::Page(link) if name.is_empty() => {
+                    pairs.push((link.title.clone(), link.url.clone()))
+                }
+                Bookmark::Page(link) => {
+                    pairs.push((format!("{name} / {}", link.title), link.url.clone()))
+                }
+                Bookmark::Folder {
+                    title,
+                    pages,
+                    folders,
+                } => {
+                    let full = if name.is_empty() {
+                        title.clone()
+                    } else {
+                        format!("{name} / {title}")
+                    };
+                    for page in pages {
+                        pairs.push((format!("{full} / {}", page.title), page.url.clone()));
+                    }
+                    walk(folders, &full, pairs);
                 }
             }
         }
     }
+    let mut pairs = Vec::new();
+    walk(bookmarks, "", &mut pairs);
     pairs
 }

@@ -49,6 +49,9 @@ libraryFilter?.addEventListener('input', () => {
     row.hidden = !row.textContent.toLowerCase().includes(query);
     visible ||= !row.hidden;
   }
+  for (const group of document.querySelectorAll('[data-library-group]')) {
+    group.hidden = !group.querySelector('[data-library-entry]:not([hidden])');
+  }
   document.querySelector('[data-library-empty]').hidden = visible;
 });
 

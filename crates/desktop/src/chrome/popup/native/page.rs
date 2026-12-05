@@ -21,7 +21,7 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         command(id, "Forward", NavigationCommand::Forward).enabled(tab.navigation.can_go_forward),
         command(id, "Reload", NavigationCommand::Reload).shortcut("r", true, false),
     ]);
-    if !browser.kind.is_private() {
+    if browser.uses_ai() {
         entries.extend([
             Separator,
             Entry::item(
@@ -36,6 +36,18 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.save_page_context(id, save, window, cx)
         })
         .enabled(web && available),
+        Entry::item("Save Page as Single File…", |view, window, cx| {
+            view.save_page_archive(window, cx)
+        })
+        .enabled(web && available),
+        Entry::item("Capture Page", |view, window, cx| {
+            view.capture_page(false, window, cx)
+        })
+        .enabled(available),
+        Entry::item("Capture Full Page", |view, window, cx| {
+            view.capture_page(true, window, cx)
+        })
+        .enabled(available),
         command(id, "Print...", NavigationCommand::Print)
             .shortcut("p", true, false)
             .enabled(available),
@@ -43,6 +55,15 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.reading_mode(id, window, cx)
         })
         .enabled(web && available),
+        Entry::item("Hide Element", move |view, window, cx| {
+            view.hide_element_at(id, x, y, window, cx)
+        })
+        .enabled(web && available),
+        Entry::item("Show Hidden Elements", move |view, window, cx| {
+            view.close_popup(window, cx);
+            view.show_hidden_elements(id, cx)
+        })
+        .enabled(web && browser.has_hidden_elements(&address)),
         Separator,
         qr_entry(address).enabled(web),
         Separator,
@@ -56,6 +77,7 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.show_page_source(id, source, window, cx)
         })
         .shortcut("u", true, false)
+        .option_on_mac()
         .enabled(available),
         Entry::item("Inspect", move |view, window, cx| {
             view.close_popup(window, cx);
@@ -84,6 +106,13 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
     let mut entries = Vec::new();
     if let Some(link) = &browser.page_menu.link {
         let (new, other, private, save) = (link.clone(), link.clone(), link.clone(), link.clone());
+        let preview = link.clone();
+        entries.push(
+            Entry::item("Preview Link", move |view, window, cx| {
+                view.preview_link(preview, window, cx)
+            })
+            .enabled(web_address(link).is_some()),
+        );
         entries.extend([
             Entry::item("Open Link in New Tab", move |view, window, cx| {
                 view.open_bookmark_tabs(vec![new], None, window, cx);
@@ -109,8 +138,17 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             Separator,
         ]);
     }
+    if let Some(media) = &browser.page_menu.media {
+        entries.extend(media_entries(
+            media,
+            id,
+            browser.page_menu.x,
+            browser.page_menu.y,
+        ));
+    }
     if let Some(image) = &browser.page_menu.image {
         let (open, save) = (image.clone(), image.clone());
+        let lens = lens_search(image);
         entries.extend([
             Entry::item("Open Image in New Tab", move |view, window, cx| {
                 view.open_bookmark_tabs(vec![open], None, window, cx);
@@ -120,8 +158,20 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             })
             .enabled(web_address(image).is_some()),
             copy("Copy Image Address", image.clone()),
-            Separator,
+            Entry::item("Search Image with Google Lens", move |view, window, cx| {
+                if let Some(lens) = lens {
+                    view.open_url(lens, true, window, cx);
+                }
+            })
+            .enabled(lens_search(image).is_some()),
         ]);
+        if browser.uses_ai() {
+            let (x, y) = (browser.page_menu.x, browser.page_menu.y);
+            entries.push(Entry::item("Describe Image", move |view, window, cx| {
+                view.describe_image(id, x, y, window, cx)
+            }));
+        }
+        entries.push(Separator);
     }
     entries.extend(edit_entries(browser, id));
     entries
@@ -138,14 +188,16 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
         .enabled(enabled)
     };
     if menu.editable {
-        return vec![
+        let mut entries = spelling(menu, id);
+        entries.extend([
             Entry::item("Autofill…", BrowserWindow::fill_page).enabled(browser.can_fill_page()),
             edit("Cut", EditCommand::Cut, menu.can_cut),
             edit("Copy", EditCommand::Copy, menu.can_copy),
             edit("Paste", EditCommand::Paste, menu.can_paste),
             edit("Select All", EditCommand::SelectAll, menu.can_select_all),
             Separator,
-        ];
+        ]);
+        return entries;
     }
     if menu.has_selection {
         let selected = menu.selection.clone();
@@ -153,21 +205,67 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
         if let Some(query) = &mut query {
             query.query_pairs_mut().append_pair("q", &selected);
         }
-        return vec![
-            copy("Copy", selected.clone()),
+        let highlight = browser
+            .tabs
+            .active()
+            .and_then(|tab| browser_core::text_fragment_link(&tab.address, &selected));
+        let mut entries = vec![copy("Copy", selected.clone())];
+        if let Some(link) = highlight {
+            entries.push(copy("Copy Link to Highlight", link));
+        }
+        if browser.profile.preferences.web.page_translation {
+            let text = selected.clone();
+            entries.push(Entry::item(
+                format!("Translate Selection to {}", browser.translation_target().1),
+                move |view, window, cx| view.translate_selection(text, window, cx),
+            ));
+        }
+        entries.extend([
             Entry::item("Ask Sid About Selection", move |view, window, cx| {
                 view.compose_selection(false, &selected, window, cx);
             })
-            .enabled(!browser.kind.is_private() && browser.profile.preferences.lasso.selection),
+            .enabled(browser.uses_ai() && browser.profile.preferences.lasso.selection),
             Entry::item("Search for Selected Text", move |view, window, cx| {
                 if let Some(query) = query {
                     view.open_url(query.into(), true, window, cx);
                 }
             }),
             Separator,
-        ];
+        ]);
+        return entries;
     }
     Vec::new()
+}
+
+/// The spell checker's suggestions for the misspelled word the menu was opened on, and Add to
+/// Dictionary; nothing when the word is spelled right.
+fn spelling(menu: &browser_core::PageMenu, id: TabId) -> Vec<Entry> {
+    if menu.misspelled.is_empty() {
+        return Vec::new();
+    }
+    let mut entries: Vec<Entry> = menu
+        .suggestions
+        .iter()
+        .map(|suggestion| {
+            let word = suggestion.clone();
+            Entry::item(suggestion.clone(), move |view, window, cx| {
+                view.close_popup(window, cx);
+                view.engine.replace_misspelling(id, &word);
+            })
+        })
+        .collect();
+    if entries.is_empty() {
+        entries.push(Entry::disabled("No Spelling Suggestions"));
+    }
+    let word = menu.misspelled.clone();
+    entries.extend([
+        Entry::item("Add to Dictionary", move |view, window, cx| {
+            view.close_popup(window, cx);
+            view.engine.add_dictionary_word(&word);
+        }),
+        Separator,
+    ]);
+    entries
 }
 
 fn copy(label: &'static str, value: String) -> Entry {
@@ -267,4 +365,115 @@ pub(super) fn start_page() -> Vec<Entry> {
             view.toggle_popup(Popup::Bookmarks, window, cx);
         }),
     ]
+}
+
+/// The pages back or forward of a tab's page, nearest first, and the full history.
+pub(super) fn navigation_history(browser: &BrowserWindow, tab: TabId) -> Vec<Entry> {
+    let mut entries: Vec<Entry> = browser
+        .navigation_lists
+        .entries
+        .iter()
+        .map(|entry| {
+            let id = entry.id;
+            let title = if entry.title.is_empty() {
+                entry.address.clone()
+            } else {
+                entry.title.clone()
+            };
+            Entry::item(title, move |view, window, cx| {
+                view.go_to_history_entry(tab, id, window, cx)
+            })
+        })
+        .collect();
+    entries.extend([
+        Separator,
+        Entry::item("Show Full History", |view, window, cx| {
+            view.close_popup(window, cx);
+            view.open_builtin("sid://settings/history", window, cx);
+        }),
+    ]);
+    entries
+}
+
+/// Google Lens's search for a web image, by its address: the image's address goes to Google
+/// only when the person chooses this.
+fn lens_search(image: &str) -> Option<String> {
+    let image = web_address(image)?;
+    let mut lens = url::Url::parse("https://lens.google.com/uploadbyurl").ok()?;
+    lens.query_pairs_mut().append_pair("url", &image);
+    Some(lens.into())
+}
+
+/// Play, mute, loop, controls and picture-in-picture for the video or audio under the menu,
+/// and its address.
+fn media_entries(media: &browser_core::PageMedia, id: TabId, x: i32, y: i32) -> Vec<Entry> {
+    let act = |label: &'static str, action: &'static str| {
+        Entry::item(label, move |view, window, cx| {
+            view.close_popup(window, cx);
+            view.control_media(id, x, y, action, window, cx);
+        })
+    };
+    let noun = if media.video { "Video" } else { "Audio" };
+    let mut entries = vec![
+        if media.paused {
+            act("Play", "play")
+        } else {
+            act("Pause", "pause")
+        },
+        act(if media.muted { "Unmute" } else { "Mute" }, "mute").enabled(media.has_audio),
+        act("Loop", "loop")
+            .checked(media.looping)
+            .enabled(media.can_loop),
+        act("Show Controls", "controls")
+            .checked(media.controls)
+            .enabled(media.can_toggle_controls),
+    ];
+    if media.video {
+        entries.push(
+            act("Picture in Picture", "pip")
+                .checked(media.in_picture_in_picture)
+                .enabled(media.can_picture_in_picture),
+        );
+    }
+    if let Some(source) = &media.source {
+        let (open, save) = (source.clone(), source.clone());
+        entries.extend([
+            Separator,
+            Entry::item(
+                format!("Open {noun} in New Tab"),
+                move |view, window, cx| {
+                    view.open_bookmark_tabs(vec![open.clone()], None, window, cx);
+                },
+            ),
+            Entry::item(format!("Save {noun} As..."), move |view, window, cx| {
+                view.save_page_context(id, save.clone(), window, cx)
+            }),
+            copy(
+                if media.video {
+                    "Copy Video Address"
+                } else {
+                    "Copy Audio Address"
+                },
+                source.clone(),
+            ),
+        ]);
+    }
+    entries.push(Separator);
+    entries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lens_search;
+
+    #[test]
+    fn lens_searches_web_images_only() {
+        assert_eq!(
+            lens_search("https://images.example/cat.png?size=2").as_deref(),
+            Some(
+                "https://lens.google.com/uploadbyurl?url=https%3A%2F%2Fimages.example%2Fcat.png%3Fsize%3D2"
+            )
+        );
+        assert_eq!(lens_search("data:image/png;base64,AAAA"), None);
+    }
 }

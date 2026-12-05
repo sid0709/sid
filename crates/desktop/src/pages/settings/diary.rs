@@ -16,14 +16,21 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
     for entry in snap.diary.iter().rev() {
         days.entry(&entry.day).or_default().push(entry);
     }
+    let history = card(&row_link(
+        "Steps and screens of each run",
+        "What the agent saw, said and did at each step.",
+        "sid://settings/system/runs",
+    ));
     if days.is_empty() {
-        return card(&row(
-            "No agent runs yet",
-            "Finished runs appear here with their status and duration.",
-            "",
-        ));
+        return history
+            + &card(&row(
+                "No agent runs yet",
+                "Finished runs appear here with their status and duration.",
+                "",
+            ));
     }
-    days.into_iter()
+    let days: String = days
+        .into_iter()
         .rev()
         .map(|(day, entries)| {
             let mut rows = String::new();
@@ -57,5 +64,6 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
             ));
             group(day, "", &rows)
         })
-        .collect()
+        .collect();
+    history + &days
 }

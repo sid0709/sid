@@ -6,16 +6,16 @@
 
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
-| [Offer to save and autofill passwords](#fill-save) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [View / edit / export saved passwords](#fill-manage) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Suggest strong passwords](#fill-generate) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Breach / weak password alerts](#fill-breach) | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ |
+| [Offer to save and autofill passwords](#fill-save) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [View / edit / export saved passwords](#fill-manage) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Suggest strong passwords](#fill-generate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Breach / weak password alerts](#fill-breach) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ |
 | [Create and use passkeys](#fill-passkeys) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Store or autofill one-time codes](#fill-totp) | — | 🟡 | — | — | ✅ | 🧩 | — | ✅ |
-| [Address / contact autofill](#fill-address) | 🟡 | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
-| [Payment card autofill](#fill-cards) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Store or autofill one-time codes](#fill-totp) | ✅ | 🟡 | — | — | ✅ | 🧩 | — | ✅ |
+| [Address / contact autofill](#fill-address) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
+| [Payment card autofill](#fill-cards) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Works with 1Password/Bitwarden-style managers](#fill-third_party) | ❔ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **22** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
+| **Score** | **78** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
 
 ## Details
 
@@ -27,7 +27,7 @@
 
 `fill.save`
 
-- **Sid** 🟡 Partial: No save prompt. Register manually in settings, then fill by choosing via right-click Autofill…/⇧⌘J (HTTPS and same origin) ([`crates/desktop/src/window/settings/private_data/fill.rs:59`](../../../crates/desktop/src/window/settings/private_data/fill.rs#L59))
+- **Sid** ✅ Yes: After an HTTPS page sends a sign-in, a bar under the toolbar offers Save, Update (same user, new password), Never for This Site or Not Now; when a sign-in field takes the keyboard, a bar suggests the site's saved sign-ins and fills the chosen one; also from the field's right-click Autofill…/⇧⌘J (HTTPS and same origin) (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/private_data/fill_bar.rs`](../../../crates/desktop/src/window/settings/private_data/fill_bar.rs), [`crates/engine-cef/src/page_bridge.js`](../../../crates/engine-cef/src/page_bridge.js))
 - **sid-browser** ✅ Yes: Login save prompt and autofill (own Keychain store) (`apps/macos/Sources/App/Profiles/LoginStore.swift:94@ff2938f8`, `apps/macos/Sources/App/Profiles/PasswordManager.swift:188@ff2938f8`)
 - **Chrome** ✅ Yes: Google Password Manager offers to save and autofills; option for Touch ID confirmation on Mac †
 - **Edge** ✅ Yes: Microsoft password manager saving and autofill †
@@ -42,7 +42,7 @@
 
 `fill.manage`
 
-- **Sid** 🟡 Partial: Settings > Autofill: add, edit and delete logins. No password viewing or export ([`crates/desktop/src/pages/settings/autofill.rs:117`](../../../crates/desktop/src/pages/settings/autofill.rs#L117))
+- **Sid** ✅ Yes: Settings > Autofill > Saved sign-ins: add, edit and delete logins; Copy Password (cleared from the clipboard after a minute) and Show, each after Touch ID or the Mac password; Export… to a CSV file (owner-only permissions) and Import… from the CSV of Chrome, Edge, Brave, Firefox, Safari, Bitwarden or 1Password (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/private_data/passwords.rs`](../../../crates/desktop/src/window/settings/private_data/passwords.rs), [`crates/desktop/src/private_data/password_csv.rs`](../../../crates/desktop/src/private_data/password_csv.rs))
 - **sid-browser** ✅ Yes: Passwords page: add, edit, delete, view, copy, CSV, agent access Ask/Allow/Never (`apps/views/ui/shell/passwords.js:247`)
 - **Chrome** ✅ Yes: chrome://password-manager: view, edit, notes, import/CSV export †
 - **Edge** ✅ Yes: Copy username, view password, and notes from the key icon panel in the address bar (154~156) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -57,7 +57,7 @@
 
 `fill.generate`
 
-- **Sid** — No: No strong password generation
+- **Sid** ✅ Yes: When a new password field takes the keyboard, the sign-in bar offers Use Strong Password: 20 characters from the system's secure random numbers, filled into the field and its repeat and saved at once with the form's user name (2026-12-04, compiled, not run) ([`crates/desktop/src/window/sign_in_bar.rs`](../../../crates/desktop/src/window/sign_in_bar.rs), [`crates/desktop/src/private_data/strong_password.rs`](../../../crates/desktop/src/private_data/strong_password.rs))
 - **sid-browser** ✅ Yes: Suggests a strong password (20 characters) in sign-up fields (`crates/core/src/page_scripts.rs:48`, `apps/macos/Sources/App/Profiles/PasswordManager.swift:70@ff2938f8`)
 - **Chrome** ✅ Yes: Automatically suggests strong passwords on sign-up forms †
 - **Edge** ✅ Yes: Strong password suggestions †
@@ -72,7 +72,7 @@
 
 `fill.breach`
 
-- **Sid** — No: No leaked or weak password warnings
+- **Sid** ✅ Yes: Settings > Autofill marks weak and reused passwords, and Check for breached passwords looks them up in Have I Been Pwned (only the first five characters of each SHA-1 hash are sent, padded answers, through the profile's proxy); breached ones are marked until Sid quits. No automatic background check (2026-12-04, compiled, not run) ([`crates/desktop/src/private_data/breaches.rs`](../../../crates/desktop/src/private_data/breaches.rs), [`crates/desktop/src/private_data/password_health.rs`](../../../crates/desktop/src/private_data/password_health.rs))
 - **sid-browser** 🟡 Partial: Reused and weak passwords are checked locally. Breach lookup is disabled because it needs a service (`crates/core/src/pages/passwords.rs:270`)
 - **Chrome** ✅ Yes: Password checkup warnings (breached, weak, reused); automatic change offered on supported sites †
 - **Edge** ✅ Yes: Password Monitor breach alerts and password health check †
@@ -102,7 +102,7 @@
 
 `fill.totp`
 
-- **Sid** — No: No saving or autofill of verification codes
+- **Sid** ✅ Yes: A saved sign-in can keep the verification-code setup key a site gives (base32 or the otpauth:// address of its QR code; imported from Safari and Bitwarden CSV too). Sid makes the codes (TOTP, SHA-1/256/512, 6–8 digits): Copy Code in Settings > Autofill, and when a code field takes the keyboard the bar offers to fill it, both after Touch ID or the Mac password (2026-12-04, compiled, not run) ([`crates/desktop/src/private_data/totp.rs`](../../../crates/desktop/src/private_data/totp.rs))
 - **sid-browser** 🟡 Partial: No TOTP storage. The agent reads verification email codes and links from connected Gmail (`crates/runner/src/mail.rs:164`)
 - **Chrome** — No: No TOTP storage or autofill in the password manager. Gmail OTP autofill is a Canary flag experiment ([piunikaweb.com](<https://piunikaweb.com/2026/08/26/chrome-testing-gmail-otp-autofill/>))
 - **Edge** — No: No TOTP autofill in the password manager (separate authenticator app) †
@@ -117,7 +117,7 @@
 
 `fill.address`
 
-- **Sid** 🟡 Partial: Fill a saved address by choosing it via input field right-click Autofill…/⇧⌘J (HTTPS only, no automatic suggestions) ([`crates/desktop/src/window/settings/private_data/fill.rs:59`](../../../crates/desktop/src/window/settings/private_data/fill.rs#L59))
+- **Sid** ✅ Yes: When an address field of an HTTPS page takes the keyboard, a bar under the toolbar suggests up to three saved addresses and fills the chosen one into that form; all of them from the field's right-click Autofill…/⇧⌘J. The page reports only the kind of field (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/private_data/fill_bar.rs`](../../../crates/desktop/src/window/settings/private_data/fill_bar.rs), [`crates/engine-cef/src/page_bridge.js`](../../../crates/engine-cef/src/page_bridge.js))
 - **sid-browser** ✅ Yes: Address saving and autofill (`apps/macos/Sources/App/Profiles/Autofill.swift:129@ff2938f8`)
 - **Chrome** ✅ Yes: Addresses + enhanced autofill (passport, driver's license, vehicle), 2026-06 integration with Google Wallet ID information ([9to5google.com](<https://9to5google.com/2026/06/23/chrome-autofill-google-wallet-2/>))
 - **Edge** ✅ Yes: Addresses + Enhanced Autofill: special forms such as passport and driver's license (148/156) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -132,7 +132,7 @@
 
 `fill.cards`
 
-- **Sid** 🟡 Partial: Fill a saved card by choosing it via input field right-click Autofill…/⇧⌘J (HTTPS only) ([`crates/desktop/src/window/settings/private_data/fill.rs:59`](../../../crates/desktop/src/window/settings/private_data/fill.rs#L59))
+- **Sid** ✅ Yes: When a card field of an HTTPS page takes the keyboard, a bar under the toolbar suggests saved cards and fills the chosen one after Touch ID or the Mac password; also from the field's right-click Autofill…/⇧⌘J (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/private_data/fill_bar.rs`](../../../crates/desktop/src/window/settings/private_data/fill_bar.rs), [`crates/engine-cef/src/page_bridge.js`](../../../crates/engine-cef/src/page_bridge.js))
 - **sid-browser** ✅ Yes: Card saving and autofill (`apps/macos/Sources/App/Profiles/Autofill.swift:217@ff2938f8`)
 - **Chrome** ✅ Yes: Google Pay/local card saving and autofill, CVC or biometric verification on use †
 - **Edge** ✅ Yes: Card autofill is under Settings > Passwords and autofill. Wallet and Express checkout were retired ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/wallet-is-retired-in-microsoft-edge>))

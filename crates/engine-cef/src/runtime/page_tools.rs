@@ -1,7 +1,7 @@
 use std::sync::mpsc;
 
 use browser_core::{EditCommand, TabId};
-use cef::{ImplTaskManager as _, TaskInfo, task_manager_get};
+use cef::{CefString, ImplBrowserHost as _, ImplTaskManager as _, TaskInfo, task_manager_get};
 
 use super::Engine;
 
@@ -14,6 +14,12 @@ pub struct BrowserTask {
 }
 
 impl Engine {
+    /// Lets a site load over HTTP in this window until Sid quits, after HTTPS failed and the
+    /// person chose to continue.
+    pub fn allow_http(&self, host: &str) {
+        self.https.allow_http(host);
+    }
+
     pub fn set_audio_muted(&self, id: TabId, muted: bool) {
         if let Some(page) = self.pages.get(&id) {
             page.set_audio_muted(muted);
@@ -21,10 +27,24 @@ impl Engine {
     }
 
     pub fn inspect(&mut self, id: TabId, x: i32, y: i32) -> std::io::Result<()> {
+        if !crate::policy::allows_devtools() {
+            return Err(std::io::Error::other(
+                "Developer tools are turned off by your organization.",
+            ));
+        }
         if let Some(page) = self.pages.get_mut(&id) {
             page.inspect(x, y)?;
         }
         Ok(())
+    }
+
+    /// Adds the page's style rules now, after a change to them, as a load would.
+    pub fn apply_page_styles(&self, id: TabId) {
+        if let Some(page) = self.pages.get(&id)
+            && let Some(script) = self.styles.script_for(&page.address())
+        {
+            page.run_page_script(&script);
+        }
     }
 
     pub fn run_page_script(&self, id: TabId, script: &str) {
@@ -42,6 +62,13 @@ impl Engine {
                 .find(|(_, page)| page.browser_id() == browser)
                 .map(|(id, _)| *id)
         })
+    }
+
+    /// Replaces the misspelled word the page's menu was opened on.
+    pub fn replace_misspelling(&self, id: TabId, word: &str) {
+        if let Some(host) = self.pages.get(&id).and_then(|page| page.host()) {
+            host.replace_misspelling(Some(&CefString::from(word)));
+        }
     }
 
     pub fn edit_context(&self, id: TabId, frame: &str, command: EditCommand) {

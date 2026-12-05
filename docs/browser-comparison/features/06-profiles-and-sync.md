@@ -13,10 +13,10 @@
 | [Sync bookmarks, history, tabs, passwords across devices](#sync-account) | 🟡 | 🖼️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Sync end-to-end encrypted by default or by option](#sync-e2ee) | 🟡 | 🖼️ | 🟡 | ❔ | ✅ | ✅ | ✅ | 🟡 |
 | [Send a tab or file to another device](#sync-send_tab) | — | — | ✅ | ✅ | 🟡 | ✅ | ❔ | ❔ |
-| [Import data from other browsers](#sync-import) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Export bookmarks/passwords/data](#sync-export) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Import data from other browsers](#sync-import) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Export bookmarks/passwords/data](#sync-export) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Back up or move a whole profile](#sync-profile_transfer) | 🟡 | — | — | — | 🟡 | ✅ | — | — |
-| **Score** | **65** | **55** | **85** | **75** | **75** | **90** | **80** | **65** |
+| **Score** | **75** | **55** | **85** | **75** | **75** | **90** | **80** | **65** |
 
 ## Details
 
@@ -133,7 +133,7 @@
 
 `sync.import`
 
-- **Sid** 🟡 Partial: Chrome/Edge/Safari bookmarks and history (latest 1000), Netscape HTML. No passwords, cookies or Firefox ([`crates/desktop/src/profile_picker/import/sources.rs:34`](../../../crates/desktop/src/profile_picker/import/sources.rs#L34))
+- **Sid** ✅ Yes: Bookmarks and history (latest 1000) from Chrome, Edge, Safari and Firefox profiles, Netscape HTML bookmark files, and passwords from the CSV export of any browser or password manager (Settings > Autofill > Import passwords). Databases are read from a copy, so the other browser can stay open. No cookies (2026-12-04, compiled, not run) ([`crates/desktop/src/profile_picker/import/sources.rs`](../../../crates/desktop/src/profile_picker/import/sources.rs), [`crates/desktop/src/private_data/password_csv.rs`](../../../crates/desktop/src/private_data/password_csv.rs))
 - **sid-browser** ✅ Yes: All Chrome profiles (bookmarks, history, cookies, passwords, extensions, tabs, search engines, addresses, cards), parts of Safari (`crates/core/src/import/chrome.rs`, `crates/core/src/import/job.rs`)
 - **Chrome** ✅ Yes: Import bookmarks, passwords, and history from Safari, Firefox, or HTML files in settings †
 - **Edge** ✅ Yes: Import from Chrome, Safari, and Firefox; from 158, Google Account data in settings (Windows) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -148,7 +148,7 @@
 
 `sync.export`
 
-- **Sid** 🟡 Partial: Only encrypted file export (bookmarks, history, reading list, shortcuts). No HTML/CSV or password export ([`crates/desktop/src/window/settings/transfer.rs:7`](../../../crates/desktop/src/window/settings/transfer.rs#L7))
+- **Sid** ✅ Yes: Encrypted file export (bookmarks, history, reading list, shortcuts), bookmarks as an HTML file, and saved passwords as a CSV file after Touch ID or the Mac password (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/transfer.rs:7`](../../../crates/desktop/src/window/settings/transfer.rs#L7), [`crates/desktop/src/window/settings/private_data/passwords.rs`](../../../crates/desktop/src/window/settings/private_data/passwords.rs), [`crates/desktop/src/private_data/password_csv.rs`](../../../crates/desktop/src/private_data/password_csv.rs))
 - **sid-browser** 🟡 Partial: Only about password CSV export. No bookmark or full data export (`apps/views/ui/shell/passwords.js:42`)
 - **Chrome** ✅ Yes: Bookmarks HTML, passwords CSV, Google Takeout †
 - **Edge** ✅ Yes: Export favorites HTML and passwords CSV †

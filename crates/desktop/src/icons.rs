@@ -242,6 +242,14 @@ const SHAPES: &[(&str, (f32, &str))] = &[
         ),
     ),
     ("pause", (2.5, r#"<path d="M9 6v12m6-12v12"/>"#)),
+    ("play", (2.2, r#"<path d="M8 5.5v13l10-6.5z"/>"#)),
+    (
+        "media",
+        (
+            2.,
+            r#"<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>"#,
+        ),
+    ),
     (
         "lock-fill",
         (

@@ -11,7 +11,7 @@ use gpui::{Context, PromptLevel, Window};
 use super::{BrowserWindow, page_interaction::PageInteraction};
 use crate::chrome::popup::Popup;
 
-pub(super) use selection::Selection;
+pub(super) use selection::{Clip, Selection};
 pub(super) use watch::LiveWatch;
 
 impl BrowserWindow {
@@ -21,7 +21,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.kind.is_private() {
+        if !self.uses_ai() {
             return;
         }
         let prefs = &self.profile.preferences.lasso;
@@ -132,7 +132,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.kind.is_private() {
+        if !self.uses_ai() {
             return;
         }
         self.dismiss_popup();

@@ -71,48 +71,42 @@ pub(crate) fn render_tooltip(
         .map(|m| m.title.clone())
         .collect();
 
-    let (kind_label, title, desc, src, used, linked_chips): (
-        &'static str,
-        String,
-        &'static str,
-        Option<&'static str>,
-        u32,
-        Vec<(&'static str, bool)>,
-    ) = if let Some(sk) = SKILLS.iter().find(|s| s.id == id) {
-        let linked = MEMORIES
-            .iter()
-            .filter(|m| m.links.contains(&id))
-            .map(|m| (m.label, false))
-            .collect();
-        (
-            "SKILL",
-            format!("{} — {}", sk.label, sk.subtitle),
-            sk.desc,
-            None,
-            sk.used,
-            linked,
-        )
-    } else {
-        let mem = MEMORIES.iter().find(|m| m.id == id)?;
-        let linked = mem
-            .links
-            .iter()
-            .filter_map(|lid| {
-                SKILLS
-                    .iter()
-                    .find(|s| s.id == *lid)
-                    .map(|s| (s.label, true))
-            })
-            .collect();
-        (
-            "MEMORY",
-            mem.label.to_string(),
-            mem.desc,
-            Some(mem.src),
-            mem.used,
-            linked,
-        )
-    };
+    let (kind_label, title, desc, src, used, linked_chips): TooltipText =
+        if let Some(sk) = SKILLS.iter().find(|s| s.id == id) {
+            let linked = MEMORIES
+                .iter()
+                .filter(|m| m.links.contains(&id))
+                .map(|m| (m.label, false))
+                .collect();
+            (
+                "SKILL",
+                format!("{} — {}", sk.label, sk.subtitle),
+                sk.desc,
+                None,
+                sk.used,
+                linked,
+            )
+        } else {
+            let mem = MEMORIES.iter().find(|m| m.id == id)?;
+            let linked = mem
+                .links
+                .iter()
+                .filter_map(|lid| {
+                    SKILLS
+                        .iter()
+                        .find(|s| s.id == *lid)
+                        .map(|s| (s.label, true))
+                })
+                .collect();
+            (
+                "MEMORY",
+                mem.label.to_string(),
+                mem.desc,
+                Some(mem.src),
+                mem.used,
+                linked,
+            )
+        };
 
     Some(
         div()
@@ -231,3 +225,13 @@ fn meta_pair(
                 .child(SharedString::from(v)),
         )
 }
+
+/// A node's kind, title, description, source, use count and linked chips.
+type TooltipText = (
+    &'static str,
+    String,
+    &'static str,
+    Option<&'static str>,
+    u32,
+    Vec<(&'static str, bool)>,
+);

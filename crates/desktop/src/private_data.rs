@@ -1,15 +1,26 @@
+mod breaches;
 mod card;
 mod keychain;
+mod password_csv;
+mod password_health;
 mod presence;
 mod records;
 mod store;
+mod strong_password;
+mod totp;
 
+pub(crate) use breaches::check as check_breaches;
 pub(crate) use card::Card;
 pub(crate) use keychain::{proxy_password, set_proxy_password};
-pub(crate) use presence::confirm_card_use;
+pub(crate) use password_csv::{read as read_password_csv, write as password_csv};
+pub(crate) use presence::{confirm_card_use, confirm_password_access, confirm_unlock};
 pub(crate) use records::{Address, Login, Record, RecordKind, Summary};
 pub(crate) use store::Store;
+pub(crate) use strong_password::strong_password;
+pub(crate) use totp::Generator as CodeGenerator;
 
+// Short-lived: a change is made, handed to the store and dropped.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum Change {
     Refresh,
     Clear(Vec<RecordKind>),

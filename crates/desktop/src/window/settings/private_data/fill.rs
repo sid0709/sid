@@ -10,6 +10,13 @@ use crate::{
 };
 
 impl BrowserWindow {
+    /// The profile's autofill choices, with what the administrator turned off kept off.
+    pub(crate) fn managed_autofill(&self) -> AutofillPreferences {
+        let mut managed = self.profile.preferences.clone();
+        crate::app::policy::current().apply_profile(&mut managed);
+        managed.autofill
+    }
+
     pub(crate) fn can_fill_page(&self) -> bool {
         self.profile_id.is_some()
             && !self.sidebar.has_run()
@@ -31,7 +38,7 @@ impl BrowserWindow {
         let id = tab.id;
         let address = tab.address.clone();
         self.close_popup(window, cx);
-        let preferences = self.profile.preferences.autofill.clone();
+        let preferences = self.managed_autofill();
         cx.spawn_in(window, async move |view, cx| {
             let page = PageInteraction {
                 view,
@@ -107,10 +114,22 @@ async fn fill(
     let Some(entry) = index.checked_sub(1).and_then(|index| matching.get(index)) else {
         return Ok(());
     };
-    if matches!(entry.kind, RecordKind::Card) {
+    fill_entry(page, store, origin, entry.id.clone(), entry.kind, cx).await
+}
+
+/// Fills the saved entry `id` into the page's focused form; a card only after Touch ID or the
+/// Mac password.
+pub(super) async fn fill_entry(
+    page: &PageInteraction,
+    store: Store,
+    origin: String,
+    id: String,
+    kind: RecordKind,
+    cx: &mut AsyncWindowContext,
+) -> Result<(), String> {
+    if matches!(kind, RecordKind::Card) {
         crate::private_data::confirm_card_use().await?;
     }
-    let id = entry.id.clone();
     let expected = origin.clone();
     let values = cx
         .background_spawn(async move {
@@ -144,7 +163,58 @@ async fn fill(
     Ok(())
 }
 
-fn label(entry: &Summary) -> String {
+/// Fills the code the saved sign-in `id` makes now into the page's focused field, after Touch
+/// ID or the Mac password.
+pub(super) async fn fill_code(
+    page: &PageInteraction,
+    store: Store,
+    origin: String,
+    id: String,
+    cx: &mut AsyncWindowContext,
+) -> Result<(), String> {
+    crate::private_data::confirm_password_access("fill a verification code").await?;
+    let expected = origin.clone();
+    let code = cx
+        .background_spawn(async move {
+            let entry: Result<_, String> = store.entry(&id);
+            match entry? {
+                Some(crate::private_data::Record::Login(login)) if login.origin == expected => {
+                    Ok(login
+                        .totp
+                        .as_deref()
+                        .and_then(crate::private_data::CodeGenerator::parse)
+                        .map(|generator| generator.code()))
+                }
+                _ => Ok::<_, String>(None),
+            }
+        })
+        .await?
+        .ok_or("This sign-in makes no verification codes.")?;
+    let world = page.world(cx).await?;
+    let values = std::collections::BTreeMap::from([("one-time-code".to_owned(), code)]);
+    let response = page
+        .request(
+            PageRequest::Interact(Request::Fill {
+                world,
+                origin,
+                values,
+            }),
+            Duration::from_secs(4),
+            cx,
+        )
+        .await?;
+    if response
+        .pointer("/result/value")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0)
+        == 0
+    {
+        return Err("No field took the code.".into());
+    }
+    Ok(())
+}
+
+pub(super) fn label(entry: &Summary) -> String {
     match entry.kind {
         RecordKind::Login => format!("Sign in as {}", entry.detail),
         RecordKind::Card => entry.title.clone(),

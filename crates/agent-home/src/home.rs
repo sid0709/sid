@@ -27,6 +27,9 @@ use crate::{
     theme::SfTheme,
 };
 
+/// Opens the browser from the Full Agent home.
+type BrowserOpener = Box<dyn Fn(&mut Window, &mut App)>;
+
 pub(crate) const COMPACT_MAX_WIDTH: f32 = 960.0;
 
 pub(crate) fn side_width(width: f32) -> f32 {
@@ -75,7 +78,7 @@ pub struct AgentHome {
     rng: u32,
     chat_replies: usize,
     announced: Vec<usize>,
-    on_browser: Option<Box<dyn Fn(&mut Window, &mut App)>>,
+    on_browser: Option<BrowserOpener>,
     scrolled_messages: usize,
     compact_pane: view::Pane,
     live: Option<live::Live>,
@@ -302,11 +305,6 @@ impl AgentHome {
                 None,
             );
         }
-        cx.notify();
-    }
-
-    pub(crate) fn toggle_sound(&mut self, cx: &mut Context<Self>) {
-        self.prefs.sound = !self.prefs.sound;
         cx.notify();
     }
 

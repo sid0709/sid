@@ -1,0 +1,169 @@
+# Gap-closing progress
+
+[← Guide](README.md) · [Gaps](sid-gaps.md)
+
+Work on [sid-gaps.md](sid-gaps.md) on the `feat/gap-closing` branch (from `feat/fill-gaps-ai`). Updated after each item so another session can pick up from here.
+
+Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run), **blocked** (with what is needed), **won't do** (with the reason). Nothing here was run: the app was not launched for any item.
+
+## Branch notes
+
+- The base branch did not compile: `app/instance.rs` and the `launches` argument of `poll_engine` were committed without the module declaration or the call. Fixed first (`fix(desktop): wire the single-instance launch handoff`). The main checkout had the same fix uncommitted.
+- The base branch was not `cargo fmt` clean; formatted in its own commit.
+- `score.py` recounts the tables; `score.py --gaps` lists the basics.
+
+## Documentation fixes
+
+| Item | Status | Notes |
+|---|---|---|
+| System integration Sid score 45 → 55, as README.md | done | `features/14-system-integration.md` |
+| `sys.keychain` missing from partial basics (32 → 33) | done | `sid-gaps.md`, guide README |
+
+## Suggested order
+
+| # | Item | Status | Notes |
+|---|---|---|---|
+| 1 | Translation must not bypass the profile proxy | done | `app/proxy/route.rs`: relay port per profile, `socks5h`, refused while the relay is down; private windows of a proxied profile now count as proxied. Unit tests: route choice, agent config, a request reaching a stub relay by name. Manual: translate a page in a proxied profile and watch the relay |
+| 2 | Link opening behavior | done | Before this branch (2026-12-04) |
+| 3 | Login and payment popups keep `window.opener` | done (macOS) | `engine-cef/src/popups.rs`, `browser-core/src/tabs/popups.rs`, `desktop/src/window/page_popups.rs`. Windows and Linux keep the old behavior: their hosts need an `adopt` that could not be compiled here. Tests: tab placement and ids, engine bookkeeping, which addresses keep the opener. Manual: an OAuth popup (e.g. sign in with Google on a test site), `window.close()` in a popup closes only its tab |
+| 4 | Save tabs often, restore after a crash | done | Before this branch (2026-12-04) |
+| 5 | First-run demo data, 200-entry history cap | done | Demo tabs and bookmarks only with `SID_DEMO=1`. History: 10,000 pages in `history.jsonl` (append per visit, whole rewrite on clear/edit/merge or at twice the limit), page grouped by day. Tests: append vs rewrite, migration from `browser.json`, limit, day grouping. Manual: first run with an empty data dir; history page after a day change |
+| 6 | Shortcuts shown but not bound; hard reload, ⌘1–9, back/forward list | done | `keymap.rs`, `window/shortcuts.rs`, `window/navigation_lists.rs`, page key handler. View source is ⌥⌘U on macOS (⌘U underlines in editors). Tests: page key mapping, tab places, list parsing. Manual: each shortcut with focus in the page and in the address bar; long press on Back |
+| 7 | Address bar suggestions | done | Before this branch (2026-12-04) |
+| 8 | Download pause/resume/cancel and warnings | done except drag-out | `engine-cef/src/downloads/controls.rs`, `browser-core/src/download_safety.rs`, `desktop/src/window/downloads.rs`. Tests: which files are asked about, page button parsing. Manual: pause/resume/cancel/retry a large download; download an .exe/.dmg and an http:// file and answer Keep and Discard |
+| 9 | Password save and generate flow | done (save, update, generate) | Page bridge `login`/`newpassword` events, `window/sign_in_bar.rs`, `private_data/strong_password.rs`, `automation/new_password.js`. Tests: event parsing and redaction, latest sign-in wins, save/update choice, generator. Manual: sign in on an HTTPS test site (save, update, never); a sign-up form (Use Strong Password, then sign in) |
+| 10 | Updates, signing, safe browsing | blocked | Prepared opt-in Developer ID signing and notarization in `packaging/macos/bundle.py` (syntax-checked only). Needs: a Developer ID Application certificate and notary credentials for signing; signed release artifacts and an update-signing key pair for self-update; a Safe Browsing API key or list supplier |
+| 11 | AI off switch and permission modes | done | `ai_off` preference and `BrowserWindow::uses_ai`, `pages/settings/ai_features.rs`, `window/ai_switch.rs`; `AgentSettings.read_only` enforced in `sidebar/agent/browser/actions.rs`. Tests: permission words, read-only action list. Manual: turn AI off with the panel open and a run going; Read only on a form |
+| 12 | Korean UI | partial | Menus, context menus, every bar, download questions, the settings navigation and page titles and the panel header (`locale.rs`, `locale/ko.rs`, Settings > Languages > Sid’s language). Left: the settings pages' rows and descriptions (several hundred strings), the agent's messages, the start page. Manual: set 한국어, restart, check the menus, bars and settings navigation |
+| 13 | Parallel agents and external control | blocked | External control: `SID_REMOTE_DEBUGGING_PORT` gives other programs Chromium's DevTools protocol (off by default, loopback, shown in System information). Parallel runs need a real run to check that hidden pages keep painting; CLI tab commands and an MCP/HTTP server need your decision on how other programs are allowed in (see those rows) |
+
+## Screens that are not wired up
+
+| Item | Status | Notes |
+|---|---|---|
+| sid:// pages that show only "A live panel is unavailable in this build" | done (hidden) | They say Sid has no page for the address and link to System information |
+| Help and credits pages of a few static lines | done | Credits name licenses; Show reveals the shipped license files |
+| Camera/Microphone "System default" rows with no control | done | Open the system privacy settings (macOS, Windows) |
+| Settings search terms for features that do not exist | done | Removed; new features added |
+| ⌘P and ⌘U menu labels with no binding | done | Suggested 6 |
+| ⇧⌘D, ⇧⌘B and ⇧Esc menu labels with no binding | done | Suggested 6 |
+| Bookmark "Rename…" always disabled | done (hidden) | Removed from the bar's own menu |
+| Full Agent microphone button outside the demo | done (hidden) | Demo only |
+| Full Agent "Sound" toggle that nothing reads | done (hidden) | Removed |
+| Full Agent "Today" panel empty outside the demo | done (hidden) | Demo only; real data would need a calendar source |
+| "Show demo" missions and memories are fixed fake data | done (hidden) | Offered only with `SID_DEMO=1` |
+
+## Missing basics (17)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Updates itself | blocked | Suggested 10: needs signed releases and an update-signing key |
+| Interface in Korean | partial | Suggested 12. Added this pass: settings navigation and page titles, the panel header, every new bar and menu item. Left: the settings pages' rows and descriptions (several hundred strings in `pages/settings/*.rs`), the agent's own messages, the start page |
+| Back/forward history list | done | Suggested 6 |
+| Hard reload | done | Suggested 6 |
+| Copy link to highlighted text | done | `browser-core/src/text_fragment.rs`, selection menu. Manual: copy and open the link |
+| Install a site as an app | blocked | CEF's Alloy runtime has no PWA install. Needs a design decision (a small app shim per site that opens Sid in a window without tabs) and a run to check the shim launches and is allowed by Gatekeeper |
+| Block or limit autoplay | done | Runtime preference → `autoplay-policy=user-gesture-required` at launch. Manual: a page that autoplays, before and after |
+| Dangerous download warnings | done | Suggested 8 |
+| Drag a finished download into other apps | blocked | GPUI 0.2.2 cannot drag files out to other apps. Needs an AppKit drag source (NSDraggingSource) for the downloads list and a run to verify |
+| Suggest strong passwords | done | Suggested 9 |
+| Breach / weak password alerts | done | Pwned Passwords range API with `Add-Padding`, grouped by prefix, via `AppRoute` (refused while a profile's relay is down); found hashes kept in memory and turned into warnings in `summaries()`. Tests: hash format, padding lines. Manual: save a sign-in with password `password1`, Check, see it marked |
+| Safe browsing | blocked | Suggested 10: needs an API key or list supplier |
+| Own add-on store | blocked | A store is a service and an ecosystem (hosting, review, signing), not something code in Sid can provide |
+| Pin extension buttons to the toolbar | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
+| Remote debugging protocol | done | `SID_REMOTE_DEBUGGING_PORT`, loopback only, shown in System information. Manual: `chrome://inspect` from Chrome |
+| WebDriver / BiDi | blocked | No bundled driver. chromedriver should attach to a running Sid through `SID_REMOTE_DEBUGGING_PORT` with `goog:chromeOptions.debuggerAddress`; that needs a run to confirm, and shipping a driver needs a chromedriver build matching CEF 156 |
+| H.264/AAC and DRM | blocked | Needs a CEF build with proprietary codecs (patent licensing) and a Widevine CDM agreement with Google; the minimal CEF distribution has neither |
+
+## Partial basics (33)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Windows desktop app | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run |
+| Linux desktop app | blocked | Needs a Linux machine to build, package (deb or AppImage) and run; the offscreen rendering path is unverified |
+| iOS/iPadOS app | blocked | Needs Xcode runs on a simulator or device, which this work was told not to use; the app has tabs, the address bar and session only |
+| Android app | blocked | Needs Android SDK and NDK builds and an emulator or device run |
+| Site info panel: certificate | done | Connection line, certificate subject, issuer and dates from CEF's SSL status (`engine-cef/src/runtime/security.rs`, `chrome/popup/menus.rs`). Content-status flags are read as a bit mask (the binding's enum cannot hold both). Tests: time conversion, mixed-content flags, panel lines. Manual: open the panel on an HTTPS page, an HTTP page and a page with HTTP images |
+| Translate selected text | done | Selection menu, proxy-aware (`window/translation/selection.rs`) |
+| Save page to disk | done | Save Page as Single File… (MHTML, `window/save_page.rs`). Manual: save and reopen a page |
+| Context menus: media items, spelling suggestions | done | Media state from CEF's context menu flags (`PageMedia`), actions run in an isolated world with a user gesture (play and picture-in-picture need one) only for these. Media inside a cross-origin frame gets the address items only. Manual: right-click a video and an audio element; try each item |
+| Bookmark folders: nesting | done | `Bookmark::Folder` gains `folders` (serde default, so older profiles read as before); `bookmark_tree.rs` finds folders by path and adds, renames, removes and moves; the WebDAV merge merges folders inside by title. Tests: paths, add/rename/remove, moves across levels, edits, HTML export nesting, side panel listing. Manual: make Work › Projects, add a bookmark there from the manager, open the Work folder on the bar |
+| Bookmark manager: tree, edit, move | done | Forms post `bookmark-folder-add/rename/delete`, `bookmark-edit` and `bookmark-move` with folder paths (`1/0`) and places (`t:3`, `f:1/0:2`); `window/bookmark_folders.rs` applies them and says when the bookmarks changed meanwhile. Test: form parsing. Manual: each form once, then reopen the page |
+| Bookmark HTML export | done | Export in `bookmark_html.rs` (nesting kept); import readers now build folder trees (Chrome's roots, Safari's bar and menu, Firefox's fixed folders by GUID, HTML `<H3>`/`<DL>`), merged by `Profile::import_browser_data` without duplicates. Tests: nested HTML, Firefox places, import merge. Manual: import a Chrome profile with nested folders, export, import the HTML into another browser |
+| History grouped by day, more than 200 | done | Same as suggested 5 |
+| Clear cookies and cache by time range | blocked | CEF exposes no time-ranged removal of cookies or cache: Chromium's BrowsingDataRemover is not in CEF's API, and DevTools clears all of it or by origin |
+| Download pause/resume/cancel/retry, open item | done | Suggested 8 |
+| Account sync | blocked | Needs a sync server (accounts, end-to-end encryption, storage). The manual WebDAV merge exists |
+| Import passwords, cookies, Firefox | done (no cookies) | Firefox profiles (places.sqlite) on macOS, Windows and Linux; databases copied with their WAL before reading (Firefox and Chrome lock theirs); passwords by CSV. Cookies left: Chrome's are encrypted with a Keychain key and Safari's sit in its sandbox, and a profile's cookie store is CEF's, which the importer does not reach. Tests: Firefox bookmarks and history, a locked database, profile names. Manual: import a Firefox profile with Firefox open |
+| Export HTML/CSV, passwords | done | Bookmarks HTML and passwords CSV (after the owner check), as above |
+| Offer to save passwords | done | Save/update bar and suggestions when a sign-in field gets focus (same bar as addresses). Manual: sign in, sign out, focus the user field |
+| View / export saved passwords | done | Copy Password and Show per sign-in and Export… ask for Touch ID or the Mac password first (`private_data/presence.rs`; Windows and Linux refuse, having no check yet); CSV in Chrome's columns, written 0600; Import… reads other browsers' CSV by header names and keeps saved sign-ins. Tests: CSV quoting and round trip, other browsers' columns, skipped rows, file permissions. Manual: copy, show and export with Touch ID; import a Chrome and a Firefox CSV |
+| Address autofill suggestions | done | Page bridge `fillfield` event (kind of field only, once a page, HTTPS, origin from the frame) → `window/settings/private_data/fill_bar.rs` bar with up to three fitting entries; fills the focused form through the existing isolated-world fill. Not Now holds until the tab leaves the site. Tests: event parsing, which entries fit. Manual: focus an address form's name field on an HTTPS test page |
+| Payment card autofill | done | Same bar as addresses; cards still need Touch ID or the Mac password. Manual: focus a card number field on an HTTPS test checkout |
+| HTTPS-first fallback and warning | done | `scheme/https.rs` keeps the window's policy and the sites let through over HTTP; the page's request handler records the upgrade and the load handler sends `HttpsUnavailable` when the upgraded load fails; `window/https_fallback.rs` shows the bar. Tests: upgrade rules, exceptions, fallback only for the upgraded address. Manual: with Always use HTTPS on, open `http://http.badssl.com/` (no HTTPS) and continue; open a site with HTTPS and see no bar |
+| Manage extensions in the browser | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
+| Choose toolbar buttons | done | `ToolbarButtons` in the profile's preferences (committed by `apply_changes`); the toolbar builds its round buttons from one list for both layout width and drawing, which also fixes the width of a non-private window with AI off (one button short before). Test: older profiles keep their buttons. Manual: turn each button on and off, with the window narrow |
+| AI off switch | done | Suggested 11 |
+| sid:// diagnostic pages | blocked | Unavailable ones say so and link to System information. Routing Chromium's own WebUI (chrome://gpu, net-internals…) needs a run to see which pages the CEF build serves |
+| Spelling suggestions | done | Suggestions and Add to Dictionary in the field menu |
+| Reduced motion in native UI | done | `chrome/motion.rs`: a global read from `NSWorkspace.accessibilityDisplayShouldReduceMotion` at launch and each window activation, or the app-wide `reduce_motion` runtime preference; `Reveal::sample` (sidebar, tab transitions) jumps to the end and the start page uses Still. Spinners and fades are kept. Test: a reveal mid-way vs reduced. Manual: turn on System Settings > Accessibility > Display > Reduce motion, toggle the agent panel and open tabs |
+| Dock menu / Windows jump list | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run. The macOS Dock menu exists |
+| Share sheet on Windows | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run |
+| OS keychain / Windows Hello | blocked | Windows-only code: cannot be compiled or run here (ring needs MSVC headers). Needs a Windows machine or a Windows CI runner, and a run. macOS Keychain and Touch ID are used |
+| Keep running after the last window closes | blocked | The Windows and Linux paths cannot be compiled or run here; macOS has it |
+| Managed policies | done | Policy fields and `apply_profile`/`apply_web` in browser-core, `UrlFilter` for Chrome's URLBlocklist patterns, engine-cef `policy.rs` (set once at launch: blocked navigations stopped in `on_before_browse` and reported as `EngineEvent::Blocked`, web settings forced in `set_web_preferences`, DevTools refused), desktop read sites (AI, save/fill passwords, autofill, home). Tests: pattern forms, allow exceptions, Chrome names from JSON, overrides. Manual: deploy a plist with URLBlocklist and PasswordManagerEnabled=false; open a blocked site and its allowed subdomain |
+
+## Available in sid-browser, missing or partial in Sid (14)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Visual search on an image | done | Search Image with Google Lens |
+| Media controls across tabs | done | The page bridge's media reports are kept per tab (`media_tabs`, dropped on navigation and close); `Popup::Media` lists them and runs the bridge's play/pause verbs. Manual: play audio in two tabs, pause one from the list, go to the other |
+| Per-profile user agent / fingerprint | done | `web.user_agent` and `web.time_zone` per profile (checked: printable ASCII, IANA characters); the request handler sets the `User-Agent` header on every request, and DevTools' `Emulation.setUserAgentOverride` and `setTimezoneOverride` reach each new page and every page when they change. Test: presets valid, header injection and bad zones refused. Manual: pick Firefox on Windows and a far time zone, open a what-is-my-browser page and `new Date()` in DevTools |
+| Chrome Web Store extensions in normal tabs | blocked | Extensions run in CEF's separate Chrome-style window; the Alloy pages Sid hosts have no extension action or management API. Needs moving tabs to CEF's Chrome runtime style (an architecture change) and a run |
+| Side panel for tools / bookmarks | done | `SideTool` on the sidebar; the chat and composer are replaced by a scrolling list while a tool is chosen. Test: bookmarks listed with their folders. Manual: open the panel, switch to each tool, open a page from each |
+| Parallel agent tasks in background tabs | blocked | A panel run stops when its tab leaves the screen (`sidebar/events.rs`) because the run reads the page through screenshots, and a hidden windowed CEF page may stop painting; the Full Agent gets around this with its own background page. Running several needs that check on a real run (with the app launched, which this work did not do) and a panel that shows several transcripts |
+| Image generation | done | `pictures::draw` uses `images/generations` (b64 answer, `response_format` for DALL·E) when the provider speaks OpenAI's API, OpenRouter's chat otherwise; the OpenRouter-only gate in `options.rs` is gone. Test: reading an images API answer. Manual: with an OpenAI key and gpt-image-1, ask the panel to draw a cat |
+| Gmail / Calendar connectors | blocked | Needs a Google OAuth client (client ID and secret) registered for Sid and Google's verification for Gmail scopes; today the user supplies their own client through environment variables |
+| Task history with steps and screenshots | done | Reads the runs folder the harness traces into (`task.md`, `NNN.json`, `NNN.marked.jpg`/`NNN.jpg`, `closing.jpg`); thumbnails are 480 px JPEG data addresses (the pages' CSP allows `img-src data:`). Run names are checked before use. Test: a sample run's list row and step page, a bad name. Manual: do a run, open the diary's link |
+| Citations in answers | done | The run keeps the web addresses its tab went to (`Run::note_visit` from the window's address events); a finished run's reply gets an `Entry::Sources`, as does a picked-part answer. Test: kept once, latest last, labels. Manual: ask the panel a question that needs two pages; open a source |
+| First-party CLI | blocked | `sid <address>`, `--help`, `--version` and PATH installation exist. Needs your decision first: a CLI with tab commands or an MCP/HTTP server lets any program on this computer read and drive your signed-in tabs. It should be off by default, ask before each new program connects, show an indicator while one is connected, and on macOS needs a local socket of its own (LaunchServices hands launches over today). Nothing was built so that no unguarded control channel ships |
+| HTTP API / MCP server | blocked | The remote debugging port (opt-in) is there. Needs your decision first: a CLI with tab commands or an MCP/HTTP server lets any program on this computer read and drive your signed-in tabs. It should be off by default, ask before each new program connects, show an indicator while one is connected, and on macOS needs a local socket of its own (LaunchServices hands launches over today). Nothing was built so that no unguarded control channel ships |
+| Energy saver | blocked | Sid sets Chromium's battery saver; whether CEF applies it needs a run on battery power |
+| Exclude window from screen capture | blocked | Linux has no API to exclude a window; on macOS 15+ ScreenCaptureKit may ignore NSWindow.sharingType, which needs a run to see |
+
+## Other differentiators (16)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Capture visible area / full page | done | Page menu Capture Page / Capture Full Page → PNG in downloads (`window/page_capture.rs`). Manual: both on a long page |
+| Link preview | done | Uses split view (`open_split`) and marks the new tab as the preview; the bar shows while that split is on screen. A popover over the page would need a second native page view over GPUI content, so it is beside the page instead. Manual: preview a link, keep one, close another |
+| Hide page elements | done | Picker runs in an isolated world (`PageInteraction::PickElement`), hides at once and answers a selector; `SitePreferences.hidden_elements` per host (100 at most) reaches the engine with the site preferences and is added at each load by `page_styles.rs`. Tests: per-site rules, dedupe. Manual: hide a banner, reload, then Show Hidden Elements |
+| Send a tab to another device | blocked | Needs a sync service between devices |
+| One-time codes | done | `Login.totp` (encrypted with the record, zeroized on drop), `private_data/totp.rs` with ring's HMAC, `fillfield` kind `code` and fill.js filling the focused field. Tests: RFC 6238 SHA-1 and SHA-256 vectors, base32, imported keys. Manual: add a key from a site's 2FA setup, copy a code and compare with an authenticator app; fill a code field |
+| Anti-fingerprinting | blocked | Needs engine changes (canvas, WebGL and audio noise, font lists) that the prebuilt CEF distribution does not allow |
+| Delete data on exit | done | `preferences.clear_on_exit`; `app/clear_on_exit.rs` runs after `finish_shutdown` in the quit loop and deletes a fixed list of Chromium site-data entries (HSTS kept) in the profile's engine folder and containers, and `history.jsonl`. Test: what is found and removed in a sample folder, what stays. Manual: sign in to a site, turn the setting on, quit, start again: signed out, history empty |
+| Masked email aliases | blocked | Needs an email relay service and accounts |
+| Lock with Touch ID | done | `web.lock_private`; `window/private_lock.rs` checks `NSApp.isActive` every half second from the engine poll, hides the page views and replaces the window with an unlock screen; unlock is LocalAuthentication. Also fixed: `Profile::apply_changes` did not commit `ai_off`, `autofill.save_logins` and `autofill.never_save` (added earlier on this branch), so a window's change to them was not saved. Tests: when a window locks, commit of those fields. Manual: turn the setting on, open a private window, switch to another app, come back, unlock with Touch ID and cancel once |
+| Remap keyboard shortcuts | done | `REMAPPABLE` table in browser-core with each command's default keys and keymap context; the keymap binds `NoAction` on a changed command's defaults (same context) and the new keys after; `KeyChord::parse` turns keys into page key codes so `engine-cef` keyboard handling uses the same map. Chords need Command, Control or Option (or a function key). Tests: parsing, typing never taken, every default parses, file validation. Manual: set New Tab to cmd-shift-y, relaunch, press it in the address bar and inside a page; cmd-t does nothing |
+| Several tabs as agent context | done | Isolated-world `page_text.js` (title, address, first 8,000 characters) per tab, kept as `Sidebar.tab_context` and added to the next run's goal. Not unit-tested beyond compiling (the work is page reads). Manual: open two articles, select both, Use as Agent Context, ask to compare them |
+| Local models | done | `AgentSettings.local_server`; `AgentHub::provider()` returns `ProviderConfig::local` (OpenAI request bodies, the server's base URL) when it is set, so every call site keeps working through the same `ProviderConfig`. Tests: address checks and endpoint. Manual: run `ollama serve`, set the server and a driving model such as `qwen2.5:7b`, ask a question |
+| Voice input | blocked | Needs speech recognition (the macOS Speech framework, with a usage description in a signed build) and a run with a microphone |
+| Live captions | blocked | Chromium's Live Caption needs the SODA speech model, a Chrome-only component that CEF does not ship |
+| Highlight focused object | done | `web.focus_highlight`; `engine-cef/src/page_styles.rs` adds a constructed style sheet at load start (one `insertRule` per rule, so CSP on inline styles does not apply and a bad rule costs only itself). Tests: rules, quoting, per-site scope. Manual: turn it on, open a page and press Tab |
+| Image descriptions | done (on request) | Isolated-world `element_box.js` finds the picture's box, `Page.captureScreenshot` takes that clip, and the lasso's ask path sends it with the prompt. Test: which boxes are captured. Manual: right-click a photo and a chart, read the descriptions |
+
+## Needs a run to verify (8)
+
+These depend on Chromium's own behavior inside CEF, so no unit test can settle them; each is a manual check. Unit tests already cover Sid's side where it has one (the page bridge's notification and media reports in `engine-cef/src/page_bridge.rs`).
+
+| Feature | Status | Manual check |
+|---|---|---|
+| Annotate / fill / sign PDF | manual check | Open a PDF form: can you type in fields, draw or highlight, and save the filled copy? |
+| Picture-in-picture | manual check | On a video site with its own PiP button (YouTube's miniplayer is not PiP), does a floating window open and stay above other apps? |
+| Passkeys | manual check | On webauthn.io, register and sign in with a passkey (Touch ID, iCloud Keychain or a security key). An ad hoc signed build may lack the entitlement |
+| 1Password / Bitwarden extensions | manual check | Install from the Web Store window; does the extension fill a sign-in form in a normal Sid tab? |
+| Device emulation in DevTools | manual check | Inspect a page, toggle the device toolbar, pick a phone: does the page re-lay out? |
+| Screen readers | manual check | With VoiceOver on: are the tab strip, toolbar, address bar and menus announced, and can you read a web page? |
+| Web notifications / push | manual check | On a test page, allow notifications and call `new Notification("Hi")`: does a system notification show (Sid's bridge shows it)? Push needs a service worker test page |
+| Media keys / Now Playing | manual check | Play audio, press the keyboard's play/pause key and use Control Center's Now Playing: does Sid pause and resume? |

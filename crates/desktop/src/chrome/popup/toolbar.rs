@@ -10,7 +10,7 @@ mod profile;
 mod rows;
 
 pub(super) use extensions::extensions;
-pub(super) use extras::{language_picker, reading_list, split_picker};
+pub(super) use extras::{language_picker, media, reading_list, split_picker};
 pub(super) use menu::browser_menu;
 pub(super) use profile::profile;
 pub(crate) use profile::{PROFILE_COLORS, color_mark, profile_mark};

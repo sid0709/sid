@@ -35,7 +35,11 @@ fn rows(
                     .child(
                         label(
                             index,
-                            format!("{} {}", if expanded { "▾" } else { "▸" }, title),
+                            format!(
+                                "{} {}",
+                                if expanded { "▾" } else { "▸" },
+                                crate::locale::t(title)
+                            ),
                             palette,
                         )
                         .cursor_pointer()

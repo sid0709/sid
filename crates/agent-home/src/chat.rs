@@ -81,23 +81,29 @@ pub(crate) fn render(
                             .child(pill("● Order → mission", true, theme)),
                     )
                 })
-                .child(
-                    div()
-                        .id("sf-toggle-demo")
-                        .flex_none()
-                        .h(px(28.0))
-                        .px(px(12.0))
-                        .rounded(px(14.0))
-                        .bg(if demo { theme.hair } else { demo_bg })
-                        .text_color(if demo { theme.ink2 } else { demo_fg })
-                        .text_size(px(11.5))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .flex()
-                        .items_center()
-                        .cursor_pointer()
-                        .on_click(cx.listener(|home, _, window, cx| home.toggle_demo(window, cx)))
-                        .child(if demo { "Hide demo" } else { "Show demo" }),
-                )
+                // The demo's missions and memories are samples: it is offered only for demos
+                // and screenshots (SID_DEMO=1), and its own view keeps the way back.
+                .when(demo || crate::demo_offered(), |row| {
+                    row.child(
+                        div()
+                            .id("sf-toggle-demo")
+                            .flex_none()
+                            .h(px(28.0))
+                            .px(px(12.0))
+                            .rounded(px(14.0))
+                            .bg(if demo { theme.hair } else { demo_bg })
+                            .text_color(if demo { theme.ink2 } else { demo_fg })
+                            .text_size(px(11.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .flex()
+                            .items_center()
+                            .cursor_pointer()
+                            .on_click(
+                                cx.listener(|home, _, window, cx| home.toggle_demo(window, cx)),
+                            )
+                            .child(if demo { "Hide demo" } else { "Show demo" }),
+                    )
+                })
                 .when(demo, |row| {
                     row.child(
                         div()

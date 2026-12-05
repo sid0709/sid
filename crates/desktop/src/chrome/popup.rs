@@ -23,6 +23,8 @@ use super::bookmarks;
 pub(crate) enum Popup {
     More,
     ReadingList,
+    /// The tabs with media, to play, pause or go to.
+    Media,
     TranslateLanguages,
     SplitPicker(TabId),
     Page,
@@ -59,6 +61,9 @@ pub(crate) enum Popup {
     /// Renames the group the tab is in.
     RenameGroup(TabId),
     AddShortcut,
+    /// The pages back or forward of the tab's page, from a long press or right click on Back
+    /// or Forward.
+    NavigationHistory(TabId),
     /// The menus that hang from the agent panel's composer.
     SidOptions,
     SidAutonomy,
@@ -79,6 +84,7 @@ impl Popup {
                 | Self::Proxy
                 | Self::Extensions
                 | Self::ReadingList
+                | Self::Media
                 | Self::TranslateLanguages
                 | Self::SplitPicker(_)
         )
@@ -108,6 +114,7 @@ impl Popup {
                 | Self::TabBar
                 | Self::BookmarkBar
                 | Self::BookmarkItem(..)
+                | Self::NavigationHistory(_)
         )
     }
 }
@@ -125,6 +132,7 @@ pub(crate) fn panel(
         .unwrap_or_else(|| match popup {
             Popup::More => toolbar::browser_menu(browser, palette, cx),
             Popup::ReadingList => toolbar::reading_list(browser, palette, cx),
+            Popup::Media => toolbar::media(browser, palette, cx),
             Popup::TranslateLanguages => toolbar::language_picker(palette, cx),
             Popup::SplitPicker(id) => toolbar::split_picker(browser, id, palette, cx),
             Popup::Page
@@ -134,6 +142,7 @@ pub(crate) fn panel(
             | Popup::BookmarkBar
             | Popup::Tab(_)
             | Popup::BookmarkItem(..)
+            | Popup::NavigationHistory(_)
             | Popup::SidOptions
             | Popup::SidAutonomy
             | Popup::SidModel => div(),

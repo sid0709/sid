@@ -27,7 +27,7 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
             &submit("profiles", "open", "profiles", "Open the Profiles window"),
         ),
         row(
-            "Import from Chrome or Safari",
+            "Import from Chrome, Edge, Safari or Firefox",
             "Bring browsing data from another browser into a Sid profile.",
             &submit("import-profile", "open", "profiles", "Import…"),
         ),

@@ -198,14 +198,23 @@ fn options(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow
 
 /// How much a run decides for the person.
 fn autonomy(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
-    let decides = cx.global::<AgentHub>().settings().decides;
+    let settings = cx.global::<AgentHub>().settings();
+    let (read_only, decides) = (settings.read_only, settings.decides);
     let locked = browser.sidebar.has_run();
+    let reads = Choice {
+        id: ("sid-asks", 2),
+        name: "Read only",
+        was: "",
+        text: "I read, scroll, open and search pages for you, but never click, type or send anything.",
+        picked: read_only,
+        locked,
+    };
     let asks = Choice {
         id: ("sid-asks", 0),
         name: "Ask first",
         was: "",
         text: "I check with you before I agree, certify, submit or sign up for you, and remember a yes for that site.",
-        picked: !decides,
+        picked: !read_only && !decides,
         locked,
     };
     let auto = Choice {
@@ -213,13 +222,23 @@ fn autonomy(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
         name: "Auto",
         was: "",
         text: "I make every decision. What you write is the only limit.",
-        picked: decides,
+        picked: !read_only && decides,
         locked,
     };
     body()
         .child(title("When I ask you first", palette))
-        .child(asks.row(palette, cx, |settings| settings.decides = false))
-        .child(auto.row(palette, cx, |settings| settings.decides = true))
+        .child(reads.row(palette, cx, |settings| {
+            settings.read_only = true;
+            settings.decides = false;
+        }))
+        .child(asks.row(palette, cx, |settings| {
+            settings.read_only = false;
+            settings.decides = false;
+        }))
+        .child(auto.row(palette, cx, |settings| {
+            settings.read_only = false;
+            settings.decides = true;
+        }))
         .when(locked, |menu| menu.child(held(palette)))
 }
 

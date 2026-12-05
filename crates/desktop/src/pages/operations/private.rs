@@ -6,15 +6,18 @@ use crate::{
     private_data::{Address, Card, Change, Login, Record, RecordKind, secure_origin},
 };
 
+/// The saved entry a form names: 22 URL-safe characters, as the store makes them.
+pub(super) fn record_id(field: Field<'_>) -> Option<String> {
+    let value = field("id");
+    (value.len() == 22
+        && value
+            .bytes()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_')))
+    .then(|| value.to_owned())
+}
+
 pub(super) fn change(action: &str, field: Field<'_>) -> Option<Change> {
-    let id = || {
-        let value = field("id");
-        (value.len() == 22
-            && value
-                .bytes()
-                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_')))
-        .then(|| value.to_owned())
-    };
+    let id = || record_id(field);
     let kind = match field("kind") {
         "login" => Some(RecordKind::Login),
         "card" => Some(RecordKind::Card),
@@ -46,10 +49,20 @@ pub(super) fn change(action: &str, field: Field<'_>) -> Option<Change> {
             if username.is_empty() || password.is_empty() || password.len() > 2048 {
                 return None;
             }
+            let key = field("totp").trim();
+            let totp = if key.is_empty() {
+                None
+            } else if key.len() <= 1000 && crate::private_data::CodeGenerator::parse(key).is_some()
+            {
+                Some(key.to_owned())
+            } else {
+                return None;
+            };
             Record::Login(Login {
                 origin,
                 username,
                 password: password.into(),
+                totp,
             })
         }
         RecordKind::Card => Record::Card(Card::new(
@@ -112,6 +125,7 @@ impl PageSnapshot {
         let fill = &mut self.preferences.autofill;
         match action {
             "fill-logins" => fill.logins = enabled,
+            "save-logins" => fill.save_logins = enabled,
             "fill-cards" => fill.cards = enabled,
             "fill-addresses" => fill.addresses = enabled,
             _ => return false,

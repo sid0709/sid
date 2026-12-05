@@ -33,6 +33,7 @@ const HELD: f32 = 0.5;
 const BLIND: &str = "This model does not read images, and the agent sends it a screenshot every step. Switch to Page, which sends none.";
 const ASKS: &str = "Ask first: the agent asks before it agrees, certifies, submits or signs up for you, and remembers a yes for that site.";
 const DECIDES: &str = "Auto: you hand the agent every decision; what you write is the only limit.";
+const READS: &str = "Read only: the agent reads, scrolls, opens and searches pages, but never clicks, types or sends anything.";
 
 /// What the composer keeps between frames.
 pub(super) struct Composer {
@@ -114,11 +115,7 @@ impl Sidebar {
             .cloned();
         let locked = self.has_run();
         let name = short_name(&model).to_owned();
-        let asking = if settings.decides {
-            "Auto"
-        } else {
-            "Ask first"
-        };
+        let asking = settings.permission();
         let row = Row {
             palette,
             locked,
@@ -147,7 +144,7 @@ impl Sidebar {
             .child(self.options_button(row, browser.popup, warning, cx))
             .child(self.model_chip(row, name, model_help(described.as_ref()), cx))
             .child(div().flex_1())
-            .child(self.autonomy_pill(row, settings.decides, cx))
+            .child(self.autonomy_pill(row, (settings.read_only, settings.decides), cx))
             .when(locked, |controls| controls.child(stop_button(palette, cx)))
             .child(send_button(palette, can_send, working, cx));
         let halo = gpui::BoxShadow {
@@ -295,17 +292,26 @@ impl Sidebar {
             .tooltip(tip(help, palette))
     }
 
-    fn autonomy_pill(&self, row: Row, decides: bool, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+    fn autonomy_pill(
+        &self,
+        row: Row,
+        (read_only, decides): (bool, bool),
+        cx: &Context<BrowserWindow>,
+    ) -> Stateful<Div> {
         let palette = row.palette;
-        let (mark, tone, help) = if decides {
+        let (mark, tone, help) = if read_only {
+            ("shield-check-fill", palette.muted, READS)
+        } else if decides {
             ("bolt-fill", palette.amber, DECIDES)
         } else {
             ("shield-check-fill", palette.mint(), ASKS)
         };
-        let label = match (decides, row.compact) {
-            (true, _) => "Auto",
-            (false, true) => "Ask",
-            (false, false) => "Ask first",
+        let label = match (read_only, decides, row.compact) {
+            (true, _, true) => "Read",
+            (true, _, false) => "Read only",
+            (false, true, _) => "Auto",
+            (false, false, true) => "Ask",
+            (false, false, false) => "Ask first",
         };
         let (tone, ink, line) = if row.locked {
             (palette.tertiary(), palette.tertiary(), palette.line)

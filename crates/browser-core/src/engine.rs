@@ -13,6 +13,8 @@ pub enum NavigationCommand {
     Back,
     Forward,
     Reload,
+    /// Loads the page again without the cache, as ⇧⌘R does.
+    ReloadIgnoringCache,
     Stop,
     Edit(EditCommand),
     Print,
@@ -46,6 +48,29 @@ pub struct PageMenu {
     pub can_copy: bool,
     pub can_paste: bool,
     pub can_select_all: bool,
+    /// The misspelled word under the pointer in a field, if any, and the spell checker's
+    /// suggestions for it.
+    pub misspelled: String,
+    pub suggestions: Vec<String>,
+    /// The video or audio under the pointer, if any.
+    pub media: Option<PageMedia>,
+}
+
+/// A video or audio element the page menu was opened on, and its state.
+#[derive(Clone, Debug, Default)]
+pub struct PageMedia {
+    pub video: bool,
+    /// Its address, when it is a web address.
+    pub source: Option<String>,
+    pub paused: bool,
+    pub muted: bool,
+    pub looping: bool,
+    pub controls: bool,
+    pub can_loop: bool,
+    pub can_toggle_controls: bool,
+    pub has_audio: bool,
+    pub can_picture_in_picture: bool,
+    pub in_picture_in_picture: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -78,6 +103,14 @@ pub enum BrowserShortcut {
     CaretBrowsing,
     TabSidebar,
     Stop,
+    HardReload,
+    Print,
+    ViewSource,
+    BookmarkAllTabs,
+    BookmarksBar,
+    TaskManager,
+    /// ⌘1 to ⌘8 select the tab at that place in the strip; ⌘9 the last one (`9`).
+    SelectTab(u8),
 }
 
 /// Where a link the page asked to open should go: ⌘ or middle click opens it in the
@@ -101,6 +134,16 @@ pub enum EngineEvent {
     Navigation(TabId, Navigation),
     Inactive(TabId, bool),
     LoadFailed(TabId, String),
+    /// The administrator's policy blocks the site a tab was about to open.
+    Blocked {
+        tab: TabId,
+        address: String,
+    },
+    /// HTTPS-first asked for a page over HTTPS and that failed; `address` is its HTTP address.
+    HttpsUnavailable {
+        tab: TabId,
+        address: String,
+    },
     OpenTab(TabId, String),
     Closed(TabId),
     Shortcut(TabId, BrowserShortcut),
@@ -118,6 +161,15 @@ pub enum EngineEvent {
     Audible(TabId, bool),
     /// The page's renderer process ended unexpectedly.
     Crashed(TabId),
+    /// A page opened a popup (`window.open`, a link with a target) that the engine keeps as a
+    /// page of its own, so that it can still talk to its opener. `tab` is an id the window
+    /// reserved ahead with `Tabs::reserve_id`; the page is taken in when that tab is shown.
+    PopupOpened {
+        opener: TabId,
+        tab: TabId,
+        address: String,
+        background: bool,
+    },
 }
 
 #[derive(Debug)]

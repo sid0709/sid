@@ -1,4 +1,9 @@
 mod fill;
+mod fill_bar;
+mod passwords;
+
+pub(crate) use fill_bar::FillOffer;
+pub(crate) use passwords::PasswordAction;
 
 use gpui::{AppContext as _, Context, Window};
 

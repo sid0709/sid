@@ -20,6 +20,9 @@ const MAX_NAME: usize = 24;
 impl BrowserWindow {
     pub(crate) fn group_tabs_with_ai(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_popup(window, cx);
+        if !self.uses_ai() {
+            return;
+        }
         let tabs: Vec<(TabId, String)> = self
             .tabs
             .visible()

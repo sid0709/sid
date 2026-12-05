@@ -30,6 +30,7 @@ impl Engine {
             ));
         }
         target.ensure_context()?;
+        target.popups.set_parent(parent.as_raw());
         self.permissions.cancel(id);
         let routes = self.routes_for(id);
         let Some(page) = self.pages.get_mut(&id) else {
@@ -42,6 +43,7 @@ impl Engine {
             target.permissions.clone(),
             &routes,
             target.internal_pages.clone(),
+            target.popups.link(),
         );
         if self.active == Some(id) {
             self.active = None;

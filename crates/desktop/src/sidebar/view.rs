@@ -33,18 +33,33 @@ impl Sidebar {
             .text_color(rgb(palette.ink))
             .shadow(palette.panel_lift())
             .child(self.header(palette, cx))
-            .child(
+            .child(self.tools_row(palette, cx));
+        panel = if self.tool == super::tools::SideTool::Chat {
+            panel
+                .child(
+                    div()
+                        .id("sid-flow")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.scroll)
+                        .px(px(16.))
+                        .py(px(10.))
+                        .child(self.content(browser, expanded, palette, cx)),
+                )
+                .child(self.composer(browser, expanded, palette, window, cx))
+        } else {
+            panel.child(
                 div()
-                    .id("sid-flow")
+                    .id("sid-tool")
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .px(px(16.))
-                    .py(px(10.))
-                    .child(self.content(browser, expanded, palette, cx)),
+                    .px(px(12.))
+                    .py(px(6.))
+                    .child(self.tool_list(browser, palette, cx)),
             )
-            .child(self.composer(browser, expanded, palette, window, cx));
+        };
         if self.history_open {
             panel = panel.child(self.history_menu(palette, cx));
         }
@@ -87,9 +102,9 @@ impl Sidebar {
             )
             .when(self.has_run(), |row| {
                 let (label, color) = if self.waiting {
-                    ("Needs your input", palette.amber)
+                    (crate::locale::t("Needs your input"), palette.amber)
                 } else {
-                    ("Working", ACCENT)
+                    (crate::locale::t("Working"), ACCENT)
                 };
                 row.child(
                     div()
@@ -105,7 +120,12 @@ impl Sidebar {
             .child(div().flex_1())
             .when(!self.has_run(), |row| {
                 row.child(
-                    text_button("sid-agent-settings".into(), "Settings".into(), palette).on_click(
+                    text_button(
+                        "sid-agent-settings".into(),
+                        crate::locale::t("Settings").into(),
+                        palette,
+                    )
+                    .on_click(
                         cx.listener(|browser, _, window, cx| {
                             browser.open_agent_settings(window, cx)
                         }),
@@ -195,6 +215,25 @@ impl Sidebar {
                                 .child(gpui::SharedString::from(line.to_owned()))
                         }))
                 }
+                Entry::Sources(sources) => div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .text_size(px(12.))
+                    .text_color(rgb(palette.muted))
+                    .child(crate::locale::t("Sources"))
+                    .children(sources.iter().enumerate().map(|(index, (label, address))| {
+                        let address = address.clone();
+                        div()
+                            .id(("answer-source", index))
+                            .text_color(rgb(crate::lively::ACCENT))
+                            .cursor_pointer()
+                            .truncate()
+                            .child(format!("{}. {label}", index + 1))
+                            .on_click(cx.listener(move |view, _, window, cx| {
+                                view.open_url(address.clone(), true, window, cx)
+                            }))
+                    })),
                 Entry::Picture(picture) => {
                     let address = url::Url::from_file_path(&picture.path).ok();
                     div().child(
@@ -379,7 +418,7 @@ fn glyph_button(id: &'static str, glyph: &'static str, palette: Palette) -> gpui
         .child(icon(glyph, 15., palette.muted))
 }
 
-fn text_button(id: String, text: String, palette: Palette) -> gpui::Stateful<Div> {
+pub(super) fn text_button(id: String, text: String, palette: Palette) -> gpui::Stateful<Div> {
     div()
         .id(gpui::SharedString::from(id))
         .px(px(10.))

@@ -1,9 +1,14 @@
+mod bookmark_html;
+pub mod bookmark_tree;
 mod changes;
+mod history;
 mod import;
 mod reading;
 mod theme;
 mod transfer;
 
+pub use bookmark_html::bookmarks_html;
+pub use history::{HISTORY_LIMIT, HistoryFile};
 pub use theme::Theme;
 pub use transfer::ProfileTransfer;
 
@@ -16,9 +21,16 @@ use std::{
 use crate::{
     BrowserPreferences, ClosedRecord, DiaryEntry, NEW_TAB, SavedGroup, SitePreferences,
     navigation_address,
-    session::{load_json, save_json},
+    session::{load_json, save_bytes},
     web_address,
 };
+
+/// What a profile's files hold from its last save, so that the next writes only what changed.
+#[derive(Default)]
+pub struct ProfileFiles {
+    history: HistoryFile,
+    settings: Option<Vec<u8>>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Link {
@@ -41,7 +53,13 @@ impl Link {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Bookmark {
     Page(Link),
-    Folder { title: String, pages: Vec<Link> },
+    Folder {
+        title: String,
+        pages: Vec<Link>,
+        /// Folders inside this one, each a `Folder`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        folders: Vec<Bookmark>,
+    },
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -57,6 +75,9 @@ pub enum BookmarkBar {
 pub struct Profile {
     pub bookmarks: Vec<Bookmark>,
     pub muted_sites: Vec<String>,
+    /// Newest first, one entry a page. Kept in `history.jsonl` beside the profile's file, so
+    /// it is read from here only in a profile saved before that.
+    #[serde(skip_serializing)]
     pub history: Vec<Link>,
     pub reading_list: Vec<Link>,
     pub shortcuts: Vec<Link>,
@@ -165,11 +186,35 @@ impl Profile {
     }
 
     pub fn load(path: &Path) -> io::Result<Option<Self>> {
-        Ok(load_json::<theme::StoredProfile>(path)?.map(theme::StoredProfile::into_profile))
+        let Some(mut profile) =
+            load_json::<theme::StoredProfile>(path)?.map(theme::StoredProfile::into_profile)
+        else {
+            return Ok(None);
+        };
+        if let Some(history) = history::read(&history::path_for(path))? {
+            profile.history = history;
+        }
+        Ok(Some(profile))
     }
 
+    /// Saves the profile, and its history whole beside it.
     pub fn save(&self, path: &Path) -> io::Result<()> {
-        save_json(self, path)
+        self.save_to(path, &mut ProfileFiles::default())
+    }
+
+    /// Saves what changed since `files` last saved the profile: a visit adds a line to the
+    /// history file and leaves the settings file alone. History goes first, so the settings
+    /// are never saved without the history they had.
+    pub fn save_to(&self, path: &Path, files: &mut ProfileFiles) -> io::Result<()> {
+        files
+            .history
+            .save(&history::path_for(path), &self.history)?;
+        let settings = serde_json::to_vec(self)?;
+        if files.settings.as_ref() != Some(&settings) {
+            save_bytes(&settings, path)?;
+            files.settings = Some(settings);
+        }
+        Ok(())
     }
 
     pub fn new_tab_address(&self) -> String {
@@ -215,7 +260,7 @@ impl Profile {
         }
         self.history.retain(|page| page.url != visit.url);
         self.history.insert(0, visit);
-        self.history.truncate(200);
+        self.history.truncate(HISTORY_LIMIT);
         true
     }
 
@@ -294,6 +339,7 @@ mod tests {
             bookmarks: vec![Bookmark::Folder {
                 title: "Reference".into(),
                 pages: vec![Link::new("Example", "https://example.org/")],
+                folders: Vec::new(),
             }],
             ..Profile::default()
         };

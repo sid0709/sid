@@ -83,6 +83,7 @@ unsafe fn menu(
             match entry {
                 Entry::Separator => (*menu).addItem_(NSMenuItem::separatorItem(nil)),
                 Entry::Submenu(title, children) => {
+                    let title = crate::locale::t(title);
                     let item = add_item(*menu, title, target, &Shortcut::default());
                     let submenu = self::menu(title, children, target, actions);
                     item.setSubmenu_(*submenu);
@@ -117,6 +118,7 @@ unsafe fn add_item(menu: id, title: &str, target: id, shortcut: &Shortcut) -> id
         let mut mask = NSEventModifierFlags::empty();
         mask.set(NSEventModifierFlags::NSCommandKeyMask, shortcut.command);
         mask.set(NSEventModifierFlags::NSShiftKeyMask, shortcut.shift);
+        mask.set(NSEventModifierFlags::NSAlternateKeyMask, shortcut.option);
         item.setKeyEquivalentModifierMask_(mask);
         item
     }

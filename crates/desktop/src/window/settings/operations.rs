@@ -78,6 +78,49 @@ impl BrowserWindow {
                 Operation::Service(action) => self.run_service(action, window, cx),
                 Operation::Private(change) => self.update_private_data(change, window, cx),
                 Operation::ChooseDownloads => self.choose_downloads(window, cx),
+                Operation::Download(command, id) => self.run_download_command(command, id, cx),
+                Operation::SetBlockAutoplay(enabled) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_block_autoplay(enabled);
+                    self.internal_pages
+                        .status("Autoplay changes when Sid starts again.", false);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
+                Operation::SetShortcut(name, keys) => {
+                    match crate::shortcuts::set(&name, &keys) {
+                        Ok(()) => self
+                            .internal_pages
+                            .status("The shortcut changes when Sid starts again.", false),
+                        Err(error) => self.internal_pages.status(error, true),
+                    }
+                    self.refresh_settings_page();
+                }
+                Operation::ResetKeyShortcuts => {
+                    match crate::shortcuts::reset() {
+                        Ok(()) => self.internal_pages.status(
+                            "Keyboard shortcuts go back to their defaults when Sid starts again.",
+                            false,
+                        ),
+                        Err(error) => self.internal_pages.status(error, true),
+                    }
+                    self.refresh_settings_page();
+                }
+                Operation::SetReduceMotion(enabled) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_reduce_motion(enabled);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                    cx.notify();
+                }
+                Operation::SetUiLanguage(language) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_ui_language(language);
+                    self.internal_pages
+                        .status("Sid’s language changes when Sid starts again.", false);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
                 Operation::RevealDownloads => {
                     let directory = self
                         .profile
@@ -98,6 +141,17 @@ impl BrowserWindow {
                 Operation::AddProfile => {
                     self.show_profile_picker(crate::profile_picker::PickerMode::Add, window, cx)
                 }
+                Operation::ExportBookmarks => self.export_bookmarks(cx),
+                Operation::Bookmarks(edit) => self.edit_bookmark_folders(edit, cx),
+                Operation::Password(action) => self.run_password_action(action, window, cx),
+                Operation::RevealLicenses => match license_file() {
+                    Some(file) => cx.reveal_path(&file),
+                    None => {
+                        self.internal_pages
+                            .status("This build of Sid has no license files beside it.", true);
+                        self.refresh_settings_page();
+                    }
+                },
                 Operation::RevealEngineLog => {
                     let path = crate::app::engine_log_path(cx);
                     if path.is_file() {
@@ -274,4 +328,46 @@ fn open_system_settings(default_browser: bool, cx: &gpui::App) {
         }
     })
     .detach();
+}
+
+/// The CEF license packaging puts with the app: in the bundle's resources on macOS, beside the
+/// program elsewhere. None for a build run from Cargo's folder.
+fn license_file() -> Option<PathBuf> {
+    let program = std::env::current_exe().ok()?;
+    let folder = program.parent()?;
+    let candidates = [
+        folder.join("../Resources/CEF/LICENSE.txt"),
+        folder.join("CEF-LICENSE.txt"),
+    ];
+    candidates.into_iter().find(|file| file.is_file())
+}
+
+impl BrowserWindow {
+    /// Asks where to save the profile's bookmarks as an HTML file, and saves them there.
+    fn export_bookmarks(&mut self, cx: &mut gpui::Context<Self>) {
+        let html = browser_core::bookmarks_html(&self.profile.bookmarks);
+        let folder = dirs::download_dir()
+            .or_else(dirs::home_dir)
+            .unwrap_or_else(|| PathBuf::from("."));
+        let chosen = cx.prompt_for_new_path(&folder, Some("Sid bookmarks.html"));
+        cx.spawn(async move |view, cx| {
+            let Ok(Ok(Some(path))) = chosen.await else {
+                return;
+            };
+            let saved = std::fs::write(&path, html);
+            let _ = view.update(cx, |browser, _| {
+                match saved {
+                    Ok(()) => browser
+                        .internal_pages
+                        .status(format!("Bookmarks exported to {}.", path.display()), false),
+                    Err(error) => browser.internal_pages.status(
+                        format!("The bookmarks could not be exported: {error}"),
+                        true,
+                    ),
+                }
+                browser.refresh_settings_page();
+            });
+        })
+        .detach();
+    }
 }

@@ -6,32 +6,32 @@
 
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
-| [Long-press or right-click Back/Forward list](#page-history_menu) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Hard reload](#page-hard_reload) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Long-press or right-click Back/Forward list](#page-history_menu) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Hard reload](#page-hard_reload) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Home button / homepage](#page-home) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Page zoom remembered per site](#page-zoom) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Find in page](#page-find) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Reader mode](#page-reader) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Built-in full-page translation](#page-translate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Translate selected text](#page-translate_selection) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
+| [Translate selected text](#page-translate_selection) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
 | [Read page aloud (TTS)](#page-read_aloud) | — | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | 🟡 | ❔ |
-| [Capture visible area / region / full page from the browser](#page-screenshot) | — | 🟡 | 🟡 | ✅ | 🟡 | ✅ | ✅ | ✅ |
+| [Capture visible area / region / full page from the browser](#page-screenshot) | ✅ | 🟡 | 🟡 | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Built-in PDF viewer](#page-pdf_view) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Annotate / fill / sign PDF](#page-pdf_edit) | ❔ | ❔ | ✅ | ✅ | 🟡 | ✅ | ❔ | ❔ |
 | [Print and save as PDF](#page-print) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Save page to disk](#page-save) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Save page to disk](#page-save) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Force dark appearance on web content](#page-force_dark) | — | — | 🟡 | 🟡 | 🟡 | 🧩 | 🟡 | ✅ |
-| [Copy link to highlighted text](#page-text_fragment) | — | ✅ | ✅ | ✅ | ✅ | ❔ | ✅ | ✅ |
-| [Link / image / selection / media / field context menus](#page-context_menu) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Visual search on an image or region](#page-visual_search) | 🟡 | ✅ | ✅ | ✅ | ✅ | 🟡 | ❔ | ✅ |
+| [Copy link to highlighted text](#page-text_fragment) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ | ✅ | ✅ |
+| [Link / image / selection / media / field context menus](#page-context_menu) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Visual search on an image or region](#page-visual_search) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ❔ | ✅ |
 | [Install a site as an app / web app](#page-web_apps) | — | — | ✅ | ✅ | ✅ | — | ✅ | ❔ |
-| [Preview a link without leaving the page](#page-link_preview) | — | — | 🟡 | ❔ | ✅ | ✅ | ❔ | — |
+| [Preview a link without leaving the page](#page-link_preview) | ✅ | — | 🟡 | ❔ | ✅ | ✅ | ❔ | — |
 | [Picture-in-picture video](#page-pip) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Control media playing in any tab from one place](#page-media_hub) | — | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
+| [Control media playing in any tab from one place](#page-media_hub) | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
-| [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | — | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
-| [Block or limit autoplaying video/audio](#page-autoplay) | — | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **36** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | ✅ | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
+| [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
+| **Score** | **76** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -43,7 +43,7 @@
 
 `page.history_menu`
 
-- **Sid** — No: Back/forward are click only. No history list on long press or right-click ([`crates/desktop/src/toolbar.rs:135`](../../../crates/desktop/src/toolbar.rs#L135))
+- **Sid** ✅ Yes: Long press or right click on Back or Forward lists up to 12 pages that way (DevTools `Page.getNavigationHistory`) and Show Full History (2026-12-04, compiled, not run) ([`crates/desktop/src/window/navigation_lists.rs`](../../../crates/desktop/src/window/navigation_lists.rs))
 - **sid-browser** ✅ Yes: Long press or right-click back/forward buttons for the history list (DevTools getNavigationHistory) (`apps/macos/Sources/App/Browser/BrowserModel.swift:317@ff2938f8`)
 - **Chrome** ✅ Yes: Long-press or right-click the Back/Forward buttons for the visit list †
 - **Edge** ✅ Yes: Long-press or right-click Back/Forward for the visit list †
@@ -58,7 +58,7 @@
 
 `page.hard_reload`
 
-- **Sid** — No: Only reload; no shortcut or menu for cache-bypassing reload ([`crates/engine-cef/src/page.rs:126`](../../../crates/engine-cef/src/page.rs#L126))
+- **Sid** ✅ Yes: ⇧⌘R (Ctrl+F5 or Shift+F5 on Windows and Linux) and Navigate ▸ Reload Ignoring Cache reload without the cache (2026-12-04, compiled, not run) ([`crates/desktop/src/window/shortcuts.rs`](../../../crates/desktop/src/window/shortcuts.rs))
 - **sid-browser** ✅ Yes: ⇧⌘R cache-bypassing reload, stop (`apps/macos/Sources/App/App/SidBrowserApp.swift:180@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘⇧R. With DevTools open, long-press reload to empty the cache †
 - **Edge** ✅ Yes: ⌘⇧R refresh ignoring cache †
@@ -133,7 +133,7 @@
 
 `page.translate`
 
-- **Sid** ✅ Yes: ⋯ menu and right-click Translate (default target ko), restore original. Unofficial Google translation; proxy profiles also connect directly ([`crates/desktop/src/window/translation/service.rs:7`](../../../crates/desktop/src/window/translation/service.rs#L7))
+- **Sid** ✅ Yes: ⋯ menu and right-click Translate (default target ko), restore original. Unofficial Google translation; in a proxied profile, private windows included, the text goes through the profile's relay and is not sent while the relay is down (2026-12-04, compiled, not run) ([`crates/desktop/src/window/translation/service.rs:7`](../../../crates/desktop/src/window/translation/service.rs#L7), [`crates/desktop/src/app/proxy/route.rs`](../../../crates/desktop/src/app/proxy/route.rs))
 - **sid-browser** ✅ Yes: Translate Page / Translate Page To (Google translation endpoint), sites and languages excluded from translation (`crates/core/src/translate.rs:40`, `apps/macos/Sources/App/App/SidBrowserApp.swift:280@ff2938f8`)
 - **Chrome** ✅ Yes: Translate icon in the address bar or right-click > Translate, per-language always-translate setting †
 - **Edge** ✅ Yes: Built-in Microsoft Translator: translate icon in the address bar, per-language automatic translation †
@@ -148,7 +148,7 @@
 
 `page.translate_selection`
 
-- **Sid** 🟡 Partial: After selecting, Lasso 'Translate' quick question (requires AI model and key) ([`crates/browser-core/src/preferences/lasso/shortcut.rs:118`](../../../crates/browser-core/src/preferences/lasso/shortcut.rs#L118))
+- **Sid** ✅ Yes: Right-click a selection > Translate Selection to (the translation language) shows Google's translation with Copy; it goes out the way the window's pages do, through a profile's proxy too. The Lasso Translate quick question still uses the AI model (2026-12-04, compiled, not run) ([`crates/desktop/src/window/translation/selection.rs`](../../../crates/desktop/src/window/translation/selection.rs))
 - **sid-browser** ✅ Yes: After selecting, right-click Translate Selection to (configured language) (`crates/core/src/menu/page.rs:282`)
 - **Chrome** ✅ Yes: Select text, then right-click > translate the selected text †
 - **Edge** ✅ Yes: Right-click to translate selected text †
@@ -178,7 +178,7 @@
 
 `page.screenshot`
 
-- **Sid** — No: No user-facing capture tool (CDP screenshots are for agent internal use) ([`crates/engine-cef/src/automation.rs:107`](../../../crates/engine-cef/src/automation.rs#L107))
+- **Sid** ✅ Yes: The page's right-click menu has Capture Page (what shows) and Capture Full Page (the whole page, up to 16,384 px tall), saved as a PNG in the downloads folder with Show in Finder; no region picker (2026-12-04, compiled, not run) ([`crates/desktop/src/window/page_capture.rs`](../../../crates/desktop/src/window/page_capture.rs))
 - **sid-browser** 🟡 Partial: No UI tool. Only CLI `sid shot [element] [--full]` (`crates/cli/src/main.rs:292`)
 - **Chrome** 🟡 Partial: No official button: DevTools 'Capture full size screenshot' or the experimental Desktop Screenshots flag ([windowsreport.com](<https://windowsreport.com/google-chrome-screenshot-is-back/>))
 - **Edge** ✅ Yes: Screenshot (⌘⇧S): area or full page, copy or save after pen markup ([explore.microsoft.com](<https://explore.microsoft.com/en-us/edge/features/screenshot>))
@@ -238,7 +238,7 @@
 
 `page.save`
 
-- **Sid** 🟡 Partial: Right-click Save As downloads the URL again (no choice of full-page save format) ([`crates/desktop/src/window/context_page.rs:25`](../../../crates/desktop/src/window/context_page.rs#L25))
+- **Sid** ✅ Yes: Right-click > Save Page as Single File… saves the page with its images and styles as one MHTML file where you choose; Save As still downloads the address again (2026-12-04, compiled, not run) ([`crates/desktop/src/window/save_page.rs`](../../../crates/desktop/src/window/save_page.rs))
 - **sid-browser** ✅ Yes: ⌘S save page (`apps/macos/Sources/App/App/SidBrowserApp.swift:130@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘S: complete webpage / HTML only / single file (MHTML) †
 - **Edge** ✅ Yes: ⌘S save page †
@@ -268,7 +268,7 @@
 
 `page.text_fragment`
 
-- **Sid** — No: No menu to copy a link to selected text ([`crates/desktop/src/chrome/popup/native/page.rs:136`](../../../crates/desktop/src/chrome/popup/native/page.rs#L136))
+- **Sid** ✅ Yes: Right-click a selection on a web page > Copy Link to Highlight copies the address with a text fragment (`#:~:text=`; the first and last words of a long selection) (2026-12-04, compiled, not run) ([`crates/browser-core/src/text_fragment.rs`](../../../crates/browser-core/src/text_fragment.rs))
 - **sid-browser** ✅ Yes: After selecting, right-click Copy Link to Highlight (`crates/core/src/menu/page.rs:258`)
 - **Chrome** ✅ Yes: Select, then right-click > 'Copy link to highlight' (#:~:text=) †
 - **Edge** ✅ Yes: Select, then right-click > Copy link to highlight †
@@ -283,7 +283,7 @@
 
 `page.context_menu`
 
-- **Sid** 🟡 Partial: Builds its own macOS native link, image, selection and input menus. No video/audio items or spelling suggestions ([`crates/engine-cef/src/client/context_menu.rs:45`](../../../crates/engine-cef/src/client/context_menu.rs#L45))
+- **Sid** ✅ Yes: Link, image (with Google Lens), selection, field (spelling suggestions, Add to Dictionary, Autofill…), video and audio (Play/Pause, Mute, Loop, Show Controls, Picture in Picture, Open/Save/Copy address) and page menus, drawn natively (2026-12-04, compiled, not run) ([`crates/desktop/src/chrome/popup/native/page.rs`](../../../crates/desktop/src/chrome/popup/native/page.rs), [`crates/engine-cef/src/automation/media.js`](../../../crates/engine-cef/src/automation/media.js))
 - **sid-browser** ✅ Yes: Shared Rust right-click menu (extension items, translate, lens, PIP etc.) (`crates/core/src/menu/page.rs:244`)
 - **Chrome** ✅ Yes: Menus for links (Split View, Incognito), images (Lens), selections (translate, Gemini), and input fields (passwords) †
 - **Edge** ✅ Yes: Separate menus for links, images, selections, and input fields. The mini menu on Mac was removed in 143 ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -298,7 +298,7 @@
 
 `page.visual_search`
 
-- **Sid** 🟡 Partial: Lasso area 'Search image': sends the picture to an AI model to get a description and search term suggestions (key required). Not a lens search ([`crates/browser-core/src/preferences/lasso/shortcut.rs:123`](../../../crates/browser-core/src/preferences/lasso/shortcut.rs#L123))
+- **Sid** ✅ Yes: Right-click an image > Search Image with Google Lens opens Lens with the image's address (2026-12-04, compiled, not run). Lasso's area 'Search image' still asks the AI model for a description and search terms ([`crates/desktop/src/chrome/popup/native/page.rs`](../../../crates/desktop/src/chrome/popup/native/page.rs))
 - **sid-browser** ✅ Yes: Image right-click Search Image with Google Lens (`crates/core/src/menu/page.rs:244`)
 - **Chrome** ✅ Yes: Right-click > Search with Google Lens: drag over a screen area, results and follow-up questions in the side panel †
 - **Edge** ✅ Yes: Right-click image > Bing Visual Search (area selection) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -328,7 +328,7 @@
 
 `page.link_preview`
 
-- **Sid** — No: No link preview (Peek)
+- **Sid** ✅ Yes: Right-click a link > Preview Link: the link opens beside the page as a preview (split view), with a bar to Keep as Tab or Close Preview; a new preview replaces the last. No floating popover over the page (2026-12-04, compiled, not run) ([`crates/desktop/src/window/link_preview.rs`](../../../crates/desktop/src/window/link_preview.rs))
 - **sid-browser** — No: No link Peek (peek is only for the sidebar edge)
 - **Chrome** 🟡 Partial: chrome://flags/#link-preview experiment (Alt+click, long press). Not an official feature ([sources.debian.org](<https://sources.debian.org/src/chromium/139.0.7258.138-1/chrome/browser/preloading/preview/README.md>))
 - **Edge** ❔ Unknown: Could not confirm an official desktop link preview feature †
@@ -358,7 +358,7 @@
 
 `page.media_hub`
 
-- **Sid** — No: No media controls across all tabs
+- **Sid** ✅ Yes: A media button appears in the toolbar while a tab of the window has video or audio; its list shows each such tab's media title, plays or pauses it, and goes to the tab. Media keys and Now Playing control the last tab that played (2026-12-04, compiled, not run) ([`crates/desktop/src/chrome/popup/toolbar/extras.rs`](../../../crates/desktop/src/chrome/popup/toolbar/extras.rs))
 - **sid-browser** ✅ Yes: Control playing tabs from the toolbar media control (`apps/macos/Sources/App/Browser/UI/MediaControls.swift:56@ff2938f8`)
 - **Chrome** ✅ Yes: Toolbar media controls manage playback, PIP, and Cast for all tabs †
 - **Edge** ✅ Yes: Per-tab playback control in the toolbar media controls †
@@ -388,7 +388,7 @@
 
 `page.hide_elements`
 
-- **Sid** — No: Only automatic element hiding from ad list rules. No feature for the user to pick and hide elements ([`crates/engine-cef/src/shields.rs:66`](../../../crates/engine-cef/src/shields.rs#L66))
+- **Sid** ✅ Yes: Right-click > Hide Element hides the element under the menu and remembers it for the site (by id, or a path of tags and classes); Show Hidden Elements brings the site's back. Ad list rules still hide ads automatically (2026-12-04, compiled, not run) ([`crates/desktop/src/window/hide_elements.rs`](../../../crates/desktop/src/window/hide_elements.rs), [`crates/engine-cef/src/automation/pick_element.js`](../../../crates/engine-cef/src/automation/pick_element.js))
 - **sid-browser** 🟡 Partial: No element picker tool; hiding only via Site Boosts (user CSS/JS) (`crates/core/src/boosts.rs:14`)
 - **Chrome** 🧩 Extension: No element hiding feature. Content blocking extension required †
 - **Edge** 🟡 Partial: Hide elements and simplify pages with a Web Remix 'Custom' request (experimental, MS account, gradual rollout) ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/web-remix-in-microsoft-edge>))
@@ -403,7 +403,7 @@
 
 `page.autoplay`
 
-- **Sid** — No: No autoplay blocking setting ([`crates/browser-core/src/preferences/site.rs:41`](../../../crates/browser-core/src/preferences/site.rs#L41))
+- **Sid** ✅ Yes: Site Settings > Block autoplay makes video and sound wait for a click or key on the page (Chromium's `autoplay-policy=user-gesture-required`, for every profile from the next launch) (2026-12-04, compiled, not run) ([`crates/engine-cef/src/runtime/startup.rs`](../../../crates/engine-cef/src/runtime/startup.rs))
 - **sid-browser** — No: No autoplay policy setting (tab and site mute only)
 - **Chrome** 🟡 Partial: No autoplay blocking setting (automatic policy based on visit history). Only per-site sound blocking †
 - **Edge** ✅ Yes: Settings > Site permissions > Media autoplay: Allow/Limit (policy also 'Limit' in 148) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

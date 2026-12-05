@@ -103,7 +103,10 @@ fn wide_stage(
         .px(px(24.))
         .pb(px(22.))
         .child(neural(home, theme))
-        .child(today::render(home, side, theme, cx))
+        // The day's plan has items only in the demo; without them the panel is left out.
+        .when(home.showing_demo(), |stage| {
+            stage.child(today::render(home, side, theme, cx))
+        })
         .child(
             div()
                 .flex_1()
@@ -164,19 +167,20 @@ fn segmented_control(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) 
         .shadow(theme.panel_shadow())
         .children(
             [
-                (Pane::Chat, "Chat"),
-                (Pane::Today, "Today"),
-                (Pane::Missions, "Missions"),
-                (
+                Some((Pane::Chat, "Chat")),
+                home.showing_demo().then_some((Pane::Today, "Today")),
+                Some((Pane::Missions, "Missions")),
+                Some((
                     Pane::Memory,
                     if home.showing_demo() {
                         "Memory"
                     } else {
                         "Activity"
                     },
-                ),
+                )),
             ]
             .into_iter()
+            .flatten()
             .map(|(pane, label)| {
                 let active = pane == home.compact_pane;
                 div()

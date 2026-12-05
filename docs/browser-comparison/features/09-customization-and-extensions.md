@@ -14,12 +14,12 @@
 | [Light and dark appearance](#cust-dark) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Accent color / per-profile color](#cust-accent) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Customize new tab / start page](#cust-ntp) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
-| [Choose which toolbar buttons appear](#cust-toolbar) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Remap keyboard shortcuts](#cust-shortcuts) | — | 🟡 | 🟡 | ❔ | 🟡 | ✅ | ✅ | ✅ |
-| [Side panel for tools / web apps / bookmarks](#cust-side_panel) | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | 🟡 |
+| [Choose which toolbar buttons appear](#cust-toolbar) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Remap keyboard shortcuts](#cust-shortcuts) | ✅ | 🟡 | 🟡 | ❔ | 🟡 | ✅ | ✅ | ✅ |
+| [Side panel for tools / web apps / bookmarks](#cust-side_panel) | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | 🟡 |
 | [Default fonts and font size](#cust-fonts) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Mouse gestures (beyond swipe back/forward)](#cust-gestures) | — | — | 🧩 | 🟡 | 🟡 | 🧩 | — | ❔ |
-| **Score** | **54** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
+| **Score** | **69** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
 
 ## Details
 
@@ -151,7 +151,7 @@
 
 `cust.toolbar`
 
-- **Sid** 🟡 Partial: Only whether to show the Home and Downloads buttons ([`crates/desktop/src/pages/settings/appearance.rs:15`](../../../crates/desktop/src/pages/settings/appearance.rs#L15))
+- **Sid** ✅ Yes: Settings > Appearance > Customize your toolbar: Home, Downloads, Forward, Bookmarks, History, Reading list, Share, Extensions, Ad and tracker blocking and the Agent button, each on or off (2026-12-04, compiled, not run) ([`crates/desktop/src/toolbar/trailing.rs`](../../../crates/desktop/src/toolbar/trailing.rs), [`crates/desktop/src/pages/settings/appearance.rs`](../../../crates/desktop/src/pages/settings/appearance.rs))
 - **sid-browser** 🟡 Partial: Only about showing home and download buttons and pinning extensions. No free arrangement (`apps/views/ui/shell/settings/appearance.js:157`)
 - **Chrome** ✅ Yes: Add and remove buttons in 'Customize Chrome > Toolbar' †
 - **Edge** ✅ Yes: Choose which toolbar buttons (such as split screen) to show in Settings > Appearance ([explore.microsoft.com](<https://explore.microsoft.com/en-us/edge/features/split-screen>))
@@ -166,7 +166,7 @@
 
 `cust.shortcuts`
 
-- **Sid** — No: No remapping of browser shortcuts (only the Lasso invocation key can be chosen) ([`crates/desktop/src/keymap.rs:40`](../../../crates/desktop/src/keymap.rs#L40))
+- **Sid** ✅ Yes: Settings > Accessibility > Keyboard shortcuts: new keys for 17 browser commands (new tab and window, close and reopen, find, history, bookmarks, settings, the Sid panel, print…), kept in `shortcuts.json`; the default keys of a changed command stop working, in Sid's windows and inside pages. Takes effect at the next launch (2026-12-04, compiled, not run) ([`crates/desktop/src/shortcuts.rs`](../../../crates/desktop/src/shortcuts.rs), [`crates/browser-core/src/key_chord.rs`](../../../crates/browser-core/src/key_chord.rs))
 - **sid-browser** 🟡 Partial: Only extension shortcuts and Lasso and Mini Popup hotkeys can be changed. Browser commands cannot be remapped (`apps/views/ui/shell/settings/system.js:48`)
 - **Chrome** 🟡 Partial: Browser shortcuts cannot be remapped. Only extension shortcuts (chrome://extensions/shortcuts) and Gemini shortcuts ([support.google.com](<https://support.google.com/chrome/answer/16988996>))
 - **Edge** ❔ Unknown: No UI for remapping browser shortcuts confirmed (DevTools shortcuts can be changed; some can be disabled by policy) †
@@ -181,7 +181,7 @@
 
 `cust.side_panel`
 
-- **Sid** 🟡 Partial: Only the agent panel (left/right position selectable). No bookmark or web app panels ([`crates/desktop/src/pages/settings/appearance.rs:94`](../../../crates/desktop/src/pages/settings/appearance.rs#L94))
+- **Sid** ✅ Yes: The side panel (left or right) shows Sid's chat, or in its place Bookmarks (with their folders), the Reading List or recent History, chosen from a row under its header; a page opens in the current tab. No web apps in the panel (2026-12-04, compiled, not run) ([`crates/desktop/src/sidebar/tools.rs`](../../../crates/desktop/src/sidebar/tools.rs))
 - **sid-browser** ✅ Yes: Agent sidebar (⌘K) and extension side panel, left/right position selectable (`apps/views/ui/shell/settings/appearance.js:194`, `engine/README.md:58`)
 - **Chrome** ✅ Yes: Side panel: bookmarks, reading list, reading mode, Gemini, extensions; left/right position selectable †
 - **Edge** 🟡 Partial: Sidebar app list being retired (new apps cannot be added). The Copilot side panel remains ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/streamline-access-to-your-favorite-sites-and-apps-with-sidebar-in-microsoft-edge>))

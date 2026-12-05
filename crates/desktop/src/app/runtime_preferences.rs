@@ -76,6 +76,19 @@ impl RuntimeSettings {
         self.update(|preferences| preferences.secure_dns = dns);
     }
 
+    pub(crate) fn set_block_autoplay(&mut self, block: bool) {
+        self.update(|preferences| preferences.block_autoplay = block);
+    }
+
+    pub(crate) fn set_reduce_motion(&mut self, reduce: bool) {
+        self.update(|preferences| preferences.reduce_motion = reduce);
+        crate::chrome::motion::refresh(reduce);
+    }
+
+    pub(crate) fn set_ui_language(&mut self, language: browser_core::UiLanguage) {
+        self.update(|preferences| preferences.ui_language = language);
+    }
+
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(super) fn set_capture_excluded(&mut self, exclude: bool) {
         self.update(|preferences| preferences.exclude_from_capture = exclude);

@@ -114,12 +114,6 @@ pub(super) fn reset() -> String {
     card(&row(
         "Restore settings to their original defaults",
         "Restore appearance, search, startup, downloads and site permissions. Bookmarks and history are kept.",
-        &confirm(
-            "reset",
-            "confirm",
-            "reset",
-            "Reset settings",
-            confirmation,
-        ),
+        &confirm("reset", "confirm", "reset", "Reset settings", confirmation),
     ))
 }

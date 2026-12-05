@@ -2,6 +2,8 @@ use crate::address_bar::*;
 use browser_core::BrowserShortcut;
 use gpui::{Action, App, KeyBinding, Menu, MenuItem, actions};
 
+use crate::locale::t;
+
 actions!(
     browser,
     [
@@ -34,7 +36,22 @@ actions!(
         OpenSettings,
         Dismiss,
         Quit,
-        SharePage
+        SharePage,
+        HardReload,
+        PrintPage,
+        ViewSource,
+        BookmarkAllTabs,
+        ToggleBookmarksBar,
+        ShowTaskManager,
+        SelectTab1,
+        SelectTab2,
+        SelectTab3,
+        SelectTab4,
+        SelectTab5,
+        SelectTab6,
+        SelectTab7,
+        SelectTab8,
+        SelectLastTab
     ]
 );
 
@@ -95,6 +112,20 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-shift-c"), CopyAddress, None),
         KeyBinding::new(&format!("{primary}-y"), OpenHistory, None),
         KeyBinding::new(&format!("{primary}-,"), OpenSettings, None),
+        KeyBinding::new(&format!("{primary}-shift-r"), HardReload, None),
+        KeyBinding::new(&format!("{primary}-p"), PrintPage, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-shift-d"), BookmarkAllTabs, None),
+        KeyBinding::new(&format!("{primary}-shift-b"), ToggleBookmarksBar, None),
+        KeyBinding::new("shift-escape", ShowTaskManager, Some("Browser")),
+        KeyBinding::new(&format!("{primary}-1"), SelectTab1, None),
+        KeyBinding::new(&format!("{primary}-2"), SelectTab2, None),
+        KeyBinding::new(&format!("{primary}-3"), SelectTab3, None),
+        KeyBinding::new(&format!("{primary}-4"), SelectTab4, None),
+        KeyBinding::new(&format!("{primary}-5"), SelectTab5, None),
+        KeyBinding::new(&format!("{primary}-6"), SelectTab6, None),
+        KeyBinding::new(&format!("{primary}-7"), SelectTab7, None),
+        KeyBinding::new(&format!("{primary}-8"), SelectTab8, None),
+        KeyBinding::new(&format!("{primary}-9"), SelectLastTab, None),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "ctrl-cmd-s"
@@ -110,8 +141,18 @@ pub(crate) fn install(cx: &mut App) {
             KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, address),
             KeyBinding::new("cmd-[", Back, None),
             KeyBinding::new("cmd-]", Forward, None),
+            // ⌘U underlines in editors: page source is ⌥⌘U, as in Safari and Chrome.
+            KeyBinding::new("alt-cmd-u", ViewSource, Some("Browser")),
+        ]);
+    } else {
+        cx.bind_keys([
+            KeyBinding::new("ctrl-u", ViewSource, Some("Browser")),
+            KeyBinding::new("f5", Refresh, None),
+            KeyBinding::new("ctrl-f5", HardReload, None),
+            KeyBinding::new("shift-f5", HardReload, None),
         ]);
     }
+    cx.bind_keys(custom_bindings());
     // Bound last: in a field of many lines these keys come before the ones above.
     cx.bind_keys(crate::address_bar::multiline_key_bindings());
     cx.on_action(|_: &Quit, cx| {
@@ -128,52 +169,70 @@ pub(crate) fn install(cx: &mut App) {
         crate::app::request_quit(cx);
     });
     let mut file_items = vec![
-        MenuItem::action("New Tab", NewTab),
-        MenuItem::action("New Window", NewWindow),
-        MenuItem::action("New Incognito Window", Incognito),
-        MenuItem::action("Close Tab", CloseTab),
-        MenuItem::action("Close Window", CloseWindow),
+        MenuItem::action(t("New Tab"), NewTab),
+        MenuItem::action(t("New Window"), NewWindow),
+        MenuItem::action(t("New Incognito Window"), Incognito),
+        MenuItem::action(t("Close Tab"), CloseTab),
+        MenuItem::action(t("Close Window"), CloseWindow),
     ];
-    file_items.push(MenuItem::action("Share Page…", SharePage));
+    file_items.push(MenuItem::action(t("Share Page…"), SharePage));
+    file_items.push(MenuItem::action(t("Print…"), PrintPage));
     #[cfg(target_os = "macos")]
     {
         cx.on_action(|_: &DockNewWindow, cx| crate::app::open_dock_window(false, cx));
         cx.on_action(|_: &DockNewPrivateWindow, cx| crate::app::open_dock_window(true, cx));
-        let mut dock = vec![MenuItem::action("New Window", DockNewWindow)];
+        let mut dock = vec![MenuItem::action(t("New Window"), DockNewWindow)];
         if cx
             .global::<crate::app::RuntimeSettings>()
             .policy()
             .policy
             .allows_incognito()
         {
-            dock.push(MenuItem::action("New Private Window", DockNewPrivateWindow));
+            dock.push(MenuItem::action(
+                t("New Private Window"),
+                DockNewPrivateWindow,
+            ));
         }
         cx.set_dock_menu(dock);
     }
     cx.set_menus(vec![
         Menu {
-            name: "Sid".into(),
+            name: t("Sid").into(),
             items: vec![
-                MenuItem::action("Settings…", OpenSettings),
-                MenuItem::action("Quit Sid", Quit),
+                MenuItem::action(t("Settings…"), OpenSettings),
+                MenuItem::action(t("Quit Sid"), Quit),
             ],
         },
         Menu {
-            name: "File".into(),
+            name: t("File").into(),
             items: file_items,
         },
         Menu {
-            name: "Navigate".into(),
+            name: t("Navigate").into(),
             items: vec![
-                MenuItem::action("Focus Address", FocusAddress),
-                MenuItem::action("Back", Back),
-                MenuItem::action("Forward", Forward),
-                MenuItem::action("Reload", Refresh),
-                MenuItem::action("Toggle Sid Panel", ToggleSidebar),
-                MenuItem::action("Toggle Tab Sidebar", ToggleTabRail),
-                MenuItem::action("Bookmark Page", BookmarkPage),
-                MenuItem::action("Copy Page Address", CopyAddress),
-                MenuItem::action("History", OpenHistory),
+                MenuItem::action(t("Focus Address"), FocusAddress),
+                MenuItem::action(t("Back"), Back),
+                MenuItem::action(t("Forward"), Forward),
+                MenuItem::action(t("Reload"), Refresh),
+                MenuItem::action(t("Reload Ignoring Cache"), HardReload),
+                MenuItem::action(t("Toggle Sid Panel"), ToggleSidebar),
+                MenuItem::action(t("Toggle Tab Sidebar"), ToggleTabRail),
+                MenuItem::action(t("Bookmark Page"), BookmarkPage),
+                MenuItem::action(t("Bookmark All Tabs…"), BookmarkAllTabs),
+                MenuItem::action(t("Copy Page Address"), CopyAddress),
+                MenuItem::action(t("History"), OpenHistory),
+            ],
+        },
+        Menu {
+            name: t("View").into(),
+            items: vec![
+                MenuItem::action(t("Show or Hide Bookmarks Bar"), ToggleBookmarksBar),
+                MenuItem::action(t("Zoom In"), ZoomIn),
+                MenuItem::action(t("Zoom Out"), ZoomOut),
+                MenuItem::action(t("Actual Size"), ResetZoom),
+                MenuItem::separator(),
+                MenuItem::action(t("View Page Source"), ViewSource),
+                MenuItem::action(t("Task Manager"), ShowTaskManager),
             ],
         },
     ]);
@@ -209,5 +268,55 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
         BrowserShortcut::CaretBrowsing => Box::new(ToggleCaretBrowsing),
         BrowserShortcut::TabSidebar => Box::new(ToggleTabRail),
         BrowserShortcut::Stop => Box::new(Dismiss),
+        BrowserShortcut::HardReload => Box::new(HardReload),
+        BrowserShortcut::Print => Box::new(PrintPage),
+        BrowserShortcut::ViewSource => Box::new(ViewSource),
+        BrowserShortcut::BookmarkAllTabs => Box::new(BookmarkAllTabs),
+        BrowserShortcut::BookmarksBar => Box::new(ToggleBookmarksBar),
+        BrowserShortcut::TaskManager => Box::new(ShowTaskManager),
+        BrowserShortcut::SelectTab(place) => match place {
+            1 => Box::new(SelectTab1),
+            2 => Box::new(SelectTab2),
+            3 => Box::new(SelectTab3),
+            4 => Box::new(SelectTab4),
+            5 => Box::new(SelectTab5),
+            6 => Box::new(SelectTab6),
+            7 => Box::new(SelectTab7),
+            8 => Box::new(SelectTab8),
+            _ => Box::new(SelectLastTab),
+        },
     }
+}
+
+/// The person's own keys for commands: the default keys of a changed command do nothing, in
+/// the context they were bound in, and the new ones run it there.
+fn custom_bindings() -> Vec<KeyBinding> {
+    let keys = crate::shortcuts::current();
+    let mac = cfg!(target_os = "macos");
+    let mut bindings = Vec::new();
+    for command in &browser_core::REMAPPABLE {
+        let Some(chosen) = keys.get(command.name) else {
+            continue;
+        };
+        let context = command.context.map(|context| {
+            std::rc::Rc::new(
+                gpui::KeyBindingContextPredicate::parse(context)
+                    .expect("keymap contexts are written to parse"),
+            )
+        });
+        let bind = |keys: &str, action: Box<dyn Action>| {
+            KeyBinding::load(
+                keys,
+                action,
+                context.clone(),
+                false,
+                None,
+                &gpui::DummyKeyboardMapper,
+            )
+            .ok()
+        };
+        bindings.extend(bind(&command.default_keys(mac), Box::new(gpui::NoAction)));
+        bindings.extend(bind(chosen, action_for(command.shortcut)));
+    }
+    bindings
 }

@@ -1,14 +1,17 @@
 mod address_actions;
 mod agent;
 mod ai_groups;
+mod ai_switch;
 mod appearance;
 mod bookmark_editor;
+mod bookmark_folders;
 mod bookmarks;
 mod context_page;
 pub(crate) mod context_tabs;
 mod crash_restore;
 mod default_browser;
 mod diary;
+pub(crate) mod downloads;
 mod engine;
 mod extensions;
 mod favicons;
@@ -21,21 +24,36 @@ mod tab_previews;
 mod tab_transfer;
 
 mod navigation;
+pub(crate) mod navigation_lists;
+mod page_capture;
+mod page_popups;
 mod popup;
+mod save_page;
 
+mod describe_image;
+mod hide_elements;
+mod https_fallback;
+mod link_preview;
 mod page_interaction;
+mod page_media;
+mod private_lock;
 mod profile;
 mod profile_state;
 mod recently_closed;
 mod screen;
 mod settings;
+mod shortcuts;
+mod sign_in_bar;
 mod site_search;
 pub(crate) mod suggestions;
+mod tab_context;
 mod translation;
 mod view;
 
+pub(crate) use bookmark_folders::BookmarkEdit;
 pub(crate) use profile::ProfileWriter;
-pub(crate) use profile::{DIALS, initial_profile, initial_tabs};
+pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
+pub(crate) use settings::PasswordAction;
 
 use std::{path::PathBuf, time::Duration};
 
@@ -85,6 +103,19 @@ pub(crate) struct BrowserWindow {
     /// The counts the open shield card shows, and when it was drawn with them.
     shield_counts: Option<((u32, u32), std::time::Instant)>,
     pub(crate) page_menu: PageMenu,
+    /// The back or forward list a long press or right click on Back or Forward shows.
+    pub(crate) navigation_lists: navigation_lists::NavigationLists,
+    /// The sign-in bar's offer: save a sign-in a page sent, or use a strong password.
+    sign_in_offer: Option<sign_in_bar::SignInOffer>,
+    https_fallback: Option<https_fallback::HttpsFallback>,
+    private_lock: private_lock::PrivateLock,
+    pub(crate) fill_offer: Option<settings::FillOffer>,
+    /// Tabs and sites whose suggestion the person turned down, until the tab leaves the site.
+    pub(crate) fill_declined: Vec<(TabId, String)>,
+    /// Tabs whose page has media, whether it plays, and its title.
+    pub(crate) media_tabs: std::collections::HashMap<TabId, (bool, String)>,
+    /// The tab that shows a link's preview beside the page.
+    link_preview: Option<TabId>,
     pub(crate) rail: RailMotion,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
@@ -184,6 +215,14 @@ impl BrowserWindow {
             proxy_chip: Default::default(),
             shield_counts: None,
             page_menu: PageMenu::default(),
+            navigation_lists: Default::default(),
+            sign_in_offer: None,
+            https_fallback: None,
+            private_lock: Default::default(),
+            fill_offer: None,
+            fill_declined: Vec::new(),
+            media_tabs: Default::default(),
+            link_preview: None,
             rail: RailMotion::default(),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),
@@ -228,6 +267,12 @@ impl BrowserWindow {
         browser.refresh_default_browser(window, cx);
         cx.observe_window_activation(window, |browser, window, cx| {
             if window.is_window_active() {
+                // The system's Reduce motion may have changed while Sid was away.
+                let reduce = cx
+                    .global::<app::RuntimeSettings>()
+                    .preferences()
+                    .reduce_motion;
+                crate::chrome::motion::refresh(reduce);
                 browser.refresh_default_browser(window, cx);
                 // The key file can be changed outside Sid: look again when the person comes back.
                 if !browser.kind.is_private() {
@@ -423,12 +468,28 @@ impl BrowserWindow {
             )
     }
 
-    /// Whether the window's profile goes out through a proxy: what the app itself would
-    /// ask about the person's browsing is then not asked, as it would not take the proxy.
+    /// Whether the window offers AI features: not in a private window, and not when the
+    /// profile turned them off.
+    pub(crate) fn uses_ai(&self) -> bool {
+        !self.kind.is_private()
+            && !self.profile.preferences.ai_off
+            && app::policy::current().ai_features_enabled != Some(false)
+    }
+
+    /// Whether the window's profile goes out through a proxy, private windows of it
+    /// included: what the app itself would ask about the person's browsing is then not
+    /// asked, as it would not take the proxy.
     pub(crate) fn uses_proxy(&self, cx: &gpui::App) -> bool {
-        self.profile_id
+        self.kind
+            .source_id()
             .and_then(|id| app::directory(cx).get(id))
             .is_some_and(|profile| profile.proxy.is_some())
+    }
+
+    /// The way out of the app's own requests about this window's browsing: the one its
+    /// pages take.
+    pub(crate) fn network_route(&self, cx: &gpui::App) -> app::proxy::AppRoute {
+        app::proxy::route(self.kind.source_id(), cx)
     }
 
     pub(crate) fn dismiss_popup(&mut self) {
@@ -450,7 +511,7 @@ impl BrowserWindow {
     }
 
     pub(crate) fn show_full_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.kind.is_private() {
+        if !self.uses_ai() {
             return;
         }
         self.stop_agent("Stopped when leaving the browser.", cx);
@@ -503,8 +564,21 @@ impl BrowserWindow {
     }
 }
 
+/// The offset of local time, read at startup before any thread starts: later it cannot be
+/// read soundly, and `now_local` gives up.
+static LOCAL_OFFSET: std::sync::OnceLock<time::UtcOffset> = std::sync::OnceLock::new();
+
+pub(crate) fn set_local_offset(offset: time::UtcOffset) {
+    let _ = LOCAL_OFFSET.set(offset);
+}
+
 pub(crate) fn local_now() -> time::OffsetDateTime {
-    time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
+    match LOCAL_OFFSET.get() {
+        Some(offset) => time::OffsetDateTime::now_utc().to_offset(*offset),
+        None => {
+            time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
+        }
+    }
 }
 
 fn visible_address(tabs: &Tabs) -> String {

@@ -27,11 +27,41 @@ pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
 pub use performance::PerformancePreferences;
 pub use policy::ManagedPolicy;
-pub use runtime::{RuntimePreferences, SecureDns};
+pub use runtime::{RuntimePreferences, SecureDns, UiLanguage, remote_debugging_port};
 pub use search::{InactiveSearch, SiteSearch};
 pub use shields::{ShieldPreferences, shield_host};
 pub use site::{SitePermission, SitePreferences, SiteRule};
 pub use theme::{ThemeTint, TintColor};
+
+/// The toolbar's optional buttons, besides Home and Downloads, which the profile keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ToolbarButtons {
+    pub forward: bool,
+    pub bookmarks: bool,
+    pub history: bool,
+    pub reading_list: bool,
+    pub share: bool,
+    pub extensions: bool,
+    pub shields: bool,
+    /// The Agent button; the agent stays a shortcut away when it is hidden.
+    pub agent: bool,
+}
+
+impl Default for ToolbarButtons {
+    fn default() -> Self {
+        Self {
+            forward: true,
+            bookmarks: false,
+            history: false,
+            reading_list: false,
+            share: false,
+            extensions: true,
+            shields: true,
+            agent: true,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -60,6 +90,12 @@ pub struct BrowserPreferences {
     pub performance: PerformancePreferences,
     pub theme_tint: Option<ThemeTint>,
     pub tab_previews: TabPreviewPreferences,
+    /// Every AI feature is off for the profile: no agent panel, Full Agent, Lasso, AI tab
+    /// grouping or Ask in the address bar, and no call to a model.
+    pub ai_off: bool,
+    /// Cookies, site data, caches and visit history go when Sid quits.
+    pub clear_on_exit: bool,
+    pub toolbar: ToolbarButtons,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -129,6 +165,15 @@ pub struct WebPreferences {
     pub translation_target: String,
     pub do_not_track: bool,
     pub https_only: bool,
+    /// A ring around the element that has the keyboard, on every page.
+    pub focus_highlight: bool,
+    /// The browser the profile's pages are told they run in. Empty, Sid's own.
+    pub user_agent: String,
+    /// The time zone pages see, as an IANA name. Empty, the computer's.
+    pub time_zone: String,
+    /// Private windows hide their tabs and pages while Sid is in the background, until the
+    /// person unlocks them.
+    pub lock_private: bool,
     pub block_third_party_cookies: bool,
     pub preload_pages: bool,
     pub extended_preload: bool,
@@ -152,11 +197,57 @@ impl Default for WebPreferences {
             translation_target: "ko".into(),
             do_not_track: false,
             https_only: false,
+            focus_highlight: false,
+            user_agent: String::new(),
+            time_zone: String::new(),
+            lock_private: false,
             block_third_party_cookies: false,
             preload_pages: true,
             extended_preload: false,
         }
     }
+}
+
+/// Browsers a profile can present itself as, by key: its name and the user agent it sends.
+pub const USER_AGENTS: [(&str, &str, &str); 5] = [
+    (
+        "chrome-windows",
+        "Chrome on Windows",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    ),
+    (
+        "chrome-mac",
+        "Chrome on a Mac",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    ),
+    (
+        "safari-mac",
+        "Safari on a Mac",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15",
+    ),
+    (
+        "firefox-windows",
+        "Firefox on Windows",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0",
+    ),
+    (
+        "safari-iphone",
+        "Safari on an iPhone",
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1",
+    ),
+];
+
+/// A user agent a header can carry: printable ASCII, not too long.
+pub fn valid_user_agent(value: &str) -> bool {
+    value.len() <= 512 && value.bytes().all(|byte| (0x20..0x7f).contains(&byte))
+}
+
+/// An IANA time zone name, as `Europe/Paris` or `UTC`.
+pub fn valid_time_zone(value: &str) -> bool {
+    value.len() <= 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"/_+-".contains(&byte))
 }
 
 pub fn site_origin(input: &str) -> Option<String> {
@@ -173,4 +264,30 @@ pub fn site_origin(input: &str) -> Option<String> {
             .origin()
             .ascii_serialization(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identities_are_checked_before_they_reach_a_header() {
+        assert!(
+            USER_AGENTS
+                .iter()
+                .all(|(_, _, agent)| valid_user_agent(agent))
+        );
+        assert!(!valid_user_agent("Mozilla\r\nCookie: x"));
+        assert!(valid_time_zone("America/Argentina/Buenos_Aires"));
+        assert!(valid_time_zone("Etc/GMT+3"));
+        assert!(!valid_time_zone("Europe/Paris; rm"));
+    }
+
+    #[test]
+    fn an_older_profile_keeps_the_toolbar_it_had() {
+        let preferences: BrowserPreferences = serde_json::from_str("{}").unwrap();
+        let toolbar = preferences.toolbar;
+        assert!(toolbar.forward && toolbar.extensions && toolbar.shields && toolbar.agent);
+        assert!(!toolbar.bookmarks && !toolbar.history && !toolbar.reading_list && !toolbar.share);
+    }
 }
