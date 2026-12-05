@@ -46,6 +46,8 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 qrcode = "0.15"
 
 [dev-dependencies]
+# TestAppContext and VisualTestContext: a window that takes simulated mouse events.
+gpui = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(unix)'.dependencies]
 # The control socket: which process and user is on its other end.

@@ -294,6 +294,18 @@ pub(crate) struct DraggingTab(pub(crate) TabId);
 
 impl gpui::Global for DraggingTab {}
 
+impl DraggingTab {
+    /// Takes the record of the drag that a release of the mouse ends, if it was a tab's.
+    ///
+    /// Every release of every button asks, and almost none of them end a tab drag, so having no
+    /// record is the usual answer. `remove_global` panics without one, and a panic in a mouse
+    /// handler ends the whole browser.
+    pub(crate) fn take(cx: &mut gpui::App) -> Option<TabId> {
+        cx.has_global::<Self>()
+            .then(|| cx.remove_global::<Self>().0)
+    }
+}
+
 struct TabPreview(SharedString, Palette);
 
 impl Render for TabPreview {
