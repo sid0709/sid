@@ -80,14 +80,14 @@ A suggested order determined by looking at how many browsers support each item, 
 - **Done:** Use AI features (per profile) hides every AI entry point and stops runs; the section lists each feature's state. The agent panel's permission menu offers Read only, Ask first (the default, which asks before payments and deletions) and Auto; Read only refuses page-changing actions in the browser port, drops connected-app tools and tells the model.
 - **Estimated size:** Small–medium
 
-### 12. Korean UI (menus done 2026-12-04, compiled, not run; settings pages left)
+### 12. Korean UI (menus, bars and settings navigation done 2026-12-04, compiled, not run; settings page rows left)
 
 - **Why:** All the major browsers compared provide a Korean interface.
 - **How:** Gather screen strings in one place and add ko resources. Start with settings and menus.
 - **Done:** `locale.rs` chooses English or Korean at launch (Settings > Languages > Sid’s language, or the system's preferred language), and `locale/ko.rs` holds the Korean for the app menus, every context menu (a test checks each menu word has its Korean), the sign-in bar and download questions. **Left:** the settings pages (HTML), the agent panel, the toolbar's tooltips and the start page.
 - **Estimated size:** Medium
 
-### 13. Parallel agents and external control
+### 13. Parallel agents and external control (remote debugging port done; the rest blocked: needs a run and your decision on external control)
 
 - **Why:** Currently it is one task per window and stops if you switch tabs. There is also no channel for external agents to use.
 - **How:** As in sid-browser, keep rendering run tabs in the background, then port the CLI and MCP server (crates/cli) in stages. External connections off by default, approved per connection, always indicated.
