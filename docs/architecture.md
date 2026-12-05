@@ -2,11 +2,11 @@
 
 | Component | Ownership |
 |---|---|
-| `crates/browser-core` | Tab identity and ordering, selected tab, URL and search policy, including instant answers and tracking-parameter removal for copied links, and the restorable session. |
+| `crates/browser-core` | Tab identity and ordering, selected tab, URL and search policy, including instant answers and tracking-parameter removal for copied links, the restorable session, and the profile model for bookmarks and visit history. |
 | `crates/desktop` | GPUI windows, tab strip, toolbar, address-field editing and IME, address suggestions and commands, and the viewport used for page presentation. |
 | `crates/engine-cef` | CEF initialization, subprocess dispatch, Chromium profiles, page lifetime, engine callbacks, and native page hosting. |
-| `crates/mobile-bridge` | The UniFFI interface to the shared browser state. |
-| `apps/ios`, `apps/android` | App projects, web view lifetimes, platform events, and native browser controls. |
+| `crates/mobile-bridge` | The UniFFI interface to the shared browser state and the mobile library of bookmarks and visit history. |
+| `apps/ios`, `apps/android` | App projects, web view lifetimes, platform events, native browser controls, and the bookmark and history screens. |
 
 A navigation action goes from the app shell to the active engine page. Engine events update the matching tab by ID. The engine owns its navigation stack. Session restore reopens tab URLs and selects the previously active tab.
 
@@ -18,8 +18,10 @@ The original synthetic benchmark is available as the `render_probe` example. Des
 
 ## Mobile
 
-Both apps use the Rust tab model through generated bindings. Each tab keeps its OS-managed web view until it is closed. Android initially uses the system WebView. iOS uses WKWebView. An independently bundled Android Chromium engine and a regionally entitled iOS alternative engine would each need their own adapter.
+Both apps use the Rust tab model and the Rust library through generated bindings. Each tab keeps its OS-managed web view until it is closed. The library holds bookmarks and visit history in one JSON file per app. An app records a visit when the main frame finishes loading a web page, and the engine still owns back and forward history. The iOS target is universal, so one app runs on iPhone and iPad. Android initially uses the system WebView. iOS uses WKWebView. An independently bundled Android Chromium engine and a regionally entitled iOS alternative engine would each need their own adapter. AI features are desktop-only for now.
 
 ## Releases
 
 Cargo.lock pins CEF's Rust bindings. The SDK is matched against the version in `third_party/cef/manifest.toml`. Packaging keeps the supplied CEF copyright and license notices with the product. Validate each OS and architecture with its native toolchain before distributing.
+
+`packaging/build.py` writes one archive per desktop OS to `target/dist/<version>/`: `SID-macos-<arch>.zip`, `SID-windows-<arch>.zip`, and `SID-linux-<arch>.tar.gz`, plus `SHA256SUMS`. Windows and Linux folders carry a `.sid-package` marker. The in-app update in `crates/desktop/src/update.rs` downloads the archive for the running platform from the GitHub release with the matching version, checks its SHA-256 against `SHA256SUMS`, and replaces only a packaged copy when Sid restarts. The check trusts the checksum published with the release, not a signature.

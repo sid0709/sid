@@ -13,6 +13,7 @@ internal fun createPage(
     context: Context,
     tabId: ULong,
     changed: (ULong, WebView, Boolean) -> Unit,
+    finished: (ULong, WebView) -> Unit,
 ): WebView = WebView(context).apply {
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
@@ -26,7 +27,10 @@ internal fun createPage(
             request.isForMainFrame && !allowedPageAddress(request.url.toString())
 
         override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) = changed(tabId, view, true)
-        override fun onPageFinished(view: WebView, url: String) = changed(tabId, view, false)
+        override fun onPageFinished(view: WebView, url: String) {
+            changed(tabId, view, false)
+            finished(tabId, view)
+        }
         override fun doUpdateVisitedHistory(view: WebView, url: String, reload: Boolean) =
             changed(tabId, view, view.progress < 100)
 

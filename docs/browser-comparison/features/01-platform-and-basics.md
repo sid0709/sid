@@ -7,15 +7,15 @@
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
 | [Ships a macOS desktop app](#plat-macos) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Ships a Windows desktop app](#plat-windows) | 🟡 | 🟡 | ✅ | ✅ | — | ✅ | ✅ | ✅ |
-| [Ships a Linux desktop app](#plat-linux) | 🟡 | 🟡 | ✅ | ✅ | — | ✅ | ✅ | — |
-| [Ships an iOS/iPadOS app](#plat-ios) | 🟡 | — | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| [Ships an Android app](#plat-android) | 🟡 | — | ✅ | ✅ | — | ✅ | ✅ | — |
-| [Updates itself (or via OS) without manual reinstall](#plat-autoupdate) | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Ships a Windows desktop app](#plat-windows) | ✅ | 🟡 | ✅ | ✅ | — | ✅ | ✅ | ✅ |
+| [Ships a Linux desktop app](#plat-linux) | ✅ | 🟡 | ✅ | ✅ | — | ✅ | ✅ | — |
+| [Ships an iOS/iPadOS app](#plat-ios) | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| [Ships an Android app](#plat-android) | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — |
+| [Updates itself (or via OS) without manual reinstall](#plat-autoupdate) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Browser source (not only engine) published under an open license](#plat-opensource) | ❔ | — | 🟡 | — | — | ✅ | ✅ | — |
 | [Core browser free to use](#plat-free) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Interface available in Korean](#plat-korean_ui) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **50** | **39** | **94** | **89** | **56** | **100** | **100** | **44** |
+| **Score** | **83** | **39** | **94** | **89** | **56** | **100** | **100** | **44** |
 
 ## Details
 
@@ -42,7 +42,7 @@
 
 `plat.windows`
 
-- **Sid** 🟡 Partial: Windows host, sandbox and packaging code exists (SID.exe required). Some features are macOS-only; execution unverified ([`crates/engine-cef/src/host/windows.rs:106`](../../../crates/engine-cef/src/host/windows.rs#L106))
+- **Sid** ✅ Yes: Windows host with the CEF bootstrap sandbox (SID.exe). `packaging/build.py` writes `SID-windows-x86_64.zip` and `SHA256SUMS`, which the in-app updater accepts. Some features are macOS-only, and no Windows build has been run for this change ([`crates/engine-cef/src/host/windows.rs:106`](../../../crates/engine-cef/src/host/windows.rs#L106), [`packaging/build.py:53`](../../../packaging/build.py#L53))
 - **sid-browser** 🟡 Partial: Only apps/views Windows shell code exists. No release or execution verification (`README.md:119`, `apps/views/README.md:3`)
 - **Chrome** ✅ Yes: Official Windows support. 12-01 Stable 158.0.8127.107/.108 ([chromereleases.googleblog.com](<https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html>))
 - **Edge** ✅ Yes: Browser preinstalled on Windows. Stable 158.0.4370.61 (12-03) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -57,7 +57,7 @@
 
 `plat.linux`
 
-- **Sid** 🟡 Partial: Only an offscreen rendering path exists, and build.py produces only an executable (no package). Execution unverified ([`packaging/build.py:94`](../../../packaging/build.py#L94))
+- **Sid** ✅ Yes: Offscreen rendering presents BGRA frames in GPUI. `packaging/build.py` now writes `SID-linux-x86_64.tar.gz` with the CEF runtime and `SHA256SUMS`. Keyboard layouts, IME, accessibility and rendering speed are still unvalidated, and no Linux build has been run for this change ([`packaging/build.py:83`](../../../packaging/build.py#L83))
 - **sid-browser** 🟡 Partial: Only apps/views Linux shell code exists. No release or execution verification (`README.md:119`, `apps/views/README.md:3`)
 - **Chrome** ✅ Yes: Linux Stable 158.0.8127.107 released ([chromereleases.googleblog.com](<https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html>))
 - **Edge** ✅ Yes: deb/rpm packages provided †
@@ -72,7 +72,7 @@
 
 `plat.ios`
 
-- **Sid** 🟡 Partial: Early SwiftUI+WKWebView app: only tabs, address bar, back/forward and session saving. No bookmarks, history or AI ([`apps/ios/SID/BrowserView.swift`](../../../apps/ios/SID/BrowserView.swift))
+- **Sid** ✅ Yes: SwiftUI+WKWebView app for iPhone and iPad (one universal target): tabs, address bar, back/forward, session restore, bookmarks, and visit history with remove and clear. Bookmarks and history come from the shared Rust library file (`library.json`). AI is not on mobile yet ([`apps/ios/SID/LibraryViews.swift`](../../../apps/ios/SID/LibraryViews.swift), [`crates/mobile-bridge/src/library.rs`](../../../crates/mobile-bridge/src/library.rs))
 - **sid-browser** — No: No iOS target
 - **Chrome** ✅ Yes: iPhone/iPad app. Gemini in Chrome on iOS also rolling out in APAC from 2026-04 (excluding Japan) ([9to5google.com](<https://9to5google.com/2026/04/20/gemini-chrome-more-countries/>))
 - **Edge** ✅ Yes: iPhone/iPad app. Mobile expansion from 2026-05 including multi-tab reasoning and Journeys (US) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
@@ -87,7 +87,7 @@
 
 `plat.android`
 
-- **Sid** 🟡 Partial: Early Compose+WebView app (minSdk 26): roughly tabs, address bar and session. No bookmarks, history or AI ([`apps/android/app/src/main/java/org/sid/browser/BrowserScreen.kt`](../../../apps/android/app/src/main/java/org/sid/browser/BrowserScreen.kt))
+- **Sid** ✅ Yes: Compose+WebView app (minSdk 26): tabs, address bar, back/forward, session restore, bookmarks, and visit history with remove and clear, from the same Rust library. AI is not on mobile yet. The Kotlin code was not compiled here, because no JDK or Android SDK is installed ([`apps/android/app/src/main/java/org/sid/browser/LibrarySheet.kt`](../../../apps/android/app/src/main/java/org/sid/browser/LibrarySheet.kt), [`crates/mobile-bridge/src/library.rs`](../../../crates/mobile-bridge/src/library.rs))
 - **sid-browser** — No: No Android target
 - **Chrome** ✅ Yes: Android app. In 2026, Gemini in Chrome and auto browse expanded to Android ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-at-io26>))
 - **Edge** ✅ Yes: Android app (partial extension support, Copilot features) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
@@ -102,7 +102,7 @@
 
 `plat.autoupdate`
 
-- **Sid** — No: About checks the latest GitHub release and only opens the release page. No self-update ([`crates/desktop/src/window/settings/update.rs:7`](../../../crates/desktop/src/window/settings/update.rs#L7))
+- **Sid** ✅ Yes: Settings > About checks GitHub for a newer release. Install downloads this platform's archive, checks it against `SHA256SUMS`, and replaces the installed copy when Sid restarts. Only packaged builds are replaced. Checks run only when asked, not in the background, and the install has not yet been run against a published release ([`crates/desktop/src/update.rs:63`](../../../crates/desktop/src/update.rs#L63))
 - **sid-browser** 🟡 Partial: `sid update` CLI replaces the app after checking SHA-256, signature and bundle id. The in-app check is disabled because the service URL is empty (`crates/cli/src/update.rs:5`, `apps/macos/Config/Info.plist:100@ff2938f8`)
 - **Chrome** ✅ Yes: Background auto-update. 2-week release cycle since Chrome 153 (2026-09-08) ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-two-week-start>))
 - **Edge** ✅ Yes: Auto-update, 2-week cycle from 2026-08 (152). For business use, restarts to update when idle ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

@@ -2,7 +2,7 @@
 
 SID is a tabbed browser with a shared Rust core. The desktop app combines GPUI with Chromium Embedded Framework (CEF). Android uses the Chromium-based system WebView. iOS uses WebKit.
 
-The browser supports address and search input, tab creation, switching and closing, back and forward, reload and stop, and restoring open tabs and the selected tab. Chromium owns live page history, cookies, and browsing data on desktop. The Android and iOS apps let their system engines manage page data.
+The browser supports address and search input, tab creation, switching and closing, back and forward, reload and stop, and restoring open tabs and the selected tab. Chromium owns live page history, cookies, and browsing data on desktop. The Android and iOS apps let their system engines manage page data, and keep bookmarks and visit history in a `library.json` file through the shared Rust core.
 
 ## Build desktop
 
@@ -16,9 +16,11 @@ python3 packaging/build.py
 |---|---|
 | macOS | Open `target/SID.app`. The builder includes the framework and helper apps and verifies the signature: ad hoc, or with `SID_SIGN_IDENTITY` set to a Developer ID Application identity, signed with the hardened runtime and the helpers' entitlements (`packaging/macos/entitlements.py`). With `SID_NOTARY_PROFILE` also set to a `notarytool` keychain profile, the app is notarized and stapled. |
 | Windows | Run `target/SID-windows/SID.exe`. The package uses CEF's Windows executable to provide its Chromium sandbox broker. |
-| Linux | Run `target/release/sid` from its directory with the accompanying CEF runtime files. Use a graphical Wayland or X11 session with Chromium's sandbox available. |
+| Linux | Run `target/SID-linux/sid`. The folder carries the CEF runtime files next to the executable. Use a graphical Wayland or X11 session with Chromium's sandbox available. |
 
 On Linux install your distribution's GPUI dependencies for X11/Wayland, Vulkan, ALSA, fontconfig, and xkbcommon, plus the shared libraries required by CEF. On Windows install the MSVC developer tools and Windows SDK. On macOS install Xcode and its Metal toolchain.
+
+Each build also writes release archives to `target/dist/<version>/`: `SID-macos-<arch>.zip`, `SID-windows-<arch>.zip` and `SID-linux-<arch>.tar.gz`, plus `SHA256SUMS`. Publish them as assets of a GitHub release tagged with the version in `Cargo.toml`. Packaged builds check that release from **Settings > About > Check** and can install it in place. Development builds are never replaced, and nothing is checked in the background.
 
 Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. A first run starts with the start page and an empty library; set `SID_DEMO=1` for that run to get sample tabs and bookmarks instead. Visit history keeps 10,000 pages in `history.jsonl` beside each profile's `browser.json`. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, **R** to reload (with **Shift** to skip the cache), **P** to print, **1**–**8** for a tab by its place and **9** for the last tab, and **comma** for Settings (`sid://settings`). Use **Ctrl+Tab** to cycle tabs. Long press or right-click Back or Forward for the list of pages that way.
 
@@ -38,9 +40,9 @@ The Agent Panel uses `sid-harness` and sends your prompt and the current page's 
 
 ## Build mobile
 
-**iOS** requires Xcode and the applicable Rust target. Run `apps/ios/prepare.sh simulator` for the host's simulator architecture, or `apps/ios/prepare.sh device` for arm64. Open `apps/ios/SID.xcodeproj` and choose the matching destination. Device builds need your normal Xcode signing configuration.
+**iOS** requires Xcode and the applicable Rust target. Run `apps/ios/prepare.sh simulator` for the host's simulator architecture, or `apps/ios/prepare.sh device` for arm64. Open `apps/ios/SID.xcodeproj` and choose the matching destination. Device builds need your normal Xcode signing configuration. The app is universal and runs on iPhone and iPad.
 
-**Android** requires JDK 17, Gradle compatible with AGP 8.11, Android SDK 35, the NDK, and `cargo-ndk`. Install the Rust targets for the ABIs you build. Run `apps/android/prepare.sh arm64-v8a` for a typical device or `apps/android/prepare.sh x86_64` for an x86-64 emulator, then run `gradle -p apps/android :app:assembleDebug`.
+**Android** requires JDK 17, Gradle compatible with AGP 8.11, Android SDK 35, the NDK, and `cargo-ndk`. Install the Rust targets for the ABIs you build. Run `apps/android/prepare.sh arm64-v8a` for a typical device or `apps/android/prepare.sh x86_64` for an x86-64 emulator, then run `gradle -p apps/android :app:assembleDebug`. Bookmarks and history are kept in `library.json` in the app's files folder.
 
 ## Development
 

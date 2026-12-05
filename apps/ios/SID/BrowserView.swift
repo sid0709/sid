@@ -4,6 +4,8 @@ import WebKit
 struct BrowserView: View {
     @StateObject private var browser = BrowserStore()
     @FocusState private var editing: Bool
+    @State private var showingBookmarks = false
+    @State private var showingHistory = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,6 +23,12 @@ struct BrowserView: View {
         }
         .onChange(of: browser.state.active?.address) {
             if !editing { syncAddress() }
+        }
+        .sheet(isPresented: $showingBookmarks) {
+            BookmarksView(browser: browser)
+        }
+        .sheet(isPresented: $showingHistory) {
+            HistoryView(browser: browser)
         }
     }
 
@@ -56,7 +64,7 @@ struct BrowserView: View {
     }
 
     private var addressBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Button("Back", systemImage: "chevron.left", action: browser.back)
                 .disabled(browser.state.active?.canGoBack != true)
             Button("Forward", systemImage: "chevron.right", action: browser.forward)
@@ -73,14 +81,31 @@ struct BrowserView: View {
                     browser.navigate(browser.address)
                 }
             Button(
+                browser.activeIsBookmarked ? "Remove bookmark" : "Bookmark",
+                systemImage: browser.activeIsBookmarked ? "star.fill" : "star",
+                action: browser.toggleBookmark
+            )
+            .disabled(!canBookmark)
+            Button(
                 browser.state.active?.loading == true ? "Stop" : "Reload",
                 systemImage: browser.state.active?.loading == true ? "xmark" : "arrow.clockwise",
                 action: browser.reload
             )
+            Menu {
+                Button("Bookmarks", systemImage: "book") { showingBookmarks = true }
+                Button("History", systemImage: "clock") { showingHistory = true }
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
         }
         .labelStyle(.iconOnly)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
+    }
+
+    private var canBookmark: Bool {
+        guard let address = browser.state.active?.address else { return false }
+        return address != "about:blank"
     }
 
     private func syncAddress() {

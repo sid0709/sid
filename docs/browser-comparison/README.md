@@ -1,6 +1,6 @@
 # Browser comparison guide
 
-Sid compared with sid-browser, Chrome, Edge, Safari, Firefox, Brave and Aside across 203 features. Snapshot of 2026-12-04: Sid judged at commit `3805e53`, with the tabs, address bar and system integration rows updated for that day's work, and the rows the `feat/gap-closing` branch changed judged again on its code (see [progress](progress.md)); sid-browser at 2.121.0 (`ff2938f8`).
+Sid compared with sid-browser, Chrome, Edge, Safari, Firefox, Brave and Aside across 203 features. Snapshot of 2026-12-04: Sid judged at commit `3805e53`, with the tabs, address bar and system integration rows updated for that day's work, the rows the `feat/gap-closing` branch changed judged again on its code (see [progress](progress.md)), and the platform and mobile rows judged again for the self-update, release archive and mobile library work (see [sid-gaps](sid-gaps.md#completed)); sid-browser at 2.121.0 (`ff2938f8`).
 
 Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Firefox, Brave and Aside across 203 items. The two Sids were judged by reading source code, and the rest are based on official documentation, press coverage and some background knowledge. None of the browsers were run for testing.
 
@@ -19,8 +19,8 @@ Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Fire
 ## Key findings
 
 1. **Sid's weapon is its AI agent.** Its AI category score is 78, higher than Chrome (60), Edge (57), Brave (55), Firefox (36) and Safari (31). The core is asking directly with Lasso, a Memory Vault that does not give secret values to the model, approval and asking back, and your own API key. Aside (95) and sid-browser (78) are further ahead. Outside AI, built-in ad blocking (partial only in Chrome and Edge, extensions in Safari and Firefox) and the newly added per-profile proxy stand out.
-2. **Everyday fundamentals are mostly closed.** The overall score excluding platforms is 77 for Sid and 70–80 for the other five major browsers. There are 8 items that 4 or more of them support but Sid lacks, and 13 that it only half supports; most of them need credentials, licences, a service or a platform Sid does not build for yet. Passwords and autofill (78) and page tools (76) caught up on 2026-12-04 (compiled, not run).
-3. **What is left needs outside help.** Signing and self-update need a Developer ID and an update-signing key, Safe Browsing a list supplier, H.264 and DRM licences, Windows and Linux builds their machines; external control (the `sid` page commands and `sid mcp`, with an approval per program) was added on 2026-12-05, compiled, not run ([external-control.md](../external-control.md)). [progress.md](progress.md) lists each with what it needs. On Windows and Linux popups still lose their opener.
+2. **Everyday fundamentals are mostly closed.** The overall score excluding platforms is 77 for Sid and 70–80 for the other five major browsers. There are 7 items that 4 or more of them support but Sid lacks, and 9 that it only half supports; most of them need credentials, licences, a service or a Windows or Linux machine to run on. Passwords and autofill (78) and page tools (76) caught up on 2026-12-04 (compiled, not run).
+3. **What is left needs outside help.** Signing needs a Developer ID (the in-app update added on 2026-12-04 trusts only the release's `SHA256SUMS` until then), Safe Browsing a list supplier, H.264 and DRM licences, and the Windows, Linux, iOS and Android apps machines to run on; external control (the `sid` page commands and `sid mcp`, with an approval per program) was added on 2026-12-05, compiled, not run ([external-control.md](../external-control.md)). [progress.md](progress.md) lists each with what it needs. On Windows and Linux popups still lose their opener.
 4. **sid-browser was the closest shortcut.** It was the model for much of the 2026-12-04 work, and the gap list notes its implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
 5. **Check the version before referring to sid-browser.** The latest commit e4b2a110 (2.124.0) deletes the Swift app and is moving to a Rust shell, so this comparison is based on the preceding 2.121.0 (ff2938f8). Even in 2.121.0 the service address is empty, so sync, dangerous site list and in-app update do not work, and mock keychain is used for cookie encryption.
 6. **The market's topic is how to control AI.** Firefox added a switch to turn AI off, Safari 27 added tab Topics, page watching and an MCP server, and Chrome's auto browse is paid and region-limited. Edge removed Copilot Mode and Collections, and ChatGPT Atlas (August 9) and Arc (December 22) are shutting down.
@@ -44,7 +44,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 | Category (features) | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
-| [Platform and basics](features/01-platform-and-basics.md) (9) | 50 | 39 | 94 | 89 | 56 | 100 | 100 | 44 |
+| [Platform and basics](features/01-platform-and-basics.md) (9) | 83 | 39 | 94 | 89 | 56 | 100 | 100 | 44 |
 | [Tabs and windows](features/02-tabs-and-windows.md) (24) | 100 | 88 | 83 | 90 | 88 | 90 | 92 | 92 |
 | [Address bar and search](features/03-address-bar-and-search.md) (16) | 100 | 84 | 88 | 88 | 63 | 97 | 97 | 69 |
 | [Page tools](features/04-page-tools.md) (25) | 76 | 70 | 86 | 90 | 90 | 80 | 78 | 64 |
@@ -70,7 +70,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 7. ~~[Complete address bar suggestions](sid-gaps.md#suggested-order) (Small–medium)~~ done 2026-12-04
 8. ~~[Download controls and warnings](sid-gaps.md#suggested-order) (Medium)~~ done 2026-12-04 except dragging files out; compiled, not run
 9. ~~[Complete the password flow](sid-gaps.md#suggested-order) (Medium–large)~~ save and generate done 2026-12-04, compiled, not run
-10. [Distribution trust: updates, signing, dangerous site warnings](sid-gaps.md#suggested-order) (Large)
+10. [Distribution trust: background updates, signing, dangerous site warnings](sid-gaps.md#suggested-order) (Large; in-app updates done 2026-12-04)
 11. ~~[AI off switch and permission modes](sid-gaps.md#suggested-order) (Small–medium)~~ done 2026-12-04, compiled, not run
 12. [Korean UI](sid-gaps.md#suggested-order) (Medium): menus and bars done 2026-12-04, settings pages left
 13. [Parallel agents and external control](sid-gaps.md#suggested-order) (Large)

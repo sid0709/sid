@@ -20,6 +20,7 @@ mod services;
 mod shortcuts;
 mod sidebar;
 mod toolbar;
+mod update;
 mod vault;
 mod viewport;
 mod window;

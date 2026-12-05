@@ -10,6 +10,7 @@ the ticket is stapled to it.
 import argparse
 import os
 import plistlib
+import re
 import shutil
 import struct
 import subprocess
@@ -31,14 +32,19 @@ ICON_RESOURCES = (
 )
 
 
-def plist(bundle, name, identifier):
+def workspace_version():
+    text = (ROOT / "Cargo.toml").read_text()
+    return re.search(r'^version = "([^"]+)"', text, re.MULTILINE).group(1)
+
+
+def plist(bundle, name, identifier, version):
     info = {
         "CFBundleExecutable": name,
         "CFBundleIdentifier": identifier,
         "CFBundleName": name,
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.1.0",
-        "CFBundleVersion": "1",
+        "CFBundleShortVersionString": version,
+        "CFBundleVersion": version,
         "LSMinimumSystemVersion": "13.0",
         "NSHighResolutionCapable": True,
     }
@@ -109,7 +115,7 @@ def notarize(app):
     subprocess.run(["xcrun", "stapler", "staple", str(app)], check=True)
 
 
-def build_bundle(binary, sdk, output):
+def build_bundle(binary, sdk, output, version):
     framework = next((candidate for candidate in (
         sdk / "Release" / FRAMEWORK, sdk / FRAMEWORK,
     ) if candidate.is_dir()), None)
@@ -121,7 +127,7 @@ def build_bundle(binary, sdk, output):
     if staging.exists():
         shutil.rmtree(staging)
     executable(staging, "SID", binary)
-    plist(staging, "SID", "org.sid.browser")
+    plist(staging, "SID", "org.sid.browser", version)
     install_icon(staging)
     frameworks = staging / "Contents/Frameworks"
     frameworks.mkdir()
@@ -135,7 +141,7 @@ def build_bundle(binary, sdk, output):
         name = f"SID Helper{suffix}"
         helper = frameworks / f"{name}.app"
         executable(helper, name, binary)
-        plist(helper, name, f"org.sid.browser.helper{identifier_suffix}")
+        plist(helper, name, f"org.sid.browser.helper{identifier_suffix}", version)
         sign(helper, entitlements.HELPERS[suffix])
 
     licenses = staging / "Contents/Resources/CEF"
@@ -155,6 +161,7 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--cef-sdk", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("target/SID.app"))
+    parser.add_argument("--version", default=workspace_version(), help="Bundle version, matching the release tag")
     args = parser.parse_args()
-    build_bundle(args.binary, args.cef_sdk, args.output)
+    build_bundle(args.binary, args.cef_sdk, args.output, args.version)
     print(args.output.resolve())

@@ -61,7 +61,7 @@
 
 `lib.manager`
 
-- **Sid** ✅ Yes: sid://settings/bookmarks: the folder tree (New Folder, New Folder Inside, Rename, Delete), Edit a bookmark (name and address, in any folder), Move a bookmark (into any folder or to the top), Export, and the search list of every bookmark; edit and move are also in the bar's context menus (2026-12-04, compiled, not run) ([`crates/browser-core/src/profile/bookmark_tree.rs`](../../../crates/browser-core/src/profile/bookmark_tree.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
+- **Sid** ✅ Yes: sid://settings/bookmarks: the folder tree (New Folder, New Folder Inside, Rename, Delete), Edit a bookmark (name and address, in any folder), Move a bookmark (into any folder or to the top), Export, and the search list of every bookmark; edit and move are also in the bar's context menus (2026-12-04, compiled, not run). iOS and Android show the same bookmarks as a flat list with remove, and no edit or move ([`crates/mobile-bridge/src/library.rs`](../../../crates/mobile-bridge/src/library.rs), [`crates/browser-core/src/profile/bookmark_tree.rs`](../../../crates/browser-core/src/profile/bookmark_tree.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
 - **sid-browser** ✅ Yes: ⌥⌘B sid://bookmarks manager (`apps/macos/Sources/App/Browser/SidPages.swift:152@ff2938f8`)
 - **Chrome** ✅ Yes: chrome://bookmarks: search, organize by dragging, sort †
 - **Edge** ✅ Yes: edge://favorites: search, organize, remove duplicate favorites †
@@ -121,7 +121,7 @@
 
 `lib.history`
 
-- **Sid** ✅ Yes: History page grouped by day (Today, Yesterday, dates; imported pages under Earlier) with search. Up to 10,000 pages, one entry a page, kept in `history.jsonl` beside the profile so a visit adds one line (2026-12-04, compiled, not run) ([`crates/desktop/src/pages/settings/history_days.rs`](../../../crates/desktop/src/pages/settings/history_days.rs), [`crates/browser-core/src/profile/history.rs`](../../../crates/browser-core/src/profile/history.rs))
+- **Sid** ✅ Yes: History page grouped by day (Today, Yesterday, dates; imported pages under Earlier) with search. Up to 10,000 pages, one entry a page, kept in `history.jsonl` beside the profile so a visit adds one line (2026-12-04, compiled, not run). iOS and Android keep the same history, up to 10,000 pages, as a list without search, and can remove entries or clear it ([`crates/mobile-bridge/src/library.rs`](../../../crates/mobile-bridge/src/library.rs), [`crates/desktop/src/pages/settings/history_days.rs`](../../../crates/desktop/src/pages/settings/history_days.rs), [`crates/browser-core/src/profile/history.rs`](../../../crates/browser-core/src/profile/history.rs))
 - **sid-browser** ✅ Yes: ⌘Y search and delete visit history (`apps/macos/Sources/App/App/SidBrowserApp.swift:305@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘Y: by date, with search. Pages visited by auto browse are marked with a Gemini icon ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
 - **Edge** ✅ Yes: History page: by date, search, tabs from other devices †

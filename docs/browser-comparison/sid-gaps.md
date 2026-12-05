@@ -2,6 +2,18 @@
 
 [← Guide](README.md)
 
+## Completed
+
+Completed on 2026-12-04 on the `feat/platform-parity` branch, merged into `main` on 2026-12-05. These items came from the platform and basics tables below. Their rows in [features/01](features/01-platform-and-basics.md) are now ✅.
+
+| Item | What was done | What is left |
+|---|---|---|
+| Ships a Windows desktop app | `packaging/build.py` writes `SID-windows-x86_64.zip` with a `.sid-package` marker and `SHA256SUMS` | Not built or run on Windows. Some features are still macOS-only |
+| Ships a Linux desktop app | `packaging/build.py` writes `SID-linux-x86_64.tar.gz` with the CEF runtime, marker and `SHA256SUMS` | Not built or run on Linux. Keyboard layouts, IME, accessibility, rendering speed, and Chromium sandbox setup on user machines are unvalidated |
+| Updates itself without manual reinstall | Settings > About > Check downloads the platform archive, verifies it against `SHA256SUMS`, and replaces the packaged copy on restart. Development builds are never replaced | Starts only when the user asks, with no background checks. Not yet run against a published release. Trust rests on the release checksum, not a signature |
+| Ships an iOS/iPadOS app | One universal target for iPhone and iPad, with bookmarks, visit history (remove and clear), and a bookmark star. Both use the shared Rust library in `library.json` | No AI on mobile. Type-checked against the simulator SDK, not run in a simulator |
+| Ships an Android app | Bookmarks, visit history (remove and clear), and a bookmark star, from the same Rust library | No AI on mobile. Not compiled here, because no JDK or Android SDK is installed |
+
 ## Suggested order
 
 A suggested order determined by looking at how many browsers support each item, the harm when it is missing, and whether a reference implementation exists. Sizes are rough guesses from reading code and are not firm estimates.
@@ -66,11 +78,12 @@ A suggested order determined by looking at how many browsers support each item, 
 - **Done:** the page bridge reports a sign-in an HTTPS page sends (form submit, Enter in a password field, or a click on a button by a filled one) and a new password field taking the keyboard; the browser takes the origin from the frame. A bar under the toolbar offers Save/Update/Never/Not Now, or Use Strong Password, which fills and saves at once. Settings > Sign-ins has Offer to save passwords. **Left:** suggestions under the field while typing, and passkeys (need a run).
 - **Estimated size:** Medium–large
 
-### 10. Distribution trust: updates, signing, dangerous site warnings (blocked: needs credentials and a service)
+### 10. Distribution trust: background updates, signing, dangerous site warnings (blocked: needs credentials and a service)
 
-- **Why:** There is no self-update, signing is ad-hoc, and there is no Safe Browsing.
-- **How:** Do signed and notarized distribution and verify-then-replace updates first. For the dangerous site list, decide the supply method first (sid-browser has only the client, with an empty service).
-- **Prepared:** `packaging/macos/bundle.py` signs with a Developer ID identity, the hardened runtime and the helpers' entitlements when `SID_SIGN_IDENTITY` is set, and notarizes and staples when `SID_NOTARY_PROFILE` is also set (not run: no identity here). **Blocked:** signing needs an Apple Developer ID Application certificate in the keychain and notary credentials (`xcrun notarytool store-credentials`); self-update needs signed release artifacts plus an update manifest signed with a key whose public half ships in Sid, so a download is verified before it replaces the app; Safe Browsing needs an API key (Google Safe Browsing v4/v5) or another list supplier, and a decision on which.
+- **Status:** In-app updates and release archives are done (2026-12-04; unit-tested, not yet run against a published release). Signing, background checks and dangerous site warnings remain.
+- **Why:** Updates start only when the user asks, signing is ad-hoc, and there is no Safe Browsing.
+- **How:** Do signed and notarized distribution first, since the in-app update trusts only the release's SHA256SUMS. Then add background checks, after deciding how they use the profile proxy, because the check does not go through it today. For the dangerous site list, decide the supply method first (sid-browser has only the client, with an empty service).
+- **Prepared:** `packaging/macos/bundle.py` signs with a Developer ID identity, the hardened runtime and the helpers' entitlements when `SID_SIGN_IDENTITY` is set, and notarizes and staples when `SID_NOTARY_PROFILE` is also set (not run: no identity here). **Blocked:** signing needs an Apple Developer ID Application certificate in the keychain and notary credentials (`xcrun notarytool store-credentials`); a signature check on updates needs signed release artifacts plus an update manifest signed with a key whose public half ships in Sid, so a download is verified before it replaces the app; Safe Browsing needs an API key (Google Safe Browsing v4/v5) or another list supplier, and a decision on which.
 - **Estimated size:** Large
 
 ### 11. AI off switch and permission modes (done 2026-12-04, compiled, not run)
@@ -112,17 +125,16 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 - Link handling: on macOS a page's popup (sign-in, payment) now becomes a tab right after its opener and keeps `window.opener`; on Windows and Linux it still opens as a new tab with the opener severed (2026-12-04, compiled, not run). ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run. A background tab from ⌘ or middle click starts loading at once.
 - Gaps in everyday basics: hard reload, ⌘1–9, the back/forward list and the menus' ⌘P, ⌥⌘U, ⇧⌘D, ⇧⌘B and ⇧Esc shortcuts work as of 2026-12-04 (compiled, not run). Search suggestions are off by default, and there is no macOS Edit or Window menu.
 - Data safety: the session is written as tabs change (at most every 2 seconds), after an abnormal exit the next launch asks whether to restore the session, and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history keeps 10,000 pages, and the sample tabs and bookmarks come only with `SID_DEMO=1` (2026-12-04, compiled, not run).
-- Downloads, security and distribution: downloads can be paused, resumed, canceled and retried, and programs and plain-HTTP files wait for Keep or Discard (2026-12-04, compiled, not run); no Safe Browsing or auto-update. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
+- Downloads, security and distribution: downloads can be paused, resumed, canceled and retried, and programs and plain-HTTP files wait for Keep or Discard (2026-12-04, compiled, not run); no Safe Browsing or background auto-update (Settings > About installs an update only when asked). The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
 - Passwords and extensions: save/update, strong passwords, suggestions when a field gets focus, TOTP codes, CSV import/export, Touch ID before showing or exporting, and a breach check as of 2026-12-04 (compiled, not run); no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: an OpenRouter or OpenAI key, or a local OpenAI-compatible server (2026-12-04, compiled, not run); 1 task per window that stops if the active tab changes, no parallel or scheduled tasks (blocked: needs a run), and Google integration requires the user's own OAuth client.
 - Unfinished UI: wired up or hidden as of 2026-12-04 (compiled, not run): sid:// pages without a panel say so, settings search lists only real features, and the Full Agent's microphone, Today and demo show only in the demo.
 - Accessibility and localization: menus, bars, settings navigation and page titles can be Korean as of 2026-12-04 (compiled, not run), the settings pages' rows and the agent's messages are English; Reduce motion, the focus highlight and image descriptions are in; screen reader support of its own GPUI screens is unverified.
 
-## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 8
+## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 7
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
-| [Updates itself (or via OS) without manual reinstall](features/01-platform-and-basics.md#plat-autoupdate) | — About checks the latest GitHub release and only opens the release page. No self-update | 🟡 `sid update` CLI replaces the app after checking SHA-256, signature and bundle id. The in-app check is disabled because the service URL is empty<br>`crates/cli/src/update.rs:5`, `apps/macos/Config/Info.plist:100@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Install a site as an app / web app](features/04-page-tools.md#page-web_apps) | — No feature to install sites as apps | — No installing sites as apps (PWA) | Chrome, Edge, Safari, Brave |
 | [Drag a finished download into other apps](features/05-bookmarks-history-and-downloads.md#lib-download_drag) | — No drag-and-drop of download items | — 2.75.1's drag-and-drop of completed files disappeared after the download list moved to a web page<br>`apps/macos/Sources/App/Browser/Downloads.swift:390@ff2938f8`, `apps/views/ui/shell/downloads.js` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Safe browsing / phishing protection](features/08-privacy-and-security.md#priv-safe_browsing) | — No setting or malicious site list. CEF does not provide Chrome Safe Browsing | 🖼️ Dangerous site warning UI exists but there is no service URL to receive the threat list<br>`crates/core/src/threats.rs:59` | Chrome, Edge, Safari, Firefox, Brave |
@@ -131,15 +143,11 @@ All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧�
 | [Standard WebDriver / BiDi support](features/11-developer-tools.md#dev-webdriver) | —  | — No WebDriver/chromedriver support | Chrome, Edge, Safari, Firefox, Brave |
 | [Plays H.264/AAC and DRM (Widevine/FairPlay) video](features/12-performance-and-media.md#perf-proprietary_codecs) | — Uses the CEF standard minimal distribution: H.264/AAC and DRM presumed unsupported (execution unverified) | 🟡 H.264/AAC included in the own engine build. Widevine DRM playback (Netflix etc.) unverified<br>`engine/build.sh:417` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Partial basics (at least 4 support it; Sid is partial): 13
+## Partial basics (at least 4 support it; Sid is partial): 9
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
 | [Interface available in Korean](features/01-platform-and-basics.md#plat-korean_ui) | 🟡 Menus, context menus, the bars (sign-in, autofill, HTTPS, link preview, private lock), download questions, the settings navigation and page titles, and the Sid panel's header in Korean (Settings > Languages, or a Korean system); the settings pages' own rows, the agent's messages and the start page are still English (2026-12-04, compiled, not run) ([`crates/desktop/src/locale/ko.rs`](../../../crates/desktop/src/locale/ko.rs)) | 🟡 App strings in ko.lproj are only 153 machine-translated lines (key menus missing). Shared settings pages are fully in ko<br>`apps/macos/Sources/App/App/AppLanguages.swift:8@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave |
-| [Ships a Windows desktop app](features/01-platform-and-basics.md#plat-windows) | 🟡 Windows host, sandbox and packaging code exists (SID.exe required). Some features are macOS-only; execution unverified | 🟡 Only apps/views Windows shell code exists. No release or execution verification<br>`README.md:119`, `apps/views/README.md:3` | Chrome, Edge, Firefox, Brave, Aside |
-| [Ships a Linux desktop app](features/01-platform-and-basics.md#plat-linux) | 🟡 Only an offscreen rendering path exists, and build.py produces only an executable (no package). Execution unverified | 🟡 Only apps/views Linux shell code exists. No release or execution verification<br>`README.md:119`, `apps/views/README.md:3` | Chrome, Edge, Firefox, Brave |
-| [Ships an iOS/iPadOS app](features/01-platform-and-basics.md#plat-ios) | 🟡 Early SwiftUI+WKWebView app: only tabs, address bar, back/forward and session saving. No bookmarks, history or AI | — No iOS target | Chrome, Edge, Safari, Firefox, Brave |
-| [Ships an Android app](features/01-platform-and-basics.md#plat-android) | 🟡 Early Compose+WebView app (minSdk 26): roughly tabs, address bar and session. No bookmarks, history or AI | — No Android target | Chrome, Edge, Firefox, Brave |
 | [Clear browsing data by range and type](features/05-bookmarks-history-and-downloads.md#lib-clear_data) | 🟡 Choose items and time range in Settings > Privacy. Cookies, cache etc. only for all time | ✅ Settings > Privacy: choose time range; history, downloads, cookies, cache, passwords, autofill, permissions, conversations<br>`apps/views/ui/shell/settings/privacy.js:139` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Sync bookmarks, history, tabs, passwords across devices](features/06-profiles-and-sync.md#sync-account) | 🟡 No account sync. Manual WebDAV (HTTPS) Merge & sync: only bookmarks, history, reading list and shortcuts | 🖼️ E2EE sync client and UI exist but do not work because the service URL is empty. No server code<br>`apps/macos/Config/Info.plist:100`, `crates/core/src/sync/service.rs:109` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Manage / enable / remove extensions](features/09-customization-and-extensions.md#cust-ext_manage) | 🟡 Opens chrome://extensions in a separate window; list, details and shortcuts | ✅ sid://extensions (Chromium extension management page)<br>`apps/macos/Sources/App/Browser/SidPages.swift:54@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |

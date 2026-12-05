@@ -8,6 +8,7 @@
         100000000000000000000002 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserView.swift; sourceTree = "<group>"; };
         100000000000000000000003 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserStore.swift; sourceTree = "<group>"; };
         100000000000000000000004 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserPage.swift; sourceTree = "<group>"; };
+        100000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
         100000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = sid_mobile.swift; sourceTree = "<group>"; };
         100000000000000000000006 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = SID.app; sourceTree = BUILT_PRODUCTS_DIR; };
         100000000000000000000011 = { isa = PBXBuildFile; fileRef = 100000000000000000000001; };
@@ -15,6 +16,7 @@
         100000000000000000000013 = { isa = PBXBuildFile; fileRef = 100000000000000000000003; };
         100000000000000000000014 = { isa = PBXBuildFile; fileRef = 100000000000000000000004; };
         100000000000000000000015 = { isa = PBXBuildFile; fileRef = 100000000000000000000005; };
+        100000000000000000000016 = { isa = PBXBuildFile; fileRef = 100000000000000000000007; };
         200000000000000000000001 = {
             isa = PBXGroup;
             children = (200000000000000000000002, 200000000000000000000003, 200000000000000000000004);
@@ -24,7 +26,7 @@
             isa = PBXGroup;
             path = SID;
             sourceTree = "<group>";
-            children = (100000000000000000000001, 100000000000000000000002, 100000000000000000000003, 100000000000000000000004);
+            children = (100000000000000000000001, 100000000000000000000002, 100000000000000000000003, 100000000000000000000004, 100000000000000000000007);
         };
         200000000000000000000003 = {
             isa = PBXGroup;
@@ -41,7 +43,7 @@
         300000000000000000000001 = {
             isa = PBXSourcesBuildPhase;
             buildActionMask = 2147483647;
-            files = (100000000000000000000011, 100000000000000000000012, 100000000000000000000013, 100000000000000000000014, 100000000000000000000015);
+            files = (100000000000000000000011, 100000000000000000000012, 100000000000000000000013, 100000000000000000000014, 100000000000000000000015, 100000000000000000000016);
             runOnlyForDeploymentPostprocessing = 0;
         };
         400000000000000000000001 = {
