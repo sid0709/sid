@@ -201,6 +201,16 @@ fn change(hub: &AgentHub, name: &str, field: &dyn Fn(&str) -> String) -> Option<
             match field("field").as_str() {
                 "decider" => hub.change(|settings| settings.decider = value),
                 "search" => hub.change(|settings| settings.search = value),
+                "local_server" => {
+                    let value = value.trim().to_owned();
+                    if !value.is_empty()
+                        && !url::Url::parse(&value)
+                            .is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+                    {
+                        return None;
+                    }
+                    hub.change(|settings| settings.local_server = value)
+                }
                 _ => return None,
             }
         }

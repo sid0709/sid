@@ -16,7 +16,7 @@
 | [Agent can pause to ask the user a question](#ai-ask_user) | ✅ | ✅ | 🟡 | 🟡 | — | — | ✅ | ✅ |
 | [User picks the model](#ai-model_choice) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
 | [Bring your own API key / provider](#ai-byok) | ✅ | ✅ | — | — | — | 🟡 | ✅ | ✅ |
-| [On-device or local model support](#ai-local) | — | — | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
+| [On-device or local model support](#ai-local) | ✅ | — | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Rewrite / compose inside text fields](#ai-writing) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | ✅ | 🟡 |
 | [Generate images](#ai-image_gen) | 🟡 | ✅ | ✅ | ✅ | 🟡 | — | — | ✅ |
 | [Voice input or voice conversation](#ai-voice) | — | — | ✅ | ✅ | 🟡 | — | 🟡 | ✅ |
@@ -35,7 +35,7 @@
 | [Answers cite the page text or sources used](#ai-citations) | 🟡 | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
 | [Start page built around tasks / agent](#ai-start_page) | 🟡 | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
 | [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **66** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| **Score** | **69** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 
@@ -197,7 +197,7 @@
 
 `ai.local`
 
-- **Sid** — No: Endpoints are fixed to OpenRouter/OpenAI. No local models or custom URL ([`crates/desktop/src/agent_settings/provider.rs:40`](../../../crates/desktop/src/agent_settings/provider.rs#L40))
+- **Sid** ✅ Yes: Settings > Agent > Model server: an OpenAI-compatible server of the person's own (Ollama, LM Studio, llama.cpp) takes every model call, with the models named in the agent settings (names like `llama3.2` or `qwen2.5:7b`), and nothing goes to OpenRouter or OpenAI; an optional key comes from `SID_LOCAL_MODEL_KEY`. OpenRouter-only features (web search through Sonar, routing) are off then (2026-12-04, compiled, not run) ([`crates/desktop/src/agent_settings/provider.rs`](../../../crates/desktop/src/agent_settings/provider.rs))
 - **sid-browser** — No: No local model setting (only the SID_OPENROUTER_URL environment variable for testing) (`crates/runner/src/main.rs:139`)
 - **Chrome** 🟡 Partial: Built-in Gemini Nano: scam detection and Prompt API for the web (148 stable). Chat runs in the cloud, 'On-device AI' can be turned off ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-at-io26>))
 - **Edge** 🟡 Partial: Built-in small model Aion Instruct (November, replaces Phi-4-mini), Prompt API in origin trial. Chat runs in the cloud ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/11/19/hybrid-intelligence-on-the-web-introducing-aion-instruct-and-prompt-api-in-microsoft-edge/>))

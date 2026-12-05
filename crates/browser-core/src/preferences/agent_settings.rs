@@ -40,6 +40,10 @@ pub struct AgentSettings {
     /// The agent only reads: it may open, search and scroll pages, never click, type, fill or
     /// send. It wins over `decides`.
     pub read_only: bool,
+    /// An OpenAI-compatible model server, such as Ollama's `http://localhost:11434/v1`. Set,
+    /// every model call goes there, with the models these settings name, instead of to
+    /// OpenRouter or OpenAI.
+    pub local_server: String,
 }
 
 impl Default for AgentSettings {
@@ -57,6 +61,7 @@ impl Default for AgentSettings {
             view: AgentViewMode::default(),
             decides: false,
             read_only: false,
+            local_server: String::new(),
         }
     }
 }
@@ -108,6 +113,7 @@ impl AgentSettings {
             view: AgentViewMode::deserialize(&agent["view_mode"]).unwrap_or_default(),
             decides: agent["decide_actions"].as_bool().unwrap_or(false),
             read_only: false,
+            local_server: String::new(),
         }))
     }
 }
@@ -170,6 +176,7 @@ mod tests {
                 view: AgentViewMode::Image,
                 decides: true,
                 read_only: false,
+                local_server: String::new(),
             }
         );
         assert_eq!(earlier.permission(), "Auto");

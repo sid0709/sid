@@ -88,6 +88,13 @@ fn page(view: &AgentView, status: &str) -> String {
             "~typesafe/jev-latest",
         ),
         text_row(
+            "local_server",
+            "Model server",
+            "An OpenAI-compatible server of your own, such as Ollama (http://localhost:11434/v1) or LM Studio. Set, every model call goes there, with the models named above, and nothing goes to OpenRouter or OpenAI. A key, if it needs one, comes from SID_LOCAL_MODEL_KEY.",
+            &settings.local_server,
+            "http://localhost:11434/v1",
+        ),
+        text_row(
             "search",
             "Web search",
             "The model that searches the web for a fact, through OpenRouter. Empty, Perplexity's Sonar.",
