@@ -28,7 +28,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Profiles",
                 "person",
                 "The people who use Sid, each with their own windows, history and sign-ins.",
-                "profiles people accounts multiple switch add person import chrome safari bookmarks history cookies sign in sign-ins logins manage window sync turn on sync passphrase account other macs devices encrypted reset sync open tabs reading list extensions passwords addresses payment methods changed on another mac put back"
+                "profiles people multiple switch add person import chrome edge safari bookmarks history manage window sync merge webdav export encrypted file reading list shortcuts"
             ),
             entry!(
                 "memory",
@@ -42,7 +42,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Sign-in",
                 "key",
                 "Saved passwords, and the accounts Sid signs in with.",
-                "sign in sign-in signin log in login logins accounts continue with oauth password passwords saved keychain chrome import passkey code captcha"
+                "sign in sign-in signin log in login logins accounts continue with oauth password passwords saved keychain offer to save strong password never save"
             ),
             entry!(
                 "autofill",
@@ -68,14 +68,14 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Plugins & MCPs",
                 "plug",
                 "Skills that teach Sid, and the servers that give it tools.",
-                "plugins plugin mcp mcps skills skill servers server tools import instructions teach captcha human check protocol model context other programs assistant editor terminal command line claude cursor allow ask auto mode"
+                "plugins plugin mcp mcps skills skill servers server tools import instructions teach protocol model context other programs assistant editor terminal command line claude cursor allow ask auto mode"
             ),
             entry!(
                 "command-line",
                 "Command Line",
                 "terminal",
                 "The sid command, for your terminal and your coding agents.",
-                "command line terminal cli sid command shell zsh bash fish install path playwright aside script scripts automate automation developer request words agent step by step open map click fill session sessions tab group profile flow flows record routine routines schedule cron vault policy token tokens audit serve http api mcp setup claude code codex cursor json exit codes doctor help"
+                "command line terminal cli sid command shell zsh bash fish install path open address url new window help version"
             ),
             entry!(
                 "lasso",
@@ -122,7 +122,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "On Startup",
                 "power",
                 "What Sid opens when it starts, and how it quits.",
-                "on startup open start page continue where you left off restore session windows tabs last time specific page set of pages use current pages add a new page quit warn before quitting hold command q"
+                "on startup open start page continue where you left off restore session windows tabs last time specific page set of pages use current pages add a new page quit warn before quitting"
             ),
             entry!(
                 "start-page",
@@ -141,7 +141,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Privacy and Security",
                 "hand",
                 "Shields, browsing data, cookies and security.",
-                "safe browsing warn about dangerous sites phishing malware threat list clear browsing data history cookies cache site data autofill form data addresses payment methods incognito shields block ads trackers adblock ad blocker easylist easyprivacy stealth screen recording screenshot capture sharing hide"
+                "clear browsing data history cookies cache site data autofill form data addresses payment methods incognito shields block ads trackers adblock ad blocker easylist easyprivacy stealth screen recording screenshot capture sharing hide"
             ),
             entry!(
                 "content",
@@ -167,21 +167,21 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Downloads",
                 "download",
                 "Where downloads go, and what happens when they finish.",
-                "download location folder ask where to save show downloads when they're done panel open certain file types automatically always open clear"
+                "download location folder ask where to save show downloads when they're done panel open certain file types automatically always open clear pause resume cancel retry dangerous keep discard"
             ),
             entry!(
                 "languages",
                 "Languages",
                 "translate",
                 "Sid's languages, translation and spell check.",
-                "translate use google translate offer language always never sites site spell check spelling customize spell check dictionary learned words sid's language screens interface accept answers in my languages korean chinese japanese spanish french english"
+                "translate use google translate offer language always never sites site spell check spelling customize spell check dictionary learned words sid's language menus interface 한국어 accept answers in my languages korean chinese japanese spanish french english"
             ),
             entry!(
                 "accessibility",
                 "Accessibility",
                 "access",
                 "Ways to read and move through pages more easily.",
-                "accessibility caret browsing navigate pages with a text cursor f7 captions live captions caption preferences swipe between pages trackpad voiceover zoom add accessibility features web store"
+                "accessibility caret browsing navigate pages with a text cursor f7 captions caption preferences swipe between pages trackpad voiceover zoom add accessibility features web store"
             ),
             entry!(
                 "system",

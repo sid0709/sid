@@ -174,5 +174,7 @@ pub(super) fn command_bar(
             }
         }));
 
-    pill.child(mic_btn).child(send_btn)
+    // No speech is recognized outside the demo: the microphone shows only there.
+    pill.when(home.showing_demo(), |pill| pill.child(mic_btn))
+        .child(send_btn)
 }

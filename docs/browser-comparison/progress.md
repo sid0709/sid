@@ -41,17 +41,17 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 
 | Item | Status | Notes |
 |---|---|---|
-| sid:// pages that show only "A live panel is unavailable in this build" | todo | |
-| Help and credits pages of a few static lines | todo | |
-| Camera/Microphone "System default" rows with no control | todo | |
-| Settings search terms for features that do not exist | todo | |
+| sid:// pages that show only "A live panel is unavailable in this build" | done (hidden) | They say Sid has no page for the address and link to System information |
+| Help and credits pages of a few static lines | done | Credits name licenses; Show reveals the shipped license files |
+| Camera/Microphone "System default" rows with no control | done | Open the system privacy settings (macOS, Windows) |
+| Settings search terms for features that do not exist | done | Removed; new features added |
 | ⌘P and ⌘U menu labels with no binding | done | Suggested 6 |
 | ⇧⌘D, ⇧⌘B and ⇧Esc menu labels with no binding | done | Suggested 6 |
-| Bookmark "Rename…" always disabled | todo | |
-| Full Agent microphone button outside the demo | todo | |
-| Full Agent "Sound" toggle that nothing reads | todo | |
-| Full Agent "Today" panel empty outside the demo | todo | |
-| "Show demo" missions and memories are fixed fake data | todo | |
+| Bookmark "Rename…" always disabled | done (hidden) | Removed from the bar's own menu |
+| Full Agent microphone button outside the demo | done (hidden) | Demo only |
+| Full Agent "Sound" toggle that nothing reads | done (hidden) | Removed |
+| Full Agent "Today" panel empty outside the demo | done (hidden) | Demo only; real data would need a calendar source |
+| "Show demo" missions and memories are fixed fake data | done (hidden) | Offered only with `SID_DEMO=1` |
 
 ## Missing basics (17)
 
@@ -104,7 +104,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Manage extensions in the browser | todo | |
 | Choose toolbar buttons | todo | |
 | AI off switch | done | Suggested 11 |
-| sid:// diagnostic pages | todo | Same as the unwired screens |
+| sid:// diagnostic pages | partial | Unavailable ones now say so; Chromium WebUI is not routed (needs a run to see which CEF serves) |
 | Spelling suggestions | todo | |
 | Reduced motion in native UI | todo | |
 | Dock menu / Windows jump list | todo | |

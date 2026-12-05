@@ -64,6 +64,7 @@ pub(crate) enum Operation {
     /// A button of the downloads page, for a download.
     Download(crate::window::downloads::DownloadCommand, u32),
     SetUiLanguage(browser_core::UiLanguage),
+    RevealLicenses,
 }
 
 impl State {
@@ -106,6 +107,7 @@ impl State {
             ("downloads-folder", "choose") => Operation::ChooseDownloads,
             ("downloads-folder", "reveal") => Operation::RevealDownloads,
             ("reveal-engine-log", "open") if !self.snapshot.guest => Operation::RevealEngineLog,
+            ("reveal-licenses", "open") => Operation::RevealLicenses,
             ("reveal-profile", "open") if !self.snapshot.guest => Operation::RevealProfile,
             ("import-profile", "open") if !self.snapshot.guest => Operation::ImportProfile,
             ("profile-add", "open") if !self.snapshot.guest => Operation::AddProfile,

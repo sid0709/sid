@@ -19,7 +19,7 @@
 | [On-device or local model support](#ai-local) | — | — | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Rewrite / compose inside text fields](#ai-writing) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | ✅ | 🟡 |
 | [Generate images](#ai-image_gen) | 🟡 | ✅ | ✅ | ✅ | 🟡 | — | — | ✅ |
-| [Voice input or voice conversation](#ai-voice) | 🖼️ | — | ✅ | ✅ | 🟡 | — | 🟡 | ✅ |
+| [Voice input or voice conversation](#ai-voice) | — | — | ✅ | ✅ | 🟡 | — | 🟡 | ✅ |
 | [Remembers facts / preferences across chats](#ai-memory) | ✅ | ✅ | 🟡 | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [User-managed notes/files the agent can use](#ai-vault) | ✅ | ✅ | 🟡 | — | — | — | — | ✅ |
 | [Reusable skills, shortcuts or workflows](#ai-skills) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ❔ | ✅ | ✅ |
@@ -242,7 +242,7 @@
 
 `ai.voice`
 
-- **Sid** 🖼️ UI only: The Full Agent microphone button only shows a 'please type' message outside the demo. No voice input ([`crates/agent-home/src/home/input.rs:19`](../../../crates/agent-home/src/home/input.rs#L19))
+- **Sid** — No: No voice input. The Full Agent's microphone button, which only asked to type outside the demo, now shows only in the demo (2026-12-04) ([`crates/agent-home/src/top_bar/command.rs`](../../../crates/agent-home/src/top_bar/command.rs))
 - **sid-browser** — No: No voice input or conversation (only macOS dictation as ordinary input)
 - **Chrome** ✅ Yes: Gemini 'Live' voice conversation (18+), microphone input in AI Mode ([support.google.com](<https://support.google.com/chrome/answer/16283624>))
 - **Edge** ✅ Yes: Copilot Voice and Vision: with permission, voice conversation while viewing the screen (markets where Copilot is offered) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))

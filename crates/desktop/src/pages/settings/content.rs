@@ -16,23 +16,25 @@ pub(super) fn site_settings(url: &InternalUrl, snap: &PageSnapshot) -> String {
         "Each profile keeps its own site choices.",
         "",
     ));
+    // Sites ask before they use a device and choose which one then; whether Sid may use one at
+    // all is the system's to say.
+    let system = cfg!(any(target_os = "macos", target_os = "windows"));
+    let device = |title: &str, key: &str| {
+        let control = if system {
+            submit("system-pane", key, "content", "Open System Settings")
+        } else {
+            String::new()
+        };
+        row(
+            title,
+            "Sites ask before they use it, and choose the device then. Whether Sid may use it at all is set in the system.",
+            &control,
+        )
+    };
     let devices = card(
         &[
-            row(
-                "Camera and microphone",
-                "Sites can choose a device when they ask for access.",
-                "",
-            ),
-            row(
-                "Camera",
-                "Sites can choose a device when they ask for access.",
-                "System default",
-            ),
-            row(
-                "Microphone",
-                "Sites can choose a device when they ask for access.",
-                "System default",
-            ),
+            device("Camera", "camera"),
+            device("Microphone", "microphone"),
         ]
         .concat(),
     );

@@ -308,11 +308,6 @@ impl AgentHome {
         cx.notify();
     }
 
-    pub(crate) fn toggle_sound(&mut self, cx: &mut Context<Self>) {
-        self.prefs.sound = !self.prefs.sound;
-        cx.notify();
-    }
-
     pub(crate) fn toggle_calm(&mut self, cx: &mut Context<Self>) {
         self.prefs.calm = !self.prefs.calm;
         cx.notify();

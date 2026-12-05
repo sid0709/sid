@@ -255,15 +255,6 @@ fn toggles_pill(
             cx.listener(|view, _, _, cx| view.toggle_humor(cx)),
         ))
         .child(toggle_btn(
-            "tg-sound",
-            "sound",
-            "Sound",
-            home.prefs.sound,
-            show_labels,
-            theme,
-            cx.listener(|view, _, _, cx| view.toggle_sound(cx)),
-        ))
-        .child(toggle_btn(
             "tg-calm",
             "calm",
             "Calm",

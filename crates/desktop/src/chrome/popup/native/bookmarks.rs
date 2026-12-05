@@ -76,8 +76,9 @@ pub(super) fn bar(browser: &BrowserWindow, cx: &Context<BrowserWindow>) -> Vec<E
             Bookmark::Folder { pages, .. } => pages.as_slice(),
         });
     let mut entries = open_all(browser, pages, "Bookmarks");
+    // The bar is no folder of its own: it has nothing to rename.
     if !browser.kind.is_private() {
-        entries.extend([Separator, Entry::disabled("Rename...")]);
+        entries.push(Separator);
         entries.extend(edit_commands(None, None, cx));
     }
     entries.extend(common(browser, None));

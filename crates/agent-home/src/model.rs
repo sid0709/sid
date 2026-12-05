@@ -44,7 +44,6 @@ impl SidClip {
 #[derive(Clone, Copy)]
 pub(crate) struct Prefs {
     pub humor: bool,
-    pub sound: bool,
     pub calm: bool,
     pub dark: bool,
 }
@@ -53,7 +52,6 @@ impl Prefs {
     pub(crate) fn new(dark: bool) -> Self {
         Self {
             humor: false,
-            sound: false,
             calm: false,
             dark,
         }

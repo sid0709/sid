@@ -107,6 +107,14 @@ impl BrowserWindow {
                 Operation::AddProfile => {
                     self.show_profile_picker(crate::profile_picker::PickerMode::Add, window, cx)
                 }
+                Operation::RevealLicenses => match license_file() {
+                    Some(file) => cx.reveal_path(&file),
+                    None => {
+                        self.internal_pages
+                            .status("This build of Sid has no license files beside it.", true);
+                        self.refresh_settings_page();
+                    }
+                },
                 Operation::RevealEngineLog => {
                     let path = crate::app::engine_log_path(cx);
                     if path.is_file() {
@@ -283,4 +291,16 @@ fn open_system_settings(default_browser: bool, cx: &gpui::App) {
         }
     })
     .detach();
+}
+
+/// The CEF license packaging puts with the app: in the bundle's resources on macOS, beside the
+/// program elsewhere. None for a build run from Cargo's folder.
+fn license_file() -> Option<PathBuf> {
+    let program = std::env::current_exe().ok()?;
+    let folder = program.parent()?;
+    let candidates = [
+        folder.join("../Resources/CEF/LICENSE.txt"),
+        folder.join("CEF-LICENSE.txt"),
+    ];
+    candidates.into_iter().find(|file| file.is_file())
 }

@@ -95,15 +95,17 @@ A suggested order determined by looking at how many browsers support each item, 
 
 ## Screens that are not wired up
 
-- crates/desktop/src/pages/settings/diagnostics.rs:45 — many sid:// pages show only a description and 'A live panel is unavailable in this build.'
-- crates/desktop/src/pages/settings/diagnostics.rs:136 — help/credits pages are static content of a few lines
-- crates/desktop/src/pages/settings/content.rs:19 — Camera/Microphone 'System default' rows have no control
-- crates/desktop/src/pages/settings/navigation/entries.rs:31,45,71,78,125,144,184 — settings search terms imply nonexistent features (tab and extension sync, passkey, captcha, playwright, cron, API, hold command q, safe browsing, live captions)
-- crates/desktop/src/chrome/popup/native/bookmarks.rs:80 — 'Rename...' item is always disabled
-- crates/agent-home/src/home/input.rs:19 — outside the demo, the Full Agent microphone button only shows a 'please type' notice (no speech recognition)
-- crates/agent-home/src/home.rs:308 — no code reads the Full Agent 'Sound' toggle value
-- crates/agent-home/src/home.rs:131 — Full Agent 'Today' panel has data only in the demo; 'No items for today.' in real use
-- crates/agent-home/src/home/demo.rs:4 — missions and memories (MEMORIES/SKILLS) in 'Show demo' are fixed fake data
+All wired up or hidden on 2026-12-04 (compiled, not run); the ⌘P/⌘U and ⇧⌘D/⇧⌘B/⇧Esc labels were bound with the shortcuts work.
+
+- ~~diagnostics.rs — many sid:// pages show only a description and 'A live panel is unavailable in this build.'~~ They now say Sid has no page for that Chromium address and link to System information (hidden: Chromium's own WebUI is not routed).
+- ~~diagnostics.rs — help/credits pages are static content of a few lines~~ Credits name each component's license and Show reveals the license files shipped with Sid.
+- ~~content.rs — Camera/Microphone 'System default' rows have no control~~ Each opens the system's camera or microphone privacy settings (macOS, Windows).
+- ~~navigation/entries.rs — settings search terms imply nonexistent features~~ Terms for account sync, passkeys, CAPTCHA, the CLI's automation, cron, the HTTP API, hold ⌘Q, Safe Browsing and live captions removed; terms for new features added.
+- ~~bookmarks.rs — 'Rename...' item is always disabled~~ Removed from the bookmarks bar's own menu (the bar is no folder).
+- ~~Full Agent microphone button outside the demo~~ Shown only in the demo.
+- ~~Full Agent 'Sound' toggle that nothing reads~~ Removed.
+- ~~Full Agent 'Today' panel with data only in the demo~~ Shown only in the demo.
+- ~~'Show demo' missions and memories are fixed fake data~~ Show demo is offered only with `SID_DEMO=1`.
 
 ## Sid weaknesses
 
@@ -113,7 +115,7 @@ A suggested order determined by looking at how many browsers support each item, 
 - Downloads, security and distribution: downloads can be paused, resumed, canceled and retried, and programs and plain-HTTP files wait for Keep or Discard (2026-12-04, compiled, not run); no Safe Browsing or auto-update. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
 - Passwords and extensions: a save/update bar and strong password generation as of 2026-12-04 (compiled, not run); no TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.
-- Unfinished UI: many sid:// pages show 'live panel unavailable', settings search terms point to nonexistent features (playwright, cron, safe browsing, live captions etc.), and the Full Agent microphone, Sound and Today do not work.
+- Unfinished UI: wired up or hidden as of 2026-12-04 (compiled, not run): sid:// pages without a panel say so, settings search lists only real features, and the Full Agent's microphone, Today and demo show only in the demo.
 - Accessibility and localization: menus and bars can be Korean as of 2026-12-04 (compiled, not run), the rest of the UI is English, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
 
 ## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 12
@@ -160,7 +162,7 @@ A suggested order determined by looking at how many browsers support each item, 
 | [HTTPS-first / HTTPS-only](features/08-privacy-and-security.md#priv-https_first) | 🟡 HTTPS-only toggle (off by default): upgrades all but localhost; no HTTP fallback or warning page | ✅ Secure connections warning: public internet/all connections. Off by default, per profile<br>`crates/core/src/pages/privacy.rs:76`, `apps/views/ui/shell/settings/privacy.js:186` | Chrome, Safari, Firefox, Brave |
 | [Manage / enable / remove extensions](features/09-customization-and-extensions.md#cust-ext_manage) | 🟡 Opens chrome://extensions in a separate window; list, details and shortcuts | ✅ sid://extensions (Chromium extension management page)<br>`apps/macos/Sources/App/Browser/SidPages.swift:54@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Choose which toolbar buttons appear](features/09-customization-and-extensions.md#cust-toolbar) | 🟡 Only whether to show the Home and Downloads buttons | 🟡 Only about showing home and download buttons and pinning extensions. No free arrangement<br>`apps/views/ui/shell/settings/appearance.js:157` | Chrome, Edge, Safari, Firefox, Brave, Aside |
-| [chrome:// / sid:// style internal diagnostic pages](features/11-developer-tools.md#dev-builtin_pages) | 🟡 About 175 sid:// addresses registered. Apart from settings and some diagnostics, many show 'live panel is unavailable' | ✅ Internal pages such as sid://version<br>`apps/macos/Sources/App/Browser/SidPages.swift:17@ff2938f8` | Chrome, Edge, Firefox, Brave, Aside |
+| [chrome:// / sid:// style internal diagnostic pages](features/11-developer-tools.md#dev-builtin_pages) | 🟡 About 175 sid:// addresses. Settings and some diagnostics have pages; the rest say Sid has no page for that address (2026-12-04) | ✅ Internal pages such as sid://version<br>`apps/macos/Sources/App/Browser/SidPages.swift:17@ff2938f8` | Chrome, Edge, Firefox, Brave, Aside |
 | [Spell check with custom dictionary](features/13-accessibility-and-language.md#a11y-spellcheck) | 🟡 Chromium spellcheck + languages and user words. Because it uses its own right-click menu, there are no correction suggestion items | ✅ Settings > Languages spellcheck on/off, manage the list of words learned by the Mac<br>`apps/views/ui/shell/settings/languages.js:132` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 | [Respects or offers reduced motion](features/13-accessibility-and-language.md#a11y-reduced_motion) | 🟡 Settings pages and the agent cursor honor prefers-reduced-motion; 'Still' selectable on the start screen. Native UI does not honor it | 🟡 Start page and Sid mode honor macOS Reduce Motion. Native chrome in general unverified<br>`apps/macos/Sources/App/Web/SidModeHost.swift:21@ff2938f8`, `apps/views/ui/shell/start.html:336` | Chrome, Edge, Safari, Firefox, Brave |
 | [Dock / taskbar menu and shortcuts](features/14-system-integration.md#sys-dock) | 🟡 Dock menu with New Window and New Private Window for the last-used profile, on macOS. No Windows taskbar menu or jump list yet | ✅ Dock menu (new window, private window etc.)<br>`apps/macos/Sources/App/App/SidBrowserApp.swift:496@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
@@ -217,7 +219,7 @@ A suggested order determined by looking at how many browsers support each item, 
 | [Remap keyboard shortcuts](features/09-customization-and-extensions.md#cust-shortcuts) | — No remapping of browser shortcuts (only the Lasso invocation key can be chosen) | 🟡 Only extension shortcuts and Lasso and Mini Popup hotkeys can be changed. Browser commands cannot be remapped<br>`apps/views/ui/shell/settings/system.js:48` | Firefox, Brave, Aside |
 | [Use several tabs as context](features/10-ai-and-agents.md#ai-multi_tab) | — A run is bound to the single current tab. No selecting other tabs as references | 🟡 The agent opens its own set of task tabs and switches between them to compare. No @attaching user tabs<br>`crates/core/src/driver/run_tabs.rs:1`, `crates/harness/src/person/skills/browser-tabs/SKILL.md` | Chrome, Edge, Brave, Aside |
 | [On-device or local model support](features/10-ai-and-agents.md#ai-local) | — Endpoints are fixed to OpenRouter/OpenAI. No local models or custom URL | — No local model setting (only the SID_OPENROUTER_URL environment variable for testing)<br>`crates/runner/src/main.rs:139` | Safari, Firefox, Brave, Aside |
-| [Voice input or voice conversation](features/10-ai-and-agents.md#ai-voice) | 🖼️ The Full Agent microphone button only shows a 'please type' message outside the demo. No voice input | — No voice input or conversation (only macOS dictation as ordinary input) | Chrome, Edge, Aside |
+| [Voice input or voice conversation](features/10-ai-and-agents.md#ai-voice) | — No voice input; the Full Agent microphone shows only in the demo | — No voice input or conversation (only macOS dictation as ordinary input) | Chrome, Edge, Aside |
 | [Live captions for audio/video](features/13-accessibility-and-language.md#a11y-live_caption) | — Only a link to the system caption settings | 🟡 No captions of its own. Opens macOS Live Captions settings<br>`apps/views/ui/shell/settings/accessibility.js:31` | Chrome, Safari |
 | [Highlight focused object](features/13-accessibility-and-language.md#a11y-focus) | — No focus highlight option | — No focus highlight setting<br>`apps/views/ui/shell/settings/accessibility.js` | Chrome, Edge, Safari |
 | [Automatic image descriptions / alt text](features/13-accessibility-and-language.md#a11y-image_desc) | —  | — No image description generation (asking the agent is possible) | Chrome, Edge |

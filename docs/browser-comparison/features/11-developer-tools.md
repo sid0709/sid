@@ -131,7 +131,7 @@
 
 `dev.builtin_pages`
 
-- **Sid** 🟡 Partial: About 175 sid:// addresses registered. Apart from settings and some diagnostics, many show 'live panel is unavailable' ([`crates/desktop/src/pages/settings/diagnostics.rs:45`](../../../crates/desktop/src/pages/settings/diagnostics.rs#L45))
+- **Sid** 🟡 Partial: About 175 sid:// addresses registered. Apart from settings and some diagnostics (system information, graphics, open tabs, preferences, policy), the rest now say Sid has no page for that Chromium address and link to System information, instead of 'live panel unavailable'; Chromium's own WebUI is not routed (2026-12-04, compiled, not run) ([`crates/desktop/src/pages/settings/diagnostics.rs`](../../../crates/desktop/src/pages/settings/diagnostics.rs))
 - **sid-browser** ✅ Yes: Internal pages such as sid://version (`apps/macos/Sources/App/Browser/SidPages.swift:17@ff2938f8`)
 - **Chrome** ✅ Yes: chrome://flags, gpu, net-export, discards, etc. (chrome://chrome-urls) †
 - **Edge** ✅ Yes: edge://flags, edge://edge-urls, and others †

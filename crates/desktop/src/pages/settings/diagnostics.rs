@@ -47,12 +47,29 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
         ),
         name => {
             let page = builtin_pages().iter().find(|page| page.host == name)?;
-            let availability = match page.group {
-                BuiltinGroup::Command => "The address is listed for reference.",
-                BuiltinGroup::Removed => "",
-                _ => "A live panel is unavailable in this build.",
+            let body = match page.group {
+                BuiltinGroup::Command => {
+                    card(&row(page.summary, "The address is listed for reference.", ""))
+                }
+                BuiltinGroup::Removed => card(&row(page.summary, "", "")),
+                // Sid knows the address so that a Chrome link lands somewhere, but has no
+                // page for it: it says so, and points to what it does have.
+                _ => card(
+                    &[
+                        row(
+                            page.summary,
+                            "Sid has no page for this Chromium address: it shows internals Sid does not expose.",
+                            "",
+                        ),
+                        row_link(
+                            "System information",
+                            "This build of Sid, its engine and its profile.",
+                            "sid://settings/system/information",
+                        ),
+                    ]
+                    .concat(),
+                ),
             };
-            let body = card(&row(page.summary, availability, ""));
             make(page.title, "wrench", "", body, "")
         }
     };
@@ -152,13 +169,32 @@ fn graphics() -> String {
 fn credits() -> String {
     card(
         &[
-            row("Chromium", "The browser engine.", ""),
             row(
-                "Chromium Embedded Framework",
-                "Hosts Chromium inside Sid.",
+                "Sid",
+                "This browser. MIT or Apache-2.0, as you choose.",
                 "",
             ),
-            row("GPUI", "Draws Sid’s native interface.", ""),
+            row(
+                "Chromium",
+                "The browser engine. BSD-3-Clause, with the licenses of its own components in CREDITS.html.",
+                "",
+            ),
+            row(
+                "Chromium Embedded Framework",
+                "Hosts Chromium inside Sid. BSD-3-Clause, in LICENSE.txt.",
+                "",
+            ),
+            row("GPUI", "Draws Sid’s native interface. Apache-2.0.", ""),
+            row(
+                "Rust crates",
+                "Each under its own license, as Cargo.lock lists them.",
+                "",
+            ),
+            row(
+                "License files",
+                "The notices that ship with Sid, in its folder.",
+                &submit("reveal-licenses", "open", "help/credits", "Show"),
+            ),
         ]
         .concat(),
     )
