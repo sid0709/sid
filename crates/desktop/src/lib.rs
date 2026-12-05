@@ -8,6 +8,7 @@ mod hint;
 mod icons;
 mod keymap;
 mod lively;
+mod locale;
 mod pages;
 mod private_data;
 mod profile_picker;

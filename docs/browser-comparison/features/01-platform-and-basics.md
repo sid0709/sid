@@ -14,8 +14,8 @@
 | [Updates itself (or via OS) without manual reinstall](#plat-autoupdate) | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Browser source (not only engine) published under an open license](#plat-opensource) | ❔ | — | 🟡 | — | — | ✅ | ✅ | — |
 | [Core browser free to use](#plat-free) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Interface available in Korean](#plat-korean_ui) | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **44** | **39** | **94** | **89** | **56** | **100** | **100** | **44** |
+| [Interface available in Korean](#plat-korean_ui) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
+| **Score** | **50** | **39** | **94** | **89** | **56** | **100** | **100** | **44** |
 
 ## Details
 
@@ -147,7 +147,7 @@
 
 `plat.korean_ui`
 
-- **Sid** — No: UI strings are fixed in English (settings page lang=en); no localization system. Only the default translation target is ko ([`crates/desktop/src/pages/settings.rs:150`](../../../crates/desktop/src/pages/settings.rs#L150))
+- **Sid** 🟡 Partial: The app menus, context menus, the sign-in bar and download questions are in Korean when Settings > Languages > Sid’s language is 한국어, or Same as the system on a Korean system (read at launch). Settings pages, the agent panel and most other screens are still in English (2026-12-04, compiled, not run) ([`crates/desktop/src/locale.rs`](../../../crates/desktop/src/locale.rs), [`crates/desktop/src/locale/ko.rs`](../../../crates/desktop/src/locale/ko.rs))
 - **sid-browser** 🟡 Partial: App strings in ko.lproj are only 153 machine-translated lines (key menus missing). Shared settings pages are fully in ko (`apps/macos/Sources/App/App/AppLanguages.swift:8@ff2938f8`)
 - **Chrome** ✅ Yes: Korean UI supported. Gemini in Chrome's supported languages also include Korean ([support.google.com](<https://support.google.com/chrome/answer/17140089>))
 - **Edge** ✅ Yes: Korean UI supported †

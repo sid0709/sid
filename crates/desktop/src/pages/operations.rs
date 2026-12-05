@@ -63,6 +63,7 @@ pub(crate) enum Operation {
     ActivateSearch(browser_core::InactiveSearch),
     /// A button of the downloads page, for a download.
     Download(crate::window::downloads::DownloadCommand, u32),
+    SetUiLanguage(browser_core::UiLanguage),
 }
 
 impl State {
@@ -87,6 +88,13 @@ impl State {
                     return false;
                 };
                 Operation::SetBackgroundApps(enabled)
+            }
+            ("ui-language", key) => {
+                let Some(language) = browser_core::UiLanguage::from_key(key) else {
+                    return false;
+                };
+                self.snapshot.ui_language = language;
+                Operation::SetUiLanguage(language)
             }
             ("download", value) => {
                 let Some((command, id)) = crate::window::downloads::DownloadCommand::parse(value)

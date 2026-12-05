@@ -11,6 +11,55 @@ pub struct RuntimePreferences {
     pub background_apps: bool,
     pub exclude_from_capture: bool,
     pub secure_dns: SecureDns,
+    /// The language of Sid's own menus and bars, read at launch.
+    pub ui_language: UiLanguage,
+}
+
+/// The language of Sid's own screens.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UiLanguage {
+    /// The system's preferred language, when Sid speaks it; English otherwise.
+    #[default]
+    System,
+    English,
+    Korean,
+}
+
+impl UiLanguage {
+    /// Each choice: its form value and its name, in its own language.
+    pub const OPTIONS: [(Self, &'static str, &'static str); 3] = [
+        (Self::System, "system", "Same as the system"),
+        (Self::English, "en", "English"),
+        (Self::Korean, "ko", "한국어"),
+    ];
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::OPTIONS
+            .into_iter()
+            .find(|(_, word, _)| *word == key)
+            .map(|(language, _, _)| language)
+    }
+
+    pub fn key(self) -> &'static str {
+        Self::OPTIONS
+            .into_iter()
+            .find(|(language, _, _)| *language == self)
+            .map_or("system", |(_, word, _)| word)
+    }
+
+    /// Whether Sid's screens are in Korean, given the system's preferred language tag, such
+    /// as `ko-KR`.
+    pub fn is_korean(self, system: Option<&str>) -> bool {
+        match self {
+            Self::Korean => true,
+            Self::English => false,
+            Self::System => system.is_some_and(|tag| {
+                let tag = tag.trim().to_ascii_lowercase();
+                tag == "ko" || tag.starts_with("ko-") || tag.starts_with("ko_")
+            }),
+        }
+    }
 }
 
 impl Default for RuntimePreferences {
@@ -20,6 +69,7 @@ impl Default for RuntimePreferences {
             background_apps: cfg!(target_os = "macos"),
             exclude_from_capture: false,
             secure_dns: SecureDns::System,
+            ui_language: UiLanguage::System,
         }
     }
 }
@@ -60,5 +110,24 @@ impl SecureDns {
             .iter()
             .find(|(mode, _, _)| *mode == self)
             .map_or("system", |entry| entry.1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_screens_follow_the_choice_or_the_system() {
+        assert!(UiLanguage::Korean.is_korean(None));
+        assert!(!UiLanguage::English.is_korean(Some("ko-KR")));
+        assert!(UiLanguage::System.is_korean(Some("ko-KR")));
+        assert!(UiLanguage::System.is_korean(Some("ko_KR.UTF-8")));
+        assert!(!UiLanguage::System.is_korean(Some("en-US")));
+        assert!(!UiLanguage::System.is_korean(Some("kok")));
+        assert!(!UiLanguage::System.is_korean(None));
+        assert_eq!(UiLanguage::from_key("ko"), Some(UiLanguage::Korean));
+        assert_eq!(UiLanguage::Korean.key(), "ko");
+        assert_eq!(UiLanguage::from_key("fr"), None);
     }
 }

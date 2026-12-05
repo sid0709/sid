@@ -157,6 +157,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         ) {
             eprintln!("Sid: could not restore the window capture preference: {error}");
         }
+        crate::locale::init(engine_settings.preferences().ui_language);
         cx.set_global(engine_settings);
         cx.set_global(agent);
         keymap::install(cx);

@@ -79,10 +79,11 @@ A suggested order determined by looking at how many browsers support each item, 
 - **Done:** Use AI features (per profile) hides every AI entry point and stops runs; the section lists each feature's state. The agent panel's permission menu offers Read only, Ask first (the default, which asks before payments and deletions) and Auto; Read only refuses page-changing actions in the browser port, drops connected-app tools and tells the model.
 - **Estimated size:** Small–medium
 
-### 12. Korean UI
+### 12. Korean UI (menus done 2026-12-04, compiled, not run; settings pages left)
 
 - **Why:** All the major browsers compared provide a Korean interface.
 - **How:** Gather screen strings in one place and add ko resources. Start with settings and menus.
+- **Done:** `locale.rs` chooses English or Korean at launch (Settings > Languages > Sid’s language, or the system's preferred language), and `locale/ko.rs` holds the Korean for the app menus, every context menu (a test checks each menu word has its Korean), the sign-in bar and download questions. **Left:** the settings pages (HTML), the agent panel, the toolbar's tooltips and the start page.
 - **Estimated size:** Medium
 
 ### 13. Parallel agents and external control
@@ -112,14 +113,13 @@ A suggested order determined by looking at how many browsers support each item, 
 - Passwords and extensions: a save/update bar and strong password generation as of 2026-12-04 (compiled, not run); no TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.
 - Unfinished UI: many sid:// pages show 'live panel unavailable', settings search terms point to nonexistent features (playwright, cron, safe browsing, live captions etc.), and the Full Agent microphone, Sound and Today do not work.
-- Accessibility and localization: the UI is English only, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
+- Accessibility and localization: menus and bars can be Korean as of 2026-12-04 (compiled, not run), the rest of the UI is English, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
 
-## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 13
+## Missing basics (at least 4 of Chrome, Edge, Safari, Firefox, Brave support it; Sid does not): 12
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
 | [Updates itself (or via OS) without manual reinstall](features/01-platform-and-basics.md#plat-autoupdate) | — About checks the latest GitHub release and only opens the release page. No self-update | 🟡 `sid update` CLI replaces the app after checking SHA-256, signature and bundle id. The in-app check is disabled because the service URL is empty<br>`crates/cli/src/update.rs:5`, `apps/macos/Config/Info.plist:100@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave, Aside |
-| [Interface available in Korean](features/01-platform-and-basics.md#plat-korean_ui) | — UI strings are fixed in English (settings page lang=en); no localization system. Only the default translation target is ko | 🟡 App strings in ko.lproj are only 153 machine-translated lines (key menus missing). Shared settings pages are fully in ko<br>`apps/macos/Sources/App/App/AppLanguages.swift:8@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave |
 | [Copy link to highlighted text](features/04-page-tools.md#page-text_fragment) | — No menu to copy a link to selected text | ✅ After selecting, right-click Copy Link to Highlight<br>`crates/core/src/menu/page.rs:258` | Chrome, Edge, Safari, Brave, Aside |
 | [Install a site as an app / web app](features/04-page-tools.md#page-web_apps) | — No feature to install sites as apps | — No installing sites as apps (PWA) | Chrome, Edge, Safari, Brave |
 | [Block or limit autoplaying video/audio](features/04-page-tools.md#page-autoplay) | — No autoplay blocking setting | — No autoplay policy setting (tab and site mute only) | Edge, Safari, Firefox, Brave |
@@ -132,10 +132,11 @@ A suggested order determined by looking at how many browsers support each item, 
 | [Standard WebDriver / BiDi support](features/11-developer-tools.md#dev-webdriver) | —  | — No WebDriver/chromedriver support | Chrome, Edge, Safari, Firefox, Brave |
 | [Plays H.264/AAC and DRM (Widevine/FairPlay) video](features/12-performance-and-media.md#perf-proprietary_codecs) | — Uses the CEF standard minimal distribution: H.264/AAC and DRM presumed unsupported (execution unverified) | 🟡 H.264/AAC included in the own engine build. Widevine DRM playback (Netflix etc.) unverified<br>`engine/build.sh:417` | Chrome, Edge, Safari, Firefox, Brave, Aside |
 
-## Partial basics (at least 4 support it; Sid is partial): 30
+## Partial basics (at least 4 support it; Sid is partial): 31
 
 | Feature | Sid today | sid-browser reference | Supported by |
 |---|---|---|---|
+| [Interface available in Korean](features/01-platform-and-basics.md#plat-korean_ui) | 🟡 Menus, context menus, the sign-in bar and download questions in Korean (Settings > Languages, or a Korean system); settings pages and the agent panel still English (2026-12-04, compiled, not run) | 🟡 App strings in ko.lproj are only 153 machine-translated lines (key menus missing). Shared settings pages are fully in ko<br>`apps/macos/Sources/App/App/AppLanguages.swift:8@ff2938f8` | Chrome, Edge, Safari, Firefox, Brave |
 | [Ships a Windows desktop app](features/01-platform-and-basics.md#plat-windows) | 🟡 Windows host, sandbox and packaging code exists (SID.exe required). Some features are macOS-only; execution unverified | 🟡 Only apps/views Windows shell code exists. No release or execution verification<br>`README.md:119`, `apps/views/README.md:3` | Chrome, Edge, Firefox, Brave, Aside |
 | [Ships a Linux desktop app](features/01-platform-and-basics.md#plat-linux) | 🟡 Only an offscreen rendering path exists, and build.py produces only an executable (no package). Execution unverified | 🟡 Only apps/views Linux shell code exists. No release or execution verification<br>`README.md:119`, `apps/views/README.md:3` | Chrome, Edge, Firefox, Brave |
 | [Ships an iOS/iPadOS app](features/01-platform-and-basics.md#plat-ios) | 🟡 Early SwiftUI+WKWebView app: only tabs, address bar, back/forward and session saving. No bookmarks, history or AI | — No iOS target | Chrome, Edge, Safari, Firefox, Brave |

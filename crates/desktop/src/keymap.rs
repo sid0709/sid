@@ -2,6 +2,8 @@ use crate::address_bar::*;
 use browser_core::BrowserShortcut;
 use gpui::{Action, App, KeyBinding, Menu, MenuItem, actions};
 
+use crate::locale::t;
+
 actions!(
     browser,
     [
@@ -166,67 +168,70 @@ pub(crate) fn install(cx: &mut App) {
         crate::app::request_quit(cx);
     });
     let mut file_items = vec![
-        MenuItem::action("New Tab", NewTab),
-        MenuItem::action("New Window", NewWindow),
-        MenuItem::action("New Incognito Window", Incognito),
-        MenuItem::action("Close Tab", CloseTab),
-        MenuItem::action("Close Window", CloseWindow),
+        MenuItem::action(t("New Tab"), NewTab),
+        MenuItem::action(t("New Window"), NewWindow),
+        MenuItem::action(t("New Incognito Window"), Incognito),
+        MenuItem::action(t("Close Tab"), CloseTab),
+        MenuItem::action(t("Close Window"), CloseWindow),
     ];
-    file_items.push(MenuItem::action("Share Page…", SharePage));
-    file_items.push(MenuItem::action("Print…", PrintPage));
+    file_items.push(MenuItem::action(t("Share Page…"), SharePage));
+    file_items.push(MenuItem::action(t("Print…"), PrintPage));
     #[cfg(target_os = "macos")]
     {
         cx.on_action(|_: &DockNewWindow, cx| crate::app::open_dock_window(false, cx));
         cx.on_action(|_: &DockNewPrivateWindow, cx| crate::app::open_dock_window(true, cx));
-        let mut dock = vec![MenuItem::action("New Window", DockNewWindow)];
+        let mut dock = vec![MenuItem::action(t("New Window"), DockNewWindow)];
         if cx
             .global::<crate::app::RuntimeSettings>()
             .policy()
             .policy
             .allows_incognito()
         {
-            dock.push(MenuItem::action("New Private Window", DockNewPrivateWindow));
+            dock.push(MenuItem::action(
+                t("New Private Window"),
+                DockNewPrivateWindow,
+            ));
         }
         cx.set_dock_menu(dock);
     }
     cx.set_menus(vec![
         Menu {
-            name: "Sid".into(),
+            name: t("Sid").into(),
             items: vec![
-                MenuItem::action("Settings…", OpenSettings),
-                MenuItem::action("Quit Sid", Quit),
+                MenuItem::action(t("Settings…"), OpenSettings),
+                MenuItem::action(t("Quit Sid"), Quit),
             ],
         },
         Menu {
-            name: "File".into(),
+            name: t("File").into(),
             items: file_items,
         },
         Menu {
-            name: "Navigate".into(),
+            name: t("Navigate").into(),
             items: vec![
-                MenuItem::action("Focus Address", FocusAddress),
-                MenuItem::action("Back", Back),
-                MenuItem::action("Forward", Forward),
-                MenuItem::action("Reload", Refresh),
-                MenuItem::action("Reload Ignoring Cache", HardReload),
-                MenuItem::action("Toggle Sid Panel", ToggleSidebar),
-                MenuItem::action("Toggle Tab Sidebar", ToggleTabRail),
-                MenuItem::action("Bookmark Page", BookmarkPage),
-                MenuItem::action("Bookmark All Tabs…", BookmarkAllTabs),
-                MenuItem::action("Copy Page Address", CopyAddress),
-                MenuItem::action("History", OpenHistory),
+                MenuItem::action(t("Focus Address"), FocusAddress),
+                MenuItem::action(t("Back"), Back),
+                MenuItem::action(t("Forward"), Forward),
+                MenuItem::action(t("Reload"), Refresh),
+                MenuItem::action(t("Reload Ignoring Cache"), HardReload),
+                MenuItem::action(t("Toggle Sid Panel"), ToggleSidebar),
+                MenuItem::action(t("Toggle Tab Sidebar"), ToggleTabRail),
+                MenuItem::action(t("Bookmark Page"), BookmarkPage),
+                MenuItem::action(t("Bookmark All Tabs…"), BookmarkAllTabs),
+                MenuItem::action(t("Copy Page Address"), CopyAddress),
+                MenuItem::action(t("History"), OpenHistory),
             ],
         },
         Menu {
-            name: "View".into(),
+            name: t("View").into(),
             items: vec![
-                MenuItem::action("Show or Hide Bookmarks Bar", ToggleBookmarksBar),
-                MenuItem::action("Zoom In", ZoomIn),
-                MenuItem::action("Zoom Out", ZoomOut),
-                MenuItem::action("Actual Size", ResetZoom),
+                MenuItem::action(t("Show or Hide Bookmarks Bar"), ToggleBookmarksBar),
+                MenuItem::action(t("Zoom In"), ZoomIn),
+                MenuItem::action(t("Zoom Out"), ZoomOut),
+                MenuItem::action(t("Actual Size"), ResetZoom),
                 MenuItem::separator(),
-                MenuItem::action("View Page Source", ViewSource),
-                MenuItem::action("Task Manager", ShowTaskManager),
+                MenuItem::action(t("View Page Source"), ViewSource),
+                MenuItem::action(t("Task Manager"), ShowTaskManager),
             ],
         },
     ]);

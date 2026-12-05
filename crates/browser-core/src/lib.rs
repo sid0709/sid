@@ -33,8 +33,8 @@ pub use preferences::{
     DownloadPreferences, InactiveSearch, LassoHotkey, LassoMode, LassoPreferences, LassoShortcut,
     ManagedPolicy, PerformancePreferences, RunOutcome, RuntimePreferences, SecureDns,
     ShieldPreferences, SitePermission, SitePreferences, SiteRule, SiteSearch, StartMotion,
-    TRANSLATION_LANGUAGES, ThemeTint, TintColor, WebPreferences, automatic_download_type, model_id,
-    shield_host, site_origin, translation_language,
+    TRANSLATION_LANGUAGES, ThemeTint, TintColor, UiLanguage, WebPreferences,
+    automatic_download_type, model_id, shield_host, site_origin, translation_language,
 };
 pub use profile::{
     Bookmark, BookmarkBar, HISTORY_LIMIT, Link, Profile, ProfileFiles, ProfileTransfer,

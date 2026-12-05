@@ -34,7 +34,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | 9 | Password save and generate flow | done (save, update, generate) | Page bridge `login`/`newpassword` events, `window/sign_in_bar.rs`, `private_data/strong_password.rs`, `automation/new_password.js`. Tests: event parsing and redaction, latest sign-in wins, save/update choice, generator. Manual: sign in on an HTTPS test site (save, update, never); a sign-up form (Use Strong Password, then sign in) |
 | 10 | Updates, signing, safe browsing | todo | |
 | 11 | AI off switch and permission modes | done | `ai_off` preference and `BrowserWindow::uses_ai`, `pages/settings/ai_features.rs`, `window/ai_switch.rs`; `AgentSettings.read_only` enforced in `sidebar/agent/browser/actions.rs`. Tests: permission words, read-only action list. Manual: turn AI off with the panel open and a run going; Read only on a form |
-| 12 | Korean UI | todo | |
+| 12 | Korean UI | partial | Menus, context menus, sign-in bar and download questions (`locale.rs`, `locale/ko.rs`, Settings > Languages > Sid’s language). Left: settings pages (HTML), agent panel, toolbar tooltips, start page. Manual: set 한국어, restart, check the app and context menus |
 | 13 | Parallel agents and external control | todo | |
 
 ## Screens that are not wired up
@@ -58,7 +58,7 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 | Feature | Status | Notes |
 |---|---|---|
 | Updates itself | todo | |
-| Interface in Korean | todo | Same as suggested 12 |
+| Interface in Korean | partial | Suggested 12 |
 | Back/forward history list | done | Suggested 6 |
 | Hard reload | done | Suggested 6 |
 | Copy link to highlighted text | todo | |

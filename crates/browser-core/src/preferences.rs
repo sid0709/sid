@@ -27,7 +27,7 @@ pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
 pub use performance::PerformancePreferences;
 pub use policy::ManagedPolicy;
-pub use runtime::{RuntimePreferences, SecureDns};
+pub use runtime::{RuntimePreferences, SecureDns, UiLanguage};
 pub use search::{InactiveSearch, SiteSearch};
 pub use shields::{ShieldPreferences, shield_host};
 pub use site::{SitePermission, SitePreferences, SiteRule};

@@ -46,7 +46,7 @@
 - Passwords and extensions: a save/update bar and strong password generation as of 2026-12-04 (compiled, not run); no TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.
 - Unfinished UI: many sid:// pages show 'live panel unavailable', settings search terms point to nonexistent features (playwright, cron, safe browsing, live captions etc.), and the Full Agent microphone, Sound and Today do not work.
-- Accessibility and localization: the UI is English only, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
+- Accessibility and localization: menus and bars can be Korean as of 2026-12-04 (compiled, not run), the rest of the UI is English, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
 
 ### Features outside the table
 

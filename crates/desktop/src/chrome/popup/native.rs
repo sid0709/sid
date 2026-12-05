@@ -53,7 +53,7 @@ impl Entry {
 
     fn new(title: impl Into<Cow<'static, str>>, action: Option<Action>) -> Self {
         Self::Item(Item {
-            title: title.into(),
+            title: crate::locale::menu_title(title.into()),
             enabled: action.is_some(),
             action,
             shortcut: Shortcut::default(),

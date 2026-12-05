@@ -58,11 +58,12 @@ impl BrowserWindow {
             format!("“{}”", question.name)
         };
         // Discard comes first, so that Return does not keep it.
+        let title = crate::locale::menu_title(format!("Keep {name}?").into());
         let answer = window.prompt(
             PromptLevel::Warning,
-            &format!("Keep {name}?"),
-            Some(question.warning.reason()),
-            &["Discard", "Keep"],
+            &title,
+            Some(crate::locale::t(question.warning.reason())),
+            &[crate::locale::t("Discard"), crate::locale::t("Keep")],
             cx,
         );
         let id = question.id;

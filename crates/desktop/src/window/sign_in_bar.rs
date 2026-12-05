@@ -11,6 +11,7 @@ use gpui::{AppContext as _, Context, Div, Timer, Window, div, prelude::*, px, rg
 use super::{BrowserWindow, page_interaction::PageInteraction};
 use crate::{
     lively::Palette,
+    locale::t,
     private_data::{Change, Login, Record, RecordKind, Store, strong_password},
 };
 
@@ -60,6 +61,22 @@ fn offer_for(
         .iter()
         .find(|(_, name, secret)| name.is_empty() && secret == password);
     Some(same_user.or(unnamed).map(|(id, _, _)| id.clone()))
+}
+
+/// The bar's question about a sign-in on `site`, and its button's verb.
+fn save_question(site: &str, user: &str, update: bool) -> (String, &'static str) {
+    let korean = crate::locale::is_korean();
+    let question = match (update, user.is_empty(), korean) {
+        (false, true, false) => format!("Save the password on {site}?"),
+        (false, false, false) => format!("Save the password for {user} on {site}?"),
+        (true, true, false) => format!("Update the saved password on {site}?"),
+        (true, false, false) => format!("Update the saved password for {user} on {site}?"),
+        (false, true, true) => format!("{site}의 비밀번호를 저장할까요?"),
+        (false, false, true) => format!("{site}의 {user} 비밀번호를 저장할까요?"),
+        (true, true, true) => format!("{site}의 저장된 비밀번호를 업데이트할까요?"),
+        (true, false, true) => format!("{site}의 {user} 비밀번호를 업데이트할까요?"),
+    };
+    (question, if update { "Update" } else { "Save" })
 }
 
 /// The site's saved sign-ins, as (id, user, password).
@@ -175,7 +192,7 @@ impl BrowserWindow {
                 }),
             })
         });
-        self.after_saving(tab, saving, "Password saved.", window, cx);
+        self.after_saving(tab, saving, t("Password saved."), window, cx);
     }
 
     fn never_save_offered(&mut self, cx: &mut Context<Self>) {
@@ -239,7 +256,7 @@ impl BrowserWindow {
                 let _ = view.update(cx, |browser, cx| {
                     browser.sign_in_offer = Some(SignInOffer::Note {
                         tab,
-                        text: "Click into the new password field, then try again.".into(),
+                        text: t("Click into the new password field, then try again.").into(),
                     });
                     cx.notify();
                 });
@@ -261,7 +278,13 @@ impl BrowserWindow {
                 })
             });
             let _ = view.update_in(cx, |browser, window, cx| {
-                browser.after_saving(tab, saving, "Strong password filled and saved.", window, cx);
+                browser.after_saving(
+                    tab,
+                    saving,
+                    t("Strong password filled and saved."),
+                    window,
+                    cx,
+                );
             });
         })
         .detach();
@@ -315,7 +338,7 @@ impl BrowserWindow {
             let button = crate::toolbar::round_button(id, 24., palette, !primary)
                 .px(px(12.))
                 .w_auto()
-                .child(label);
+                .child(t(label));
             if primary {
                 button
                     .bg(rgb(crate::lively::ACCENT))
@@ -337,19 +360,7 @@ impl BrowserWindow {
                 ..
             } => {
                 let site = origin.trim_start_matches("https://");
-                let who = if user.is_empty() {
-                    String::new()
-                } else {
-                    format!(" for {user}")
-                };
-                let (question, verb) = if update.is_some() {
-                    (
-                        format!("Update the saved password{who} on {site}?"),
-                        "Update",
-                    )
-                } else {
-                    (format!("Save the password{who} on {site}?"), "Save")
-                };
+                let (question, verb) = save_question(site, user, update.is_some());
                 (
                     question,
                     vec![
@@ -364,7 +375,7 @@ impl BrowserWindow {
                 )
             }
             SignInOffer::Generate { .. } => (
-                "Use a strong password Sid makes and saves for this site?".into(),
+                t("Use a strong password Sid makes and saves for this site?").into(),
                 vec![
                     button("sign-in-generate", "Use Strong Password", true).on_click(cx.listener(
                         |browser, _, window, cx| browser.use_strong_password(window, cx),

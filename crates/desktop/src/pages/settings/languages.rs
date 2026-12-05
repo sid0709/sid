@@ -2,6 +2,25 @@ use browser_core::{TRANSLATION_LANGUAGES, translation_language};
 
 use super::{PageSnapshot, controls::*, esc};
 
+/// The language of Sid's own menus and bars.
+fn sid_language(snap: &PageSnapshot) -> String {
+    let choices: Vec<(&str, &str)> = browser_core::UiLanguage::OPTIONS
+        .iter()
+        .map(|(_, key, name)| (*key, *name))
+        .collect();
+    card(&row(
+        "Sid’s language",
+        "The menus, context menus and bars of Sid itself. Applies when Sid starts again; settings pages are in English for now.",
+        &popup(
+            "ui-language",
+            "languages",
+            "Sid’s language",
+            &choices,
+            snap.ui_language.key(),
+        ),
+    ))
+}
+
 pub(super) fn page(snap: &PageSnapshot) -> String {
     let web = &snap.preferences.web;
     let translation = [
@@ -69,7 +88,11 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
             current,
         ),
     ));
-    preferred(&web.languages) + &answers + &card(&translation) + &card(&spellcheck)
+    sid_language(snap)
+        + &preferred(&web.languages)
+        + &answers
+        + &card(&translation)
+        + &card(&spellcheck)
 }
 
 fn preferred(languages: &[String]) -> String {

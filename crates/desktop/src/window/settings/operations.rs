@@ -79,6 +79,14 @@ impl BrowserWindow {
                 Operation::Private(change) => self.update_private_data(change, window, cx),
                 Operation::ChooseDownloads => self.choose_downloads(window, cx),
                 Operation::Download(command, id) => self.run_download_command(command, id, cx),
+                Operation::SetUiLanguage(language) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_ui_language(language);
+                    self.internal_pages
+                        .status("Sid’s language changes when Sid starts again.", false);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
                 Operation::RevealDownloads => {
                     let directory = self
                         .profile

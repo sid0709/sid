@@ -25,6 +25,8 @@ pub(crate) struct PageSnapshot {
     pub(super) default_browser: Option<bool>,
     pub(super) exclude_from_capture: bool,
     pub(super) background_apps: bool,
+    /// The language of Sid's menus and bars, as chosen.
+    pub(super) ui_language: browser_core::UiLanguage,
     /// The enterprise policy in force, shown on the Policy page and locking the settings it sets.
     pub(super) policy: crate::app::policy::PolicySource,
     pub(super) private_rows: Vec<crate::private_data::Summary>,
@@ -85,6 +87,7 @@ pub(super) fn snapshot(
         default_browser: None,
         exclude_from_capture: false,
         background_apps: false,
+        ui_language: browser_core::UiLanguage::System,
         policy: Default::default(),
         private_rows: Vec::new(),
         vault: None,

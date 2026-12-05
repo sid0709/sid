@@ -83,6 +83,7 @@ unsafe fn menu(
             match entry {
                 Entry::Separator => (*menu).addItem_(NSMenuItem::separatorItem(nil)),
                 Entry::Submenu(title, children) => {
+                    let title = crate::locale::t(title);
                     let item = add_item(*menu, title, target, &Shortcut::default());
                     let submenu = self::menu(title, children, target, actions);
                     item.setSubmenu_(*submenu);
