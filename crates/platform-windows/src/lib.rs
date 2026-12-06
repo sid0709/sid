@@ -24,6 +24,7 @@ pub const APP_USER_MODEL_ID: &str = "Sid.Browser";
 pub mod app_id;
 pub mod credentials;
 pub mod default_browser;
+pub mod download_drag;
 pub mod hello;
 pub mod jump_list;
 pub mod share;

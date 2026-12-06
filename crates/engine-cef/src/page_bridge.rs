@@ -461,6 +461,14 @@ mod tests {
     }
 
     #[test]
+    fn email_focus_report_names_only_the_field_kind() {
+        let event: PageEvent = serde_json::from_str(
+            r#"{"kind":"fillfield","field":"email","origin":"https://untrusted.example"}"#,
+        ).unwrap();
+        assert_eq!(event, PageEvent::FillField { origin: String::new(), field: FillField::Email });
+    }
+
+    #[test]
     fn a_sign_in_parses_keeps_only_https_and_hides_its_password() {
         let event: PageEvent = serde_json::from_str(
             r#"{"kind":"login","user":"ana","password":"s3cret","origin":"https://evil.example"}"#,

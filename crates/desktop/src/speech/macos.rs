@@ -16,8 +16,12 @@ type EventCallback = extern "C" fn(u64, i32, *const c_char);
 unsafe extern "C" {
     fn sid_speech_available() -> bool;
     fn sid_speech_mode(language: *const c_char) -> i32;
-    fn sid_speech_start(id: u64, language: *const c_char, online: bool, callback: EventCallback)
-    -> bool;
+    fn sid_speech_start(
+        id: u64,
+        language: *const c_char,
+        online: bool,
+        callback: EventCallback,
+    ) -> bool;
     fn sid_speech_stop(id: u64);
     fn sid_speech_cancel(id: u64);
 }
@@ -91,8 +95,10 @@ extern "C" fn receive(id: u64, kind: i32, text: *const c_char) {
     };
     let event = match kind {
         1 => Event::Listening,
-        2 => Event::Partial(text()),
-        3 => Event::Finished(text()),
+        2 | 3 => Event::Transcript {
+            text: text(),
+            finished: kind == 3,
+        },
         4 => Event::PermissionDenied,
         5 => Event::Unavailable,
         6 => Event::Failed,

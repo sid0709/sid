@@ -22,6 +22,7 @@ impl BrowserWindow {
         }
         self.account_revision = revision;
         self.internal_pages.set_account(Some(account.view()));
+        self.internal_pages.set_aliases(self.alias_view());
         if self
             .tabs
             .active()

@@ -97,7 +97,11 @@ impl PageInteraction {
                 origin,
                 values,
             } => (world, include_str!("fill.js"), json!([origin, values])),
-            Self::EmailAlias { world, origin, address } => (
+            Self::EmailAlias {
+                world,
+                origin,
+                address,
+            } => (
                 world,
                 include_str!("email_alias.js"),
                 json!([origin, address]),

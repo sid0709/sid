@@ -136,9 +136,6 @@ impl BrowserWindow {
         };
         index.cancel_pending();
         self.history_text_tasks.clear();
-        if index.size() == 0 && !announce {
-            return;
-        }
         let clean = cx.background_spawn(async move { index.clean(since, None, now()).is_ok() });
         cx.spawn_in(window, async move |view, cx| {
             let ok = clean.await;

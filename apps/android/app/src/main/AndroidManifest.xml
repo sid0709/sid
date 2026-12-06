@@ -4,6 +4,7 @@
     <!-- Web access, and a check whether the device is online (to tell "offline" from "site down"). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Asked for at run time, and only when a web page asks for the camera, the microphone or the location. -->
     <uses-permission android:name="android.permission.CAMERA" />

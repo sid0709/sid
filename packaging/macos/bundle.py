@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import entitlements  # noqa: E402,F401
 import notices  # noqa: E402
 import signing  # noqa: E402
+import voice_privacy  # noqa: E402
 
 
 FRAMEWORK = "Chromium Embedded Framework.framework"
@@ -56,7 +57,7 @@ def plist(bundle, name, identifier, version):
         info["CFBundleIconFile"] = "AppIcon"
         info["CFBundleDisplayName"] = "Sid"
         info["NSCameraUsageDescription"] = "Sid uses the camera when you allow a website to access it."
-        info["NSMicrophoneUsageDescription"] = "Sid uses the microphone when you allow a website to access it."
+        voice_privacy.install(bundle, info)
         info["CFBundleURLTypes"] = [{
             "CFBundleURLName": identifier,
             "CFBundleTypeRole": "Viewer",

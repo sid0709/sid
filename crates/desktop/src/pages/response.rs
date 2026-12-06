@@ -52,6 +52,11 @@ impl Pages {
                         state.ask_vault(&form);
                         return unchanged();
                     }
+                    if action == "drag-download" {
+                        state.download_drag = download_drag_id(&form)
+                            .map(|id| (id, std::time::Instant::now()));
+                        return unchanged();
+                    }
                     state.snapshot.status = None;
                     if !state.mutate(action, &form) {
                         state.snapshot.status = Some((
@@ -107,6 +112,13 @@ impl Pages {
             }
         }
     }
+}
+
+fn download_drag_id(form: &str) -> Option<u32> {
+    let mut ids = url::form_urlencoded::parse(form.as_bytes())
+        .filter_map(|(field, value)| (field == "value").then_some(value));
+    let id = ids.next()?.parse().ok()?;
+    ids.next().is_none().then_some(id)
 }
 
 impl State {

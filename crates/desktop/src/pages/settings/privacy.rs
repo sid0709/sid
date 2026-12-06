@@ -1,4 +1,6 @@
 mod clear;
+mod aliases;
+mod web_risk;
 mod crash_reports;
 
 use super::{PageSnapshot, controls::*};
@@ -138,6 +140,7 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
         super::shields::page(snap),
         capture(snap),
         crash_reports::page(snap),
+        aliases::page(snap),
         clear,
         cookies,
         privacy,
@@ -188,7 +191,7 @@ fn safe_browsing(snap: &PageSnapshot) -> String {
     let detail = if snap.guest {
         "Before a page on a public list of phishing and malware sites opens, Sid warns you. Private and guest windows always do."
     } else {
-        "Before a page on a public list of phishing and malware sites opens, Sid warns you and lets you go back. The lists are kept on this computer: no address you visit is sent anywhere."
+        "Sid checks the public lists on this device. Sid also checks Google Web Risk for this profile if you enable it below."
     };
     row(title, detail, &control)
         + &row(
@@ -196,6 +199,7 @@ fn safe_browsing(snap: &PageSnapshot) -> String {
             safe_browsing_lists(&engine_cef::threats::status()),
             "",
         )
+        + &web_risk::card(snap)
 }
 
 /// How the lists are: where they come from, how many addresses, when they were checked.
@@ -388,6 +392,8 @@ mod tests {
         let window = safe_browsing(&snapshot(&profile, false, "", "", false, true));
         assert!(window.contains("Warn about dangerous sites"));
         assert!(window.contains("sid://settings/apply/safe-browsing?back=privacy"));
+        assert!(window.contains("sid://settings/apply/web-risk-enable?back=privacy"));
+        assert!(window.contains(r#"name="web-risk-key" type="password""#));
         assert!(window.contains(r#"role="switch""#));
         assert!(
             window.contains(r#"aria-checked="true""#),
@@ -396,6 +402,7 @@ mod tests {
         let private = safe_browsing(&snapshot(&profile, false, "", "", true, true));
         assert!(private.contains("Warn about dangerous sites"));
         assert!(!private.contains("safe-browsing"));
+        assert!(!private.contains("web-risk-enable"));
         assert!(private.contains("always do"));
     }
 }

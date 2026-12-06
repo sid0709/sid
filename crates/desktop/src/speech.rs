@@ -30,14 +30,16 @@ mod platform {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     OnDevice,
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     Online,
 }
 
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub(crate) enum Event {
     Listening,
-    Partial(String),
-    Finished(String),
+    Transcript { text: String, finished: bool },
     PermissionDenied,
     Unavailable,
     Failed,

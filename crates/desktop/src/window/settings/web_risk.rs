@@ -37,15 +37,19 @@ impl BrowserWindow {
             return;
         };
         if !service.begin_configuration(false) {
-            self.internal_pages.status("Sid is opening the credential store. Try again in a moment.", true);
+            self.internal_pages.status(
+                "Sid is opening the credential store. Try again in a moment.",
+                true,
+            );
             self.refresh_settings_page();
             return;
         }
         let enable = key.is_some();
         let update = cx.background_spawn(async move {
-            let result = private_data::set_web_risk_key(&folder, key.as_deref().map(String::as_str))
-                .map(|()| key)
-                .map_err(|_| WebRiskProblem::Keychain);
+            let result =
+                private_data::set_web_risk_key(&folder, key.as_deref().map(String::as_str))
+                    .map(|()| key)
+                    .map_err(|_| WebRiskProblem::Keychain);
             service.finish_configuration(folder, result)
         });
         cx.spawn_in(window, async move |view, cx| {
@@ -61,7 +65,8 @@ impl BrowserWindow {
                 view.refresh_settings_page();
                 cx.notify();
             });
-        }).detach();
+        })
+        .detach();
     }
 
     fn web_risk_config(&self) -> Option<(WebRisk, PathBuf)> {

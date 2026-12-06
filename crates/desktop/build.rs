@@ -4,8 +4,12 @@ fn main() {
         Ok("macos") => {
             const SPEECH: &str = "src/speech/macos.m";
             println!("cargo:rerun-if-changed={SPEECH}");
-            cc::Build::new().file(SPEECH).flag("-fobjc-arc").compile("sid_speech");
+            cc::Build::new()
+                .file(SPEECH)
+                .flag("-fobjc-arc")
+                .compile("sid_speech");
             println!("cargo:rustc-link-lib=framework=AVFoundation");
+            println!("cargo:rustc-link-lib=framework=Foundation");
             println!("cargo:rustc-link-lib=framework=Speech");
         }
         _ => {}

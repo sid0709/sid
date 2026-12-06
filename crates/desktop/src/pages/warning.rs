@@ -2,14 +2,16 @@
 //! known for, a way back, and, smaller, a way to go on. It holds nothing from the web: the
 //! address of the site is text in it, and its one form posts to Sid's own page.
 
-use browser_core::{InternalUrl, Threat, ThreatWarning, warning_details};
+use browser_core::{InternalUrl, Threat, ThreatSource, ThreatWarning, warning_details};
 use engine_cef::{InternalPage, InternalRequest};
 
 use super::frame::esc;
 use crate::locale::{html_lang, phrase, t};
 
 pub(super) fn page(url: &InternalUrl, request: &InternalRequest, light: bool) -> InternalPage {
-    let (status, body) = match warning_details(&url.query).filter(|_| url.path.is_empty()) {
+    let (status, body) = match warning_details(&url.query)
+        .filter(|warning| url.path.is_empty() && current(warning.source))
+    {
         Some(warning) => (200, document(&warning, &request.form_token, light)),
         None => (404, unknown(light)),
     };
@@ -18,6 +20,15 @@ pub(super) fn page(url: &InternalUrl, request: &InternalRequest, light: bool) ->
         mime: "text/html".into(),
         body: body.into_bytes(),
         redirect: None,
+    }
+}
+
+fn current(source: ThreatSource) -> bool {
+    match source {
+        ThreatSource::PublicFeeds => true,
+        ThreatSource::WebRisk { expires_at } => std::time::UNIX_EPOCH
+            .elapsed()
+            .is_ok_and(|now| now.as_secs() < expires_at),
     }
 }
 
@@ -47,15 +58,30 @@ const SCRIPT: &str = "document.getElementById('back').addEventListener('click',f
 
 fn document(warning: &ThreatWarning, token: &str, light: bool) -> String {
     let host = esc(&warning.host);
-    let (title, lead) = match warning.threat {
-        Threat::Phishing => (
+    let google = matches!(warning.source, ThreatSource::WebRisk { .. });
+    let (title, lead) = match (warning.threat, google) {
+        (Threat::Phishing, true) => (
+            t("Potentially deceptive site"),
+            phrase(
+                "<strong>{}</strong> may try to trick you into sharing personal information or installing software.",
+                &[&host],
+            ),
+        ),
+        (Threat::Malware, true) => (
+            t("Potentially harmful software"),
+            phrase(
+                "<strong>{}</strong> may contain software that can steal information or damage files.",
+                &[&host],
+            ),
+        ),
+        (Threat::Phishing, false) => (
             t("Deceptive site ahead"),
             phrase(
                 "Attackers on <strong>{}</strong> may trick you into doing something dangerous, like installing software or revealing your personal information, such as passwords, phone numbers or credit cards.",
                 &[&host],
             ),
         ),
-        Threat::Malware => (
+        (Threat::Malware, false) => (
             t("Malware ahead"),
             phrase(
                 "<strong>{}</strong> is known to spread harmful software. Attackers may install programs on your computer that steal your information or damage your files.",
@@ -78,9 +104,24 @@ fn document(warning: &ThreatWarning, token: &str, light: bool) -> String {
     };
     let theme = if light { "light" } else { "dark" };
     let (lang, back) = (html_lang(), t("Back to safety"));
-    let why = t(
-        "Sid stopped this page because its address is on a public list of dangerous sites. The list is kept on this computer, and the addresses you visit are not sent anywhere. You can turn the warning off in Settings, under Privacy and Security.",
-    );
+    let why = if google {
+        let (learn, label) = match warning.threat {
+            Threat::Phishing => (
+                "https://www.antiphishing.org/",
+                t("Learn more about deceptive sites"),
+            ),
+            Threat::Malware => (
+                "https://developers.google.com/search/docs/monitor-debug/security/malware",
+                t("Learn more about malicious software"),
+            ),
+        };
+        format!(
+            r#"<a href="https://docs.cloud.google.com/web-risk/docs/advisory" rel="noreferrer">{}</a> · <a href="{learn}" rel="noreferrer">{label}</a>"#,
+            t("Advisory provided by Google"),
+        )
+    } else {
+        t("Sid stopped this page because its address is on a public list of dangerous sites. The list is kept on this computer, and the addresses you visit are not sent anywhere. You can turn the warning off in Settings, under Privacy and Security.").to_owned()
+    };
     format!(
         r#"<!doctype html><html lang="{lang}" data-theme="{theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -132,6 +173,28 @@ mod tests {
         let (url, request) = request(address);
         let page = page(&url, &request, light);
         (page.status, String::from_utf8(page.body).unwrap())
+    }
+
+    #[test]
+    fn web_risk_warning_names_the_provider_only_while_current() {
+        use browser_core::{ThreatSource, warning_address_from};
+
+        let url = "https://evil.example/login";
+        let warning = |expires_at| {
+            warning_address_from(url, Threat::Phishing, ThreatSource::WebRisk { expires_at })
+        };
+        let later = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs() + 60;
+        let (status, html) = render(&warning(later), true);
+        assert_eq!(status, 200);
+        assert!(html.contains("Potentially deceptive site"));
+        assert!(html.contains("Advisory provided by Google"));
+        assert!(html.contains("https://docs.cloud.google.com/web-risk/docs/advisory"));
+        assert_eq!(render(&warning(1), true).0, 404);
+        assert!(
+            !render(&warning_address(url, Threat::Phishing), true)
+                .1
+                .contains("Advisory provided by Google")
+        );
     }
 
     #[test]

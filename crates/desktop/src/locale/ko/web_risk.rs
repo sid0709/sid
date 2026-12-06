@@ -31,7 +31,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "Sid가 자격 증명 저장소를 여는 중입니다. 잠시 후 다시 시도하세요."
         }
         "Could not change the Google Web Risk key." => "Google Web Risk 키를 변경할 수 없습니다.",
-        "Google Web Risk is enabled for this profile." => "이 프로필에서 Google Web Risk가 켜졌습니다.",
+        "Google Web Risk is enabled for this profile." => {
+            "이 프로필에서 Google Web Risk가 켜졌습니다."
+        }
         "Google Web Risk is off for this profile." => "이 프로필에서 Google Web Risk가 꺼졌습니다.",
         "Potentially deceptive site" => "피싱이 의심되는 사이트",
         "Potentially harmful software" => "유해한 소프트웨어가 있는 것으로 의심되는 사이트",

@@ -72,6 +72,7 @@ pub(crate) use profile::ProfileWriter;
 pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
 pub(crate) use scheduled::StartError;
 pub(crate) use settings::PasswordAction;
+pub(crate) use settings::AliasView;
 
 use std::{path::PathBuf, time::Duration};
 
@@ -156,6 +157,7 @@ pub(crate) struct BrowserWindow {
     disk: Option<app::ProfileWindow>,
     account: Option<app::account::AccountService>,
     account_revision: u64,
+    aliases: Option<settings::AliasSession>,
     profile_baseline: Option<(u64, Profile)>,
     pub(crate) engine: Engine,
     pub(crate) viewport: ViewportState,
@@ -231,6 +233,11 @@ impl BrowserWindow {
             kind.is_private(),
             system_light,
         );
+        Self::load_web_risk(
+            &engine,
+            session_file.as_deref().and_then(std::path::Path::parent),
+            cx,
+        );
         engine.set_site_preferences(&profile.site_preferences);
         engine.set_web_preferences(&profile.preferences.web);
         engine.set_limits(&profile.preferences.performance.limits());
@@ -256,6 +263,7 @@ impl BrowserWindow {
             disk,
             account,
             account_revision: u64::MAX,
+            aliases: None,
             kind,
             profile,
             popup: None,
@@ -477,6 +485,7 @@ impl BrowserWindow {
     pub(crate) fn prepare_to_close(&mut self, quitting: bool) {
         if !self.closing {
             self.closing = true;
+            self.sidebar.cancel_voice();
             self.sidebar
                 .stop(&mut self.engine, "Browser window closed.");
             if let Some(run) = self.full_run.take() {

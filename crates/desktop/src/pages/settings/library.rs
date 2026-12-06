@@ -44,7 +44,12 @@ pub(super) fn history(url: &InternalUrl, snap: &PageSnapshot) -> String {
             &form(
                 "history-ask",
                 "history",
-                &input("value", "Question", "", "The article about … I read last week"),
+                &input(
+                    "value",
+                    "Question",
+                    "",
+                    "The article about … I read last week",
+                ),
                 "Ask",
             ),
         )));
@@ -54,34 +59,44 @@ pub(super) fn history(url: &InternalUrl, snap: &PageSnapshot) -> String {
 
 fn history_index(snap: &PageSnapshot) -> String {
     let settings = &snap.preferences.history_text;
-    let label = "Let Sid search the text of pages I visit";
+    let action = if settings.enabled {
+        "Pause indexing"
+    } else if snap.history_index_bytes > 0 {
+        "Resume indexing"
+    } else {
+        "Turn on"
+    };
     let mut rows = row(
-        label,
+        "Let Sid search the text of pages I visit",
         "Sid keeps readable page text on this device for 30 days. Private and guest visits are excluded.",
-        &switch("history-text", "history", label, settings.enabled),
+        &submit("history-text", on(!settings.enabled), "history", action),
     );
-    if settings.enabled {
-        rows.push_str(&row(
-            "Pause page text indexing",
-            "Pause keeps the saved index until you resume or clear it.",
-            &submit("history-text", "off", "history", "Pause indexing"),
-        ));
-    }
     rows.push_str(&row(
         "Sites to exclude from page text search",
         "Separate sites with a comma. Sid also excludes their subdomains.",
         &form(
             "history-text-exclude",
             "history",
-            &input("value", "Excluded sites", &settings.excluded_hosts.join(", "), "example.com"),
+            &input(
+                "value",
+                "Excluded sites",
+                &settings.excluded_hosts.join(", "),
+                "example.com",
+            ),
             "Save",
         ),
     ));
     rows.push_str(&row(
         "Page text index",
-        phrase("{} KB on this device", &[&snap.history_index_bytes.div_ceil(1024)]),
+        phrase(
+            "{} KB on this device",
+            &[&snap.history_index_bytes.div_ceil(1024)],
+        ),
         &confirm(
-            "history-text-clear", "confirm", "history", "Clear index",
+            "history-text-clear",
+            "confirm",
+            "history",
+            "Clear index",
             "Delete all saved page text for this profile?",
         ),
     ));
@@ -296,11 +311,23 @@ pub(super) fn downloads(downloads: &[Download], preferences: &DownloadPreference
                     Some(warning) => Text::Words(warning.reason()),
                     None => data(&item.path),
                 };
-                row(
-                    name,
-                    detail,
-                    &format!(r#"<div class="form-controls"><span class="detail">{status}</span>{action}</div>"#),
-                )
+                let controls = format!(
+                    r#"<div class="form-controls"><span class="detail">{status}</span>{action}</div>"#
+                );
+                if cfg!(any(target_os = "macos", target_os = "windows"))
+                    && item.state == DownloadState::Complete
+                    && item.warning.is_none()
+                    && Path::new(&item.path).is_absolute()
+                {
+                    let id = item.id;
+                    let text = description(name, detail);
+                    let help = esc(crate::locale::t("Drag this file to another app"));
+                    format!(
+                        r#"<div class="row"><div class="download-drag" draggable="true" data-download-drag="{id}" title="{help}">{text}</div>{controls}</div>"#
+                    )
+                } else {
+                    row(name, detail, &controls)
+                }
             })
             .collect()
     };

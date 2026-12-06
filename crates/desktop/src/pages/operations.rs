@@ -59,6 +59,7 @@ pub(crate) enum Operation {
     OpenDefaultApps,
     OpenIncognito,
     OpenCertificateManager,
+    SetWebRisk(Option<zeroize::Zeroizing<String>>),
     OpenNetworkSettings,
     OpenSystemPane(&'static str),
     SetBackgroundApps(bool),
@@ -82,6 +83,7 @@ pub(crate) enum Operation {
     UpdateShields,
     ClearShieldReport,
     CrashReport(crate::app::crash_reports::Action),
+    EmailAlias(crate::services::alias::Action),
     AskHistory(String),
     SetShieldsEnabled(bool),
     BlockShieldSite(String),
@@ -128,6 +130,12 @@ impl State {
         let field = |name: &str| form.get(name).map_or("", |value| value.as_ref());
         let value = field("value");
         let command = match (action, value) {
+            (name, value) if name.starts_with("alias-") && !self.snapshot.guest => {
+                let Some(action) = crate::services::alias::Action::parse(name, value) else {
+                    return false;
+                };
+                Operation::EmailAlias(action)
+            }
             ("crash-report-send", "send") if !self.snapshot.guest => {
                 Operation::CrashReport(crate::app::crash_reports::Action::Send)
             }
@@ -147,6 +155,14 @@ impl State {
                 })
             }
             ("open-incognito", "open") => Operation::OpenIncognito,
+            ("web-risk-enable", _) if !self.snapshot.guest => {
+                let key = field("web-risk-key").trim();
+                if !crate::private_data::valid_web_risk_key(key) {
+                    return false;
+                }
+                Operation::SetWebRisk(Some(zeroize::Zeroizing::new(key.to_owned())))
+            }
+            ("web-risk-disable", "off") if !self.snapshot.guest => Operation::SetWebRisk(None),
             ("manage-certificates", "open") if !self.snapshot.guest => {
                 Operation::OpenCertificateManager
             }

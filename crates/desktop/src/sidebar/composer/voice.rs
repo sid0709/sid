@@ -1,13 +1,25 @@
-use std::{sync::mpsc::TryRecvError, time::{Duration, Instant}};
+use std::{
+    sync::mpsc::TryRecvError,
+    time::{Duration, Instant},
+};
 
 use browser_core::TabId;
-use gpui::{Context, Div, Focusable as _, PromptLevel, Stateful, Timer, Window, div, prelude::*, px, rgb};
+use gpui::{
+    Context, Div, Focusable as _, PromptLevel, Stateful, Timer, Window, div, prelude::*, px, rgb,
+};
 
-use crate::{icons::icon, lively::Palette, locale::{is_korean, t}, speech::{self, Event, Mode}, window::BrowserWindow};
+use crate::{
+    icons::icon,
+    lively::Palette,
+    locale::{is_korean, t},
+    speech::{self, Event, Mode},
+    window::BrowserWindow,
+};
 
 use super::{super::tools::SideTool, tip};
 
 const POLL: Duration = Duration::from_millis(40);
+const MAX_STARTING: Duration = Duration::from_secs(60);
 const MAX_LISTENING: Duration = Duration::from_secs(60);
 const MAX_FINISHING: Duration = Duration::from_secs(3);
 
@@ -28,12 +40,11 @@ struct Capture {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
-    Starting,
+    Starting(Instant),
     Listening(Instant),
     Finishing(Instant),
 }
 
-#[derive(Default)]
 struct Draft {
     original: String,
     displayed: String,
@@ -41,7 +52,10 @@ struct Draft {
 
 impl Draft {
     fn new(text: &str) -> Self {
-        Self { original: text.into(), displayed: text.into() }
+        Self {
+            original: text.into(),
+            displayed: text.into(),
+        }
     }
 
     /// Replace the last hypothesis, keeping anything the person typed before recording.
@@ -50,7 +64,8 @@ impl Draft {
         if text.is_empty() {
             return None;
         }
-        let separator = if self.original.is_empty() || self.original.ends_with(char::is_whitespace) {
+        let separator = if self.original.is_empty() || self.original.ends_with(char::is_whitespace)
+        {
             ""
         } else {
             " "
@@ -77,7 +92,11 @@ impl Voice {
 
     pub(super) fn button(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
         let recording = self.capture.is_some();
-        let label = if recording { t("Stop voice input") } else { t("Start voice input") };
+        let label = if recording {
+            t("Stop voice input")
+        } else {
+            t("Start voice input")
+        };
         div()
             .id("sid-composer-voice")
             .size(px(28.))
@@ -89,18 +108,36 @@ impl Voice {
             .cursor_pointer()
             .hover(|button| button.bg(rgb(palette.hover())))
             .when(recording, |button| button.bg(rgb(palette.wash)))
-            .child(icon("mic", 16., if recording { palette.amber } else { palette.muted }))
+            .child(icon(
+                "mic",
+                16.,
+                if recording {
+                    palette.amber
+                } else {
+                    palette.muted
+                },
+            ))
             .tooltip(tip(label, palette))
             .on_click(cx.listener(|browser, _, window, cx| browser.toggle_voice(window, cx)))
     }
 
     pub(super) fn status(&self, palette: Palette) -> Option<Div> {
-        let label = self.capture.as_ref().map(|capture| match capture.phase {
-            Phase::Starting => t("Getting the microphone ready…"),
-            Phase::Listening(_) => t("Listening…"),
-            Phase::Finishing(_) => t("Finishing voice input…"),
-        }).or(self.notice)?;
-        Some(div().px(px(2.)).text_size(px(11.)).text_color(rgb(palette.muted)).child(label))
+        let label = self
+            .capture
+            .as_ref()
+            .map(|capture| match capture.phase {
+                Phase::Starting(_) => t("Getting the microphone ready…"),
+                Phase::Listening(_) => t("Listening…"),
+                Phase::Finishing(_) => t("Finishing voice input…"),
+            })
+            .or(self.notice)?;
+        Some(
+            div()
+                .px(px(2.))
+                .text_size(px(11.))
+                .text_color(rgb(palette.muted))
+                .child(label),
+        )
     }
 }
 
@@ -133,11 +170,21 @@ impl BrowserWindow {
         }
         voice.confirming = true;
         let message = if cfg!(target_os = "windows") {
-            t("Microsoft processes the audio from your microphone to turn it into text for this draft.")
+            t(
+                "Microsoft processes the audio from your microphone to turn it into text for this draft.",
+            )
         } else {
-            t("On-device recognition is unavailable. Apple processes the audio from your microphone for this draft.")
+            t(
+                "On-device recognition is unavailable. Apple processes the audio from your microphone for this draft.",
+            )
         };
-        let answer = window.prompt(PromptLevel::Info, t("Use online voice input?"), Some(message), &[t("Start recording"), t("Cancel")], cx);
+        let answer = window.prompt(
+            PromptLevel::Info,
+            t("Use online voice input?"),
+            Some(message),
+            &[t("Start recording"), t("Cancel")],
+            cx,
+        );
         cx.spawn_in(window, async move |view, cx| {
             let accepted = matches!(answer.await, Ok(0));
             let _ = view.update_in(cx, |browser, window, cx| {
@@ -150,11 +197,23 @@ impl BrowserWindow {
                     browser.start_voice(language, mode, id, window, cx);
                 }
             });
-        }).detach();
+        })
+        .detach();
     }
 
-    fn start_voice(&mut self, language: &str, mode: Mode, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        if !can_dictate(self) || !self.sidebar.open || self.sidebar.tool != SideTool::Chat || self.full_agent {
+    fn start_voice(
+        &mut self,
+        language: &str,
+        mode: Mode,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !can_dictate(self)
+            || !self.sidebar.open
+            || self.sidebar.tool != SideTool::Chat
+            || self.full_agent
+        {
             return;
         }
         self.dismiss_popup();
@@ -168,18 +227,22 @@ impl BrowserWindow {
         };
         voice.capture = Some(Capture {
             tab: self.tabs.active().map(|tab| tab.id),
-            phase: Phase::Starting,
+            phase: Phase::Starting(Instant::now()),
             draft: Draft::new(self.sidebar.input.read(cx).text()),
             session,
         });
         cx.spawn_in(window, async move |view, cx| {
             loop {
                 Timer::after(POLL).await;
-                if !view.update_in(cx, |browser, window, cx| browser.poll_voice(id, window, cx)).unwrap_or(false) {
+                if !view
+                    .update_in(cx, |browser, window, cx| browser.poll_voice(id, window, cx))
+                    .unwrap_or(false)
+                {
                     break;
                 }
             }
-        }).detach();
+        })
+        .detach();
         cx.notify();
     }
 
@@ -187,9 +250,14 @@ impl BrowserWindow {
         if self.sidebar.composer.voice.serial != id {
             return false;
         }
-        let allowed = can_dictate(self) && self.sidebar.open && self.sidebar.tool == SideTool::Chat && !self.full_agent;
+        let allowed = can_dictate(self)
+            && self.sidebar.open
+            && self.sidebar.tool == SideTool::Chat
+            && !self.full_agent;
         let voice = &mut self.sidebar.composer.voice;
-        let Some(capture) = &mut voice.capture else { return false };
+        let Some(capture) = &mut voice.capture else {
+            return false;
+        };
         if !allowed
             || capture.tab != self.tabs.active().map(|tab| tab.id)
             || (matches!(capture.phase, Phase::Listening(_)) && !window.is_window_active())
@@ -200,6 +268,12 @@ impl BrowserWindow {
             return false;
         }
         match capture.phase {
+            Phase::Starting(start) if start.elapsed() > MAX_STARTING => {
+                voice.cancel();
+                voice.notice = Some(t("Could not start voice input. Try again."));
+                cx.notify();
+                return false;
+            }
             Phase::Listening(start) if start.elapsed() > MAX_LISTENING => {
                 capture.stop();
                 cx.notify();
@@ -213,25 +287,31 @@ impl BrowserWindow {
         }
         let notice = loop {
             match capture.session.event() {
-                Ok(Event::Listening) if capture.phase == Phase::Starting => {
+                Ok(Event::Listening) if matches!(capture.phase, Phase::Starting(_)) => {
                     capture.phase = Phase::Listening(Instant::now());
                     cx.notify();
                 }
                 Ok(Event::Listening) => {}
-                Ok(event @ (Event::Partial(_) | Event::Finished(_))) => {
-                    let finished = matches!(event, Event::Finished(_));
-                    let (Event::Partial(text) | Event::Finished(text)) = event else { unreachable!() };
+                Ok(Event::Transcript { text, finished }) => {
                     if let Some(text) = capture.draft.update(&text) {
-                        self.sidebar.input.update(cx, |input, cx| input.set_text(text, cx));
+                        self.sidebar
+                            .input
+                            .update(cx, |input, cx| input.set_text(text, cx));
                         cx.notify();
                     }
                     if finished {
                         break None;
                     }
                 }
-                Ok(Event::PermissionDenied) => break Some(t("Allow microphone and speech access in system settings.")),
-                Ok(Event::Unavailable) => break Some(t("Voice input is unavailable for this language or device.")),
-                Ok(Event::Failed) | Err(TryRecvError::Disconnected) => break Some(t("Voice input stopped. Try again.")),
+                Ok(Event::PermissionDenied) => {
+                    break Some(t("Allow microphone and speech access in system settings."));
+                }
+                Ok(Event::Unavailable) => {
+                    break Some(t("Voice input is unavailable for this language or device."));
+                }
+                Ok(Event::Failed) | Err(TryRecvError::Disconnected) => {
+                    break Some(t("Voice input stopped. Try again."));
+                }
                 Err(TryRecvError::Empty) => return true,
             }
         };
@@ -258,8 +338,14 @@ mod tests {
     #[test]
     fn dictation_replaces_its_hypothesis_and_preserves_the_typed_draft() {
         let mut draft = Draft::new("Please check");
-        assert_eq!(draft.update("this ar").as_deref(), Some("Please check this ar"));
-        assert_eq!(draft.update("this article").as_deref(), Some("Please check this article"));
+        assert_eq!(
+            draft.update("this ar").as_deref(),
+            Some("Please check this ar")
+        );
+        assert_eq!(
+            draft.update("this article").as_deref(),
+            Some("Please check this article")
+        );
         assert_eq!(draft.update("this article"), None);
         assert_eq!(draft.update(""), None);
         assert_eq!(draft.displayed, "Please check this article");
@@ -268,6 +354,9 @@ mod tests {
     #[test]
     fn a_korean_hypothesis_can_start_on_a_new_line() {
         let mut draft = Draft::new("다음 내용을 찾아줘.\n");
-        assert_eq!(draft.update("육아 휴직").as_deref(), Some("다음 내용을 찾아줘.\n육아 휴직"));
+        assert_eq!(
+            draft.update("육아 휴직").as_deref(),
+            Some("다음 내용을 찾아줘.\n육아 휴직")
+        );
     }
 }

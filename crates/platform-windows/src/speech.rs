@@ -134,7 +134,9 @@ mod imp {
     ) -> windows::core::Result<Event> {
         let supported = SpeechRecognizer::SupportedTopicLanguages()?;
         if !supported.into_iter().any(|candidate| {
-            candidate.LanguageTag().is_ok_and(|tag| tag.to_string().eq_ignore_ascii_case(language))
+            candidate
+                .LanguageTag()
+                .is_ok_and(|tag| tag.to_string().eq_ignore_ascii_case(language))
         }) {
             return Ok(Event::Unavailable);
         }
@@ -150,7 +152,9 @@ mod imp {
         receiver: &Receiver<Command>,
         report: Arc<impl Fn(Event) + Send + Sync + 'static>,
     ) -> windows::core::Result<Event> {
-        if recognizer.CompileConstraintsAsync()?.get()?.Status()? != SpeechRecognitionResultStatus::Success {
+        if recognizer.CompileConstraintsAsync()?.get()?.Status()?
+            != SpeechRecognitionResultStatus::Success
+        {
             return Ok(Event::Unavailable);
         }
         if !matches!(receiver.try_recv(), Err(mpsc::TryRecvError::Empty)) {
@@ -200,7 +204,9 @@ mod imp {
         }
         let result = operation.get()?;
         let event = match result.Status()? {
-            SpeechRecognitionResultStatus::Success => Event::Finished(result.Text()?.to_string().chars().take(4_096).collect()),
+            SpeechRecognitionResultStatus::Success => {
+                Event::Finished(result.Text()?.to_string().chars().take(4_096).collect())
+            }
             SpeechRecognitionResultStatus::MicrophoneUnavailable
             | SpeechRecognitionResultStatus::TopicLanguageNotSupported => Event::Unavailable,
             SpeechRecognitionResultStatus::UserCanceled

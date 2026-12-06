@@ -24,6 +24,7 @@ pub(crate) struct PageSnapshot {
     pub(super) agent: Option<super::agent::AgentView>,
     pub(super) default_browser: Option<bool>,
     pub(super) account: Option<crate::app::account::View>,
+    pub(super) web_risk: Option<engine_cef::threats::WebRisk>,
     pub(super) exclude_from_capture: bool,
     pub(super) background_apps: bool,
     /// The language of Sid's menus and bars, as chosen.
@@ -69,6 +70,7 @@ pub(crate) struct PageSnapshot {
     /// and the earlier copy an update kept.
     pub(super) update: crate::update::Notice,
     pub(super) crash_reports: crate::app::crash_reports::View,
+    pub(super) aliases: crate::window::AliasView,
     pub(super) tabs: Vec<(String, String)>,
     /// What Chromium's task manager lists, as it was read last, for `sid://tasks`; and when.
     pub(super) tasks: Vec<engine_cef::BrowserTask>,
@@ -109,6 +111,7 @@ pub(super) fn snapshot(
         agent: None,
         default_browser: None,
         account: None,
+        web_risk: None,
         exclude_from_capture: false,
         background_apps: false,
         ui_language: browser_core::UiLanguage::System,
@@ -144,6 +147,7 @@ pub(super) fn snapshot(
         control: Default::default(),
         update: Default::default(),
         crash_reports: Default::default(),
+        aliases: Default::default(),
         tabs: Vec::new(),
         tasks: Vec::new(),
         tasks_at: None,

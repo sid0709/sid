@@ -42,6 +42,7 @@ impl Profile {
             restore_session,
             site_preferences,
             preferences.account.server,
+            preferences.account.alias_server,
             preferences.account.sync,
             preferences.home_url,
             preferences.open_startup_pages,
@@ -160,6 +161,7 @@ mod tests {
         assert!(previous.preferences.account.sync.is_empty());
         let mut edited = previous.clone();
         edited.preferences.account.server = "https://sync.example".into();
+        edited.preferences.account.alias_server = "https://aliases.example".into();
         edited.preferences.account.sync.insert("bookmarks".into());
         let mut stored = previous.clone();
         assert!(stored.apply_changes(&previous, &edited));

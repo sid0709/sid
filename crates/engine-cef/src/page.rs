@@ -85,6 +85,11 @@ impl Page {
         })
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn begin_download_drag(&self, path: &std::path::Path) -> bool {
+        self.platform.begin_download_drag(path)
+    }
+
     pub(crate) fn agent_request(
         &mut self,
         request: crate::PageRequest,

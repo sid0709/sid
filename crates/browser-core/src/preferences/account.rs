@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 pub struct AccountPreferences {
     /// An empty address uses the build's default, if the build has one.
     pub server: String,
+    /// An empty address uses the build's alias endpoint if configured.
+    pub alias_server: String,
     /// Every collection starts off until the person enables it.
     pub sync: BTreeSet<String>,
 }

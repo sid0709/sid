@@ -54,7 +54,9 @@ impl BrowserWindow {
             return;
         }
         let preferences = self.profile.preferences.history_text.clone();
-        if preferences.enabled && let Some(index) = self.history_index() {
+        if preferences.enabled
+            && let Some(index) = self.history_index()
+        {
             let generation = index.generation();
             let lookup = index.clone();
             let query = question.clone();

@@ -21,22 +21,36 @@ struct Cached {
 
 impl ScopedToken {
     pub(crate) fn new(account: Arc<Account>, scope: &'static str) -> Self {
-        Self { account, scope, cached: Mutex::default() }
+        Self {
+            account,
+            scope,
+            cached: Mutex::default(),
+        }
     }
 
     pub(crate) fn get(&self, rejected: Option<&str>) -> Result<Zeroizing<String>, Error> {
-        let mut cache = self.cached.lock().unwrap_or_else(|error| error.into_inner());
+        let mut cache = self
+            .cached
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         if !self.account.is_signed_in() {
             *cache = None;
             return Err(Error::SignedOut);
         }
         if let Some(cached) = cache.as_ref()
-            && reusable(cached.expires_at, now(), rejected == Some(cached.token.as_str()))
+            && reusable(
+                cached.expires_at,
+                now(),
+                rejected == Some(cached.token.as_str()),
+            )
         {
             return Ok(cached.token.clone());
         }
         let fresh = self.account.scoped_access_token(&[self.scope])?;
-        let fresh = Cached { token: Zeroizing::new(fresh.access_token), expires_at: fresh.expires_at };
+        let fresh = Cached {
+            token: Zeroizing::new(fresh.access_token),
+            expires_at: fresh.expires_at,
+        };
         let token = fresh.token.clone();
         *cache = Some(fresh);
         Ok(token)
@@ -44,7 +58,10 @@ impl ScopedToken {
 }
 
 fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
 }
 
 fn reusable(expires_at: u64, now: u64, rejected: bool) -> bool {

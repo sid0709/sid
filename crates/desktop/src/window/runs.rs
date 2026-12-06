@@ -1,0 +1,422 @@
+//! Browser runs started from the Runs panel. Each owns one tab and uses the same
+//! browser-action approval gate as a scheduled task.
+
+mod panel;
+
+use std::{
+    collections::{HashSet, VecDeque},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{Receiver, Sender, TryRecvError},
+    },
+    time::Duration,
+};
+
+use browser_core::{NEW_TAB, NavigationCommand, TabId, address_allowed};
+use engine_cef::{Engine, Viewport};
+use gpui::{AppContext as _, Context, Entity, Window};
+use raw_window_handle::HasWindowHandle;
+
+use super::BrowserWindow;
+use crate::{
+    address_bar::AddressBar,
+    agent_settings::AgentHub,
+    locale::t,
+    sidebar::agent::{Command, Event, Request, Run, Started},
+};
+
+const MAX_ACTIVE: usize = 3;
+const MAX_FINISHED: usize = 30;
+const MAX_PROMPT_CHARS: usize = 4_000;
+
+pub(super) struct RunManager {
+    input: Entity<AddressBar>,
+    active: Vec<BackgroundRun>,
+    finished: VecDeque<FinishedRun>,
+    error: Option<String>,
+}
+
+struct BackgroundRun {
+    title: String,
+    sites: Vec<String>,
+    run: Run,
+    asks: Receiver<Request>,
+    trace: String,
+    paused: Arc<AtomicBool>,
+    deferred: Option<Event>,
+    approval: Option<Approval>,
+    questions: HashSet<String>,
+    step: String,
+    failure: Option<String>,
+}
+
+enum Decision {
+    Browser(Sender<bool>),
+    Question(String),
+}
+
+struct Approval {
+    text: String,
+    address: String,
+    decision: Decision,
+}
+
+enum Ending {
+    Done(String),
+    Failed(String),
+    Cancelled,
+}
+
+struct FinishedRun {
+    tab: TabId,
+    title: String,
+    trace: String,
+    ending: Ending,
+    elapsed: u64,
+}
+
+impl RunManager {
+    pub(super) fn new(cx: &mut Context<BrowserWindow>) -> Self {
+        Self {
+            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", t("Describe a background task")).multiline(5)),
+            active: Vec::new(),
+            finished: VecDeque::new(),
+            error: None,
+        }
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.active.is_empty()
+    }
+
+    pub(super) fn owns(&self, tab: TabId) -> bool {
+        self.active.iter().any(|task| task.run.tab == tab)
+    }
+
+    pub(super) fn load_failed(&mut self, tab: TabId, reason: &str) {
+        if let Some(task) = self.find(tab) {
+            task.run.report_load_failure(tab, reason);
+        }
+    }
+
+    fn find(&mut self, tab: TabId) -> Option<&mut BackgroundRun> {
+        self.active.iter_mut().find(|task| task.run.tab == tab)
+    }
+
+    fn finish(&mut self, at: usize, ending: Ending, engine: &mut Engine) {
+        let task = self.active.remove(at);
+        let tab = task.run.tab;
+        let elapsed = task.run.elapsed();
+        task.run.cleanup(engine);
+        engine.release_background(tab);
+        self.finished.push_front(FinishedRun { tab, title: task.title, trace: task.trace, ending, elapsed });
+        self.finished.truncate(MAX_FINISHED);
+    }
+
+    pub(super) fn stop(&mut self, engine: &mut Engine) {
+        while !self.active.is_empty() {
+            self.finish(self.active.len() - 1, Ending::Cancelled, engine);
+        }
+    }
+}
+
+fn in_use(background: usize, scheduled: bool, foreground: bool) -> usize {
+    background + usize::from(scheduled) + usize::from(foreground)
+}
+
+impl BrowserWindow {
+    pub(crate) fn run_slot_available(&self) -> bool {
+        self.run_slots_in_use() < MAX_ACTIVE
+    }
+
+    fn run_slots_in_use(&self) -> usize {
+        in_use(self.runs.active.len(), self.scheduled_tab().is_some(), self.sidebar.has_run() || self.full_run.is_some())
+    }
+
+    fn start_parallel_run(&mut self, cx: &mut Context<Self>) {
+        let prompt = self.runs.input.read(cx).text().trim().to_owned();
+        if prompt.is_empty() || !self.uses_ai() || self.full_agent || self.closing {
+            return;
+        }
+        if !self.run_slot_available() {
+            self.runs.error = Some(t("All background run slots are in use.").into());
+            cx.notify();
+            return;
+        }
+        let Some((front, address, host, container)) = self.tabs.active().and_then(|tab| {
+            let address = url::Url::parse(&tab.address).ok()?;
+            if !address.username().is_empty() || address.password().is_some() {
+                return None;
+            }
+            Some((tab.id, tab.address.clone(), browser_core::web_host(&tab.address)?, tab.container.clone()))
+        }) else {
+            self.runs.error = Some(t("Open a website to start a background run.").into());
+            cx.notify();
+            return;
+        };
+        let prompt: String = prompt.chars().take(MAX_PROMPT_CHARS).collect();
+        let tab = self.tabs.keep_selection(|tabs| {
+            let tab = tabs.open_after(front, NEW_TAB.into());
+            tabs.activate(front);
+            tab
+        });
+        if container.is_some() && self.tabs.set_container(tab, container.clone()) {
+            self.engine.set_container(tab, container.as_deref());
+        }
+        match Run::start_parallel(tab, &prompt, address, cx.global::<AgentHub>(), &self.profile.preferences) {
+            Ok(Started { run, asks, folder, paused }) => {
+                self.runs.active.push(BackgroundRun {
+                    title: prompt.lines().next().unwrap_or_default().chars().take(120).collect(),
+                    sites: vec![host],
+                    run,
+                    asks,
+                    trace: folder,
+                    paused,
+                    deferred: None,
+                    approval: None,
+                    questions: HashSet::new(),
+                    step: t("Preparing the task").into(),
+                    failure: None,
+                });
+                self.runs.input.update(cx, |input, cx| input.set_text("", cx));
+                self.runs.error = None;
+            }
+            Err(error) => {
+                self.tabs.close(tab);
+                self.engine.close(tab);
+                self.runs.error = Some(error);
+            }
+        }
+        cx.notify();
+    }
+
+    pub(super) fn park_parallel_runs(&mut self, window: &Window) {
+        if self.runs.is_empty() {
+            return;
+        }
+        let Ok(parent) = window.window_handle() else { return };
+        let viewport = self.viewport.bounds().unwrap_or_else(|| {
+            let size = window.viewport_size();
+            Viewport {
+                x: 0,
+                y: 0,
+                width: (size.width.to_f64() as i32).max(1),
+                height: (size.height.to_f64() as i32).max(1),
+                scale: window.scale_factor(),
+            }
+        });
+        for task in &mut self.runs.active {
+            let id = task.run.tab;
+            if let Some(tab) = self.tabs.iter().find(|tab| tab.id == id)
+                && (tab.address != NEW_TAB || self.engine.has_page(id))
+                && let Err(error) = self.engine.prepare_background(id, &tab.address, parent, viewport)
+            {
+                task.failure = Some(error.to_string());
+            }
+        }
+    }
+
+    pub(super) fn poll_parallel_runs(&mut self, cx: &mut Context<Self>) {
+        if self.runs.is_empty() {
+            return;
+        }
+        if self.closing || !self.uses_ai() {
+            self.runs.stop(&mut self.engine);
+            cx.notify();
+            return;
+        }
+        let mut changed = false;
+        for at in (0..self.runs.active.len()).rev() {
+            let task = &mut self.runs.active[at];
+            let (ending, update) = task.poll(&mut self.engine, &mut self.tabs);
+            changed |= update;
+            if let Some(ending) = ending {
+                self.runs.finish(at, ending, &mut self.engine);
+                changed = true;
+            }
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+
+    pub(super) fn parallel_popup(&mut self, tab: TabId, popup: Option<TabId>, address: &str) -> bool {
+        let Some(task) = self.runs.find(tab) else { return false };
+        if let Some(popup) = popup {
+            self.engine.refuse_popup(popup);
+        }
+        if task.approval.is_none()
+            && !task.paused.load(Ordering::Acquire)
+            && task.run.follows_popup(tab)
+            && address_allowed(&task.sites, address)
+        {
+            self.engine.command(tab, NavigationCommand::Load(address.to_owned()));
+        }
+        true
+    }
+
+    fn cancel_parallel_run(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        if let Some(at) = self.runs.active.iter().position(|task| task.run.tab == tab) {
+            self.runs.finish(at, Ending::Cancelled, &mut self.engine);
+            cx.notify();
+        }
+    }
+
+    fn toggle_parallel_pause(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        if let Some(task) = self.runs.find(tab) {
+            task.paused.fetch_xor(true, Ordering::AcqRel);
+            cx.notify();
+        }
+    }
+
+    fn answer_parallel_run(&mut self, tab: TabId, allow: bool, cx: &mut Context<Self>) {
+        let address = self.tabs.iter().find(|item| item.id == tab).map(|item| item.address.clone());
+        let Some(task) = self.runs.find(tab) else { return };
+        if task.paused.load(Ordering::Acquire) {
+            return;
+        }
+        if let Some(question) = task.approval.take() {
+            let allow = allow && approval_is_current(address.as_deref(), &question.address, &task.sites);
+            match question.decision {
+                Decision::Browser(reply) => { let _ = reply.send(allow); }
+                Decision::Question(id) => {
+                    let _ = task.run.send(Command::Answer {
+                        id,
+                        text: if allow { "Yes" } else { "No" }.into(),
+                        allow: Some(allow),
+                    });
+                }
+            }
+            cx.notify();
+        }
+    }
+}
+
+fn approval_is_current(address: Option<&str>, approved_address: &str, sites: &[String]) -> bool {
+    address == Some(approved_address) && address_allowed(sites, approved_address)
+}
+
+impl BackgroundRun {
+    fn poll(&mut self, engine: &mut Engine, tabs: &mut browser_core::Tabs) -> (Option<Ending>, bool) {
+        if let Some(reason) = self.failure.take() {
+            return (Some(Ending::Failed(reason)), true);
+        }
+        let Some(tab) = tabs.iter().find(|tab| tab.id == self.run.tab) else {
+            return (Some(Ending::Cancelled), true);
+        };
+        let address = tab.address.clone();
+        if tab.renderer_exit.is_some() {
+            return (Some(Ending::Failed(t("The run’s page stopped responding.").into())), true);
+        }
+        if address != NEW_TAB && !address_allowed(&self.sites, &address) {
+            return (Some(Ending::Failed(t("The tab left the run’s site.").into())), true);
+        }
+        self.run.note_visit(tab.id, &address);
+        let mut changed = self.receive_approval();
+        let paused = self.paused.load(Ordering::Acquire);
+        // A worker blocked in a page request can wait through a pause without losing its reply.
+        if paused && self.deferred.is_some() {
+            return (None, changed);
+        }
+        for _ in 0..32 {
+            let event = if let Some(event) = self.deferred.take() { event } else {
+                match self.run.events.try_recv() {
+                    Ok(event) => event,
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        return (Some(Ending::Failed(t("Sid’s connection to the task closed.").into())), true);
+                    }
+                }
+            };
+            if paused && matches!(event, Event::Page(_, _) | Event::Navigate(_, _)) {
+                self.deferred = Some(event);
+                break;
+            }
+            // A browser action that could leave the chosen site is refused before navigation.
+            if let Event::Navigate(NavigationCommand::Load(destination), reply) = &event
+                && !address_allowed(&self.sites, destination)
+            {
+                let _ = reply.send(Err(t("The tab left the run’s site.").into()));
+                continue;
+            }
+            let Some(event) = self.run.dispatch(event, engine, tabs, false) else { continue };
+            changed = true;
+            match event {
+                Event::Progress(step) | Event::Action(step) => self.step = step,
+                Event::Note(note) => self.step = note.text,
+                Event::Question(question) => {
+                    if !self.questions.insert(question.id.clone()) {
+                        continue;
+                    }
+                    if question.needs_decision() && !question.tool && self.approval.is_none() {
+                        self.approval = Some(Approval {
+                            text: question.text,
+                            address: address.clone(),
+                            decision: Decision::Question(question.id),
+                        });
+                    } else {
+                        let _ = self.run.send(Command::Skip(question.id));
+                    }
+                }
+                Event::Paused(text) | Event::Awaiting(text) => {
+                    if self.approval.is_none() {
+                        return (Some(Ending::Failed(text)), true);
+                    }
+                    self.step = text;
+                }
+                Event::Finished(result) => {
+                    let ending = match result {
+                        Ok(answer) => Ending::Done(answer),
+                        Err(error) if error == "Stopped." => Ending::Cancelled,
+                        Err(error) => Ending::Failed(error),
+                    };
+                    return (Some(ending), true);
+                }
+                _ => {}
+            }
+        }
+        (None, changed)
+    }
+
+    fn receive_approval(&mut self) -> bool {
+        if self.approval.is_some() {
+            return false;
+        }
+        let Ok(request) = self.asks.try_recv() else { return false };
+        self.approval = Some(Approval {
+            text: format!("{} · {}", t(request.ask.words()), request.detail),
+            address: request.page,
+            decision: Decision::Browser(request.reply),
+        });
+        true
+    }
+}
+
+fn elapsed(seconds: u64) -> String {
+    let duration = Duration::from_secs(seconds);
+    format!("{:02}:{:02}", duration.as_secs() / 60, duration.as_secs() % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scheduled_and_foreground_runs_use_the_same_three_slots() {
+        assert!(in_use(2, false, false) < MAX_ACTIVE);
+        assert_eq!(in_use(2, true, false), MAX_ACTIVE);
+        assert_eq!(in_use(1, true, true), MAX_ACTIVE);
+    }
+
+    #[test]
+    fn an_approval_never_moves_to_a_different_page() {
+        let sites = ["example.org".into()];
+        let original = "https://example.org/forms";
+        assert!(approval_is_current(Some(original), original, &sites));
+        assert!(!approval_is_current(Some("https://example.org/confirmation"), original, &sites));
+        assert!(!approval_is_current(None, original, &sites));
+        let outside = "https://other.example/forms";
+        assert!(!approval_is_current(Some(outside), outside, &sites));
+    }
+}

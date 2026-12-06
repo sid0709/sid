@@ -1,6 +1,9 @@
 use std::{sync::Arc, time::Duration};
 
-use account::{Account, Transport, transport::{HttpRequest, Method, UreqTransport}};
+use account::{
+    Account, Transport,
+    transport::{HttpRequest, Method, UreqTransport},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -68,7 +71,11 @@ impl Action {
 
 pub(crate) fn effective_endpoint(value: &str) -> Option<String> {
     let value = value.trim();
-    let endpoint = if value.is_empty() { option_env!("SID_ALIAS_URL")? } else { value };
+    let endpoint = if value.is_empty() {
+        option_env!("SID_ALIAS_URL")?
+    } else {
+        value
+    };
     crate::app::account::server_address(endpoint)
 }
 
@@ -80,15 +87,27 @@ pub(crate) struct Client {
 
 impl Client {
     pub(crate) fn new(origin: String, account: Arc<Account>) -> Self {
-        Self { origin, transport: Arc::new(UreqTransport::new()), token: ScopedToken::new(account, "alias") }
+        Self {
+            origin,
+            transport: Arc::new(UreqTransport::new()),
+            token: ScopedToken::new(account, "alias"),
+        }
     }
 
     pub(crate) fn perform(&self, action: Action) -> Result<List, Error> {
         let (method, path, body) = match action {
             Action::Refresh => return self.list(),
-            Action::Verify(address) => (Method::Put, "/v1/address".to_owned(), Some(json!({ "email": address }))),
+            Action::Verify(address) => (
+                Method::Put,
+                "/v1/address".to_owned(),
+                Some(json!({ "email": address })),
+            ),
             Action::Resend => (Method::Post, "/v1/address/resend".to_owned(), None),
-            Action::SetEnabled(id, enabled) => (Method::Patch, alias_path(&id)?, Some(json!({ "enabled": enabled }))),
+            Action::SetEnabled(id, enabled) => (
+                Method::Patch,
+                alias_path(&id)?,
+                Some(json!({ "enabled": enabled })),
+            ),
             Action::Delete(id) => (Method::Delete, alias_path(&id)?, None),
             Action::Create(label) => {
                 self.create(&label)?;
@@ -101,7 +120,11 @@ impl Client {
     }
 
     pub(crate) fn create(&self, label: &str) -> Result<Alias, Error> {
-        self.json(Method::Post, "/v1/aliases", Some(&json!({ "label": clean_label(label)? })))
+        self.json(
+            Method::Post,
+            "/v1/aliases",
+            Some(&json!({ "label": clean_label(label)? })),
+        )
     }
 
     pub(crate) fn list(&self) -> Result<List, Error> {
@@ -109,7 +132,10 @@ impl Client {
     }
 
     fn json<T: serde::de::DeserializeOwned>(
-        &self, method: Method, path: &str, body: Option<&Value>,
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&Value>,
     ) -> Result<T, Error> {
         let body = self.request(method, path, body)?;
         serde_json::from_slice(&body).map_err(|_| Error::Server)
@@ -117,14 +143,19 @@ impl Client {
 
     fn request(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Vec<u8>, Error> {
         let first = self.token.get(None).map_err(Error::account)?;
-        let execute = |token: &str| self.transport.execute(build_request(&self.origin, method, path, body, token))
-            .map_err(|_| Error::Network);
+        let execute = |token: &str| {
+            self.transport
+                .execute(build_request(&self.origin, method, path, body, token))
+                .map_err(|_| Error::Network)
+        };
         let mut response = execute(&first)?;
         if response.status == 401 {
             let next = self.token.get(Some(&first)).map_err(Error::account)?;
             response = execute(&next)?;
         }
-        if response.body.len() > MAX_RESPONSE { return Err(Error::Server); }
+        if response.body.len() > MAX_RESPONSE {
+            return Err(Error::Server);
+        }
         match response.status {
             200..=299 => Ok(response.body),
             status => Err(Error::response(status, &response.body)),
@@ -132,8 +163,17 @@ impl Client {
     }
 }
 
-fn build_request(origin: &str, method: Method, path: &str, body: Option<&Value>, token: &str) -> HttpRequest {
-    let mut headers = vec![("Accept".into(), "application/json".into()), ("Authorization".into(), format!("Bearer {token}"))];
+fn build_request(
+    origin: &str,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+    token: &str,
+) -> HttpRequest {
+    let mut headers = vec![
+        ("Accept".into(), "application/json".into()),
+        ("Authorization".into(), format!("Bearer {token}")),
+    ];
     if body.is_some() {
         headers.push(("Content-Type".into(), "application/json".into()));
     }
@@ -201,21 +241,35 @@ impl Error {
 
 fn clean_label(label: &str) -> Result<&str, Error> {
     let label = label.trim();
-    if label.chars().count() > MAX_LABEL || label.chars().any(char::is_control) { return Err(Error::Label); }
+    if label.chars().count() > MAX_LABEL || label.chars().any(char::is_control) {
+        return Err(Error::Label);
+    }
     Ok(label)
 }
 
 fn valid_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 96 && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    !id.is_empty()
+        && id.len() <= 96
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
 pub(crate) fn valid_email(value: &str) -> bool {
-    value.len() <= 254 && value.is_ascii() && !value.bytes().any(|byte| byte.is_ascii_control() || byte.is_ascii_whitespace())
-        && value.split_once('@').is_some_and(|(name, host)| !name.is_empty() && host.contains('.') && !host.contains('@'))
+    value.len() <= 254
+        && value.is_ascii()
+        && !value
+            .bytes()
+            .any(|byte| byte.is_ascii_control() || byte.is_ascii_whitespace())
+        && value.split_once('@').is_some_and(|(name, host)| {
+            !name.is_empty() && host.contains('.') && !host.contains('@')
+        })
 }
 
 fn alias_path(id: &str) -> Result<String, Error> {
-    valid_id(id).then(|| format!("/v1/aliases/{id}")).ok_or(Error::Missing)
+    valid_id(id)
+        .then(|| format!("/v1/aliases/{id}"))
+        .ok_or(Error::Missing)
 }
 
 #[cfg(test)]
@@ -225,11 +279,24 @@ mod tests {
     #[test]
     fn builds_json_request_and_keeps_the_token_in_the_header() {
         let path = alias_path("order-7").unwrap();
-        let request = build_request("https://mask.example.com/", Method::Patch, &path, Some(&json!({"enabled": false})), "fake-test-token");
+        let request = build_request(
+            "https://mask.example.com/",
+            Method::Patch,
+            &path,
+            Some(&json!({"enabled": false})),
+            "fake-test-token",
+        );
         assert_eq!(request.url, "https://mask.example.com/v1/aliases/order-7");
         assert_eq!(request.method, Method::Patch);
-        assert!(request.headers.contains(&("Authorization".into(), "Bearer fake-test-token".into())));
-        assert_eq!(request.body.as_deref(), Some(br#"{"enabled":false}"#.as_slice()));
+        assert!(
+            request
+                .headers
+                .contains(&("Authorization".into(), "Bearer fake-test-token".into()))
+        );
+        assert_eq!(
+            request.body.as_deref(),
+            Some(br#"{"enabled":false}"#.as_slice())
+        );
         assert!(alias_path("../account").is_err());
     }
 
@@ -238,7 +305,10 @@ mod tests {
         assert_eq!(clean_label("  장보기  "), Ok("장보기"));
         assert_eq!(clean_label("a\nb"), Err(Error::Label));
         assert_eq!(clean_label(&"한".repeat(65)), Err(Error::Label));
-        assert_eq!(Error::response(409, br#"{"error":{"code":"alias_limit"}}"#), Error::Limit);
+        assert_eq!(
+            Error::response(409, br#"{"error":{"code":"alias_limit"}}"#),
+            Error::Limit
+        );
         assert!(valid_email("sample@sub.example.com"));
         assert!(!valid_email("more@than@one.example.com"));
     }

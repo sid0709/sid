@@ -35,7 +35,9 @@ fn fitting(
     entries
         .into_iter()
         .filter(|entry| match field {
-            FillField::Login | FillField::Email => entry.kind == RecordKind::Login && entry.title == origin,
+            FillField::Login | FillField::Email => {
+                entry.kind == RecordKind::Login && entry.title == origin
+            }
             FillField::Card => entry.kind == RecordKind::Card,
             FillField::Address => entry.kind == RecordKind::Address,
             FillField::Code => {
@@ -79,13 +81,20 @@ impl BrowserWindow {
                 && crate::private_data::secure_origin(&item.address).as_deref() == Some(&origin)
         });
         let alias = field == FillField::Email && self.can_make_alias();
-        if (!enabled && !alias) || declined || !current || self.kind.is_private() || self.profile_id.is_none() {
+        if (!enabled && !alias)
+            || declined
+            || !current
+            || self.kind.is_private()
+            || self.profile_id.is_none()
+        {
             return;
         }
         let store = enabled.then(|| self.private_store()).flatten();
         cx.spawn_in(window, async move |view, cx| {
             let entries = if let Some(store) = store {
-                cx.background_spawn(async move { store.update(Change::Refresh) }).await.unwrap_or_default()
+                cx.background_spawn(async move { store.update(Change::Refresh) })
+                    .await
+                    .unwrap_or_default()
             } else {
                 Vec::new()
             };
@@ -164,9 +173,11 @@ impl BrowserWindow {
     }
 
     pub(crate) fn alias_for_focused_email(&self, tab: TabId) -> bool {
-        self.can_make_alias() && self.fill_offer.as_ref().is_some_and(|offer| {
-            offer.tab == tab && offer.field == FillField::Email
-        })
+        self.can_make_alias()
+            && self
+                .fill_offer
+                .as_ref()
+                .is_some_and(|offer| offer.tab == tab && offer.field == FillField::Email)
     }
 
     pub(crate) fn fill_bar(&self, palette: Palette, cx: &Context<Self>) -> Option<Div> {
@@ -201,8 +212,14 @@ impl BrowserWindow {
                 .px(px(12.))
                 .w_auto()
                 .max_w(px(270.))
-                .child(div().truncate().child(super::super::aliases::create_label(&offer.origin)))
-                .on_click(cx.listener(|browser, _, window, cx| browser.create_and_fill_alias(window, cx)))
+                .child(
+                    div()
+                        .truncate()
+                        .child(super::super::aliases::create_label(&offer.origin)),
+                )
+                .on_click(
+                    cx.listener(|browser, _, window, cx| browser.create_and_fill_alias(window, cx)),
+                )
         });
         let close = crate::toolbar::round_button("fill-close", 24., palette, true)
             .px(px(12.))

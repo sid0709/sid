@@ -83,6 +83,25 @@ impl Engine {
         self.downloads.finished_path(id)
     }
 
+    /// Returns a regular finished file recorded by this context and requested by the Downloads page.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub fn download_drag_path(&self, id: u32) -> Option<PathBuf> {
+        let page = self.pages.get(&self.active?)?;
+        if page.address().split(['?', '#']).next()? != "sid://settings/downloads/history" {
+            return None;
+        }
+        finished_drag_path(self.download_path(id)?)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn begin_download_drag(&self, id: u32) -> bool {
+        self.download_drag_path(id).is_some_and(|path| {
+            self.active
+                .and_then(|id| self.pages.get(&id))
+                .is_some_and(|page| page.begin_download_drag(&path))
+        })
+    }
+
     /// Deletes the cookies created since `since`, in seconds since 1970, from this profile and
     /// from each of its containers. The receiver is answered with how many were deleted once
     /// Chromium has been through them all; DevTools cannot clear by time, so this goes through
@@ -149,6 +168,35 @@ wrap_completion_callback! {
             if remaining == 0 {
                 let _ = self.answer.send(Ok(serde_json::Value::Null));
             }
+        }
+    }
+}
+
+#[cfg(any(test, target_os = "macos", target_os = "windows"))]
+fn finished_drag_path(path: PathBuf) -> Option<PathBuf> {
+    // Reject folders, stale downloads, and files that have been replaced by links.
+    (path.is_absolute() && path.symlink_metadata().is_ok_and(|entry| entry.is_file()))
+        .then_some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drag_uses_only_an_existing_regular_download() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("file.txt");
+        assert!(finished_drag_path(path.clone()).is_none());
+        assert!(finished_drag_path(dir.path().to_owned()).is_none());
+        assert!(finished_drag_path(PathBuf::from("relative.txt")).is_none());
+        std::fs::write(&path, "file").unwrap();
+        assert_eq!(finished_drag_path(path.clone()), Some(path.clone()));
+        #[cfg(unix)]
+        {
+            let link = dir.path().join("link.txt");
+            std::os::unix::fs::symlink(path, &link).unwrap();
+            assert!(finished_drag_path(link).is_none());
         }
     }
 }

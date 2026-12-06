@@ -1,5 +1,6 @@
 mod accessibility;
 mod account;
+mod aliases;
 mod agent;
 mod agent_files;
 mod command_line;
@@ -11,8 +12,11 @@ mod shields;
 mod transfer;
 mod update;
 mod vault;
+mod web_risk;
 
 pub(super) use services::GoogleSignIn;
+pub(super) use aliases::AliasSession;
+pub(crate) use aliases::View as AliasView;
 pub(super) use vault::VaultWatch;
 mod private_data;
 
@@ -93,6 +97,7 @@ impl BrowserWindow {
         if !self.kind.is_private() {
             self.internal_pages
                 .set_crash_reports(crate::app::crash_reports::view(cx));
+            self.internal_pages.set_aliases(self.alias_view());
         }
         // A private window adds nothing to the report and shows none.
         if let Some(profile) = self.profile_id.filter(|_| !self.kind.is_private()) {

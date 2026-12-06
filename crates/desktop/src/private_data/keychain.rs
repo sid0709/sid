@@ -109,9 +109,7 @@ pub(super) fn load(path: &Path, create: bool) -> Result<Zeroizing<[u8; 32]>, Str
 
 const ACCOUNT_SERVICE: &str = "org.sid.browser.account";
 
-pub(crate) fn account_session(
-    folder: &Path,
-) -> account::Result<Option<Zeroizing<Vec<u8>>>> {
+pub(crate) fn account_session(folder: &Path) -> account::Result<Option<Zeroizing<Vec<u8>>>> {
     let profile = folder_account(folder).map_err(account::Error::Store)?;
     system::read(ACCOUNT_SERVICE, &profile)
         .map(|secret| secret.map(Zeroizing::new))
@@ -125,4 +123,40 @@ pub(crate) fn set_account_session(folder: &Path, value: Option<&[u8]>) -> accoun
         None => system::delete(ACCOUNT_SERVICE, &profile),
     }
     .map_err(account::Error::Store)
+}
+
+const WEB_RISK_SERVICE: &str = "org.sid.browser.web-risk";
+
+pub(crate) fn valid_web_risk_key(key: &str) -> bool {
+    (16..=512).contains(&key.len())
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+pub(crate) fn web_risk_key(folder: &Path) -> Result<Option<Zeroizing<String>>, String> {
+    let profile = folder_account(folder)?;
+    let Some(bytes) = system::read(WEB_RISK_SERVICE, &profile)? else {
+        return Ok(None);
+    };
+    let bytes = Zeroizing::new(bytes);
+    let key = std::str::from_utf8(&bytes)
+        .ok()
+        .filter(|key| valid_web_risk_key(key))
+        .ok_or_else(|| "Invalid Google Web Risk key in credential store".to_owned())?;
+    Ok(Some(Zeroizing::new(key.to_owned())))
+}
+
+pub(crate) fn set_web_risk_key(folder: &Path, key: Option<&str>) -> Result<(), String> {
+    let profile = folder_account(folder)?;
+    match key {
+        Some(key) if valid_web_risk_key(key) => system::save(
+            WEB_RISK_SERVICE,
+            &profile,
+            "Sid Google Web Risk API key",
+            key.as_bytes(),
+        ),
+        Some(_) => Err("Invalid Google Web Risk key".into()),
+        None => system::delete(WEB_RISK_SERVICE, &profile),
+    }
 }

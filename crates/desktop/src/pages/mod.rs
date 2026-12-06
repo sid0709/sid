@@ -78,6 +78,7 @@ struct State {
     agent_running: bool,
     agent_requests: Vec<AgentRequest>,
     vault_requests: Vec<crate::vault::Asked>,
+    download_drag: Option<(u32, std::time::Instant)>,
 }
 
 #[derive(Clone)]
@@ -118,7 +119,9 @@ impl Pages {
             agent_running: false,
             agent_requests: Vec::new(),
             vault_requests: Vec::new(),
+            download_drag: None,
         })));
+        pages.lock().snapshot.web_risk = engine.web_risk();
         let provider = pages.clone();
         engine.set_internal_pages(move |request| provider.respond(request));
         pages
@@ -148,6 +151,7 @@ impl Pages {
             let vault = state.snapshot.vault.take();
             let tasks = std::mem::take(&mut state.snapshot.tasks);
             let tasks_at = state.snapshot.tasks_at;
+            let web_risk = state.snapshot.web_risk.take();
             state.snapshot = snapshot(
                 profile,
                 agent_open,
@@ -161,6 +165,7 @@ impl Pages {
             state.snapshot.vault = vault;
             state.snapshot.tasks = tasks;
             state.snapshot.tasks_at = tasks_at;
+            state.snapshot.web_risk = web_risk;
             state.snapshot.google_pending = google_pending;
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
@@ -228,6 +233,10 @@ impl Pages {
     pub(crate) fn set_crash_reports(&self, view: crate::app::crash_reports::View) {
         self.lock().snapshot.crash_reports = view;
     }
+
+    pub(crate) fn set_aliases(&self, view: crate::window::AliasView) {
+        self.lock().snapshot.aliases = view;
+    }
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();
         if !std::mem::take(&mut state.pending) {
@@ -267,6 +276,11 @@ impl Pages {
     /// What the Memory Vault pages have asked since this was last called.
     pub(crate) fn take_vault_requests(&self) -> Vec<crate::vault::Asked> {
         std::mem::take(&mut self.lock().vault_requests)
+    }
+
+    pub(crate) fn take_download_drag(&self) -> Option<u32> {
+        let (id, when) = self.lock().download_drag.take()?;
+        (when.elapsed() < std::time::Duration::from_millis(400)).then_some(id)
     }
 
     pub(crate) fn status(&self, message: impl Into<String>, error: bool) {

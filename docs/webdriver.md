@@ -11,7 +11,7 @@ For Windows x64, run `python3 packaging/webdriver.py win64 --output target/webdr
 Start Sid from a terminal with `SID_REMOTE_DEBUGGING_PORT=0` to let Chromium select an available loopback port. On macOS, for example:
 
 ```sh
-SID_REMOTE_DEBUGGING_PORT=0 /Applications/SID.app/Contents/MacOS/sid
+SID_REMOTE_DEBUGGING_PORT=0 /Applications/SID.app/Contents/MacOS/SID
 ```
 
 The terminal prints the selected port in the DevTools listening address. The first line of `DevToolsActivePort` in the Chromium cache directory also contains the port. A port from `1024` to `65535` can be set explicitly. Leave the variable unset for normal browsing. The endpoint allows other programs running on this computer to control the browser without credentials. Use a dedicated test profile and quit this Sid instance after the test.

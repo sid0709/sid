@@ -315,9 +315,48 @@ pub fn threat_expressions(address: &str) -> Vec<String> {
     if address.len() > PART_LIMIT {
         return Vec::new();
     }
-    parts(address)
-        .filter(|parts| !is_local(parts))
-        .map_or_else(Vec::new, |parts| expressions(&parts))
+    let Some(mut parts) = parts(address).filter(|parts| !is_local(parts)) else {
+        return Vec::new();
+    };
+    // URL parsing has already handled ordinary dot segments. Recheck after decoding, for
+    // example when a separator arrived as an escaped slash.
+    if parts
+        .path
+        .split('/')
+        .any(|segment| matches!(segment, "." | ".."))
+    {
+        parts.path = normalize_path(&parts.path);
+    }
+    if address
+        .trim()
+        .split('#')
+        .next()
+        .and_then(|url| url.split_once('?'))
+        .is_some_and(|(_, query)| query.is_empty())
+    {
+        parts.query = Some(String::new());
+    }
+    expressions(&parts)
+}
+
+fn normalize_path(path: &str) -> String {
+    let mut segments = Vec::new();
+    for segment in path.split('/') {
+        match segment {
+            ".." => {
+                segments.pop();
+            }
+            "." | "" => {}
+            segment => segments.push(segment),
+        }
+    }
+    let mut canonical = format!("/{}", segments.join("/"));
+    if !segments.is_empty()
+        && (path.ends_with('/') || path.ends_with("/.") || path.ends_with("/.."))
+    {
+        canonical.push('/');
+    }
+    canonical
 }
 
 /// The host, then the last five components of it and each shorter by its first, down to two:
@@ -456,6 +495,24 @@ fn valid_host(host: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn web_risk_uses_the_canonical_public_expressions() {
+        let expressions = threat_expressions("https://WWW.Example.ORG./a%252F../b?#ignored");
+        assert_eq!(
+            expressions,
+            [
+                "www.example.org/b?",
+                "www.example.org/b",
+                "www.example.org/",
+                "example.org/b?",
+                "example.org/b",
+                "example.org/",
+            ]
+        );
+        assert!(threat_expressions("http://192.168.0.5/secret").is_empty());
+        assert!(threat_expressions("https://portal.internal/secret").is_empty());
+    }
 
     /// The expressions of an address, as text.
     fn looked_up(address: &str) -> Vec<String> {

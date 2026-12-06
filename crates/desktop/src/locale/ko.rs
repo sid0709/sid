@@ -1,6 +1,7 @@
 //! Korean for Sid's menus and bars, in the words Korean browsers use (Chrome, Edge, Whale).
 
 mod account;
+mod aliases;
 mod crash_reports;
 mod devtools;
 mod fingerprint;
@@ -12,6 +13,8 @@ mod settings;
 mod small_gaps;
 mod start;
 mod tabs;
+mod voice;
+mod web_risk;
 mod webdriver;
 
 /// The Korean for an English menu or bar word.
@@ -300,11 +303,14 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| start::word(english))
                 .or_else(|| script::word(english))
                 .or_else(|| history_text::word(english))
+                .or_else(|| web_risk::word(english))
                 .or_else(|| webdriver::word(english))
                 .or_else(|| devtools::word(english))
                 .or_else(|| crash_reports::word(english))
+                .or_else(|| aliases::word(english))
                 .or_else(|| account::word(english))
                 .or_else(|| small_gaps::word(english))
+                .or_else(|| voice::word(english))
                 .or_else(|| platform::word(english))
                 .or_else(|| fingerprint::word(english));
         }

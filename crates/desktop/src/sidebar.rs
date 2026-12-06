@@ -152,6 +152,10 @@ impl Sidebar {
         }
     }
 
+    pub(crate) fn cancel_voice(&mut self) {
+        self.composer.cancel_voice();
+    }
+
     pub(crate) fn width(&self, window_width: f32) -> f32 {
         self.expanded_width(window_width) * self.motion().0
     }

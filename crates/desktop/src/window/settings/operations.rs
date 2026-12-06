@@ -46,6 +46,7 @@ impl BrowserWindow {
                 Operation::GoBackVersion => self.go_back_release(window, cx),
                 Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
                 Operation::UpdateShields => crate::app::shields::update_now(cx),
+                Operation::EmailAlias(action) => self.run_alias(action, window, cx),
                 Operation::CrashReport(action) => {
                     if !self.kind.is_private() {
                         if let Err(error) = crate::app::crash_reports::operate(action, cx) {
@@ -278,6 +279,7 @@ impl BrowserWindow {
                 Operation::OpenIncognito => {
                     self.open_new_window(self.kind.incognito(), window, cx);
                 }
+                Operation::SetWebRisk(key) => self.set_web_risk(key, window, cx),
                 Operation::OpenCertificateManager => {
                     let exclude = cx
                         .global::<crate::app::RuntimeSettings>()

@@ -234,7 +234,7 @@ impl ChromeWindow {
     }
 
     /// The NSWindow behind the Views window. On a Mac CEF's window handle is the window's view.
-    fn native(&self) -> id {
+    pub(super) fn native(&self) -> id {
         let handle: id = self.window.window_handle().cast();
         if handle.is_null() {
             return nil;

@@ -307,6 +307,22 @@ fn a_page_is_in_the_language_of_the_screens() {
 }
 
 #[test]
+fn history_text_settings_follow_consent_and_language() {
+    let mut snap = busy();
+    snap.preferences.history_text.enabled = true;
+    snap.history_index_bytes = 20_000;
+    let (english, _) = drawn_in(false, || render(&snap, "history"));
+    let (korean, missing) = drawn_in(true, || render(&snap, "history"));
+    assert!(english.contains("Pause indexing"));
+    assert!(korean.contains("색인 일시중지"));
+    assert!(korean.contains("이 기기에 20KB 저장됨"));
+    assert!(missing.is_empty(), "Missing translations: {missing:?}");
+    snap.guest = true;
+    let (guest, _) = drawn_in(false, || render(&snap, "history"));
+    assert!(!guest.contains("history-text-clear"));
+}
+
+#[test]
 fn the_scripts_of_a_page_write_the_language_of_the_screens_too() {
     let snap = super::super::snapshot(&Profile::default(), false, "", "", false, true);
     let (english, _) = drawn_in(false, || render(&snap, "agent"));

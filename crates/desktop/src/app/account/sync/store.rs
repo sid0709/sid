@@ -147,6 +147,7 @@ impl Store {
         let mut observed = BTreeMap::new();
         for mut record in local {
             let mark = fingerprint(&record);
+            observed.insert(record.id.clone(), mark);
             let already_applied = rows
                 .entries
                 .get(&record.id)
@@ -163,7 +164,6 @@ impl Store {
                 }
                 write_local(rows, &mut self.counter, &self.device, record);
             }
-            observed.insert(record.id, mark);
         }
         let removed: Vec<_> = rows
             .observed

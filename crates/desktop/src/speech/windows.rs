@@ -20,8 +20,14 @@ pub(super) fn start(language: &str, mode: Mode) -> Option<Session> {
     let dictation = speech::start(language, move |event| {
         let event = match event {
             WindowsEvent::Listening => Event::Listening,
-            WindowsEvent::Partial(text) => Event::Partial(text),
-            WindowsEvent::Finished(text) => Event::Finished(text),
+            WindowsEvent::Partial(text) => Event::Transcript {
+                text,
+                finished: false,
+            },
+            WindowsEvent::Finished(text) => Event::Transcript {
+                text,
+                finished: true,
+            },
             WindowsEvent::PermissionDenied => Event::PermissionDenied,
             WindowsEvent::Unavailable => Event::Unavailable,
             WindowsEvent::Failed => Event::Failed,

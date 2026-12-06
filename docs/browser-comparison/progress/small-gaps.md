@@ -1,0 +1,25 @@
+# Small browser gaps
+
+| ID | Name | Status | Changes | Remaining |
+| --- | --- | --- | --- | --- |
+| WP8 | Drag a download out | partial (not run) | Native file drag is under integration for completed download IDs. | Validate the destinations and available platforms. |
+| WP9 | Dictation | partial (not run) | macOS Speech and AVAudioEngine adapter started. Windows WinRT requires package identity. | Verify permission prompts, recognition and composer updates. |
+| WP10 | WebDriver bundle | partial (not run) | ChromeDriver `158.0.8127.107` matches CEF's Chromium build `158.0.8127.108`. Verification script, Windows SHA-256 pins, ephemeral loopback option and bilingual banner. Three Python tests and the Rust port parser test passed. | Direct download blocked by DNS in this session. macOS and Linux SHA-256 pins and live WebDriver attachment are pending. |
+| WP11 | Parallel agent runs | partial (not run) | Per-window run slots and CEF background page support are under integration. | Check tab-scoped actions, concurrent approvals, pause, cancel and G2 scheduled runs. |
+| WP12 | UA presets and renderer eviction | partial (not run) | Chrome 158 presets and older preset migration, typed memory eviction and reload handling. Browser-core suite passed. | Confirm the actual UA and recovery after renderer eviction. |
+| WP13 | Google Web Risk | partial (not run) | Opt-in hash update and lookup provider is under integration. Google restricts Safe Browsing API commercial use without a separate agreement. | Verify credentials, local cache, hash-only lookups and provider-specific warnings. |
+| WP14 | Clear the HTTP cache for every range | partial (not run) | Native CEF clearing covers profile and container HTTP caches for any selected range. Cookies retain their separate time cutoff. | Check time ranges in a normal profile and a container. Chromium's Advanced link is pending runtime verification. |
+| WP15 | Page text in history questions | partial (not run) | Profile-local Readability extraction, SQLite FTS5, settings and bounded excerpts in Ask History. Capture starts after a ten-second dwell. | Verify render-process extraction and deletion in the app. |
+| WP16 | Korean UI pass | partial (not run) | Typed threat-feed errors, profile-transfer counts, dialogs, menu strings and a literal-candidate scanner. | Run the final Korean page and coverage tests against the combined tree. |
+
+## Manual checks
+
+1. **WP8.** Drag a completed download to Finder or File Explorer, the desktop and an app that accepts file drops. Verify incomplete and missing files cannot start a drag.
+2. **WP9.** On a packaged build, grant and deny the permissions, dictate Korean and English, stop, start again and send the composed text deliberately.
+3. **WP10.** Start a separate test session with `SID_REMOTE_DEBUGGING_PORT=0`, confirm the loopback listener and banner, attach a supported client following [the developer guide](../../webdriver.md), then repeat with the environment variable unset.
+4. **WP11.** Start three runs in separate tabs, switch between them and try to start a fourth. Check the run list and each task's tab, approval, pause and cancellation behavior.
+5. **WP12.** Load a profile with the Chrome 156 preset and a separate custom UA. Check that the old preset updates and the custom string still applies. Activate an evicted tab and compare it to a genuine renderer crash.
+6. **WP13.** Enable Google Web Risk with a test key. Try a harmless official test URL and a feed-only match. Check the provider name, retry behavior and that lookup traffic contains only hash prefixes for matching local list candidates.
+7. **WP14.** Select cache and cookies with a recent cutoff. The HTTP cache is cleared for the profile and its containers, while cookies older than the cutoff remain.
+8. **WP15.** Enable the index, leave an article open for ten seconds and ask about a phrase from its body. Inspect the size readout. Repeat with a private tab, guest window and excluded site. Pause and re-enable indexing, then test Clear index and Clear browsing history.
+9. **WP16.** In Korean mode, check menus, native prompts, archive replacement counts and threat-feed status. Switch to English and repeat a Settings form to check both languages.

@@ -1,4 +1,6 @@
 mod actions;
+pub(crate) mod alias;
+pub(crate) mod scoped_token;
 
 pub(crate) use actions::{Action, Output};
 pub(crate) mod google;

@@ -4,11 +4,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sid keeps readable page text on this device for 30 days. Private and guest visits are excluded." => {
             "Sid는 읽을 수 있는 페이지 본문을 이 기기에 30일간 보관합니다. 시크릿 및 게스트 방문은 제외됩니다."
         }
-        "Pause page text indexing" => "페이지 본문 색인 일시중지",
-        "Pause keeps the saved index until you resume or clear it." => {
-            "일시중지하면 다시 시작하거나 지울 때까지 기존 색인이 유지됩니다."
-        }
         "Pause indexing" => "색인 일시중지",
+        "Resume indexing" => "색인 다시 시작",
+        "Turn on" => "켜기",
         "Sites to exclude from page text search" => "페이지 본문 검색에서 제외할 사이트",
         "Separate sites with a comma. Sid also excludes their subdomains." => {
             "사이트를 쉼표로 구분하세요. 하위 도메인도 제외됩니다."

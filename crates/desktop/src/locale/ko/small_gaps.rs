@@ -103,6 +103,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Run {} on the selected MCP server?" => "선택한 MCP 서버에서 {}을(를) 실행할까요?",
         "Copy result" => "결과 복사",
         "Use in Agent Panel" => "에이전트 패널에서 사용",
+        "Drag this file to another app" => "이 파일을 다른 앱으로 드래그",
+        "Run" => "실행",
         _ => return None,
     })
 }
