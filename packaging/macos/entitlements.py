@@ -24,6 +24,13 @@ HELPERS = {
 }
 
 
+def for_helper(name):
+    """The entitlements of the helper app called `name` ("SID Helper", "SID Helper (GPU)" and so on). An unknown
+    suffix gets none, which is what the plain helper has."""
+    suffix = name.partition("SID Helper")[2]
+    return dict(HELPERS.get(suffix, {}))
+
+
 def write(entitlements, directory, name):
     """Writes `entitlements` as a plist in `directory` and returns its path, or None when
     there are none."""

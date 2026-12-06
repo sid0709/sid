@@ -116,9 +116,12 @@ impl TabBrowser {
 
 /// An action as the policy sees it. None for the kinds the browser itself refuses.
 fn step_of<'a>(action: &'a Action, address: Option<&'a str>) -> Option<Step<'a>> {
-    let (role, name) = action.target.as_ref().map_or(("", action.label.as_str()), |target| {
-        (target.role.as_str(), target.name.as_str())
-    });
+    let (role, name) = action
+        .target
+        .as_ref()
+        .map_or(("", action.label.as_str()), |target| {
+            (target.role.as_str(), target.name.as_str())
+        });
     let commits = action.commits || action.commit != Commit::None;
     Some(match &action.kind {
         Kind::Wait { .. } => Step::Wait,
@@ -233,11 +236,19 @@ mod tests {
     #[test]
     fn a_link_the_model_did_not_flag_runs_and_a_button_waits() {
         assert_eq!(
-            verdict(&click("link", "Seoul"), "https://w.example/", &["w.example"]),
+            verdict(
+                &click("link", "Seoul"),
+                "https://w.example/",
+                &["w.example"]
+            ),
             Verdict::Allow
         );
         assert_eq!(
-            verdict(&click("button", "More"), "https://w.example/", &["w.example"]),
+            verdict(
+                &click("button", "More"),
+                "https://w.example/",
+                &["w.example"]
+            ),
             Verdict::Ask(Ask::Click)
         );
         let mut flagged = click("link", "Continue");
@@ -253,7 +264,11 @@ mod tests {
             Verdict::Ask(Ask::Committing)
         );
         assert_eq!(
-            verdict(&click("link", "회원 탈퇴"), "https://w.example/", &["w.example"]),
+            verdict(
+                &click("link", "회원 탈퇴"),
+                "https://w.example/",
+                &["w.example"]
+            ),
             Verdict::Ask(Ask::Serious(Sensitivity::Delete))
         );
     }
@@ -290,7 +305,10 @@ mod tests {
             action.label = "Search".into();
             describe(&action)
         };
-        assert_eq!(typed("seoul weather", false, None), "Search “seoul weather”");
+        assert_eq!(
+            typed("seoul weather", false, None),
+            "Search “seoul weather”"
+        );
         assert_eq!(typed("hunter2", true, None), "Search •••");
         assert_eq!(typed("", false, Some("phone")), "Search •••");
         let long = "x".repeat(500);
@@ -299,10 +317,13 @@ mod tests {
 
     #[test]
     fn the_kinds_the_browser_refuses_itself_are_not_judged() {
-        let action = Action::new("a", Kind::NewTab {
-            url: "https://a.example/".into(),
-            background: false,
-        });
+        let action = Action::new(
+            "a",
+            Kind::NewTab {
+                url: "https://a.example/".into(),
+                background: false,
+            },
+        );
         assert!(step_of(&action, None).is_none());
     }
 }

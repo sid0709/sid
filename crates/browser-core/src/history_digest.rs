@@ -103,6 +103,7 @@ mod tests {
             title: title.into(),
             url: url.into(),
             visited_at: Some(at),
+            clip: None,
         }
     }
 

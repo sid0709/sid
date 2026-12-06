@@ -29,6 +29,7 @@ mod privacy;
 mod profiles;
 mod runs;
 mod safety_check;
+mod schedules;
 mod search;
 mod sections;
 mod shields;

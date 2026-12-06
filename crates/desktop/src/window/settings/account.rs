@@ -13,7 +13,9 @@ impl BrowserWindow {
     }
 
     pub(in crate::window) fn watch_account(&mut self, cx: &mut Context<Self>) {
-        let Some(account) = self.account.as_ref() else { return };
+        let Some(account) = self.account.as_ref() else {
+            return;
+        };
         let revision = account.revision();
         if self.account_revision == revision {
             return;
@@ -31,9 +33,11 @@ impl BrowserWindow {
     }
 
     pub(super) fn run_account_command(&mut self, command: Command) {
-        let Some(account) = self.account.clone() else { return };
+        let Some(account) = self.account.clone() else {
+            return;
+        };
         let server = match &command {
-            Command::Authenticate(details) if account.signed_in_account().is_none() => {
+            Command::Authenticate(details) if self.signed_in_account().is_none() => {
                 Some(details.server.clone())
             }
             _ => None,
@@ -44,7 +48,8 @@ impl BrowserWindow {
                 self.save_profile();
             }
         } else {
-            self.internal_pages.status("The account service is busy. Try again shortly.", true);
+            self.internal_pages
+                .status("The account service is busy. Try again shortly.", true);
             self.refresh_settings_page();
         }
     }
@@ -57,7 +62,9 @@ impl BrowserWindow {
 }
 
 fn prompt_recovery(account: AccountService, window: &mut Window, cx: &mut Context<BrowserWindow>) {
-    let Some(key) = account.recovery_key() else { return };
+    let Some(key) = account.recovery_key() else {
+        return;
+    };
     let t = crate::locale::t;
     let answer = window.prompt(
         PromptLevel::Warning,
@@ -66,18 +73,15 @@ fn prompt_recovery(account: AccountService, window: &mut Window, cx: &mut Contex
         &[t("Close"), t("Copy recovery key"), t("I saved it")],
         cx,
     );
-    cx.spawn_in(window, async move |view, cx| {
-        let _ = view.update_in(cx, |_, _, _| ());
-        match answer.await {
-            Ok(1) => {
-                let _ = view.update_in(cx, |_, window, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string((*key).clone()));
-                    prompt_recovery(account, window, cx);
-                });
-            }
-            Ok(2) => account.saved_recovery_key(),
-            _ => {}
+    cx.spawn_in(window, async move |view, cx| match answer.await {
+        Ok(1) => {
+            let _ = view.update_in(cx, |_, window, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string((*key).clone()));
+                prompt_recovery(account, window, cx);
+            });
         }
+        Ok(2) => account.saved_recovery_key(),
+        _ => {}
     })
     .detach();
 }

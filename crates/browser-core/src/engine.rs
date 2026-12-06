@@ -151,6 +151,7 @@ pub enum EngineEvent {
         tab: TabId,
         address: String,
         threat: crate::Threat,
+        source: crate::ThreatSource,
     },
     /// HTTPS-first asked for a page over HTTPS and that failed; `address` is its HTTP address.
     HttpsUnavailable {
@@ -195,5 +196,5 @@ pub enum RendererExit {
 pub struct PermissionPrompt {
     pub id: u64,
     pub origin: String,
-    pub description: String,
+    pub descriptions: Vec<&'static str>,
 }

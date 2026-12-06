@@ -50,11 +50,13 @@ pub(super) fn busy() -> PageSnapshot {
             title: "Example page".into(),
             url: "https://example.com/a".into(),
             visited_at: Some(1_700_000_000),
+            clip: None,
         },
         Link {
             title: String::new(),
             url: "https://example.org/b".into(),
             visited_at: None,
+            clip: None,
         },
     ];
     profile.bookmarks = vec![

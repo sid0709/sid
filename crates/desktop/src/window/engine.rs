@@ -30,6 +30,9 @@ impl BrowserWindow {
         ) {
             eprintln!("Sid: Could not update extensions window capture exclusion: {error}");
         }
+        // The downloads under way, as a progress bar on this window's taskbar button.
+        #[cfg(target_os = "windows")]
+        crate::app::taskbar::update(window, self.engine.download_progress());
         let recent_downloads = self.engine.download_toolbar_visible();
         if recent_downloads != self.recent_downloads {
             self.recent_downloads = recent_downloads;
@@ -109,7 +112,9 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::OpenTab(source, address) => {
-                    if (self.sidebar.follows_popup(source)
+                    if self.scheduled_popup(source, None, &address) {
+                        // The scheduled run's page opened it: handled there.
+                    } else if (self.sidebar.follows_popup(source)
                         || self
                             .full_run
                             .as_ref()
@@ -158,17 +163,21 @@ impl BrowserWindow {
                     tab,
                     address,
                     threat,
+                    source,
                 } => {
                     // The page was stopped before it opened; the tab shows the warning instead.
                     self.engine.command(
                         tab,
-                        NavigationCommand::Load(browser_core::warning_address(&address, threat)),
+                        NavigationCommand::Load(browser_core::warning_address_from(
+                            &address, threat, source,
+                        )),
                     );
                 }
                 EngineEvent::HttpsUnavailable { tab, address } => {
                     self.offer_http(tab, address, cx);
                 }
                 EngineEvent::Closed(id) => {
+                    self.history_text_tasks.remove(&id);
                     self.favicons.remove(id, window);
                     self.forget_translation(id);
                     self.forget_sign_in_offer(id);
@@ -186,8 +195,14 @@ impl BrowserWindow {
                         EngineEvent::Navigation(id, nav) if !nav.loading => Some(*id),
                         _ => None,
                     };
+                    if let EngineEvent::Navigation(id, nav) = &event
+                        && nav.loading
+                    {
+                        self.history_text_tasks.remove(id);
+                    }
                     let address_changed = match &event {
                         EngineEvent::Address(id, address) => {
+                            self.history_text_tasks.remove(id);
                             self.sidebar.note_visit(*id, address);
                             // A new page reports its own media.
                             self.media_tabs.remove(id);
@@ -216,6 +231,9 @@ impl BrowserWindow {
                                 });
                         if recorded {
                             self.save_profile();
+                        }
+                        if let Some(id) = visited {
+                            self.capture_history_text(id, window, cx);
                         }
                         self.refresh_selected(window, cx);
                     }
@@ -287,22 +305,26 @@ impl BrowserWindow {
             {
                 self.finish_full_agent(Err(error.to_string()), window, cx);
             }
-        } else {
+        } else if !self.park_scheduled(window) {
             self.engine.hide_background();
         }
         let performance = &self.profile.preferences.performance;
+        let scheduled = self.scheduled_tab();
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
-                self.tabs
-                    .iter()
-                    .find(|tab| tab.id == id)
-                    .is_some_and(|tab| tab.pinned)
+                scheduled == Some(id)
+                    || self
+                        .tabs
+                        .iter()
+                        .find(|tab| tab.id == id)
+                        .is_some_and(|tab| tab.pinned)
                     || browser_core::site_origin(address)
                         .is_some_and(|origin| performance.keep_active.contains(&origin))
             });
         self.retire_tabs(window, cx);
         self.checkpoint_session();
         self.poll_full_agent(window, cx);
+        self.poll_scheduled(window, cx);
         self.poll_agent(window, cx);
         self.sync_lasso_watch(window, cx);
         #[cfg(target_os = "linux")]

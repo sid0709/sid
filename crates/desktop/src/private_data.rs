@@ -12,6 +12,7 @@ mod totp;
 pub(crate) use breaches::check as check_breaches;
 pub(crate) use card::Card;
 pub(crate) use keychain::{account_session, proxy_password, set_account_session, set_proxy_password};
+pub(crate) use keychain::{crash_key, set_crash_key};
 pub(crate) use password_csv::{read as read_password_csv, write as password_csv};
 pub(crate) use presence::{confirm_card_use, confirm_password_access, confirm_unlock};
 pub(crate) use records::{Address, Login, Record, RecordKind, Summary};

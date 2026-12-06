@@ -51,9 +51,7 @@ pub(in crate::sidebar::agent) fn conduct_unattended(
     let mut understood = String::new();
     if let Some(reading) = reading {
         let sheet = wait_for(&reading, Duration::MAX, cancelled)?
-            .ok_or_else(|| {
-                t("The request could not be understood: the reading stopped").to_owned()
-            })
+            .ok_or_else(|| t("The request could not be understood: the reading stopped").to_owned())
             .and_then(|sheet| sheet);
         let sheet = match sheet {
             Ok(sheet) => sheet,

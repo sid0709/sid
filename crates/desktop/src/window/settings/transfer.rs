@@ -1,7 +1,12 @@
 use browser_core::{ImportMode, ProfileTransfer, TransferCounts};
 use gpui::{AppContext as _, Context, PathPromptOptions, PromptLevel, Window};
 
-use crate::{locale::t, pages::Transfer, profile_transfer, window::BrowserWindow};
+use crate::{
+    locale::{phrase, t},
+    pages::Transfer,
+    profile_transfer,
+    window::BrowserWindow,
+};
 
 /// What a transfer's background work brought back.
 enum Outcome {
@@ -47,7 +52,7 @@ impl BrowserWindow {
                     files: true,
                     directories: false,
                     multiple: false,
-                    prompt: Some("Open Sid profile archive".into()),
+                    prompt: Some(t("Open Sid profile archive").into()),
                 });
                 Some(cx.spawn(async move |_, _| picker.await.ok()?.ok().flatten()?.pop()))
             }
@@ -230,18 +235,18 @@ fn replace_detail(profile: TransferCounts, archive: &ProfileTransfer) -> String 
             reading_list,
             shortcuts,
         } = counts;
-        format!(
-            "{bookmarks} bookmarks, {history} history pages, {reading_list} reading list pages and {shortcuts} start page shortcuts"
+        phrase(
+            "{} bookmarks, {} history pages, {} reading list pages and {} start page shortcuts",
+            &[&bookmarks, &history, &reading_list, &shortcuts],
         )
     }
     let settings = if archive.has_settings() {
-        "Its settings and keyboard shortcuts replace this profile’s too."
+        t("Its settings and keyboard shortcuts replace this profile’s too.")
     } else {
-        "It has no settings, so this profile’s settings stay."
+        t("It has no settings, so this profile’s settings stay.")
     };
-    format!(
-        "The copy has {}.\n\nThis profile has {}, and they are removed. {settings}\n\nCookies and saved passwords are not touched. This cannot be undone.",
-        counts(archive.counts()),
-        counts(profile),
+    phrase(
+        "The copy has {}.\n\nThis profile’s {} will be removed. {}\n\nCookies and saved passwords are kept. This cannot be undone.",
+        &[&counts(archive.counts()), &counts(profile), &settings],
     )
 }

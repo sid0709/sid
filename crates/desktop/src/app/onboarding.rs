@@ -47,6 +47,7 @@ pub(super) fn show_if_needed(cx: &mut App) -> bool {
                 appears_transparent: cfg!(target_os = "macos"),
                 traffic_light_position: super::window_buttons::position(),
             }),
+            app_id: super::linux_app_id(),
             ..Default::default()
         },
         |window, cx| {

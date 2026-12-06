@@ -168,6 +168,24 @@ impl ContextGroup {
             .collect()
     }
 
+    /// The profile and every container that has storage, including ones unopened this session.
+    pub(super) fn cache_contexts(&self) -> io::Result<Vec<RequestContext>> {
+        let mut contexts = vec![self.acquire()?];
+        for name in browser_core::CONTAINERS {
+            let group = if let Some(group) = self.existing_container(name) {
+                group
+            } else if let Some(base) = &self.containers_path
+                && base.join(name).try_exists()?
+            {
+                self.container(name)?
+            } else {
+                continue;
+            };
+            contexts.push(group.acquire()?);
+        }
+        Ok(contexts)
+    }
+
     pub(super) fn initialized(&self) -> bool {
         self.initialized.load(Ordering::Acquire)
     }

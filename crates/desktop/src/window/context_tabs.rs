@@ -178,11 +178,18 @@ impl BrowserWindow {
 
     pub(crate) fn context_error(
         &self,
-        title: &str,
+        title: &'static str,
         detail: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        drop(window.prompt(gpui::PromptLevel::Warning, title, Some(detail), &["OK"], cx));
+        let detail = crate::locale::message(detail.to_owned());
+        drop(window.prompt(
+            gpui::PromptLevel::Warning,
+            crate::locale::t(title),
+            Some(&detail),
+            &[crate::locale::t("OK")],
+            cx,
+        ));
     }
 }

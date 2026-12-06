@@ -13,6 +13,13 @@ wrap_render_process_handler! {
     struct InspectorRenderer { inspectors: Rc<RefCell<HashSet<i32>>> }
 
     impl RenderProcessHandler {
+        fn on_process_message_received(
+            &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+            source: ProcessId, message: Option<&mut ProcessMessage>,
+        ) -> i32 {
+            crate::history_text::render(frame.as_deref(), source, message.as_deref())
+        }
+
         fn on_browser_created(&self, browser: Option<&mut Browser>, info: Option<&mut DictionaryValue>) {
             if let Some(browser) = browser
                 && info.is_some_and(|info| info.bool(Some(&CefString::from(EXTRA))) != 0)

@@ -23,7 +23,7 @@ pub(super) fn card_for(snap: &PageSnapshot) -> String {
         (
             "cache",
             "Cached images and files",
-            "Some pages may load more slowly on your next visit.",
+            "Clears the entire cache for any time range. Some pages may load more slowly on your next visit.",
             true,
         ),
     ]
@@ -71,7 +71,7 @@ pub(super) fn card_for(snap: &PageSnapshot) -> String {
     );
     let action = esc(&action("clear-data", "privacy"));
     let note = esc(crate::locale::t(
-        "A recent range clears browsing and download history, and the cookies made in that time. Cached images and files stay: Chromium cannot remove its cache by date. Choose All time to clear the cache and the other categories.",
+        "A recent range limits browsing history, download history and cookies to that period. Choose All time to remove saved data and reset site permissions.",
     ));
     card(&format!(
         r#"<form action="{action}" method="post" data-clear-data><!--sid-form-token-->{heading}<p class="detail clear-range-note" data-clear-range-note hidden>{note}</p>{fields}<div class="row row-end">{button}</div></form>"#,
@@ -85,7 +85,7 @@ fn check<'a>(
     checked: bool,
 ) -> String {
     let checked = if checked { " checked" } else { "" };
-    let all_time = if matches!(key, "history" | "downloads" | "cookies") {
+    let all_time = if matches!(key, "history" | "downloads" | "cookies" | "cache") {
         ""
     } else {
         " data-all-time"
@@ -103,7 +103,7 @@ mod tests {
     use super::card_for;
 
     #[test]
-    fn only_the_cache_and_saved_data_wait_for_all_time() {
+    fn cache_is_available_for_recent_ranges_but_saved_data_waits_for_all_time() {
         let snap = crate::pages::snapshot(&Profile::default(), false, "", "", false, true);
         let html = card_for(&snap);
         let input = |name: &str| {
@@ -112,11 +112,10 @@ mod tests {
                 .unwrap_or_else(|| panic!("no {name} in the card"));
             &html[start..start + html[start..].find('>').unwrap()]
         };
-        for name in ["history", "downloads", "cookies"] {
+        for name in ["history", "downloads", "cookies", "cache"] {
             assert!(!input(name).contains("data-all-time"), "{name}");
         }
         for name in [
-            "cache",
             "saved-logins",
             "saved-cards",
             "saved-addresses",
@@ -124,8 +123,7 @@ mod tests {
         ] {
             assert!(input(name).contains("data-all-time"), "{name}");
         }
-        // What a recent range does and does not do is said where the range is chosen.
-        assert!(html.contains("the cookies made in that time"));
-        assert!(html.contains("Chromium cannot remove its cache by date"));
+        assert!(html.contains("Clears the entire cache for any time range"));
+        assert!(html.contains("download history and cookies to that period"));
     }
 }

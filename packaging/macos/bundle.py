@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Bundle the SID executable with the CEF SDK selected by Cargo.
 
-The bundle is signed ad hoc, as for a build on this Mac. With SID_SIGN_IDENTITY set to a
-Developer ID Application identity in the keychain, it is signed with that identity, the
-hardened runtime and a secure timestamp instead; with SID_NOTARY_PROFILE also set to a
-`xcrun notarytool store-credentials` profile, it is then sent to Apple's notary service and
-the ticket is stapled to it.
+What the bundle is signed with comes from the environment (packaging/macos/signing.py): with nothing set it is
+signed ad hoc, as a build on this Mac always was; with SID_SIGN_IDENTITY (a Developer ID Application certificate in the
+keychain) it is signed inside out with the hardened runtime, a secure timestamp and the entitlements Chromium's helpers
+need; with a notarization credential as well (SID_NOTARY_PROFILE, an API key or an Apple ID) it is then sent to Apple's
+notary service, the ticket is stapled to it, and Gatekeeper's verdict is checked. The licence notices of Sid and of the
+engine go into Contents/Resources (packaging/notices.py).
 """
 import argparse
 import os
@@ -19,7 +20,10 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import entitlements  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import entitlements  # noqa: E402,F401
+import notices  # noqa: E402
+import signing  # noqa: E402
 
 
 FRAMEWORK = "Chromium Embedded Framework.framework"
@@ -87,37 +91,21 @@ def executable(bundle, name, binary):
     shutil.copy2(binary, destination)
 
 
-def sign(bundle, granted=None):
-    """Signs ad hoc, or with SID_SIGN_IDENTITY, the hardened runtime and `granted`
-    entitlements."""
-    identity = os.environ.get("SID_SIGN_IDENTITY", "").strip()
-    if not identity:
-        subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)
-        return
-    with tempfile.TemporaryDirectory() as folder:
-        command = ["codesign", "--force", "--timestamp", "--options", "runtime",
-                   "--sign", identity]
-        path = entitlements.write(granted or {}, folder, Path(bundle).stem)
-        if path:
-            command += ["--entitlements", str(path)]
-        subprocess.run(command + [str(bundle)], check=True)
-
-
-def notarize(app):
-    """Sends a Developer ID build to Apple's notary service and staples its ticket, when
-    SID_NOTARY_PROFILE names stored credentials."""
-    profile = os.environ.get("SID_NOTARY_PROFILE", "").strip()
-    if not profile or not os.environ.get("SID_SIGN_IDENTITY", "").strip():
-        return
+def notarize_app(app, settings):
+    """Sends the signed app to Apple's notary service (as a zip, which is what the service takes for an app), staples the
+    ticket to the app, and checks Gatekeeper accepts it."""
     with tempfile.TemporaryDirectory() as folder:
         archive = Path(folder) / f"{app.stem}.zip"
         subprocess.run(["ditto", "-c", "-k", "--keepParent", str(app), str(archive)], check=True)
-        subprocess.run(["xcrun", "notarytool", "submit", str(archive), "--keychain-profile",
-                        profile, "--wait"], check=True)
-    subprocess.run(["xcrun", "stapler", "staple", str(app)], check=True)
+        signing.notarize(archive, settings)
+    signing.staple(app)
+    signing.verify_app(app, settings)
 
 
-def build_bundle(binary, sdk, output, version):
+def build_bundle(binary, sdk, output, version, settings=None):
+    settings = settings or signing.settings_from_env()
+    for warning in settings.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
     framework = next((candidate for candidate in (
         sdk / "Release" / FRAMEWORK, sdk / FRAMEWORK,
     ) if candidate.is_dir()), None)
@@ -134,7 +122,6 @@ def build_bundle(binary, sdk, output, version):
     frameworks = staging / "Contents/Frameworks"
     frameworks.mkdir()
     shutil.copytree(framework, frameworks / FRAMEWORK, symlinks=True)
-    sign(frameworks / FRAMEWORK)
 
     for suffix, identifier_suffix in (
         ("", ""), (" (GPU)", ".gpu"), (" (Renderer)", ".renderer"),
@@ -144,18 +131,22 @@ def build_bundle(binary, sdk, output, version):
         helper = frameworks / f"{name}.app"
         executable(helper, name, binary)
         plist(helper, name, f"org.sid.browser.helper{identifier_suffix}", version)
-        sign(helper, entitlements.HELPERS[suffix])
 
-    licenses = staging / "Contents/Resources/CEF"
-    licenses.mkdir(parents=True)
-    for name in ("LICENSE.txt", "CREDITS.html"):
-        if (sdk / name).is_file():
-            shutil.copy2(sdk / name, licenses / name)
-    sign(staging, entitlements.APP)
+    notices.write_notices(staging / "Contents/Resources", sdk, "bundle")
+    try:
+        signing.sign_app(staging, settings)
+    except signing.SigningError as error:
+        raise SystemExit(f"Signing failed: {error}")
     if output.exists():
         shutil.rmtree(output)
     os.rename(staging, output)
-    notarize(output)
+    try:
+        signing.verify_app(output, settings)
+        if settings.notarized:
+            notarize_app(output, settings)
+    except signing.SigningError as error:
+        raise SystemExit(str(error))
+    print(f"{output.name}: {settings.mode()}")
 
 
 if __name__ == "__main__":

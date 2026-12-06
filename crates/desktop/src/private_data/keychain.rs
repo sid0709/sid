@@ -22,12 +22,33 @@ use zeroize::Zeroizing;
 
 const SERVICE: &str = "org.sid.browser.private-data";
 const PROXY_SERVICE: &str = "org.sid.browser.proxy";
+const CRASH_SERVICE: &str = "org.sid.browser.crash-reports";
 static CREATION: Mutex<()> = Mutex::new(());
 
 /// A folder's name in the credential store: a fingerprint of its path.
 fn folder_account(path: &Path) -> Result<String, String> {
     let name = path.canonicalize().map_err(|error| error.to_string())?;
     Ok(URL_SAFE_NO_PAD.encode(digest(&SHA256, name.as_os_str().as_encoded_bytes())))
+}
+
+pub(crate) fn crash_key(root: &Path) -> Result<Option<Zeroizing<String>>, String> {
+    let account = folder_account(root)?;
+    system::read(CRASH_SERVICE, &account)?
+        .map(|secret| {
+            String::from_utf8(secret)
+                .map(Zeroizing::new)
+                .map_err(|_| "The crash report key is invalid.".into())
+        })
+        .transpose()
+}
+
+pub(crate) fn set_crash_key(root: &Path, key: &str) -> Result<(), String> {
+    system::save(
+        CRASH_SERVICE,
+        &folder_account(root)?,
+        "Sid crash report key",
+        key.as_bytes(),
+    )
 }
 
 /// The password of a profile's proxy, kept apart from the profile's settings; empty when

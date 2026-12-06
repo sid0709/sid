@@ -143,7 +143,8 @@ wrap_client! {
         ) -> i32 {
             match (browser, frame, message) {
                 (Some(browser), Some(frame), Some(message)) if source == ProcessId::RENDERER => {
-                    i32::from(crate::page_bridge::receive(browser, frame, message))
+                    i32::from(crate::history_text::receive(browser, frame, message)
+                        || crate::page_bridge::receive(browser, frame, message))
                 }
                 _ => 0,
             }

@@ -9,6 +9,7 @@ use std::{
 use browser_core::{ClosedRecord, Profile, Session};
 
 use crate::window::ProfileWriter;
+use crate::history_index::HistoryIndex;
 
 /// The marker left beside the session file while windows are open. It is gone after a clean
 /// close, so finding it at the next launch means the last run ended without closing them.
@@ -17,6 +18,7 @@ const RUNNING_FILE: &str = "running";
 pub(super) struct ProfileStore {
     profile: RefCell<Profile>,
     writer: ProfileWriter,
+    history_index: HistoryIndex,
     session: PathBuf,
     running: PathBuf,
     crashed: bool,
@@ -36,6 +38,7 @@ impl ProfileStore {
         Self {
             profile: RefCell::new(profile),
             writer: ProfileWriter::new(session.with_file_name("browser.json")),
+            history_index: HistoryIndex::new(session.parent().unwrap_or(Path::new("."))),
             session,
             running,
             crashed,
@@ -88,7 +91,11 @@ impl ProfileStore {
 
     pub(super) fn commit(&self, previous: &Profile, edited: &Profile) {
         let mut profile = self.profile.borrow_mut();
+        let old_history = profile.preferences.history_text.clone();
         if profile.apply_changes(previous, edited) {
+            if profile.preferences.history_text != old_history {
+                self.history_index.cancel_pending();
+            }
             self.revision.set(self.revision.get() + 1);
             self.writer.save(&profile);
         }
@@ -123,6 +130,10 @@ pub(crate) struct ProfileWindow {
 }
 
 impl ProfileWindow {
+    pub(crate) fn history_index(&self) -> Option<HistoryIndex> {
+        self.id.map(|_| self.store.history_index.clone())
+    }
+
     pub(crate) fn path(&self) -> Option<&Path> {
         self.id.map(|_| self.store.session.as_path())
     }

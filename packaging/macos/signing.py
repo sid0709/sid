@@ -1,0 +1,332 @@
+"""Code signing, notarization and the checks around them for SID.app and its disk image.
+
+Everything that decides what to run is a pure function that returns a command list (tested without a certificate in
+packaging/tests/test_macos_signing.py); the few functions that run them take a `run` callable, so a test can record the
+commands instead. The settings come from the environment, so nothing about a certificate is in the repo:
+
+    SID_SIGN_IDENTITY    "Developer ID Application: Name (TEAMID)" or the certificate's SHA-1, as `security
+                         find-identity -v -p codesigning` shows it. Without it the app is signed ad hoc.
+    SID_SIGN_KEYCHAIN    the keychain that holds it (CI makes a temporary one); default: the ones in the search list.
+
+    Notarization (only with an identity), one of:
+    SID_NOTARY_PROFILE   a profile made once with `xcrun notarytool store-credentials`
+    SID_NOTARY_KEY_PATH + SID_NOTARY_KEY_ID [+ SID_NOTARY_ISSUER]    an App Store Connect API key (.p8)
+    SID_NOTARY_APPLE_ID + SID_NOTARY_PASSWORD + SID_NOTARY_TEAM_ID   an Apple ID and an app-specific password
+
+Order of signing is inside-out and never `--deep`: every library, then every framework, then every helper app, then the
+app, each with the hardened runtime and a secure timestamp (what notarization requires), the helpers with the
+entitlements Chromium's own helpers get (entitlements.py).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import entitlements  # noqa: E402
+
+MACHO_MAGICS = (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe",
+                b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca")
+BUNDLE_SUFFIXES = {".app": "helper", ".xpc": "helper", ".appex": "helper"}
+
+
+class SigningError(RuntimeError):
+    """Signing, notarization or a check of them failed (or was set up half way)."""
+
+
+# ---- Settings -----------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Notary:
+    kind: str  # "profile", "api_key" or "apple_id"
+    profile: str = ""
+    key_path: str = ""
+    key_id: str = ""
+    issuer: str = ""
+    apple_id: str = ""
+    team_id: str = ""
+
+    def arguments(self) -> List[str]:
+        """The credential arguments of `xcrun notarytool submit` and `log`. An app-specific password is read by
+        notarytool from the environment (@env:), so it is never on a command line."""
+        if self.kind == "profile":
+            return ["--keychain-profile", self.profile]
+        if self.kind == "api_key":
+            arguments = ["--key", self.key_path, "--key-id", self.key_id]
+            if self.issuer:
+                arguments += ["--issuer", self.issuer]
+            return arguments
+        if self.kind == "apple_id":
+            return ["--apple-id", self.apple_id, "--password", "@env:SID_NOTARY_PASSWORD", "--team-id", self.team_id]
+        raise SigningError(f"Unknown notarization kind {self.kind!r}.")
+
+
+@dataclass(frozen=True)
+class Settings:
+    identity: str = ""
+    keychain: str = ""
+    notary: Optional[Notary] = None
+    warnings: Tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def signed(self) -> bool:
+        return bool(self.identity)
+
+    @property
+    def notarized(self) -> bool:
+        return self.signed and self.notary is not None
+
+    def mode(self) -> str:
+        if self.notarized:
+            return "Developer ID, notarized"
+        if self.signed:
+            return "Developer ID, not notarized"
+        return "ad hoc (no Developer ID)"
+
+
+def _get(env: Mapping[str, str], name: str) -> str:
+    return (env.get(name) or "").strip()
+
+
+def notary_from_env(env: Mapping[str, str]) -> Optional[Notary]:
+    """The notarization credentials in `env`, None when none are set. A half-set group is an error: it is a mistake that
+    would otherwise turn into a release that is silently not notarized."""
+    profile = _get(env, "SID_NOTARY_PROFILE")
+    key_path, key_id, issuer = _get(env, "SID_NOTARY_KEY_PATH"), _get(env, "SID_NOTARY_KEY_ID"), _get(env, "SID_NOTARY_ISSUER")
+    apple_id, password, team = _get(env, "SID_NOTARY_APPLE_ID"), _get(env, "SID_NOTARY_PASSWORD"), _get(env, "SID_NOTARY_TEAM_ID")
+    if profile:
+        return Notary("profile", profile=profile)
+    if key_path or key_id:
+        missing = [name for name, value in (("SID_NOTARY_KEY_PATH", key_path), ("SID_NOTARY_KEY_ID", key_id)) if not value]
+        if missing:
+            raise SigningError("Notarization with an API key needs " + " and ".join(missing) + ".")
+        if not Path(key_path).is_file():
+            raise SigningError(f"SID_NOTARY_KEY_PATH does not point at a file: {key_path}")
+        return Notary("api_key", key_path=key_path, key_id=key_id, issuer=issuer)
+    if apple_id or password or team:
+        missing = [name for name, value in (("SID_NOTARY_APPLE_ID", apple_id), ("SID_NOTARY_PASSWORD", password),
+                                            ("SID_NOTARY_TEAM_ID", team)) if not value]
+        if missing:
+            raise SigningError("Notarization with an Apple ID needs " + ", ".join(missing) + ".")
+        return Notary("apple_id", apple_id=apple_id, team_id=team)
+    return None
+
+
+def settings_from_env(env: Optional[Mapping[str, str]] = None) -> Settings:
+    env = os.environ if env is None else env
+    identity = _get(env, "SID_SIGN_IDENTITY")
+    notary = notary_from_env(env)
+    warnings: List[str] = []
+    if notary is not None and not identity:
+        warnings.append("Notarization credentials are set but SID_SIGN_IDENTITY is not: notarization needs a Developer ID "
+                        "signature, so the app is signed ad hoc and not sent to Apple.")
+        notary = None
+    return Settings(identity=identity, keychain=_get(env, "SID_SIGN_KEYCHAIN"), notary=notary, warnings=tuple(warnings))
+
+
+# ---- What to sign, in what order ----------------------------------------------------------------
+
+def is_macho(path: Path) -> bool:
+    try:
+        with path.open("rb") as file:
+            return file.read(4) in MACHO_MAGICS
+    except OSError:
+        return False
+
+
+def nested_code(app: Path) -> List[Tuple[Path, str]]:
+    """The code inside `app` in the order to sign it, inside out: libraries (deepest first), then frameworks, then
+    helper apps (deepest first). The app itself comes last and is not in the list. Kinds: library, framework, helper."""
+    libraries: List[Path] = []
+    frameworks: List[Path] = []
+    helpers: List[Path] = []
+    for path in sorted(app.rglob("*")):
+        if path.is_symlink() or path == app:
+            continue
+        if path.is_dir():
+            if path.suffix == ".framework":
+                frameworks.append(path)
+            elif path.suffix in BUNDLE_SUFFIXES:
+                helpers.append(path)
+            continue
+        if path.suffix in (".dylib", ".so"):
+            libraries.append(path)
+        elif not path.suffix and path.stat().st_size > 1024 and is_macho(path):
+            # A tool without a suffix. The main executable of a bundle is signed with the bundle.
+            owner = path.parent
+            inside_bundle_exe = (owner.suffix in (".framework", ".app", ".xpc", ".appex") and path.name == owner.stem) or \
+                (owner.name == "MacOS" and owner.parent.name == "Contents")
+            if not inside_bundle_exe:
+                libraries.append(path)
+
+    def deepest_first(paths: List[Path]) -> List[Path]:
+        return sorted(paths, key=lambda path: (-len(path.parts), str(path)))
+
+    ordered: List[Tuple[Path, str]] = []
+    ordered += [(path, "library") for path in deepest_first(libraries)]
+    ordered += [(path, "framework") for path in deepest_first(frameworks)]
+    ordered += [(path, "helper") for path in deepest_first(helpers)]
+    return ordered
+
+
+def entitlements_for(path: Path, kind: str) -> Dict[str, bool]:
+    """The entitlements a piece of code is signed with: Chromium's helper set by the helper's name, the app's own for the
+    app, none for libraries and frameworks."""
+    if kind == "helper":
+        return entitlements.for_helper(path.stem)
+    if kind == "app":
+        return dict(entitlements.APP)
+    return {}
+
+
+def codesign_command(path: Path, settings: Settings, entitlements_file: Optional[Path] = None) -> List[str]:
+    """One `codesign` call. Ad hoc: `--sign -`. With an identity: the hardened runtime, a secure timestamp, the keychain
+    and the entitlements file. Never `--deep`: each piece is signed by itself, in order."""
+    if not settings.identity:
+        return ["codesign", "--force", "--sign", "-", str(path)]
+    command = ["codesign", "--force", "--timestamp", "--options", "runtime", "--sign", settings.identity]
+    if settings.keychain:
+        command += ["--keychain", settings.keychain]
+    if entitlements_file is not None:
+        command += ["--entitlements", str(entitlements_file)]
+    return command + [str(path)]
+
+
+def default_run(command: Sequence[str], env: Optional[Mapping[str, str]] = None) -> str:
+    """Runs a command, returns its output, and stops with the output when it fails."""
+    result = subprocess.run(list(command), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
+                            env=dict(env) if env is not None else None)
+    if result.returncode != 0:
+        tail = "\n".join(result.stdout.strip().splitlines()[-15:])
+        raise SigningError(f"{' '.join(command[:3])} failed (exit {result.returncode}):\n{tail}")
+    return result.stdout
+
+
+Run = Callable[[Sequence[str]], str]
+
+
+def sign_app(app: Path, settings: Settings, run: Run = default_run, say: Callable[[str], None] = print) -> List[Path]:
+    """Signs everything in `app` inside out, then the app. Returns the paths in the order they were signed."""
+    signed: List[Path] = []
+    with tempfile.TemporaryDirectory(prefix="sidents") as folder:
+        sequence = [(path, kind) for path, kind in nested_code(app)] + [(app, "app")]
+        for index, (path, kind) in enumerate(sequence):
+            granted = entitlements_for(path, kind)
+            file = entitlements.write(granted, folder, f"{index:03d}-{path.stem}") if settings.identity else None
+            run(codesign_command(path, settings, file))
+            signed.append(path)
+    say(f"signed {len(signed)} pieces of code ({settings.mode()})")
+    return signed
+
+
+def verify_commands(app: Path) -> List[List[str]]:
+    """The checks of a signed app: its seal and everything nested in it (`--deep` is for checking, not signing)."""
+    return [["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app)]]
+
+
+def gatekeeper_command(path: Path, kind: str = "execute") -> List[str]:
+    """What Gatekeeper says: an app `execute`, a disk image `open`."""
+    if kind == "open":
+        return ["spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose=2", str(path)]
+    return ["spctl", "--assess", "--type", "execute", "--verbose=2", str(path)]
+
+
+def verify_app(app: Path, settings: Settings, run: Run = default_run, say: Callable[[str], None] = print) -> None:
+    """codesign --verify always. Gatekeeper's verdict only for a Developer ID build, and a notarized one must pass it:
+    an ad-hoc build is refused by design (the unsigned install path, docs/release.md), and one signed but not notarized
+    is warned about."""
+    for command in verify_commands(app):
+        run(command)
+    say("codesign: the signature is valid and every nested piece is sealed")
+    if not settings.signed:
+        say("Gatekeeper: not checked (an ad-hoc build is not accepted by design; users follow README-FIRST.txt)")
+        return
+    try:
+        run(gatekeeper_command(app))
+        say("Gatekeeper: accepted")
+    except SigningError as error:
+        if settings.notarized:
+            raise SigningError("Gatekeeper does not accept the notarized app:\n" + str(error))
+        say("Gatekeeper: not accepted yet (not notarized; macOS will warn on first open)")
+
+
+# ---- Notarization -------------------------------------------------------------------------------
+
+def notarytool_submit_command(archive: Path, notary: Notary) -> List[str]:
+    return ["xcrun", "notarytool", "submit", str(archive), *notary.arguments(), "--wait", "--output-format", "json"]
+
+
+def notarytool_log_command(identifier: str, notary: Notary) -> List[str]:
+    return ["xcrun", "notarytool", "log", identifier, *notary.arguments()]
+
+
+def stapler_commands(path: Path) -> List[List[str]]:
+    return [["xcrun", "stapler", "staple", str(path)], ["xcrun", "stapler", "validate", str(path)]]
+
+
+def parse_notary_output(text: str) -> Tuple[str, str]:
+    """(submission id, status) from `notarytool submit --output-format json`, or, when the text is not JSON, from the
+    "id:" and "status:" lines of the plain output. Empty strings for what is not there."""
+    candidates = [text.strip()]
+    candidates += re.findall(r"\{.*?\}", text, re.DOTALL)
+    for candidate in candidates:
+        try:
+            data = json.loads(candidate)
+        except ValueError:
+            continue
+        if isinstance(data, dict) and ("status" in data or "id" in data):
+            return str(data.get("id", "")), str(data.get("status", ""))
+    identifier = re.search(r"\bid:\s*([0-9a-fA-F-]{20,})", text)
+    status = re.search(r"\bstatus:\s*(\w[\w ]*)", text)
+    return (identifier.group(1) if identifier else ""), (status.group(1).strip() if status else "")
+
+
+def notarize(path: Path, settings: Settings, run: Run = default_run, say: Callable[[str], None] = print,
+             env: Optional[Mapping[str, str]] = None) -> str:
+    """Sends `path` (a .zip, .dmg or .pkg) to Apple's notary service, waits, and stops with Apple's log when it is
+    not accepted. Returns the submission id."""
+    notary = settings.notary
+    if notary is None:
+        raise SigningError("No notarization credentials are set up.")
+    say(f"notarizing {path.name}: Apple's service usually answers within a few minutes")
+    command = notarytool_submit_command(path, notary)
+    try:
+        output = run(command)
+    except SigningError as error:
+        # notarytool exits non-zero for an Invalid result as well, with the JSON in its output.
+        output = str(error)
+    identifier, status = parse_notary_output(output)
+    if status != "Accepted":
+        detail = ""
+        if identifier:
+            try:
+                detail = "\n" + run(notarytool_log_command(identifier, notary))
+            except SigningError as error:
+                detail = f"\n(the log could not be fetched: {error})"
+        raise SigningError(f"Apple did not accept {path.name} (status {status or 'unknown'}, id {identifier or 'unknown'}).{detail}\n"
+                           + ("" if status else output[-600:]))
+    say(f"notarized {path.name} (submission {identifier})")
+    return identifier
+
+
+def staple(path: Path, run: Run = default_run, say: Callable[[str], None] = print) -> None:
+    for command in stapler_commands(path):
+        run(command)
+    say(f"stapled the notarization ticket to {path.name}")
+
+
+def sign_disk_image(dmg: Path, settings: Settings, run: Run = default_run) -> None:
+    """Signs a .dmg (a disk image carries its own signature, which Gatekeeper reads when it is opened)."""
+    if not settings.identity:
+        return
+    command = ["codesign", "--force", "--timestamp", "--sign", settings.identity]
+    if settings.keychain:
+        command += ["--keychain", settings.keychain]
+    run(command + [str(dmg)])

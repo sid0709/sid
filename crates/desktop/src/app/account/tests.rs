@@ -1,6 +1,6 @@
 use super::*;
 use account::{
-    HttpRequest, HttpResponse, KdfParams,
+    HttpRequest, HttpResponse, KdfParams, SessionState,
     transport::{HttpStream, Method},
 };
 
@@ -42,7 +42,10 @@ impl Transport for FakeServer {
 
 #[test]
 fn endpoints_use_https_or_loopback_without_credentials() {
-    assert_eq!(server_address(" https://SYNC.Example/api/ "), Some("https://sync.example/api".into()));
+    assert_eq!(
+        server_address(" https://SYNC.Example/api/ "),
+        Some("https://sync.example/api".into())
+    );
     assert!(server_address("http://[::1]:8080").is_some());
     assert!(server_address("http://localhost:8080").is_some());
     for invalid in [
@@ -77,7 +80,8 @@ fn a_worker_resumes_and_signs_out_a_profile_with_a_fake_server() {
         refresh_expires_at: u64::MAX,
     });
     let server = Arc::new(FakeServer(Mutex::default()));
-    let service = AccountService::start(credentials.clone(), "Sid".into(), Some(server.clone())).unwrap();
+    let service =
+        AccountService::start(credentials.clone(), "Sid".into(), Some(server.clone())).unwrap();
     wait_for(|| service.revision() >= 1);
     assert_eq!(service.view().email.as_deref(), Some("user@example.org"));
     assert!(service.signed_in_account().is_some());

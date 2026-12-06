@@ -350,6 +350,9 @@ fn show_window_at(
     origin: Option<Point<Pixels>>,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
+    if kind.is_private() {
+        super::crash_reports::mark_private(cx);
+    }
     if tabs.active().is_none() {
         let address = store
             .filter(|_| !kind.is_private())
@@ -381,6 +384,7 @@ fn show_window_at(
             traffic_light_position: super::window_buttons::position(),
         }),
         window_min_size: Some(size(px(620.), px(420.))),
+        app_id: super::linux_app_id(),
         ..Default::default()
     };
     let disk = store.map(|store| store.attach(!kind.is_private()));

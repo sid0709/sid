@@ -7,6 +7,7 @@ mod chrome;
 mod control;
 mod controls;
 mod hint;
+mod history_index;
 mod icons;
 mod keymap;
 mod lively;

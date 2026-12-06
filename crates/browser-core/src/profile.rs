@@ -1,6 +1,7 @@
 mod bookmark_html;
 pub mod bookmark_tree;
 mod changes;
+pub mod collections;
 mod history;
 mod import;
 mod reading;
@@ -8,6 +9,7 @@ mod theme;
 mod transfer;
 
 pub use bookmark_html::bookmarks_html;
+pub use collections::{Clip, ClipKind};
 pub use history::{HISTORY_LIMIT, HistoryFile};
 pub use theme::Theme;
 pub use transfer::{ImportMode, ProfileSettings, ProfileTransfer, TransferCounts};
@@ -38,6 +40,10 @@ pub struct Link {
     pub url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visited_at: Option<u64>,
+    /// What a collection clipped from the page, when this is an item of one: a text, a picture,
+    /// a note. A plain bookmark has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip: Option<Clip>,
 }
 
 impl Link {
@@ -46,6 +52,7 @@ impl Link {
             title: title.into(),
             url: url.into(),
             visited_at: None,
+            clip: None,
         }
     }
 }

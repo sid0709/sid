@@ -69,6 +69,16 @@ impl BrowserWindow {
                 if self.full_run.is_some() {
                     return;
                 }
+                if self.scheduled.is_some() {
+                    if let Some(home) = &self.agent {
+                        let note = crate::locale::t(
+                            "A scheduled task is running in this window. Ask again when it has finished.",
+                        )
+                        .to_owned();
+                        home.update(cx, |home, cx| home.live_note(note, cx));
+                    }
+                    return;
+                }
                 // Start in a blank tab so an unrelated open page is not shared with the model.
                 let existing = self
                     .tabs

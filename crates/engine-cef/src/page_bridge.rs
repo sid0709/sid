@@ -310,6 +310,13 @@ mod bridge_renderer {
         struct BridgeRenderer;
 
         impl RenderProcessHandler {
+            fn on_process_message_received(
+                &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+                source: ProcessId, message: Option<&mut ProcessMessage>,
+            ) -> i32 {
+                crate::history_text::render(frame.as_deref(), source, message.as_deref())
+            }
+
             fn on_context_created(
                 &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
                 context: Option<&mut V8Context>,

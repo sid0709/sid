@@ -4,7 +4,7 @@ mod mutations;
 mod operations;
 
 pub(crate) use agent::AgentRequest;
-pub(crate) use operations::{ControlAction, Operation, Transfer};
+pub(crate) use operations::{ControlAction, Operation, ScheduleAction, Transfer};
 mod context_documents;
 mod frame;
 mod response;
@@ -189,6 +189,10 @@ impl Pages {
         self.lock().snapshot.shields = shields;
     }
 
+    pub(crate) fn set_history_index_size(&self, bytes: u64) {
+        self.lock().snapshot.history_index_bytes = bytes;
+    }
+
     /// The rows of Chromium's task manager, for the task manager page.
     pub(crate) fn set_tasks(&self, tasks: Vec<engine_cef::BrowserTask>) {
         let mut state = self.lock();
@@ -219,6 +223,10 @@ impl Pages {
     /// What About says of updates, as the app knows it now.
     pub(crate) fn set_update(&self, update: crate::update::Notice) {
         self.lock().snapshot.update = update;
+    }
+
+    pub(crate) fn set_crash_reports(&self, view: crate::app::crash_reports::View) {
+        self.lock().snapshot.crash_reports = view;
     }
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();

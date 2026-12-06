@@ -22,7 +22,10 @@ impl Engine {
         parent: WindowHandle<'_>,
         viewport: Viewport,
     ) -> io::Result<bool> {
-        self.hide_background();
+        // A page parked in the background (a scheduled run's) stays working, unless it is shown.
+        if self.background == Some(id) {
+            self.hide_background();
+        }
         if !self.ensure_page(id, address, parent, viewport)? {
             return Ok(false);
         }

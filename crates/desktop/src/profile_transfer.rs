@@ -110,8 +110,9 @@ fn unseal(bytes: &[u8], passphrase: &str) -> Result<ProfileTransfer, String> {
         return Err("This is not a supported Sid archive.".into());
     }
     if format > NEWEST_FORMAT {
-        return Err(format!(
-            "This archive was made by a newer version of Sid (archive format {format}). Update Sid to open it."
+        return Err(crate::locale::phrase(
+            "This archive was made by a newer version of Sid (archive format {}). Update Sid to open it.",
+            &[&format],
         ));
     }
     let (salt, rest) = data

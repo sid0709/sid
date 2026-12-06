@@ -16,6 +16,7 @@ mod scheme;
 pub mod shields;
 pub mod threats;
 
+mod history_text;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod inspector;
 
@@ -27,7 +28,7 @@ pub use automation::{
 };
 pub use client::set_custom_shortcuts;
 pub use devtools::DevToolsPanel;
-pub use downloads::{Download, DownloadAction, DownloadQuestion, DownloadState};
+pub use downloads::{Download, DownloadAction, DownloadProgress, DownloadQuestion, DownloadState};
 pub use extensions::{is_extension_id, permission_texts as extension_permission_texts};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;

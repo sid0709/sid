@@ -47,7 +47,6 @@ pub enum PageRequest {
     Mouse(Value),
     Key(Value),
     Type(String),
-    ClearCache,
     ClearCookies,
     ClearOrigin(String),
     IsIdle,
@@ -187,7 +186,6 @@ impl PageRequest {
                 json!({"expression": "[...document.querySelectorAll('audio, video')].some(media => !media.paused && !media.ended && !media.muted) || navigator.mediaSession?.playbackState === 'playing'", "returnByValue": true, "silent": true}),
             ),
             Self::CollectGarbage => ("HeapProfiler.collectGarbage", json!({})),
-            Self::ClearCache => ("Network.clearBrowserCache", json!({})),
             Self::ClearCookies => ("Network.clearBrowserCookies", json!({})),
             Self::ClearOrigin(origin) => (
                 "Storage.clearDataForOrigin",

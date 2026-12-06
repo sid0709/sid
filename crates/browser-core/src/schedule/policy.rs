@@ -29,10 +29,14 @@ pub enum Step<'a> {
         commits: bool,
     },
     /// Opening an address.
-    Navigate { url: &'a str },
+    Navigate {
+        url: &'a str,
+    },
     Back,
     /// A web search, with the address of its results page.
-    Search { url: &'a str },
+    Search {
+        url: &'a str,
+    },
     Type,
     Key,
     Choose,
@@ -219,7 +223,10 @@ mod tests {
     #[test]
     fn a_plain_link_is_free_and_any_other_click_waits() {
         let list = sites(&["weather.example"]);
-        assert_eq!(judge(click("link", "Seoul", false), "", &list), Verdict::Allow);
+        assert_eq!(
+            judge(click("link", "Seoul", false), "", &list),
+            Verdict::Allow
+        );
         assert_eq!(
             judge(click("button", "Show more", false), "", &list),
             Verdict::Ask(Ask::Click)
@@ -345,16 +352,28 @@ mod tests {
             Some("weather.example".into())
         );
         assert_eq!(site_host("weather.example"), Some("weather.example".into()));
-        assert_eq!(site_host("  news.example.org "), Some("news.example.org".into()));
+        assert_eq!(
+            site_host("  news.example.org "),
+            Some("news.example.org".into())
+        );
         assert_eq!(site_host("localhost"), Some("localhost".into()));
-        for bad in ["", "intranet", "two words.example", "ftp://files.example/", "a b"] {
+        for bad in [
+            "",
+            "intranet",
+            "two words.example",
+            "ftp://files.example/",
+            "a b",
+        ] {
             assert_eq!(site_host(bad), None, "{bad:?}");
         }
         assert!(address_allowed(
             &sites(&["weather.example"]),
             "https://m.weather.example/x"
         ));
-        assert!(!address_allowed(&sites(&["weather.example"]), "about:blank"));
+        assert!(!address_allowed(
+            &sites(&["weather.example"]),
+            "about:blank"
+        ));
         assert_eq!(
             start_address(&sites(&["weather.example", "b.example"])),
             Some("https://weather.example/".into())

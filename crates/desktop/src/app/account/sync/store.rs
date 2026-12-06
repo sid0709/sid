@@ -1,0 +1,267 @@
+use std::{
+    collections::{BTreeMap, HashMap},
+    fs,
+    io::{ErrorKind, Read as _, Write as _},
+    path::{Path, PathBuf},
+};
+
+use account::{
+    Account, Collection, Error, PlainRecord, Result, SyncStore,
+    crypto::b64_decode_fixed,
+    sync::{Cursor, LocalChanges, LocalVersion},
+};
+use ring::{aead, digest, hkdf};
+use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
+
+const LIMIT: usize = 64 * 1024 * 1024;
+const FORMAT: &[u8] = b"sid-profile-sync-v1";
+
+#[derive(Default, Deserialize, Serialize)]
+pub(super) struct Store {
+    device: String,
+    counter: u64,
+    collections: BTreeMap<Collection, Records>,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct Records {
+    seq: u64,
+    epoch: u64,
+    local: u64,
+    entries: BTreeMap<String, Entry>,
+    observed: BTreeMap<String, [u8; 32]>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Entry {
+    record: PlainRecord,
+    change: u64,
+    synced: bool,
+}
+
+pub(super) struct File {
+    path: PathBuf,
+    key: aead::LessSafeKey,
+}
+
+impl File {
+    pub(super) fn for_account(folder: &Path, account: &Account) -> Result<Self> {
+        let session = account.session_state().ok_or(Error::SignedOut)?;
+        let account_scope = format!("{}\0{}", session.server, session.account_id);
+        let key = Zeroizing::new(b64_decode_fixed::<32>(&session.account_key)?);
+        let salt = hkdf::Salt::new(hkdf::HKDF_SHA256, FORMAT);
+        let root = salt.extract(key.as_slice());
+        let labels = [account_scope.as_bytes()];
+        let key = root
+            .expand(&labels, &aead::AES_256_GCM)
+            .map_err(|_| Error::Crypto("local sync key"))?;
+        let fingerprint = digest::digest(&digest::SHA256, account_scope.as_bytes());
+        let suffix: String = fingerprint.as_ref().iter().take(16).map(|byte| format!("{byte:02x}")).collect();
+        Ok(Self {
+            path: folder.join(format!("account-sync-{suffix}.bin")),
+            key: aead::LessSafeKey::new(key.into()),
+        })
+    }
+
+    pub(super) fn load(&self, device: &str) -> Result<Store> {
+        let file = match fs::File::open(&self.path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                return Ok(Store { device: device.into(), ..Store::default() });
+            }
+            Err(error) => return Err(storage(error)),
+        };
+        let mut bytes = Zeroizing::new(Vec::new());
+        file.take((LIMIT + 1) as u64)
+            .read_to_end(&mut bytes)
+            .map_err(storage)?;
+        if bytes.len() < aead::NONCE_LEN + aead::AES_256_GCM.tag_len() || bytes.len() > LIMIT {
+            return Err(Error::Store("local sync state has an invalid size".into()));
+        }
+        let (nonce, sealed) = bytes.split_at_mut(aead::NONCE_LEN);
+        let nonce = aead::Nonce::try_assume_unique_for_key(nonce).map_err(|_| invalid_state())?;
+        let plain = self.key.open_in_place(nonce, aead::Aad::from(FORMAT), sealed)
+            .map_err(|_| invalid_state())?;
+        let mut store: Store = serde_json::from_slice(plain).map_err(storage)?;
+        if store.device != device {
+            // The old session's open tabs and unsent changes must never be sent as the new
+            // device. The profile will observe its present data again with the new identity.
+            store = Store { device: device.into(), ..Store::default() };
+        }
+        Ok(store)
+    }
+
+    pub(super) fn save(&self, store: &Store) -> Result<()> {
+        let mut bytes = Zeroizing::new(serde_json::to_vec(store).map_err(storage)?);
+        if bytes.len() > LIMIT - aead::NONCE_LEN - aead::AES_256_GCM.tag_len() {
+            return Err(Error::Store("local sync state is full".into()));
+        }
+        let mut nonce = [0; aead::NONCE_LEN];
+        getrandom::fill(&mut nonce).map_err(|_| Error::Crypto("local sync nonce"))?;
+        let tag = self.key.seal_in_place_separate_tag(
+            aead::Nonce::assume_unique_for_key(nonce),
+            aead::Aad::from(FORMAT),
+            &mut bytes,
+        ).map_err(|_| invalid_state())?;
+        let folder = self.path.parent().ok_or_else(invalid_state)?;
+        let mut file = tempfile::NamedTempFile::new_in(folder).map_err(storage)?;
+        file.write_all(&nonce).map_err(storage)?;
+        file.write_all(&bytes).map_err(storage)?;
+        file.write_all(tag.as_ref()).map_err(storage)?;
+        file.as_file().sync_all().map_err(storage)?;
+        file.persist(&self.path).map_err(storage)?;
+        Ok(())
+    }
+}
+
+impl Store {
+    pub(super) fn live(&self, collection: Collection) -> impl Iterator<Item = &PlainRecord> {
+        self.collections
+            .get(&collection)
+            .into_iter()
+            .flat_map(|rows| rows.entries.values())
+            .map(|entry| &entry.record)
+            .filter(|record| !record.deleted)
+    }
+
+    pub(super) fn observe(
+        &mut self,
+        collection: Collection,
+        local: Vec<PlainRecord>,
+        now: u64,
+    ) {
+        let rows = self.collections.entry(collection).or_default();
+        let initial = rows.entries.is_empty() && rows.seq == 0;
+        let mut observed = BTreeMap::new();
+        for mut record in local {
+            let mark = fingerprint(&record);
+            let already_applied = rows.entries.get(&record.id).is_some_and(|entry| {
+                !entry.record.deleted && entry.record.data == record.data
+            });
+            if !already_applied && rows.observed.get(&record.id) != Some(&mark) {
+                // An initial import should not replace another device's version just because a
+                // new installation has never seen the record before.
+                if !initial || collection == Collection::Tabs {
+                    record.updated_at = now.max(
+                        rows.entries.get(&record.id)
+                            .map_or(0, |entry| entry.record.updated_at.saturating_add(1)),
+                    );
+                }
+                write_local(rows, &mut self.counter, &self.device, record);
+            }
+            observed.insert(record.id, mark);
+        }
+        let removed: Vec<_> = rows
+            .observed
+            .keys()
+            .filter(|id| !observed.contains_key(*id))
+            .filter_map(|id| {
+                let previous = &rows.entries.get(id)?.record;
+                (!previous.deleted).then(|| PlainRecord::tombstone(
+                    id,
+                    now.max(previous.updated_at.saturating_add(1)),
+                    previous.schema,
+                ))
+            })
+            .collect();
+        for tombstone in removed {
+            write_local(rows, &mut self.counter, &self.device, tombstone);
+        }
+        rows.observed = observed;
+    }
+
+    pub(super) fn remember_applied(&mut self, collection: Collection, items: &[PlainRecord]) {
+        self.collections.entry(collection).or_default().observed =
+            items.iter().map(|record| (record.id.clone(), fingerprint(record))).collect();
+    }
+}
+
+fn fingerprint(record: &PlainRecord) -> [u8; 32] {
+    let bytes = Zeroizing::new(serde_json::to_vec(&record.data).unwrap_or_default());
+    digest::digest(&digest::SHA256, &bytes).as_ref().try_into().unwrap()
+}
+
+fn write_local(rows: &mut Records, counter: &mut u64, device: &str, mut record: PlainRecord) {
+    *counter = counter.saturating_add(1);
+    record.device = device.into();
+    let synced = rows.entries.get(&record.id).is_some_and(|old| old.synced);
+    rows.entries.insert(record.id.clone(), Entry { record, change: *counter, synced });
+}
+
+impl SyncStore for Store {
+    fn cursor(&self, collection: Collection) -> Result<Cursor> {
+        Ok(self.collections.get(&collection).map_or_else(Cursor::default, |rows| Cursor {
+            seq: rows.seq,
+            epoch: rows.epoch,
+            local: rows.local,
+        }))
+    }
+
+    fn set_cursor(&mut self, collection: Collection, cursor: Cursor) -> Result<()> {
+        let rows = self.collections.entry(collection).or_default();
+        rows.seq = cursor.seq;
+        rows.epoch = cursor.epoch;
+        rows.local = cursor.local;
+        for entry in rows.entries.values_mut().filter(|entry| entry.change <= cursor.local) {
+            entry.synced = true;
+        }
+        Ok(())
+    }
+
+    fn changes_since(&self, collection: Collection, after: u64, limit: usize) -> Result<LocalChanges> {
+        let mut entries: Vec<_> = self.collections.get(&collection).into_iter()
+            .flat_map(|rows| rows.entries.values())
+            .filter(|entry| entry.change > after)
+            .collect();
+        entries.sort_unstable_by_key(|entry| entry.change);
+        entries.truncate(limit);
+        Ok(LocalChanges {
+            up_to: entries.last().map_or(after, |entry| entry.change),
+            records: entries.into_iter().map(|entry| entry.record.clone()).collect(),
+        })
+    }
+
+    fn local_versions(&self, collection: Collection, ids: &[String]) -> Result<HashMap<String, LocalVersion>> {
+        let Some(rows) = self.collections.get(&collection) else {
+            return Ok(HashMap::new());
+        };
+        Ok(ids.iter().filter_map(|id| {
+            let record = &rows.entries.get(id)?.record;
+            Some((id.clone(), LocalVersion { updated_at: record.updated_at, device: record.device.clone() }))
+        }).collect())
+    }
+
+    fn apply(&mut self, collection: Collection, records: Vec<PlainRecord>) -> Result<()> {
+        let rows = self.collections.entry(collection).or_default();
+        for record in records {
+            rows.entries.insert(record.id.clone(), Entry { record, change: 0, synced: true });
+        }
+        Ok(())
+    }
+
+    fn mark_all_changed(&mut self, collection: Collection) -> Result<()> {
+        for entry in self.collections.entry(collection).or_default().entries.values_mut() {
+            self.counter = self.counter.saturating_add(1);
+            entry.change = self.counter;
+            entry.synced = false;
+        }
+        Ok(())
+    }
+
+    fn synced_ids(&self, collection: Collection) -> Result<Vec<String>> {
+        Ok(self.collections.get(&collection).into_iter()
+            .flat_map(|rows| rows.entries.values())
+            .filter(|entry| entry.synced && !entry.record.deleted)
+            .map(|entry| entry.record.id.clone())
+            .collect())
+    }
+}
+
+fn invalid_state() -> Error {
+    Error::Store("could not open local sync state".into())
+}
+
+fn storage(error: impl std::fmt::Display) -> Error {
+    Error::Store(error.to_string())
+}

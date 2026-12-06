@@ -60,6 +60,7 @@ pub(crate) struct PageSnapshot {
     pub(super) profiles: Vec<browser_core::ProfileIdentity>,
     pub(super) profile_id: Option<u64>,
     pub(super) history: Vec<Visit>,
+    pub(super) history_index_bytes: u64,
     pub(super) bookmarks: Vec<(String, String)>,
     /// The bookmarks as they are kept, folders inside folders, for the bookmark manager.
     pub(super) bookmark_tree: Vec<browser_core::Bookmark>,
@@ -67,6 +68,7 @@ pub(crate) struct PageSnapshot {
     /// What Settings > About says of updates: a newer release that was found, the last check,
     /// and the earlier copy an update kept.
     pub(super) update: crate::update::Notice,
+    pub(super) crash_reports: crate::app::crash_reports::View,
     pub(super) tabs: Vec<(String, String)>,
     /// What Chromium's task manager lists, as it was read last, for `sid://tasks`; and when.
     pub(super) tasks: Vec<engine_cef::BrowserTask>,
@@ -134,10 +136,12 @@ pub(super) fn snapshot(
         profiles: Vec::new(),
         profile_id: None,
         history: visits(&profile.history),
+        history_index_bytes: 0,
         bookmarks: bookmark_pairs(&profile.bookmarks),
         bookmark_tree: profile.bookmarks.clone(),
         control: Default::default(),
         update: Default::default(),
+        crash_reports: Default::default(),
         tabs: Vec::new(),
         tasks: Vec::new(),
         tasks_at: None,

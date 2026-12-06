@@ -44,6 +44,14 @@ impl BrowserWindow {
                 Operation::GoBackVersion => self.go_back_release(window, cx),
                 Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
                 Operation::UpdateShields => crate::app::shields::update_now(cx),
+                Operation::CrashReport(action) => {
+                    if !self.kind.is_private() {
+                        if let Err(error) = crate::app::crash_reports::operate(action, cx) {
+                            self.internal_pages.status(error, true);
+                        }
+                        self.publish_crash_reports(cx);
+                    }
+                }
                 Operation::AskHistory(question) => self.ask_about_history(question, window, cx),
                 Operation::ClearShieldReport => {
                     if let Some(profile) = self.profile_id {
@@ -213,6 +221,22 @@ impl BrowserWindow {
                 Operation::ExportBookmarks => self.export_bookmarks(cx),
                 Operation::Bookmarks(edit) => self.edit_bookmark_folders(edit, cx),
                 Operation::Control(action) => self.run_control_action(action, cx),
+                Operation::Schedule(action) => {
+                    use crate::pages::ScheduleAction;
+                    if let Some(profile) = self.profile_id {
+                        match action {
+                            ScheduleAction::RunNow(id) => {
+                                crate::app::schedules::request_run(cx, profile, &id);
+                            }
+                            ScheduleAction::Decide(id, allow) => {
+                                crate::app::schedules::decide(cx, profile, &id, allow);
+                            }
+                            ScheduleAction::Stop(run) => {
+                                crate::app::schedules::stop(cx, profile, &run);
+                            }
+                        }
+                    }
+                }
                 Operation::Password(action) => self.run_password_action(action, window, cx),
                 Operation::RevealLicenses => match license_file() {
                     Some(file) => cx.reveal_path(&file),
@@ -300,9 +324,7 @@ impl BrowserWindow {
                 Operation::ClearCookies(Some(since)) => {
                     clearing.push(self.engine.clear_cookies_since(since))
                 }
-                Operation::ClearCache => {
-                    clearing.push(self.engine.clear_web_data(PageRequest::ClearCache))
-                }
+                Operation::ClearCache => clearing.push(self.engine.clear_http_cache()),
                 Operation::ClearSite(origin) => {
                     clearing.push(self.engine.clear_web_data(PageRequest::ClearOrigin(origin)))
                 }

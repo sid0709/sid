@@ -99,7 +99,9 @@ fn valid_leaf(leaf: &str) -> bool {
     leaf.strip_suffix(".dmp").is_some_and(|name| {
         !name.is_empty()
             && name.len() <= 80
-            && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            && name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
     })
 }
 

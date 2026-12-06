@@ -22,7 +22,7 @@ use browser_core::{EngineEvent, Threat, ThreatList, canonical_host, web_address}
 
 use crate::{client::Events, scheme::InternalPage};
 
-pub use feeds::{Status, load, sources, status, update, update_if_due};
+pub use feeds::{FeedError, FeedProblem, Status, load, sources, status, update, update_if_due};
 
 static LIST: RwLock<Option<Arc<ThreatList>>> = RwLock::new(None);
 
@@ -96,6 +96,7 @@ pub(crate) fn stops_navigation(
         tab: events.id(),
         address: address.to_owned(),
         threat,
+        source: browser_core::ThreatSource::PublicFeeds,
     });
     true
 }
@@ -279,6 +280,7 @@ mod tests {
                 tab: stopped,
                 address,
                 threat,
+                source: browser_core::ThreatSource::PublicFeeds,
             }) => assert_eq!(
                 (stopped, address.as_str(), threat),
                 (tab, phish, Threat::Phishing)

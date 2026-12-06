@@ -17,6 +17,7 @@ use serde_json::Value;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::{
+    client::DeviceEntry,
     crypto::{AccountKey, record_id_for},
     error::{Error, Result},
     protocol::Collection,
@@ -385,6 +386,45 @@ impl TabsRecord {
     }
 }
 
+/// Another device and the pages it has open, for "Tabs from your other devices".
+#[derive(Clone, Debug, PartialEq)]
+pub struct RemoteDevice {
+    pub device_id: String,
+    /// The name in the device list (what the person called the device), not what the device wrote about itself.
+    pub name: String,
+    pub platform: String,
+    pub tabs: Vec<RemoteTab>,
+    /// When the device took the list, Unix milliseconds.
+    pub captured_at: u64,
+}
+
+/// The open tabs of the account's other devices: the `tabs` records of the store joined with the device list.
+/// A record of a device that is no longer in the list, of this device itself, or that cannot be read is left out;
+/// the newest list comes first.
+pub fn remote_devices<'a>(
+    tabs_records: impl IntoIterator<Item = &'a PlainRecord>,
+    own_device_id: &str,
+    devices: &[DeviceEntry],
+) -> Vec<RemoteDevice> {
+    let mut out: Vec<RemoteDevice> = tabs_records
+        .into_iter()
+        .filter(|record| !record.deleted && record.id != own_device_id)
+        .filter_map(|record| {
+            let device = devices.iter().find(|device| device.id == record.id)?;
+            let tabs = TabsRecord::from_record(record).ok()?;
+            Some(RemoteDevice {
+                device_id: device.id.clone(),
+                name: device.name.clone(),
+                platform: device.platform.clone(),
+                tabs: tabs.tabs,
+                captured_at: tabs.captured_at,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| b.captured_at.cmp(&a.captured_at));
+    out
+}
+
 // ---- extensions --------------------------------------------------------------------------------------------
 
 /// An installed extension, by its store id: which ones to install elsewhere, and whether they are on.
@@ -609,6 +649,56 @@ mod tests {
         assert!(!is_web_url("javascript:alert(1)"));
         assert!(!is_web_url("https://a.example/a b"));
         assert!(is_web_url("HTTP://a.example/"));
+    }
+
+    #[test]
+    fn other_devices_tabs_are_joined_with_the_device_list() {
+        let entry = |id: &str, name: &str| DeviceEntry {
+            id: id.into(),
+            name: name.into(),
+            platform: "ios".into(),
+            public_key: [0; 32],
+            created_at: 0,
+            last_seen_at: 0,
+            current: false,
+            verified: true,
+        };
+        let page = |url: &str| RemoteTab {
+            title: "t".into(),
+            url: url.into(),
+            pinned: false,
+            last_used: None,
+            group: None,
+        };
+        let record = |id: &str, at: u64, tabs: Vec<RemoteTab>| {
+            TabsRecord::of("what it calls itself", "ios", tabs, at)
+                .to_record(id, at)
+                .unwrap()
+        };
+        let own = record("own", 5, vec![page("https://own.example/")]);
+        let phone = record("phone", 20, vec![page("https://phone.example/")]);
+        let ipad = record("ipad", 30, vec![page("https://ipad.example/")]);
+        let gone = record("gone", 40, vec![page("https://gone.example/")]);
+        let deleted = PlainRecord::tombstone("deleted", 50, 1);
+        let junk = PlainRecord::new("junk", 60, 1, json!({"not": "tabs"}));
+        let devices = [
+            entry("own", "This Mac"),
+            entry("phone", "Kim's iPhone"),
+            entry("ipad", "Kim's iPad"),
+            entry("deleted", "Old"),
+            entry("junk", "Broken"),
+        ];
+        let found = remote_devices(
+            [&own, &phone, &ipad, &gone, &deleted, &junk],
+            "own",
+            &devices,
+        );
+        assert_eq!(
+            found.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(),
+            ["Kim's iPad", "Kim's iPhone"],
+            "newest first; this device, removed, deleted and unreadable ones left out"
+        );
+        assert_eq!(found[1].tabs[0].url, "https://phone.example/");
     }
 
     #[test]

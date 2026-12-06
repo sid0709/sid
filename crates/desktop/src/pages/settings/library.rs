@@ -29,10 +29,18 @@ pub(super) fn history(url: &InternalUrl, snap: &PageSnapshot) -> String {
             return body;
         }
     }
+    if !snap.guest {
+        body.push_str(&history_index(snap));
+    }
     if !snap.preferences.ai_off && !snap.guest && !snap.history.is_empty() {
+        let detail = if snap.preferences.history_text.enabled {
+            "When you ask, Sid shares matching excerpts and visit details with your selected AI model."
+        } else {
+            "Describe a page you saw before. Sid looks at the titles, addresses and days of your history, never at the pages themselves."
+        };
         body.push_str(&card(&row(
             "Ask Sid about your history",
-            "Describe a page you saw before. Sid looks at the titles, addresses and days of your history, never at the pages themselves.",
+            detail,
             &form(
                 "history-ask",
                 "history",
@@ -42,6 +50,42 @@ pub(super) fn history(url: &InternalUrl, snap: &PageSnapshot) -> String {
         )));
     }
     body + &super::history_days::render(url, &snap.history)
+}
+
+fn history_index(snap: &PageSnapshot) -> String {
+    let settings = &snap.preferences.history_text;
+    let label = "Let Sid search the text of pages I visit";
+    let mut rows = row(
+        label,
+        "Sid keeps readable page text on this device for 30 days. Private and guest visits are excluded.",
+        &switch("history-text", "history", label, settings.enabled),
+    );
+    if settings.enabled {
+        rows.push_str(&row(
+            "Pause page text indexing",
+            "Pause keeps the saved index until you resume or clear it.",
+            &submit("history-text", "off", "history", "Pause indexing"),
+        ));
+    }
+    rows.push_str(&row(
+        "Sites to exclude from page text search",
+        "Separate sites with a comma. Sid also excludes their subdomains.",
+        &form(
+            "history-text-exclude",
+            "history",
+            &input("value", "Excluded sites", &settings.excluded_hosts.join(", "), "example.com"),
+            "Save",
+        ),
+    ));
+    rows.push_str(&row(
+        "Page text index",
+        phrase("{} KB on this device", &[&snap.history_index_bytes.div_ceil(1024)]),
+        &confirm(
+            "history-text-clear", "confirm", "history", "Clear index",
+            "Delete all saved page text for this profile?",
+        ),
+    ));
+    card(&rows)
 }
 
 pub(super) fn bookmarks(url: &InternalUrl, snap: &PageSnapshot) -> String {

@@ -5,7 +5,11 @@ use super::{
 
 pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> String {
     match id {
-        "agent" => super::ai_features::ai_features(snap) + &agent::agent(snap),
+        "agent" => {
+            super::ai_features::ai_features(snap)
+                + &agent::agent(snap)
+                + &super::schedules::page(snap)
+        }
         "profiles" => super::profiles::page(snap),
         "account" => super::account::page(snap),
         "memory" => super::vault::page(snap),

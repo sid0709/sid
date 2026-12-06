@@ -59,8 +59,12 @@ pub use profile::{
     Bookmark, BookmarkBar, HISTORY_LIMIT, ImportMode, Link, Profile, ProfileFiles, ProfileSettings,
     ProfileTransfer, SearchEngine, Theme, TransferCounts, bookmark_tree, bookmarks_html,
 };
+pub use profile::{Clip, ClipKind, collections};
 pub use profiles::{ProfileDirectory, ProfileIdentity};
 pub use proxy::{ProxyKind, ProxySettings};
+pub use schedule::build as build_schedule;
+pub use schedule::clip as clip_text;
+pub use schedule::{Form as ScheduleForm, parse_time as parse_time_of_day, unique_id as unique_schedule_id};
 pub use schedule::due as schedules_due;
 pub use schedule::{
     Approval, Ask, Due, GRACE_MINUTES, MAX_SCHEDULES, Moment, Refusal, Repeat, RunRecord,
@@ -77,7 +81,8 @@ pub use tabs::{
 };
 pub use text_fragment::text_fragment_link;
 pub use threats::{
-    Threat, ThreatList, ThreatWarning, canonical_host, warning_address, warning_details,
+    Threat, ThreatList, ThreatSource, ThreatWarning, canonical_host, threat_expressions,
+    warning_address, warning_address_from, warning_details,
 };
 pub use tracking::clean_link;
 pub use url_filter::UrlFilter;

@@ -1,9 +1,11 @@
 use std::{
+    cell::Cell,
     path::PathBuf,
-    sync::mpsc::{self, Receiver},
+    rc::Rc,
+    sync::mpsc::{self, Receiver, Sender},
 };
 
-use cef::{CefString, ImplBrowserHost};
+use cef::*;
 
 use super::Engine;
 use crate::{DownloadAction, DownloadQuestion, PageReply, PageRequest};
@@ -30,6 +32,11 @@ impl Engine {
 
     pub fn download_toolbar_visible(&self) -> bool {
         self.downloads.toolbar_visible()
+    }
+
+    /// The downloads under way, added up, for a taskbar button's progress bar.
+    pub fn download_progress(&self) -> crate::DownloadProgress {
+        self.downloads.progress()
     }
 
     pub fn take_completed_downloads(&self) -> (bool, Vec<PathBuf>) {
@@ -101,6 +108,24 @@ impl Engine {
         crate::cookies::clear_since(&contexts, since)
     }
 
+    /// Clears the selected profile's HTTP caches without going through any renderer or tab.
+    pub fn clear_http_cache(&self) -> Receiver<PageReply> {
+        let (answer, receiver) = mpsc::channel();
+        let contexts = match self.group.cache_contexts() {
+            Ok(contexts) => contexts,
+            Err(_) => {
+                let _ = answer.send(Err("The profile's cache is not reachable.".into()));
+                return receiver;
+            }
+        };
+        let pending = Rc::new(Cell::new(contexts.len()));
+        for context in contexts {
+            let mut callback = CacheCleared::new(pending.clone(), answer.clone());
+            context.clear_http_cache(Some(&mut callback));
+        }
+        receiver
+    }
+
     pub fn clear_web_data(&mut self, request: PageRequest) -> Receiver<PageReply> {
         let (sender, receiver) = mpsc::channel();
         if let Some(page) = self.active.and_then(|id| self.pages.get_mut(&id)) {
@@ -111,5 +136,19 @@ impl Engine {
             ));
         }
         receiver
+    }
+}
+
+wrap_completion_callback! {
+    struct CacheCleared { pending: Rc<Cell<usize>>, answer: Sender<PageReply> }
+    impl CompletionCallback {
+        fn on_complete(&self) {
+            // CEF calls each completion on its UI thread.
+            let remaining = self.pending.get() - 1;
+            self.pending.set(remaining);
+            if remaining == 0 {
+                let _ = self.answer.send(Ok(serde_json::Value::Null));
+            }
+        }
     }
 }

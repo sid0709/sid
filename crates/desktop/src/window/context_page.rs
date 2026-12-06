@@ -8,7 +8,7 @@ use gpui::{Context, Focusable as _, Timer, Window};
 use super::BrowserWindow;
 
 /// Mozilla's Readability, reassembled from its fragments in source order.
-const READABILITY: &str = concat!(
+pub(super) const READABILITY: &str = concat!(
     include_str!("context_page/readability/core.js"),
     include_str!("context_page/readability/document.js"),
     include_str!("context_page/readability/article.js"),

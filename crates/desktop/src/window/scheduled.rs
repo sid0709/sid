@@ -78,7 +78,6 @@ impl BrowserWindow {
             && !self.kind.is_private()
             && self.scheduled.is_none()
             && self.full_run.is_none()
-            && !self.full_agent
             && !self.sidebar.has_run()
             && !self.private_lock.locked()
     }
@@ -135,12 +134,30 @@ impl BrowserWindow {
         }
     }
 
-    /// Whether the scheduled run's tab is the one `source` opened a page from: such a page is
-    /// followed in the tab, not opened beside it where the person is looking.
-    pub(super) fn scheduled_follows_popup(&self, source: TabId) -> bool {
-        self.scheduled
-            .as_ref()
-            .is_some_and(|hosted| hosted.tab == source)
+    /// A page the scheduled run's tab opened (a link that opens a tab, a popup): it is followed in
+    /// the tab when the run just clicked, and refused otherwise, and never opened beside the tab the
+    /// person is looking at. False when the page is not the run's.
+    pub(super) fn scheduled_popup(
+        &mut self,
+        opener: TabId,
+        popup: Option<TabId>,
+        address: &str,
+    ) -> bool {
+        let Some(hosted) = &self.scheduled else {
+            return false;
+        };
+        if hosted.tab != opener {
+            return false;
+        }
+        let followed = hosted.run.follows_popup(opener);
+        if let Some(popup) = popup {
+            self.engine.refuse_popup(popup);
+        }
+        if followed && let Some(address) = web_address(address) {
+            self.engine
+                .command(opener, browser_core::NavigationCommand::Load(address));
+        }
+        true
     }
 
     /// The tab of the scheduled run, which stays loaded while it works.
@@ -179,7 +196,9 @@ impl BrowserWindow {
                 scale: window.scale_factor(),
             }
         });
-        if let Err(error) = self.engine.prepare_background(tab, &address, parent, viewport)
+        if let Err(error) = self
+            .engine
+            .prepare_background(tab, &address, parent, viewport)
             && let Some(hosted) = &mut self.scheduled
         {
             hosted.failure = Some(error.to_string());
@@ -200,7 +219,7 @@ impl BrowserWindow {
             self.finish_scheduled(hosted, (RunStatus::Failed, reason), window, cx);
             return;
         }
-        if self.closing || self.full_agent || self.full_run.is_some() {
+        if self.closing || self.full_run.is_some() {
             let reason = t("Stopped because this window started another agent task.").to_owned();
             self.finish_scheduled(hosted, (RunStatus::Stopped, reason), window, cx);
             return;
@@ -211,11 +230,16 @@ impl BrowserWindow {
             return;
         }
         // The page left the task's sites: the run ends there.
-        if let Some(item) = self.tabs.iter().find(|item| item.id == hosted.tab)
-            && web_address(&item.address).is_some()
-            && !address_allowed(&hosted.sites, &item.address)
-        {
-            let address = item.address.clone();
+        let outside = self
+            .tabs
+            .iter()
+            .find(|item| item.id == hosted.tab)
+            .filter(|item| {
+                web_address(&item.address).is_some()
+                    && !address_allowed(&hosted.sites, &item.address)
+            })
+            .map(|item| item.address.clone());
+        if let Some(address) = outside {
             let reason = crate::locale::phrase(
                 "The task went to a page outside its sites ({}), so it was stopped.",
                 &[&address],
@@ -224,7 +248,11 @@ impl BrowserWindow {
             return;
         }
         // What the person decided meanwhile.
-        let ids: Vec<String> = hosted.waiting.iter().map(|waiting| waiting.id.clone()).collect();
+        let ids: Vec<String> = hosted
+            .waiting
+            .iter()
+            .map(|waiting| waiting.id.clone())
+            .collect();
         if !ids.is_empty() {
             for (id, allow) in crate::app::schedules::take_decisions(cx, profile, &ids) {
                 if let Some(at) = hosted.waiting.iter().position(|waiting| waiting.id == id) {
@@ -275,10 +303,9 @@ impl BrowserWindow {
         }
         // What the run reports.
         while let Ok(event) = hosted.run.events.try_recv() {
-            let Some(event) =
-                hosted
-                    .run
-                    .dispatch(event, &mut self.engine, &mut self.tabs, false)
+            let Some(event) = hosted
+                .run
+                .dispatch(event, &mut self.engine, &mut self.tabs, false)
             else {
                 continue;
             };
@@ -392,7 +419,9 @@ impl BrowserWindow {
 
 fn note(hosted: &mut Hosted, line: &str) {
     let line = line.trim();
-    if !line.is_empty() && hosted.steps.last().is_none_or(|last| last != line) && hosted.steps.len() < 200
+    if !line.is_empty()
+        && hosted.steps.last().is_none_or(|last| last != line)
+        && hosted.steps.len() < 200
     {
         hosted.steps.push(line.to_owned());
     }

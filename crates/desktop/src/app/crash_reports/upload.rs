@@ -56,7 +56,10 @@ pub(super) fn send(url: &Url, key: &str, dump: &[u8]) -> Result<(), Error> {
     let mut response = agent
         .post(url.as_str())
         .header("X-Sid-Key", key)
-        .header("Content-Type", &format!("multipart/form-data; boundary={boundary}"))
+        .header(
+            "Content-Type",
+            &format!("multipart/form-data; boundary={boundary}"),
+        )
         .send(body.as_slice())
         .map_err(|_| Error::Retry(Duration::ZERO))?;
     match response.status().as_u16() {

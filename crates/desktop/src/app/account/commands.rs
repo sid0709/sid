@@ -8,7 +8,10 @@ pub(crate) enum Command {
     SignOut,
     SignOutEverywhere,
     Delete(Zeroizing<String>),
-    ChangePassword { current: Zeroizing<String>, new: Zeroizing<String> },
+    ChangePassword {
+        current: Zeroizing<String>,
+        new: Zeroizing<String>,
+    },
     RemoveDevice(String),
 }
 
@@ -16,6 +19,7 @@ pub(crate) struct Authentication {
     pub(super) kind: AuthenticationKind,
     pub(crate) server: String,
     pub(super) email: String,
+    pub(super) device_name: String,
     pub(super) password: Zeroizing<String>,
 }
 
@@ -35,6 +39,10 @@ impl Command {
         Some(match action {
             "account-register" | "account-login" | "account-recover" => {
                 let server = server_address(&field("server"))?;
+                let device_name = field("device-name").trim().to_owned();
+                if device_name.chars().count() > 60 || device_name.chars().any(char::is_control) {
+                    return None;
+                }
                 let email = field("email");
                 let email = email.trim();
                 if email.is_empty() || email.len() > 254 {
@@ -49,6 +57,7 @@ impl Command {
                     kind,
                     server,
                     email: email.to_owned(),
+                    device_name,
                     password: secret("password")?,
                 })
             }
@@ -64,7 +73,9 @@ impl Command {
                 let id = field("value");
                 if id.is_empty()
                     || id.len() > 128
-                    || !id.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+                    || !id
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
                 {
                     return None;
                 }
@@ -104,7 +115,10 @@ pub(crate) fn server_address(value: &str) -> Option<String> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Failure {
-    Account { kind: ErrorKind, retry_after: Option<u64> },
+    Account {
+        kind: ErrorKind,
+        retry_after: Option<u64>,
+    },
     Credentials,
 }
 
@@ -113,7 +127,10 @@ impl From<Error> for Failure {
         if error.kind() == ErrorKind::Store {
             Self::Credentials
         } else {
-            Self::Account { kind: error.kind(), retry_after: error.retry_after() }
+            Self::Account {
+                kind: error.kind(),
+                retry_after: error.retry_after(),
+            }
         }
     }
 }

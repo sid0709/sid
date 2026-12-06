@@ -225,7 +225,8 @@ impl ScheduleState {
     pub fn forget(&mut self, schedule: &str) {
         self.fired.remove(schedule);
         self.history.retain(|record| record.schedule != schedule);
-        self.pending.retain(|approval| approval.schedule != schedule);
+        self.pending
+            .retain(|approval| approval.schedule != schedule);
     }
 
     /// Keeps the files of tasks that exist only.
@@ -366,7 +367,13 @@ mod tests {
         assert_eq!(ScheduleState::read(&path), ScheduleState::default());
         let mut state = ScheduleState::default();
         state.fired.insert("a".into(), at(6, 8, 0));
-        state.push(RunRecord::missed("a", "Weather", at(5, 8, 0), 3, at(6, 7, 0)));
+        state.push(RunRecord::missed(
+            "a",
+            "Weather",
+            at(5, 8, 0),
+            3,
+            at(6, 7, 0),
+        ));
         state.write(&path).unwrap();
         assert_eq!(ScheduleState::read(&path), state);
         // A file that cannot be read is an empty state, not a failure.

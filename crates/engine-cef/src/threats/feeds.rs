@@ -64,8 +64,25 @@ pub struct Status {
     pub updated: Option<SystemTime>,
     /// How many addresses the list at work holds.
     pub entries: usize,
-    /// What went wrong at the last update, in words.
-    pub problem: Option<String>,
+    /// Problems at the last update, in feed order.
+    pub problems: Vec<FeedProblem>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FeedProblem {
+    pub name: &'static str,
+    pub kind: FeedError,
+    pub has_cached_copy: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FeedError {
+    Unreachable,
+    Http(u16),
+    Incomplete,
+    TooShort,
+    NoAddresses,
+    CouldNotSave,
 }
 
 static STATUS: Mutex<Status> = Mutex::new(Status {
@@ -73,7 +90,7 @@ static STATUS: Mutex<Status> = Mutex::new(Status {
     updating: false,
     updated: None,
     entries: 0,
-    problem: None,
+    problems: Vec::new(),
 });
 
 fn lock() -> MutexGuard<'static, Status> {
@@ -129,7 +146,7 @@ pub fn update(folder: &Path, force: bool) {
             return;
         }
         status.updating = true;
-        status.problem = None;
+        status.problems.clear();
     }
     let refreshed = refresh(&agent(), &FEEDS, folder, force);
     let ready = status().ready;
@@ -142,7 +159,7 @@ pub fn update(folder: &Path, force: bool) {
         status.entries = entries;
     }
     status.updated = refreshed.updated.map(time);
-    status.problem = refreshed.problem(&FEEDS, folder);
+    status.problems = refreshed.failed;
     status.updating = false;
 }
 
@@ -159,35 +176,9 @@ struct Refreshed {
     /// A feed on disk is new.
     changed: bool,
     /// The feeds that could not be had, and why.
-    failed: Vec<(&'static str, String)>,
+    failed: Vec<FeedProblem>,
     /// When the feeds were last checked, in seconds since 1970.
     updated: Option<u64>,
-}
-
-impl Refreshed {
-    fn problem(&self, feeds: &[Feed], folder: &Path) -> Option<String> {
-        if self.failed.is_empty() {
-            return None;
-        }
-        let names: Vec<String> = self
-            .failed
-            .iter()
-            .map(|(name, why)| format!("{name} ({why})"))
-            .collect();
-        let copies = feeds
-            .iter()
-            .filter(|feed| self.failed.iter().any(|(name, _)| *name == feed.name))
-            .all(|feed| folder.join(file(feed)).exists());
-        Some(format!(
-            "{} could not be downloaded; {}.",
-            names.join(", "),
-            if copies {
-                "the last copy is used"
-            } else {
-                "it is not checked until then"
-            }
-        ))
-    }
 }
 
 /// Fetches each feed that may have changed and keeps it, and what the servers said of it.
@@ -204,7 +195,7 @@ fn refresh(agent: &ureq::Agent, feeds: &[Feed], folder: &Path, force: bool) -> R
             let Some((text, tag)) = answer else {
                 return Ok(false);
             };
-            write(folder, &path, &text).map_err(|error| format!("not kept: {error}"))?;
+            write(folder, &path, &text).map_err(|_| FeedError::CouldNotSave)?;
             match tag {
                 Some(tag) => kept.etags.insert(feed.id.into(), tag),
                 None => kept.etags.remove(feed.id),
@@ -213,7 +204,11 @@ fn refresh(agent: &ureq::Agent, feeds: &[Feed], folder: &Path, force: bool) -> R
         });
         match outcome {
             Ok(new) => changed |= new,
-            Err(why) => failed.push((feed.name, why)),
+            Err(kind) => failed.push(FeedProblem {
+                name: feed.name,
+                kind,
+                has_cached_copy: path.is_file(),
+            }),
         }
     }
     if failed.len() < feeds.len() {
@@ -238,18 +233,21 @@ fn refresh(agent: &ureq::Agent, feeds: &[Feed], folder: &Path, force: bool) -> R
 /// A feed as it was downloaded, and the tag the server gave it.
 type Fetched = (Vec<u8>, Option<String>);
 
-/// The feed, or None when the server says the tagged copy is current. Err says why not, in a
-/// few words.
-fn fetch(agent: &ureq::Agent, feed: &Feed, tag: Option<&str>) -> Result<Option<Fetched>, String> {
+/// The feed, or None when the server says the tagged copy is current.
+fn fetch(
+    agent: &ureq::Agent,
+    feed: &Feed,
+    tag: Option<&str>,
+) -> Result<Option<Fetched>, FeedError> {
     let mut request = agent.get(feed.url);
     if let Some(tag) = tag {
         request = request.header("If-None-Match", tag);
     }
-    let mut response = request.call().map_err(|_| "not reachable".to_owned())?;
+    let mut response = request.call().map_err(|_| FeedError::Unreachable)?;
     match response.status().as_u16() {
         304 => return Ok(None),
         200 => {}
-        code => return Err(format!("answered {code}")),
+        code => return Err(FeedError::Http(code)),
     }
     let tag = response
         .headers()
@@ -263,14 +261,14 @@ fn fetch(agent: &ureq::Agent, feed: &Feed, tag: Option<&str>) -> Result<Option<F
         .limit(LIMIT)
         .reader()
         .read_to_end(&mut text)
-        .map_err(|_| "too big or cut short".to_owned())?;
+        .map_err(|_| FeedError::Incomplete)?;
     if text.len() <= SHORTEST {
-        return Err("too short to be a feed".into());
+        return Err(FeedError::TooShort);
     }
     // An error page that is long, a page to sign in on: it would replace a good copy.
     let addresses = ThreatList::from_feeds([(&*String::from_utf8_lossy(&text), feed.threat)]);
     if addresses.is_empty() {
-        return Err("no addresses in it".into());
+        return Err(FeedError::NoAddresses);
     }
     Ok(Some((text, tag)))
 }
@@ -337,8 +335,10 @@ mod tests {
 
     use browser_core::Threat;
 
-    use super::{FEEDS, Status};
-    use super::{Feed, Refreshed, SystemTime, agent, due, fetch, read_kept, read_list, refresh};
+    use super::{
+        FEEDS, Feed, FeedError, FeedProblem, Status, SystemTime, agent, due, fetch, read_kept,
+        read_list, refresh,
+    };
 
     /// A server on this computer that gives each connection the next answer of `answers`, and
     /// the heads of the requests it got.
@@ -399,30 +399,21 @@ mod tests {
         let (body, tag) = fetch(&agent, &feed, None).unwrap().unwrap();
         assert_eq!((body.len(), tag.as_deref()), (text.len(), Some("\"1\"")));
         assert_eq!(fetch(&agent, &feed, Some("\"1\"")), Ok(None));
-        assert_eq!(
-            fetch(&agent, &feed, None),
-            Err("too short to be a feed".to_owned())
-        );
-        assert_eq!(fetch(&agent, &feed, None), Err("answered 404".to_owned()));
-        assert_eq!(
-            fetch(&agent, &feed, None),
-            Err("no addresses in it".to_owned())
-        );
+        assert_eq!(fetch(&agent, &feed, None), Err(FeedError::TooShort));
+        assert_eq!(fetch(&agent, &feed, None), Err(FeedError::Http(404)));
+        assert_eq!(fetch(&agent, &feed, None), Err(FeedError::NoAddresses));
         let asked = asked.join().unwrap();
         assert!(!asked[0].contains("if-none-match"));
         assert!(asked[1].contains("if-none-match: \"1\""), "{}", asked[1]);
     }
 
     #[test]
-    fn an_unreachable_server_is_a_problem_in_words() {
+    fn an_unreachable_server_has_a_status_code() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/feed.txt", listener.local_addr().unwrap());
         drop(listener);
         let feed = feed(url, "gone", Threat::Phishing);
-        assert_eq!(
-            fetch(&agent(), &feed, None),
-            Err("not reachable".to_owned())
-        );
+        assert_eq!(fetch(&agent(), &feed, None), Err(FeedError::Unreachable));
     }
 
     #[test]
@@ -450,7 +441,6 @@ mod tests {
         assert!(read_list(&feeds, folder.path()).is_none());
         let first = refresh(&agent, &feeds, folder.path(), false);
         assert!(first.changed && first.failed.is_empty() && first.updated.is_some());
-        assert_eq!(first.problem(&feeds, folder.path()), None);
         let list = read_list(&feeds, folder.path()).unwrap();
         assert_eq!(list.len(), 110);
         assert_eq!(
@@ -470,10 +460,13 @@ mod tests {
 
         let third = refresh(&agent, &feeds, folder.path(), false);
         assert!(!third.changed);
-        assert_eq!(third.failed, [("phish", "answered 403".to_owned())]);
         assert_eq!(
-            third.problem(&feeds, folder.path()).as_deref(),
-            Some("phish (answered 403) could not be downloaded; the last copy is used.")
+            third.failed,
+            [FeedProblem {
+                name: "phish",
+                kind: FeedError::Http(403),
+                has_cached_copy: true,
+            }]
         );
         // The copy kept is still there to build from.
         assert_eq!(read_list(&feeds, folder.path()).unwrap().len(), 110);
@@ -485,17 +478,17 @@ mod tests {
     }
 
     #[test]
-    fn a_feed_that_never_came_says_it_is_not_checked() {
+    fn a_feed_that_never_came_has_no_cached_copy() {
         let folder = tempfile::tempdir().unwrap();
-        let feeds = [feed("http://localhost/x".into(), "x", Threat::Malware)];
-        let refreshed = Refreshed {
-            changed: false,
-            failed: vec![("x", "not reachable".into())],
-            updated: None,
-        };
+        let feeds = [feed("invalid://localhost/x".into(), "x", Threat::Malware)];
+        let refreshed = refresh(&agent(), &feeds, folder.path(), false);
         assert_eq!(
-            refreshed.problem(&feeds, folder.path()).as_deref(),
-            Some("x (not reachable) could not be downloaded; it is not checked until then.")
+            refreshed.failed,
+            [FeedProblem {
+                name: "x",
+                kind: FeedError::Unreachable,
+                has_cached_copy: false,
+            }]
         );
     }
 

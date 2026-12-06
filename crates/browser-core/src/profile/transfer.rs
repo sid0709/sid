@@ -106,13 +106,24 @@ fn merge_bookmarks(target: &mut Vec<Bookmark>, incoming: &[Bookmark]) {
     }
 }
 
+/// What makes a link the same as another: its address, and for a text or a picture clipped from
+/// the page, which text or picture, so that two clips of one page are two links.
+fn link_key(link: &Link) -> String {
+    match &link.clip {
+        Some(clip) if clip.kind != super::ClipKind::Page => {
+            format!("{}\n{}\n{}\n{}", link.url, clip.kind.key(), clip.text, clip.image)
+        }
+        _ => link.url.clone(),
+    }
+}
+
 fn merge_links(target: &mut Vec<Link>, source: &[Link], limit: usize) {
-    let mut seen: HashSet<String> = target.iter().map(|link| link.url.clone()).collect();
+    let mut seen: HashSet<String> = target.iter().map(link_key).collect();
     for link in source.iter().filter_map(validate) {
         if target.len() >= limit {
             break;
         }
-        if seen.insert(link.url.clone()) {
+        if seen.insert(link_key(&link)) {
             target.push(link);
         }
     }
@@ -123,9 +134,16 @@ fn validate(link: &Link) -> Option<Link> {
         return None;
     }
     let url = web_address(&link.url)?;
+    // A clip is data of the library like the title: a picture's address must be a web address,
+    // and the text and the note stay within the limits a collection keeps.
+    let clip = match &link.clip {
+        Some(clip) => Some(super::collections::validated(clip)?),
+        None => None,
+    };
     (url != NEW_TAB).then(|| Link {
         title: link.title.clone(),
         url,
         visited_at: link.visited_at,
+        clip,
     })
 }

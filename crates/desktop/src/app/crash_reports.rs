@@ -52,7 +52,10 @@ pub(crate) enum Action {
     Discard,
     Consent(Consent),
     Delete(String),
-    Configure { address: String, key: Zeroizing<String> },
+    Configure {
+        address: String,
+        key: Zeroizing<String>,
+    },
 }
 
 #[derive(Clone, Default)]
@@ -140,22 +143,37 @@ impl CrashStore {
             .and_then(|text| text.parse::<u64>().ok());
         // A crashpad database is separate from profiles. With a custom Windows data
         // directory, its fixed AppName database may be shared by another Sid process.
-        let regular_only = !cfg!(target_os = "windows") || std::env::var_os("SID_DATA_DIR").is_none();
-        let buckets = if regular_only { buckets(root) } else { Vec::new() };
+        let regular_only =
+            !cfg!(target_os = "windows") || std::env::var_os("SID_DATA_DIR").is_none();
+        let buckets = if regular_only {
+            buckets(root)
+        } else {
+            Vec::new()
+        };
         let discovered = dumps::discover(&buckets);
         let timestamp = now();
-        settings.queue.retain(|entry| discovered.contains(&entry.dump));
+        settings
+            .queue
+            .retain(|entry| discovered.contains(&entry.dump));
         for dump in discovered {
-            let eligible = previous.is_some_and(|start| (start..=timestamp).contains(&dump.time));
-            if timestamp.saturating_sub(dump.time) > RETAIN_MILLIS || (eligible && settings.consent == Consent::Never) {
+            let eligible =
+                previous.is_some_and(|start| dump.time > start && dump.time <= timestamp);
+            if timestamp.saturating_sub(dump.time) > RETAIN_MILLIS
+                || (eligible && settings.consent == Consent::Never)
+            {
                 let _ = dump.delete(&buckets);
                 settings.queue.retain(|entry| entry.dump != dump);
             } else if eligible {
                 settings.add(dump);
             }
         }
-        settings.queue.sort_unstable_by_key(|entry| std::cmp::Reverse(entry.dump.time));
-        for overflow in settings.queue.drain(MAX_REPORTS.min(settings.queue.len())..) {
+        settings
+            .queue
+            .sort_unstable_by_key(|entry| std::cmp::Reverse(entry.dump.time));
+        for overflow in settings
+            .queue
+            .drain(MAX_REPORTS.min(settings.queue.len())..)
+        {
             let _ = overflow.dump.delete(&buckets);
         }
         let persisted = keep(&settings_file, &settings).is_ok();
@@ -220,7 +238,11 @@ impl CrashStore {
                 let address = if address.trim().is_empty() {
                     None
                 } else {
-                    Some(upload::endpoint(&address).ok_or("Enter an HTTPS crash report server address.")?.to_string())
+                    Some(
+                        upload::endpoint(&address)
+                            .ok_or("Enter an HTTPS crash report server address.")?
+                            .to_string(),
+                    )
                 };
                 if !key.is_empty() {
                     if !upload::valid_key(&key) {
@@ -279,12 +301,20 @@ pub(crate) fn view(cx: &App) -> View {
     };
     View {
         consent: store.settings.consent,
-        endpoint: store.settings.endpoint().map_or_else(String::new, |url| url.to_string()),
-        pending: store.settings.queue.iter().map(|entry| Report {
-            id: entry.dump.id(),
-            size: entry.dump.size,
-            time: entry.dump.time / 1000,
-        }).collect(),
+        endpoint: store
+            .settings
+            .endpoint()
+            .map_or_else(String::new, |url| url.to_string()),
+        pending: store
+            .settings
+            .queue
+            .iter()
+            .map(|entry| Report {
+                id: entry.dump.id(),
+                size: entry.dump.size,
+                time: entry.dump.time / 1000,
+            })
+            .collect(),
         sending: store.active.is_some(),
         problem: store.problem,
     }
@@ -303,8 +333,14 @@ pub(crate) const fn contents() -> &'static str {
 fn tick(cx: &mut App) {
     let front = cx.active_window();
     let Some(window) = cx.windows().into_iter().find_map(|window| {
-        (Some(window) == front).then(|| window.downcast::<BrowserWindow>()).flatten()
-            .filter(|window| window.read(cx).is_ok_and(|browser| !browser.kind.is_private()))
+        (Some(window) == front)
+            .then(|| window.downcast::<BrowserWindow>())
+            .flatten()
+            .filter(|window| {
+                window
+                    .read(cx)
+                    .is_ok_and(|browser| !browser.kind.is_private())
+            })
     }) else {
         return;
     };
@@ -315,12 +351,15 @@ fn tick(cx: &mut App) {
     if store.prompting || store.active.is_some() {
         return;
     }
-    if store.settings.consent == Consent::Ask && !store.asked
+    if store.settings.consent == Consent::Ask
+        && !store.asked
         && store.settings.queue.iter().any(|entry| !entry.approved)
     {
         store.prompting = true;
         store.asked = true;
-        let opened = window.update(cx, |browser, window, cx| browser.offer_crash_report(window, cx));
+        let opened = window.update(cx, |browser, window, cx| {
+            browser.offer_crash_report(window, cx)
+        });
         if opened.is_err() {
             cx.global_mut::<CrashStore>().prompting = false;
         }
@@ -361,12 +400,15 @@ enum Failure {
 
 fn finish(result: Result<(), Failure>, cx: &mut App) {
     let store = cx.global_mut::<CrashStore>();
-    let Some(dump) = store.active.take() else { return; };
+    let Some(dump) = store.active.take() else {
+        return;
+    };
     store.problem = match result {
         Ok(()) => {
             let mut next = store.settings.clone();
             next.queue.retain(|entry| entry.dump != dump);
-            if store.replace(next).is_err() || dump.delete(&store.buckets).is_err() {
+            let removed = dump.delete(&store.buckets);
+            if store.replace(next).is_err() || removed.is_err() {
                 // Avoid submitting this copy again in this process if the disk is unwritable.
                 store.settings.queue.retain(|entry| entry.dump != dump);
                 Some("The crash report was sent, but Sid could not remove the local copy.")
@@ -409,18 +451,29 @@ pub(crate) fn prompted(action: Option<Action>, cx: &mut App) -> Result<(), &'sta
 }
 
 fn publish(cx: &mut App) {
-    for window in cx.windows().into_iter().filter_map(|window| window.downcast::<BrowserWindow>()) {
+    for window in cx
+        .windows()
+        .into_iter()
+        .filter_map(|window| window.downcast::<BrowserWindow>())
+    {
         let _ = window.update(cx, |browser, _, cx| browser.publish_crash_reports(cx));
     }
 }
 
 fn buckets(root: &Path) -> Vec<PathBuf> {
-    let mut roots = vec![root.join("chromium").join("Crash Reports")];
-    if cfg!(target_os = "windows") && let Some(folder) = std::env::var_os("LOCALAPPDATA") {
-        roots.push(PathBuf::from(folder).join("Sid").join("User Data").join("Crash Reports"));
+    let chromium = root.join("chromium");
+    let mut roots = vec![chromium.join("Crash Reports"), chromium.join("Crashpad")];
+    if cfg!(target_os = "windows")
+        && let Some(folder) = std::env::var_os("LOCALAPPDATA")
+    {
+        let data = PathBuf::from(folder).join("Sid").join("User Data");
+        roots.extend([data.join("Crash Reports"), data.join("Crashpad")]);
     }
     // Crashpad queues reports in pending. Breakpad on Linux writes to the dump directory itself.
-    roots.into_iter().flat_map(|root| [root.join("pending"), root]).collect()
+    roots
+        .into_iter()
+        .flat_map(|root| [root.join("pending"), root])
+        .collect()
 }
 
 fn keep(path: &Path, settings: &Settings) -> io::Result<()> {
@@ -436,7 +489,9 @@ fn keep(path: &Path, settings: &Settings) -> io::Result<()> {
 }
 
 fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).ok()
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
         .and_then(|duration| u64::try_from(duration.as_millis()).ok())
         .unwrap_or_default()
 }
@@ -456,7 +511,9 @@ mod tests {
         let path = folder.path().join("chromium/Crash Reports/pending");
         fs::create_dir_all(&path).unwrap();
         fs::write(path.join("first.dmp"), [0; 64]).unwrap();
-        store.settings.add(dumps::discover(&store.buckets).remove(0));
+        store
+            .settings
+            .add(dumps::discover(&store.buckets).remove(0));
         assert_eq!(store.settings.consent, Consent::Ask);
         assert!(!store.settings.queue[0].approved);
         store.settings.endpoint = Some("https://crash.example.com/submit".into());

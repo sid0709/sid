@@ -58,6 +58,9 @@ CHROMIUM_TEXT_URL = "https://chromium.googlesource.com/chromium/src/+/refs/tags/
 MARKER = ".sid-cef-build"
 GIB = 1024 ** 3
 STAGES = ["preflight", "tools", "update", "sync", "configure", "build", "distrib", "install", "verify"]
+# Set for every command of the build; the dry run prints them once, not on each line.
+COMMON_ENV = ("DEPOT_TOOLS_UPDATE", "GN_DEFINES", "GN_OUT_CONFIGS", "CEF_ARCHIVE_FORMAT", "DEPOT_TOOLS_WIN_TOOLCHAIN",
+              "CEF_INSTALL_SYSROOT")
 PROFILES = ("official", "fast")
 # What download-cef 3.0.1 writes into the index of CEF's builds: every platform key is required.
 INDEX_PLATFORMS = ("macosarm64", "macosx64", "windows64", "windowsarm64", "windows32", "linux64", "linuxarm64", "linuxarm")
@@ -533,10 +536,14 @@ class Step:
     env: Dict[str, str] = field(default_factory=dict)
     retries: int = 0
 
-    def shown(self, hide_env: Iterable[str] = ("PATH", "GIT_CONFIG_")) -> str:
+    def shown(self, full: bool = True) -> str:
+        """The command as a shell line. Without `full`, the settings every command shares (print_plan shows them
+        once) are left out."""
         parts = [f"cd {shlex.quote(str(self.cwd))} &&"]
         for key, value in self.env.items():
-            if any(key.startswith(prefix) for prefix in hide_env):
+            if not full and (key in COMMON_ENV or key.startswith("GIT_CONFIG_")):
+                continue
+            if key == "PATH":
                 continue
             parts.append(f"{key}={shlex.quote(value)}")
         parts.append(" ".join(shlex.quote(part) for part in self.argv))
@@ -1266,8 +1273,15 @@ def print_plan(ctx: Context, say=print) -> None:
     say(f"  result      {ctx.sdk_dir}")
     say(f"  GN_DEFINES  {format_gn_defines(ctx.gn)}")
     say(f"  GN_OUT_CONFIGS {ctx.host.out_name}; targets {' '.join(ctx.targets)}")
-    say(f"  ninja -j {ctx.resources.jobs}; ThinLTO link threads {ctx.resources.thinlto_jobs or 'all (Chromium default)'}"
-        + (f"; link pool {ctx.resources.link_pool}" if ctx.resources.link_pool else ""))
+    if ctx.options.profile == "official":
+        link = f"ThinLTO link threads {ctx.resources.thinlto_jobs or 'all (Chromium default)'}"
+    else:
+        link = "no LTO" + (f", link pool {ctx.resources.link_pool}" if ctx.resources.link_pool else "")
+    say(f"  ninja -j {ctx.resources.jobs}; {link}")
+    say("  every command below runs with: depot_tools first on PATH, "
+        + ", ".join(f"{key}={shlex.quote(value)}" for key, value in ctx.environment().items()
+                    if key in COMMON_ENV and key != "GN_DEFINES"))
+    say("  and git told (GIT_CONFIG_*) to unpack Chromium's big pack on every core")
 
 
 def describe_stage(ctx: Context, stage: str, say=print) -> None:
@@ -1278,14 +1292,14 @@ def describe_stage(ctx: Context, stage: str, say=print) -> None:
     elif stage == "tools":
         if not ctx.depot_tools.exists():
             for step in stage_steps(ctx, stage):
-                say(f"    {step.shown()}")
+                say(f"    {step.shown(full=False)}")
         else:
             say(f"    depot_tools is already in {ctx.depot_tools}")
         say(f"    download {automate_url(ctx.pins)} to {ctx.automate} (sha256 recorded)")
     elif stage == "configure":
         say("    put Chromium's own ThinLTO thread setting back, so that CEF's patcher sees the file as it expects")
         for step in stage_steps(ctx, stage):
-            say(f"    {step.shown()}")
+            say(f"    {step.shown(full=False)}")
         say(f"    then set the ThinLTO link threads to {ctx.resources.thinlto_jobs} in build/config/compiler/BUILD.gn"
             if ctx.options.profile == "official" and ctx.resources.thinlto_jobs else "    (no ThinLTO thread limit to set)")
         say(f"    gn gen out/{ctx.host.out_name}  (only after that edit)")
@@ -1298,7 +1312,7 @@ def describe_stage(ctx: Context, stage: str, say=print) -> None:
         if stage == "update":
             say("    remove an unfinished Chromium download if there is one")
         for step in stage_steps(ctx, stage):
-            say(f"    {step.shown()}")
+            say(f"    {step.shown(full=False)}")
 
 
 def should_run(ctx: Context, state: State, stage: str, ran_before: bool) -> bool:

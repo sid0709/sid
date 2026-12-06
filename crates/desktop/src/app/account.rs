@@ -14,10 +14,10 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
-use account::{Account, AccountConfig, DeviceEntry, Error, SessionState, transport::Transport};
+use account::{Account, AccountConfig, DeviceEntry, Error, transport::Transport};
 use zeroize::Zeroizing;
 
 const DEVICES_INTERVAL: Duration = Duration::from_secs(5 * 60);
@@ -78,7 +78,10 @@ impl AccountService {
     ) -> Option<Self> {
         let (commands, receiver) = mpsc::sync_channel(COMMAND_LIMIT);
         let state = Arc::new(Mutex::new(State {
-            view: View { loading: true, ..View::default() },
+            view: View {
+                loading: true,
+                ..View::default()
+            },
             ..State::default()
         }));
         let worker = Worker {
@@ -96,8 +99,13 @@ impl AccountService {
     }
 
     pub(crate) fn view(&self) -> View {
-        let mut view = lock(&self.0.state).view.clone();
-        if self.signed_in_account().is_none() {
+        let state = lock(&self.0.state);
+        let mut view = state.view.clone();
+        if state
+            .account
+            .as_ref()
+            .is_none_or(|account| !account.is_signed_in())
+        {
             view.email = None;
             view.devices.clear();
         }
@@ -185,7 +193,10 @@ impl Worker {
     fn install(&self, account: Account, key: Option<Zeroizing<String>>) {
         let mut state = lock(&self.state);
         state.view.email = account.email();
-        state.view.server = account.session_state().map(|state| state.server.clone()).unwrap_or_default();
+        state.view.server = account
+            .session_state()
+            .map(|state| state.server.clone())
+            .unwrap_or_default();
         state.view.devices.clear();
         state.view.pending_recovery = key.is_some();
         state.recovery = key;
@@ -211,18 +222,30 @@ impl Worker {
         if self.account().is_ok() {
             return Err(Error::Invalid("already signed in"));
         }
-        let config = self.config(&credentials.server);
+        let mut config = self.config(&credentials.server);
+        if !credentials.device_name.is_empty() {
+            config.device.name = credentials.device_name;
+        }
         let (account, key) = match credentials.kind {
             commands::AuthenticationKind::Register => {
-                let registration = Account::register(config, &credentials.email, &credentials.password)?;
-                (registration.account, Some(Zeroizing::new(registration.recovery_key)))
+                let registration =
+                    Account::register(config, &credentials.email, &credentials.password)?;
+                (
+                    registration.account,
+                    Some(Zeroizing::new(registration.recovery_key)),
+                )
             }
             commands::AuthenticationKind::SignIn => (
                 Account::login(config, &credentials.email, &credentials.password)?,
                 None,
             ),
             commands::AuthenticationKind::Recover(recovery_key) => (
-                Account::recover(config, &credentials.email, &recovery_key, &credentials.password)?,
+                Account::recover(
+                    config,
+                    &credentials.email,
+                    &recovery_key,
+                    &credentials.password,
+                )?,
                 None,
             ),
         };
@@ -265,7 +288,11 @@ impl Worker {
 
     fn finish(&self, result: Result<(), Error>) {
         let mut state = lock(&self.state);
-        if state.account.as_ref().is_some_and(|account| !account.is_signed_in()) {
+        if state
+            .account
+            .as_ref()
+            .is_some_and(|account| !account.is_signed_in())
+        {
             let revision = state.view.revision;
             *state = State::default();
             state.view.revision = revision;
@@ -282,12 +309,6 @@ impl Worker {
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|error| error.into_inner())
-}
-
-pub(super) fn timestamp() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 #[cfg(test)]

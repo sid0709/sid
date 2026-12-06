@@ -17,6 +17,7 @@ mod engine;
 pub(crate) mod extensions;
 mod favicons;
 mod find;
+mod history_text;
 mod lasso;
 mod menu;
 mod tab_actions;
@@ -49,6 +50,7 @@ mod private_lock;
 mod profile;
 mod profile_state;
 mod recently_closed;
+mod scheduled;
 mod screen;
 mod settings;
 mod shortcuts;
@@ -62,6 +64,7 @@ mod view;
 pub(crate) use bookmark_folders::BookmarkEdit;
 pub(crate) use profile::ProfileWriter;
 pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
+pub(crate) use scheduled::StartError;
 pub(crate) use settings::PasswordAction;
 
 use std::{path::PathBuf, time::Duration};
@@ -99,6 +102,7 @@ pub(crate) struct BrowserWindow {
     favicons: favicons::Favicons,
     recent_downloads: bool,
     tab_previews: tab_previews::TabPreviews,
+    history_text_tasks: std::collections::HashMap<TabId, gpui::Task<()>>,
     address_new_tab: bool,
     default_browser_status: Option<bool>,
     default_browser_check: bool,
@@ -173,6 +177,8 @@ pub(crate) struct BrowserWindow {
     last_archive_check: Option<std::time::Instant>,
     /// When the session was last checkpointed, and what it was then.
     last_checkpoint: Option<(std::time::Instant, String)>,
+    /// The scheduled task this window runs, in a tab of its own.
+    scheduled: Option<scheduled::Hosted>,
 }
 
 impl BrowserWindow {
@@ -229,6 +235,7 @@ impl BrowserWindow {
             favicons: Default::default(),
             recent_downloads: false,
             tab_previews: Default::default(),
+            history_text_tasks: Default::default(),
             address_new_tab: false,
             default_browser_status: None,
             default_browser_check: false,
@@ -279,6 +286,7 @@ impl BrowserWindow {
             vault: None,
             last_archive_check: None,
             last_checkpoint: None,
+            scheduled: None,
             error: None,
             viewport: ViewportState::default(),
             sidebar,

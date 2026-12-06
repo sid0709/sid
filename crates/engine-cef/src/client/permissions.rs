@@ -74,7 +74,7 @@ impl Permissions {
         }
     }
 
-    fn ask(&self, events: &Events, origin: String, description: String, callback: Callback) {
+    fn ask(&self, events: &Events, origin: String, descriptions: Vec<&'static str>, callback: Callback) {
         if self.0.pending.borrow().is_some() {
             callback.respond(false);
             return;
@@ -91,7 +91,7 @@ impl Permissions {
             PermissionPrompt {
                 id,
                 origin,
-                description,
+                descriptions,
             },
         ));
     }
@@ -166,7 +166,7 @@ wrap_permission_handler! {
     }
 }
 
-fn description(requested: u32, choices: &[(u32, &str)]) -> Option<String> {
+fn description(requested: u32, choices: &[(u32, &'static str)]) -> Option<Vec<&'static str>> {
     let supported = choices.iter().fold(0, |mask, (bit, _)| mask | bit);
     if requested == 0 || requested & !supported != 0 {
         return None;
@@ -176,7 +176,7 @@ fn description(requested: u32, choices: &[(u32, &str)]) -> Option<String> {
         .filter(|(bit, _)| requested & bit != 0)
         .map(|(_, label)| *label)
         .collect();
-    Some(labels.join(" and "))
+    Some(labels)
 }
 
 fn visible_origin(

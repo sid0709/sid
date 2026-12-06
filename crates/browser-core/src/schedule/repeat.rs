@@ -202,7 +202,11 @@ pub fn due(schedules: &[Schedule], fired: &BTreeMap<String, Moment>, now: Moment
         let mut last = None;
         let mut before_last = None;
         while walked < MAX_WALK {
-            let Some(next) = schedule.repeat.next_after(cursor).filter(|next| *next <= now) else {
+            let Some(next) = schedule
+                .repeat
+                .next_after(cursor)
+                .filter(|next| *next <= now)
+            else {
                 break;
             };
             before_last = last;
@@ -249,7 +253,10 @@ mod tests {
 
     #[test]
     fn a_daily_task_comes_up_at_its_time_each_day() {
-        let repeat = Repeat::Daily { hour: 8, minute: 30 };
+        let repeat = Repeat::Daily {
+            hour: 8,
+            minute: 30,
+        };
         // 2026-12-06 is a Sunday.
         assert_eq!(
             repeat.next_after(at(2026, 12, 6, 8, 0)),
@@ -411,7 +418,14 @@ mod tests {
         empty_prompt.prompt = "  ".into();
         let mut no_site = daily("c", 8, 0, at(2026, 12, 1, 0, 0));
         no_site.sites.clear();
-        assert!(due(&[paused.clone(), empty_prompt, no_site], &BTreeMap::new(), now).is_empty());
+        assert!(
+            due(
+                &[paused.clone(), empty_prompt, no_site],
+                &BTreeMap::new(),
+                now
+            )
+            .is_empty()
+        );
         assert_eq!(paused.next(now, None), None);
     }
 

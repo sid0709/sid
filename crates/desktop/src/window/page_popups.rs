@@ -26,6 +26,9 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.scheduled_popup(opener, Some(tab), &address) {
+            return;
+        }
         let followed = (self.sidebar.follows_popup(opener)
             || self
                 .full_run

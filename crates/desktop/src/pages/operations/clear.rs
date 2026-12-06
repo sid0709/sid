@@ -59,13 +59,10 @@ impl State {
     }
 }
 
-/// Whether what was chosen can be cleared for the range. History, downloads and cookies have a
-/// time to go by. The cache does not (Chromium cannot remove it by date), and neither do
-/// permissions and saved data, so those wait for All time.
+/// Recent ranges can clear the entire HTTP cache. Permissions and saved data wait for All time.
 fn range_allows(since: Option<u64>, field: Field<'_>) -> bool {
     since.is_none()
         || ![
-            "cache",
             "site-permissions",
             "saved-logins",
             "saved-cards",
@@ -86,9 +83,13 @@ mod tests {
     }
 
     #[test]
-    fn a_recent_range_clears_history_downloads_and_cookies() {
+    fn a_recent_range_clears_history_downloads_cookies_and_the_cache() {
         let recent = Some(1_800_000_000);
-        assert!(allows(recent, &["history", "downloads", "cookies"]));
+        assert!(allows(
+            recent,
+            &["history", "downloads", "cookies", "cache"]
+        ));
+        assert!(allows(recent, &["cache"]));
         assert!(allows(recent, &[]));
     }
 
@@ -96,7 +97,6 @@ mod tests {
     fn what_has_no_time_to_go_by_waits_for_all_time() {
         let recent = Some(1_800_000_000);
         for name in [
-            "cache",
             "site-permissions",
             "saved-logins",
             "saved-cards",

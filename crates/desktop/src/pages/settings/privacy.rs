@@ -1,4 +1,5 @@
 mod clear;
+mod crash_reports;
 
 use super::{PageSnapshot, controls::*};
 
@@ -135,6 +136,7 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
         super::safety_check::page(snap),
         super::shields::page(snap),
         capture(snap),
+        crash_reports::page(snap),
         clear,
         cookies,
         privacy,
@@ -221,11 +223,33 @@ fn safe_browsing_lists(status: &engine_cef::threats::Status) -> String {
             &[&crate::relative::ago(updated)],
         ));
     }
-    if let Some(problem) = &status.problem {
+    for problem in &status.problems {
         detail.push(' ');
-        detail.push_str(problem);
+        detail.push_str(&feed_problem(problem));
     }
     detail
+}
+
+fn feed_problem(problem: &engine_cef::threats::FeedProblem) -> String {
+    use crate::locale::{phrase, t};
+    use engine_cef::threats::FeedError;
+
+    let reason = match problem.kind {
+        FeedError::Unreachable => t("not reachable").into(),
+        FeedError::Http(code) => phrase("HTTP error {}", &[&code]),
+        FeedError::Incomplete => t("too big or cut short").into(),
+        FeedError::TooShort => t("too short to be a feed").into(),
+        FeedError::NoAddresses => t("no addresses in it").into(),
+        FeedError::CouldNotSave => t("could not save the new copy").into(),
+    };
+    phrase(
+        if problem.has_cached_copy {
+            "Could not update {} ({}). The last copy is used."
+        } else {
+            "Could not update {} ({}). This list is unavailable."
+        },
+        &[&problem.name, &reason],
+    )
 }
 
 /// A number with a comma between its thousands.
@@ -304,7 +328,7 @@ fn identity(agent: &str, zone: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use engine_cef::threats::Status;
+    use engine_cef::threats::{FeedError, FeedProblem, Status};
 
     use super::{grouped, safe_browsing, safe_browsing_lists};
     use crate::pages::snapshot::snapshot;
@@ -331,9 +355,11 @@ mod tests {
             ready: true,
             entries: 12_345,
             updated: Some(std::time::SystemTime::now()),
-            problem: Some(
-                "OpenPhish (answered 403) could not be downloaded; the last copy is used.".into(),
-            ),
+            problems: vec![FeedProblem {
+                name: "OpenPhish",
+                kind: FeedError::Http(403),
+                has_cached_copy: true,
+            }],
             ..Status::default()
         };
         let text = safe_browsing_lists(&ready);
@@ -342,7 +368,10 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("Last checked now."), "{text}");
-        assert!(text.ends_with("the last copy is used."), "{text}");
+        assert!(text.ends_with("OpenPhish (HTTP error 403). The last copy is used."), "{text}");
+        let (text, missing) = crate::locale::testing::drawn_in(true, || safe_browsing_lists(&ready));
+        assert!(missing.is_empty(), "{missing:?}");
+        assert!(text.contains("OpenPhish 목록을 업데이트할 수 없습니다(HTTP 오류 403)"), "{text}");
     }
 
     #[test]

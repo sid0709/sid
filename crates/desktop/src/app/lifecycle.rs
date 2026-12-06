@@ -54,6 +54,12 @@ pub(super) async fn poll_engine(
         // What other programs asked, when the person lets them use Sid.
         #[cfg(unix)]
         let _ = cx.update(super::control::poll);
+        // What the person chose in the notification-area icon's menu.
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        let _ = cx.update(super::tray::poll);
+        // The taskbar button's jump list follows the last-used profile's closed tabs.
+        #[cfg(target_os = "windows")]
+        let _ = cx.update(super::jump_list::poll);
     }
     // A launch now goes unconfirmed, so it starts on its own once this Sid has quit.
     drop(launches);

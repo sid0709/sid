@@ -6,11 +6,13 @@ mod lasso;
 mod limits;
 mod performance;
 mod private;
+mod scheduled;
 mod search;
 mod services;
 mod site;
 mod transfer;
 
+pub(crate) use scheduled::{ScheduleAction, date_text, time_text};
 pub(crate) use transfer::Transfer;
 mod web;
 
@@ -72,6 +74,7 @@ pub(crate) enum Operation {
     AddDictionaryWord(String),
     UpdateShields,
     ClearShieldReport,
+    CrashReport(crate::app::crash_reports::Action),
     AskHistory(String),
     SetShieldsEnabled(bool),
     BlockShieldSite(String),
@@ -103,6 +106,8 @@ pub(crate) enum Operation {
     Bookmarks(crate::window::BookmarkEdit),
     /// Other programs using Sid.
     Control(ControlAction),
+    /// A scheduled task to run now, or an action of a run that waits for a yes.
+    Schedule(ScheduleAction),
 }
 
 impl State {
@@ -110,6 +115,24 @@ impl State {
         let field = |name: &str| form.get(name).map_or("", |value| value.as_ref());
         let value = field("value");
         let command = match (action, value) {
+            ("crash-report-send", "send") if !self.snapshot.guest => {
+                Operation::CrashReport(crate::app::crash_reports::Action::Send)
+            }
+            ("crash-report-consent", value) if !self.snapshot.guest => {
+                let Some(consent) = crate::app::crash_reports::Consent::parse(value) else {
+                    return false;
+                };
+                Operation::CrashReport(crate::app::crash_reports::Action::Consent(consent))
+            }
+            ("crash-report-delete", value) if !self.snapshot.guest && value.len() <= 128 => {
+                Operation::CrashReport(crate::app::crash_reports::Action::Delete(value.to_owned()))
+            }
+            ("crash-report-configure", _) if !self.snapshot.guest => {
+                Operation::CrashReport(crate::app::crash_reports::Action::Configure {
+                    address: field("address").to_owned(),
+                    key: zeroize::Zeroizing::new(field("key").trim().to_owned()),
+                })
+            }
             ("open-incognito", "open") => Operation::OpenIncognito,
             ("manage-certificates", "open") if !self.snapshot.guest => {
                 Operation::OpenCertificateManager
@@ -315,6 +338,14 @@ impl State {
             {
                 Operation::ViewNote(id.into())
             }
+            ("schedule-run" | "schedule-allow" | "schedule-skip" | "schedule-stop", value)
+                if !self.snapshot.guest =>
+            {
+                let Some(operation) = scheduled::action(action, value) else {
+                    return false;
+                };
+                Operation::Schedule(operation)
+            }
             ("cli-install", "install") => Operation::InstallCommand,
             ("secure-dns", key) if !self.snapshot.guest && self.snapshot.secure_dns.is_some() => {
                 let Some((mode, _, _)) = browser_core::SecureDns::OPTIONS
@@ -447,6 +478,7 @@ impl State {
             _ => {
                 return self.snapshot.change_performance(action, &field)
                     || self.snapshot.change_limits(action, &field)
+                    || self.snapshot.change_schedule(action, &field)
                     || self.snapshot.change_lasso(action, &field)
                     || self.snapshot.change_autofill(action, value)
                     || self.snapshot.change_ai(action, value)

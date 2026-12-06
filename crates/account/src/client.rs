@@ -756,9 +756,9 @@ impl Account {
 
     /// A token for another service of the same account (aliases, relay), with only the scopes that service needs.
     pub fn scoped_access_token(&self, scopes: &[&str]) -> Result<SessionTokensView> {
-        let refresh = self.with_state(|state| state.refresh_token.clone())?;
         // Asking with the refresh token rotates it, so it goes through the normal path and the new pair is kept.
         let _only_one_refresh = lock(&self.shared.refresh_lock);
+        let refresh = self.with_state(|state| state.refresh_token.clone())?;
         let scopes: Vec<String> = scopes.iter().map(|scope| (*scope).to_owned()).collect();
         let request = RefreshRequest {
             refresh_token: &refresh,

@@ -85,9 +85,15 @@ impl BrowserWindow {
         self.internal_pages
             .set_shields(crate::app::shields::view(cx));
         self.internal_pages
+            .set_history_index_size(self.history_index().map_or(0, |index| index.size()));
+        self.internal_pages
             .set_account(self.account.as_ref().map(crate::app::account::AccountService::view));
         self.internal_pages
             .set_update(crate::app::updates::notice(cx));
+        if !self.kind.is_private() {
+            self.internal_pages
+                .set_crash_reports(crate::app::crash_reports::view(cx));
+        }
         // A private window adds nothing to the report and shows none.
         if let Some(profile) = self.profile_id.filter(|_| !self.kind.is_private()) {
             self.internal_pages
@@ -125,6 +131,8 @@ impl BrowserWindow {
             .set_limits(&update.preferences.performance.limits());
         self.engine
             .set_download_preferences(&update.preferences.downloads);
+        let history_exclusions_changed = self.profile.preferences.history_text.excluded_hosts
+            != update.preferences.history_text.excluded_hosts;
         self.profile.preferences = update.preferences;
         if self.profile.site_preferences != update.site {
             self.engine.set_site_preferences(&update.site);
@@ -155,6 +163,9 @@ impl BrowserWindow {
             self.focus_page(window);
         }
         self.save_profile();
+        if history_exclusions_changed {
+            self.prune_history_index(cx);
+        }
         self.publish_internal_pages(cx);
         if self.profile.theme != old_theme {
             self.engine.set_internal_appearance(self.is_light());

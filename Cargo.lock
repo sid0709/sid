@@ -1781,6 +1781,7 @@ dependencies = [
 name = "desktop"
 version = "0.1.0"
 dependencies = [
+ "account",
  "agent-home",
  "base64 0.22.1",
  "block",

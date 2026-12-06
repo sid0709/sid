@@ -15,7 +15,11 @@ pub(super) fn page(snapshot: &PageSnapshot) -> String {
         );
     }
     if !snapshot.policy.policy.allows_sync() {
-        return group("Sid Account", "Your organization has turned off account and sync.", "");
+        return group(
+            "Sid Account",
+            "Your organization has turned off account and sync.",
+            "",
+        );
     }
     let view = snapshot.account.as_ref();
     let mut page = String::new();
@@ -23,7 +27,11 @@ pub(super) fn page(snapshot: &PageSnapshot) -> String {
         page.push_str(&group("Account status", "", &row(failure(error), "", "")));
     }
     if view.is_some_and(|view| view.loading) {
-        page.push_str(&group("Account status", "", &row("Contacting the account service…", "", "")));
+        page.push_str(&group(
+            "Account status",
+            "",
+            &row("Contacting the account service…", "", ""),
+        ));
     }
     if let Some(view) = view.filter(|view| view.email.is_some()) {
         page.push_str(&signed_in(view));
@@ -41,8 +49,7 @@ fn signed_out(saved: &str) -> String {
     };
     let sign_in = auth_fields(server, "current-password");
     let register = auth_fields(server, "new-password");
-    let recovery = auth_fields(server, "new-password")
-        + &secret("recovery", "Recovery key", "off");
+    let recovery = auth_fields(server, "new-password") + &secret("recovery", "Recovery key", "off");
     let register = authentication_sheet(
         "Create account",
         "Keep the recovery key somewhere safe. It is needed if you forget your password.",
@@ -58,8 +65,11 @@ fn signed_out(saved: &str) -> String {
     group(
         "Sign in to Sid",
         "Use an account to connect your devices and choose which data to sync.",
-        &(row("Account credentials", "", &form("account-login", BACK, &sign_in, "Sign in"))
-            + &row("New to Sid?", "", &register)
+        &(row(
+            "Account credentials",
+            "",
+            &form("account-login", BACK, &sign_in, "Sign in"),
+        ) + &row("New to Sid?", "", &register)
             + &row("Forgot your password?", "", &recovery)),
     )
 }
@@ -75,6 +85,15 @@ fn auth_fields(server: &str, password_type: &str) -> String {
         400,
     ) + &field("email", "Email address", "email", "username", "", "", 254)
         + &secret("password", "Password", password_type)
+        + &field(
+            "device-name",
+            "Device name (optional)",
+            "text",
+            "off",
+            "",
+            "",
+            60,
+        )
 }
 
 fn signed_in(view: &View) -> String {
@@ -178,8 +197,13 @@ fn field(
     max: usize,
 ) -> String {
     let label = label.into_text().html();
+    let required = if name == "device-name" {
+        ""
+    } else {
+        " required"
+    };
     format!(
-        r#"<label class="field-label">{label}<input class="field" type="{kind}" name="{name}" autocomplete="{autocomplete}" value="{}" placeholder="{}" maxlength="{max}" required spellcheck="false"></label>"#,
+        r#"<label class="field-label">{label}<input class="field" type="{kind}" name="{name}" autocomplete="{autocomplete}" value="{}" placeholder="{}" maxlength="{max}"{required} spellcheck="false"></label>"#,
         super::esc(value),
         super::esc(placeholder),
     )
@@ -245,7 +269,11 @@ mod tests {
     #[test]
     fn recovery_and_passwords_are_posted_and_absent_from_the_address() {
         let html = signed_out("https://example.org");
-        assert!(html.contains(r#"method="post" action="sid://settings/apply/account-login?back=account""#));
+        assert!(
+            html.contains(
+                r#"method="post" action="sid://settings/apply/account-login?back=account""#
+            )
+        );
         assert!(html.contains(r#"type="password" name="password""#));
         assert!(html.contains("<!--sid-form-token-->"));
     }

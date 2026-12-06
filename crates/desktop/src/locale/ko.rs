@@ -1,6 +1,7 @@
 //! Korean for Sid's menus and bars, in the words Korean browsers use (Chrome, Edge, Whale).
 
 mod account;
+mod crash_reports;
 mod devtools;
 mod panel;
 mod platform;
@@ -298,6 +299,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| script::word(english))
                 .or_else(|| webdriver::word(english))
                 .or_else(|| devtools::word(english))
+                .or_else(|| crash_reports::word(english))
                 .or_else(|| account::word(english))
                 .or_else(|| small_gaps::word(english))
                 .or_else(|| platform::word(english));

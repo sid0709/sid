@@ -116,6 +116,18 @@ impl Engine {
         }
     }
 
+    pub fn history_text(
+        &self,
+        id: TabId,
+        address: &str,
+        script: &str,
+    ) -> Option<mpsc::Receiver<String>> {
+        if self.guest {
+            return None;
+        }
+        self.pages.get(&id)?.history_text(address, script)
+    }
+
     /// What this window's pages reported through the page bridge since the last call. Reports
     /// of other windows' pages stay queued for them.
     pub fn take_page_events(&self) -> Vec<(TabId, crate::PageEvent)> {

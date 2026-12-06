@@ -4,6 +4,17 @@ use cef::*;
 use super::Page;
 
 impl Page {
+    pub(crate) fn history_text(
+        &self,
+        address: &str,
+        script: &str,
+    ) -> Option<std::sync::mpsc::Receiver<String>> {
+        if self.closing {
+            return None;
+        }
+        crate::history_text::request(&self.browser, address, script)
+    }
+
     pub(crate) fn set_audio_muted(&self, muted: bool) {
         if let Some(host) = self.host()
             && (host.is_audio_muted() != 0) != muted

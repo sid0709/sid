@@ -38,6 +38,19 @@ pub enum DownloadState {
     Interrupted,
 }
 
+/// How the downloads under way are doing, for one progress bar on a taskbar button.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DownloadProgress {
+    /// Downloads receiving data, the paused ones included.
+    pub active: u32,
+    /// Of those, the ones the person paused.
+    pub paused: u32,
+    /// Of those, the ones that do not know their size yet.
+    pub unknown: u32,
+    /// The sum of the percentages (0 to 100 each) of the ones that know theirs.
+    pub percent_sum: u32,
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct Downloads(Arc<Mutex<State>>);
 
@@ -144,6 +157,24 @@ impl Downloads {
             return (None, true);
         }
         (target.to_str().map(CefString::from), true)
+    }
+
+    /// The downloads receiving data now, added up.
+    pub(crate) fn progress(&self) -> DownloadProgress {
+        let state = self.lock();
+        let mut total = DownloadProgress::default();
+        for entry in state.entries.values() {
+            let DownloadState::Receiving(percent) = entry.state else {
+                continue;
+            };
+            total.active += 1;
+            total.paused += u32::from(entry.paused);
+            match u32::try_from(percent) {
+                Ok(percent) => total.percent_sum += percent.min(100),
+                Err(_) => total.unknown += 1,
+            }
+        }
+        total
     }
 
     pub(crate) fn toolbar_visible(&self) -> bool {

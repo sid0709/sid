@@ -9,9 +9,10 @@
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 use browser_core::{
-    Approval, Moment, RunRecord, RunStatus, Schedule, ScheduleState, schedules_due, clip,
+    Approval, Moment, RunRecord, RunStatus, Schedule, ScheduleState, clip_text as clip,
+    schedules_due,
 };
-use gpui::{App, AppContext as _, Global, Timer};
+use gpui::{App, Global, Timer};
 
 use super::{Profiles, browser::profile_store, notifications};
 use crate::{
@@ -160,16 +161,11 @@ pub(crate) fn take_stop(cx: &mut App, profile: u64, run: &str) -> bool {
 /// An action waits for the owner: kept, and the owner is told. False when too many wait.
 pub(crate) fn ask(cx: &mut App, profile: u64, approval: Approval) -> bool {
     let title = approval.title.clone();
+    let run = approval.run.clone();
     let what = format!("{} {}", t_what(&approval.what), approval.detail);
     let entry = entry(cx, profile);
     let kept = entry.state.ask(approval);
-    if let Some(record) = entry
-        .state
-        .history
-        .iter_mut()
-        .rev()
-        .find(|record| record.title == title && !record.status.is_over())
-    {
+    if kept && let Some(record) = entry.state.record_mut(&run) {
         record.status = RunStatus::Waiting;
     }
     entry.save();
@@ -231,14 +227,8 @@ pub(crate) fn finished(
     }
     entry.save();
     let (heading, body) = match status {
-        RunStatus::Completed => (
-            phrase("{} finished", &[&title]),
-            clip(summary.trim(), 140),
-        ),
-        RunStatus::Stopped => (
-            phrase("{} stopped", &[&title]),
-            clip(summary.trim(), 140),
-        ),
+        RunStatus::Completed => (phrase("{} finished", &[&title]), clip(summary.trim(), 140)),
+        RunStatus::Stopped => (phrase("{} stopped", &[&title]), clip(summary.trim(), 140)),
         _ => (
             phrase("{} did not finish", &[&title]),
             clip(summary.trim(), 140),
@@ -275,11 +265,7 @@ fn tick(cx: &mut App) {
         .collect();
     let now = now();
     for id in profiles {
-        let schedules = profile_store(id, cx)
-            .profile()
-            .preferences
-            .agent
-            .schedules;
+        let schedules = profile_store(id, cx).profile().preferences.agent.schedules;
         let wanted: Vec<String> = cx
             .global::<Schedules>()
             .run_now
@@ -287,7 +273,9 @@ fn tick(cx: &mut App) {
             .filter(|(profile, _)| *profile == id)
             .map(|(_, schedule)| schedule.clone())
             .collect();
-        if schedules.is_empty() && wanted.is_empty() && !cx.global::<Schedules>().entries.contains_key(&id)
+        if schedules.is_empty()
+            && wanted.is_empty()
+            && !cx.global::<Schedules>().entries.contains_key(&id)
         {
             continue;
         }
@@ -335,9 +323,7 @@ fn tick(cx: &mut App) {
             }
         }
         for (task, occurrence) in to_run {
-            if start_in_a_window(cx, id, &task, occurrence, now, true) {
-                continue;
-            }
+            start_in_a_window(cx, id, &task, occurrence, now, true);
         }
         let mut served = Vec::new();
         for (task, occurrence) in asked {
@@ -391,7 +377,10 @@ fn start_in_a_window(
             Ok(Ok(record)) => {
                 let entry = entry(cx, profile);
                 if scheduled {
-                    entry.state.fired.insert(record.schedule.clone(), occurrence);
+                    entry
+                        .state
+                        .fired
+                        .insert(record.schedule.clone(), occurrence);
                 }
                 entry.state.push(record);
                 entry.save();

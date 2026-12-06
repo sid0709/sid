@@ -45,6 +45,28 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Too many wrong tries. Try again later." => {
             "잘못 입력한 횟수가 너무 많습니다. 나중에 다시 시도하세요."
         }
+        // The notification-area icon's menu (the other lines are the app menu's own words).
+        "Open Sid" => "Sid 열기",
+        // The taskbar button's jump list on Windows.
+        "Open a new Sid window" => "새 Sid 창 열기",
+        "Open a new private Sid window" => "새 Sid 시크릿 창 열기",
+        "Recently closed" => "최근에 닫은 탭",
+        // Sharing on Linux, which has no system share panel.
+        "Share this page" => "이 페이지 공유",
+        "Send by Mail" => "메일로 보내기",
+        "Could not share this page" => "이 페이지를 공유할 수 없습니다",
+        "OK" => "확인",
+        "Cancel" => "취소",
+        // The default browser and the keyring, as the platform crates word them.
+        "Sid runs in a sandbox, so it cannot set the default browser itself: choose Sid in your desktop's Default Applications settings." => {
+            "Sid가 샌드박스에서 실행 중이라 기본 브라우저를 직접 설정할 수 없습니다. 데스크톱의 기본 애플리케이션 설정에서 Sid를 선택하세요."
+        }
+        "Your desktop rejected the default browser change." => {
+            "데스크톱에서 기본 브라우저 변경을 거부했습니다."
+        }
+        "Your desktop’s keyring is locked. Unlock it, then try again." => {
+            "데스크톱의 키링이 잠겨 있습니다. 잠금을 해제한 뒤 다시 시도하세요."
+        }
         _ => return None,
     })
 }
