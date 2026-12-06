@@ -52,4 +52,4 @@ cargo fmt --all -- --check
 cargo clippy --locked -p browser-core -p mobile-bridge --all-targets -- -D warnings
 ```
 
-Run the historical feasibility example with `cargo run -p desktop --example render_probe`. See [the architecture](docs/architecture.md) for page ownership and [the feasibility notes](docs/FEASIBILITY.md) for the original probe.
+See [the architecture](docs/architecture.md) for page ownership and [the feasibility notes](docs/FEASIBILITY.md) for how the desktop window hosts a page.

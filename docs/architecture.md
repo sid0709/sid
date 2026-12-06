@@ -14,7 +14,7 @@ A navigation action goes from the app shell to the active engine page. Engine ev
 
 macOS and Windows host windowed CEF pages inside GPUI. On macOS the AppKit container sits below the toolbar, and the active browser gets native input when focus moves into the page. Windows uses the CEF bootstrap executable to provide the sandbox broker. Linux uses CEF's windowless rendering and presents BGRA frames in GPUI, with a bounded latest-frame buffer per tab. Linux still needs validation for keyboard layouts, IME, accessibility, and rendering performance. Tab tear-off finds the window under the pointer from AppKit screen positions on macOS, from GPUI window bounds on Windows and X11, and not at all on Wayland, where a released tab opens a new window. A background link starts its page parked outside the window, so the page in front stays visible. On macOS a page's popup keeps its opener: the window reserves tab ids in browser-core ahead, CEF makes the popup parked in the window under one of them, and the engine moves its view into the tab when the tab is first shown.
 
-The original synthetic benchmark is available as the `render_probe` example. Desktop browser startup uses the real CEF adapter.
+Desktop browser startup uses the real CEF adapter.
 
 ## Mobile
 

@@ -1,7 +1,6 @@
 /target
 agent.toml
 /.research
-bench-results.json
 /apps/ios/Generated/
 /apps/ios/**/xcuserdata/
 /apps/android/.gradle/

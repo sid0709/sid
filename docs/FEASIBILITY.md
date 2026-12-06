@@ -4,13 +4,15 @@
 
 This page separates three kinds of statements:
 
-- **Verified here** — read in the `gpui 0.2.2` crate this binary links, or measured by `cargo run --release -- --bench` on this Mac.
+- **Verified here** — read in the `gpui 0.2.2` crate this project links.
 - **Verified upstream, not in 0.2.2** — read on Zed's `main` branch or in an open pull request, and absent from the crate we compiled.
 - **Not measured** — named so it is not mistaken for a result.
 
 ## What was built
 
-The window is a normal GPUI window:
+A synthetic paint example, `render_probe`, used to live in the desktop crate. It has been removed. It drew a fake page on the CPU and was not a browser benchmark. The notes below describe that prototype and the GPUI 0.2.2 APIs it was checked against.
+
+The window was a normal GPUI window:
 
 - a tab strip
 - back, forward, and reload
@@ -77,50 +79,17 @@ assert_eq!(
 
 That format is bi-planar NV12, the format Zed uses for screen sharing. A BGRA buffer, which is what CEF accelerated paint produces, fails the assert and aborts the process. The same NV12 check is in the Blade renderer, and on non-macOS that renderer skips surfaces. The Windows DirectX renderer `draw_surfaces` returns success without drawing when the list is non-empty.
 
-`Window::gpu_specs` is hard-coded to `None` on macOS in this crate. The bench report records `gpu_specs_from_gpui: null`.
+`Window::gpu_specs` is hard-coded to `None` on macOS in this crate.
 
 **Upstream, not shipped in 0.2.2:** pull request 61291 proposes teaching `draw_surfaces` to sample a single-plane BGRA `CVPixelBuffer`. It was still open on 13 November 2026. This project did not re-check that pull request on 2 December 2026, and the published 0.2.2 crate does not contain the change. Until it lands, passing a CEF IOSurface through `CVPixelBufferCreateWithIOSurface` into `surface()` is a crash, not a zero-copy path.
 
 The `cef` crate from Tauri can import a shared texture into a **wgpu** device (IOSurface, D3D11, or DMA-BUF). GPUI's macOS renderer is Metal through its own device, not that wgpu device. An import into a second device does not show up in the GPUI window. Bridging the two devices is another copy unless both sides share the same IOSurface and GPUI can sample it, which is the BGRA `surface()` gap above.
 
-### Path C — CPU image, measured here
+### Path C — CPU image
 
-This is the path the prototype runs. It is appropriate for a still image. It is a poor fit for a live page, because every animation frame allocates a new atlas entry and uploads the whole buffer.
+This is the path the removed prototype used. It is appropriate for a still image. It is a poor fit for a live page, because every animation frame allocates a new atlas entry and uploads the whole buffer.
 
-## Measured run
-
-One release run, 2 December 2026, Apple M1 Pro, built-in Liquid Retina XDR plus a 5K panel reported by `system_profiler` after the timer stopped. Command: `cargo run --release -- --bench`. Full JSON: [bench-results.json](bench-results.json).
-
-The timer invalidated the view every 8 ms and changed the scroll offset every tick, so the atlas could not reuse a frame. The run lasted 4.00 seconds of wall time after the first paint, including two programmatic resizes (780×560, then 1280×860 points). Frames wider than 1920 device pixels or taller than 1200 were scaled down before the copy. The widest uploaded frame was 1920×1057, so the cap was active.
-
-| Figure | Value | How it was obtained |
-| --- | --- | --- |
-| Frames | 342 | Intervals between paints |
-| Average interval | 11.7 ms (about 85 fps) | 4.00 s / 342 frames |
-| Median interval | 9.17 ms (about 109 fps) | Sorted paint intervals |
-| 95th percentile | 19.6 ms (about 51 fps) | Sorted paint intervals |
-| Slowest frame | 139 ms | Max interval |
-| Pixel-fill time, median | 0.43 ms | Clock around the CPU fill only |
-| Pixel-fill time, 95th percentile | 0.99 ms | Same clock |
-| Process CPU | 1.59 s, 39.8% of one core | `getrusage` over the 4.00 s |
-| Derived CPU per frame | 4.7 ms | 1.59 s / 342 frames |
-| Bytes handed to `RenderImage` | 2393 MiB | Sum of buffer sizes, not a GPU counter |
-| Resident memory | 97 MB, then 121–125 MB | `ps -o rss` about every 20 frames |
-| GPU utilization | not measured | `Window::gpu_specs` returns `None` |
-| VRAM | not measured | No counter in this process |
-| Chromium | not in the process | CEF was not linked |
-
-A 60 Hz frame budget is 16.7 ms. A 120 Hz budget is 8.3 ms. The median frame beat the 60 Hz budget and missed the 120 Hz budget. One frame in twenty missed the 60 Hz budget. The pixel fill is a small part of the frame. Most of the 4.7 ms of process CPU per frame is GPUI, the atlas upload, and window-system work, and this run did not split those apart.
-
-Resize did not collapse the median. The narrow phase median was 9.05 ms and the wide phase median was 9.06 ms. The narrow phase had the worst tail: 95th percentile 23.8 ms.
-
-### What this run does not say
-
-- It does not say how fast Chromium would paint. There is no CEF-only baseline, because CEF was not linked.
-- It does not say how many milliseconds the GPU spent copying a texture. The 2393 MiB figure is how many bytes the CPU built.
-- It does not say whether a person would feel the scrolling. No click-to-photon probe was attached.
-- It does not include the display's refresh rate as an input. The intervals above are what the process achieved.
-- Third-party notes, including measurements published with `gpui-cef`, are not results of this run.
+The prototype's frame-timing log was removed with it. That log timed a CPU-filled fake page. It did not run Chromium, and it did not record a BrowserBench score or the display refresh rate.
 
 ## Platform matrix
 
@@ -133,7 +102,7 @@ Resize did not collapse the median. The narrow phase median was 9.05 ms and the 
 | `NativeView` with a hole, GPUI on top | On Zed main after 22 Nov 2026, not in 0.2.2 | No-op on that main branch | No-op on that main branch |
 | Zero-copy `surface()` | NV12 only. Other formats abort. | Function returns without drawing | Skipped in the Blade renderer |
 | BGRA `surface()` | Proposed in open PR 61291. Not in 0.2.2. | No surface draw | No surface draw |
-| CPU BGRA via `RenderImage` | Measured on this Mac | Code path exists. Not measured. | Code path exists. Not measured. |
+| CPU BGRA via `RenderImage` | The removed probe used this path | Code path exists. Not measured. | Code path exists. Not measured. |
 | `Window::gpu_specs` | Always `None` | Documented as `None` on the method | Not checked in this run |
 
 ## Recommendation
@@ -144,6 +113,6 @@ For a production embed, the realistic order is:
 
 1. Move the macOS embed onto Zed's `NativeView` (the hole-punch path), and parent a windowed CEF browser to that view. That keeps Chromium's compositor, sandbox, and input, and lets GPUI dialogs cover the page. It does not exist on Windows or Linux in the code reviewed here, so those platforms need a GPUI change of the same kind before they can match it.
 2. Treat shared-texture off-screen rendering as blocked on GPUI until `surface()` accepts BGRA on macOS and an equivalent import exists for DirectX and Vulkan. Importing CEF's texture into wgpu does not display it in GPUI.
-3. Keep the CPU atlas path for snapshots and tests. The measured cost, about 7 MiB of new pixels on a typical frame and a 95th percentile past 16.7 ms, is the wrong budget for a page that animates at 60 or 120 Hz.
+3. Keep the CPU atlas path for snapshots. It is the wrong budget for a page that animates at the display refresh rate.
 
-Linking CEF is still required before anyone can claim a browser. This prototype stops at the GPUI boundary on purpose: that boundary is what decides whether the rest of the work is worth doing.
+Linking CEF is still required before anyone can claim a browser. The removed prototype stopped at the GPUI boundary on purpose: that boundary is what decides whether the rest of the work is worth doing.
