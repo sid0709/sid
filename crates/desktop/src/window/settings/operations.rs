@@ -49,13 +49,36 @@ impl BrowserWindow {
                 }
                 #[cfg(any(target_os = "macos", target_os = "windows"))]
                 Operation::SetCaptureExcluded(exclude) => {
+                    #[cfg(target_os = "macos")]
+                    let result = crate::app::capture::set_excluded(
+                        exclude,
+                        window.window_handle().window_id(),
+                        cx,
+                    );
+                    #[cfg(target_os = "windows")]
                     let result = crate::app::capture::set_excluded(exclude, cx);
-                    if let Err(error) = &result {
-                        self.internal_pages
-                            .status(format!("Could not change capture exclusion. {error}"), true);
+                    match &result {
+                        Err(error) => self
+                            .internal_pages
+                            .status(format!("Could not change capture exclusion. {error}"), true),
+                        Ok(0) => {}
+                        #[cfg(target_os = "macos")]
+                        Ok(kept) => self
+                            .internal_pages
+                            .status(crate::app::capture::kept_visible_message(*kept), true),
+                        #[cfg(not(target_os = "macos"))]
+                        Ok(_) => {}
                     }
                     self.publish_internal_pages(cx);
-                    if cfg!(target_os = "windows") || result.is_err() {
+                    // The page was drawn with the switch as it was turned, and stays so. It is
+                    // drawn again when something else is true: the change failed, windows could
+                    // not be hidden, or a policy of the organization decides.
+                    let decided = cx
+                        .global::<crate::app::RuntimeSettings>()
+                        .preferences()
+                        .exclude_from_capture
+                        != exclude;
+                    if cfg!(target_os = "windows") || !matches!(result, Ok(0)) || decided {
                         self.refresh_settings_page();
                     }
                 }

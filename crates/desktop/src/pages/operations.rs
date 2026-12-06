@@ -312,6 +312,8 @@ impl State {
                 let Some(exclude) = toggle(value) else {
                     return false;
                 };
+                // The answer draws the switch as it was turned; the window then makes it so.
+                self.snapshot.exclude_from_capture = exclude;
                 Operation::SetCaptureExcluded(exclude)
             }
             ("site-search-activate", host) if !self.snapshot.guest => {

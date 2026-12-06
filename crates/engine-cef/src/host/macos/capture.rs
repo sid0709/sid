@@ -1,4 +1,4 @@
-use std::{cell::RefCell, collections::HashMap, io, sync::OnceLock};
+use std::{cell::RefCell, io, sync::OnceLock};
 
 use cocoa::{
     base::{BOOL, YES, id, nil},
@@ -13,19 +13,25 @@ use objc::{
     sel, sel_impl,
 };
 
-const SHARING_NONE: usize = 0;
+mod tracker;
+
+use tracker::{Handle, Tracker, Window};
 
 #[derive(Default)]
 struct Capture {
     excluded: bool,
     observer: Option<StrongPtr>,
-    previous: HashMap<id, (WeakPtr, usize)>,
+    windows: Tracker<id, Weak>,
 }
 
 thread_local! { static CAPTURE: RefCell<Capture> = RefCell::default(); }
 
 /// Updates every AppKit window in this process, including Chromium windows and native panels.
-pub fn set_window_capture_excluded(exclude: bool) -> io::Result<()> {
+///
+/// Returns how many windows people can see stay visible to capture although `exclude` asks to hide
+/// them: macOS 27 hides a window from capture once, and not again after it was shown (see
+/// `tracker`). They are hidden when Sid starts again.
+pub fn set_window_capture_excluded(exclude: bool) -> io::Result<usize> {
     // SAFETY: NSThread can be queried from any thread. AppKit is used only on the main thread.
     let main_thread: BOOL = unsafe { msg_send![class!(NSThread), isMainThread] };
     if main_thread != YES {
@@ -34,7 +40,7 @@ pub fn set_window_capture_excluded(exclude: bool) -> io::Result<()> {
         ));
     }
 
-    CAPTURE.with(|capture| {
+    Ok(CAPTURE.with(|capture| {
         let mut capture = capture.borrow_mut();
         if exclude {
             // SAFETY: AppKit owns the application and this call is on its main thread.
@@ -43,49 +49,75 @@ pub fn set_window_capture_excluded(exclude: bool) -> io::Result<()> {
                 capture.observer = Some(observe_updates(application));
             }
             capture.excluded = true;
-            capture.exclude_windows(application);
+            capture.exclude_windows(application)
         } else {
             capture.excluded = false;
-            capture.restore_windows();
+            capture.windows.show();
+            0
         }
-    });
-    Ok(())
+    }))
 }
 
 impl Capture {
-    fn exclude_windows(&mut self, application: id) {
-        self.previous
-            .retain(|_, (window, _)| !window.load().is_null());
+    /// Hides the windows the application has now. Returns how many of those people can see stay
+    /// visible to capture.
+    fn exclude_windows(&mut self, application: id) -> usize {
+        self.windows.forget_gone();
+        let mut kept = 0;
         // SAFETY: This runs on the AppKit thread. The array keeps each NSWindow alive during the scan.
         unsafe {
             let windows = StrongPtr::retain(msg_send![application, windows]);
             let count: usize = msg_send![*windows, count];
             for index in 0..count {
                 let window: id = msg_send![*windows, objectAtIndex: index];
-                let sharing: usize = msg_send![window, sharingType];
-                if sharing != SHARING_NONE {
-                    self.previous
-                        .entry(window)
-                        .or_insert_with(|| (WeakPtr::new(window), sharing));
-                    let _: () = msg_send![window, setSharingType: SHARING_NONE];
+                let hidden = self
+                    .windows
+                    .hide(window, &Live(window), || Weak(WeakPtr::new(window)));
+                if !hidden && seen_by_people(window) {
+                    kept += 1;
                 }
             }
         }
+        kept
+    }
+}
+
+/// Whether a window is on the screen, or can be brought back to it.
+fn seen_by_people(window: id) -> bool {
+    // SAFETY: The caller holds the window, and this runs on the AppKit thread.
+    unsafe {
+        let visible: BOOL = msg_send![window, isVisible];
+        let minimized: BOOL = msg_send![window, isMiniaturized];
+        visible == YES || minimized == YES
+    }
+}
+
+/// A window the application lists, which is alive while the list is.
+struct Live(id);
+
+impl Window for Live {
+    fn sharing(&self) -> usize {
+        // SAFETY: The window is alive, and this runs on the AppKit thread.
+        unsafe { msg_send![self.0, sharingType] }
     }
 
-    fn restore_windows(&mut self) {
-        for (_, (window, previous)) in self.previous.drain() {
-            let window = window.load();
-            if !window.is_null() {
-                // SAFETY: The window is retained for these calls on the AppKit thread.
-                unsafe {
-                    let sharing: usize = msg_send![*window, sharingType];
-                    if sharing == SHARING_NONE {
-                        let _: () = msg_send![*window, setSharingType: previous];
-                    }
-                }
-            }
+    fn set_sharing(&self, sharing: usize) {
+        // SAFETY: As above.
+        let _: () = unsafe { msg_send![self.0, setSharingType: sharing] };
+    }
+}
+
+/// A way back to a window that does not keep it alive.
+struct Weak(WeakPtr);
+
+impl Handle for Weak {
+    fn with(&self, with: &mut dyn FnMut(&dyn Window)) -> bool {
+        let window = self.0.load();
+        if window.is_null() {
+            return false;
         }
+        with(&Live(*window));
+        true
     }
 }
 

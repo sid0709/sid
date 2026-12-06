@@ -4,25 +4,52 @@ use std::io;
 
 #[cfg(target_os = "windows")]
 use engine_cef::CapturePolicy;
-use gpui::App;
 #[cfg(target_os = "windows")]
-use gpui::{Window, WindowId};
+use gpui::Window;
+use gpui::{App, WindowId};
 
 use super::RuntimeSettings;
 
+/// Hides the windows from capture, or shows them again. Returns how many windows people can see
+/// stay visible to capture although they were to be hidden.
+///
+/// `origin` is the window whose Settings page asked. That page was drawn with the switch as it was
+/// turned and stays as it is; the settings pages of the other windows are loaded again.
 #[cfg(target_os = "macos")]
-pub(crate) fn set_excluded(exclude: bool, cx: &mut App) -> io::Result<()> {
-    engine_cef::set_window_capture_excluded(exclude)?;
+pub(crate) fn set_excluded(exclude: bool, origin: WindowId, cx: &mut App) -> io::Result<usize> {
+    let kept = engine_cef::set_window_capture_excluded(exclude)?;
     cx.global_mut::<RuntimeSettings>()
         .set_capture_excluded(exclude);
-    cx.defer(|cx| {
+    cx.defer(move |cx| {
         for handle in cx.windows() {
+            if handle.window_id() == origin {
+                continue;
+            }
             if let Some(handle) = handle.downcast::<crate::window::BrowserWindow>() {
                 let _ = handle.update(cx, |browser, _, cx| browser.refresh_capture_settings(cx));
             }
         }
     });
-    Ok(())
+    Ok(kept)
+}
+
+/// What Settings says when the setting is on and some windows stay visible to capture: macOS
+/// hides a window from capture once, and not again after it was shown. A window opened now is
+/// hidden, and so is every window after Sid starts again.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn kept_visible_message(count: usize) -> String {
+    let (windows, new, old) = if count == 1 {
+        ("1 window stays".to_string(), "a new window", "the old one")
+    } else {
+        (
+            format!("{count} windows stay"),
+            "new windows",
+            "the old ones",
+        )
+    };
+    format!(
+        "Stealth mode is on, but {windows} visible to screen capture, because macOS hides a window from capture only once. Open {new} and close {old}, or restart Sid."
+    )
 }
 
 #[cfg(target_os = "windows")]
@@ -38,8 +65,10 @@ pub(super) fn apply_new_window(window: &Window, cx: &mut App) {
     }
 }
 
+/// Hides the windows from capture, or shows them again. Returns how many windows people can see
+/// stay visible to capture although they were to be hidden: none, here.
 #[cfg(target_os = "windows")]
-pub(crate) fn set_excluded(exclude: bool, cx: &mut App) -> io::Result<()> {
+pub(crate) fn set_excluded(exclude: bool, cx: &mut App) -> io::Result<usize> {
     let previous = cx
         .global::<RuntimeSettings>()
         .preferences()
@@ -54,12 +83,12 @@ pub(crate) fn set_excluded(exclude: bool, cx: &mut App) -> io::Result<()> {
         if let Err(error) = set_windows(previous, &windows, cx) {
             eprintln!("Sid: could not restore the window capture preference: {error}");
         }
-        return result;
+        return result.map(|()| 0);
     }
     cx.global_mut::<RuntimeSettings>()
         .set_capture_excluded(exclude);
     cx.refresh_windows();
-    Ok(())
+    Ok(0)
 }
 
 #[cfg(target_os = "windows")]
@@ -91,5 +120,22 @@ impl CaptureWindows {
             self.0.remove(&id);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::kept_visible_message;
+
+    #[test]
+    fn the_message_names_how_many_windows_stay_visible() {
+        assert_eq!(
+            kept_visible_message(1),
+            "Stealth mode is on, but 1 window stays visible to screen capture, because macOS hides a window from capture only once. Open a new window and close the old one, or restart Sid."
+        );
+        assert_eq!(
+            kept_visible_message(3),
+            "Stealth mode is on, but 3 windows stay visible to screen capture, because macOS hides a window from capture only once. Open new windows and close the old ones, or restart Sid."
+        );
     }
 }
