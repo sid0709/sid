@@ -66,7 +66,8 @@ fn parse_hz(text: &str) -> Option<u32> {
     })
 }
 
-pub fn parse_xrandr(text: &str) -> Option<u32> {
+#[cfg(any(test, target_os = "linux"))]
+fn parse_xrandr(text: &str) -> Option<u32> {
     text.lines().find_map(|line| {
         let marked = line.split_whitespace().find(|token| token.contains('*'))?;
         let number: f64 = marked.trim_end_matches(['*', '+']).parse().ok()?;

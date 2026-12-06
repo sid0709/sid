@@ -12,6 +12,7 @@ mod profiles;
 mod proxy;
 
 mod session;
+mod shield_report;
 mod tabs;
 mod text_fragment;
 mod tracking;
@@ -49,6 +50,7 @@ pub use profiles::{ProfileDirectory, ProfileIdentity};
 pub use proxy::{ProxyKind, ProxySettings};
 
 pub use session::Session;
+pub use shield_report::{REPORT_DAYS, ShieldDay, ShieldReport};
 pub use tabs::{
     CONTAINERS, ClosedEntry, ClosedRecord, ClosedTab, GroupColor, SavedGroup, Tab, TabId, Tabs,
     container_color,

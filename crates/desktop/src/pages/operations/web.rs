@@ -127,6 +127,7 @@ impl PageSnapshot {
             | "page-translation"
             | "https-only"
             | "lock-private"
+            | "force-dark"
             | "focus-highlight" => {
                 let Some(enabled) = toggle(value) else {
                     return false;
@@ -139,6 +140,7 @@ impl PageSnapshot {
                     "https-only" => web.https_only = enabled,
                     "lock-private" => web.lock_private = enabled,
                     "focus-highlight" => web.focus_highlight = enabled,
+                    "force-dark" => web.force_dark = enabled,
                     "third-party-cookies" => web.block_third_party_cookies = enabled,
                     _ => web.preload_pages = enabled,
                 }

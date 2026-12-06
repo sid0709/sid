@@ -41,6 +41,13 @@ impl BrowserWindow {
                 Operation::CheckForUpdates => self.check_release(window, cx),
                 Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
                 Operation::UpdateShields => crate::app::shields::update_now(cx),
+                Operation::ClearShieldReport => {
+                    if let Some(profile) = self.profile_id {
+                        crate::app::shields::clear_report(cx, profile);
+                    }
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
                 Operation::SetShieldsEnabled(enabled) => {
                     crate::app::shields::change(cx, |rules| rules.enabled = enabled);
                 }

@@ -5,6 +5,7 @@
 //! check holds the engine it started with until it is done.
 
 mod lists;
+mod tally;
 
 use std::sync::{Arc, LazyLock, RwLock};
 
@@ -12,6 +13,8 @@ use adblock::{Engine, request::Request};
 use browser_core::ShieldPreferences;
 
 pub use lists::{Status, load, status, update, update_if_due};
+pub(crate) use tally::ShieldTally;
+pub use tally::TallyDelta;
 
 static FILTERS: RwLock<Option<Arc<Engine>>> = RwLock::new(None);
 static RULES: LazyLock<RwLock<Arc<ShieldPreferences>>> = LazyLock::new(RwLock::default);

@@ -57,6 +57,12 @@ pub(super) fn panel(
             |profile| &mut profile.start_shortcuts,
             cx,
         ))
+        .child(toggle(
+            "Ask the agent",
+            browser.profile.preferences.start_agent,
+            |profile| &mut profile.preferences.start_agent,
+            cx,
+        ))
         .child(div().h(px(1.)).bg(rgba(palette.line)))
         .child(
             div()

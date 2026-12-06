@@ -83,6 +83,11 @@ impl BrowserWindow {
         );
         self.internal_pages
             .set_shields(crate::app::shields::view(cx));
+        // A private window adds nothing to the report and shows none.
+        if let Some(profile) = self.profile_id.filter(|_| !self.kind.is_private()) {
+            self.internal_pages
+                .set_shield_report(crate::app::shields::report(cx, profile));
+        }
         #[cfg(unix)]
         self.internal_pages
             .set_control(crate::app::control::view(cx));

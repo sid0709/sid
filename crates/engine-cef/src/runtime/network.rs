@@ -37,11 +37,13 @@ impl ProxyRoute {
     }
 }
 
-/// What a profile's browsing contexts share: its route, and whether its tabs block ads.
+/// What a profile's browsing contexts share: its route, whether its tabs block ads, and what the
+/// blocker has stopped since the app last asked.
 #[derive(Clone)]
 pub(crate) struct ProfileNetwork {
     route: Arc<Mutex<ProxyRoute>>,
     pub(crate) blocks_ads: Arc<AtomicBool>,
+    pub(crate) tally: Arc<crate::shields::ShieldTally>,
 }
 
 impl Default for ProfileNetwork {
@@ -49,6 +51,7 @@ impl Default for ProfileNetwork {
         Self {
             route: Arc::default(),
             blocks_ads: Arc::new(AtomicBool::new(true)),
+            tally: Arc::default(),
         }
     }
 }

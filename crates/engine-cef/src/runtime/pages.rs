@@ -181,6 +181,11 @@ impl Engine {
                     user_agent: self.user_agent.clone(),
                     blocks_ads: self.group.network.blocks_ads.clone(),
                     counts: counts.clone(),
+                    tally: if self.guest || self.group.private {
+                        Arc::default()
+                    } else {
+                        self.group.network.tally.clone()
+                    },
                 },
                 self.drops.clone(),
                 #[cfg(target_os = "linux")]

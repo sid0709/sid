@@ -64,6 +64,7 @@ pub(crate) enum Operation {
     CheckForUpdates,
     AddDictionaryWord(String),
     UpdateShields,
+    ClearShieldReport,
     SetShieldsEnabled(bool),
     BlockShieldSite(String),
     OpenExtensions(engine_cef::ExtensionsPage),
@@ -295,6 +296,10 @@ impl State {
             ("shields-update", "update") => {
                 self.snapshot.shields.status.updating = true;
                 Operation::UpdateShields
+            }
+            ("shields-report-clear", "confirm") => {
+                self.snapshot.shield_report = Default::default();
+                Operation::ClearShieldReport
             }
             ("shields-enabled", value) => {
                 let Some(enabled) = toggle(value) else {

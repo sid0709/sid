@@ -5,11 +5,26 @@ use super::{PageSnapshot, controls::*};
 pub(super) fn appearance(snap: &PageSnapshot) -> String {
     [
         super::theme::card_for(snap),
+        web_dark(snap),
         toolbar(snap),
         layout(snap),
         super::display::page(snap),
     ]
     .concat()
+}
+
+/// Pages that have no dark style of their own, drawn dark.
+fn web_dark(snap: &PageSnapshot) -> String {
+    card(&row(
+        "Dark mode for web pages",
+        "Draws pages that have no dark style of their own in dark colors, in every tab. Some pictures and pages can look off; turn it off if one does.",
+        &switch(
+            "force-dark",
+            "appearance",
+            "Dark mode for web pages",
+            snap.preferences.web.force_dark,
+        ),
+    ))
 }
 
 fn toolbar(snap: &PageSnapshot) -> String {

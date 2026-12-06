@@ -47,7 +47,7 @@ fn drive(ctx: &Context) -> std::io::Result<Outcome> {
     eprintln!("sid-bench: jetstream — leave the Sid window in front");
     let profile = browser::ProfileDir::new("jetstream")?;
     let mut session = Session::launch(
-        ctx.binary,
+        &ctx.binary,
         profile.path(),
         URL,
         &ctx.output.join("jetstream.log"),
@@ -103,7 +103,10 @@ fn combine(results: &Value) -> std::io::Result<f64> {
     if benchmarks.is_empty() {
         return Err(std::io::Error::other("JetStream returned no workloads"));
     }
-    if benchmarks.iter().any(|benchmark| benchmark.get("success") != Some(&Value::Bool(true))) {
+    if benchmarks
+        .iter()
+        .any(|benchmark| benchmark.get("success") != Some(&Value::Bool(true)))
+    {
         return Err(std::io::Error::other(
             "JetStream finished with a workload that did not succeed",
         ));
@@ -116,7 +119,11 @@ fn combine(results: &Value) -> std::io::Result<f64> {
 }
 
 pub fn geomean(values: &[f64]) -> Option<f64> {
-    if values.is_empty() || values.iter().any(|value| !value.is_finite() || *value <= 0.0) {
+    if values.is_empty()
+        || values
+            .iter()
+            .any(|value| !value.is_finite() || *value <= 0.0)
+    {
         return None;
     }
     let sum = values.iter().map(|value| value.ln()).sum::<f64>();

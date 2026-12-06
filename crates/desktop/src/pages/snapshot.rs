@@ -48,6 +48,8 @@ pub(crate) struct PageSnapshot {
     pub(super) start_shortcuts: bool,
     pub(super) agent_open: bool,
     pub(super) shields: crate::app::shields::View,
+    /// What the profile's blocker stopped, by day; empty in a private window.
+    pub(super) shield_report: browser_core::ShieldReport,
     pub(super) profile_name: String,
     pub(super) profile_path: String,
     pub(super) profiles: Vec<browser_core::ProfileIdentity>,
@@ -112,6 +114,7 @@ pub(super) fn snapshot(
         start_shortcuts: profile.start_shortcuts,
         agent_open,
         shields: Default::default(),
+        shield_report: Default::default(),
         profile_name: name.into(),
         profile_path: path.into(),
         profiles: Vec::new(),

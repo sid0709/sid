@@ -1,0 +1,46 @@
+name: CEF lag
+
+# Sid's browser engine is the CEF build pinned in third_party/cef/manifest.toml. Chrome ships a
+# security release about every two weeks, so a pin more than one major behind the newest stable
+# build is missing fixes that are already public. This looks once a week and keeps one open issue
+# while the pin is too old; bumping it is a person's job (docs/cef-update.md).
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  lag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: python3 packaging/cef_lag.py --max-lag 1 | tee lag.txt
+        continue-on-error: true
+      - name: Open or update the issue
+        if: steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create cef-lag --description "CEF is behind stable Chromium" --force
+          number="$(gh issue list --state open --label cef-lag --json number --jq '.[0].number')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file lag.txt
+          else
+            gh issue create --label cef-lag --title "CEF is more than one Chromium major behind" --body-file lag.txt
+          fi
+      - name: Close the issue once the pin is current
+        if: steps.check.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number="$(gh issue list --state open --label cef-lag --json number --jq '.[0].number')"
+          if [ -n "$number" ]; then gh issue close "$number" --comment "The pin is current again."; fi
+      - name: Fail the run while the pin is too old
+        if: steps.check.outcome == 'failure'
+        run: exit 1

@@ -34,7 +34,8 @@ impl Engine {
             std::sync::atomic::Ordering::Relaxed,
         );
         let identity_changed = preferences.user_agent != self.web_preferences.user_agent
-            || preferences.time_zone != self.web_preferences.time_zone;
+            || preferences.time_zone != self.web_preferences.time_zone
+            || preferences.force_dark != self.web_preferences.force_dark;
         if let Ok(mut agent) = self.user_agent.write() {
             agent.clone_from(&preferences.user_agent);
         }
@@ -246,17 +247,22 @@ pub(super) fn set_preference(
 }
 
 impl Engine {
-    /// Whether the profile presents another browser or time zone than its own.
+    /// Whether the profile presents another browser or time zone than its own, or has pages
+    /// drawn dark: what `apply_identity` sends a new page.
     pub(super) fn has_identity(&self) -> bool {
-        !self.web_preferences.user_agent.is_empty() || !self.web_preferences.time_zone.is_empty()
+        !self.web_preferences.user_agent.is_empty()
+            || !self.web_preferences.time_zone.is_empty()
+            || self.web_preferences.force_dark
     }
 
-    /// Tells a page the browser and time zone its profile presents. Its requests carry the
-    /// user agent from the request handler too, before this reaches a new page.
+    /// Tells a page the browser and time zone its profile presents, and whether to draw it
+    /// dark. Its requests carry the user agent from the request handler too, before this
+    /// reaches a new page.
     pub(super) fn apply_identity(&mut self, id: browser_core::TabId) {
-        let (agent, zone) = (
+        let (agent, zone, dark) = (
             self.web_preferences.user_agent.clone(),
             self.web_preferences.time_zone.clone(),
+            self.web_preferences.force_dark,
         );
         let Some(page) = self.pages.get_mut(&id) else {
             return;
@@ -265,6 +271,7 @@ impl Engine {
         if !agent.is_empty() {
             page.agent_request(crate::PageRequest::UserAgent(agent), reply.clone());
         }
-        page.agent_request(crate::PageRequest::TimeZone(zone), reply);
+        page.agent_request(crate::PageRequest::TimeZone(zone), reply.clone());
+        page.agent_request(crate::PageRequest::ForceDark(dark), reply);
     }
 }

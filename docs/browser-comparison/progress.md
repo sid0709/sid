@@ -12,6 +12,21 @@ Status: **todo**, **in progress**, **done** (compiled and unit-tested, not run),
 - The base branch was not `cargo fmt` clean; formatted in its own commit.
 - `score.py` recounts the tables; `score.py --gaps` lists the basics.
 
+## Checklist of 2026-12-06 (`feat/func-enhancement`)
+
+Closing the "Sid 브라우저 갭 체크리스트" (basis `main` at `8b22ddb`; ids `b:` basics, `f:` features, `x:` extras, `i:` ideas). A row is added when its gap is closed, with what changed and how. Same status words as below: compiled and unit-tested where a test fits, **nothing run**. What cannot be closed in code says what it needs.
+
+| Id | Item | Status | What changed and how |
+|---|---|---|---|
+| `b:linux-build` | `main` did not compile on Linux | done (compiled on macOS, not on Linux) | `engine-cef/src/client.rs`: the `keyboard` module and its re-export share one `cfg(any(windows, macos))`; other systems get an empty `set_custom_shortcuts`, so `desktop/src/app.rs` stays free of `cfg`. The checklist reproduced the E0432 and compiled this stub on a copy; the CI job below keeps it from coming back |
+| `b:ci` | CI | done (workflow not run) | `.github/workflows/ci.yml`: fmt and `clippy -D warnings` on browser-core, mobile-bridge, memory-vault, proxy-relay; their tests on Ubuntu, macOS, Windows; `cargo check -p engine-cef --features check-only` on all three (no CEF SDK needed); on `v*` tags `packaging/build.py` per OS, uploading the archives and `SHA256SUMS` (Windows and Linux experimental). The same clippy and tests pass here |
+| `b:chromium-lag` | Engine two majors behind Chrome | partial | Not bumped: that takes CEF 158's SDK download, a rebuild and a run. Added `packaging/cef_lag.py` (pinned vs newest stable `minimal` build in CEF's index, exit 1 past `--max-lag`; tried on a made-up index), `.github/workflows/cef-lag.yml` (Mondays, keeps one `cef-lag` issue open while the pin is too old) and `docs/cef-update.md` (policy, bump steps, smoke checks) |
+| `x:import-chromium-family` | Import from Arc, Brave, Dia | done (Arc layout unchecked) | `profile_picker/import/sources.rs` also finds Brave, Arc, Dia, Vivaldi, Chromium and Opera on macOS, Windows and Linux (Arc for Windows is a Store package). New `sources/arc.rs` reads Arc's `StorableSidebar.json` leniently (Favorites and each space's pinned tabs, folders kept); tested on a made-up sample. The Arc and Dia paths and Arc's file layout come from public descriptions, not an install |
+| `f:priv-cookies3p` | Third-party cookies blocked from the start | done | `WebPreferences::default()` blocks them (`browser-core/src/preferences.rs`); a profile that already stored a choice keeps it, and the privacy page's exceptions work as before. Test: the default, and an older stored `false` |
+| `f:priv-cookie_banner` | Cookie notice banners | done (list not fetched here) | `engine-cef/src/shields/lists.rs` subscribes uBlock Origin's "Cookie notices" list beside the others; the blocker already hides elements and stops requests from its lists. `due()` also fetches when a list file is missing, so an updated app does not wait a day. Test: that rule. The engine ignores scriptlets, so a banner that locks scrolling may stay locked once hidden: Shields off for the site is the way out |
+| `f:page-force_dark` | Dark mode for web pages | done (needs a run) | `web.force_dark` (committed in `changes.rs`) with a switch in Settings > Appearance; `engine-cef` sends `Emulation.setAutoDarkModeOverride` to each page with the user agent and time zone (`PageRequest::ForceDark`, `apply_identity`) and clears it when off. Not run: whether CEF applies the override |
+| `f:ai-start_page` | Agent box on the start page | done (not run) | `preferences.start_agent` (default off) with a switch in Settings > Start page and in the page's own options; the start page shows an Ask button under the search box (`viewport/start_page.rs`) and `BrowserWindow::ask_from_start` sends the typed text to the agent panel, or opens the panel when nothing is typed. Not in private windows or with AI off |
+
 ## Documentation fixes
 
 | Item | Status | Notes |

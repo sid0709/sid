@@ -6,7 +6,12 @@ use serde_json::{Value, json};
 
 use crate::Outcome;
 
-pub fn write(directory: &Path, binary: &Path, refresh_hz: Option<u32>, suites: &[Outcome]) -> io::Result<()> {
+pub fn write(
+    directory: &Path,
+    binary: &Path,
+    refresh_hz: Option<u32>,
+    suites: &[Outcome],
+) -> io::Result<()> {
     fs::create_dir_all(directory)?;
     let report = json!({
         "browser": "sid",
@@ -17,7 +22,7 @@ pub fn write(directory: &Path, binary: &Path, refresh_hz: Option<u32>, suites: &
     let path = directory.join("report.json");
     fs::write(&path, serde_json::to_vec_pretty(&report)?)?;
     println!("\nWrote {}", path.display());
-    println!("{:<16} {:<8} {}", "Suite", "Result", "Summary");
+    println!("{:<16} {:<8} Summary", "Suite", "Result");
     for suite in suites {
         println!(
             "{:<16} {:<8} {}",

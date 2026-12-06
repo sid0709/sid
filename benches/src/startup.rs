@@ -4,7 +4,7 @@
 //! profile, after one throwaway launch has brought the app into the file cache.
 //! Neither is a start immediately after reboot.
 
-use std::{io, thread, time::Duration};
+use std::{fs, io, thread, time::Duration};
 
 use serde_json::{Value, json};
 
@@ -59,16 +59,24 @@ fn run(ctx: &Context, temperature: Temperature) -> io::Result<Outcome> {
     let page = LocalPage::start()?;
     let log = ctx.output.join(format!("{name}.log"));
     if matches!(temperature, Temperature::Warm) {
-        let mut warmup = Session::launch(ctx.binary, profile.path(), &page.url(), &log)?;
+        let mut warmup = Session::launch(&ctx.binary, profile.path(), &page.url(), &log)?;
         warmup.wait_until_ready(Duration::from_secs(60))?;
         warmup.stop();
+        // The measured launch should open only the page named on its command line.
+        fs::write(
+            profile.path().join("browser.json"),
+            "{\"restore_session\":false}\n",
+        )?;
         thread::sleep(Duration::from_millis(300));
     }
-    let mut session = Session::launch(ctx.binary, profile.path(), &page.url(), &log)?;
+    let mut session = Session::launch(&ctx.binary, profile.path(), &page.url(), &log)?;
     let ready = session.wait_until_ready(Duration::from_secs(60))?;
     session.attach("127.0.0.1", Duration::from_secs(30))?;
     let paints = session.poll(PAINT, Duration::from_secs(30), |value| {
-        value.get("firstContentfulPaint").and_then(Value::as_f64).is_some()
+        value
+            .get("firstContentfulPaint")
+            .and_then(Value::as_f64)
+            .is_some()
     })?;
     let first_paint = paints
         .get("firstPaint")

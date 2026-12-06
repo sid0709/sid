@@ -1,6 +1,7 @@
 //! Starts the packaged Sid the project actually ships, pointed at a throwaway profile.
 
 use std::{
+    collections::HashMap,
     fs::{self, File},
     io::{self, Write},
     net::{TcpListener, TcpStream},
@@ -86,16 +87,23 @@ impl Session {
 
     pub fn attach(&mut self, url_contains: &str, timeout: Duration) -> io::Result<()> {
         let deadline = Instant::now() + timeout;
+        let mut last = format!("no page contained {url_contains}");
         while Instant::now() < deadline {
             self.ensure_alive()?;
-            if let Some(url) = page_socket(self.port, url_contains)? {
-                self.page = Some(Page::connect(&url)?);
-                return Ok(());
+            if let Some(advertised) = page_socket(self.port, url_contains)? {
+                let url = debugger_url(self.port, &advertised);
+                match Page::connect(&url) {
+                    Ok(page) => {
+                        self.page = Some(page);
+                        return Ok(());
+                    }
+                    Err(error) => last = error.to_string(),
+                }
             }
             thread::sleep(Duration::from_millis(100));
         }
         Err(io::Error::other(format!(
-            "Sid did not open a page containing {url_contains}"
+            "could not attach to the Sid page ({last})"
         )))
     }
 
@@ -176,6 +184,15 @@ struct Target {
     websocket: Option<String>,
 }
 
+fn debugger_url(port: u16, advertised: &str) -> String {
+    let path = url::Url::parse(advertised)
+        .ok()
+        .map(|url| url.path().to_owned())
+        .filter(|path| path.starts_with("/devtools/"))
+        .unwrap_or_else(|| "/devtools/page".to_owned());
+    format!("ws://127.0.0.1:{port}{path}")
+}
+
 fn page_socket(port: u16, url_contains: &str) -> io::Result<Option<String>> {
     let body = match cdp::http_get(port, "/json/list") {
         Ok(body) => body,
@@ -203,19 +220,58 @@ fn binary_dir(binary: &Path) -> &Path {
 
 fn terminate(child: &mut Child) {
     #[cfg(unix)]
-    unsafe {
-        let Ok(pid) = i32::try_from(child.id()) else {
-            let _ = child.kill();
-            let _ = child.wait();
-            return;
-        };
-        libc::killpg(pid, libc::SIGKILL);
+    {
+        let pid = child.id();
+        let mut victims = descendants_of(pid, &process_table());
+        victims.push(pid);
+        for victim in victims {
+            let Ok(victim) = i32::try_from(victim) else {
+                continue;
+            };
+            unsafe { libc::kill(victim, libc::SIGKILL) };
+        }
+        if let Ok(pid) = i32::try_from(pid) {
+            unsafe { libc::killpg(pid, libc::SIGKILL) };
+        }
     }
     #[cfg(not(unix))]
     {
         let _ = child.kill();
     }
     let _ = child.wait();
+}
+
+#[cfg(unix)]
+fn process_table() -> String {
+    Command::new("ps")
+        .args(["-ax", "-o", "pid=,ppid="])
+        .output()
+        .ok()
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .unwrap_or_default()
+}
+
+fn descendants_of(root: u32, table: &str) -> Vec<u32> {
+    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    for line in table.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(pid) = parts.next().and_then(|part| part.parse().ok()) else {
+            continue;
+        };
+        let Some(parent) = parts.next().and_then(|part| part.parse().ok()) else {
+            continue;
+        };
+        children.entry(parent).or_default().push(pid);
+    }
+    let mut found = Vec::new();
+    let mut pending = children.remove(&root).unwrap_or_default();
+    while let Some(pid) = pending.pop() {
+        if let Some(grandchildren) = children.remove(&pid) {
+            pending.extend(grandchildren);
+        }
+        found.push(pid);
+    }
+    found
 }
 
 pub fn temp_profile(name: &str) -> io::Result<PathBuf> {
@@ -268,8 +324,7 @@ impl LocalPage {
 
 impl Drop for LocalPage {
     fn drop(&mut self) {
-        self.stop
-            .store(true, std::sync::atomic::Ordering::Relaxed);
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
         let _ = TcpStream::connect(("127.0.0.1", self.port));
     }
 }
@@ -294,7 +349,11 @@ fn serve(listener: TcpListener, stop: std::sync::Arc<std::sync::atomic::AtomicBo
 }
 
 pub fn elapsed_ms(spawn: SystemTime, event_unix_ms: f64) -> Option<f64> {
-    let spawn_ms = spawn.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs_f64() * 1000.0;
+    let spawn_ms = spawn
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs_f64()
+        * 1000.0;
     let delta = event_unix_ms - spawn_ms;
     (delta.is_finite() && delta >= 0.0).then_some(delta)
 }
@@ -308,5 +367,13 @@ mod tests {
         let spawn = SystemTime::UNIX_EPOCH + Duration::from_millis(1_000);
         assert_eq!(elapsed_ms(spawn, 1_500.0), Some(500.0));
         assert_eq!(elapsed_ms(spawn, 900.0), None);
+    }
+
+    #[test]
+    fn descendants_include_helpers_of_helpers() {
+        let table = "10 1\n11 10\n12 11\n13 1\n";
+        let mut found = descendants_of(10, table);
+        found.sort();
+        assert_eq!(found, [11, 12]);
     }
 }

@@ -73,6 +73,8 @@ pub struct BrowserPreferences {
     pub new_tab_search: bool,
     pub start_motion: StartMotion,
     pub two_shortcut_rows: bool,
+    /// The start page has an Ask button that sends what is typed in its box to the agent.
+    pub start_agent: bool,
     pub downloads: DownloadPreferences,
     pub web: WebPreferences,
     pub site_searches: Vec<SiteSearch>,
@@ -167,6 +169,8 @@ pub struct WebPreferences {
     pub https_only: bool,
     /// A ring around the element that has the keyboard, on every page.
     pub focus_highlight: bool,
+    /// Pages with no dark style of their own are drawn dark (Chromium's automatic dark mode).
+    pub force_dark: bool,
     /// The browser the profile's pages are told they run in. Empty, Sid's own.
     pub user_agent: String,
     /// The time zone pages see, as an IANA name. Empty, the computer's.
@@ -198,10 +202,13 @@ impl Default for WebPreferences {
             do_not_track: false,
             https_only: false,
             focus_highlight: false,
+            force_dark: false,
             user_agent: String::new(),
             time_zone: String::new(),
             lock_private: false,
-            block_third_party_cookies: false,
+            // Safari, Firefox and Brave block them from the start; the sites that need one are
+            // let through in the privacy page's exceptions. Profiles that already chose keep it.
+            block_third_party_cookies: true,
             preload_pages: true,
             extended_preload: false,
         }
@@ -289,5 +296,13 @@ mod tests {
         let toolbar = preferences.toolbar;
         assert!(toolbar.forward && toolbar.extensions && toolbar.shields && toolbar.agent);
         assert!(!toolbar.bookmarks && !toolbar.history && !toolbar.reading_list && !toolbar.share);
+    }
+
+    #[test]
+    fn third_party_cookies_are_blocked_from_the_start_unless_a_profile_chose_otherwise() {
+        assert!(WebPreferences::default().block_third_party_cookies);
+        let kept: WebPreferences =
+            serde_json::from_str(r#"{"block_third_party_cookies":false}"#).unwrap();
+        assert!(!kept.block_third_party_cookies);
     }
 }

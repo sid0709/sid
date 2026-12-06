@@ -45,6 +45,11 @@ pub(super) fn start_page(snap: &PageSnapshot) -> String {
             ),
         ),
         row(
+            "Ask the agent",
+            "A button under the search box sends what you typed there to the agent, instead of searching.",
+            &switch("start-agent", BACK, "Ask the agent", prefs.start_agent),
+        ),
+        row(
             "Reset shortcuts",
             "Remove shortcuts you added to the start page.",
             &confirm(

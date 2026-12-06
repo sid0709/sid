@@ -124,7 +124,8 @@ impl PageSnapshot {
                 };
                 prefs.search_suggestions = enabled;
             }
-            "download-prompt" | "download-completion" | "shortcut-rows" | "warn-on-quit" => {
+            "download-prompt" | "download-completion" | "shortcut-rows" | "warn-on-quit"
+            | "start-agent" => {
                 let Some(enabled) = toggle(value) else {
                     return false;
                 };
@@ -132,6 +133,7 @@ impl PageSnapshot {
                     "download-prompt" => prefs.downloads.prompt = enabled,
                     "download-completion" => prefs.downloads.show_on_completion = enabled,
                     "warn-on-quit" => prefs.warn_on_quit = enabled,
+                    "start-agent" => prefs.start_agent = enabled,
                     _ => prefs.two_shortcut_rows = enabled,
                 }
             }

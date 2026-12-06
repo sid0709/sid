@@ -45,6 +45,9 @@ pub(crate) struct PageRules {
     /// The page's profile blocks ads and trackers.
     pub(crate) blocks_ads: Arc<AtomicBool>,
     pub(crate) counts: Arc<PageCounts>,
+    /// What the profile's blocker has stopped since the app last asked; a private page is given
+    /// one that is never read.
+    pub(crate) tally: Arc<crate::shields::ShieldTally>,
 }
 
 impl PageRules {
@@ -96,6 +99,7 @@ wrap_resource_request_handler! {
                 return ReturnValue::CONTINUE;
             }
             self.rules.counts.requests.fetch_add(1, Ordering::Relaxed);
+            self.rules.tally.request();
             let Some(browser) = browser else {
                 return ReturnValue::CONTINUE;
             };
@@ -110,6 +114,7 @@ wrap_resource_request_handler! {
                 .unwrap_or_default();
             if stops(request, kind, &page) {
                 self.rules.counts.blocked.fetch_add(1, Ordering::Relaxed);
+                self.rules.tally.stopped(&text(request.url()));
                 return ReturnValue::CANCEL;
             }
             ReturnValue::CONTINUE

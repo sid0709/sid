@@ -247,6 +247,12 @@ impl Runtime {
             .blocks_ads
             .store(blocks, Ordering::Relaxed);
     }
+
+    /// What the blocker did in a profile's tabs since this was last asked, private windows
+    /// left out.
+    pub fn take_shield_tally(&self, profile: u64) -> crate::shields::TallyDelta {
+        self.network(profile).tally.take()
+    }
 }
 
 wrap_browser_process_handler! {

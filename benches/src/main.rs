@@ -4,8 +4,7 @@
 //! suite in its own folder against that app. Pass a suite name to run only that one.
 
 use std::{
-    env, fs,
-    io::{self, Write},
+    env, fs, io,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -108,6 +107,7 @@ fn main() {
 
 fn run() -> io::Result<()> {
     let args = Arguments::parse(env::args().skip(1))?;
+    let chosen = selected(&args.names)?;
     let root = workspace_root();
     if args.build {
         eprintln!("sid-bench: building the current Sid app");
@@ -132,7 +132,7 @@ fn run() -> io::Result<()> {
         output: output.clone(),
     };
     let mut suites = Vec::new();
-    for suite in selected(&args.names) {
+    for suite in chosen {
         let mut outcome = (suite.run)(&context);
         outcome.details = report::with_refresh(refresh_hz, outcome.details);
         let failed = !outcome.ok;
@@ -185,14 +185,22 @@ impl Arguments {
     }
 }
 
-fn selected(names: &[String]) -> Vec<&'static Suite> {
-    if names.is_empty() {
-        return SUITES.iter().collect();
+fn selected(names: &[String]) -> io::Result<Vec<&'static Suite>> {
+    if let Some(unknown) = names
+        .iter()
+        .find(|name| SUITES.iter().all(|suite| suite.name != *name))
+    {
+        return Err(io::Error::other(format!(
+            "unknown suite: {unknown}. Use --list to see the suite names."
+        )));
     }
-    SUITES
+    if names.is_empty() {
+        return Ok(SUITES.iter().collect());
+    }
+    Ok(SUITES
         .iter()
         .filter(|suite| names.iter().any(|name| name == suite.name))
-        .collect()
+        .collect())
 }
 
 fn print_help() {
@@ -244,15 +252,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unknown_names_select_nothing() {
+    fn an_unknown_suite_is_rejected() {
         let names = vec!["nope".to_owned()];
-        assert!(selected(&names).is_empty());
+        assert!(selected(&names).is_err());
     }
 
     #[test]
     fn named_suites_keep_the_suite_order() {
         let names = vec!["jetstream".to_owned(), "startup-cold".to_owned()];
-        let picked = selected(&names);
+        let picked = selected(&names).unwrap();
         assert_eq!(
             picked.iter().map(|suite| suite.name).collect::<Vec<_>>(),
             ["startup-cold", "jetstream"]

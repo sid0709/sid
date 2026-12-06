@@ -5,10 +5,11 @@ use std::{
     fs,
     io::{self, Write as _},
     path::{Path, PathBuf},
+    sync::Mutex,
     time::Duration,
 };
 
-use browser_core::ShieldPreferences;
+use browser_core::{ShieldPreferences, ShieldReport};
 use engine_cef::shields::Status;
 use gpui::{App, AppContext as _, Global, Timer};
 
@@ -18,6 +19,12 @@ use crate::window::BrowserWindow;
 const SETTINGS: &str = "settings.json";
 /// How often the lists are checked for being a day old while the app runs.
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 3_600);
+/// How often what the blocker stopped is added to the profiles' reports.
+const REPORT_EVERY: Duration = Duration::from_secs(30);
+
+/// One reader or writer of the report files at a time: a report is read, added to and written
+/// back whole.
+static REPORTS: Mutex<()> = Mutex::new(());
 
 pub(crate) struct ShieldStore {
     folder: PathBuf,
@@ -70,6 +77,65 @@ pub(super) fn start(cx: &mut App) {
         }
     })
     .detach();
+    cx.spawn(async move |cx| {
+        loop {
+            Timer::after(REPORT_EVERY).await;
+            if cx.update(drain_reports).is_err() {
+                break;
+            }
+        }
+    })
+    .detach();
+}
+
+/// Adds what each profile's blocker stopped since the last look to that profile's report.
+fn drain_reports(cx: &mut App) {
+    let profiles = cx.global::<Profiles>();
+    let deltas: Vec<_> = profiles
+        .directory
+        .profiles()
+        .iter()
+        .map(|profile| (profile.id, profiles.runtime.take_shield_tally(profile.id)))
+        .filter(|(_, delta)| !delta.is_empty())
+        .collect();
+    if deltas.is_empty() {
+        return;
+    }
+    let folder = cx.global::<ShieldStore>().folder.clone();
+    let today = crate::window::local_now().date().to_string();
+    cx.background_spawn(async move {
+        let _writing = REPORTS.lock().unwrap_or_else(|error| error.into_inner());
+        for (profile, delta) in deltas {
+            let path = report_path(&folder, profile);
+            let mut report = ShieldReport::read(&path);
+            report.add(&today, delta.requests, delta.blocked, delta.hosts);
+            if let Err(error) = report.write(&path) {
+                eprintln!("Sid: could not keep the blocker's report: {error}");
+            }
+        }
+    })
+    .detach();
+}
+
+fn report_path(folder: &Path, profile: u64) -> PathBuf {
+    folder.join(format!("report-{profile}.json"))
+}
+
+/// A profile's report of what the blocker stopped, by day.
+pub(crate) fn report(cx: &App, profile: u64) -> ShieldReport {
+    let _reading = REPORTS.lock().unwrap_or_else(|error| error.into_inner());
+    ShieldReport::read(&report_path(&cx.global::<ShieldStore>().folder, profile))
+}
+
+/// Forgets a profile's report.
+pub(crate) fn clear_report(cx: &App, profile: u64) {
+    let path = report_path(&cx.global::<ShieldStore>().folder, profile);
+    let _writing = REPORTS.lock().unwrap_or_else(|error| error.into_inner());
+    if let Err(error) = fs::remove_file(&path)
+        && error.kind() != io::ErrorKind::NotFound
+    {
+        eprintln!("Sid: could not clear the blocker's report: {error}");
+    }
 }
 
 pub(crate) fn rules(cx: &App) -> &ShieldPreferences {

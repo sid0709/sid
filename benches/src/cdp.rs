@@ -3,24 +3,23 @@
 
 use std::{
     io::{Read, Write},
-    net::{TcpStream, ToSocketAddrs},
+    net::{Ipv4Addr, SocketAddr, TcpStream},
     time::Duration,
 };
 
 use serde_json::{Value, json};
-use tungstenite::{Message, WebSocket, client::IntoClientRequest, stream::MaybeTlsStream};
+use tungstenite::{Message, WebSocket, client::IntoClientRequest};
 use url::Url;
 
 pub fn http_get(port: u16, path: &str) -> std::io::Result<String> {
-    let mut stream = TcpStream::connect(("127.0.0.1", port))?;
+    let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port))?;
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
     stream.set_write_timeout(Some(Duration::from_secs(2)))?;
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nAccept: application/json\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nAccept: application/json\r\n\r\n"
     )?;
-    let mut bytes = Vec::new();
-    let _ = stream.read_to_end(&mut bytes);
+    let bytes = read_response(&mut stream)?;
     let text = String::from_utf8(bytes)
         .map_err(|_| std::io::Error::other("DevTools sent a response that is not UTF-8"))?;
     let Some((head, body)) = text.split_once("\r\n\r\n") else {
@@ -33,8 +32,52 @@ pub fn http_get(port: u16, path: &str) -> std::io::Result<String> {
     Ok(body.to_owned())
 }
 
+fn read_response(stream: &mut TcpStream) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let mut buf = [0u8; 8192];
+    loop {
+        if response_complete(&bytes) {
+            return Ok(bytes);
+        }
+        match stream.read(&mut buf) {
+            Ok(0) => return Ok(bytes),
+            Ok(size) => bytes.extend_from_slice(&buf[..size]),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                if bytes.is_empty() {
+                    return Err(error);
+                }
+                return Ok(bytes);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+fn response_complete(bytes: &[u8]) -> bool {
+    let Some(end) = bytes.windows(4).position(|mark| mark == b"\r\n\r\n") else {
+        return false;
+    };
+    let head = String::from_utf8_lossy(&bytes[..end]);
+    let Some(length) = head.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        if name.eq_ignore_ascii_case("content-length") {
+            value.trim().parse::<usize>().ok()
+        } else {
+            None
+        }
+    }) else {
+        return false;
+    };
+    bytes.len() >= end + 4 + length
+}
+
 pub struct Page {
-    socket: WebSocket<MaybeTlsStream<TcpStream>>,
+    socket: WebSocket<TcpStream>,
     next_id: i64,
 }
 
@@ -42,17 +85,16 @@ impl Page {
     pub fn connect(websocket_url: &str) -> std::io::Result<Self> {
         let parsed = Url::parse(websocket_url)
             .map_err(|error| std::io::Error::other(format!("bad DevTools address: {error}")))?;
-        let host = parsed
-            .host_str()
-            .ok_or_else(|| std::io::Error::other("DevTools address has no host"))?;
-        let port = parsed
-            .port_or_known_default()
-            .ok_or_else(|| std::io::Error::other("DevTools address has no port"))?;
-        let address = (host, port)
-            .to_socket_addrs()?
-            .next()
-            .ok_or_else(|| std::io::Error::other("DevTools address did not resolve"))?;
-        let stream = TcpStream::connect_timeout(&address, Duration::from_secs(10))?;
+        let port = parsed.port_or_known_default().ok_or_else(|| {
+            std::io::Error::other(format!("DevTools address has no port: {websocket_url}"))
+        })?;
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+        let stream =
+            TcpStream::connect_timeout(&address, Duration::from_secs(2)).map_err(|error| {
+                std::io::Error::other(format!(
+                    "could not open {websocket_url} at {address}: {error}"
+                ))
+            })?;
         stream.set_read_timeout(Some(Duration::from_secs(60)))?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
         let request = websocket_url

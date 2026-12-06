@@ -83,6 +83,8 @@ pub enum PageRequest {
     UserAgent(String),
     /// The time zone the page's scripts see; empty, the computer's.
     TimeZone(String),
+    /// Draws the page dark when it has no dark style of its own; false takes that back.
+    ForceDark(bool),
 }
 
 /// A file control, as DevTools names it.
@@ -107,6 +109,12 @@ impl PageRequest {
                 "Emulation.setTimezoneOverride",
                 json!({ "timezoneId": zone }),
             ),
+            // Without `enabled`, DevTools clears the override and the page is as it was.
+            Self::ForceDark(true) => (
+                "Emulation.setAutoDarkModeOverride",
+                json!({ "enabled": true }),
+            ),
+            Self::ForceDark(false) => ("Emulation.setAutoDarkModeOverride", json!({})),
             Self::NavigationHistory => ("Page.getNavigationHistory", json!({})),
             Self::LayoutMetrics => ("Page.getLayoutMetrics", json!({})),
             Self::Archive => ("Page.captureSnapshot", json!({ "format": "mhtml" })),

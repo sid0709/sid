@@ -64,6 +64,9 @@ pub(super) fn render(
             browser.profile.preferences.start_motion,
         ))
         .child(search(browser, palette, focused, color, cx))
+        .when(asks_agent(browser), |page| {
+            page.child(ask(palette, color, cx))
+        })
         .when(browser.profile.start_shortcuts, |page| {
             page.child(shortcuts::render(
                 browser, width, height, palette, color, cx,
@@ -141,6 +144,35 @@ fn search(
         }))
         .child(icon("search", 18., palette.muted))
         .child(browser.home_search.clone())
+}
+
+/// Whether the Ask button shows: the option is on, and AI is on in a window that may use it.
+fn asks_agent(browser: &BrowserWindow) -> bool {
+    browser.profile.preferences.start_agent && browser.uses_ai() && !browser.kind.is_private()
+}
+
+/// The Ask button under the search box: what was typed there goes to the agent.
+fn ask(palette: StartPalette, color: u32, cx: &Context<BrowserWindow>) -> impl IntoElement {
+    div()
+        .id("start-ask-agent")
+        .mt(px(14.))
+        .h(px(40.))
+        .px(px(18.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .rounded_full()
+        .border_1()
+        .border_color(rgba((color << 8) | 0x55))
+        .bg(rgba(palette.glass))
+        .text_size(px(14.))
+        .text_color(rgb(palette.ink))
+        .cursor_pointer()
+        .hover(move |style| style.bg(rgba(palette.hover)))
+        .on_click(cx.listener(|view, _, window, cx| view.ask_from_start(window, cx)))
+        .child(crate::icons::mark(14.))
+        .child("Ask the agent")
 }
 
 #[derive(Clone, Copy)]

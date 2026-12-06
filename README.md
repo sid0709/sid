@@ -52,4 +52,12 @@ cargo fmt --all -- --check
 cargo clippy --locked -p browser-core -p mobile-bridge --all-targets -- -D warnings
 ```
 
+Performance suites run the packaged Sid app. One command builds that app, then runs cold startup, warm startup, Speedometer 3.1, MotionMark 1.3.1, and JetStream 3.0. Each suite lives in its own folder under `benches/` and records the display refresh rate. Leave the Sid window in front while a page suite is running. Results go to `target/sid-bench/report.json`.
+
+```sh
+cargo run -p sid-bench --release
+cargo run -p sid-bench --release -- startup-cold
+cargo run -p sid-bench --release -- --no-build motionmark
+```
+
 See [the architecture](docs/architecture.md) for page ownership and [the feasibility notes](docs/FEASIBILITY.md) for how the desktop window hosts a page.

@@ -182,6 +182,10 @@ impl Pages {
         self.lock().snapshot.shields = shields;
     }
 
+    pub(crate) fn set_shield_report(&self, report: browser_core::ShieldReport) {
+        self.lock().snapshot.shield_report = report;
+    }
+
     pub(crate) fn set_control(&self, control: ControlView) {
         self.lock().snapshot.control = control;
     }

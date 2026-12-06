@@ -25,7 +25,7 @@ const READY: &str = r#"(() => {
   };
 })()"#;
 
-const RESULTS: &str = r#"(() => {
+const RESULTS: &str = r##"(() => {
   const section = document.getElementById("results");
   const shown = !!(section && section.classList.contains("selected"));
   const dashboard = (typeof benchmarkRunnerClient !== "undefined" && benchmarkRunnerClient.results) || null;
@@ -38,7 +38,7 @@ const RESULTS: &str = r#"(() => {
     targetFrameRate: dashboard ? dashboard._targetFrameRate : null,
     text: document.querySelector("#results .score")?.textContent ?? ""
   };
-})()"#;
+})()"##;
 
 pub fn run(ctx: &Context) -> Outcome {
     match drive(ctx) {
@@ -51,7 +51,7 @@ fn drive(ctx: &Context) -> std::io::Result<Outcome> {
     eprintln!("sid-bench: motionmark — leave the Sid window in front");
     let profile = browser::ProfileDir::new("motionmark")?;
     let mut session = Session::launch(
-        ctx.binary,
+        &ctx.binary,
         profile.path(),
         URL,
         &ctx.output.join("motionmark.log"),

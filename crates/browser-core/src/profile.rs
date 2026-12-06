@@ -89,6 +89,10 @@ pub struct Profile {
     /// pointer is on it. It is the sidebar's narrow state, apart from `hide_tabs`, which takes
     /// the sidebar away.
     pub collapse_tabs: bool,
+    /// While the sidebar is collapsed, resting the pointer on it opens the wide sidebar over the
+    /// page (Chrome's "auto expanding tabs"). Off, it opens only from its own button. On by
+    /// default, so a profile saved before there was a choice keeps the behavior it has.
+    pub auto_expand_tabs: bool,
     pub theme: Theme,
     pub accent: Option<u32>,
     pub show_home_button: bool,
@@ -125,6 +129,7 @@ impl Default for Profile {
             show_full_urls: false,
             hide_tabs: false,
             collapse_tabs: false,
+            auto_expand_tabs: true,
             theme: Theme::default(),
             accent: None,
             show_home_button: false,
@@ -157,6 +162,7 @@ impl Profile {
             show_full_urls: self.show_full_urls,
             hide_tabs: self.hide_tabs,
             collapse_tabs: self.collapse_tabs,
+            auto_expand_tabs: self.auto_expand_tabs,
             show_home_button: self.show_home_button,
             show_download_button: self.show_download_button,
             bookmark_bar: self.bookmark_bar,
@@ -361,6 +367,28 @@ mod tests {
         let mut untouched = before.clone();
         assert!(!untouched.apply_changes(&before, &before));
         assert!(!untouched.collapse_tabs);
+    }
+
+    #[test]
+    fn a_collapsed_sidebar_opens_on_hover_unless_that_was_turned_off() {
+        // A profile saved before the choice existed keeps what it had: the sidebar opens.
+        let mut profile: Profile = serde_json::from_str(r#"{"collapse_tabs":true}"#).unwrap();
+        assert!(profile.auto_expand_tabs);
+        profile.auto_expand_tabs = false;
+        let stored: Profile =
+            serde_json::from_value(serde_json::to_value(&profile).unwrap()).unwrap();
+        assert!(!stored.auto_expand_tabs, "the choice is remembered");
+        assert!(!profile.incognito().auto_expand_tabs);
+        // A window commits the change it made, and not one it did not.
+        let before = Profile::default();
+        let mut edited = before.clone();
+        edited.auto_expand_tabs = false;
+        let mut disk = before.clone();
+        assert!(disk.apply_changes(&before, &edited));
+        assert!(!disk.auto_expand_tabs);
+        let mut untouched = before.clone();
+        assert!(!untouched.apply_changes(&before, &before));
+        assert!(untouched.auto_expand_tabs);
     }
 
     #[test]

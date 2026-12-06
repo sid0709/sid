@@ -53,6 +53,7 @@ pub(crate) struct Shared {
     pub(crate) styles: Arc<crate::page_styles::PageStyles>,
     pub(crate) user_agent: Arc<std::sync::RwLock<String>>,
     pub(crate) blocks_ads: Arc<AtomicBool>,
+    pub(crate) tally: Arc<crate::shields::ShieldTally>,
     pub(crate) drops: Drops,
 }
 
@@ -195,6 +196,7 @@ impl PopupLink {
                 user_agent: shared.user_agent.clone(),
                 blocks_ads: shared.blocks_ads.clone(),
                 counts: parts.counts.clone(),
+                tally: shared.tally.clone(),
             },
             shared.drops.clone(),
         );
@@ -265,6 +267,7 @@ mod tests {
             styles: Default::default(),
             user_agent: Default::default(),
             blocks_ads: Default::default(),
+            tally: Default::default(),
             drops: Default::default(),
         })
     }

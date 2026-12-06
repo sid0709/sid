@@ -42,7 +42,7 @@ fn drive(ctx: &Context) -> std::io::Result<Outcome> {
     eprintln!("sid-bench: speedometer — leave the Sid window in front");
     let profile = browser::ProfileDir::new("speedometer")?;
     let mut session = Session::launch(
-        ctx.binary,
+        &ctx.binary,
         profile.path(),
         URL,
         &ctx.output.join("speedometer.log"),
@@ -95,9 +95,11 @@ fn finish(value: &Value) -> std::io::Result<Score> {
         ));
     }
     let scores = numbers(value.get("scores"));
-    let mean = arithmetic_mean(&scores).or_else(|| formatted.parse().ok()).ok_or_else(|| {
-        std::io::Error::other(format!("Speedometer did not report a score ({formatted})"))
-    })?;
+    let mean = arithmetic_mean(&scores)
+        .or_else(|| formatted.parse().ok())
+        .ok_or_else(|| {
+            std::io::Error::other(format!("Speedometer did not report a score ({formatted})"))
+        })?;
     let confidence = value
         .get("confidenceText")
         .and_then(Value::as_str)
@@ -120,7 +122,11 @@ fn numbers(value: Option<&Value>) -> Vec<f64> {
 }
 
 pub fn arithmetic_mean(values: &[f64]) -> Option<f64> {
-    if values.is_empty() || values.iter().any(|value| !value.is_finite() || *value <= 0.0) {
+    if values.is_empty()
+        || values
+            .iter()
+            .any(|value| !value.is_finite() || *value <= 0.0)
+    {
         return None;
     }
     Some(values.iter().sum::<f64>() / values.len() as f64)

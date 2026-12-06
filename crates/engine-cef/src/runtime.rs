@@ -131,6 +131,11 @@ impl Engine {
             styles: styles.clone(),
             user_agent: user_agent.clone(),
             blocks_ads: group.network.blocks_ads.clone(),
+            tally: if guest || group.private {
+                Arc::default()
+            } else {
+                group.network.tally.clone()
+            },
             drops: drops.clone(),
         });
         Self {

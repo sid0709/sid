@@ -27,7 +27,7 @@ pub(super) struct ContextGroup {
     pub(super) downloads: Downloads,
     pub(super) network: ProfileNetwork,
     /// Kept in memory, over the Default profile's settings.
-    private: bool,
+    pub(super) private: bool,
     /// Chromium has set the context up.
     initialized: Arc<AtomicBool>,
     /// The profile's settings are in place: pages may load.
