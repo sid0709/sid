@@ -111,7 +111,13 @@ fn merge_bookmarks(target: &mut Vec<Bookmark>, incoming: &[Bookmark]) {
 fn link_key(link: &Link) -> String {
     match &link.clip {
         Some(clip) if clip.kind != super::ClipKind::Page => {
-            format!("{}\n{}\n{}\n{}", link.url, clip.kind.key(), clip.text, clip.image)
+            format!(
+                "{}\n{}\n{}\n{}",
+                link.url,
+                clip.kind.key(),
+                clip.text,
+                clip.image
+            )
         }
         _ => link.url.clone(),
     }

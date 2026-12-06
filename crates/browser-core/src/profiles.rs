@@ -110,8 +110,15 @@ impl ProfileDirectory {
 
     pub fn set_proxy(&mut self, id: u64, proxy: Option<ProxySettings>) -> io::Result<()> {
         let profile = self.profile_mut(id)?;
-        if proxy.is_some() && profile.ip_protection.as_ref().is_some_and(|settings| settings.mode != IpProtectionMode::Off) {
-            return Err(io::Error::other("Turn off IP protection before using a profile proxy."));
+        if proxy.is_some()
+            && profile
+                .ip_protection
+                .as_ref()
+                .is_some_and(|settings| settings.mode != IpProtectionMode::Off)
+        {
+            return Err(io::Error::other(
+                "Turn off IP protection before using a profile proxy.",
+            ));
         }
         profile.proxy = proxy;
         Ok(())
@@ -120,7 +127,9 @@ impl ProfileDirectory {
     pub fn set_ip_protection(&mut self, id: u64, settings: IpProtection) -> io::Result<()> {
         let profile = self.profile_mut(id)?;
         if settings.mode != IpProtectionMode::Off && profile.proxy.is_some() {
-            return Err(io::Error::other("Turn off the profile proxy before using IP protection."));
+            return Err(io::Error::other(
+                "Turn off the profile proxy before using IP protection.",
+            ));
         }
         profile.ip_protection = (settings != IpProtection::default()).then_some(settings);
         Ok(())
@@ -227,14 +236,30 @@ mod tests {
         let mut directory = ProfileDirectory::load(&path, "Default".into()).unwrap();
         assert!(directory.get(0).unwrap().ip_protection.is_none());
         let work = directory.add("Work").unwrap();
-        let protection = IpProtection { mode: IpProtectionMode::All, relay: "https://relay.example:8443".into(), direct_on_failure: false };
-        directory.set_ip_protection(work, protection.clone()).unwrap();
-        let proxy = ProxySettings { kind: ProxyKind::Socks5, host: "proxy.example".into(), port: 1080, username: String::new() };
+        let protection = IpProtection {
+            mode: IpProtectionMode::All,
+            relay: "https://relay.example:8443".into(),
+            direct_on_failure: false,
+        };
+        directory
+            .set_ip_protection(work, protection.clone())
+            .unwrap();
+        let proxy = ProxySettings {
+            kind: ProxyKind::Socks5,
+            host: "proxy.example".into(),
+            port: 1080,
+            username: String::new(),
+        };
         assert!(directory.set_proxy(work, Some(proxy.clone())).is_err());
         directory.save(&path).unwrap();
         let mut restored = ProfileDirectory::load(&path, "Default".into()).unwrap();
-        assert_eq!(restored.get(work).unwrap().ip_protection.as_ref(), Some(&protection));
-        restored.set_ip_protection(work, IpProtection::default()).unwrap();
+        assert_eq!(
+            restored.get(work).unwrap().ip_protection.as_ref(),
+            Some(&protection)
+        );
+        restored
+            .set_ip_protection(work, IpProtection::default())
+            .unwrap();
         restored.set_proxy(work, Some(proxy)).unwrap();
         assert!(restored.set_ip_protection(work, protection).is_err());
     }

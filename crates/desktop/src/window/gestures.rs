@@ -165,8 +165,11 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let MenuRelease::Show((id, menu)) = release {
-            self.show_page_menu(id, menu, window, cx);
+        match release {
+            MenuRelease::Show((id, menu)) => self.show_page_menu(id, menu, window, cx),
+            // The drag was a gesture: nobody will pick from a menu that Chromium may still wait on
+            // (one with entries that extensions added).
+            MenuRelease::Drop => self.engine.cancel_page_menu(),
         }
     }
 

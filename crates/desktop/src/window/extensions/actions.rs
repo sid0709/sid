@@ -3,6 +3,9 @@
 //! off. On stock CEF the engine says nothing and the toolbar draws the manifest's button, as
 //! before (`Engine::has_extension_actions`).
 
+use browser_core::TabId;
+use gpui::Context;
+
 use crate::window::BrowserWindow;
 
 /// How many characters of a badge's text are drawn, as on Chrome's button.
@@ -39,6 +42,19 @@ impl BrowserWindow {
         let serial = self.engine.extension_action_serial();
         self.extension_bar.set_actions(tab, serial, snapshot)
     }
+
+    /// The person picked an entry that an extension added to the page's menu: Chromium runs it, as
+    /// it runs the entries of its own menu.
+    pub(crate) fn run_page_menu_command(
+        &mut self,
+        tab: TabId,
+        command: i32,
+        cx: &mut Context<Self>,
+    ) {
+        if self.engine.run_page_menu_command(tab, command) {
+            cx.notify();
+        }
+    }
 }
 
 /// The text on a badge: the extension's text without the spaces around it, cut to what fits.
@@ -71,9 +87,9 @@ fn alpha(argb: u32) -> u8 {
     (argb >> 24) as u8
 }
 
-/// ARGB to the order GPUI's `rgba` takes.
+/// ARGB to the order GPUI's `rgba` takes: alpha moves from the top byte to the bottom one.
 fn rgba(argb: u32) -> u32 {
-    (argb << 8) | (argb >> 24)
+    argb.rotate_left(8)
 }
 
 /// Whether white text reads better on `argb` than black: its luminance is under half.
@@ -105,9 +121,15 @@ mod tests {
     #[test]
     fn colours_are_converted_from_argb_to_the_order_the_toolbar_draws_in() {
         // Opaque red background, opaque white text.
-        assert_eq!(badge_colors(0xFFFF_0000, 0xFFFF_FFFF), (0xFF00_00FF, 0xFFFF_FFFF));
+        assert_eq!(
+            badge_colors(0xFFFF_0000, 0xFFFF_FFFF),
+            (0xFF00_00FF, 0xFFFF_FFFF)
+        );
         // Alpha is kept: a half see-through blue.
-        assert_eq!(badge_colors(0x8000_00FF, 0xFF00_0000), (0x0000_FF80, 0x0000_00FF));
+        assert_eq!(
+            badge_colors(0x8000_00FF, 0xFF00_0000),
+            (0x0000_FF80, 0x0000_00FF)
+        );
         assert_eq!(rgba(0x1122_3344), 0x2233_4411);
         assert_eq!(alpha(0xFF00_0000), 255);
         assert_eq!(alpha(0x00FF_FFFF), 0);
@@ -120,7 +142,11 @@ mod tests {
         // Text not set on a dark background is white, on a light one black.
         assert_eq!(badge_colors(0xFF00_0000, 0).1, 0xFFFF_FFFF);
         assert_eq!(badge_colors(0xFFFF_FF00, 0).1, 0x0000_00FF);
-        assert_eq!(badge_colors(0xFFFF_0000, 0).1, 0xFFFF_FFFF, "red is dark enough for white");
+        assert_eq!(
+            badge_colors(0xFFFF_0000, 0).1,
+            0xFFFF_FFFF,
+            "red is dark enough for white"
+        );
         assert_eq!(badge_colors(0xFFFF_FFFF, 0).1, 0x0000_00FF);
         // Text set, background not: the text stays what the extension chose.
         assert_eq!(badge_colors(0, 0xFFFF_0000), (0x6666_66FF, 0xFF00_00FF));

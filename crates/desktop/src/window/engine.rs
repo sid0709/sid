@@ -21,7 +21,7 @@ impl BrowserWindow {
         self.publish_tasks();
         self.sync_annotations(window, cx);
         self.sync_web_app(window, cx);
-        if self.refresh_extensions(false) {
+        if self.refresh_extensions(false) | self.refresh_extension_actions() {
             cx.notify();
         }
         self.sync_extension_popup(cx);

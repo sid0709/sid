@@ -246,7 +246,9 @@ mod tests {
         assert!(!is_extension_command(50_001));
         // Chromium's own entries: Back, Reload, Inspect, an entry of the page ("custom content"),
         // a spelling suggestion, a user entry of CEF's.
-        for own in [33_000, 33_002, 40_300, 50_100, 47_000, 41_000, 26_500, 0, -1] {
+        for own in [
+            33_000, 33_002, 40_300, 50_100, 47_000, 41_000, 26_500, 0, -1,
+        ] {
             assert!(!is_extension_command(own), "{own}");
         }
     }

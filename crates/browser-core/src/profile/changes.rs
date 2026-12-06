@@ -149,10 +149,16 @@ mod tests {
         assert!(!previous.preferences.history_text.enabled);
         let mut edited = previous.clone();
         edited.preferences.history_text.enabled = true;
-        edited.preferences.history_text.set_exclusions("example.com");
+        edited
+            .preferences
+            .history_text
+            .set_exclusions("example.com");
         let mut stored = previous.clone();
         assert!(stored.apply_changes(&previous, &edited));
-        assert_eq!(stored.preferences.history_text, edited.preferences.history_text);
+        assert_eq!(
+            stored.preferences.history_text,
+            edited.preferences.history_text
+        );
     }
 
     #[test]
@@ -217,7 +223,8 @@ mod tests {
         let previous = Profile::default();
         assert!(previous.preferences.performance.limits().is_none());
         assert_eq!(previous.preferences.performance.discard_after(), None);
-        let older: Profile = serde_json::from_str("{\"preferences\":{\"performance\":{}}}").unwrap();
+        let older: Profile =
+            serde_json::from_str("{\"preferences\":{\"performance\":{}}}").unwrap();
         assert!(older.preferences.performance.limits().is_none());
         let mut edited = previous.clone();
         let performance = &mut edited.preferences.performance;
@@ -250,7 +257,10 @@ mod tests {
             change(&mut other);
             let mut target = stored.clone();
             assert!(target.apply_changes(&stored, &other));
-            assert_eq!(target.preferences.performance, other.preferences.performance);
+            assert_eq!(
+                target.preferences.performance,
+                other.preferences.performance
+            );
         }
     }
 
@@ -288,7 +298,11 @@ mod tests {
         // The profile is saved with them, and a profile with none saves the way it did.
         let text = serde_json::to_string(&stored).unwrap();
         assert!(text.contains("\"annotations\""));
-        assert!(!serde_json::to_string(&previous).unwrap().contains("annotations"));
+        assert!(
+            !serde_json::to_string(&previous)
+                .unwrap()
+                .contains("annotations")
+        );
         // A private window starts from the profile but keeps no highlights.
         assert!(stored.incognito().annotations.is_empty());
     }
@@ -310,15 +324,27 @@ mod tests {
         assert!(crate::web_apps::set_bounds(
             &mut moved.web_apps,
             &id,
-            crate::AppBounds { x: 5, y: 6, width: 900, height: 700 }
+            crate::AppBounds {
+                x: 5,
+                y: 6,
+                width: 900,
+                height: 700
+            }
         ));
         assert!(stored.apply_changes(&edited, &moved));
-        assert_eq!(stored.web_apps[0].bounds.map(|bounds| bounds.width), Some(900));
+        assert_eq!(
+            stored.web_apps[0].bounds.map(|bounds| bounds.width),
+            Some(900)
+        );
         let mut other = stored.clone();
         other.preferences.warn_on_quit = !other.preferences.warn_on_quit;
         assert!(stored.apply_changes(&moved, &other));
         assert_eq!(stored.web_apps.len(), 1);
-        assert!(!serde_json::to_string(&previous).unwrap().contains("web_apps"));
+        assert!(
+            !serde_json::to_string(&previous)
+                .unwrap()
+                .contains("web_apps")
+        );
         assert!(stored.incognito().web_apps.is_empty());
     }
 

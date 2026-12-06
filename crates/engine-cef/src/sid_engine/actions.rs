@@ -373,7 +373,11 @@ mod tests {
             parse_snapshot(&text).unwrap().actions[0].badge_background
         };
         assert_eq!(colour("4294901760"), 0xFFFF_0000);
-        assert_eq!(colour("-65536"), 0xFFFF_0000, "the same bits as a signed int");
+        assert_eq!(
+            colour("-65536"),
+            0xFFFF_0000,
+            "the same bits as a signed int"
+        );
         assert_eq!(colour("-16777216"), 0xFF00_0000);
         assert_eq!(colour("0"), 0);
         assert_eq!(colour("2147483648"), 0x8000_0000);
@@ -413,7 +417,16 @@ mod tests {
 
     #[test]
     fn what_is_not_a_json_object_is_not_a_snapshot_and_no_actions_is_an_empty_one() {
-        for junk in ["", "{", "[]", "null", "42", "\"actions\"", "not json", "\u{0}"] {
+        for junk in [
+            "",
+            "{",
+            "[]",
+            "null",
+            "42",
+            "\"actions\"",
+            "not json",
+            "\u{0}",
+        ] {
             assert_eq!(parse_snapshot(junk), None, "{junk:?}");
         }
         assert_eq!(parse_snapshot("{}"), Some(ActionSnapshot::default()));
@@ -446,8 +459,14 @@ mod tests {
                 .parse()
                 .unwrap()
         };
-        assert_eq!(RunOutcome::from_code(define("SID_ACTION_FAILED")), RunOutcome::Failed);
-        assert_eq!(RunOutcome::from_code(define("SID_ACTION_DONE")), RunOutcome::Done);
+        assert_eq!(
+            RunOutcome::from_code(define("SID_ACTION_FAILED")),
+            RunOutcome::Failed
+        );
+        assert_eq!(
+            RunOutcome::from_code(define("SID_ACTION_DONE")),
+            RunOutcome::Done
+        );
         assert_eq!(
             RunOutcome::from_code(define("SID_ACTION_SHOW_POPUP")),
             RunOutcome::ShowPopup

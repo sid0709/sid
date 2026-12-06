@@ -20,7 +20,7 @@ Sid (current code) and sid-browser were compared with Chrome, Edge, Safari, Fire
 ## Key findings
 
 1. **Sid's weapon is its AI agent.** Its AI category score is 90, higher than Chrome (60), Edge (57), Brave (55), Firefox (36) and Safari (31). The core is asking directly with Lasso, a Memory Vault that does not give secret values to the model, approval and asking back, and your own API key. Only Aside (95) is further ahead; sid-browser (78) is now behind. Outside AI, built-in ad blocking (partial only in Chrome and Edge, extensions in Safari and Firefox) and the newly added per-profile proxy stand out.
-2. **Everyday fundamentals are mostly closed.** The overall score excluding platforms is 86 for Sid and 70–80 for the other five major browsers. Of Sid's cells 38 are Partial, and 21 of those are features built on 2026-12-06 that nobody has run (their notes say "built, not run"). There is 1 item that 4 or more of them support but Sid lacks (an add-on store, which is not required) and 18 that it only half supports; most of those are built, not run, or need credentials, a licence, the owner's custom CEF build or a Windows or Linux machine to run on. Passwords and autofill (83) caught up on 2026-12-04, and page tools (88) did on 2026-12-04 and 2026-12-06 (compiled, not run).
+2. **Everyday fundamentals are mostly closed.** The overall score excluding platforms is 85 for Sid and 70–80 for the other five major browsers. Of Sid's cells 40 are Partial, and 23 of those are features built on 2026-12-06 that nobody has run (their notes say "built, not run"). There is 1 item that 4 or more of them support but Sid lacks (an add-on store, which is not required) and 18 that it only half supports; most of those are built, not run, or need credentials, a licence, the owner's custom CEF build or a Windows or Linux machine to run on. Passwords and autofill (83) caught up on 2026-12-04, and page tools (84) did on 2026-12-04 and 2026-12-06 (compiled, not run).
 3. **What is left needs outside help.** Signing needs a Developer ID, and update signatures a release key that no one has made yet (the in-app update added on 2026-12-04 trusts only the release's `SHA256SUMS` until then; the signature check, an optional background check and Go back were added on 2026-12-06, compiled, not run), Google's provider an API key (a dangerous site warning from two free lists was added on 2026-12-06, compiled, not run, and Google Web Risk with the person's own key is being added), the custom CEF build that the owner makes at the very end for H.264 and AAC (DRM stays out), the fingerprint patches and the extension badges, and Windows, Linux and Android machines to run the code written for them; external control (the `sid` page commands and `sid mcp`, with an approval per program) was added on 2026-12-05, compiled, not run ([external-control.md](../external-control.md)). [progress.md](progress.md) lists each with what it needs. Everything built on 2026-12-06 is unrun: [manual-checks.md](manual-checks.md) orders the owner's first run. On Windows and Linux popups still lose their opener.
 4. **sid-browser was the closest shortcut.** It was the model for much of the 2026-12-04 work, and the gap list notes its implementing files. Shared Rust code can be considered for reuse, but SwiftUI screens must be rewritten in GPUI.
 5. **Check the version before referring to sid-browser.** The latest commit e4b2a110 (2.124.0) deletes the Swift app and is moving to a Rust shell, so this comparison is based on the preceding 2.121.0 (ff2938f8). Even in 2.121.0 the service address is empty, so sync, dangerous site list and in-app update do not work, and mock keychain is used for cookie encryption.
@@ -32,7 +32,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 
 | Browser | ✅ Yes | 🟡 Partial | 🧩 Extension | 🖼️ UI only | — No | ❔ Unknown | Score |
 |---|---|---|---|---|---|---|---|
-| Sid | 147 | 38 | 0 | 0 | 3 | 6 | 86 |
+| Sid | 145 | 40 | 0 | 0 | 3 | 6 | 85 |
 | sid-browser | 126 | 24 | 0 | 3 | 36 | 5 | 71 |
 | Chrome | 133 | 36 | 7 | 0 | 18 | 0 | 80 |
 | Edge | 133 | 38 | 5 | 0 | 13 | 5 | 80 |
@@ -48,7 +48,7 @@ Platform features are excluded (194 features). Score: Yes = 1, Partial or Extens
 | [Platform and basics](features/01-platform-and-basics.md) (9) | 83 | 39 | 94 | 89 | 56 | 100 | 100 | 44 |
 | [Tabs and windows](features/02-tabs-and-windows.md) (24) | 100 | 88 | 83 | 90 | 88 | 90 | 92 | 92 |
 | [Address bar and search](features/03-address-bar-and-search.md) (16) | 100 | 84 | 88 | 88 | 63 | 97 | 97 | 69 |
-| [Page tools](features/04-page-tools.md) (25) | 88 | 70 | 86 | 90 | 90 | 80 | 78 | 64 |
+| [Page tools](features/04-page-tools.md) (25) | 84 | 70 | 86 | 90 | 90 | 80 | 78 | 64 |
 | [Bookmarks, history and downloads](features/05-bookmarks-history-and-downloads.md) (13) | 85 | 65 | 88 | 81 | 85 | 81 | 88 | 77 |
 | [Profiles and sync](features/06-profiles-and-sync.md) (10) | 80 | 55 | 85 | 75 | 75 | 90 | 80 | 65 |
 | [Passwords and autofill](features/07-passwords-and-autofill.md) (9) | 83 | 72 | 89 | 89 | 100 | 89 | 78 | 89 |

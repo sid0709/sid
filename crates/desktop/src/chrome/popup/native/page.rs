@@ -81,6 +81,13 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             |view, window, cx| view.translate_page(view.translation_target().0, window, cx),
         )
         .enabled(web),
+    ]);
+    // What extensions added to this menu (`chrome.contextMenus`), where Chromium made any.
+    entries.extend(super::extension_items::entries(
+        &browser.page_menu.extensions,
+        id,
+    ));
+    entries.extend([
         Separator,
         Entry::item("View Page Source", move |view, window, cx| {
             view.show_page_source(id, source, window, cx)
@@ -208,7 +215,10 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
     if menu.editable {
         let mut entries = spelling(menu, id);
         if browser.alias_for_focused_email(id) {
-            entries.push(Entry::item("Create a new email alias", BrowserWindow::create_and_fill_alias));
+            entries.push(Entry::item(
+                "Create a new email alias",
+                BrowserWindow::create_and_fill_alias,
+            ));
         }
         entries.extend([
             Entry::item("Autofill…", BrowserWindow::fill_page).enabled(browser.can_fill_page()),

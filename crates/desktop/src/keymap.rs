@@ -62,7 +62,10 @@ actions!(
 );
 
 #[cfg(target_os = "macos")]
-actions!(browser, [DockNewWindow, DockNewPrivateWindow, NewTorWindow]);
+actions!(browser, [DockNewWindow, DockNewPrivateWindow]);
+
+// The File menu has it on every system, so the action does too.
+actions!(browser, [NewTorWindow]);
 
 pub(crate) fn install(cx: &mut App) {
     let primary = if cfg!(target_os = "macos") {

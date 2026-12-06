@@ -29,8 +29,8 @@ pub mod web_apps;
 
 pub use annotations::{
     Annotation, Annotations, Found as AnnotationFound, HighlightColor,
-    LONGEST_NOTE as ANNOTATION_NOTE_LIMIT, PageAnnotations,
-    locate_all as locate_annotations, markdown as annotations_markdown, page_key as annotation_key,
+    LONGEST_NOTE as ANNOTATION_NOTE_LIMIT, PageAnnotations, locate_all as locate_annotations,
+    markdown as annotations_markdown, page_key as annotation_key,
 };
 pub use calc::instant_answer;
 pub use cookies::cookie_created_since;
@@ -40,10 +40,10 @@ pub use engine::{
     PageMedia, PageMenu, PageMenuItem, PermissionPrompt, RendererExit,
 };
 pub use gestures::{
-    Clock as MenuClock, DEFAULT_THRESHOLD as GESTURE_DEFAULT_THRESHOLD, Direction as GestureDirection,
-    GestureAction, GesturePreferences, MAX_THRESHOLD as GESTURE_MAX_THRESHOLD,
-    MIN_THRESHOLD as GESTURE_MIN_THRESHOLD, MenuHold, Release as MenuRelease,
-    patterns as gesture_patterns,
+    Clock as MenuClock, DEFAULT_THRESHOLD as GESTURE_DEFAULT_THRESHOLD,
+    Direction as GestureDirection, GestureAction, GesturePreferences,
+    MAX_THRESHOLD as GESTURE_MAX_THRESHOLD, MIN_THRESHOLD as GESTURE_MIN_THRESHOLD, MenuHold,
+    Release as MenuRelease, patterns as gesture_patterns,
 };
 pub use history_digest::history_digest;
 pub use internal::{
@@ -55,9 +55,6 @@ pub use omnibox::{
     search_address, web_address,
 };
 pub use preferences::AccountPreferences;
-pub use preferences::{
-    EngineIdentity, FingerprintLevel, engine_identity, seed_from_bytes, valid_seed,
-};
 pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
     AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DiaryEntry,
@@ -74,18 +71,20 @@ pub use preferences::{
     MIN_JS_HEAP_MB, MIN_KBPS, NetworkConditions, NetworkPreset, ResourceLimits, SLEEP_MINUTES,
     cpu_slowdown_factor, js_flags,
 };
+pub use preferences::{
+    EngineIdentity, FingerprintLevel, engine_identity, seed_from_bytes, valid_seed,
+};
+pub use preferences::{IpProtection, IpProtectionMode};
 pub use profile::{
     Bookmark, BookmarkBar, HISTORY_LIMIT, ImportMode, Link, Profile, ProfileFiles, ProfileSettings,
     ProfileTransfer, SearchEngine, Theme, TransferCounts, bookmark_tree, bookmarks_html,
 };
 pub use profile::{Clip, ClipKind, collections};
-pub use web_apps::{AppBounds, WebApp};
 pub use profiles::{ProfileDirectory, ProfileIdentity};
-pub use preferences::{IpProtection, IpProtectionMode};
 pub use proxy::{ProxyKind, ProxySettings};
 pub use routine::{
-    Action as RoutineAction, ImportError as RoutineImportError, Line as RoutineLine,
-    MAX_ROUTINES, Pause as RoutinePause, Routine, Step as RoutineStep, Target as RoutineTarget,
+    Action as RoutineAction, ImportError as RoutineImportError, Line as RoutineLine, MAX_ROUTINES,
+    Pause as RoutinePause, Routine, Step as RoutineStep, Target as RoutineTarget,
 };
 pub use schedule::build as build_schedule;
 pub use schedule::clip as clip_text;
@@ -99,6 +98,7 @@ pub use schedule::{
     Form as ScheduleForm, parse_time as parse_time_of_day, unique_id as unique_schedule_id,
 };
 pub use sensitive::{Sensitivity, is_secret_field};
+pub use web_apps::{AppBounds, WebApp};
 
 pub use session::Session;
 pub use shield_report::{REPORT_DAYS, ShieldDay, ShieldReport};

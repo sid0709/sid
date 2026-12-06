@@ -89,7 +89,12 @@ pub(super) fn apply(context: &RequestContext, route: ProxyRoute, private: bool) 
     let route = route.for_private(private);
     if let Some(port) = route.port() {
         let server = format!("socks5://127.0.0.1:{port}");
-        let proxy = set_proxy(context, "fixed_servers", Some(&server), matches!(route, ProxyRoute::Protection(_)));
+        let proxy = set_proxy(
+            context,
+            "fixed_servers",
+            Some(&server),
+            matches!(route, ProxyRoute::Protection(_)),
+        );
         // WebRTC would otherwise reach other computers around the proxy.
         let webrtc = set_text(context, WEBRTC, "disable_non_proxied_udp");
         write_preference(context, PREDICTION, &|value| {
@@ -133,7 +138,12 @@ pub(super) fn change(
     applied
 }
 
-fn set_proxy(context: &RequestContext, mode: &str, server: Option<&str>, include_loopback: bool) -> bool {
+fn set_proxy(
+    context: &RequestContext,
+    mode: &str,
+    server: Option<&str>,
+    include_loopback: bool,
+) -> bool {
     let Some(proxy) = dictionary_value_create() else {
         return false;
     };
@@ -146,7 +156,10 @@ fn set_proxy(context: &RequestContext, mode: &str, server: Option<&str>, include
     }
     if include_loopback {
         // Chromium otherwise exempts loopback destinations from explicit proxies.
-        proxy.set_string(Some(&CefString::from("bypass_list")), Some(&CefString::from("<-loopback>")));
+        proxy.set_string(
+            Some(&CefString::from("bypass_list")),
+            Some(&CefString::from("<-loopback>")),
+        );
     }
     write_preference(context, PROXY, &|value| {
         value.set_dictionary(Some(&mut proxy.clone()));
@@ -173,8 +186,17 @@ mod tests {
 
     #[test]
     fn the_account_relay_never_runs_in_private_contexts() {
-        assert_eq!(ProxyRoute::Protection(1234).for_private(false), ProxyRoute::Protection(1234));
-        assert_eq!(ProxyRoute::Protection(1234).for_private(true), ProxyRoute::Direct);
-        assert_eq!(ProxyRoute::Relay(1234).for_private(true), ProxyRoute::Relay(1234));
+        assert_eq!(
+            ProxyRoute::Protection(1234).for_private(false),
+            ProxyRoute::Protection(1234)
+        );
+        assert_eq!(
+            ProxyRoute::Protection(1234).for_private(true),
+            ProxyRoute::Direct
+        );
+        assert_eq!(
+            ProxyRoute::Relay(1234).for_private(true),
+            ProxyRoute::Relay(1234)
+        );
     }
 }

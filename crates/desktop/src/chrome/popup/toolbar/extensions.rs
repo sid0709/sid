@@ -82,7 +82,11 @@ pub(in crate::chrome::popup) fn extensions(
             let id = extension.id.clone();
             let pin_id = extension.id.clone();
             let pinned = extension.pinned;
-            let can_pin = extension.enabled && extension.has_action && extension.popup.is_some();
+            // A button with no popup page does something only where Sid's own engine can press it
+            // as Chrome does (`onClicked`); elsewhere it would only open the extension's details.
+            let can_pin = extension.enabled
+                && extension.has_action
+                && (extension.popup.is_some() || browser.engine.has_extension_actions());
             let picture = match extension
                 .icon
                 .as_deref()

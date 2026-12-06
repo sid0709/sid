@@ -69,7 +69,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "Sid가 실행 중인 모든 것(탭, 확장 프로그램, 보조 프로세스)의 합계입니다."
         }
         "Waiting for the list" => "목록을 기다리는 중",
-        "Chromium has not reported its tasks yet." => "Chromium이 아직 작업 목록을 보고하지 않았습니다.",
+        "Chromium has not reported its tasks yet." => {
+            "Chromium이 아직 작업 목록을 보고하지 않았습니다."
+        }
         "Memory {} · CPU {}%" => "메모리 {} · CPU {}%",
         "End process" => "프로세스 종료",
         // The status line.

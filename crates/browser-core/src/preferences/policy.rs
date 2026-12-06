@@ -153,7 +153,10 @@ impl ManagedPolicy {
             ("Filling addresses", self.autofill_address_enabled),
             ("Filling cards", self.autofill_credit_card_enabled),
             ("AI features", self.ai_features_enabled),
-            ("Account and sync", self.sync_disabled.map(|disabled| !disabled)),
+            (
+                "Account and sync",
+                self.sync_disabled.map(|disabled| !disabled),
+            ),
         ] {
             if let Some(enabled) = value {
                 entries.push((name, on_off(enabled, "Allowed", "Turned off")));

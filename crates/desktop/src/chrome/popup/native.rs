@@ -6,6 +6,7 @@ pub(super) use fallback::render;
 mod annotations;
 mod bookmarks;
 mod collections;
+mod extension_items;
 mod page;
 mod tabs;
 mod web_app;
@@ -143,9 +144,11 @@ pub(crate) fn show(
         } else {
             None
         };
+        let page_menu = popup == Popup::Page;
         // AppKit tracks menus in a nested event loop. Release GPUI's window borrow first.
         cx.spawn_in(window, async move |view, cx| {
-            if let Some(action) = anchor.show(entries) {
+            let chosen = anchor.show(entries);
+            if let Some(action) = chosen {
                 let _ = view.update_in(cx, |browser, window, cx| {
                     if browser.full_agent {
                         return;
@@ -163,6 +166,13 @@ pub(crate) fn show(
                         return;
                     }
                     action(browser, window, cx);
+                });
+            }
+            // Whatever ended the page menu, Chromium is not left waiting on it: an entry of an
+            // extension took its callback when it ran, and anything else lets it go here.
+            if page_menu {
+                let _ = view.update_in(cx, |browser, _window, _cx| {
+                    browser.engine.cancel_page_menu();
                 });
             }
         })

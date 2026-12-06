@@ -39,6 +39,10 @@ pub struct IpProtection {
 
 impl Default for IpProtection {
     fn default() -> Self {
-        Self { mode: IpProtectionMode::Off, relay: String::new(), direct_on_failure: true }
+        Self {
+            mode: IpProtectionMode::Off,
+            relay: String::new(),
+            direct_on_failure: true,
+        }
     }
 }

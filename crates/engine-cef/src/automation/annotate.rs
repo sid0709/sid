@@ -58,7 +58,10 @@ mod tests {
         assert_eq!(params["returnByValue"], json!(true));
         let expression = params["expression"].as_str().unwrap();
         assert!(expression.starts_with("((command, arg) =>"));
-        assert!(expression.contains(")(\"paint\", {\"items\""));
+        // The argument is the object as serde_json prints it, whose keys come sorted or in the order
+        // they were written, depending on a feature another crate of the build may turn on.
+        assert!(expression.contains(")(\"paint\", {\""));
+        assert!(expression.contains(r#""items":[{"#));
         // The note stays one string of the argument, quotes and all.
         assert!(expression.contains(r#"a \"note\""#));
     }

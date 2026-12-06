@@ -325,7 +325,10 @@ mod tests {
     fn a_page_the_engine_had_no_buttons_for_is_asked_again_soon_but_not_at_once() {
         let mut bar = ExtensionBar::default();
         let tab = two_tabs().0;
-        assert!(!bar.set_actions(tab, Some(0), None), "nothing before, nothing now");
+        assert!(
+            !bar.set_actions(tab, Some(0), None),
+            "nothing before, nothing now"
+        );
         assert!(!bar.actions_stale(tab, Some(0)), "just asked");
         bar.actions.asked_at = Some(Instant::now() - RETRY * 2);
         assert!(bar.actions_stale(tab, Some(0)), "asked a while ago");
@@ -359,7 +362,10 @@ mod tests {
         let first = bar.action_picture(ALPHA).expect("a real PNG decodes");
         bar.set_actions(tab, Some(1), snapshot(vec![with_picture]));
         let again = bar.action_picture(ALPHA).unwrap();
-        assert!(Arc::ptr_eq(&first, &again), "an unchanged picture is not decoded again");
+        assert!(
+            Arc::ptr_eq(&first, &again),
+            "an unchanged picture is not decoded again"
+        );
         // Bytes that are not a picture give no picture, and a button without one gives none.
         let broken = ExtensionAction {
             icon_png: Some(b"not a picture".to_vec()),

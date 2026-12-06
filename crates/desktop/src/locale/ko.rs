@@ -4,12 +4,14 @@ mod account;
 mod aliases;
 mod crash_reports;
 mod devtools;
+mod extension_menu;
 mod fingerprint;
 mod history_text;
 mod panel;
 mod parallel_runs;
 mod platform;
 mod script;
+mod send_tab_fill;
 mod settings;
 mod small_gaps;
 mod start;
@@ -314,7 +316,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| small_gaps::word(english))
                 .or_else(|| voice::word(english))
                 .or_else(|| platform::word(english))
-                .or_else(|| fingerprint::word(english));
+                .or_else(|| fingerprint::word(english))
+                .or_else(|| extension_menu::word(english))
+                .or_else(|| send_tab_fill::word(english));
         }
     })
 }

@@ -1,11 +1,11 @@
 mod account;
-mod ip_protection;
 mod agent;
 mod agent_settings;
 mod autofill;
 mod downloads;
 mod fingerprint;
 mod history_text;
+mod ip_protection;
 mod languages;
 mod lasso;
 mod limits;
@@ -25,7 +25,6 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 pub use account::AccountPreferences;
-pub use ip_protection::{IpProtection, IpProtectionMode};
 pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
 pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;
@@ -34,6 +33,7 @@ pub use fingerprint::{
     EngineIdentity, FingerprintLevel, engine_identity, seed_from_bytes, valid_seed,
 };
 pub use history_text::HistoryTextPreferences;
+pub use ip_protection::{IpProtection, IpProtectionMode};
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
 pub use limits::{

@@ -5,7 +5,8 @@ static HOSTS: RwLock<Option<HashSet<String>>> = RwLock::new(None);
 pub(super) fn load(folder: &Path) {
     let mut text = String::new();
     let maximum = 32 * 1024 * 1024;
-    let read = File::open(folder.join("easyprivacy.txt")).and_then(|file| file.take(maximum + 1).read_to_string(&mut text));
+    let read = File::open(folder.join("easyprivacy.txt"))
+        .and_then(|file| file.take(maximum + 1).read_to_string(&mut text));
     if read.is_ok_and(|length| length as u64 <= maximum) {
         let parsed = domains(&text);
         if !parsed.is_empty() {
@@ -22,23 +23,38 @@ pub fn tracker_host(host: &str) -> Option<bool> {
 }
 
 fn domains(list: &str) -> HashSet<String> {
-    list.lines().filter_map(|line| {
-        let (host, suffix) = line.trim().strip_prefix("||")?.split_once('^')?;
-        if !matches!(suffix, "" | "$third-party" | "$3p" | "$all") || !host.contains('.') || host.len() > 253 {
-            return None;
-        }
-        host.split('.').all(|label| !label.is_empty() && label.len() <= 63
-            && label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'))
-            .then(|| host.to_ascii_lowercase())
-    }).collect()
+    list.lines()
+        .filter_map(|line| {
+            let (host, suffix) = line.trim().strip_prefix("||")?.split_once('^')?;
+            if !matches!(suffix, "" | "$third-party" | "$3p" | "$all")
+                || !host.contains('.')
+                || host.len() > 253
+            {
+                return None;
+            }
+            host.split('.')
+                .all(|label| {
+                    !label.is_empty()
+                        && label.len() <= 63
+                        && label
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                })
+                .then(|| host.to_ascii_lowercase())
+        })
+        .collect()
 }
 
 fn matches_host(hosts: &HashSet<String>, host: &str) -> bool {
     let host = host.trim_end_matches('.').to_ascii_lowercase();
     let mut name = host.as_str();
     loop {
-        if hosts.contains(name) { return true; }
-        let Some((_, parent)) = name.split_once('.') else { return false; };
+        if hosts.contains(name) {
+            return true;
+        }
+        let Some((_, parent)) = name.split_once('.') else {
+            return false;
+        };
         name = parent;
     }
 }
@@ -49,7 +65,9 @@ mod tests {
 
     #[test]
     fn domain_wide_tracker_rules_match_by_label_boundary() {
-        let hosts = domains("||track.example^\n||third.example^$third-party\n||path.example/s^\n||dest.example^$script\n@@||allowed.example^\n");
+        let hosts = domains(
+            "||track.example^\n||third.example^$third-party\n||path.example/s^\n||dest.example^$script\n@@||allowed.example^\n",
+        );
         assert!(matches_host(&hosts, "Node.Track.Example."));
         assert!(matches_host(&hosts, "third.example"));
         assert!(!matches_host(&hosts, "nottrack.example"));

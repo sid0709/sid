@@ -90,11 +90,13 @@ impl Protection {
             Some(false) => return direct(host, port).await,
             Some(true) => {}
             None if fail_open(self.mode) => {
-                self.status.store(Status::DirectFallback as u8, Ordering::Relaxed);
+                self.status
+                    .store(Status::DirectFallback as u8, Ordering::Relaxed);
                 return direct(host, port).await;
             }
             None => {
-                self.status.store(Status::Unavailable as u8, Ordering::Relaxed);
+                self.status
+                    .store(Status::Unavailable as u8, Ordering::Relaxed);
                 return Err(io::ErrorKind::NotConnected.into());
             }
         }
@@ -295,7 +297,10 @@ mod tests {
         let mode = Mode::Trackers {
             direct_on_failure: true,
         };
-        assert_eq!(through_relay(mode, "tracking.example.com", &tracks), Some(true));
+        assert_eq!(
+            through_relay(mode, "tracking.example.com", &tracks),
+            Some(true)
+        );
         assert_eq!(through_relay(mode, "example.com", &tracks), Some(false));
         assert_eq!(through_relay(Mode::All, "example.com", &tracks), Some(true));
         assert_eq!(through_relay(mode, "example.com", &|_| None), None);

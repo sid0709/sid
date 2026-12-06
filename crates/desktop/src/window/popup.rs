@@ -103,6 +103,9 @@ impl BrowserWindow {
 
     pub(crate) fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
+        // A page menu that is closed without an extension's entry having run leaves nothing
+        // waiting in Chromium.
+        self.engine.cancel_page_menu();
         self.focus_page(window);
         cx.notify();
     }
