@@ -8,6 +8,7 @@ mod bookmarks;
 mod collections;
 mod page;
 mod tabs;
+mod web_app;
 
 use std::borrow::Cow;
 

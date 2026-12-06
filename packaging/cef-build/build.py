@@ -1194,7 +1194,8 @@ def run_engine(ctx: Context, say=print) -> None:
     patches = sid_patches(ctx.engine, ctx.host)
     files = sid_source_files(ctx.engine, ctx.host)
     has_tree = (ctx.cef_src / "patch" / "patch.cfg").is_file()
-    if not patches and not files and not has_tree:
+    registered_before = has_tree and any((ctx.cef_src / "patch" / "patches").glob("sid_*.patch"))
+    if not patches and not files and not registered_before:
         say("    no engine changes of Sid's in " + str(ctx.engine) + ": CEF is built as it is")
         return
     if not has_tree:

@@ -164,6 +164,12 @@ impl BrowserWindow {
             self.refresh_settings_page();
             return;
         }
+        // A fingerprint protection level can come with a copy and its seed never does: this
+        // profile makes its own.
+        next.preferences.web.ensure_fingerprint_seed(|| {
+            let mut bytes = [0u8; 8];
+            getrandom::fill(&mut bytes).ok().map(|()| bytes)
+        });
         // The pages' rules reach the engine as the settings pages send them; `save_profile`
         // sends the rest, which it reads back from the saved profile.
         if next.site_preferences != self.profile.site_preferences {

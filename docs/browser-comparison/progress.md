@@ -70,8 +70,8 @@ Not closed by this pass, by what each needs (the reasons are in the checklist's 
 - A change of structure first, meaning tabs in CEF's Chrome runtime style, a native drag source or GPUI accessibility: `b:ext-arch`, `f:cust-ext_pin`, `f:cust-ext_manage`, `f:cust-cws`, `f:fill-third_party`, `f:lib-download_drag`, `f:a11y-screen_reader`.
 - What CEF cannot do: `f:priv-fingerprint`, `f:a11y-live_caption`.
 - A run of the app, which these sessions do not do: `b:never-run` and `f:ai-voice`, `f:fill-passkeys`, `f:dev-webdriver`, `f:sys-notifications`, `f:perf-energy`, `f:page-pip`, `f:sys-media_keys`, `f:dev-builtin_pages`, `f:page-pdf_edit`, `f:ai-parallel`, `f:dev-responsive`, `f:sys-capture_hide`.
-- A decision: `f:plat-opensource` (copyright holder, and whether to publish), `f:page-web_apps`, `f:ai-schedules` (who approves a run with nobody there), `f:page-annotate`, `f:ai-record_replay`, `f:cust-gestures` (macOS fires the context menu when the right button goes down, so a page cannot tell a gesture from a menu), `f:priv-tor` (a Tor window without Tor Browser's protections would mislead).
-- Not attempted, nothing blocks it: `f:perf-limits`, `f:lib-collections`.
+- A decision: `f:plat-opensource` (copyright holder, and whether to publish), `f:ai-schedules` (who approves a run with nobody there), `f:ai-record_replay`, `f:cust-gestures` (macOS fires the context menu when the right button goes down, so a page cannot tell a gesture from a menu), `f:priv-tor` (a Tor window without Tor Browser's protections would mislead).
+- Built on 2026-12-06 by stream G1, compiled and unit-tested, not run: `f:perf-limits`, `f:lib-collections`, `f:page-annotate`, `f:page-web_apps` (see [progress/G1.md](progress/G1.md) for what each does and what only a run can settle).
 
 ## Documentation fixes
 

@@ -106,9 +106,16 @@
     flush();
     const control = event.target instanceof Element ? event.target.closest(INTERACTIVE) : null;
     if (!control) return;
+    // A label stands for the control it names: a tick box is ticked by its text.
+    if (control instanceof HTMLLabelElement) {
+      const named = control.control;
+      if (!named || (fieldOf(named) && !["checkbox", "radio"].includes(named.type))) return;
+      push({ kind: "click", target: describe(named) });
+      return;
+    }
     // Fields are entered by typing in them, selects by choosing: neither needs a click of its own.
     if (fieldOf(control) && !["checkbox", "radio"].includes(control.type)) return;
-    if (control instanceof HTMLSelectElement || control instanceof HTMLLabelElement) return;
+    if (control instanceof HTMLSelectElement) return;
     push({ kind: "click", target: describe(control) });
   };
   const onChange = (event) => {

@@ -16,6 +16,9 @@ impl Render for BrowserWindow {
         if self.private_lock.locked() {
             return self.lock_screen(cx).into_any_element();
         }
+        if self.web_app.is_some() {
+            return self.app_view(window, cx).into_any_element();
+        }
         if self.full_agent
             && let Some(agent) = &self.agent
         {
@@ -262,6 +265,7 @@ impl BrowserWindow {
             })
             .children(bookmarks::bar(self, rail_width > 0., palette, cx))
             .children(debugging_banner())
+            .children(self.tor_bar(palette, cx))
             .children(self.find_bar(palette, cx))
             .children(self.default_browser_bar(palette, cx))
             .children(self.https_fallback_bar(palette, cx))
@@ -301,7 +305,7 @@ fn debugging_banner() -> Option<Div> {
 }
 
 impl BrowserWindow {
-    fn key_handlers(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn key_handlers(&self, cx: &Context<Self>) -> Div {
         div()
             .key_context("Browser")
             .on_action(cx.listener(|view, _: &Back, _, _| view.command(NavigationCommand::Back)))
@@ -396,7 +400,7 @@ impl BrowserWindow {
     }
 }
 
-fn page_overlay(
+pub(super) fn page_overlay(
     browser: &BrowserWindow,
     popup: popup::Popup,
     width: f32,

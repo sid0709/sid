@@ -41,9 +41,11 @@ Do not install macOS, Xcode or Command Line Tools updates while it runs: Chromiu
 | Stage | What it does |
 |---|---|
 | `preflight` | Disk (150 GiB for official, 110 for fast), memory and swap, Xcode and its SDK against what Chromium 158 needs (SDK 15 or newer; read from Chromium's own build files at the pinned tag), the compiler runs, no other build running, power, the network. Prints the plan. |
+| `check` | Before anything big is downloaded: `engine/check_patches.py` asks whether Sid's engine patches fit this CEF and Chromium (only when there are patches and a checker; `--skip-check` leaves it out). See "Sid's own changes to the engine". |
 | `tools` | `git clone` of `depot_tools` and CEF's `automate-git.py` of the pinned branch (its sha256 is recorded; `--automate-sha256` pins it). |
 | `update` | `automate-git.py --branch=8127 --checkout=8900448 --arm64-build --no-chromium-history --with-pgo-profiles`: CEF at the commit, Chromium at its tag without the history behind it (30 GB, not 110). |
 | `sync` | `gclient sync --nohooks --no-history`, then `gclient runhooks` (toolchain, PGO profile). Repeats a failed network step. |
+| `engine` | Sid's own changes, when there are any: takes back the patches that changed since they went in, copies Sid's new files into the Chromium tree and puts its patches into CEF's patch list, after CEF's own. Does nothing when `packaging/cef-build/engine/` holds no patches or files. |
 | `configure` | CEF's own `tools/gclient_hook.py` (its patches and `gn gen`), with `GN_DEFINES` below; then the ThinLTO thread limit (see below). Stops if the PGO profile did not arrive. |
 | `build` | `autoninja -j <jobs> -C out/Release_GN_arm64 cefclient`. `cefclient` is the target CEF's own distribution is made from. |
 | `distrib` | CEF's `make_distrib.py --minimal --no-symbols --no-docs`, with `CEF_ARCHIVE_FORMAT=tar.bz2`: the same archive name and kind Spotify publishes. |
@@ -51,6 +53,21 @@ Do not install macOS, Xcode or Command Line Tools updates while it runs: Chromiu
 | `verify` | The self-check: layout, `archive.json` and its sha1, `include/cef_version.h`, the framework's version, decoder strings (a hint), `args.gn` has the codec arguments. |
 
 Afterwards: `export CEF_PATH=$HOME/sid-shell-cef/158.0.7-codecs/cef_macos_aarch64`, then `python3 packaging/build.py` (or `--cef-dist ~/sid-shell-cef/158.0.7-codecs`). Cargo rebuilds everything above `cef-dll-sys` when `CEF_PATH` changes.
+
+### Sid's own changes to the engine (`packaging/cef-build/engine/`)
+
+The same build can carry patches of Sid's own to Chromium and CEF (fingerprint protection, extension fidelity: stream P, `docs/engine-patches.md`). The script takes them from one folder in the layout of the reference app's engine, and a folder without patches or files changes nothing:
+
+| In `engine/` | What the script does with it |
+|---|---|
+| `patches/<part>/chromium/*.patch`, `patches/<part>/cef/*.patch` | `<part>` is `common` or the system (`macos`, `windows`, `linux`). Copied to `chromium/src/cef/patch/patches/sid_<kind>_<name>.patch` and listed in CEF's `patch.cfg` after CEF's own patches, so that CEF's patcher applies them when `configure` runs it. A patch that changed since it went in, or that touches a file CEF's own patches touch, is taken back first (`git apply --reverse`) and applied again (the reference app's note of 2026-11-05). A name is in one place only. |
+| `src/<part>/<path in the tree>` | New files, copied into `chromium/src` as they are (and only when they differ, so ninja does not compile an unchanged file again). |
+| `include/` | Headers the app and the engine share, copied to `chromium/src/cef/libcef/browser/sid/`. |
+| `REVISION` | A number raised on every change; kept in `sid-build.json` and in `CEF/CODECS.txt`. |
+| `check_patches.py` | Run by the `check` stage as `check_patches.py --cef-version <full> --system <os>`; exit 0 when every patch fits. |
+| `hooks.py` (optional) | `before(ctx, stage, say)` and `after(ctx, stage, say)`, called around every stage, for anything the layout above does not cover. |
+
+A change in the folder changes the fingerprint of `check`, `engine`, `configure`, `build` and the stages after them, so running the script again redoes exactly those: the checkout is not downloaded again and ninja compiles what the change touched. `--compile-first` builds the object files of Sid's own C++ (and of the files its patches change) before the rest, so that a patch that no longer fits fails minutes into the build, not hours; it is off by default because the reference app once saw a build compile everything twice with it, for a reason not found. `--engine-dir` points the script at another folder. To add a stage of your own, put its name in `STAGES` in `build.py` and give it a branch in `run_stage` and `describe_stage`.
 
 ### The GN arguments, and the pitfalls each avoids
 

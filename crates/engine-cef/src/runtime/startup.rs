@@ -153,12 +153,19 @@ impl Runtime {
         if self.is_quitting() {
             return Err(io::Error::other("Sid is shutting down"));
         }
-        let guest = matches!(storage, Storage::Guest | Storage::Incognito(_));
+        let guest = matches!(
+            storage,
+            Storage::Guest | Storage::Incognito(_) | Storage::Tor
+        );
         let group = match storage {
             Storage::Default => self.profile_context(0)?,
             Storage::Profile(id) => self.profile_context(id)?,
             Storage::Incognito(id) => self.incognito_context(id),
             Storage::Guest => self.private_context(0),
+            Storage::Tor => {
+                self.close_tor_network();
+                self.incognito_context(Self::TOR_NETWORK)
+            }
         };
         Ok(Engine::with_context(self.clone(), group, guest))
     }
@@ -206,6 +213,34 @@ impl Runtime {
         private.retain(|(_, group)| group.strong_count() > 0);
         private.push((profile, Rc::downgrade(&group)));
         group
+    }
+
+    /// The network of the Tor windows. It belongs to no profile.
+    const TOR_NETWORK: u64 = u64::MAX;
+
+    /// Makes sure the Tor windows' network exists and, until Tor says otherwise, has no way out: a
+    /// route that points where nothing listens, so that a request fails and never leaves from here.
+    fn close_tor_network(&self) {
+        self.0
+            .networks
+            .borrow_mut()
+            .entry(Self::TOR_NETWORK)
+            .or_insert_with(|| {
+                let network = ProfileNetwork::default();
+                network.set_route(ProxyRoute::Pending);
+                network
+            });
+    }
+
+    /// Opens the way out of the Tor windows through Tor's SOCKS listener on this loopback port
+    /// (`Some`), or closes it (`None`). Connections in use are closed either way. Chromium sends
+    /// the names of sites to the SOCKS proxy and looks up none, and loads no other way.
+    pub fn set_tor_route(&self, port: Option<u16>) {
+        self.close_tor_network();
+        self.set_proxy(
+            Self::TOR_NETWORK,
+            port.map_or(ProxyRoute::Pending, ProxyRoute::Relay),
+        );
     }
 
     fn network(&self, profile: u64) -> ProfileNetwork {

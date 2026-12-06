@@ -15,7 +15,7 @@ Written 2026-12-06 on a Mac: nothing here has run on Linux. The owner's CI run (
 | `flatpak/` | The manifest (permissions listed with reasons) and the zypak launcher. |
 | `install-user.sh` | Launcher and icons into `~/.local/share` for an unpacked tarball, no root. |
 | `smoke.sh` | The CI's "does it start" check (under `xvfb-run`). |
-| `tests/` | 79 unit tests (3 skip when `desktop-file-validate`, `appstreamcli` or `shellcheck` is missing). |
+| `tests/` | 87 unit tests (3 skip when `desktop-file-validate`, `appstreamcli` or `shellcheck` is missing); 8 of them are for `packaging/cross_check.py`. |
 
 ## Decisions taken where I could not ask
 

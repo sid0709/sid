@@ -158,6 +158,15 @@ class NoticesTests(unittest.TestCase):
             for needle in ("H.264, AAC", "Widevine (DRM) is not part of this build", "answers for", "158.0.8127.108"):
                 self.assertIn(needle, note)
 
+    def test_a_build_with_sids_engine_changes_names_them(self):
+        record = {"cef_version": "158.0.7+g1+chromium-158.0.1.1", "codecs": {"h264": True, "aac": True},
+                  "engine": {"revision": "7", "patches": ["sid_chromium_a", "sid_cef_b"], "files": 3}}
+        with tempfile.TemporaryDirectory() as folder:
+            files = dict(notices.notice_files(self.make_sdk(folder, record), "bundle", generate=False))
+        self.assertIn("revision 7 (2 patches, 3 files)", files["CEF/CODECS.txt"].decode())
+        plain = dict(notices.notice_files(self.make_sdk(tempfile.mkdtemp(), {"codecs": {"h264": True}}), "bundle", generate=False))
+        self.assertNotIn("Engine", plain["CEF/CODECS.txt"].decode())
+
     def test_the_written_files_land_where_asked(self):
         with tempfile.TemporaryDirectory() as folder:
             sdk = self.make_sdk(folder)

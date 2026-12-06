@@ -1814,6 +1814,7 @@ dependencies = [
  "tempfile",
  "time",
  "toml 0.8.23",
+ "tor-host",
  "unicode-linebreak",
  "unicode-segmentation",
  "ureq",
@@ -6694,6 +6695,17 @@ name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
+name = "tor-host"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "ring",
+ "tar",
+ "tempfile",
+]
 
 [[package]]
 name = "tower"

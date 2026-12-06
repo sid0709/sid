@@ -20,6 +20,7 @@ impl BrowserWindow {
         self.watch_shield_counts(cx);
         self.publish_tasks();
         self.sync_annotations(window, cx);
+        self.sync_web_app(window, cx);
         if self.refresh_extensions(false) {
             cx.notify();
         }
@@ -65,6 +66,10 @@ impl BrowserWindow {
         self.ask_about_downloads(window, cx);
         self.reserve_popup_ids();
         for event in self.engine.take_events() {
+            // A web app's window sends the links that leave the app to the browser.
+            let Some(event) = self.web_app_event(event, cx) else {
+                continue;
+            };
             match event {
                 EngineEvent::FindResult { tab, count, active } => {
                     self.find_result(tab, count, active, cx);

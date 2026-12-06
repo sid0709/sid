@@ -1,0 +1,32 @@
+diff --git third_party/blink/renderer/core/timezone/timezone_controller.cc third_party/blink/renderer/core/timezone/timezone_controller.cc
+--- third_party/blink/renderer/core/timezone/timezone_controller.cc
++++ third_party/blink/renderer/core/timezone/timezone_controller.cc
+@@ -22,6 +22,7 @@
+ #include "third_party/blink/renderer/core/workers/worker_backing_thread.h"
+ #include "third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.h"
+ #include "third_party/blink/renderer/core/workers/worker_thread.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/main_thread.h"
+ #include "third_party/blink/renderer/platform/scheduler/public/main_thread_scheduler.h"
+@@ -105,6 +106,9 @@ TimeZoneController::~TimeZoneController() = default;
+ 
+ // static
+ void TimeZoneController::Init() {
++  // Sid: a disguised profile's time zone, before any script
++  // (docs/privacy-plan.md, phase 6).
++  sid::FixTimeZone();
+   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+           blink::switches::kTopChromeWebUI) &&
+       base::FeatureList::IsEnabled(features::kWebUIBypassMojoConnections)) {
+@@ -250,6 +254,10 @@ bool TimeZoneController::SetIcuTimeZoneAndNotifyV8(const String& timezone_id) {
+ 
+ void TimeZoneController::OnTimeZoneChange(const String& timezone_id) {
+   DCHECK(IsMainThread());
++  // Sid: a disguised profile keeps its time zone when the Mac's changes.
++  if (sid::FixTimeZone()) {
++    return;
++  }
+ 
+   base::AutoLock locker(instance().lock_);
+ 

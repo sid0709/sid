@@ -146,6 +146,12 @@ pub(super) const COMMANDS: &[Command] = &[
         run: |view, window, cx| view.open_builtin("sid://settings/bookmarks", window, cx),
     },
     Command {
+        label: "Open Site as App",
+        keywords: "install web app pwa standalone window shortcut",
+        private: false,
+        run: |view, _, cx| view.open_site_as_app(cx),
+    },
+    Command {
         label: "Collections",
         keywords: "clips boards saved notes text pictures",
         private: false,

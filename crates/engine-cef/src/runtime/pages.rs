@@ -190,6 +190,7 @@ impl Engine {
                 self.popups.link(),
             );
             events.set_store_words(!self.guest && !self.group.private);
+            events.set_scope(self.app_scope.clone());
             let mut client = client::new(
                 events.clone(),
                 self.internal_pages

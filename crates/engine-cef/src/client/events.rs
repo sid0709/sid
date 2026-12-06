@@ -20,6 +20,9 @@ struct Target {
     /// Whether the Web Store's install button says Sid's name on this page: not in a private
     /// window, and not on a page an agent works on, which reads the Store as the Store wrote it.
     store_words: bool,
+    /// The origin a web app's window stays on, when this page belongs to one: a link to another
+    /// origin that the person follows is handed to the shell instead of being followed here.
+    scope: Option<String>,
 }
 
 impl Events {
@@ -38,6 +41,7 @@ impl Events {
                 popups,
                 silenced: false,
                 store_words: true,
+                scope: None,
             })),
             navigation,
         )
@@ -64,7 +68,10 @@ impl Events {
         popups: PopupLink,
     ) {
         self.1.retarget(tab, sender.clone());
-        let store_words = self.0.borrow().store_words;
+        let (store_words, scope) = {
+            let target = self.0.borrow();
+            (target.store_words, target.scope.clone())
+        };
         *self.0.borrow_mut() = Target {
             tab,
             sender,
@@ -72,6 +79,7 @@ impl Events {
             popups,
             silenced: false,
             store_words,
+            scope,
         };
     }
 
@@ -82,6 +90,15 @@ impl Events {
 
     pub(crate) fn set_store_words(&self, say: bool) {
         self.0.borrow_mut().store_words = say;
+    }
+
+    /// The origin of the web app this page belongs to, if it does.
+    pub(crate) fn scope(&self) -> Option<String> {
+        self.0.borrow().scope.clone()
+    }
+
+    pub(crate) fn set_scope(&self, scope: Option<String>) {
+        self.0.borrow_mut().scope = scope;
     }
 
     pub(crate) fn popups(&self) -> PopupLink {

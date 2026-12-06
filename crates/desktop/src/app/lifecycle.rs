@@ -31,11 +31,27 @@ pub(super) async fn poll_engine(
         }
         // CEF may deliver AppKit callbacks while pumping, outside the GPUI borrow.
         pump.run();
+        // An address of Sid's own that a launcher of a web app hands over (macOS) is the app to
+        // open and its profile; the rest are links to open as tabs.
+        let mut apps = Vec::new();
         let addresses: Vec<_> = incoming_urls
             .try_iter()
             .flatten()
-            .filter_map(|address| browser_core::web_address(&address))
+            .filter_map(|address| {
+                if let Some(app) = browser_core::web_apps::from_launch_address(&address) {
+                    apps.push(app);
+                    return None;
+                }
+                browser_core::web_address(&address)
+            })
             .collect();
+        for (address, profile) in apps {
+            let _ = cx.update(|cx| {
+                if let Err(error) = super::web_apps::launch(profile, &address, cx) {
+                    eprintln!("Sid: could not open the app: {error}");
+                }
+            });
+        }
         if !addresses.is_empty() {
             let _ = cx.update(|cx| {
                 let id = directory(cx).last_used;

@@ -114,11 +114,11 @@ def checks(which: str) -> List[Tuple[str, str, List[str]]]:
     ]
     desktop_windows = [
         ("desktop for Windows", WINDOWS_TARGET,
-         cargo_command("desktop", WINDOWS_TARGET, features=["engine-cef/check-only"])),
+         cargo_command("desktop", WINDOWS_TARGET, features=["engine-cef/check-only"], tests=True)),
     ]
     desktop_linux = [
         ("desktop for Linux", LINUX_TARGET,
-         cargo_command("desktop", LINUX_TARGET, features=["engine-cef/check-only"])),
+         cargo_command("desktop", LINUX_TARGET, features=["engine-cef/check-only"], tests=True)),
     ]
     groups = {"platform": platform, "engine": engine, "desktop-windows": desktop_windows,
               "desktop-linux": desktop_linux, "desktop": desktop_windows + desktop_linux,

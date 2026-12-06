@@ -25,6 +25,7 @@ mod text_fragment;
 mod threats;
 mod tracking;
 mod url_filter;
+pub mod web_apps;
 
 pub use annotations::{
     Annotation, Annotations, Found as AnnotationFound, HighlightColor,
@@ -78,6 +79,7 @@ pub use profile::{
     ProfileTransfer, SearchEngine, Theme, TransferCounts, bookmark_tree, bookmarks_html,
 };
 pub use profile::{Clip, ClipKind, collections};
+pub use web_apps::{AppBounds, WebApp};
 pub use profiles::{ProfileDirectory, ProfileIdentity};
 pub use preferences::{IpProtection, IpProtectionMode};
 pub use proxy::{ProxyKind, ProxySettings};

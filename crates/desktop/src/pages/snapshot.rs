@@ -77,6 +77,8 @@ pub(crate) struct PageSnapshot {
     pub(super) tasks_at: Option<std::time::Instant>,
     /// What was highlighted on pages, for the Highlights page; none in a private window.
     pub(super) annotations: browser_core::Annotations,
+    /// The sites the profile opens as apps.
+    pub(super) web_apps: Vec<browser_core::WebApp>,
 }
 
 impl PageSnapshot {
@@ -152,6 +154,7 @@ pub(super) fn snapshot(
         tasks: Vec::new(),
         tasks_at: None,
         annotations: profile.annotations.clone(),
+        web_apps: profile.web_apps.clone(),
     }
 }
 

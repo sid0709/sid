@@ -32,6 +32,37 @@ pub(crate) fn open_from_tab(
     1
 }
 
+/// Whether the navigation of a web app's page is a link that leaves the app: the person followed
+/// it (not a redirect, not the page's own script), it is a plain request for an address (a form
+/// that is sent keeps going where it was sent), it is for the page itself and not a frame in it,
+/// and it is for another origin than the app's. It is then not followed here: the shell is told
+/// to open it as a link, and the app's window stays where it was. Sign-in redirects and frames
+/// are not links the person followed, so they go on as they were.
+pub(crate) fn leaves_app(
+    events: &Events,
+    main: bool,
+    gesture: bool,
+    redirect: bool,
+    get: bool,
+    address: &str,
+) -> bool {
+    if !main || !gesture || redirect || !get {
+        return false;
+    }
+    let Some(scope) = events.scope() else {
+        return false;
+    };
+    if !browser_core::web_apps::leaves(&scope, address) {
+        return false;
+    }
+    events.send(EngineEvent::OpenLink(
+        events.id(),
+        address.to_owned(),
+        LinkTarget::Foreground,
+    ));
+    true
+}
+
 pub(crate) fn render_terminated(events: &Events, status: TerminationStatus) {
     events.send(EngineEvent::RendererTerminated(
         events.id(),
@@ -67,13 +98,17 @@ wrap_request_handler! {
             _browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
             request: Option<&mut Request>,
-            _gesture: c_int,
-            _redirect: c_int,
+            gesture: c_int,
+            redirect: c_int,
         ) -> c_int {
             let main = frame.is_some_and(|frame| frame.is_main() == 1);
+            let get = request
+                .as_ref()
+                .is_some_and(|request| CefString::from(&request.method()).to_string() == "GET");
             let address = request.map(|request| CefString::from(&request.url()).to_string());
             c_int::from(address.is_some_and(|address| {
-                crate::policy::stops_navigation(&self.events, main, &address)
+                leaves_app(&self.events, main, gesture != 0, redirect != 0, get, &address)
+                    || crate::policy::stops_navigation(&self.events, main, &address)
             }))
         }
 

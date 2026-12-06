@@ -605,7 +605,7 @@ mod tests {
                 url: "https://example.com/".into()
             })
         );
-        assert!(matches!(
+        assert!(
             parse(
                 "collection-item-edit",
                 &[
@@ -614,9 +614,9 @@ mod tests {
                     ("url", "https://example.com/"),
                     ("to", "nope")
                 ]
-            ),
-            None
-        ));
+            )
+            .is_none()
+        );
     }
 
     #[test]

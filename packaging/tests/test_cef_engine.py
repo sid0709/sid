@@ -14,6 +14,7 @@ from support import load
 
 cef = load("cef_build_engine", "packaging/cef-build/build.py")
 pipeline = load("cef_pipeline_stand_ins", "packaging/tests/test_cef_pipeline.py")
+pcef = pipeline.cef  # the copy of build.py that the stand-in pipeline runs
 
 FULL = "158.0.7+g8900448+chromium-158.0.8127.108"
 
@@ -223,10 +224,10 @@ class PipelineWithEngineTests(pipeline.PipelineTests):
         (self.engine / "hooks.py").write_text(
             "def before(ctx, stage, say):\n    open(%r, 'a').write('before ' + stage + '\\n')\n\n\ndef after(ctx, stage, say):\n    open(%r, 'a').write('after ' + stage + '\\n')\n"
             % (str(self.order), str(self.order)))
-        cef._HOOKS.clear()
+        pcef._HOOKS.clear()
 
     def tearDown(self):
-        cef._HOOKS.clear()
+        pcef._HOOKS.clear()
 
     def test_the_engine_goes_in_between_the_sync_and_the_configure(self):
         ctx = self.context(engine_dir=self.engine)
@@ -234,8 +235,8 @@ class PipelineWithEngineTests(pipeline.PipelineTests):
         text = self.order.read_text()
         self.assertIn("check --cef-version 158.0.7+g8900448+chromium-158.0.8127.108 --system macos", text)
         stages = [line.split(" ", 1)[1] for line in text.splitlines() if line.startswith("before ")]
-        self.assertEqual(stages, cef.STAGES)
-        self.assertEqual([line.split(" ", 1)[1] for line in text.splitlines() if line.startswith("after ")], cef.STAGES)
+        self.assertEqual(stages, pcef.STAGES)
+        self.assertEqual([line.split(" ", 1)[1] for line in text.splitlines() if line.startswith("after ")], pcef.STAGES)
         self.assertLess(text.index("check "), text.index("before tools"))
         # Files and patches are in the checkout before CEF's patcher (configure) ran.
         self.assertEqual((ctx.src / "third_party/blink/sid_identity.cc").read_text(), "// identity")
@@ -250,9 +251,9 @@ class PipelineWithEngineTests(pipeline.PipelineTests):
     def test_a_patch_that_does_not_fit_stops_the_run_before_anything_is_downloaded(self):
         (Path(self.folder) / "check_result").write_text("1")
         ctx = self.context(engine_dir=self.engine)
-        with self.assertRaises(cef.Failure):
+        with self.assertRaises(pcef.Failure):
             self.run_all(ctx)
-        state = cef.State(ctx.state_file)
+        state = pcef.State(ctx.state_file)
         self.assertEqual(state.stage("check")["status"], "failed")
         self.assertEqual(state.stage("update"), {})
         self.assertFalse(ctx.chromium_dir.exists())

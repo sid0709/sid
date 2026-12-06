@@ -17,13 +17,15 @@ pub(crate) enum WindowProfile {
     Guest,
     /// A private window of a profile.
     Incognito(u64),
+    /// A private window whose pages go out through Tor and nowhere else (`app::tor`).
+    Tor,
 }
 
 impl WindowProfile {
     pub(crate) fn id(self) -> Option<u64> {
         match self {
             Self::Regular(id) => Some(id),
-            Self::Guest | Self::Incognito(_) => None,
+            Self::Guest | Self::Incognito(_) | Self::Tor => None,
         }
     }
 
@@ -34,7 +36,7 @@ impl WindowProfile {
     pub(crate) fn source_id(self) -> Option<u64> {
         match self {
             Self::Regular(id) | Self::Incognito(id) => Some(id),
-            Self::Guest => None,
+            Self::Guest | Self::Tor => None,
         }
     }
 
@@ -83,6 +85,16 @@ pub(crate) fn profile_is_open(id: u64, cx: &App) -> bool {
                 .iter()
                 .any(|window| open.contains(&(*window).into()))
         })
+        // A web app's window is the profile's too, though it is none of its browser windows.
+        || cx
+            .windows()
+            .into_iter()
+            .filter_map(|window| window.downcast::<BrowserWindow>())
+            .any(|window| {
+                window.read(cx).is_ok_and(|browser| {
+                    browser.web_app_id().is_some() && browser.kind.id() == Some(id)
+                })
+            })
         || cx
             .windows()
             .into_iter()
@@ -189,7 +201,7 @@ pub(crate) fn open_window_with_tabs(
     tabs: Tabs,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
-    if matches!(kind, WindowProfile::Incognito(_))
+    if matches!(kind, WindowProfile::Incognito(_) | WindowProfile::Tor)
         && !cx
             .global::<super::RuntimeSettings>()
             .policy()
@@ -222,7 +234,7 @@ pub(crate) fn open_transfer_window(
 /// display that corner is on, or in the middle of the screen without an `origin`. GPUI measures
 /// where a window is from the corner of the display it is on, on macOS; elsewhere from the corner
 /// of the screen.
-fn window_place(
+pub(super) fn window_place(
     size: Size<Pixels>,
     origin: Option<Point<Pixels>>,
     cx: &App,
@@ -344,6 +356,7 @@ fn open_window(
         WindowProfile::Regular(id) => Storage::Profile(id),
         WindowProfile::Incognito(id) => Storage::Incognito(id),
         WindowProfile::Guest => Storage::Guest,
+        WindowProfile::Tor => Storage::Tor,
     })?;
     show_window(kind, tabs, store, engine, cx)
 }
@@ -393,6 +406,7 @@ fn show_window_at(
                     WindowProfile::Regular(_) => "Sid",
                     WindowProfile::Incognito(_) => "Start Page — Sid Incognito",
                     WindowProfile::Guest => "Start Page — Sid Guest",
+                    WindowProfile::Tor => "Start Page — Sid Tor",
                 }
                 .into(),
             ),
@@ -416,7 +430,10 @@ fn show_window_at(
             .or_default()
             .push(window);
     }
-    super::proxy::opened(kind.network(), cx);
+    // A Tor window has no profile, and no profile's proxy to start for it.
+    if !matches!(kind, WindowProfile::Tor) {
+        super::proxy::opened(kind.network(), cx);
+    }
     Ok(window)
 }
 

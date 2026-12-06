@@ -175,10 +175,7 @@ wrap_permission_handler! {
 /// The labels of the permissions in `requested`, or `None` when it asks for one that is not listed.
 /// The raw value of a CEF enum is `u32` on the Mac and Linux and `i32` on Windows, so the choices
 /// may be of either.
-fn description<T: Copy>(
-    requested: u32,
-    choices: &[(T, &'static str)],
-) -> Option<Vec<&'static str>>
+fn description<T: Copy>(requested: u32, choices: &[(T, &'static str)]) -> Option<Vec<&'static str>>
 where
     u32: TryFrom<T>,
 {

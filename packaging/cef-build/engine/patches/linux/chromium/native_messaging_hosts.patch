@@ -1,0 +1,63 @@
+diff --git chrome/browser/extensions/api/messaging/launch_context_posix.cc chrome/browser/extensions/api/messaging/launch_context_posix.cc
+--- chrome/browser/extensions/api/messaging/launch_context_posix.cc
++++ chrome/browser/extensions/api/messaging/launch_context_posix.cc
+@@ -20,6 +20,11 @@
+ #include "chrome/common/chrome_paths.h"
+ #include "net/base/file_stream.h"
+ 
++#if BUILDFLAG(IS_LINUX)
++#include "base/environment.h"
++#include "base/nix/xdg_util.h"
++#endif
++
+ namespace extensions {
+ 
+ namespace {
+@@ -35,6 +40,35 @@ base::FilePath FindManifestInDir(int dir_key, const std::string& host_name) {
+   return base::FilePath();
+ }
+ 
++#if BUILDFLAG(IS_LINUX)
++// Sid: a native messaging host is registered by its installer in the folder
++// of each browser the installer knows, and none knows this one, so an
++// extension brought from Google Chrome would find no host here. The extensions
++// are Chrome's own, with the ids a host's manifest allows, so the host a person
++// installed for Chrome is the one meant: Chrome's folders on Linux are read
++// after this browser's own, which still come first
++// (docs/cross-platform-plan.md, C8; the Mac's in macos/).
++base::FilePath FindManifestForGoogleChrome(const std::string& host_name,
++                                           bool allow_user_level_hosts) {
++  const std::string file_name = host_name + ".json";
++  if (allow_user_level_hosts) {
++    std::unique_ptr<base::Environment> env(base::Environment::Create());
++    base::FilePath path =
++        base::nix::GetXDGDirectory(env.get(), base::nix::kXdgConfigHomeEnvVar,
++                                   base::nix::kDotConfigDir)
++            .Append("google-chrome")
++            .Append("NativeMessagingHosts")
++            .Append(file_name);
++    if (base::PathExists(path)) {
++      return path;
++    }
++  }
++  base::FilePath path =
++      base::FilePath("/etc/opt/chrome/native-messaging-hosts").Append(file_name);
++  return base::PathExists(path) ? path : base::FilePath();
++}
++#endif  // BUILDFLAG(IS_LINUX)
++
+ }  // namespace
+ 
+ // static
+@@ -48,6 +82,11 @@ base::FilePath LaunchContext::FindManifest(const std::string& host_name,
+   if (result.empty()) {
+     result = FindManifestInDir(chrome::DIR_NATIVE_MESSAGING, host_name);
+   }
++#if BUILDFLAG(IS_LINUX)
++  if (result.empty()) {
++    result = FindManifestForGoogleChrome(host_name, allow_user_level_hosts);
++  }
++#endif
+ 
+   if (result.empty()) {
+     error_message = "Can't find native messaging host " + host_name;

@@ -1,0 +1,37 @@
+diff --git third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+--- third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
++++ third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc
+@@ -137,6 +137,7 @@
+ #include "third_party/blink/renderer/modules/webgl/webgl_vertex_array_object.h"
+ #include "third_party/blink/renderer/modules/webgl/webgl_vertex_array_object_oes.h"
+ #include "third_party/blink/renderer/modules/xr/xr_system.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+ #include "third_party/blink/renderer/platform/bindings/script_state.h"
+ #include "third_party/blink/renderer/platform/graphics/accelerated_static_bitmap_image.h"
+@@ -4295,8 +4296,10 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
+       return ScriptValue::CreateNull(script_state->GetIsolate());
+     case WebGLDebugRendererInfo::kUnmaskedRendererWebgl:
+       if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
++        // Sid: a disguised profile's chip (docs/privacy-plan.md, phase 6).
+         return WebGLAny(script_state,
+-                        String(ContextGL()->GetString(GL_RENDERER)));
++                        sid::GpuRenderer(
++                            String(ContextGL()->GetString(GL_RENDERER))));
+       }
+       SynthesizeGLError(
+           GL_INVALID_ENUM, "getParameter",
+@@ -5453,6 +5456,13 @@ void WebGLRenderingContextBase::ReadPixelsHelper(GLint x,
+     }
+     ContextGL()->ReadPixels(x, y, width, height, format, type, data);
+   }
++  // Sid: a disguised profile's canvas noise (docs/privacy-plan.md, phase 6),
++  // in RGBA bytes, rows of `width` pixels.
++  if (format == GL_RGBA && type == GL_UNSIGNED_BYTE && pack_alignment_ <= 4) {
++    sid::NoiseRgba(
++        pixels->ByteSpanMaybeShared().subspan(offset_in_bytes.ValueOrDie()),
++        width, height, x, y);
++  }
+ }
+ 
+ void WebGLRenderingContextBase::RenderbufferStorageImpl(

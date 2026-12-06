@@ -9,7 +9,7 @@ pub(crate) mod permissions;
 mod popup;
 
 pub(crate) use events::Events;
-pub(crate) use navigation::{open_from_tab, render_terminated};
+pub(crate) use navigation::{leaves_app, open_from_tab, render_terminated};
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(crate) mod keyboard;

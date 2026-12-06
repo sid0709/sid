@@ -28,6 +28,8 @@ mod tab_transfer;
 mod tasks;
 mod collections;
 mod annotations;
+mod web_app;
+mod app_list;
 
 pub(crate) mod drag;
 mod navigation;
@@ -56,6 +58,7 @@ mod gestures;
 mod routines;
 pub(crate) mod runs;
 mod scheduled;
+mod tor;
 mod screen;
 mod settings;
 mod shortcuts;
@@ -68,6 +71,7 @@ mod view;
 
 pub(crate) use bookmark_folders::BookmarkEdit;
 pub(crate) use annotations::AnnotationEdit;
+pub(crate) use app_list::WebAppEdit;
 pub(crate) use collections::{Clipping, CollectionEdit};
 pub(crate) use profile::ProfileWriter;
 pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
@@ -167,6 +171,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) full_agent: bool,
     /// Highlights on the page that is open: what was painted, and where to scroll to.
     pub(crate) annotations: annotations::AnnotationState,
+    /// Set when this window is a web app's: a site in a window of its own, with no tabs or toolbar.
+    pub(crate) web_app: Option<web_app::WebAppMode>,
     pub(crate) full_run: Option<Run>,
     /// What the Full Agent's missions keep of each other, for the next one.
     full_chat: crate::sidebar::agent::Chat,
@@ -318,6 +324,7 @@ impl BrowserWindow {
             agent: None,
             full_agent: false,
             annotations: Default::default(),
+            web_app: None,
             full_run: None,
             full_chat: Default::default(),
             page_focus: cx.focus_handle(),
@@ -493,7 +500,9 @@ impl BrowserWindow {
             if let Some(run) = self.full_run.take() {
                 run.cleanup(&mut self.engine);
             }
+            // A web app's window is not one the profile restores.
             if !self.kind.is_private()
+                && self.web_app.is_none()
                 && let Some(disk) = &self.disk
             {
                 disk.close(self.tabs.snapshot(), quitting);
@@ -517,6 +526,12 @@ impl BrowserWindow {
     }
 
     fn refresh_selected(&self, window: &mut Window, cx: &mut Context<Self>) {
+        // A web app's window is named for the app.
+        if let Some(app) = &self.web_app {
+            window.set_window_title(&app.name);
+            cx.notify();
+            return;
+        }
         if !self.address.read(cx).focus_handle(cx).is_focused(window) {
             self.sync_address(cx);
         }
@@ -532,6 +547,7 @@ impl BrowserWindow {
                 app::WindowProfile::Regular(_) => "Sid",
                 app::WindowProfile::Guest => "Sid Guest",
                 app::WindowProfile::Incognito(_) => "Sid Incognito",
+                app::WindowProfile::Tor => "Sid Tor",
             };
             window.set_window_title(&format!("{title} — {app}"));
         } else {
@@ -555,6 +571,7 @@ impl BrowserWindow {
             .map_or_else(
                 || match self.kind {
                     app::WindowProfile::Incognito(_) => "Incognito".into(),
+                    app::WindowProfile::Tor => "Tor".into(),
                     _ => "Guest".into(),
                 },
                 |profile| profile.name.clone().into(),
@@ -573,8 +590,11 @@ impl BrowserWindow {
     /// included: what the app itself would ask about the person's browsing is then not
     /// asked, as it would not take the proxy.
     pub(crate) fn uses_proxy(&self, cx: &gpui::App) -> bool {
-        self.kind
-            .source_id()
+        // A Tor window goes out through Tor, and the app asks nothing about it on its own.
+        matches!(self.kind, app::WindowProfile::Tor)
+            || self
+                .kind
+                .source_id()
             .and_then(|id| app::directory(cx).get(id))
             .is_some_and(|profile| profile.proxy.is_some())
     }
@@ -582,6 +602,11 @@ impl BrowserWindow {
     /// The way out of the app's own requests about this window's browsing: the one its
     /// pages take.
     pub(crate) fn network_route(&self, cx: &gpui::App) -> app::proxy::AppRoute {
+        // What the app would ask for a Tor window it would ask from this computer, not through
+        // Tor: so it asks nothing.
+        if matches!(self.kind, app::WindowProfile::Tor) {
+            return app::proxy::AppRoute::Closed;
+        }
         app::proxy::route(self.kind.source_id(), cx)
     }
 

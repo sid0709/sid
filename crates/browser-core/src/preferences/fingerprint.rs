@@ -22,6 +22,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::WebPreferences;
+
 /// How much a profile's pages are kept from measuring this computer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -152,6 +154,24 @@ pub fn valid_seed(seed: &str) -> bool {
 /// A seed made of 64 random bits.
 pub fn seed_from_bytes(bytes: [u8; 8]) -> String {
     format!("{:016x}", u64::from_be_bytes(bytes))
+}
+
+impl WebPreferences {
+    /// Gives a profile whose level is on a seed of its own when it has none (or has one that is
+    /// not 16 lowercase hex digits), made from the 64 random bits `random` gives. A level can
+    /// arrive without its seed (a copy of another profile carries the level and never the
+    /// seed), and each profile makes its own. False only when a seed was needed and `random`
+    /// could not give one; the preferences are then as they were.
+    pub fn ensure_fingerprint_seed(&mut self, random: impl FnOnce() -> Option<[u8; 8]>) -> bool {
+        if !self.fingerprint.is_on() || valid_seed(&self.fingerprint_seed) {
+            return true;
+        }
+        let Some(bytes) = random() else {
+            return false;
+        };
+        self.fingerprint_seed = seed_from_bytes(bytes);
+        true
+    }
 }
 
 /// RFC 4648 base64 with the standard alphabet and padding.
@@ -425,6 +445,37 @@ mod tests {
             engine_identity(web.fingerprint, &web.fingerprint_seed, &web.time_zone, 8),
             None
         );
+    }
+
+    #[test]
+    fn a_profile_that_has_a_level_and_no_seed_makes_its_own_once() {
+        let mut web = WebPreferences::default();
+        // Off needs none, and asks for none.
+        assert!(web.ensure_fingerprint_seed(|| panic!("no seed is needed")));
+        assert!(web.fingerprint_seed.is_empty());
+        // A level that arrived with no seed.
+        web.fingerprint = FingerprintLevel::Standard;
+        assert!(web.ensure_fingerprint_seed(|| Some([1, 35, 69, 103, 137, 171, 205, 239])));
+        assert_eq!(web.fingerprint_seed, SEED);
+        // Once it has one it keeps it, whatever the source would give now.
+        assert!(
+            web.ensure_fingerprint_seed(|| None),
+            "it has one, so a source with no bits does not matter"
+        );
+        assert!(web.ensure_fingerprint_seed(|| panic!("it has one")));
+        assert_eq!(web.fingerprint_seed, SEED);
+        // A seed that is no seed is replaced; with no random bits the preferences stay as they were.
+        web.fingerprint_seed = "ABC".into();
+        assert!(!web.ensure_fingerprint_seed(|| None));
+        assert_eq!(web.fingerprint_seed, "ABC");
+        assert!(web.ensure_fingerprint_seed(|| Some([0xff; 8])));
+        assert_eq!(web.fingerprint_seed, "ffffffffffffffff");
+        // Going Off and back does not need a new one.
+        web.fingerprint = FingerprintLevel::Off;
+        assert!(web.ensure_fingerprint_seed(|| panic!("off needs none")));
+        web.fingerprint = FingerprintLevel::Strong;
+        assert!(web.ensure_fingerprint_seed(|| panic!("it has one")));
+        assert_eq!(web.fingerprint_seed, "ffffffffffffffff");
     }
 
     #[test]

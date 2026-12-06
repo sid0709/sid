@@ -139,11 +139,14 @@ impl BrowserWindow {
                 }
                 Operation::Collections(edit) => self.edit_collections(edit, window, cx),
                 Operation::Annotations(edit) => self.edit_annotations(edit, window, cx),
+                Operation::WebApps(edit) => self.edit_web_apps(edit, false, cx),
                 Operation::SetJsHeapLimit(megabytes) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()
                         .set_js_heap_limit(megabytes);
-                    self.internal_pages
-                        .status("The script memory limit changes when Sid starts again.", false);
+                    self.internal_pages.status(
+                        "The script memory limit changes when Sid starts again.",
+                        false,
+                    );
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
                 }
@@ -226,6 +229,7 @@ impl BrowserWindow {
                 Operation::ExportBookmarks => self.export_bookmarks(cx),
                 Operation::Bookmarks(edit) => self.edit_bookmark_folders(edit, cx),
                 Operation::Control(action) => self.run_control_action(action, cx),
+                Operation::Tor(action) => crate::app::tor::act(action, cx),
                 Operation::Routine(action) => {
                     use crate::pages::RoutineAction;
                     match action {

@@ -147,7 +147,11 @@ mod tests {
     #[test]
     fn the_tasks_start_a_window_and_a_private_window() {
         let list = build(true, &[]);
-        let arguments: Vec<_> = list.tasks.iter().map(|task| task.arguments.as_str()).collect();
+        let arguments: Vec<_> = list
+            .tasks
+            .iter()
+            .map(|task| task.arguments.as_str())
+            .collect();
         assert_eq!(arguments, ["--new-window", "--new-private-window"]);
         assert_eq!(list.recent_title, "Recently closed");
         let without = build(false, &[]);
@@ -169,7 +173,10 @@ mod tests {
             },
             ClosedRecord::Tab(tab("New", "https://new.example/")),
         ];
-        let urls: Vec<_> = recent_pages(&closed).into_iter().map(|page| page.url).collect();
+        let urls: Vec<_> = recent_pages(&closed)
+            .into_iter()
+            .map(|page| page.url)
+            .collect();
         assert_eq!(
             urls,
             [

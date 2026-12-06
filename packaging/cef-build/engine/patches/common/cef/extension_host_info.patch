@@ -1,0 +1,50 @@
+diff --git libcef/browser/browser_info_manager.cc libcef/browser/browser_info_manager.cc
+--- libcef/browser/browser_info_manager.cc
++++ libcef/browser/browser_info_manager.cc
+@@ -26,6 +26,8 @@
+ #include "content/public/browser/web_ui.h"
+ #include "content/public/browser/web_ui_controller.h"
+ #include "content/public/common/url_constants.h"
++#include "extensions/browser/view_type_utils.h"
++#include "extensions/common/mojom/view_type.mojom.h"
+ 
+ namespace {
+ 
+@@ -642,6 +644,37 @@ bool CefBrowserInfoManager::IsExcludedFrameHost(content::RenderFrameHost* rfh) {
+     return true;
+   }
+ 
++  // Sid: an extension's own page that is no tab (the popup of its button,
++  // its side panel, its offscreen document, a background page) lives in a
++  // WebContents that Chromium's extension system makes and owns. No
++  // CefBrowser is ever made for it, so nothing ever answered its renderer's
++  // GetNewBrowserInfo: the renderer's main thread waited out the whole
++  // timeout before the page could start to load, and the popup of every
++  // extension took two seconds to open (docs/engine-hosting-plan.md,
++  // 2026-11-16). The type is set when the host makes its WebContents, before
++  // any renderer exists, and such a page was treated as excluded once the
++  // timeout had run anyway; it is now told so at once.
++  //
++  // DevTools docked in a tab (chromium/devtools_docking.patch) are the same
++  // case: their frontend's WebContents is DevToolsWindow's own, shown in the
++  // inspected tab, so the DevTools window for which CEF would make a
++  // CefBrowser is never made, and DevTools took two seconds to open
++  // (2026-11-22). DevToolsWindow sets the type in its constructor, before
++  // the frontend has a renderer.
++  switch (extensions::GetViewType(web_contents)) {
++    case extensions::mojom::ViewType::kExtensionPopup:
++    case extensions::mojom::ViewType::kExtensionSidePanel:
++    case extensions::mojom::ViewType::kOffscreenDocument:
++    case extensions::mojom::ViewType::kExtensionBackgroundPage:
++    case extensions::mojom::ViewType::kDeveloperTools:
++      if (!CefBrowserHostBase::GetBrowserForHost(rfh)) {
++        return true;
++      }
++      break;
++    default:
++      break;
++  }
++
+   const bool is_browser_process_guest = IsBrowserPluginGuest(web_contents);
+   if (is_browser_process_guest) {
+     return true;

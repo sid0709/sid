@@ -34,9 +34,11 @@ mod onboarding;
 mod profile_state;
 pub(crate) mod proxy;
 pub(crate) mod schedules;
+pub(crate) mod tor;
 pub(crate) mod shields;
 mod threats;
 pub(crate) mod updates;
+pub(crate) mod web_apps;
 mod window_buttons;
 
 pub(crate) use lifecycle::request_quit;
@@ -217,6 +219,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         updates::start(cx);
         crash_reports::start(crash_reports, cx);
         schedules::start(cx);
+        tor::start(cx);
         #[cfg(unix)]
         {
             let data = cx.global::<Profiles>().root.clone();

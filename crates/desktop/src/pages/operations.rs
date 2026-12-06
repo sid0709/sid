@@ -117,12 +117,16 @@ pub(crate) enum Operation {
     Collections(crate::window::CollectionEdit),
     /// A change to the highlights, or a file or text made of them, or a page to go to.
     Annotations(crate::window::AnnotationEdit),
+    /// A change to the profile's web apps.
+    WebApps(crate::window::WebAppEdit),
     /// Other programs using Sid.
     Control(ControlAction),
     /// A scheduled task to run now, or an action of a run that waits for a yes.
     Schedule(ScheduleAction),
     /// Replay a recorded routine, or turn it into a prompt.
     Routine(RoutineAction),
+    /// Open a Tor window, install Tor, or start it again.
+    Tor(crate::app::tor::Action),
 }
 
 impl State {
@@ -292,6 +296,12 @@ impl State {
                 };
                 Operation::Bookmarks(edit)
             }
+            (action, _) if action.starts_with("webapp-") && !self.snapshot.guest => {
+                let Some(edit) = crate::window::WebAppEdit::parse(action, &field) else {
+                    return false;
+                };
+                Operation::WebApps(edit)
+            }
             (action, _) if action.starts_with("annotation-") && !self.snapshot.guest => {
                 let Some(edit) = crate::window::AnnotationEdit::parse(action, &field) else {
                     return false;
@@ -394,6 +404,15 @@ impl State {
                     return false;
                 };
                 Operation::Routine(operation)
+            }
+            ("tor-open", "open") if !self.snapshot.guest => {
+                Operation::Tor(crate::app::tor::Action::Open)
+            }
+            ("tor-install", "install") if !self.snapshot.guest => {
+                Operation::Tor(crate::app::tor::Action::Install)
+            }
+            ("tor-retry", "retry") if !self.snapshot.guest => {
+                Operation::Tor(crate::app::tor::Action::Retry)
             }
             ("cli-install", "install") => Operation::InstallCommand,
             ("secure-dns", key) if !self.snapshot.guest && self.snapshot.secure_dns.is_some() => {

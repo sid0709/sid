@@ -1,6 +1,6 @@
 //! The fingerprint protection choice of Settings > Privacy.
 
-use browser_core::{FingerprintLevel, WebPreferences, seed_from_bytes, valid_seed};
+use browser_core::{FingerprintLevel, WebPreferences};
 
 use crate::pages::PageSnapshot;
 
@@ -12,44 +12,43 @@ impl PageSnapshot {
     /// has no such setting, and its seed is made for the run by the engine) or when the computer
     /// has no random bits to give.
     pub(super) fn change_fingerprint(&mut self, value: &str) -> bool {
-        !self.guest && set_level(&mut self.preferences.web, value, random_seed)
+        !self.guest && set_level(&mut self.preferences.web, value, random_bits)
     }
 }
 
-/// Puts the level `key` names into `web`, with a seed from `make_seed` when it is on and the
-/// profile has none yet. False, and `web` as it was, when `key` is no level or no seed can be
-/// made.
+/// Puts the level `key` names into `web`, with a seed made from the bits `random` gives when it
+/// is on and the profile has none yet. False, and `web` as it was, when `key` is no level or the
+/// seed that was needed could not be made.
 fn set_level(
     web: &mut WebPreferences,
     key: &str,
-    make_seed: impl FnOnce() -> Option<String>,
+    random: impl FnOnce() -> Option<[u8; 8]>,
 ) -> bool {
     let Some(level) = FingerprintLevel::from_key(key) else {
         return false;
     };
-    if level.is_on() && !valid_seed(&web.fingerprint_seed) {
-        let Some(seed) = make_seed().filter(|seed| valid_seed(seed)) else {
-            return false;
-        };
-        web.fingerprint_seed = seed;
+    let mut next = web.clone();
+    next.fingerprint = level;
+    if !next.ensure_fingerprint_seed(random) {
+        return false;
     }
-    web.fingerprint = level;
+    *web = next;
     true
 }
 
-fn random_seed() -> Option<String> {
+fn random_bits() -> Option<[u8; 8]> {
     let mut bytes = [0u8; 8];
     getrandom::fill(&mut bytes).ok()?;
-    Some(seed_from_bytes(bytes))
+    Some(bytes)
 }
 
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
 
-    use browser_core::{FingerprintLevel, Profile, WebPreferences, valid_seed};
+    use browser_core::{FingerprintLevel, Profile, WebPreferences, seed_from_bytes, valid_seed};
 
-    use super::{random_seed, set_level};
+    use super::{random_bits, set_level};
     use crate::pages::snapshot::snapshot;
 
     const SEED: &str = "0123456789abcdef";
@@ -119,7 +118,7 @@ mod tests {
         let made = Cell::new(0);
         let make = || {
             made.set(made.get() + 1);
-            Some("fedcba9876543210".to_owned())
+            Some([0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10])
         };
         assert!(set_level(&mut web, "standard", make));
         assert_eq!((web.fingerprint_seed.as_str(), made.get()), (SEED, 0));
@@ -141,8 +140,7 @@ mod tests {
         let mut web = WebPreferences::default();
         assert!(!set_level(&mut web, "standard", || None));
         assert_eq!(web, WebPreferences::default());
-        // A source that gives something that is no seed is no better.
-        assert!(!set_level(&mut web, "strong", || Some("short".into())));
+        assert!(!set_level(&mut web, "strong", || None));
         assert_eq!(web, WebPreferences::default());
         // Turning it off needs none.
         web.fingerprint = FingerprintLevel::Strong;
@@ -152,8 +150,8 @@ mod tests {
 
     #[test]
     fn the_random_seeds_are_seeds_and_differ() {
-        let (one, two) = (random_seed().unwrap(), random_seed().unwrap());
-        assert!(valid_seed(&one) && valid_seed(&two));
+        let (one, two) = (random_bits().unwrap(), random_bits().unwrap());
+        assert!(valid_seed(&seed_from_bytes(one)) && valid_seed(&seed_from_bytes(two)));
         assert_ne!(one, two);
     }
 

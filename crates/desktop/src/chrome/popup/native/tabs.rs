@@ -293,6 +293,10 @@ fn container_entries(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
 }
 
 pub(super) fn bar(browser: &BrowserWindow, window: &Window) -> Vec<Entry> {
+    // A web app's window has no tab strip: the menu of its bar is this popup's.
+    if let Some(entries) = super::web_app::bar_menu(browser) {
+        return entries;
+    }
     let width = window.viewport_size().width.to_f64() as f32;
     let in_a_sidebar = !browser.uses_horizontal_tabs(width) && !browser.profile.hide_tabs;
     // Chrome's menu in Chrome's order: the tab and the ones closed, the bookmarks and the name of

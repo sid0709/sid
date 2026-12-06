@@ -6,6 +6,110 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
     scheduled(english)
         .or_else(|| routines(english))
         .or_else(|| gestures(english))
+        .or_else(|| tor(english))
+}
+
+fn tor(english: &str) -> Option<&'static str> {
+    Some(match english {
+        // The entry in the list of Settings pages, and the menu.
+        "Tor Window" => "Tor 창",
+        "A private window whose traffic goes through Tor. It is not Tor Browser." => {
+            "트래픽이 Tor를 거치는 비공개 창입니다. Tor 브라우저는 아닙니다."
+        }
+        "New Tor Window" => "새 Tor 창",
+        // The page.
+        "Tor window" => "Tor 창",
+        "A Tor window is a private window whose traffic goes through Tor, so the sites you visit see Tor's address and not yours. It is not Tor Browser. It does not hide what your browser tells every site about itself (its version, screen, fonts, language and settings), so a site can tell that it is Sid and may recognize it again. Do not use it to sign in to accounts that know who you are." => {
+            "Tor 창은 트래픽이 Tor를 거치는 비공개 창이어서, 방문한 사이트에는 내 주소가 아닌 Tor의 주소가 보입니다. Tor 브라우저가 아닙니다. 브라우저가 모든 사이트에 알려 주는 정보(버전, 화면, 글꼴, 언어, 설정)는 숨기지 않으므로 사이트가 Sid임을 알아볼 수 있고 다시 알아볼 수도 있습니다. 내가 누구인지 아는 계정에 로그인하는 데는 사용하지 마세요."
+        }
+        "Tor windows open from a regular window" => "Tor 창은 일반 창에서 열 수 있습니다",
+        "Open Settings in a regular window to open one." => {
+            "Tor 창을 열려면 일반 창에서 설정을 여세요."
+        }
+        "New Tor window" => "새 Tor 창",
+        "A private window whose traffic goes through Tor. It opens when Tor is ready to carry it." => {
+            "트래픽이 Tor를 거치는 비공개 창입니다. Tor가 준비되면 열립니다."
+        }
+        "Open" => "열기",
+        "Tor" => "Tor",
+        "Starting Tor…" => "Tor를 시작하는 중…",
+        "Connecting to Tor… {}% {}" => "Tor에 연결하는 중… {}% {}",
+        "Connecting to Tor… {}%" => "Tor에 연결하는 중… {}%",
+        "Connected. Tor window traffic goes through Tor." => {
+            "연결되었습니다. Tor 창의 트래픽은 Tor를 거칩니다."
+        }
+        "Connected to Tor." => "Tor에 연결되었습니다.",
+        "Tor stopped." => "Tor가 중지되었습니다.",
+        "Tor could not start" => "Tor를 시작하지 못했습니다",
+        "Try again" => "다시 시도",
+        "Details" => "자세히",
+        "Installing Tor" => "Tor 설치 중",
+        "Tor was not installed" => "Tor를 설치하지 못했습니다",
+        "Tor was installed" => "Tor를 설치했습니다",
+        "Version {}" => "버전 {}",
+        "Tor on this computer" => "이 컴퓨터의 Tor",
+        "Tor {} at {}" => "Tor {} ({})",
+        "Sid found no Tor. It can download the official Tor Expert Bundle (about 20 MB) and check that the Tor Project signed it." => {
+            "Sid가 Tor를 찾지 못했습니다. 공식 Tor Expert Bundle(약 20MB)을 내려받아 Tor 프로젝트가 서명한 것인지 확인할 수 있습니다."
+        }
+        "Download Tor" => "Tor 다운로드",
+        "Download the Tor Expert Bundle? This computer connects to dist.torproject.org and keys.openpgp.org directly for it, not through Tor and not through a proxy. Sid checks that the list of hashes is signed by the Tor Browser Developers key before it installs anything, and installs it in its own folder." => {
+            "Tor Expert Bundle을 내려받을까요? 이를 위해 이 컴퓨터가 dist.torproject.org와 keys.openpgp.org에 Tor나 프록시를 거치지 않고 직접 연결합니다. Sid는 해시 목록이 Tor Browser Developers 키로 서명되었는지 확인한 뒤에만 설치하며, Sid 전용 폴더에 설치합니다."
+        }
+        "Sid found no Tor, and the Tor Project makes no bundle for this computer. Install Tor yourself and open this page again." => {
+            "Sid가 Tor를 찾지 못했고 Tor 프로젝트는 이 컴퓨터용 번들을 만들지 않습니다. Tor를 직접 설치한 뒤 이 페이지를 다시 여세요."
+        }
+        "What a Tor window does" => "Tor 창의 동작",
+        "Goes through Tor" => "Tor를 거칩니다",
+        "All of the window's page traffic goes out through Tor. Tor looks up the names of sites, not this computer. While Tor is not ready the window has no way out at all." => {
+            "창의 모든 페이지 트래픽이 Tor를 거쳐 나갑니다. 사이트 이름은 이 컴퓨터가 아니라 Tor가 조회합니다. Tor가 준비되기 전에는 창이 나갈 길이 전혀 없습니다."
+        }
+        "Cannot leak around Tor" => "Tor를 우회해 새지 않습니다",
+        "WebRTC is limited to what goes through Tor, QUIC and other UDP are not used, and the window looks nothing up ahead of time." => {
+            "WebRTC는 Tor를 거치는 것으로 제한되고, QUIC 등 UDP는 사용하지 않으며, 창은 미리 조회하는 일이 없습니다."
+        }
+        "Keeps nothing" => "아무것도 남기지 않습니다",
+        "No history, saved passwords, cards or addresses, no extensions and no third-party cookies. Cookies and site data go when the last Tor window closes." => {
+            "방문 기록, 저장된 비밀번호·카드·주소, 확장 프로그램, 서드 파티 쿠키가 없습니다. 쿠키와 사이트 데이터는 마지막 Tor 창이 닫힐 때 삭제됩니다."
+        }
+        "Opens onion addresses" => "onion 주소를 엽니다",
+        "Addresses that end in .onion open, since Tor handles them." => {
+            ".onion으로 끝나는 주소는 Tor가 처리하므로 열 수 있습니다."
+        }
+        "Does not hide that it is Sid" => "Sid임을 숨기지 않습니다",
+        "Sites can see which browser it is, the size of the screen, the fonts and the language. People who use Tor Browser look alike to sites; people who use this window do not." => {
+            "사이트는 어떤 브라우저인지, 화면 크기, 글꼴, 언어를 볼 수 있습니다. Tor 브라우저를 쓰는 사람들은 사이트에 서로 비슷하게 보이지만, 이 창을 쓰는 사람들은 그렇지 않습니다."
+        }
+        "Where Tor comes from" => "Tor의 출처",
+        "Tor is the program on this computer, or the official Tor Expert Bundle that Sid downloaded after you agreed. Nothing is installed that was not signed by the Tor Project." => {
+            "Tor는 이 컴퓨터에 있는 프로그램이거나, 동의한 뒤 Sid가 내려받은 공식 Tor Expert Bundle입니다. Tor 프로젝트가 서명하지 않은 것은 설치되지 않습니다."
+        }
+        "Download from" => "다운로드 위치",
+        "Signed by" => "서명한 주체",
+        "Tor Browser Developers, {}" => "Tor Browser Developers, {}",
+        // The bar of the window.
+        "This is not Tor Browser: it does not hide that it is Sid or what your browser reveals about itself." => {
+            "Tor 브라우저가 아닙니다. Sid임을, 또는 브라우저가 스스로 드러내는 정보를 숨기지 않습니다."
+        }
+        // Messages.
+        "Sid has no copy of Tor to start." => "Sid가 시작할 Tor가 없습니다.",
+        "Tor could not be started: {}" => "Tor를 시작할 수 없습니다: {}",
+        "The Tor Project makes no bundle for this computer." => {
+            "Tor 프로젝트는 이 컴퓨터용 번들을 만들지 않습니다."
+        }
+        "Looking for the newest release" => "최신 릴리스를 찾는 중",
+        "Downloading Tor" => "Tor를 내려받는 중",
+        "Checking the signature" => "서명을 확인하는 중",
+        "Installing" => "설치하는 중",
+        "{} could not be fetched: {}" => "{}을(를) 가져오지 못했습니다: {}",
+        "{} could not be read: {}" => "{}을(를) 읽지 못했습니다: {}",
+        "No stable release of Tor was found." => "Tor의 안정 버전을 찾지 못했습니다.",
+        "The download did not pass the check, so it was not installed. ({})" => {
+            "내려받은 파일이 확인을 통과하지 못해 설치하지 않았습니다. ({})"
+        }
+        "The download could not be installed: {}" => "내려받은 파일을 설치하지 못했습니다: {}",
+        _ => return None,
+    })
 }
 
 fn gestures(english: &str) -> Option<&'static str> {

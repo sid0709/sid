@@ -138,6 +138,13 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "The start page, and what a new tab shows.",
                 "start page greeting shortcuts agent rows new tab popup command bar search box opens startup"
             ),
+            entry!(
+                "webapps",
+                "Web Apps",
+                "globe",
+                "Sites that open in a window of their own, with a shortcut on this computer.",
+                "web apps app pwa install site as app standalone window launcher shortcut desktop dock start menu"
+            ),
         ],
     ),
     (
@@ -156,6 +163,13 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "sliders",
                 "What sites may do, and the devices they may use.",
                 "site settings permissions camera microphone location notifications clipboard apps links protocols javascript images pop-ups popups pdf sound mute zoom autoplay block video audio"
+            ),
+            entry!(
+                "tor",
+                "Tor Window",
+                "shield",
+                "A private window whose traffic goes through Tor. It is not Tor Browser.",
+                "tor onion anonymous anonymity private window proxy socks network download expert bundle fingerprint"
             ),
         ],
     ),

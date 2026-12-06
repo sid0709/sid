@@ -20,6 +20,7 @@ mod shutdown;
 mod split;
 mod startup;
 mod transfer;
+mod web_app;
 
 pub use extensions::ExtensionsPage;
 pub use network::ProxyRoute;
@@ -70,6 +71,8 @@ pub struct Engine {
     web_preferences: WebPreferences,
     /// What the profile holds its pages to: a slower network and processor.
     limits: browser_core::ResourceLimits,
+    /// The origin this window's pages stay on when the window is a web app's.
+    app_scope: Option<String>,
     https: Arc<crate::scheme::HttpsPolicy>,
     styles: Arc<crate::page_styles::PageStyles>,
     user_agent: Arc<std::sync::RwLock<String>>,
@@ -124,6 +127,10 @@ pub enum Storage {
     Incognito(u64),
     /// A private window of no profile, going out as the Default profile does.
     Guest,
+    /// A private window whose pages go out through Tor and nowhere else, on a network of its own: it
+    /// has no way out until Tor can carry traffic (`Runtime::set_tor_route`), and meanwhile no
+    /// page of it loads.
+    Tor,
 }
 
 impl Engine {
@@ -172,6 +179,7 @@ impl Engine {
             site_preferences: SitePreferences::default(),
             web_preferences,
             limits: browser_core::ResourceLimits::NONE,
+            app_scope: None,
             https,
             styles,
             user_agent,

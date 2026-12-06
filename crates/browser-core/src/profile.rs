@@ -124,6 +124,9 @@ pub struct Profile {
     /// Highlights and notes on pages. A private window has none and keeps none.
     #[serde(default, skip_serializing_if = "crate::Annotations::is_empty")]
     pub annotations: crate::Annotations,
+    /// Sites the person opens as apps: a window of their own, with no tabs or address bar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub web_apps: Vec<crate::WebApp>,
 }
 
 impl Default for Profile {
@@ -158,6 +161,7 @@ impl Default for Profile {
             saved_groups: Vec::new(),
             recently_closed: Vec::new(),
             annotations: crate::Annotations::default(),
+            web_apps: Vec::new(),
         }
     }
 }

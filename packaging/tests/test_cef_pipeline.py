@@ -48,14 +48,14 @@ out = Path([a for a in sys.argv if a.startswith("--output-dir=")][0].split("=", 
 name = "{ARCHIVE[:-8]}"
 root = out / name
 fw = root / "Release" / "Chromium Embedded Framework.framework"
-(fw / "Resources").mkdir(parents=True)
+(fw / "Resources").mkdir(parents=True, exist_ok=True)
 with open(fw / "Chromium Embedded Framework", "wb") as f:
     f.truncate(101 * 1000 * 1000)
     f.seek(0); f.write(b"nal_length_size is_avc dual_mono_mode")
 import plistlib
 (fw / "Resources" / "Info.plist").write_bytes(plistlib.dumps({{"CFBundleShortVersionString": "158.0.7.0"}}))
 for d in ("include", "libcef_dll", "cmake"):
-    (root / d).mkdir()
+    (root / d).mkdir(exist_ok=True)
 (root / "include" / "cef_version.h").write_text('#define CEF_VERSION "{FULL}"')
 for f in ("CMakeLists.txt", "CREDITS.html", "LICENSE.txt", "README.txt"):
     (root / f).write_text(f)

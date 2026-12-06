@@ -113,6 +113,17 @@ impl ProfileStore {
         Ok(())
     }
 
+    /// A web app's window: it has the profile, but it is none of the windows the profile
+    /// restores, so it is not counted among them and keeps no session.
+    pub(super) fn attach_app(self: &Rc<Self>) -> ProfileWindow {
+        let id = self.next_window.get();
+        self.next_window.set(id + 1);
+        ProfileWindow {
+            store: self.clone(),
+            id: Some(id),
+        }
+    }
+
     pub(super) fn attach(self: &Rc<Self>, restorable: bool) -> ProfileWindow {
         let id = restorable.then(|| {
             let id = self.next_window.get();

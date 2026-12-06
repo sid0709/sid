@@ -1,0 +1,28 @@
+diff --git chrome/browser/extensions/chrome_extension_function_details.cc chrome/browser/extensions/chrome_extension_function_details.cc
+--- chrome/browser/extensions/chrome_extension_function_details.cc
++++ chrome/browser/extensions/chrome_extension_function_details.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/extensions/chrome_extension_function_details.h"
+ 
++#include "cef/libcef/browser/sid/sid_hooks.h"
+ #include "chrome/browser/extensions/browser_extension_window_controller.h"
+ #include "chrome/browser/extensions/window_controller.h"
+ #include "chrome/browser/extensions/window_controller_list.h"
+@@ -37,6 +38,16 @@ ChromeExtensionFunctionDetails::~ChromeExtensionFunctionDetails() = default;
+ 
+ WindowController* ChromeExtensionFunctionDetails::GetCurrentWindowController()
+     const {
++  // Sid: an extension's popup page that Sid shows in a window of its own is
++  // not a Chrome popup, which has the window of the tab it was opened from.
++  // Its calls that mean "the current window" (tabs.query with currentWindow,
++  // windows.getCurrent) must answer with the window of the page the popup was
++  // opened for, and not find the popup itself (cef/libcef/browser/sid).
++  if (WindowController* owner =
++          sid::PopupOwnerWindowController(function_->GetSenderWebContents())) {
++    return owner;
++  }
++
+   // If the delegate has an associated window controller, return it.
+   if (function_->dispatcher()) {
+     if (WindowController* window_controller =

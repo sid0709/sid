@@ -132,6 +132,7 @@ impl Profile {
             preferences.performance.custom_network,
             preferences.performance.cpu_slowdown,
             annotations,
+            web_apps,
             diary,
         );
         changed
@@ -290,6 +291,35 @@ mod tests {
         assert!(!serde_json::to_string(&previous).unwrap().contains("annotations"));
         // A private window starts from the profile but keeps no highlights.
         assert!(stored.incognito().annotations.is_empty());
+    }
+
+    #[test]
+    fn web_apps_are_committed_and_a_private_profile_has_none() {
+        let previous = Profile::default();
+        assert!(previous.web_apps.is_empty());
+        let older: Profile = serde_json::from_str("{}").unwrap();
+        assert!(older.web_apps.is_empty());
+        let mut edited = previous.clone();
+        crate::web_apps::add(&mut edited.web_apps, "Mail", "https://mail.example.com/").unwrap();
+        let mut stored = previous.clone();
+        assert!(stored.apply_changes(&previous, &edited));
+        assert_eq!(stored.web_apps.len(), 1);
+        // Where the window was left is committed too, and a window that left them alone keeps them.
+        let mut moved = stored.clone();
+        let id = moved.web_apps[0].id.clone();
+        assert!(crate::web_apps::set_bounds(
+            &mut moved.web_apps,
+            &id,
+            crate::AppBounds { x: 5, y: 6, width: 900, height: 700 }
+        ));
+        assert!(stored.apply_changes(&edited, &moved));
+        assert_eq!(stored.web_apps[0].bounds.map(|bounds| bounds.width), Some(900));
+        let mut other = stored.clone();
+        other.preferences.warn_on_quit = !other.preferences.warn_on_quit;
+        assert!(stored.apply_changes(&moved, &other));
+        assert_eq!(stored.web_apps.len(), 1);
+        assert!(!serde_json::to_string(&previous).unwrap().contains("web_apps"));
+        assert!(stored.incognito().web_apps.is_empty());
     }
 
     #[test]

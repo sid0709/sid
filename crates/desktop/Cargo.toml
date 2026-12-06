@@ -27,6 +27,7 @@ memory-vault.workspace = true
 platform-linux.workspace = true
 platform-windows.workspace = true
 proxy-relay.workspace = true
+tor-host.workspace = true
 gpui.workspace = true
 base64 = "0.22"
 # A one-shot answer from a thread to the window: Touch ID on the Mac, Windows Hello on Windows.

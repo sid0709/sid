@@ -40,11 +40,13 @@ mod sections;
 mod shields;
 mod start_page;
 mod system;
+mod tor;
 mod tasks;
 mod text;
 pub(super) mod theme;
 mod transfer;
 mod vault;
+mod web_apps;
 
 #[cfg(test)]
 mod korean;

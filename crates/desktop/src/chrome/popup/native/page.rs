@@ -72,6 +72,9 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         record_entry(browser),
         Separator,
         qr_entry(address).enabled(web),
+        super::web_app::open_site_entry(
+            web && browser.web_app.is_none() && !browser.kind.is_private(),
+        ),
         Separator,
         Entry::item(
             format!("Translate to {}", browser.translation_target().1),

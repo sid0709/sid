@@ -357,3 +357,63 @@ wrap_download_handler! {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(id: u32, state: DownloadState, paused: bool) -> Download {
+        Download {
+            id,
+            name: String::new(),
+            path: String::new(),
+            url: String::new(),
+            state,
+            paused,
+            warning: None,
+            started_at: None,
+            finished_at: None,
+        }
+    }
+
+    #[test]
+    fn progress_adds_up_only_the_downloads_receiving_data() {
+        let downloads = Downloads::default();
+        assert_eq!(downloads.progress(), DownloadProgress::default());
+        {
+            let mut state = downloads.lock();
+            for item in [
+                entry(1, DownloadState::Receiving(40), false),
+                entry(2, DownloadState::Receiving(50), true),
+                // The size is not known yet: CEF answers -1.
+                entry(3, DownloadState::Receiving(-1), false),
+                // Waiting, finished or stopped downloads are not under way.
+                entry(4, DownloadState::Pending, false),
+                entry(5, DownloadState::Complete, false),
+                entry(6, DownloadState::Canceled, false),
+                entry(7, DownloadState::Interrupted, false),
+            ] {
+                state.entries.insert(item.id, item);
+            }
+        }
+        assert_eq!(
+            downloads.progress(),
+            DownloadProgress {
+                active: 3,
+                paused: 1,
+                unknown: 1,
+                percent_sum: 90,
+            }
+        );
+    }
+
+    #[test]
+    fn a_percentage_over_a_hundred_counts_as_a_hundred() {
+        let downloads = Downloads::default();
+        downloads
+            .lock()
+            .entries
+            .insert(1, entry(1, DownloadState::Receiving(250), false));
+        assert_eq!(downloads.progress().percent_sum, 100);
+    }
+}

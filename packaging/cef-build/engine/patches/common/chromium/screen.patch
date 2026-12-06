@@ -1,0 +1,51 @@
+diff --git third_party/blink/renderer/core/css/media_values.cc third_party/blink/renderer/core/css/media_values.cc
+--- third_party/blink/renderer/core/css/media_values.cc
++++ third_party/blink/renderer/core/css/media_values.cc
+@@ -25,6 +25,7 @@
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
+ #include "third_party/blink/renderer/core/page/page.h"
+ #include "third_party/blink/renderer/core/preferences/preference_overrides.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "third_party/blink/renderer/platform/graphics/color_space_gamut.h"
+ #include "third_party/blink/renderer/platform/network/network_state_notifier.h"
+ #include "third_party/blink/renderer/platform/widget/frame_widget.h"
+@@ -166,7 +167,8 @@ int MediaValues::CalculateDeviceWidth(LocalFrame* frame) {
+   DCHECK(frame && frame->View() && frame->GetSettings() && frame->GetPage());
+   const display::ScreenInfo& screen_info =
+       frame->GetPage()->GetChromeClient().GetScreenInfo(*frame);
+-  int device_width = screen_info.rect.width();
++  // Sid: a disguised profile's screen (docs/privacy-plan.md, phase 6).
++  int device_width = sid::ScreenSize(screen_info.rect.size()).width();
+   if (frame->GetSettings()->GetReportScreenSizeInPhysicalPixelsQuirk()) {
+     device_width = static_cast<int>(
+         lroundf(device_width * screen_info.device_scale_factor));
+@@ -178,7 +180,8 @@ int MediaValues::CalculateDeviceHeight(LocalFrame* frame) {
+   DCHECK(frame && frame->View() && frame->GetSettings() && frame->GetPage());
+   const display::ScreenInfo& screen_info =
+       frame->GetPage()->GetChromeClient().GetScreenInfo(*frame);
+-  int device_height = screen_info.rect.height();
++  // Sid: a disguised profile's screen (docs/privacy-plan.md, phase 6).
++  int device_height = sid::ScreenSize(screen_info.rect.size()).height();
+   if (frame->GetSettings()->GetReportScreenSizeInPhysicalPixelsQuirk()) {
+     device_height = static_cast<int>(
+         lroundf(device_height * screen_info.device_scale_factor));
+diff --git third_party/blink/renderer/core/frame/screen.cc third_party/blink/renderer/core/frame/screen.cc
+--- third_party/blink/renderer/core/frame/screen.cc
++++ third_party/blink/renderer/core/frame/screen.cc
+@@ -36,6 +36,7 @@
+ #include "third_party/blink/renderer/core/frame/local_frame.h"
+ #include "third_party/blink/renderer/core/frame/settings.h"
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "ui/display/screen_info.h"
+ #include "ui/display/screen_infos.h"
+ 
+@@ -175,6 +176,8 @@ gfx::Rect Screen::GetRect(bool available) const {
+   LocalFrame* frame = DomWindow()->GetFrame();
+   const display::ScreenInfo& screen_info = GetScreenInfo();
+   gfx::Rect rect = available ? screen_info.available_rect : screen_info.rect;
++  // Sid: a disguised profile's screen (docs/privacy-plan.md, phase 6).
++  rect = sid::ScreenRect(rect, screen_info.rect);
+   if (frame->GetSettings()->GetReportScreenSizeInPhysicalPixelsQuirk())
+     return gfx::ScaleToRoundedRect(rect, screen_info.device_scale_factor);
+   if (frame->GetDocument() && frame->GetDocument()->TextScaleMetaTagPresent()) {

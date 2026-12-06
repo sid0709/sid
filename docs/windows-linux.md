@@ -28,7 +28,7 @@ Korean: every new text has Korean in `crates/desktop/src/locale/ko/platform.rs`.
 
 All operating-system code that can be isolated lives in two **leaf crates**, written in pure Rust (the `windows` crate; `zbus`), so that a Mac can type-check both:
 
-- `crates/platform-windows`: `app_id`, `taskbar`, `jump_list`, `hello`, `credentials`, `tray`, `share`, `shortcut`, `default_browser`.
+- `crates/platform-windows`: `app_id`, `taskbar`, `jump_list`, `hello`, `credentials`, `tray`, `share`, `shortcut`, `default_browser` (`speech` and `download_drag` were added by other streams).
 - `crates/platform-linux`: `secret_service`, `tray` (StatusNotifierItem and dbusmenu), `default_browser`, `notifications`, `share`, `sandbox`.
 
 Every function exists on every system and returns `Unsupported` where it does not apply, so `crates/desktop` calls them with a tiny `cfg` at the last step. The glue in `desktop` is written to compile everywhere and run its tests everywhere (`#[cfg(any(target_os = "windows", test))] mod ...`), so the Mac type-checks and tests it too:
@@ -51,11 +51,11 @@ The engine (`crates/engine-cef`) and GPUI have their own `cfg` code for each sys
 ```sh
 rustup target add x86_64-pc-windows-gnu x86_64-unknown-linux-gnu x86_64-pc-windows-msvc
 brew install mingw-w64                       # the C compiler `ring` needs for the Windows target
-python3 packaging/cross_check.py             # the platform crates and engine-cef, for both systems
+python3 packaging/cross_check.py             # the platform crates, engine-cef and desktop (with its tests), for both systems
 python3 packaging/cross_check.py --dry-run   # what it would run
 ```
 
-`engine-cef` is built against CEF's documentation stubs (`--features check-only`), which need no SDK; the `cef` crate picks its Windows or Linux bindings by `target_os`, so the types are the real ones. For Linux there is no C cross compiler: the script gives the build scripts a stand-in compiler that only creates the object files they ask for (`cargo check` never links). The same works for the whole `desktop` crate (`python3 packaging/cross_check.py desktop`: GPUI, the Windows and the X11 and Wayland backends included). This found real mistakes in code written on the Mac: the keyboard handler's `os_event` type, `u32` against `i32` in CEF enum values, CEF's `HWND` being a struct, `HandleError` not being a `std::error::Error`, and, the biggest, **`xattr` 0.2.3 (GPUI's http client) not compiling on Linux with `libc` 0.2.191**: nothing that depends on GPUI built on Linux until `third_party/xattr` replaced it. It does not link or run anything.
+`engine-cef` is built against CEF's documentation stubs (`--features check-only`), which need no SDK; the `cef` crate picks its Windows or Linux bindings by `target_os`, so the types are the real ones. For Linux there is no C cross compiler: the script gives the build scripts a stand-in compiler that only creates the object files they ask for (`cargo check` never links). The same works for the whole `desktop` crate (`python3 packaging/cross_check.py desktop`: GPUI, the Windows and the X11 and Wayland backends included). This found real mistakes in code written on the Mac: the keyboard handler's `os_event` type, `u32` against `i32` in CEF enum values, CEF's `HWND` being a struct, `HandleError` not being a `std::error::Error`, the page's QR code (pure Rust) being gated to macOS while its two menu entries were not, and, the biggest, **`xattr` 0.2.3 (GPUI's http client) not compiling on Linux with `libc` 0.2.191**: nothing that depends on GPUI built on Linux until `third_party/xattr` replaced it. It does not link or run anything.
 
 ### The design rules that keep Chromium's sandbox
 

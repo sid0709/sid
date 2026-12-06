@@ -67,6 +67,29 @@ pub(super) fn busy() -> PageSnapshot {
             folders: Vec::new(),
         },
     ];
+    // A collection with a page, a text and a picture, a highlight with a note, and a web app, so
+    // that the pages of those draw every word they have.
+    {
+        use browser_core::{collections, web_apps};
+        collections::create(&mut profile.bookmarks, "Collections", "Reading").unwrap();
+        for item in [
+            collections::page_item("A page", "https://example.com/a", "worth a look", 1_700_000_000),
+            collections::text_item("Source", "https://example.com/s", "Some words", 1_700_000_000),
+            collections::image_item("Pic", "https://example.com/p", "https://img.example/a.png", 1_700_000_000),
+        ] {
+            collections::add(&mut profile.bookmarks, 0, item.unwrap());
+        }
+        collections::create(&mut profile.bookmarks, "Collections", "Research").unwrap();
+        profile.annotations.add(
+            "https://example.com/a",
+            "A page",
+            ("quoted words", "before ", " after"),
+            browser_core::HighlightColor::Pink,
+            "my note",
+            1_700_000_000,
+        );
+        web_apps::add(&mut profile.web_apps, "Mail", "https://mail.example.com/");
+    }
     profile.preferences.startup_pages = vec!["https://example.com/".into()];
     profile.preferences.open_startup_pages = true;
     profile.preferences.performance.pause_after_minutes = 30;
@@ -245,6 +268,8 @@ pub(super) fn addresses() -> Vec<String> {
             "extensions",
             "apps",
             "plugins",
+            "collections",
+            "annotations",
             "nothing-here",
         ]
         .map(str::to_owned),

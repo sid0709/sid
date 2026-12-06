@@ -395,7 +395,7 @@ impl BrowserWindow {
     /// Writes the window's session to disk when its tabs have changed, at most every two seconds.
     pub(super) fn checkpoint_session(&mut self) {
         const EVERY: Duration = Duration::from_secs(2);
-        if self.closing || self.kind.is_private() || self.disk.is_none() {
+        if self.closing || self.kind.is_private() || self.web_app.is_some() || self.disk.is_none() {
             return;
         }
         if self

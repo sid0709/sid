@@ -62,7 +62,7 @@ actions!(
 );
 
 #[cfg(target_os = "macos")]
-actions!(browser, [DockNewWindow, DockNewPrivateWindow]);
+actions!(browser, [DockNewWindow, DockNewPrivateWindow, NewTorWindow]);
 
 pub(crate) fn install(cx: &mut App) {
     let primary = if cfg!(target_os = "macos") {
@@ -189,6 +189,7 @@ pub(crate) fn install(cx: &mut App) {
         MenuItem::action(t("New Tab"), NewTab),
         MenuItem::action(t("New Window"), NewWindow),
         MenuItem::action(t("New Incognito Window"), Incognito),
+        MenuItem::action(t("New Tor Window"), NewTorWindow),
         MenuItem::action(t("Close Tab"), CloseTab),
         MenuItem::action(t("Close Window"), CloseWindow),
     ];
@@ -212,6 +213,7 @@ pub(crate) fn install(cx: &mut App) {
         }
         cx.set_dock_menu(dock);
     }
+    cx.on_action(|_: &NewTorWindow, cx| crate::app::tor::open_window(cx));
     cx.set_menus(vec![
         Menu {
             name: t("Sid").into(),

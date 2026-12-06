@@ -1,0 +1,15 @@
+diff --git rlz/mac/lib/rlz_value_store_mac.mm rlz/mac/lib/rlz_value_store_mac.mm
+--- rlz/mac/lib/rlz_value_store_mac.mm
++++ rlz/mac/lib/rlz_value_store_mac.mm
+@@ -227,7 +227,10 @@
+     if (!folder) {
+       folder = [@"~/Library/Application Support" stringByStandardizingPath];
+     }
+-    folder = [folder stringByAppendingPathComponent:@"Google/RLZ"];
++    // Sid: a separate browser keeps its data in its own folder. RLZ stays built
++    // (CEF requires it on the Mac, for the Widevine storage id), but this store
++    // is not Google Chrome's to share.
++    folder = [folder stringByAppendingPathComponent:@"SID/RLZ"];
+   }
+ 
+   [NSFileManager.defaultManager createDirectoryAtPath:folder

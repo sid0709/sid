@@ -259,11 +259,27 @@ wrap_request_handler! {
             browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
             request: Option<&mut Request>,
-            _gesture: c_int,
-            _redirect: c_int,
+            gesture: c_int,
+            redirect: c_int,
         ) -> c_int {
             let main = frame.is_some_and(|frame| frame.is_main() == 1);
             let address = request.as_ref().map(|request| text(request.url()));
+            // A link that leaves a web app is not followed here (see `leaves_app`).
+            let get = request
+                .as_ref()
+                .is_some_and(|request| text(request.method()) == "GET");
+            if address.as_deref().is_some_and(|address| {
+                crate::client::leaves_app(
+                    &self.events,
+                    main,
+                    gesture != 0,
+                    redirect != 0,
+                    get,
+                    address,
+                )
+            }) {
+                return 1;
+            }
             if main && self.rules.https.web_risk.is_some() {
                 self.navigation.navigate(address.as_deref().unwrap_or_default());
             }

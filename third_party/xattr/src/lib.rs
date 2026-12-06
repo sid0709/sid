@@ -24,6 +24,8 @@
 //!     println!(" - {:?}", attr);
 //! }
 //! ```
+// This copy builds with libc releases newer than the ones xattr 0.2.3 was written for.
+#![allow(deprecated)]
 
 extern crate libc;
 

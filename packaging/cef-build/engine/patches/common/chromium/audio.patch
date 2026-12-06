@@ -1,0 +1,43 @@
+diff --git third_party/blink/renderer/modules/webaudio/offline_audio_destination_handler.cc third_party/blink/renderer/modules/webaudio/offline_audio_destination_handler.cc
+--- third_party/blink/renderer/modules/webaudio/offline_audio_destination_handler.cc
++++ third_party/blink/renderer/modules/webaudio/offline_audio_destination_handler.cc
+@@ -18,6 +18,7 @@
+ #include "third_party/blink/renderer/modules/webaudio/base_audio_context.h"
+ #include "third_party/blink/renderer/modules/webaudio/cross_thread_audio_worklet_processor_info.h"
+ #include "third_party/blink/renderer/modules/webaudio/offline_audio_context.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "third_party/blink/renderer/platform/audio/audio_bus.h"
+ #include "third_party/blink/renderer/platform/audio/audio_utilities.h"
+ #include "third_party/blink/renderer/platform/audio/denormal_disabler.h"
+@@ -234,6 +235,11 @@ void OfflineAudioDestinationHandler::DoOfflineRendering() {
+ 
+     for (unsigned channel_index = 0; channel_index < number_of_channels;
+          ++channel_index) {
++      // Sid: a disguised profile's audio noise (docs/privacy-plan.md,
++      // phase 6).
++      sid::NoiseAudio(render_bus_->Channel(channel_index),
++                        frames_available_to_copy, frames_processed_,
++                        channel_index);
+       shared_render_target_->channels()[channel_index]
+           .ByteSpan()
+           .subspan(frames_processed_ * sizeof(float),
+diff --git third_party/blink/renderer/modules/webaudio/realtime_analyser.cc third_party/blink/renderer/modules/webaudio/realtime_analyser.cc
+--- third_party/blink/renderer/modules/webaudio/realtime_analyser.cc
++++ third_party/blink/renderer/modules/webaudio/realtime_analyser.cc
+@@ -33,6 +33,7 @@
+ 
+ #include "base/compiler_specific.h"
+ #include "media/base/audio_bus.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "third_party/blink/renderer/platform/audio/audio_bus.h"
+ #include "third_party/blink/renderer/platform/audio/audio_utilities.h"
+ #include "third_party/blink/renderer/platform/audio/vector_math.h"
+@@ -130,6 +131,8 @@ void RealtimeAnalyser::GetFloatFrequencyData(DOMFloat32Array* destination_array,
+       const double db_mag = audio_utilities::LinearToDecibels(linear_value);
+       destination[i] = static_cast<float>(db_mag);
+     }
++    // Sid: a disguised profile's audio noise (docs/privacy-plan.md, phase 6).
++    sid::NoiseFrequencyData(destination.first(len));
+   }
+ }
+ 

@@ -52,8 +52,14 @@ mod tests {
 
     #[test]
     fn a_locked_keyring_says_to_unlock_it() {
-        let text = explain(&Error::Locked("dismissed".into()), "could not store this key");
-        assert_eq!(text, "Your desktop’s keyring is locked. Unlock it, then try again.");
+        let text = explain(
+            &Error::Locked("dismissed".into()),
+            "could not store this key",
+        );
+        assert_eq!(
+            text,
+            "Your desktop’s keyring is locked. Unlock it, then try again."
+        );
     }
 
     #[test]

@@ -1,0 +1,21 @@
+diff --git third_party/blink/renderer/platform/BUILD.gn third_party/blink/renderer/platform/BUILD.gn
+--- third_party/blink/renderer/platform/BUILD.gn
++++ third_party/blink/renderer/platform/BUILD.gn
+@@ -436,6 +436,8 @@ component("platform") {
+ 
+   sources = [
+     "accept_languages_watcher.h",
++    "sid/sid_identity.cc",
++    "sid/sid_identity.h",
+     "animation/animation_translation_util.cc",
+     "animation/animation_translation_util.h",
+     "animation/compositor_animation.cc",
+@@ -1770,6 +1772,8 @@ component("platform") {
+ 
+   if (is_mac) {
+     sources += [
++      "sid/sid_identity_mac.cc",
++      "sid/sid_identity_mac.h",
+       "audio/mac/vector_math_mac.h",
+       "fonts/mac/attributed_string_type_converter.h",
+       "fonts/mac/attributed_string_type_converter.mm",

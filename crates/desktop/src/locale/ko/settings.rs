@@ -20,6 +20,7 @@ mod limits;
 mod more;
 mod privacy;
 mod system;
+mod web_apps;
 mod you;
 
 /// The Korean for an English text of a Settings page.
@@ -36,6 +37,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         .or_else(|| limits::word(english))
         .or_else(|| collections::word(english))
         .or_else(|| annotations::word(english))
+        .or_else(|| web_apps::word(english))
         .or_else(|| automation::word(english))
 }
 
@@ -69,11 +71,13 @@ pub(super) fn terms(page: &str) -> Option<&'static str> {
         "content" => {
             "사이트 설정 권한 카메라 마이크 위치 알림 클립보드 자바스크립트 이미지 팝업 pdf 소리 확대 자동 재생"
         }
+        "webapps" => "웹 앱 사이트를 앱으로 설치 바로가기 독 시작 메뉴 독립 창 pwa",
         "performance" => {
             "성능 메모리 절약 에너지 절약 비활성 탭 미리 로드 배터리 전원 리소스 제한 네트워크 속도 제한 느린 3g 4g 프로세서 cpu 속도 절전 스크립트 메모리 힙 자바스크립트"
         }
         "downloads" => "다운로드 위치 폴더 저장 위치 묻기 자동으로 열기 일시중지 다시 시작",
         "languages" => "언어 번역 맞춤법 검사 사전 표시 언어 한국어 영어",
+        "tor" => "tor 토르 창 비공개 익명 onion 양파 프록시 socks 네트워크 다운로드",
         "gestures" => "마우스 제스처 오른쪽 버튼 드래그 뒤로 앞으로 새 탭 탭 닫기 새로고침 동작",
         "accessibility" => "접근성 캐럿 브라우징 텍스트 커서 자막 쓸어넘기기 동작 줄이기 단축키",
         "system" => "시스템 백그라운드 앱 그래픽 가속 gpu 프록시 네트워크 폴더 로그",
@@ -91,4 +95,5 @@ pub(super) fn message(english: &str) -> Option<String> {
     more::message(english)
         .or_else(|| collections::message(english))
         .or_else(|| annotations::message(english))
+        .or_else(|| web_apps::message(english))
 }

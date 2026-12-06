@@ -54,6 +54,11 @@ def build_record(sdk: Path) -> Optional[Dict]:
 def codecs_notice(record: Dict) -> str:
     codecs = record.get("codecs", {})
     names = ", ".join(name for name, on in (("H.264", codecs.get("h264")), ("AAC", codecs.get("aac"))) if on) or "none"
+    engine = record.get("engine")
+    engine_line = ""
+    if engine:
+        engine_line = (f"  Engine     Sid's own changes to CEF and Chromium, revision {engine.get('revision') or '?'} "
+                       f"({len(engine.get('patches', []))} patches, {engine.get('files', 0)} files)\n")
     return f"""This Sid uses a Chromium Embedded Framework (CEF) that Sid's publisher built from source with the decoders for
 patented codecs turned on (GN arguments proprietary_codecs=true and ffmpeg_branding=Chrome).
 
@@ -63,7 +68,7 @@ patented codecs turned on (GN arguments proprietary_codecs=true and ffmpeg_brand
   Profile    {record.get("profile", "?")}
   Built      {record.get("built", "?")}
   Archive    {record.get("archive", "?")} (sha1 {record.get("sha1", "?")})
-
+{engine_line}
 H.264 (AVC) and AAC are covered by patents that are licensed through patent pools. The publisher of this build answers for
 those licences, not the people who use it. Widevine (DRM) is not part of this build, so protected video from services
 that require it does not play.

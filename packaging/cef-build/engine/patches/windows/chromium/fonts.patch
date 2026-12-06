@@ -1,0 +1,36 @@
+diff --git third_party/blink/renderer/platform/BUILD.gn third_party/blink/renderer/platform/BUILD.gn
+--- third_party/blink/renderer/platform/BUILD.gn
++++ third_party/blink/renderer/platform/BUILD.gn
+@@ -1800,6 +1800,8 @@ component("platform") {
+ 
+   if (is_win) {
+     sources += [
++      "sid/sid_identity_win.cc",
++      "sid/sid_identity_win.h",
+       "fonts/win/dwrite_font_format_support.cc",
+       "fonts/win/dwrite_font_format_support.h",
+       "fonts/win/font_cache_skia_win.cc",
+diff --git third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
+--- third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
++++ third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc
+@@ -48,6 +48,7 @@
+ #include "third_party/blink/renderer/platform/fonts/font_description.h"
+ #include "third_party/blink/renderer/platform/fonts/font_face_creation_params.h"
+ #include "third_party/blink/renderer/platform/fonts/font_fallback_priority.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity_win.h"
+ #include "third_party/blink/renderer/platform/fonts/font_platform_data.h"
+ #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
+ #include "third_party/blink/renderer/platform/fonts/win/font_fallback_win.h"
+@@ -481,6 +482,12 @@ const FontPlatformData* FontCache::CreateFontPlatformData(
+     }
+   }
+ 
++  // Sid: a disguised profile sees only the fonts Windows brings
++  // (docs/privacy-plan.md, phase 6; docs/cross-platform-plan.md, C5).
++  if (!sid::TypefaceAllowed(typeface.get())) {
++    return nullptr;
++  }
++
+   bool synthetic_bold_requested =
+       (font_description.Weight() >= kBoldThreshold && !typeface->isBold()) ||
+       font_description.IsSyntheticBold();

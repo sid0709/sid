@@ -11,10 +11,11 @@
 //! the patched engine (the fingerprint protection of Settings > Privacy) stays off and says so.
 //! Sid finds the function at run time instead of linking to it, so one Sid binary runs on both.
 //!
-//! Where it looks: macOS `dlopen(<framework>, RTLD_LAZY | RTLD_NOLOAD)` then `dlsym` (CEF loads
-//! the framework with `RTLD_LOCAL`, so `RTLD_DEFAULT` does not see it); Linux `dlsym` over the
-//! global scope (libcef.so is linked into Sid); Windows `GetModuleHandleA("libcef.dll")` and
-//! `GetProcAddress`.
+//! Where it looks: macOS `dlopen(<framework>, RTLD_LAZY | RTLD_NOLOAD)` then `dlsym` on that
+//! handle (CEF loads the framework by its path with `RTLD_LOCAL`; asking for that image by the
+//! same path does not depend on how `RTLD_DEFAULT` treats a local image, and loads nothing if CEF
+//! is not loaded yet); Linux `dlsym` over the global scope (libcef.so is linked into Sid);
+//! Windows `GetModuleHandleA("libcef.dll")` and `GetProcAddress`.
 
 use std::sync::OnceLock;
 
