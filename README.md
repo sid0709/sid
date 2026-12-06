@@ -47,10 +47,13 @@ The Agent Panel uses `sid-harness` and sends your prompt and the current page's 
 ## Development
 
 ```sh
-cargo test --locked -p browser-core -p mobile-bridge
+cargo test --locked -p browser-core -p mobile-bridge -p memory-vault -p proxy-relay
 cargo fmt --all -- --check
-cargo clippy --locked -p browser-core -p mobile-bridge --all-targets -- -D warnings
+cargo clippy --locked -p browser-core -p mobile-bridge -p memory-vault -p proxy-relay --all-targets -- -D warnings
+cargo check --locked -p engine-cef --features check-only
 ```
+
+[CI](.github/workflows/ci.yml) runs these on every push, the engine check on Ubuntu, macOS and Windows (it needs no CEF SDK and catches a compile break that only one system shows), and builds the release archives on a version tag. [`docs/cef-update.md`](docs/cef-update.md) says how the browser engine is kept current.
 
 Performance suites run the packaged Sid app. One command builds that app, then runs cold startup, warm startup, Speedometer 3.1, MotionMark 1.3.1, and JetStream 3.0. Each suite lives in its own folder under `benches/` and records the display refresh rate. Leave the Sid window in front while a page suite is running. Results go to `target/sid-bench/report.json`.
 

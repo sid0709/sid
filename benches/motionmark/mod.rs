@@ -21,7 +21,11 @@ const READY: &str = r#"(() => {
   return {
     state: button && !button.disabled ? "ready" : "detecting",
     frameRate: params ? params["frame-rate"] : null,
-    systemFrameRate: params ? params["system-frame-rate"] : null
+    systemFrameRate: params ? params["system-frame-rate"] : null,
+    controller: typeof benchmarkController,
+    readyState: document.readyState,
+    href: location.href,
+    buttonDisabled: button ? button.disabled : null
   };
 })()"#;
 
@@ -61,6 +65,14 @@ fn drive(ctx: &Context) -> std::io::Result<Outcome> {
     let ready = session.poll(READY, Duration::from_secs(30), |value| {
         value.get("state").and_then(Value::as_str) == Some("ready")
     })?;
+    // #region agent log
+    crate::debug_log::log(
+        "M1",
+        "motionmark/mod.rs:ready",
+        "motionmark reported ready",
+        ready.clone(),
+    );
+    // #endregion
     session.evaluate("benchmarkController.startBenchmark()")?;
     let results = session.poll(RESULTS, Duration::from_secs(45 * 60), |value| {
         value.get("state").and_then(Value::as_str) == Some("done")

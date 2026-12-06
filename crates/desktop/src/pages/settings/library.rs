@@ -29,6 +29,18 @@ pub(super) fn history(url: &InternalUrl, snap: &PageSnapshot) -> String {
             return body;
         }
     }
+    if !snap.preferences.ai_off && !snap.guest && !snap.history.is_empty() {
+        body.push_str(&card(&row(
+            "Ask Sid about your history",
+            "Describe a page you saw before. Sid looks at the titles, addresses and days of your history, never at the pages themselves.",
+            &form(
+                "history-ask",
+                "history",
+                &input("value", "Question", "", "The article about … I read last week"),
+                "Ask",
+            ),
+        )));
+    }
     body + &super::history_days::render(url, &snap.history)
 }
 

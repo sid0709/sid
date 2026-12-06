@@ -22,9 +22,6 @@ use super::{
 
 /// How round the flyout's corners are, and how far the cut in the page follows them.
 pub(crate) const RADIUS: f32 = 14.;
-/// Where a panel that hangs from the controls starts: under the three of them.
-const PANEL_TOP: f32 = CONTROLS_HEIGHT;
-
 /// The flyout, placed in the window under the toolbar. It starts left of the window's edge, so
 /// that only its right corners are round.
 pub(crate) fn flyout(
@@ -75,7 +72,7 @@ pub(crate) fn flyout(
                 .child(controls_of(palette, cx))
                 .child(divider(palette))
                 .child(body(browser, palette, cx))
-                .children(popup_in_rail(browser, PANEL_TOP, palette, cx)),
+                .children(popup_in_rail(browser, CONTROLS_HEIGHT, palette, cx)),
         )
 }
 

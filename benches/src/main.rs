@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 mod browser;
 mod cdp;
+mod debug_log;
 mod display;
 mod report;
 mod startup;

@@ -33,7 +33,8 @@ pub(crate) enum Operation {
     RevealDownloads,
     ClearHistory(Option<u64>),
     ClearDownloads(Option<u64>),
-    ClearCookies,
+    /// The cookies made since the time, in seconds since 1970; all of them when there is none.
+    ClearCookies(Option<u64>),
     ClearCache,
     ClearSite(String),
     RevealProfile,
@@ -62,9 +63,12 @@ pub(crate) enum Operation {
     SetSecureDns(browser_core::SecureDns),
     SetEnergySaver(engine_cef::EnergySaver),
     CheckForUpdates,
+    /// Restart into the copy an earlier update kept beside this one.
+    GoBackVersion,
     AddDictionaryWord(String),
     UpdateShields,
     ClearShieldReport,
+    AskHistory(String),
     SetShieldsEnabled(bool),
     BlockShieldSite(String),
     OpenExtensions(engine_cef::ExtensionsPage),
@@ -279,6 +283,7 @@ impl State {
                 Operation::SetEnergySaver(mode)
             }
             ("check-updates", "check") => Operation::CheckForUpdates,
+            ("go-back-version", "go") => Operation::GoBackVersion,
             ("open-extensions", target) if !self.snapshot.guest => {
                 let page = match target {
                     "manager" => engine_cef::ExtensionsPage::Manager,
@@ -296,6 +301,9 @@ impl State {
             ("shields-update", "update") => {
                 self.snapshot.shields.status.updating = true;
                 Operation::UpdateShields
+            }
+            ("history-ask", question) if !question.trim().is_empty() => {
+                Operation::AskHistory(question.trim().chars().take(300).collect())
             }
             ("shields-report-clear", "confirm") => {
                 self.snapshot.shield_report = Default::default();

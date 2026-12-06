@@ -124,6 +124,12 @@ impl PageSnapshot {
                 };
                 prefs.search_suggestions = enabled;
             }
+            "auto-check-updates" if !self.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                prefs.auto_check_updates = enabled;
+            }
             "download-prompt" | "download-completion" | "shortcut-rows" | "warn-on-quit"
             | "start-agent" => {
                 let Some(enabled) = toggle(value) else {

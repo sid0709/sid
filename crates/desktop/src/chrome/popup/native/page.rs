@@ -55,6 +55,10 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.reading_mode(id, window, cx)
         })
         .enabled(web && available),
+        Entry::item("Read Aloud", move |view, window, cx| {
+            view.read_aloud(id, window, cx)
+        })
+        .enabled(web && available),
         Entry::item("Hide Element", move |view, window, cx| {
             view.hide_element_at(id, x, y, window, cx)
         })
@@ -195,8 +199,14 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             edit("Copy", EditCommand::Copy, menu.can_copy),
             edit("Paste", EditCommand::Paste, menu.can_paste),
             edit("Select All", EditCommand::SelectAll, menu.can_select_all),
-            Separator,
         ]);
+        if browser.uses_ai() && browser.profile.preferences.lasso.selection && menu.has_selection {
+            let words = menu.selection.clone();
+            entries.push(Entry::item("Rewrite Selection with Sid", move |view, window, cx| {
+                view.rewrite_selection(words.clone(), window, cx)
+            }));
+        }
+        entries.push(Separator);
         return entries;
     }
     if menu.has_selection {

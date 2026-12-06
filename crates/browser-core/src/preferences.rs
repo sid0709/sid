@@ -86,6 +86,10 @@ pub struct BrowserPreferences {
     pub private_search_engine: Option<crate::SearchEngine>,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
+    /// Sid looks for a newer release in the background, at most once a day and through the
+    /// profile's proxy, and says in Settings > About that one exists. It never downloads or
+    /// installs one by itself. Off until the person turns it on.
+    pub auto_check_updates: bool,
     pub default_browser_dismissed: bool,
     pub autofill: AutofillPreferences,
     pub lasso: LassoPreferences,
@@ -167,6 +171,9 @@ pub struct WebPreferences {
     pub translation_target: String,
     pub do_not_track: bool,
     pub https_only: bool,
+    /// A page the dangerous-site lists name (phishing, malware) is not opened before the person
+    /// has been warned. On unless the profile chose otherwise.
+    pub safe_browsing: bool,
     /// A ring around the element that has the keyboard, on every page.
     pub focus_highlight: bool,
     /// Pages with no dark style of their own are drawn dark (Chromium's automatic dark mode).
@@ -201,6 +208,7 @@ impl Default for WebPreferences {
             translation_target: "ko".into(),
             do_not_track: false,
             https_only: false,
+            safe_browsing: true,
             focus_highlight: false,
             force_dark: false,
             user_agent: String::new(),
@@ -304,5 +312,14 @@ mod tests {
         let kept: WebPreferences =
             serde_json::from_str(r#"{"block_third_party_cookies":false}"#).unwrap();
         assert!(!kept.block_third_party_cookies);
+    }
+
+    #[test]
+    fn the_background_update_check_is_off_for_a_profile_that_never_chose_it() {
+        let older: BrowserPreferences = serde_json::from_str("{}").unwrap();
+        assert!(!older.auto_check_updates);
+        let chosen: BrowserPreferences =
+            serde_json::from_str(r#"{"auto_check_updates":true}"#).unwrap();
+        assert!(chosen.auto_check_updates);
     }
 }

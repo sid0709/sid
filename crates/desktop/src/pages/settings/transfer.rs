@@ -1,4 +1,4 @@
-use super::controls::*;
+use super::{controls::*, esc};
 
 pub(super) fn page() -> String {
     card(&row(
@@ -13,21 +13,51 @@ pub(super) fn page() -> String {
                 transfer_form(
                     "sync",
                     "Sync with WebDAV",
+                    "Sync carries bookmarks, history, reading list and shortcuts. Settings stay on each computer.",
                     "Merge and sync",
                     &webdav_fields()
                 ),
-                transfer_form("export", "Export an encrypted copy", "Export…", ""),
-                transfer_form("import", "Import an encrypted copy", "Import…", ""),
+                transfer_form(
+                    "export",
+                    "Export an encrypted copy",
+                    EXPORT_NOTES,
+                    "Export…",
+                    ""
+                ),
+                transfer_form(
+                    "import",
+                    "Import an encrypted copy",
+                    "Merge adds what is missing and keeps every setting you changed here. Replace asks before it removes anything.",
+                    "Import…",
+                    &select(
+                        "mode",
+                        "What to do with this profile’s data",
+                        &[
+                            ("merge", "Merge with this profile"),
+                            ("replace", "Replace this profile’s data"),
+                        ],
+                        "merge",
+                    ),
+                ),
             ),
             None,
         ),
     ))
 }
 
-fn transfer_form(mode: &str, label: &str, button: &str, fields: &str) -> String {
+/// What an exported copy holds and leaves out, and why, shown on the export form.
+const EXPORT_NOTES: &str = "The copy holds bookmarks, history, reading list, start page shortcuts, this profile’s settings (search, start page, toolbar, downloads and each site’s choices) and your keyboard shortcuts.\n\
+Cookies are not in it: Chromium keeps them encrypted with a key that stays on this computer, so they cannot be moved. You will sign in to websites again.\n\
+Saved passwords, cards and addresses are not in it: export passwords from Autofill settings, and add cards and addresses again. The Vault is not in it either.";
+
+fn transfer_form(mode: &str, label: &str, notes: &str, button: &str, fields: &str) -> String {
     let action = action("profile-transfer", "profiles");
+    let notes: String = notes
+        .lines()
+        .map(|line| format!(r#"<span class="detail">{}</span>"#, esc(line)))
+        .collect();
     format!(
-        r#"<form class="transfer-form" method="post" action="{action}"><!--sid-form-token-->{}<strong>{label}</strong>{fields}{}<button class="button" type="submit">{button}</button></form>"#,
+        r#"<form class="transfer-form" method="post" action="{action}"><!--sid-form-token-->{}<strong>{label}</strong>{notes}{fields}{}<button class="button" type="submit">{button}</button></form>"#,
         hidden("value", mode),
         secret("passphrase", "Archive passphrase", true),
     )
@@ -52,4 +82,27 @@ fn secret(name: &str, label: &str, required: bool) -> String {
     format!(
         r#"<input class="field" aria-label="{label}" name="{name}" type="password" placeholder="{label}" autocomplete="off" {required}>"#
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::page;
+
+    #[test]
+    fn the_export_says_what_it_leaves_out_and_the_import_asks_merge_or_replace() {
+        let html = page();
+        // Cookies, with the reason, and the secrets and the Vault.
+        assert!(html.contains("Cookies are not in it"));
+        assert!(html.contains("a key that stays on this computer"));
+        assert!(html.contains("Saved passwords, cards and addresses are not in it"));
+        assert!(html.contains("The Vault is not in it either"));
+        // What it does hold.
+        assert!(html.contains("this profile’s settings"));
+        assert!(html.contains("your keyboard shortcuts"));
+        // Only the sync is told it leaves settings out; only the import has the choice.
+        assert!(html.contains("Settings stay on each computer."));
+        assert_eq!(html.matches(r#"<select name="mode""#).count(), 1);
+        assert!(html.contains(r#"<option value="merge" selected>"#));
+        assert!(html.contains(r#"value="replace""#));
+    }
 }

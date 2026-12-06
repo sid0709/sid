@@ -294,6 +294,37 @@ fn notifications_allowed(browser: &Browser, address: &str) -> bool {
 
 pub(crate) use renderer::install;
 
+/// The renderer process's handler on the systems where Developer Tools are not embedded (all
+/// but macOS, whose handler in `inspector` installs the bridge as well): it only gives each web
+/// page's main frame the bridge. It is compiled everywhere, so that a macOS build checks it too.
+mod bridge_renderer {
+    #![cfg_attr(target_os = "macos", allow(dead_code))]
+
+    use cef::*;
+
+    pub(crate) fn render_handler() -> RenderProcessHandler {
+        BridgeRenderer::new()
+    }
+
+    wrap_render_process_handler! {
+        struct BridgeRenderer;
+
+        impl RenderProcessHandler {
+            fn on_context_created(
+                &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+                context: Option<&mut V8Context>,
+            ) {
+                if let (Some(frame), Some(context)) = (frame, context) {
+                    super::install(frame, context);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) use bridge_renderer::render_handler;
+
 /// The renderer side: the bridge function and the script that wraps the page's APIs.
 mod renderer {
     use cef::*;

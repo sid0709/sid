@@ -30,7 +30,7 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> Strin
         "accessibility" => super::accessibility::page(snap),
         "system" => system::system(snap),
         "reset" => system::reset(),
-        "help" => about_sid(),
+        "help" => about_sid(snap),
         _ => String::new(),
     }
 }

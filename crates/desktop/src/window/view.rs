@@ -65,7 +65,7 @@ impl BrowserWindow {
         } else {
             width - sidebar_width
         };
-        self.settle_peek(mode);
+        self.settle_peek(mode, window, cx);
         let flyout = flyout_shown(mode, self.peek.is_open(), self.popup);
         let page_popup = self.popup.filter(|popup| {
             (rail_width == 0. || !popup.in_rail()) && (sidebar_width > 0. || !popup.composer())

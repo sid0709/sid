@@ -27,7 +27,7 @@ use crate::{
     window::BrowserWindow,
 };
 
-use super::{DraggedTab, ICON_INSET, favorite, list, workspace_badge};
+use super::{DraggedTab, FAVORITE_ROW, ICON_INSET, favorite, list, workspace_badge};
 
 pub(crate) use collapsed::collapsed;
 pub(crate) use flyout::flyout;
@@ -47,8 +47,14 @@ const PAIR_INNER: f32 = 4.;
 const STRIP_ROW: f32 = 34.;
 /// How tall a tab is, as a row and as a tile.
 const TAB_ROW: f32 = 34.;
-/// Where the panels that hang from the controls at the top of the expanded sidebar start.
-const HEADER_PANEL_TOP: f32 = toolbar::HEIGHT + 4.;
+/// The room above what the body holds, how tall the row that is first in it is when there is more
+/// than one workspace, and the room between a panel and what it hangs from.
+const BODY_PAD: f32 = 12.;
+const WORKSPACE_ROW: f32 = 34.;
+const PANEL_GAP: f32 = 4.;
+/// The room between the parts of the body, and between the lines of favorites.
+const BODY_GAP: f32 = 14.;
+const FAVORITE_GAP: f32 = 8.;
 /// How tall the controls at the top of the collapsed sidebar and of the flyout are, with the room
 /// around them: the line under them is this far from the top.
 const CONTROLS_HEIGHT: f32 = RAIL_PAD + TILE + STRIP_GAP + 2. * STRIP_ROW + PAIR_GAP + RAIL_PAD;
@@ -83,7 +89,7 @@ pub(crate) fn vertical(
                 .child(header(browser, window, palette, cx))
                 .child(divider(palette))
                 .child(body(browser, palette, cx))
-                .children(popup_in_rail(browser, HEADER_PANEL_TOP, palette, cx)),
+                .children(popup_in_rail(browser, toolbar::HEIGHT, palette, cx)),
         )
 }
 
@@ -282,10 +288,10 @@ fn body(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) 
         .min_h_0()
         .flex()
         .flex_col()
-        .gap(px(14.))
+        .gap(px(BODY_GAP))
         .px(px(RAIL_PAD))
-        .pt(px(12.))
-        .pb(px(12.))
+        .pt(px(BODY_PAD))
+        .pb(px(BODY_PAD))
         .when(browser.workspace_names().count() > 1, |rail| {
             rail.child(workspace_header(browser, palette, cx))
         })
@@ -307,7 +313,7 @@ fn workspace_header(browser: &BrowserWindow, palette: Palette, cx: &Context<Brow
     );
     let count = browser.tabs.visible().filter(|tab| !tab.pinned).count();
     div()
-        .h(px(34.))
+        .h(px(WORKSPACE_ROW))
         .px(px(4.))
         .flex()
         .items_center()
@@ -344,12 +350,12 @@ fn favorites(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWind
         .flex_none()
         .flex()
         .flex_col()
-        .gap(px(8.))
+        .gap(px(FAVORITE_GAP))
         .children((0..slots.div_ceil(4)).map(|line| {
             div()
                 .flex()
                 .w_full()
-                .gap(px(8.))
+                .gap(px(FAVORITE_GAP))
                 .children((0..4).map(|column| {
                     let i = line * 4 + column;
                     if let Some(tab) = pinned.get(i) {
@@ -378,7 +384,7 @@ fn tab_list(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
 fn add_favorite(palette: Palette, cx: &Context<BrowserWindow>) -> impl gpui::IntoElement {
     div()
         .id("pin-favorite")
-        .h(px(44.))
+        .h(px(FAVORITE_ROW))
         .flex_1()
         .min_w_0()
         .flex()
@@ -421,23 +427,79 @@ fn new_tab(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
 }
 
 /// The panel that belongs in the sidebar, if one is open: it is not over the page, so the
-/// sidebar draws it itself. `top` is where the panels that hang from the controls at the top
-/// start; the others sit above the footer.
+/// sidebar draws it itself. `line` is how far down the line under the controls at the top is.
+/// Panels hang from what opens them: Tab groups and Tab search from the controls above that line,
+/// the workspaces from the row of the workspace under it, which has the button for them, and the
+/// panel that pins a favorite from the favorites. The others open from the footer, and sit above
+/// it.
 fn popup_in_rail(
     browser: &BrowserWindow,
-    top: f32,
+    line: f32,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Option<Div> {
     browser.popup.filter(|popup| popup.in_rail()).map(|popup| {
         let panel = div().absolute().left(px(RAIL_PAD)).right(px(RAIL_PAD));
-        let panel = if popup.hangs_from_top() {
-            panel.top(px(top))
-        } else {
-            panel.bottom(px(52.))
+        let panel = match panel_top(popup, line, Rows::of(browser)) {
+            Some(top) => panel.top(px(top)),
+            None => panel.bottom(px(52.)),
         };
         panel.child(popup::panel(browser, popup, palette, None, cx))
     })
+}
+
+/// What the body holds above the tabs, as far as where the panels that open from it hang goes.
+#[derive(Clone, Copy)]
+struct Rows {
+    /// The workspace row, which there is only with more than one workspace.
+    workspace: bool,
+    /// How many lines of favorites there are, the one with the tile that pins another included.
+    favorite_lines: usize,
+}
+
+impl Rows {
+    fn of(browser: &BrowserWindow) -> Self {
+        let pinned = browser.tabs.visible().filter(|tab| tab.pinned).count();
+        Self {
+            workspace: browser.workspace_names().count() > 1,
+            favorite_lines: (pinned + 1).div_ceil(4),
+        }
+    }
+
+    /// How far down the body the workspace row ends.
+    fn workspace_end(self) -> f32 {
+        BODY_PAD + WORKSPACE_ROW
+    }
+
+    /// How far down the body the favorites end.
+    fn favorites_end(self) -> f32 {
+        let start = BODY_PAD
+            + if self.workspace {
+                WORKSPACE_ROW + BODY_GAP
+            } else {
+                0.
+            };
+        let lines = self.favorite_lines as f32;
+        start + lines * FAVORITE_ROW + (lines - 1.) * FAVORITE_GAP
+    }
+}
+
+/// How far down a panel starts, when it hangs from something at the top of the sidebar, with the
+/// line under the controls `line` down: Tab groups and Tab search from the controls, the
+/// workspaces from their row, and the tile that pins a favorite from the favorites, each right
+/// under what has the button that opens it.
+fn panel_top(popup: Popup, line: f32, rows: Rows) -> Option<f32> {
+    // The body starts under the line, which is a pixel thick.
+    let body = line + 1.;
+    if popup.hangs_from_top() {
+        Some(line + PANEL_GAP)
+    } else {
+        match popup {
+            Popup::Workspaces => Some(body + rows.workspace_end() + PANEL_GAP),
+            Popup::AddFavorite => Some(body + rows.favorites_end() + PANEL_GAP),
+            _ => None,
+        }
+    }
 }
 
 fn footer(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
@@ -669,6 +731,55 @@ mod tests {
             assert!(near(divider.top(), CONTROLS_HEIGHT), "{divider:?}");
             assert!(near(divider.left(), RAIL_PAD) && near(divider.size.width, room));
         }
+    }
+
+    #[test]
+    fn panels_hang_from_what_opens_them_and_those_from_the_footer_sit_above_it() {
+        let line = toolbar::HEIGHT;
+        let rows = Rows {
+            workspace: true,
+            favorite_lines: 1,
+        };
+        assert_eq!(
+            panel_top(Popup::Workspaces, line, rows),
+            Some(line + 1. + BODY_PAD + WORKSPACE_ROW + PANEL_GAP),
+            "under the row that has the button, and not at the foot of the sidebar"
+        );
+        assert_eq!(
+            panel_top(Popup::AddFavorite, line, rows),
+            Some(line + 1. + BODY_PAD + WORKSPACE_ROW + BODY_GAP + FAVORITE_ROW + PANEL_GAP),
+            "under the favorites: the workspace row, the gap after it, one line of tiles"
+        );
+        // Each line of favorites pushes it down by the tile and the gap between lines.
+        let two = Rows {
+            favorite_lines: 2,
+            ..rows
+        };
+        assert_eq!(
+            panel_top(Popup::AddFavorite, line, two),
+            panel_top(Popup::AddFavorite, line, rows).map(|top| top + FAVORITE_ROW + FAVORITE_GAP)
+        );
+        // With one workspace there is no row above the favorites.
+        let alone = Rows {
+            workspace: false,
+            ..rows
+        };
+        assert_eq!(
+            panel_top(Popup::AddFavorite, line, alone),
+            Some(line + 1. + BODY_PAD + FAVORITE_ROW + PANEL_GAP)
+        );
+        assert_eq!(
+            panel_top(Popup::TabSearch, line, rows),
+            Some(line + PANEL_GAP)
+        );
+        assert_eq!(
+            panel_top(Popup::TabGroups, line, rows),
+            Some(line + PANEL_GAP)
+        );
+        // What opens from the footer sits above it.
+        assert_eq!(panel_top(Popup::History, line, rows), None);
+        assert_eq!(panel_top(Popup::Bookmarks, line, rows), None);
+        assert_eq!(panel_top(Popup::AddWorkspace, line, rows), None);
     }
 
     #[test]

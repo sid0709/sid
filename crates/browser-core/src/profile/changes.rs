@@ -76,6 +76,7 @@ impl Profile {
             preferences.web.spellcheck,
             preferences.web.do_not_track,
             preferences.web.https_only,
+            preferences.web.safe_browsing,
             preferences.web.lock_private,
             preferences.web.focus_highlight,
             preferences.web.force_dark,
@@ -92,6 +93,7 @@ impl Profile {
             preferences.agent.share_vault,
             preferences.agent.custom_skills,
             preferences.warn_on_quit,
+            preferences.auto_check_updates,
             preferences.default_browser_dismissed,
             preferences.autofill.logins,
             preferences.autofill.cards,
@@ -148,5 +150,34 @@ mod tests {
             stored.preferences.web.lock_private,
             edited.preferences.web.lock_private
         );
+    }
+
+    #[test]
+    fn the_dangerous_site_warning_is_on_until_turned_off_and_is_committed() {
+        let previous = Profile::default();
+        assert!(previous.preferences.web.safe_browsing);
+        let older: Profile = serde_json::from_str("{}").unwrap();
+        assert!(older.preferences.web.safe_browsing);
+        let mut edited = previous.clone();
+        edited.preferences.web.safe_browsing = false;
+        let mut stored = previous.clone();
+        assert!(stored.apply_changes(&previous, &edited));
+        assert!(!stored.preferences.web.safe_browsing);
+    }
+
+    #[test]
+    fn the_background_update_check_is_off_until_turned_on_and_is_committed() {
+        let previous = Profile::default();
+        assert!(!previous.preferences.auto_check_updates);
+        let mut edited = previous.clone();
+        edited.preferences.auto_check_updates = true;
+        let mut stored = previous.clone();
+        assert!(stored.apply_changes(&previous, &edited));
+        assert!(stored.preferences.auto_check_updates);
+        // A window that never touched it leaves another window's choice alone.
+        let mut other = stored.clone();
+        other.preferences.warn_on_quit = !other.preferences.warn_on_quit;
+        assert!(stored.apply_changes(&edited, &other));
+        assert!(stored.preferences.auto_check_updates);
     }
 }

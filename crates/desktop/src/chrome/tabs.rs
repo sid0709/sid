@@ -28,6 +28,9 @@ use transitions::VisualTab;
 /// move as the sidebar widens.
 const ICON_INSET: f32 = 10.;
 
+/// How tall the tile of a pinned tab is, in the sidebar that has the pinned tabs as big tiles.
+const FAVORITE_ROW: f32 = 44.;
+
 /// The color a tab group or container is drawn in.
 pub(crate) fn group_tone(color: GroupColor) -> u32 {
     match color {
@@ -74,7 +77,7 @@ fn favorite(
         palette,
         cx,
     )
-    .h(px(44.))
+    .h(px(FAVORITE_ROW))
     .flex_1()
     .min_w_0()
     .justify_center()

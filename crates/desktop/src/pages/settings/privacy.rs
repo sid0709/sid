@@ -131,6 +131,7 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
         .concat(),
     );
     [
+        super::safety_check::page(snap),
         super::shields::page(snap),
         capture(snap),
         clear,

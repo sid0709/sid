@@ -4,7 +4,68 @@ use gpui::{AppContext as _, ClipboardItem, Context, Window};
 use super::{BrowserWindow, Entry, agent};
 use crate::agent_settings::AgentHub;
 
+/// What the agent is asked about the browsing history, ahead of the question.
+const HISTORY_PROMPT: &str = "Answer the question using only the browsing-history lines below: each line is a day, a page title and its address, the newest first. Say which pages fit best, as a short list with title and address. If none of them fits, say so and do not guess. Question:";
+
+/// What the agent is asked to do with words selected in a text field.
+const REWRITE_PROMPT: &str = "Rewrite the text below so it reads clearly and naturally. Keep its meaning, its tone and its language. Reply with only the rewritten text: no introduction, no quotation marks, no explanation.";
+
 impl BrowserWindow {
+    /// Asks the agent to rewrite words selected in a text field. The answer is copied too, so
+    /// that pasting replaces the selection.
+    pub(crate) fn rewrite_selection(
+        &mut self,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.close_popup(window, cx);
+        self.ask_lasso_selection(
+            "Rewrite the selection".into(),
+            REWRITE_PROMPT.into(),
+            false,
+            text,
+            None,
+            true,
+            window,
+            cx,
+        );
+    }
+
+    /// Asks the agent a question about the browsing history, from the history page. It is shown
+    /// the entries that match the question best and the latest ones, with their days: never the
+    /// pages themselves.
+    pub(crate) fn ask_about_history(
+        &mut self,
+        question: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.kind.is_private() || !self.uses_ai() {
+            return;
+        }
+        let now = crate::window::local_now();
+        let digest = browser_core::history_digest(
+            &question,
+            &self.profile.history,
+            now.unix_timestamp().max(0) as u64,
+            i64::from(now.offset().whole_seconds()),
+        );
+        if digest.is_empty() {
+            return;
+        }
+        self.ask_lasso_selection(
+            question.clone(),
+            format!("{HISTORY_PROMPT} {question}"),
+            false,
+            digest,
+            None,
+            false,
+            window,
+            cx,
+        );
+    }
+
     pub(crate) fn show_lasso_code(
         &mut self,
         title: String,

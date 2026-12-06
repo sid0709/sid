@@ -1,0 +1,244 @@
+//! Warnings about dangerous sites. The feeds of phishing and malware addresses are downloaded
+//! once a day into one list for the whole app, which Chromium's UI thread asks about each page
+//! a tab is about to open. A page on the list is not opened: the tab is told, and the shell
+//! shows the warning page, from which the person may go back or visit the site anyway.
+//!
+//! Only the address of a page a tab opens is looked at, and only here on this computer: no
+//! address leaves it. The requests a page makes (images, scripts, frames) are never stopped, a
+//! page this computer or its network serves is never looked at, and until a list is at work
+//! nothing is stopped.
+
+mod feeds;
+
+use std::{
+    collections::HashSet,
+    sync::{
+        Arc, Mutex, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+use browser_core::{EngineEvent, Threat, ThreatList, canonical_host, web_address};
+
+use crate::{client::Events, scheme::InternalPage};
+
+pub use feeds::{Status, load, sources, status, update, update_if_due};
+
+static LIST: RwLock<Option<Arc<ThreatList>>> = RwLock::new(None);
+
+/// Puts a new list to work. A check that began holds the list it began with.
+fn install(list: ThreatList) {
+    *LIST.write().unwrap_or_else(|error| error.into_inner()) = Some(Arc::new(list));
+}
+
+fn current() -> Option<Arc<ThreatList>> {
+    LIST.read().unwrap_or_else(|error| error.into_inner()).clone()
+}
+
+/// Whether a window's pages are looked at: the profile's choice, on until it says otherwise.
+pub(crate) struct Warns(AtomicBool);
+
+impl Default for Warns {
+    fn default() -> Self {
+        Self(AtomicBool::new(true))
+    }
+}
+
+impl Warns {
+    pub(crate) fn set(&self, on: bool) {
+        self.0.store(on, Ordering::Relaxed);
+    }
+
+    fn is_on(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+/// The sites the person chose to visit despite the warning, by host. They are kept in memory
+/// for the storage they were chosen in (a profile's, a private session's, a container's) and
+/// are gone when that is, or when Sid quits.
+#[derive(Default)]
+pub(crate) struct Visited(Mutex<HashSet<String>>);
+
+impl Visited {
+    fn allow(&self, host: &str) {
+        self.sites().insert(host.to_owned());
+    }
+
+    fn allows(&self, host: &str) -> bool {
+        self.sites().contains(host)
+    }
+
+    fn sites(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
+    }
+}
+
+/// Whether a navigation to `address` stops because the lists name it. A page a tab opens is
+/// reported, so that the shell shows the warning in its place; a frame is let through, as is
+/// every other request.
+pub(crate) fn stops_navigation(
+    events: &Events,
+    warns: &Warns,
+    visited: &Visited,
+    main: bool,
+    address: &str,
+) -> bool {
+    if !main || !warns.is_on() {
+        return false;
+    }
+    let Some(threat) = current().and_then(|list| verdict(&list, visited, address)) else {
+        return false;
+    };
+    events.send(EngineEvent::Dangerous {
+        tab: events.id(),
+        address: address.to_owned(),
+        threat,
+    });
+    true
+}
+
+/// What to warn of when a page opens at `address`: what the list knows of it, unless the
+/// person chose to visit the site.
+fn verdict(list: &ThreatList, visited: &Visited, address: &str) -> Option<Threat> {
+    let threat = list.lookup(address)?;
+    let host = canonical_host(address)?;
+    (!visited.allows(&host)).then_some(threat)
+}
+
+/// The address of the page a warning's "Visit this site anyway" posts to.
+const PROCEED: &str = "sid://warning/proceed";
+
+/// The answer to that post: the site is let through from now on, and the page it was headed
+/// to opens in place of the warning. None for any other address. A post that does not carry
+/// the form token of Sid's own pages, or an address that is not a web address, gets nothing.
+pub(crate) fn proceed(visited: &Visited, url: &str, form: Option<&str>) -> Option<InternalPage> {
+    let path = url.split(['?', '#']).next()?.trim_end_matches('/');
+    if path != PROCEED {
+        return None;
+    }
+    let address = form.and_then(|form| {
+        url::form_urlencoded::parse(form.as_bytes())
+            .find(|(name, _)| name == "address")
+            .and_then(|(_, address)| web_address(&address))
+    });
+    let (Some(address), Some(host)) = (
+        address.clone(),
+        address.as_deref().and_then(canonical_host),
+    ) else {
+        return Some(page(
+            403,
+            "<p>Open the warning page again to go on to the site.</p>".into(),
+        ));
+    };
+    visited.allow(&host);
+    let address = escape(&address);
+    Some(page(
+        200,
+        format!(
+            r#"<meta http-equiv="refresh" content="0;url={address}"><p><a href="{address}">Continue to {}</a></p>"#,
+            escape(&host)
+        ),
+    ))
+}
+
+fn page(status: i32, body: String) -> InternalPage {
+    InternalPage {
+        status,
+        mime: "text/html".into(),
+        body: format!(r#"<!doctype html><meta charset="utf-8"><title>Sid</title>{body}"#)
+            .into_bytes(),
+        redirect: None,
+    }
+}
+
+fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use browser_core::{Threat, ThreatList};
+
+    use super::{Visited, escape, proceed, verdict};
+
+    fn list() -> ThreatList {
+        ThreatList::from_feeds([
+            ("http://phish.example/\n", Threat::Phishing),
+            ("http://files.example/bin/x.exe\n", Threat::Malware),
+        ])
+    }
+
+    #[test]
+    fn a_site_the_person_visits_anyway_is_let_through_by_host() {
+        let list = list();
+        let visited = Visited::default();
+        assert_eq!(
+            verdict(&list, &visited, "https://phish.example/login"),
+            Some(Threat::Phishing)
+        );
+        assert_eq!(
+            verdict(&list, &visited, "http://files.example/bin/x.exe"),
+            Some(Threat::Malware)
+        );
+        assert_eq!(verdict(&list, &visited, "https://fine.example/"), None);
+        assert_eq!(verdict(&list, &visited, "sid://warning?threat=phishing"), None);
+        visited.allow("phish.example");
+        assert_eq!(verdict(&list, &visited, "https://Phish.Example./login"), None);
+        assert_eq!(verdict(&list, &visited, "http://phish.example:8080/"), None);
+        // Another site is still warned about, and the sites of one storage are its own.
+        assert_eq!(
+            verdict(&list, &visited, "http://files.example/bin/x.exe"),
+            Some(Threat::Malware)
+        );
+        assert_eq!(
+            verdict(&list, &Visited::default(), "https://phish.example/login"),
+            Some(Threat::Phishing)
+        );
+    }
+
+    #[test]
+    fn visiting_anyway_needs_the_form_of_the_warning_page() {
+        let visited = Visited::default();
+        assert!(proceed(&visited, "sid://settings/privacy", None).is_none());
+        assert!(proceed(&visited, "sid://warning?threat=malware", None).is_none());
+        // A request without the token Sid's pages carry (the engine gives no form for it).
+        let refused = proceed(&visited, "sid://warning/proceed", None).unwrap();
+        assert_eq!(refused.status, 403);
+        assert!(!visited.allows("evil.example"));
+        // A form that is not about a web address.
+        let form = "sid_form_token=ab&address=javascript%3Aalert(1)";
+        assert_eq!(proceed(&visited, "sid://warning/proceed", Some(form)).unwrap().status, 403);
+        let form = "sid_form_token=ab";
+        assert_eq!(proceed(&visited, "sid://warning/proceed", Some(form)).unwrap().status, 403);
+        assert!(!visited.allows("javascript"));
+
+        let form = "sid_form_token=ab&address=https%3A%2F%2FEvil.example%2Fa%3Fb%3D1%26c%3D%22";
+        let page = proceed(&visited, "sid://warning/proceed", Some(form)).unwrap();
+        assert!(visited.allows("evil.example"));
+        assert_eq!(page.status, 200);
+        let body = String::from_utf8(page.body).unwrap();
+        assert!(
+            body.contains(r#"content="0;url=https://evil.example/a?b=1&amp;c=%22">"#),
+            "{body}"
+        );
+        assert!(body.contains(r#"<a href="https://evil.example/a?b=1&amp;c=%22">Continue to evil.example</a>"#));
+        assert!(page.redirect.is_none());
+    }
+
+    #[test]
+    fn text_in_a_page_is_escaped() {
+        assert_eq!(escape(r#"<a href="x">&'"#), "&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
+    }
+}

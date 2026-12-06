@@ -307,6 +307,12 @@ wrap_app! {
         fn render_process_handler(&self) -> Option<RenderProcessHandler> {
             Some(crate::inspector::render_handler())
         }
+
+        // Where Developer Tools are not embedded, the renderer only needs the page bridge.
+        #[cfg(not(target_os = "macos"))]
+        fn render_process_handler(&self) -> Option<RenderProcessHandler> {
+            Some(crate::page_bridge::render_handler())
+        }
     }
 }
 

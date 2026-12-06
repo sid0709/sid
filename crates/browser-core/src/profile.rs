@@ -10,7 +10,7 @@ mod transfer;
 pub use bookmark_html::bookmarks_html;
 pub use history::{HISTORY_LIMIT, HistoryFile};
 pub use theme::Theme;
-pub use transfer::ProfileTransfer;
+pub use transfer::{ImportMode, ProfileSettings, ProfileTransfer, TransferCounts};
 
 use std::{
     io,

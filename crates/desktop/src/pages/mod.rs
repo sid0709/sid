@@ -189,6 +189,11 @@ impl Pages {
     pub(crate) fn set_control(&self, control: ControlView) {
         self.lock().snapshot.control = control;
     }
+
+    /// What About says of updates, as the app knows it now.
+    pub(crate) fn set_update(&self, update: crate::update::Notice) {
+        self.lock().snapshot.update = update;
+    }
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();
         if !std::mem::take(&mut state.pending) {

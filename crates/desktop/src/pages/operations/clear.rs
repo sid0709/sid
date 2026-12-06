@@ -5,18 +5,7 @@ impl State {
         let Ok(since) = crate::pages::data_range::cutoff(field("range")) else {
             return false;
         };
-        if since.is_some()
-            && [
-                "cookies",
-                "cache",
-                "site-permissions",
-                "saved-logins",
-                "saved-cards",
-                "saved-addresses",
-            ]
-            .iter()
-            .any(|name| field(name) == "on")
-        {
+        if !range_allows(since, field) {
             return false;
         }
         let mut selected = false;
@@ -29,7 +18,7 @@ impl State {
         }
         for (field_name, operation) in [
             ("downloads", Operation::ClearDownloads(since)),
-            ("cookies", Operation::ClearCookies),
+            ("cookies", Operation::ClearCookies(since)),
             ("cache", Operation::ClearCache),
         ] {
             if field(field_name) == "on" {
@@ -64,5 +53,54 @@ impl State {
             self.snapshot.status = Some(("Selected browser data cleared.".into(), false));
         }
         selected
+    }
+}
+
+/// Whether what was chosen can be cleared for the range. History, downloads and cookies have a
+/// time to go by. The cache does not (Chromium cannot remove it by date), and neither do
+/// permissions and saved data, so those wait for All time.
+fn range_allows(since: Option<u64>, field: Field<'_>) -> bool {
+    since.is_none()
+        || ![
+            "cache",
+            "site-permissions",
+            "saved-logins",
+            "saved-cards",
+            "saved-addresses",
+        ]
+        .iter()
+        .any(|name| field(name) == "on")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::range_allows;
+
+    fn allows(since: Option<u64>, chosen: &[&str]) -> bool {
+        range_allows(since, &|name| {
+            if chosen.contains(&name) { "on" } else { "" }
+        })
+    }
+
+    #[test]
+    fn a_recent_range_clears_history_downloads_and_cookies() {
+        let recent = Some(1_800_000_000);
+        assert!(allows(recent, &["history", "downloads", "cookies"]));
+        assert!(allows(recent, &[]));
+    }
+
+    #[test]
+    fn what_has_no_time_to_go_by_waits_for_all_time() {
+        let recent = Some(1_800_000_000);
+        for name in [
+            "cache",
+            "site-permissions",
+            "saved-logins",
+            "saved-cards",
+            "saved-addresses",
+        ] {
+            assert!(!allows(recent, &["history", "cookies", name]), "{name}");
+            assert!(allows(None, &["history", "cookies", name]), "{name}");
+        }
     }
 }

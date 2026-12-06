@@ -106,6 +106,7 @@ impl Page {
     }
 
     pub fn evaluate(&mut self, expression: &str) -> std::io::Result<Value> {
+        let started = std::time::Instant::now();
         let result = self.call(
             "Runtime.evaluate",
             json!({
@@ -120,6 +121,18 @@ impl Page {
                 .or_else(|| details.get("text"))
                 .map(|value| value.to_string())
                 .unwrap_or_else(|| details.to_string());
+            // #region agent log
+            crate::debug_log::log(
+                "M1",
+                "cdp.rs:evaluate",
+                "page script threw",
+                serde_json::json!({
+                    "elapsedMs": started.elapsed().as_millis(),
+                    "expression": expression.chars().take(120).collect::<String>(),
+                    "error": text,
+                }),
+            );
+            // #endregion
             return Err(std::io::Error::other(format!("page script failed: {text}")));
         }
         Ok(result
@@ -135,11 +148,24 @@ impl Page {
         self.socket
             .send(Message::Text(message.to_string().into()))
             .map_err(|error| std::io::Error::other(error.to_string()))?;
+        let read_started = std::time::Instant::now();
         loop {
-            let incoming = self
-                .socket
-                .read()
-                .map_err(|error| std::io::Error::other(error.to_string()))?;
+            let incoming = self.socket.read().map_err(|error| {
+                // #region agent log
+                crate::debug_log::log(
+                    "J1",
+                    "cdp.rs:call",
+                    "devtools read failed",
+                    serde_json::json!({
+                        "method": method,
+                        "elapsedMs": read_started.elapsed().as_millis(),
+                        "error": error.to_string(),
+                        "expression": params.get("expression").and_then(|value| value.as_str()).unwrap_or("").chars().take(80).collect::<String>(),
+                    }),
+                );
+                // #endregion
+                std::io::Error::other(error.to_string())
+            })?;
             match incoming {
                 Message::Text(text) => {
                     let value: Value = serde_json::from_str(text.as_ref())

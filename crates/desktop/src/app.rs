@@ -20,6 +20,7 @@ mod lifecycle;
 mod profile_state;
 pub(crate) mod proxy;
 pub(crate) mod shields;
+pub(crate) mod updates;
 mod window_buttons;
 
 pub(crate) use lifecycle::request_quit;
@@ -180,6 +181,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         });
         proxy::start(cx);
         shields::start(cx);
+        updates::start(cx);
         #[cfg(unix)]
         {
             let data = cx.global::<Profiles>().root.clone();

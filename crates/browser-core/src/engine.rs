@@ -139,6 +139,13 @@ pub enum EngineEvent {
         tab: TabId,
         address: String,
     },
+    /// A page the dangerous-site lists name was about to open in a tab, and was stopped;
+    /// `address` is where the tab was headed. The shell shows the warning page instead.
+    Dangerous {
+        tab: TabId,
+        address: String,
+        threat: crate::Threat,
+    },
     /// HTTPS-first asked for a page over HTTPS and that failed; `address` is its HTTP address.
     HttpsUnavailable {
         tab: TabId,

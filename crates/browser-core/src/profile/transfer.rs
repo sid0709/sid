@@ -1,9 +1,16 @@
-use std::collections::HashSet;
+mod settings;
+
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
+pub use settings::{ImportMode, ProfileSettings, TransferCounts};
+
 use crate::{Bookmark, HISTORY_LIMIT, Link, NEW_TAB, Profile, web_address};
 
+/// What a profile's archive holds. A sync carries the library alone; a copy a person exports
+/// carries the settings and the keys they gave the browser's commands as well, and an archive
+/// without them is read as one that has none.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProfileTransfer {
@@ -11,6 +18,11 @@ pub struct ProfileTransfer {
     history: Vec<Link>,
     reading_list: Vec<Link>,
     shortcuts: Vec<Link>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    settings: Option<ProfileSettings>,
+    /// Command name → keys. They are the app's, one set for every profile.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    key_shortcuts: BTreeMap<String, String>,
 }
 
 impl ProfileTransfer {
@@ -21,6 +33,7 @@ impl ProfileTransfer {
             history: profile.history.clone(),
             reading_list: profile.reading_list.clone(),
             shortcuts: profile.shortcuts.clone(),
+            ..Self::default()
         });
         transfer
     }

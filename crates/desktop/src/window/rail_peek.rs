@@ -25,8 +25,10 @@ use crate::{
 const OPEN_AFTER: Duration = Duration::from_millis(140);
 /// How long the pointer is off the opened sidebar before it closes.
 const CLOSE_AFTER: Duration = Duration::from_millis(260);
-/// How often the pointer is looked for while the sidebar is collapsed.
+/// How often the pointer is looked for while the sidebar is collapsed, and how often while the
+/// window is not the one in use, which needs no quick answer.
 const LOOK_EVERY: Duration = Duration::from_millis(50);
+const LOOK_IDLE: Duration = Duration::from_millis(300);
 
 #[derive(Default)]
 pub(crate) struct RailPeek {
@@ -95,8 +97,7 @@ fn places(pointer: Point<Pixels>, window_height: Pixels, open: bool) -> (bool, b
     let (x, y) = (f32::from(pointer.x), f32::from(pointer.y));
     let (top, bottom) = (toolbar::HEIGHT, f32::from(window_height));
     let on_rail = (0. ..COLLAPSED_WIDTH).contains(&x) && (top..bottom).contains(&y);
-    let on_flyout =
-        open && (0. ..=TABS_WIDTH).contains(&x) && (top..=bottom - GUTTER).contains(&y);
+    let on_flyout = open && (0. ..=TABS_WIDTH).contains(&x) && (top..=bottom - GUTTER).contains(&y);
     (on_rail, on_flyout)
 }
 
@@ -156,17 +157,23 @@ impl BrowserWindow {
         }));
     }
 
-    /// Looks where the pointer is, and moves the sidebar if that asks for it.
-    fn look_for_pointer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Looks where the pointer is, and moves the sidebar if that asks for it. The answer is how
+    /// long to wait before looking again, or None where the platform does not say where the
+    /// pointer is, and there is nothing to look for.
+    fn look_for_pointer(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Duration> {
         let Some(pointer) = screen::pointer_in_window(window) else {
             self.peek.sees_pointer = false;
-            return;
+            return None;
         };
         self.peek.sees_pointer = true;
         // A sidebar that opens only from its button has nothing to open here, and a panel from
         // elsewhere has the page's cut-out, so the flyout stays shut.
-        let held = !self.profile.auto_expand_tabs
-            || self.popup.is_some_and(|popup| !popup.in_rail());
+        let held =
+            !self.profile.auto_expand_tabs || self.popup.is_some_and(|popup| !popup.in_rail());
         let (on_rail, on_flyout) = if held {
             (false, false)
         } else {
@@ -175,6 +182,11 @@ impl BrowserWindow {
         if self.peek.point(Some(on_rail), Some(on_flyout)) {
             self.sync_peek(window, cx);
         }
+        Some(if window.is_window_active() {
+            LOOK_EVERY
+        } else {
+            LOOK_IDLE
+        })
     }
 
     /// Closes the flyout, for Escape. It stays closed until the pointer has left the sidebar.
@@ -215,12 +227,16 @@ impl BrowserWindow {
             self.peek.sees_pointer = false;
         } else if self.peek.look.is_none() {
             self.peek.look = Some(cx.spawn_in(window, async move |view, cx| {
+                let mut wait = LOOK_EVERY;
                 loop {
-                    Timer::after(LOOK_EVERY).await;
-                    let looked =
-                        view.update_in(cx, |browser, window, cx| browser.look_for_pointer(window, cx));
-                    if looked.is_err() {
-                        break;
+                    Timer::after(wait).await;
+                    let looked = view.update_in(cx, |browser, window, cx| {
+                        browser.look_for_pointer(window, cx)
+                    });
+                    match looked {
+                        Ok(Some(next)) => wait = next,
+                        // The window is gone, or the platform does not say where the pointer is.
+                        Ok(None) | Err(_) => break,
                     }
                 }
             }));

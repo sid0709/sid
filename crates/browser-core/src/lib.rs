@@ -1,8 +1,10 @@
 #![forbid(unsafe_code)]
 
 mod calc;
+mod cookies;
 mod download_safety;
 mod engine;
+mod history_digest;
 mod internal;
 mod key_chord;
 mod omnibox;
@@ -15,11 +17,14 @@ mod session;
 mod shield_report;
 mod tabs;
 mod text_fragment;
+mod threats;
 mod tracking;
 mod url_filter;
 
 pub use calc::instant_answer;
+pub use cookies::cookie_created_since;
 pub use download_safety::{DownloadWarning, download_warning};
+pub use history_digest::history_digest;
 pub use engine::{
     BrowserShortcut, EditCommand, EngineEvent, LinkTarget, Navigation, NavigationCommand,
     PageMedia, PageMenu, PermissionPrompt,
@@ -43,8 +48,8 @@ pub use preferences::{
     site_origin, translation_language, valid_time_zone, valid_user_agent,
 };
 pub use profile::{
-    Bookmark, BookmarkBar, HISTORY_LIMIT, Link, Profile, ProfileFiles, ProfileTransfer,
-    SearchEngine, Theme, bookmark_tree, bookmarks_html,
+    Bookmark, BookmarkBar, HISTORY_LIMIT, ImportMode, Link, Profile, ProfileFiles, ProfileSettings,
+    ProfileTransfer, SearchEngine, Theme, TransferCounts, bookmark_tree, bookmarks_html,
 };
 pub use profiles::{ProfileDirectory, ProfileIdentity};
 pub use proxy::{ProxyKind, ProxySettings};
@@ -56,5 +61,8 @@ pub use tabs::{
     container_color,
 };
 pub use text_fragment::text_fragment_link;
+pub use threats::{
+    Threat, ThreatList, ThreatWarning, canonical_host, warning_address, warning_details,
+};
 pub use tracking::clean_link;
 pub use url_filter::UrlFilter;

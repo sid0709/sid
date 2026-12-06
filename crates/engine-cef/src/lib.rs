@@ -1,5 +1,6 @@
 mod automation;
 mod client;
+mod cookies;
 mod downloads;
 mod host;
 mod page;

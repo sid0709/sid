@@ -39,8 +39,10 @@ impl BrowserWindow {
                     self.refresh_settings_page();
                 }
                 Operation::CheckForUpdates => self.check_release(window, cx),
+                Operation::GoBackVersion => self.go_back_release(window, cx),
                 Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
                 Operation::UpdateShields => crate::app::shields::update_now(cx),
+                Operation::AskHistory(question) => self.ask_about_history(question, window, cx),
                 Operation::ClearShieldReport => {
                     if let Some(profile) = self.profile_id {
                         crate::app::shields::clear_report(cx, profile);
@@ -255,8 +257,11 @@ impl BrowserWindow {
                     self.internal_pages
                         .status("Selected browser data cleared.", false);
                 }
-                Operation::ClearCookies => {
+                Operation::ClearCookies(None) => {
                     clearing.push(self.engine.clear_web_data(PageRequest::ClearCookies))
+                }
+                Operation::ClearCookies(Some(since)) => {
+                    clearing.push(self.engine.clear_cookies_since(since))
                 }
                 Operation::ClearCache => {
                     clearing.push(self.engine.clear_web_data(PageRequest::ClearCache))

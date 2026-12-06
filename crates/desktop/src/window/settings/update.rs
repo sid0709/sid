@@ -14,6 +14,11 @@ impl BrowserWindow {
             let prompt = view
                 .update_in(cx, |browser, window, cx| match result {
                     Ok(Some(update)) => {
+                        crate::app::updates::answered(Some(&update.version), cx);
+                        browser
+                            .internal_pages
+                            .set_update(crate::app::updates::notice(cx));
+                        browser.refresh_settings_page();
                         let message = format!("Sid {} is available.", update.version);
                         let buttons: &[&str] = if update.can_install() {
                             &["Close", "Install update", "Open releases"]
@@ -24,6 +29,10 @@ impl BrowserWindow {
                         Some((update, answer))
                     }
                     Ok(None) => {
+                        crate::app::updates::answered(None, cx);
+                        browser
+                            .internal_pages
+                            .set_update(crate::app::updates::notice(cx));
                         browser
                             .internal_pages
                             .status("No newer published Sid release was found.", false);
@@ -52,6 +61,43 @@ impl BrowserWindow {
                     browser.open_url(update::RELEASES_PAGE.into(), true, window, cx)
                 });
             }
+        })
+        .detach();
+    }
+
+    /// Asks, then restarts into the copy the last update kept beside this one. That copy takes
+    /// this one's place and this one is deleted; settings and data stay where they are.
+    pub(super) fn go_back_release(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(previous) = update::previous_copy() else {
+            self.internal_pages
+                .status("There is no earlier copy of Sid to go back to.", true);
+            self.refresh_settings_page();
+            return;
+        };
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            &format!("Go back to Sid {}?", previous.version()),
+            Some(
+                "Sid restarts into the earlier copy and this version is deleted. Your settings, bookmarks and history stay, though anything a newer version added may be ignored.",
+            ),
+            &["Cancel", "Go back"],
+            cx,
+        );
+        cx.spawn_in(window, async move |view, cx| {
+            if answer.await != Ok(1) {
+                return;
+            }
+            // Checking the kept copy's signature takes a moment.
+            let result = cx
+                .background_spawn(async move { update::roll_back_on_exit(&previous) })
+                .await;
+            let _ = view.update_in(cx, |browser, _, cx| match result {
+                Ok(()) => request_quit(cx),
+                Err(error) => {
+                    browser.internal_pages.status(error, true);
+                    browser.refresh_settings_page();
+                }
+            });
         })
         .detach();
     }

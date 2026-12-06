@@ -66,6 +66,14 @@ fn drive(ctx: &Context) -> std::io::Result<Outcome> {
             ready.get("errors").unwrap_or(&Value::Null)
         )));
     }
+    // #region agent log
+    crate::debug_log::log(
+        "J1",
+        "jetstream/mod.rs:start",
+        "calling JetStream.start with awaitPromise",
+        ready.clone(),
+    );
+    // #endregion
     session.evaluate("JetStream.start()")?;
     let results = session.poll(RESULTS, Duration::from_secs(90 * 60), |value| {
         value.get("state").and_then(Value::as_str) == Some("done")

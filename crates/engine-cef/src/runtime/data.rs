@@ -76,6 +76,29 @@ impl Engine {
         self.downloads.finished_path(id)
     }
 
+    /// Deletes the cookies created since `since`, in seconds since 1970, from this profile and
+    /// from each of its containers. The receiver is answered with how many were deleted once
+    /// Chromium has been through them all; DevTools cannot clear by time, so this goes through
+    /// the cookie manager instead of `clear_web_data`.
+    pub fn clear_cookies_since(&self, since: u64) -> Receiver<PageReply> {
+        let mut contexts = Vec::new();
+        match self.group.acquire() {
+            Ok(context) => contexts.push(context),
+            Err(error) => {
+                let (sender, receiver) = mpsc::channel();
+                let _ = sender.send(Err(format!("The profile's cookies are not reachable. {error}")));
+                return receiver;
+            }
+        }
+        contexts.extend(
+            self.group
+                .configured_containers()
+                .into_iter()
+                .map(|(_, context)| context),
+        );
+        crate::cookies::clear_since(&contexts, since)
+    }
+
     pub fn clear_web_data(&mut self, request: PageRequest) -> Receiver<PageReply> {
         let (sender, receiver) = mpsc::channel();
         if let Some(page) = self.active.and_then(|id| self.pages.get_mut(&id)) {
