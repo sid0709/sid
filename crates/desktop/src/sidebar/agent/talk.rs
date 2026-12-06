@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 use sid_harness::{
-    model::clip_text,
+    model::{clip_text, parse_json},
     ports::{Message, Model, ModelRequest, Role},
     resource::{MEMORY_USE_INSTRUCTION, MemoryUse},
     task::Resource,
@@ -144,7 +144,7 @@ pub(super) fn reply(
     }
     let content = complete_with_schema(model, system, said, Vec::new(), schema)?;
     let reply = if vault.has_readable_memory() {
-        serde_json::from_str::<Reply>(&content).unwrap_or(Reply {
+        parse_json::<Reply>(&content).unwrap_or(Reply {
             answer: content,
             memory_uses: Vec::new(),
         })
@@ -332,8 +332,10 @@ mod tests {
 
     use super::*;
 
-    #[derive(Default)]
-    struct Asked(Mutex<Vec<ModelRequest>>);
+    struct Asked {
+        requests: Mutex<Vec<ModelRequest>>,
+        content: &'static str,
+    }
 
     impl Model for Asked {
         fn name(&self) -> &str {
@@ -341,9 +343,9 @@ mod tests {
         }
 
         fn complete(&self, request: ModelRequest) -> Result<ModelResponse, Error> {
-            self.0.lock().unwrap().push(request);
+            self.requests.lock().unwrap().push(request);
             Ok(ModelResponse {
-                content: " Focus. ".into(),
+                content: self.content.into(),
                 ..ModelResponse::default()
             })
         }
@@ -363,11 +365,14 @@ mod tests {
             title: "Why remote".into(),
             text: "Focus.".into(),
         });
-        let model = Asked::default();
+        let model = Asked {
+            requests: Mutex::default(),
+            content: " Focus. ",
+        };
         let answer = reply(&model, " why? ", &vault, &[], "Person: hi", "Korean").unwrap();
         assert_eq!(answer.answer, "Focus.");
         assert!(answer.memory_uses.is_empty());
-        let asked = model.0.lock().unwrap();
+        let asked = model.requests.lock().unwrap();
         let system = &asked[0].messages[0].text;
         assert!(system.contains("Answer in Korean, whatever language they write in"));
         assert!(system.contains("### Phone\n555-0100") && system.contains("- National ID"));
@@ -378,6 +383,30 @@ mod tests {
             asked[0].messages[1].text,
             "The conversation so far:\nPerson: hi\n\nThe person's new message:\nwhy?"
         );
+    }
+
+    #[test]
+    fn chat_keeps_the_answer_separate_from_memory_activity() {
+        use sid_harness::resource::MemoryPurpose;
+
+        let vault = Vault {
+            fields: vec![Field::new("seat", "Seat", "Window", Policy::Fill, false)],
+            ..Vault::default()
+        };
+        let model = Asked {
+            requests: Mutex::default(),
+            content: concat!(
+                "```json\n",
+                r#"{"answer":"You prefer a window seat.","memoryUses":[{"id":"field:seat","purpose":"answer","relatedId":null}]}"#,
+                "\n```"
+            ),
+        };
+        let reply = reply(&model, "Which seat?", &vault, &[], "", "").unwrap();
+        assert_eq!(reply.answer, "You prefer a window seat.");
+        let events = MemoryUse::events(reply.memory_uses, &vault, |_| true, |_| None, "chat", 0, 0);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].title, "Seat");
+        assert_eq!(events[0].purpose, Some(MemoryPurpose::Answer));
     }
 
     #[test]

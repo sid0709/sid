@@ -1,0 +1,3 @@
+# Local sid-harness release candidate. Remove this override after publication.
+[patch.crates-io]
+sid-harness = { path = "target/sid-harness-release.2pfKua/sid-harness-0.3.0" }

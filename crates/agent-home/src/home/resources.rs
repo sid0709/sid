@@ -312,8 +312,11 @@ pub(crate) fn resource_kind(kind: ResourceKind) -> &'static str {
     }
 }
 
-pub(crate) fn resource_status(status: ResourceStatus) -> &'static str {
-    match status {
+pub(crate) fn resource_status(event: &ResourceEvent) -> &'static str {
+    if event.purpose.is_some() {
+        return "Used";
+    }
+    match event.status {
         ResourceStatus::Opened => "Opened",
         ResourceStatus::Started => "Running",
         ResourceStatus::Succeeded => "Succeeded",

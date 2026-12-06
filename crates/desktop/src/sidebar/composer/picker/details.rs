@@ -185,3 +185,58 @@ fn grid(rows: &[(&str, &str)], palette: Palette, window: &Window) -> Div {
                 .child(div().flex_1().min_w_0().child(value.to_string()))
         }))
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::locale::testing::drawn_in;
+
+    use super::*;
+
+    #[test]
+    fn the_catalogs_words_read_as_it_wrote_them_in_english() {
+        for text in [
+            "yes",
+            "no",
+            "unknown",
+            "free",
+            "varies",
+            "200K tokens",
+            "$1.00 / 1M",
+            "low, medium, high",
+        ] {
+            assert_eq!(fact_value(text), text);
+        }
+        assert_eq!(
+            threshold_words("Above 272K prompt tokens"),
+            "Above 272K prompt tokens"
+        );
+        assert_eq!(threshold_words("From 272K"), "From 272K");
+    }
+
+    #[test]
+    fn the_catalogs_words_and_labels_are_told_in_korean() {
+        let (said, missing) = drawn_in(true, || {
+            let values = ["yes", "no", "unknown", "free", "varies", "64K tokens"]
+                .map(fact_value)
+                .join("|");
+            let labels = [
+                "Reads",
+                "Writes",
+                "Context",
+                "Max output",
+                "Reasoning",
+                "Tools",
+                "JSON output",
+                "Price",
+                UNLISTED,
+                BLIND,
+            ]
+            .map(t)
+            .join("|");
+            (values, labels, threshold_words("Above 272K prompt tokens"))
+        });
+        assert!(missing.is_empty(), "no Korean for {missing:?}");
+        assert_eq!(said.0, "예|아니요|알 수 없음|무료|변동|64K 토큰");
+        assert!(said.2.contains("272K"));
+    }
+}

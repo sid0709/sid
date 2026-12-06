@@ -31,3 +31,16 @@ fn a_run_adds_stop_and_drops_the_chevrons() {
         28. + 135.6 + 83.5 + 32. + 32. + 20.
     ));
 }
+
+#[test]
+fn what_the_controls_say_is_told_in_korean() {
+    let (said, missing) = crate::locale::testing::drawn_in(true, || {
+        ([BLIND, ASKS, DECIDES, READS].map(t), model_help(None))
+    });
+    assert!(missing.is_empty(), "no Korean for {missing:?}");
+    let korean = |text: &str| {
+        text.chars()
+            .any(|letter| ('\u{ac00}'..='\u{d7a3}').contains(&letter))
+    };
+    assert!(said.0.into_iter().all(korean) && korean(&said.1));
+}

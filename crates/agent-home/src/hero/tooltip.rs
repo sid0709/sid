@@ -30,13 +30,7 @@ pub(crate) fn render_tooltip(
         let info = &resource.info;
         let latest = resource.latest.as_ref();
         let purpose = latest.and_then(|(_, event)| event.purpose);
-        let status = latest.map_or("Available", |(_, event)| {
-            if purpose.is_some() {
-                "Used"
-            } else {
-                resource_status(event.status)
-            }
-        });
+        let status = latest.map_or("Available", |(_, event)| resource_status(event));
         let mission =
             latest.and_then(|(id, _)| home.missions.iter().find(|mission| mission.id == *id));
         let related: Vec<_> = home

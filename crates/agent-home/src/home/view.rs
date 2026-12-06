@@ -281,13 +281,7 @@ fn memory_pane(home: &AgentHome, theme: SfTheme) -> Div {
                                         resource_kind(resource.info.key.kind),
                                         resource.latest.as_ref().map_or(
                                             "Available",
-                                            |(_, event)| {
-                                                if event.purpose.is_some() {
-                                                    "Used"
-                                                } else {
-                                                    resource_status(event.status)
-                                                }
-                                            }
+                                            |(_, event)| resource_status(event)
                                         )
                                     ),
                                 ))
