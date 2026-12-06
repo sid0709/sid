@@ -30,12 +30,12 @@ impl Engine {
         if downloads {
             return;
         }
-        let shown = [self.active, self.secondary, self.background];
+        let shown = [self.active, self.secondary];
         let now = Instant::now();
         let discard: Vec<TabId> = self
             .pages
             .iter()
-            .filter(|(id, _)| !shown.contains(&Some(**id)))
+            .filter(|(id, _)| !shown.contains(&Some(**id)) && !self.background.contains(id))
             // A tab whose Developer Tools are up keeps its page: the tools would lose it.
             .filter(|(_, page)| !page.devtools_open())
             .filter_map(|(&id, page)| {
@@ -59,7 +59,8 @@ impl Engine {
     /// page is kept alive until Chromium has finished closing it.
     pub(super) fn discard_page(&mut self, id: TabId) {
         self.permissions.cancel(id);
-        for shown in [&mut self.active, &mut self.secondary, &mut self.background] {
+        self.background.remove(&id);
+        for shown in [&mut self.active, &mut self.secondary] {
             if *shown == Some(id) {
                 *shown = None;
             }

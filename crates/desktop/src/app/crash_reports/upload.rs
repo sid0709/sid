@@ -142,4 +142,40 @@ mod tests {
         assert!(!text.contains("guid"));
         assert!(!text.contains("sid_key"));
     }
+
+    #[test]
+    fn sends_only_to_the_configured_endpoint_and_reads_backoff() {
+        use std::{io::{BufRead as _, BufReader, Read as _, Write as _}, net::TcpListener};
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let url = endpoint(&format!("http://{}/submit", listener.local_addr().unwrap())).unwrap();
+        let server = std::thread::spawn(move || {
+            for (status, extra, receipt) in [
+                ("429 Too Many Requests", "Retry-After: 45\r\n", ""),
+                ("200 OK", "", "42f41bce03d60926"),
+            ] {
+                let (stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+                let mut connection = BufReader::new(stream);
+                let mut header = String::new();
+                while !header.ends_with("\r\n\r\n") {
+                    assert!(connection.read_line(&mut header).unwrap() > 0);
+                }
+                let lower = header.to_ascii_lowercase();
+                assert!(lower.starts_with("post /submit http/1.1\r\n"));
+                assert!(lower.contains("x-sid-key: fake-ingest-test-key\r\n"));
+                let length: usize = lower.lines().find_map(|line| line.strip_prefix("content-length: "))
+                    .unwrap().parse().unwrap();
+                let mut body = vec![0; length];
+                connection.read_exact(&mut body).unwrap();
+                assert!(body.windows(4).any(|window| window == b"MDMP"));
+                write!(connection.get_mut(), "HTTP/1.1 {status}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{receipt}", receipt.len()).unwrap();
+            }
+        });
+        let key = "fake-ingest-test-key";
+        let dump = b"MDMP synthetic test dump with no app memory";
+        assert_eq!(send(&url, key, dump), Err(Error::Retry(Duration::from_secs(45))));
+        assert_eq!(send(&url, key, dump), Ok(()));
+        server.join().unwrap();
+    }
 }

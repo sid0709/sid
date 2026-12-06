@@ -88,9 +88,9 @@ impl BrowserWindow {
                     }
                     Err(error) => drop(window.prompt(
                         PromptLevel::Info,
-                        "Could not describe the image",
+                        crate::locale::t("Could not describe the image"),
                         Some(&error),
-                        &["OK"],
+                        &[crate::locale::t("OK")],
                         cx,
                     )),
                 }

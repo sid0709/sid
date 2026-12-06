@@ -65,11 +65,11 @@ impl PageSnapshot {
                 ) else {
                     return false;
                 };
-                match list.iter_mut().find(|existing| existing.id == task.id) {
-                    Some(existing) => {
+                match list.iter().position(|existing| existing.id == task.id) {
+                    Some(at) => {
                         // Saving a task again does not wake one that was paused.
-                        task.paused = existing.paused;
-                        *existing = task;
+                        task.paused = list[at].paused;
+                        list[at] = task;
                     }
                     None if !id.is_empty() => return false,
                     None if list.len() >= MAX_SCHEDULES => return false,
@@ -133,14 +133,15 @@ mod tests {
         )
     }
 
-    fn form(pairs: &[(&'static str, &'static str)]) -> impl Fn(&str) -> &'static str {
+    /// The fields of a form as `change_schedule` reads them. Leaked: a test is short.
+    fn form(pairs: &[(&'static str, &'static str)]) -> &'static dyn Fn(&str) -> &'static str {
         let pairs: Vec<_> = pairs.to_vec();
-        move |name: &str| {
+        Box::leak(Box::new(move |name: &str| -> &'static str {
             pairs
                 .iter()
                 .find(|(key, _)| *key == name)
                 .map_or("", |(_, value)| *value)
-        }
+        }))
     }
 
     const NEW: &[(&str, &str)] = &[
@@ -156,7 +157,7 @@ mod tests {
     #[test]
     fn a_task_is_added_edited_paused_resumed_and_deleted() {
         let mut snap = snapshot();
-        assert!(snap.change_schedule("schedule-save", &form(NEW)));
+        assert!(snap.change_schedule("schedule-save", form(NEW)));
         let tasks = &snap.preferences.agent.schedules;
         assert_eq!(tasks.len(), 1);
         assert_eq!(tasks[0].repeat.days(), 0b001_0001);
@@ -166,7 +167,7 @@ mod tests {
         edit.push(("id", id));
         edit.retain(|(key, _)| *key != "prompt");
         edit.push(("prompt", "Is it raining in Busan?"));
-        assert!(snap.change_schedule("schedule-save", &form(&edit)));
+        assert!(snap.change_schedule("schedule-save", form(&edit)));
         assert_eq!(snap.preferences.agent.schedules.len(), 1);
         assert_eq!(
             snap.preferences.agent.schedules[0].prompt,
@@ -174,16 +175,16 @@ mod tests {
         );
         // Paused: stays paused when saved again.
         let value: &'static str = Box::leak(format!("{id}:pause").into_boxed_str());
-        assert!(snap.change_schedule("schedule-pause", &form(&[("value", value)])));
+        assert!(snap.change_schedule("schedule-pause", form(&[("value", value)])));
         assert!(snap.preferences.agent.schedules[0].paused);
-        assert!(snap.change_schedule("schedule-save", &form(&edit)));
+        assert!(snap.change_schedule("schedule-save", form(&edit)));
         assert!(snap.preferences.agent.schedules[0].paused);
         let value: &'static str = Box::leak(format!("{id}:resume").into_boxed_str());
-        assert!(snap.change_schedule("schedule-pause", &form(&[("value", value)])));
+        assert!(snap.change_schedule("schedule-pause", form(&[("value", value)])));
         assert!(!snap.preferences.agent.schedules[0].paused);
-        assert!(snap.change_schedule("schedule-delete", &form(&[("value", id)])));
+        assert!(snap.change_schedule("schedule-delete", form(&[("value", id)])));
         assert!(snap.preferences.agent.schedules.is_empty());
-        assert!(!snap.change_schedule("schedule-delete", &form(&[("value", id)])));
+        assert!(!snap.change_schedule("schedule-delete", form(&[("value", id)])));
     }
 
     #[test]
@@ -191,16 +192,16 @@ mod tests {
         let mut snap = snapshot();
         let mut bad: Vec<(&'static str, &'static str)> = NEW.to_vec();
         bad.retain(|(key, _)| *key != "sites");
-        assert!(!snap.change_schedule("schedule-save", &form(&bad)));
+        assert!(!snap.change_schedule("schedule-save", form(&bad)));
         let mut unknown: Vec<(&'static str, &'static str)> = NEW.to_vec();
         unknown.push(("id", "nope"));
-        assert!(!snap.change_schedule("schedule-save", &form(&unknown)));
-        assert!(!snap.change_schedule("schedule-pause", &form(&[("value", "nope:pause")])));
-        assert!(!snap.change_schedule("schedule-pause", &form(&[("value", "nope")])));
+        assert!(!snap.change_schedule("schedule-save", form(&unknown)));
+        assert!(!snap.change_schedule("schedule-pause", form(&[("value", "nope:pause")])));
+        assert!(!snap.change_schedule("schedule-pause", form(&[("value", "nope")])));
         assert!(snap.preferences.agent.schedules.is_empty());
         // Guest and private windows keep no tasks.
         snap.guest = true;
-        assert!(!snap.change_schedule("schedule-save", &form(NEW)));
+        assert!(!snap.change_schedule("schedule-save", form(NEW)));
         assert!(snap.preferences.agent.schedules.is_empty());
     }
 

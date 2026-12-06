@@ -148,7 +148,13 @@ mod tests {
     #[test]
     fn a_daily_task_is_made_from_the_form() {
         let task = build(&form(), now(), &[]).unwrap();
-        assert_eq!(task.repeat, Repeat::Daily { hour: 8, minute: 30 });
+        assert_eq!(
+            task.repeat,
+            Repeat::Daily {
+                hour: 8,
+                minute: 30
+            }
+        );
         assert_eq!(task.sites, ["weather.example", "news.example"]);
         assert_eq!(task.since, now());
         assert!(!task.paused);
@@ -178,7 +184,10 @@ mod tests {
         };
         assert_eq!(
             build(&weekdays, now(), &[]).unwrap().repeat,
-            Repeat::Weekdays { hour: 8, minute: 30 }
+            Repeat::Weekdays {
+                hour: 8,
+                minute: 30
+            }
         );
         let once = Form {
             repeat: "once",
@@ -196,14 +205,26 @@ mod tests {
     #[test]
     fn a_mistake_refuses_the_whole_form() {
         let bad = [
-            Form { prompt: "  ", ..form() },
-            Form { sites: "", ..form() },
+            Form {
+                prompt: "  ",
+                ..form()
+            },
+            Form {
+                sites: "",
+                ..form()
+            },
             Form {
                 sites: "weather.example intranet",
                 ..form()
             },
-            Form { time: "25:00", ..form() },
-            Form { time: "noon", ..form() },
+            Form {
+                time: "25:00",
+                ..form()
+            },
+            Form {
+                time: "noon",
+                ..form()
+            },
             Form {
                 repeat: "weekly",
                 days: 0,
@@ -268,7 +289,10 @@ mod tests {
 
     #[test]
     fn a_task_keeps_its_id_when_edited_and_a_new_one_gets_a_fresh_id() {
-        let edited = Form { id: "abc", ..form() };
+        let edited = Form {
+            id: "abc",
+            ..form()
+        };
         assert_eq!(build(&edited, now(), &["abc".into()]).unwrap().id, "abc");
         let first = build(&form(), now(), &[]).unwrap();
         let second = build(&form(), now(), &[first.id.clone()]).unwrap();

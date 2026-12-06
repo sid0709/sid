@@ -223,7 +223,10 @@ fn device_time(seconds: u64) -> String {
 
 fn failure(failure: &Failure) -> Text<'static> {
     let Failure::Account { kind, retry_after } = failure else {
-        return Text::Words("Sid couldn’t access the system credential store.");
+        return Text::Words(match failure {
+            Failure::LocalSync => "Sid couldn’t save the local sync state.",
+            _ => "Sid couldn’t access the system credential store.",
+        });
     };
     let text = match kind {
         ErrorKind::InvalidCredentials => "Check your email and password or recovery key.",

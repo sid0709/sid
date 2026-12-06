@@ -63,6 +63,11 @@ pub(super) async fn poll_engine(
     }
     // A launch now goes unconfirmed, so it starts on its own once this Sid has quit.
     drop(launches);
+    let _ = cx.update(|cx| {
+        for store in cx.global::<Profiles>().stores.values().filter_map(std::rc::Weak::upgrade) {
+            store.stop_history_capture();
+        }
+    });
     let _ = cx.update(close_windows);
     let _ = cx.update(|cx| cx.global::<AgentHub>().flush());
     let deadline = Instant::now() + Duration::from_secs(4);

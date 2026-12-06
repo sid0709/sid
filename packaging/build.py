@@ -1,5 +1,18 @@
 #!/usr/bin/env python3
-"""Build SID for the host desktop OS, package its Chromium runtime, and write release archives."""
+"""Build SID for the host desktop OS, package its Chromium runtime, and write release archives.
+
+    python3 packaging/build.py                          build, package, checksum (CEF as Cargo downloads it)
+    python3 packaging/build.py --cef-dist DIR_OR_URL    take the engine from a CEF distribution of your own
+
+`--cef-dist` (or the environment variable SID_CEF_DIST) is how the codec-enabled CEF of packaging/cef-build goes into a
+release: a folder is a CEF SDK (`cef_macos_aarch64`, or the folder around it: `<version>-codecs/`), and an address is the
+base of a custom CEF index (what download-cef reads as CEF_DOWNLOAD_URL; the release of .github/workflows/cef-build.yml).
+Cargo builds against that SDK and the same one is bundled, with its licence notices. See docs/cef-codecs.md.
+
+On macOS the app is signed and notarized when the environment says so (SID_SIGN_IDENTITY, SID_NOTARY_*; see
+packaging/macos/signing.py) and signed ad hoc otherwise, and a disk image with README-FIRST.txt is made as well as the zip.
+Every archive carries LICENSE and THIRD_PARTY.md (packaging/notices.py). docs/release.md has the whole procedure.
+"""
 import argparse
 import hashlib
 import json
@@ -20,34 +33,90 @@ FRAMEWORK = "Chromium Embedded Framework.framework"
 PACKAGE_MARKER = ".sid-package"
 WINDOWS_RUNTIME_SUFFIXES = {".pak", ".dll", ".bin", ".dat", ".json"}
 LINUX_RUNTIME_SUFFIXES = {".pak", ".bin", ".dat", ".json"}
+# Files beside the archives that are not themselves part of the release's checksum list.
+UNLISTED_SUFFIXES = {".asc", ".sig"}
+UNLISTED_NAMES = {"SHA256SUMS", "SHA256SUMS.sig", "SHA256SUMS.asc"}
+
+sys.path.insert(0, str(ROOT / "packaging"))
+sys.path.insert(0, str(ROOT / "packaging/macos"))
 
 
 def cargo(*args):
     return subprocess.run(["cargo", *args], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
 
 
-def sdk_for(target_dir, software, architecture):
-    sdk_dir = f"cef_{software}_{architecture}"
-    version = next(
+def manifest_version():
+    return next(
         line.split('"')[1]
         for line in (ROOT / "third_party/cef/manifest.toml").read_text().splitlines()
         if line.startswith("version = ")
     )
+
+
+def sdk_candidates(base, version, sdk_dir):
+    """Where an SDK may be below a folder somebody named: the SDK itself, the folder `download-cef` makes in it, the
+    versioned layout of CEF_PATH, or the folder packaging/cef-build installs (`<version>-codecs/`)."""
+    base = Path(base)
+    return [base, base / sdk_dir, base / version / sdk_dir, base / f"{version}-codecs" / sdk_dir]
+
+
+def is_sdk(candidate, version):
+    manifest = candidate / "archive.json"
+    if not manifest.is_file():
+        return False
+    try:
+        return json.loads(manifest.read_text())["name"].startswith(f"cef_binary_{version}+")
+    except (ValueError, KeyError):
+        return False
+
+
+def find_sdk(base, version, sdk_dir):
+    """The CEF SDK for `version` below `base` (see sdk_candidates), or None."""
+    return next((candidate for candidate in sdk_candidates(base, version, sdk_dir) if is_sdk(candidate, version)), None)
+
+
+def sdk_for(target_dir, software, architecture):
+    sdk_dir = f"cef_{software}_{architecture}"
+    version = manifest_version()
     configured = os.environ.get("CEF_PATH")
     if configured:
-        base = Path(configured)
-        candidates = [base / version / sdk_dir, base]
+        found = find_sdk(configured, version, sdk_dir)
+        if found:
+            return found
     else:
         candidates = sorted(
             (target_dir / "release/build").glob(f"cef-dll-sys-*/out/{sdk_dir}"),
             key=lambda path: path.stat().st_mtime,
             reverse=True,
         )
-    for candidate in candidates:
-        manifest = candidate / "archive.json"
-        if manifest.is_file() and json.loads(manifest.read_text())["name"].startswith(f"cef_binary_{version}+"):
-            return candidate
+        for candidate in candidates:
+            if is_sdk(candidate, version):
+                return candidate
     raise SystemExit(f"The CEF {version} SDK was not found for {software} {architecture}.")
+
+
+def configure_cef_dist(value, software, architecture):
+    """Points Cargo at a CEF distribution of our own: a folder becomes CEF_PATH (the SDK found in it), an address becomes
+    CEF_DOWNLOAD_URL (and CEF_PATH is dropped, so that cef-dll-sys downloads from it). Returns a sentence for the log."""
+    sdk_dir = f"cef_{software}_{architecture}"
+    version = manifest_version()
+    if value.startswith(("http://", "https://")):
+        os.environ["CEF_DOWNLOAD_URL"] = value.rstrip("/")
+        os.environ.pop("CEF_PATH", None)
+        return f"CEF is downloaded from {value.rstrip('/')} (its index.json lists the build)"
+    found = find_sdk(Path(value).expanduser(), version, sdk_dir)
+    if found is None:
+        tried = ", ".join(str(path) for path in sdk_candidates(Path(value).expanduser(), version, sdk_dir))
+        raise SystemExit(f"No CEF {version} SDK for {software} {architecture} in {value} (looked in {tried}).")
+    os.environ["CEF_PATH"] = str(found)
+    os.environ.pop("CEF_DOWNLOAD_URL", None)
+    return f"CEF is {found}"
+
+
+def add_notices(destination, sdk, layout):
+    import notices
+
+    return notices.write_notices(Path(destination), sdk, layout)
 
 
 def package_windows(target_dir, sdk, version):
@@ -66,9 +135,7 @@ def package_windows(target_dir, sdk, version):
             if item.is_file() and item.name != "sid_app.dll" and item.suffix in WINDOWS_RUNTIME_SUFFIXES:
                 shutil.copy2(item, staging / item.name)
         shutil.copytree(release / "locales", staging / "locales")
-        for name in ("LICENSE.txt", "CREDITS.html"):
-            if (sdk / name).is_file():
-                shutil.copy2(sdk / name, staging / f"CEF-{name}")
+        add_notices(staging, sdk, "flat")
         (staging / PACKAGE_MARKER).write_text(f"{version}\n")
         if output.exists():
             shutil.rmtree(output)
@@ -94,9 +161,7 @@ def package_linux(target_dir, sdk, version):
                 shutil.copy2(item, staging / item.name)
         if (release / "locales").is_dir():
             shutil.copytree(release / "locales", staging / "locales")
-        for name in ("LICENSE.txt", "CREDITS.html"):
-            if (sdk / name).is_file():
-                shutil.copy2(sdk / name, staging / f"CEF-{name}")
+        add_notices(staging, sdk, "flat")
         (staging / PACKAGE_MARKER).write_text(f"{version}\n")
         if output.exists():
             shutil.rmtree(output)
@@ -109,32 +174,41 @@ def archive_macos(bundle, archive):
     subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", str(bundle), str(archive)], check=True)
 
 
-def archive_dmg(bundle, archive):
-    # A disk image you open and drag onto Applications. The link is created only after
-    # the image is mounted: hdiutil -srcfolder would follow it and copy /Applications.
-    usage = subprocess.run(["du", "-sk", str(bundle)], check=True, stdout=subprocess.PIPE, text=True)
-    kilobytes = int(usage.stdout.split()[0])
-    megabytes = kilobytes // 1024 + kilobytes // 10240 + 64
-    with tempfile.TemporaryDirectory() as temp:
-        folder = Path(temp)
-        writable = folder / "writable.dmg"
-        mount = folder / "mount"
-        mount.mkdir()
-        subprocess.run(["hdiutil", "create", "-size", f"{megabytes}m", "-fs", "HFS+",
-            "-volname", "Sid", str(writable)], check=True)
-        subprocess.run(["hdiutil", "attach", str(writable), "-nobrowse", "-noautoopen",
-            "-mountpoint", str(mount)], check=True)
-        try:
-            subprocess.run(["ditto", str(bundle), str(mount / bundle.name)], check=True)
-            (mount / "Applications").symlink_to("/Applications")
-        finally:
-            subprocess.run(["sync"], check=False)
-            detached = subprocess.run(["hdiutil", "detach", str(mount)])
-            if detached.returncode != 0:
-                subprocess.run(["hdiutil", "detach", "-force", str(mount)], check=True)
-        archive.unlink(missing_ok=True)
-        subprocess.run(["hdiutil", "convert", str(writable), "-format", "UDZO", "-o", str(archive)], check=True)
-    subprocess.run(["hdiutil", "verify", str(archive)], check=True)
+def archive_dmg(bundle, archive, version="", notarized=False):
+    """A disk image you open and drag onto Applications (packaging/macos/dmg.py), with README-FIRST.txt."""
+    import dmg
+
+    dmg.build_dmg(bundle, archive, version, notarized)
+
+
+def package_macos(target_dir, dist, version, artifact_arch, sdk):
+    """The macOS release files: SID.app (signed as the environment says), its zip for the in-app updater, and the disk
+    image, signed and notarized when there is a Developer ID. Returns (the app, the disk image)."""
+    import signing
+
+    settings = signing.settings_from_env()
+    for warning in settings.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    binary = target_dir / "release/sid"
+    bundle = target_dir / "SID.app"
+    subprocess.run([sys.executable, str(ROOT / "packaging/macos/bundle.py"), "--binary", str(binary),
+        "--cef-sdk", str(sdk), "--output", str(bundle), "--version", version], check=True)
+    archive_macos(bundle, dist / f"SID-macos-{artifact_arch}.zip")
+    image = dist / f"SID-macos-{artifact_arch}.dmg"
+    archive_dmg(bundle, image, version, settings.notarized)
+    try:
+        if settings.signed:
+            signing.sign_disk_image(image, settings)
+            signing.default_run(["codesign", "--verify", "--verbose=2", str(image)])
+        if settings.notarized:
+            signing.notarize(image, settings)
+            signing.staple(image)
+            signing.default_run(signing.gatekeeper_command(image, "open"))
+            print(f"{image.name}: accepted by Gatekeeper, notarization ticket stapled")
+    except signing.SigningError as error:
+        raise SystemExit(f"The disk image: {error}")
+    print(f"macOS release: {settings.mode()}")
+    return bundle, image
 
 
 def archive_zip(folder, archive):
@@ -156,29 +230,45 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def is_listed(path):
+    """Whether a file of the release folder is one of the release's files (and so has a line in SHA256SUMS): not the
+    checksum list itself, not a signature of anything."""
+    return path.is_file() and path.name not in UNLISTED_NAMES and path.suffix not in UNLISTED_SUFFIXES
+
+
 def write_checksums(folder):
     lines = [f"{sha256(archive)}  {archive.name}"
         for archive in sorted(folder.iterdir())
-        if archive.is_file() and archive.name not in ("SHA256SUMS", "SHA256SUMS.sig")]
+        if is_listed(archive)]
     (folder / "SHA256SUMS").write_text("\n".join(lines) + "\n")
-    # A signature (packaging/sign_release.py) made for the old checksums does not fit these.
+    # A signature (packaging/sign_release.py, packaging/sign.py) made for the old checksums does not fit these.
     (folder / "SHA256SUMS.sig").unlink(missing_ok=True)
+    (folder / "SHA256SUMS.asc").unlink(missing_ok=True)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cef-sdk", type=Path, help="Use a compatible local CEF SDK instead of Cargo's download")
+    parser.add_argument("--cef-dist", help="A CEF distribution of your own: a folder (the SDK or the one around it) or the "
+        "address of a custom CEF index. Default: $SID_CEF_DIST, else $CEF_PATH, else CEF's own download")
     args = parser.parse_args()
-    if args.cef_sdk:
-        os.environ["CEF_PATH"] = str(args.cef_sdk.resolve())
     metadata = json.loads(cargo("metadata", "--no-deps", "--format-version", "1"))
     target_dir = Path(metadata["target_directory"])
     version = next(package["version"] for package in metadata["packages"] if package["name"] == "desktop")
     architecture = {"arm64": "aarch64", "aarch64": "aarch64", "amd64": "x86_64", "x86_64": "x86_64"}[platform.machine().lower()]
     artifact_arch = {"aarch64": "arm64", "x86_64": "x86_64"}[architecture]
+    system = platform.system()
+    software = {"Windows": "windows", "Darwin": "macos", "Linux": "linux"}.get(system)
+    if software is None:
+        raise SystemExit(f"Unsupported desktop host {system}")
+    if args.cef_sdk:
+        os.environ["CEF_PATH"] = str(args.cef_sdk.resolve())
+    else:
+        dist_value = args.cef_dist or os.environ.get("SID_CEF_DIST", "").strip()
+        if dist_value:
+            print(configure_cef_dist(dist_value, software, architecture))
     dist = target_dir / "dist" / version
     dist.mkdir(parents=True, exist_ok=True)
-    system = platform.system()
     if system == "Windows":
         subprocess.run(["cargo", "rustc", "--locked", "--release", "-p", "desktop", "--lib", "--crate-type", "cdylib"], cwd=ROOT, check=True)
         folder = package_windows(target_dir, sdk_for(target_dir, "windows", architecture), version)
@@ -186,23 +276,14 @@ def main():
         print(folder / "SID.exe")
     elif system == "Darwin":
         subprocess.run(["cargo", "build", "--locked", "--release", "-p", "desktop", "--bin", "sid"], cwd=ROOT, check=True)
-        binary = target_dir / "release/sid"
-        sdk = sdk_for(target_dir, "macos", architecture)
-        bundle = target_dir / "SID.app"
-        subprocess.run([sys.executable, str(ROOT / "packaging/macos/bundle.py"), "--binary", str(binary),
-            "--cef-sdk", str(sdk), "--output", str(bundle), "--version", version], check=True)
-        subprocess.run(["codesign", "--verify", "--deep", str(bundle)], check=True)
-        archive_macos(bundle, dist / f"SID-macos-{artifact_arch}.zip")
-        archive_dmg(bundle, dist / f"SID-macos-{artifact_arch}.dmg")
+        bundle, image = package_macos(target_dir, dist, version, artifact_arch, sdk_for(target_dir, "macos", architecture))
         print(bundle)
-        print(dist / f"SID-macos-{artifact_arch}.dmg")
-    elif system == "Linux":
+        print(image)
+    else:
         subprocess.run(["cargo", "build", "--locked", "--release", "-p", "desktop", "--bin", "sid"], cwd=ROOT, check=True)
         folder = package_linux(target_dir, sdk_for(target_dir, "linux", architecture), version)
         archive_tar_gz(folder, dist / f"SID-linux-{artifact_arch}.tar.gz")
         print(folder / "sid")
-    else:
-        raise SystemExit(f"Unsupported desktop host {system}")
     write_checksums(dist)
     print(dist / "SHA256SUMS")
 

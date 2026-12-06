@@ -29,6 +29,7 @@ pub(crate) struct Started {
     pub asks: Receiver<Request>,
     /// The run's folder among the runs, for its steps and screens.
     pub folder: String,
+    pub paused: Arc<AtomicBool>,
 }
 
 impl Run {
@@ -42,13 +43,39 @@ impl Run {
         hub: &AgentHub,
         preferences: &BrowserPreferences,
     ) -> Result<Started, String> {
+        Self::start_in_background(tab, prompt, (sites, None), hub, preferences)
+    }
+
+    /// Starts a task requested in Runs on the site the person chose.
+    pub(crate) fn start_parallel(
+        tab: TabId,
+        prompt: &str,
+        address: String,
+        hub: &AgentHub,
+        preferences: &BrowserPreferences,
+    ) -> Result<Started, String> {
+        let host = browser_core::web_host(&address)
+            .ok_or_else(|| crate::locale::t("Open a website to start a background run.").to_owned())?;
+        Self::start_in_background(tab, prompt, (vec![host], Some(address)), hub, preferences)
+    }
+
+    fn start_in_background(
+        tab: TabId,
+        prompt: &str,
+        (sites, start_page): (Vec<String>, Option<String>),
+        hub: &AgentHub,
+        preferences: &BrowserPreferences,
+    ) -> Result<Started, String> {
         let (asks_tx, asks) = mpsc::channel();
+        let paused = Arc::new(AtomicBool::new(false));
         let unattended = Unattended {
             gate: Gate {
                 sites,
                 asks: asks_tx,
+                paused: paused.clone(),
             },
             limits: Limits::default(),
+            start_page,
         };
         let kit = Kit::default();
         let mut options = RunOptions::new(hub.provider()?, hub.settings(), preferences, &kit.run);
@@ -99,6 +126,6 @@ impl Run {
             commands,
             cancelled,
         };
-        Ok(Started { run, asks, folder })
+        Ok(Started { run, asks, folder, paused })
     }
 }

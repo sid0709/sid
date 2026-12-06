@@ -42,14 +42,17 @@ impl ProxyRoute {
 #[derive(Clone)]
 pub(crate) struct ProfileNetwork {
     route: Arc<Mutex<ProxyRoute>>,
+    pub(crate) web_risk: crate::threats::WebRisk,
     pub(crate) blocks_ads: Arc<AtomicBool>,
     pub(crate) tally: Arc<crate::shields::ShieldTally>,
 }
 
 impl Default for ProfileNetwork {
     fn default() -> Self {
+        let route = Arc::default();
         Self {
-            route: Arc::default(),
+            web_risk: crate::threats::WebRisk::new(Arc::clone(&route)),
+            route,
             blocks_ads: Arc::new(AtomicBool::new(true)),
             tally: Arc::default(),
         }

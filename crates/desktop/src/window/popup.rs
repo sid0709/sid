@@ -19,9 +19,9 @@ impl BrowserWindow {
         if let Err(error) = app::open_picker(mode, self.profile.theme, cx) {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not open the profile picker",
+                crate::locale::t("Could not open the profile picker"),
                 Some(&error.to_string()),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
         }
@@ -44,9 +44,9 @@ impl BrowserWindow {
         if let Err(error) = app::open_browser(id, Vec::new(), cx) {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not open the profile",
+                crate::locale::t("Could not open the profile"),
                 Some(&error.to_string()),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
         }

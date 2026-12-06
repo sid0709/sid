@@ -164,7 +164,7 @@ impl BrowserWindow {
         }
         self.save_profile();
         if history_exclusions_changed {
-            self.prune_history_index(cx);
+            self.prune_history_index(true, cx);
         }
         self.publish_internal_pages(cx);
         if self.profile.theme != old_theme {

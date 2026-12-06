@@ -38,6 +38,7 @@ pub(crate) enum Operation {
     ChooseDownloads,
     RevealDownloads,
     ClearHistory(Option<u64>),
+    ClearHistoryText,
     ClearDownloads(Option<u64>),
     /// The cookies made since the time, in seconds since 1970; all of them when there is none.
     ClearCookies(Option<u64>),
@@ -391,6 +392,7 @@ impl State {
             ("history-ask", question) if !question.trim().is_empty() => {
                 Operation::AskHistory(question.trim().chars().take(300).collect())
             }
+            ("history-text-clear", "confirm") if !self.snapshot.guest => Operation::ClearHistoryText,
             ("shields-report-clear", "confirm") => {
                 self.snapshot.shield_report = Default::default();
                 Operation::ClearShieldReport

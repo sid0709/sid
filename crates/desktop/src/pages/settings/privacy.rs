@@ -368,10 +368,17 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("Last checked now."), "{text}");
-        assert!(text.ends_with("OpenPhish (HTTP error 403). The last copy is used."), "{text}");
-        let (text, missing) = crate::locale::testing::drawn_in(true, || safe_browsing_lists(&ready));
+        assert!(
+            text.ends_with("OpenPhish (HTTP error 403). The last copy is used."),
+            "{text}"
+        );
+        let (text, missing) =
+            crate::locale::testing::drawn_in(true, || safe_browsing_lists(&ready));
         assert!(missing.is_empty(), "{missing:?}");
-        assert!(text.contains("OpenPhish 목록을 업데이트할 수 없습니다(HTTP 오류 403)"), "{text}");
+        assert!(
+            text.contains("OpenPhish 목록을 업데이트할 수 없습니다(HTTP 오류 403)"),
+            "{text}"
+        );
     }
 
     #[test]

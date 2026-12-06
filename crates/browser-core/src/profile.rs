@@ -207,6 +207,7 @@ impl Profile {
         self.theme = Theme::Dark;
         self.restore_session = false;
         self.preferences.search_suggestions = false;
+        self.preferences.history_text = Default::default();
         self.preferences.web.block_third_party_cookies = true;
     }
 

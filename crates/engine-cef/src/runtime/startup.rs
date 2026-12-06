@@ -16,6 +16,7 @@ use super::{
     Engine, Runtime, RuntimeState, Storage, context,
     network::{self, ProfileNetwork, ProxyRoute},
 };
+#[cfg(target_os = "macos")]
 use crate::host;
 
 pub enum Startup {
@@ -299,6 +300,14 @@ wrap_app! {
             }
             if !self.preferences.graphics_acceleration {
                 command_line.append_switch(Some(&CefString::from("disable-gpu")));
+            }
+            // A run can own a renderer whose view is parked beside the window.
+            for switch in [
+                "disable-renderer-backgrounding",
+                "disable-backgrounding-occluded-windows",
+                "disable-background-timer-throttling",
+            ] {
+                command_line.append_switch(Some(&CefString::from(switch)));
             }
             // Chromium lets media play only after a gesture on the page.
             if self.preferences.block_autoplay {

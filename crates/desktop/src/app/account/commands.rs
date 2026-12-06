@@ -120,6 +120,16 @@ pub(crate) enum Failure {
         retry_after: Option<u64>,
     },
     Credentials,
+    LocalSync,
+}
+
+impl Failure {
+    pub(super) fn for_sync(error: &Error) -> Self {
+        match error.kind() {
+            ErrorKind::Store => Self::LocalSync,
+            kind => Self::Account { kind, retry_after: error.retry_after() },
+        }
+    }
 }
 
 impl From<Error> for Failure {

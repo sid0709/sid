@@ -91,10 +91,19 @@ impl TabBrowser {
     }
 
     pub(super) fn check(&self) -> Result<(), String> {
-        if self.cancelled.load(Ordering::Acquire) {
-            Err("Stopped.".into())
-        } else {
-            Ok(())
+        self.wait_for_unpause().map(|_| ())
+    }
+
+    fn wait_for_unpause(&self) -> Result<Duration, String> {
+        let started = Instant::now();
+        loop {
+            if self.cancelled.load(Ordering::Acquire) {
+                return Err("Stopped.".into());
+            }
+            if self.gate.as_ref().is_none_or(|gate| !gate.paused.load(Ordering::Acquire)) {
+                return Ok(started.elapsed());
+            }
+            thread::sleep(Duration::from_millis(40));
         }
     }
 
@@ -117,9 +126,9 @@ impl TabBrowser {
         self.events
             .send(send(reply))
             .map_err(|_| "The browser window closed.".to_owned())?;
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut deadline = Instant::now() + Duration::from_secs(10);
         loop {
-            self.check()?;
+            deadline += self.wait_for_unpause()?;
             match result.recv_timeout(Duration::from_millis(40)) {
                 Ok(result) => return result,
                 Err(RecvTimeoutError::Timeout) if Instant::now() < deadline => {}

@@ -22,14 +22,16 @@ impl BrowserWindow {
         let result = if address.starts_with("http://") || address.starts_with("https://") {
             app::share::show(window, &title, &address, cx)
         } else {
-            Err(io::Error::other("Only web pages can be shared."))
+            Err(io::Error::other(crate::locale::t(
+                "Only web pages can be shared.",
+            )))
         };
         if let Err(error) = result {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not share this page",
+                crate::locale::t("Could not share this page"),
                 Some(&error.to_string()),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
         }
@@ -45,9 +47,9 @@ impl BrowserWindow {
         if let Err(error) = app::new_browser_window(kind, cx) {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not open a browser window",
+                crate::locale::t("Could not open a browser window"),
                 Some(&error.to_string()),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
         }

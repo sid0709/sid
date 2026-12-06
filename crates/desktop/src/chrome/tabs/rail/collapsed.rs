@@ -13,6 +13,7 @@ use crate::{
     chrome::{COLLAPSED_WIDTH, GUTTER, RAIL_PAD, popup::Popup},
     icons::icon,
     lively::Palette,
+    locale::t,
     sidebar::composer::tip,
     window::{BrowserWindow, tab_drag::Axis},
 };
@@ -128,7 +129,7 @@ pub(super) fn strip_tile(
         .cursor_pointer()
         .hover(move |style| style.bg(rgb(palette.wash)))
         .child(icon(glyph, 16., palette.ink))
-        .tooltip(tip(help, palette))
+        .tooltip(tip(t(help), palette))
 }
 
 /// A pinned tab, as a tile as big as the sidebar has room for.
@@ -311,7 +312,7 @@ fn new_tab_tile(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> 
         .cursor_pointer()
         .hover(move |style| style.bg(rgb(palette.wash)))
         .child(icon("plus", 15., palette.ink))
-        .tooltip(tip("New Tab", palette))
+        .tooltip(tip(t("New Tab"), palette))
         .on_click(cx.listener(|view, _, window, cx| view.request_new_tab(window, cx)))
 }
 

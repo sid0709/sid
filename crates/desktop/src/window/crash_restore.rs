@@ -6,10 +6,7 @@ use crate::{app, locale::t};
 
 impl BrowserWindow {
     pub(crate) fn offer_crash_report(&self, window: &mut Window, cx: &mut Context<Self>) {
-        use crate::{
-            app::crash_reports::{self, Action, Consent},
-            locale::t,
-        };
+        use crate::app::crash_reports::{self, Action, Consent};
 
         let answer = window.prompt(
             PromptLevel::Warning,

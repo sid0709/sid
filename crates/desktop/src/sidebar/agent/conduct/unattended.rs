@@ -69,6 +69,9 @@ pub(in crate::sidebar::agent) fn conduct_unattended(
         }
         tell(events, &understood, &task);
     }
+    if let Some(address) = unattended.start_page {
+        task.start_url = Some(address);
+    }
     check(cancelled)?;
     let carried = intake::carried(&task, &understood);
     let leg = Leg {

@@ -5,7 +5,11 @@
 //! answers; the run's own events are left as they are.
 
 use std::{
-    sync::mpsc::{self, RecvTimeoutError, Sender},
+    sync::{
+        Arc,
+        atomic::AtomicBool,
+        mpsc::{self, RecvTimeoutError, Sender},
+    },
     time::{Duration, Instant},
 };
 
@@ -25,6 +29,7 @@ pub(crate) struct Gate {
     pub sites: Vec<String>,
     /// Where an action that needs the owner's yes is sent.
     pub asks: Sender<Request>,
+    pub paused: Arc<AtomicBool>,
 }
 
 /// An action that waits for the owner.
@@ -98,9 +103,9 @@ impl TabBrowser {
                 reply,
             })
             .map_err(|_| "The browser window closed.".to_owned())?;
-        let deadline = Instant::now() + APPROVAL_WAIT;
+        let mut deadline = Instant::now() + APPROVAL_WAIT;
         loop {
-            self.check()?;
+            deadline += self.wait_for_unpause()?;
             match answer.recv_timeout(Duration::from_millis(100)) {
                 Ok(true) => return Ok(Decision::Allow),
                 Ok(false) => return Ok(Decision::Skip),

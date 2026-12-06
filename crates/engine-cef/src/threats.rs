@@ -9,6 +9,8 @@
 //! nothing is stopped.
 
 mod feeds;
+mod navigation;
+mod web_risk;
 
 use std::{
     collections::HashSet,
@@ -23,6 +25,30 @@ use browser_core::{EngineEvent, Threat, ThreatList, canonical_host, web_address}
 use crate::{client::Events, scheme::InternalPage};
 
 pub use feeds::{FeedError, FeedProblem, Status, load, sources, status, update, update_if_due};
+
+pub(crate) use navigation::NavigationReporter;
+pub use web_risk::{Problem as WebRiskProblem, Status as WebRiskStatus, WebRisk};
+
+enum Check {
+    Local(Threat),
+    Pending(web_risk::Pending),
+}
+
+trait ThreatProvider {
+    fn check(&self, address: &str) -> Option<Check>;
+}
+
+impl ThreatProvider for ThreatList {
+    fn check(&self, address: &str) -> Option<Check> {
+        self.lookup(address).map(Check::Local)
+    }
+}
+
+impl ThreatProvider for WebRisk {
+    fn check(&self, address: &str) -> Option<Check> {
+        self.look_up(address).map(Check::Pending)
+    }
+}
 
 static LIST: RwLock<Option<Arc<ThreatList>>> = RwLock::new(None);
 
@@ -104,7 +130,9 @@ pub(crate) fn stops_navigation(
 /// What to warn of when a page opens at `address`: what the list knows of it, unless the
 /// person chose to visit the site.
 fn verdict(list: &ThreatList, visited: &Visited, address: &str) -> Option<Threat> {
-    let threat = list.lookup(address)?;
+    let Check::Local(threat) = list.check(address)? else {
+        return None;
+    };
     let host = canonical_host(address)?;
     (!visited.allows(&host)).then_some(threat)
 }

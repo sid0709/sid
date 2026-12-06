@@ -1786,6 +1786,7 @@ dependencies = [
  "base64 0.22.1",
  "block",
  "browser-core",
+ "cc",
  "cocoa 0.26.0",
  "dirs 5.0.1",
  "engine-cef",
@@ -2046,6 +2047,7 @@ name = "engine-cef"
 version = "0.1.0"
 dependencies = [
  "adblock",
+ "base64 0.22.1",
  "browser-core",
  "cef",
  "cocoa 0.26.0",
@@ -2053,12 +2055,15 @@ dependencies = [
  "getrandom 0.4.3",
  "objc",
  "raw-window-handle",
+ "ring",
  "serde",
  "serde_json",
  "tempfile",
+ "time",
  "ureq",
  "url",
  "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]

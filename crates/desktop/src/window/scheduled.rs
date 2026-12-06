@@ -107,7 +107,7 @@ impl BrowserWindow {
             &self.profile.preferences,
         );
         match started {
-            Ok(Started { run, asks, folder }) => {
+            Ok(Started { run, asks, folder, .. }) => {
                 let record = RunRecord::started(&task.id, &task.title(), occurrence, now);
                 self.scheduled = Some(Hosted {
                     schedule: task.id.clone(),
@@ -406,7 +406,7 @@ impl BrowserWindow {
                 let _ = reply.send(false);
             }
         }
-        self.engine.hide_background();
+        self.engine.release_background(tab);
         if let Some(profile) = self.profile_id {
             crate::app::schedules::finished(
                 cx, profile, &record, status, &summary, &steps, &links, &folder,

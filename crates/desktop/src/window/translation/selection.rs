@@ -23,9 +23,9 @@ impl BrowserWindow {
             Err(reason) => {
                 drop(window.prompt(
                     PromptLevel::Warning,
-                    "Could not translate the selection",
+                    crate::locale::t("Could not translate the selection"),
                     Some(&reason),
-                    &["OK"],
+                    &[crate::locale::t("OK")],
                     cx,
                 ));
                 return;
@@ -42,11 +42,15 @@ impl BrowserWindow {
             let _ = view.update_in(cx, |_, window, cx| {
                 let (title, detail, buttons): (String, String, &[&str]) = match result {
                     Ok(mut batch) => (
-                        format!("Translation into {language}"),
+                        crate::locale::phrase("Translation into {}", &[&language]),
                         batch.pop().map(|(_, text)| text).unwrap_or_default(),
-                        &["Close", "Copy"],
+                        &[crate::locale::t("Close"), crate::locale::t("Copy")],
                     ),
-                    Err(error) => ("Could not translate the selection".into(), error, &["OK"]),
+                    Err(error) => (
+                        crate::locale::t("Could not translate the selection").into(),
+                        error,
+                        &[crate::locale::t("OK")],
+                    ),
                 };
                 let answer = window.prompt(PromptLevel::Info, &title, Some(&detail), buttons, cx);
                 let copy = buttons.len() == 2;

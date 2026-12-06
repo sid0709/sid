@@ -45,11 +45,16 @@ impl BrowserWindow {
                             .internal_pages
                             .set_update(crate::app::updates::notice(cx));
                         browser.refresh_settings_page();
-                        let message = format!("Sid {} is available.", update.version);
+                        let message =
+                            crate::locale::phrase("Sid {} is available.", &[&update.version]);
                         let buttons: &[&str] = if update.can_install() {
-                            &["Close", "Install update", "Open releases"]
+                            &[
+                                crate::locale::t("Close"),
+                                crate::locale::t("Install update"),
+                                crate::locale::t("Open releases"),
+                            ]
                         } else {
-                            &["Close", "Open releases"]
+                            &[crate::locale::t("Close"), crate::locale::t("Open releases")]
                         };
                         let answer = window.prompt(PromptLevel::Info, &message, None, buttons, cx);
                         Some((update, answer))
@@ -102,11 +107,11 @@ impl BrowserWindow {
         };
         let answer = window.prompt(
             PromptLevel::Warning,
-            &format!("Go back to Sid {}?", previous.version()),
+            &crate::locale::phrase("Go back to Sid {}?", &[&previous.version()]),
             Some(
-                "Sid restarts into the earlier copy and this version is deleted. Your settings, bookmarks and history stay, though anything a newer version added may be ignored.",
+                crate::locale::t("Sid restarts into the earlier copy and this version is deleted. Your settings, bookmarks and history stay, though anything a newer version added may be ignored."),
             ),
-            &["Cancel", "Go back"],
+            &[crate::locale::t("Cancel"), crate::locale::t("Go back")],
             cx,
         );
         cx.spawn_in(window, async move |view, cx| {
@@ -150,14 +155,15 @@ impl BrowserWindow {
             let prompt = view
                 .update_in(cx, |browser, window, cx| match result {
                     Ok(staged) => {
-                        let message = format!("Sid {version} is ready to install.");
+                        let message =
+                            crate::locale::phrase("Sid {} is ready to install.", &[&version]);
                         browser.internal_pages.status(message.clone(), false);
                         browser.refresh_settings_page();
                         let answer = window.prompt(
                             PromptLevel::Info,
                             &message,
                             None,
-                            &["Later", "Restart Sid"],
+                            &[crate::locale::t("Later"), crate::locale::t("Restart Sid")],
                             cx,
                         );
                         Some((staged, answer))

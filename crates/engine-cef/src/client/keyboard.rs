@@ -8,6 +8,13 @@ use cef::{
 
 use super::Events;
 
+/// The system's own key event, as `cef` types it for a keyboard handler: an untyped pointer on
+/// the Mac, a reference to the Win32 `MSG` on Windows. The handlers here do not read it.
+#[cfg(target_os = "macos")]
+pub(crate) type NativeKeyEvent<'a> = *mut u8;
+#[cfg(target_os = "windows")]
+pub(crate) type NativeKeyEvent<'a> = Option<&'a mut cef::sys::MSG>;
+
 pub(super) fn new(events: Events) -> KeyboardHandler {
     Keyboard::new(events)
 }
@@ -82,7 +89,7 @@ wrap_keyboard_handler! {
             &self,
             browser: Option<&mut Browser>,
             event: Option<&KeyEvent>,
-            _os_event: *mut u8,
+            _os_event: NativeKeyEvent<'_>,
             _is_keyboard_shortcut: Option<&mut i32>,
         ) -> i32 {
             let (Some(browser), Some(event)) = (browser, event) else { return 0 };

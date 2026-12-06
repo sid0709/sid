@@ -307,12 +307,14 @@ impl BrowserWindow {
                 }
                 Operation::ClearHistory(since) => {
                     self.profile.clear_history(since);
+                    self.clear_history_index(since, false, window, cx);
                     self.save_profile();
                     self.internal_pages
                         .status("Selected browser data cleared.", false);
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
                 }
+                Operation::ClearHistoryText => self.clear_history_index(None, true, window, cx),
                 Operation::ClearDownloads(since) => {
                     self.engine.clear_download_history(since);
                     self.internal_pages

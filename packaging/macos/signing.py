@@ -120,10 +120,18 @@ def notary_from_env(env: Mapping[str, str]) -> Optional[Notary]:
 
 
 def settings_from_env(env: Optional[Mapping[str, str]] = None) -> Settings:
+    """The signing settings of `env`. A half-set notarization is an error, except with SID_SIGNING_LENIENT=1 (which CI
+    sets, because a missing secret reaches a job as an empty variable): then it is a warning and nothing is notarized."""
     env = os.environ if env is None else env
     identity = _get(env, "SID_SIGN_IDENTITY")
-    notary = notary_from_env(env)
     warnings: List[str] = []
+    try:
+        notary = notary_from_env(env)
+    except SigningError as error:
+        if not _get(env, "SID_SIGNING_LENIENT"):
+            raise
+        warnings.append(f"{error} Not notarizing.")
+        notary = None
     if notary is not None and not identity:
         warnings.append("Notarization credentials are set but SID_SIGN_IDENTITY is not: notarization needs a Developer ID "
                         "signature, so the app is signed ad hoc and not sent to Apple.")

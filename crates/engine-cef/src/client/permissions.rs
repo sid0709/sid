@@ -74,7 +74,13 @@ impl Permissions {
         }
     }
 
-    fn ask(&self, events: &Events, origin: String, descriptions: Vec<&'static str>, callback: Callback) {
+    fn ask(
+        &self,
+        events: &Events,
+        origin: String,
+        descriptions: Vec<&'static str>,
+        callback: Callback,
+    ) {
         if self.0.pending.borrow().is_some() {
             callback.respond(false);
             return;

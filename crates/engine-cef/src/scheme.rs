@@ -113,7 +113,8 @@ impl SchemeRoutes {
         rules: PageRules,
         events: crate::client::Events,
     ) -> RequestHandler {
-        SidRequests::new(self.clone(), rules, events)
+        let navigation = events.navigation_reporter();
+        SidRequests::new(self.clone(), rules, events, navigation)
     }
 
     pub(crate) fn detach(&self, browser: &Browser) {
@@ -216,7 +217,10 @@ wrap_scheme_handler_factory! {
 }
 
 wrap_request_handler! {
-    struct SidRequests { routes: Arc<SchemeRoutes>, rules: PageRules, events: crate::client::Events }
+    struct SidRequests {
+        routes: Arc<SchemeRoutes>, rules: PageRules, events: crate::client::Events,
+        navigation: crate::threats::NavigationReporter
+    }
     impl RequestHandler {
         fn on_open_urlfrom_tab(
             &self,
@@ -240,11 +244,14 @@ wrap_request_handler! {
         }
 
         fn resource_request_handler(
-            &self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
-            _request: Option<&mut Request>, _is_navigation: c_int, _is_download: c_int,
+            &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+            _request: Option<&mut Request>, is_navigation: c_int, _is_download: c_int,
             initiator: Option<&CefString>, _disable_default: Option<&mut c_int>,
         ) -> Option<ResourceRequestHandler> {
-            Some(shields::handler(self.rules.clone(), initiator.map(ToString::to_string)))
+            let navigation = (is_navigation != 0 && self.rules.https.web_risk.is_some()
+                && frame.is_some_and(|frame| frame.is_main() != 0))
+                .then(|| (self.navigation.clone(), self.routes.clone()));
+            Some(shields::handler(self.rules.clone(), initiator.map(ToString::to_string), navigation))
         }
 
         fn on_before_browse(
@@ -257,6 +264,9 @@ wrap_request_handler! {
         ) -> c_int {
             let main = frame.is_some_and(|frame| frame.is_main() == 1);
             let address = request.as_ref().map(|request| text(request.url()));
+            if main && self.rules.https.web_risk.is_some() {
+                self.navigation.navigate(address.as_deref().unwrap_or_default());
+            }
             if address
                 .as_deref()
                 .is_some_and(|address| crate::policy::stops_navigation(&self.events, main, address))

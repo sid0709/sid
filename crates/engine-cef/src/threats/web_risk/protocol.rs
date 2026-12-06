@@ -70,11 +70,7 @@ impl Client {
         self.get(&self.diff, &url, DIFF_LIMIT)
     }
 
-    pub(super) fn search(
-        &self,
-        list: ThreatType,
-        prefix: &[u8],
-    ) -> Result<SearchResults, Problem> {
+    pub(super) fn search(&self, list: ThreatType, prefix: &[u8]) -> Result<SearchResults, Problem> {
         let mut url = self.endpoint("/v1/hashes:search");
         url.query_pairs_mut()
             .append_pair("threatTypes", list.key())

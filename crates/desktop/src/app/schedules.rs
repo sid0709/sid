@@ -211,6 +211,23 @@ pub(crate) fn finished(
     folder: &str,
 ) {
     let now = now();
+    // What the run found is kept in its own folder too, where the Runs page shows it.
+    if !folder.is_empty() {
+        let note = serde_json::json!({
+            "status": status.key(),
+            "summary": summary,
+            "steps": steps,
+            "links": links,
+        });
+        let path = cx
+            .global::<crate::agent_settings::AgentHub>()
+            .runs_folder()
+            .join(folder)
+            .join("schedule.json");
+        if let Err(error) = std::fs::write(&path, note.to_string()) {
+            eprintln!("Sid: could not keep what the scheduled task found: {error}");
+        }
+    }
     let entry = entry(cx, profile);
     let mut title = String::new();
     entry.state.pending.retain(|waiting| waiting.run != run);

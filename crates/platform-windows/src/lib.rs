@@ -28,6 +28,7 @@ pub mod hello;
 pub mod jump_list;
 pub mod share;
 pub mod shortcut;
+pub mod speech;
 pub mod taskbar;
 pub mod tray;
 

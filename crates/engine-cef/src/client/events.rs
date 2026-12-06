@@ -6,7 +6,7 @@ use super::permissions::Permissions;
 use crate::popups::PopupLink;
 
 #[derive(Clone)]
-pub(crate) struct Events(Rc<RefCell<Target>>);
+pub(crate) struct Events(Rc<RefCell<Target>>, crate::threats::NavigationReporter);
 
 struct Target {
     tab: TabId,
@@ -29,14 +29,18 @@ impl Events {
         permissions: Permissions,
         popups: PopupLink,
     ) -> Self {
-        Self(Rc::new(RefCell::new(Target {
-            tab,
-            sender,
-            permissions,
-            popups,
-            silenced: false,
-            store_words: true,
-        })))
+        let navigation = crate::threats::NavigationReporter::new(tab, sender.clone());
+        Self(
+            Rc::new(RefCell::new(Target {
+                tab,
+                sender,
+                permissions,
+                popups,
+                silenced: false,
+                store_words: true,
+            })),
+            navigation,
+        )
     }
 
     /// Where a page this one opened reports: the same window, under its own tab.
@@ -59,6 +63,7 @@ impl Events {
         permissions: Permissions,
         popups: PopupLink,
     ) {
+        self.1.retarget(tab, sender.clone());
         let store_words = self.0.borrow().store_words;
         *self.0.borrow_mut() = Target {
             tab,
@@ -84,7 +89,12 @@ impl Events {
     }
 
     pub(crate) fn silence(&self) {
+        self.1.navigate("");
         self.0.borrow_mut().silenced = true;
+    }
+
+    pub(crate) fn navigation_reporter(&self) -> crate::threats::NavigationReporter {
+        self.1.clone()
     }
 
     pub(crate) fn id(&self) -> TabId {

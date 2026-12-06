@@ -137,6 +137,12 @@ impl State {
                 snap.history.clear();
                 self.operations.push(super::Operation::ClearHistory(None));
             }
+            "history-text" if toggle && !snap.guest => {
+                snap.preferences.history_text.enabled = enabled;
+            }
+            "history-text-exclude" if !snap.guest && value.len() <= 8192 => {
+                snap.preferences.history_text.set_exclusions(value);
+            }
             "start-color" => {
                 let Ok(color @ 0..=3) = value.parse::<usize>() else {
                     return false;

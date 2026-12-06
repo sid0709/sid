@@ -102,9 +102,9 @@ impl BrowserWindow {
             Err(error) => {
                 drop(window.prompt(
                     gpui::PromptLevel::Warning,
-                    "Could not open the extension",
+                    crate::locale::t("Could not open the extension"),
                     Some(&error.to_string()),
-                    &["OK"],
+                    &[crate::locale::t("OK")],
                     cx,
                 ));
             }

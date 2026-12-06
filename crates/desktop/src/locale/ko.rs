@@ -3,6 +3,7 @@
 mod account;
 mod crash_reports;
 mod devtools;
+mod history_text;
 mod panel;
 mod platform;
 mod script;
@@ -297,6 +298,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| panel::word(english))
                 .or_else(|| start::word(english))
                 .or_else(|| script::word(english))
+                .or_else(|| history_text::word(english))
                 .or_else(|| webdriver::word(english))
                 .or_else(|| devtools::word(english))
                 .or_else(|| crash_reports::word(english))

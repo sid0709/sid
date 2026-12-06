@@ -9,10 +9,10 @@ use std::{
     sync::{
         Arc, Mutex, RwLock,
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver, SyncSender},
+        mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use browser_core::{Threat, threat_expressions};
@@ -28,6 +28,7 @@ const MAX_CACHE_ENTRIES: usize = 4096;
 const MAX_CHECKS: usize = 4;
 const INITIAL_BACKOFF: u64 = 60;
 const MAX_BACKOFF: u64 = 60 * 60;
+pub(super) const NAVIGATION_TIMEOUT: Duration = Duration::from_millis(2500);
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 enum ThreatType {
@@ -170,10 +171,11 @@ impl WebRisk {
         }
     }
 
-    pub(super) fn look_up(&self, address: &str) -> Option<Receiver<Option<Match>>> {
+    pub(super) fn look_up(&self, address: &str) -> Option<Pending> {
         let profile = self.profile.lock().ok()?;
         let provider = profile.provider.as_ref()?;
-        let lists = provider.shared.lists.read().ok()?.clone();
+        let shared = provider.shared.clone();
+        let lists = shared.lists.read().ok()?.clone();
         drop(profile);
         if lists.iter().all(|list| list.prefixes.is_empty()) {
             return None;
@@ -185,14 +187,23 @@ impl WebRisk {
         // The key may have been removed while hashing. Never send on an old provider.
         let profile = self.profile.lock().ok()?;
         let provider = profile.provider.as_ref()?;
-        if !Arc::ptr_eq(&lists[0], &provider.shared.lists.read().ok()?[0])
-            || !Arc::ptr_eq(&lists[1], &provider.shared.lists.read().ok()?[1])
-        {
+        if !Arc::ptr_eq(&shared, &provider.shared) {
             return None;
         }
         let (result, receiver) = mpsc::channel();
-        provider.lookups.try_send(Lookup { candidates, result }).ok()?;
-        Some(receiver)
+        let deadline = Instant::now() + NAVIGATION_TIMEOUT;
+        provider
+            .lookups
+            .try_send(Lookup {
+                candidates,
+                result,
+                deadline,
+            })
+            .ok()?;
+        Some(Pending {
+            receiver: Mutex::new(receiver),
+            shared,
+        })
     }
 }
 
@@ -223,9 +234,27 @@ pub(super) struct Match {
     pub(super) expires: u64,
 }
 
+pub(super) struct Pending {
+    receiver: Mutex<Receiver<Option<Match>>>,
+    shared: Arc<Shared>,
+}
+
+impl Pending {
+    pub(super) fn poll(&self) -> Result<Option<Match>, TryRecvError> {
+        if !self.shared.active.load(Ordering::Acquire) {
+            return Ok(None);
+        }
+        self.receiver
+            .lock()
+            .map_err(|_| TryRecvError::Disconnected)?
+            .try_recv()
+    }
+}
+
 struct Lookup {
     candidates: Vec<Candidate>,
     result: mpsc::Sender<Option<Match>>,
+    deadline: Instant,
 }
 
 struct Shared {
@@ -259,7 +288,9 @@ impl Provider {
         let search_key = key.clone();
         thread::Builder::new()
             .name("sid-web-risk-lookup".into())
-            .spawn(move || lookups_worker(Client::new(search_key), &search_route, &searching, requests))
+            .spawn(move || {
+                lookups_worker(Client::new(search_key), &search_route, &searching, requests)
+            })
             .map_err(|_| Problem::Storage)?;
         let updating = shared.clone();
         let worker = thread::Builder::new()
@@ -274,7 +305,12 @@ impl Provider {
     }
 
     fn status(&self) -> Status {
-        if let Some(problem) = *self.shared.issue.lock().unwrap_or_else(|err| err.into_inner()) {
+        if let Some(problem) = *self
+            .shared
+            .issue
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+        {
             return Status::Error(problem);
         }
         if let Some(problem) = *self
@@ -285,7 +321,11 @@ impl Provider {
         {
             return Status::Error(problem);
         }
-        let lists = self.shared.lists.read().unwrap_or_else(|err| err.into_inner());
+        let lists = self
+            .shared
+            .lists
+            .read()
+            .unwrap_or_else(|err| err.into_inner());
         if lists.iter().all(|list| !list.version_token.is_empty()) {
             Status::Ready
         } else {
@@ -313,7 +353,9 @@ fn route_now(route: &Mutex<ProxyRoute>) -> ProxyRoute {
 
 fn list_worker(mut client: Client, route: &Mutex<ProxyRoute>, shared: &Shared, folder: PathBuf) {
     let paths = ThreatType::ALL.map(|kind| folder.join(kind.file()));
-    let mut lists = paths.each_ref().map(|path| Arc::new(protocol::read(path).unwrap_or_default()));
+    let mut lists = paths
+        .each_ref()
+        .map(|path| Arc::new(protocol::read(path).unwrap_or_default()));
     let mut scheduled = lists.each_ref().map(|list| list.recommended_next_diff);
     let mut reset = [false; 2];
     let mut retries = [Backoff::default(), Backoff::default()];
@@ -325,7 +367,11 @@ fn list_worker(mut client: Client, route: &Mutex<ProxyRoute>, shared: &Shared, f
             if scheduled[index] > time || !shared.active.load(Ordering::Acquire) {
                 continue;
             }
-            let token = if reset[index] { "" } else { &lists[index].version_token };
+            let token = if reset[index] {
+                ""
+            } else {
+                &lists[index].version_token
+            };
             client.set_route(route_now(route));
             let updated = client
                 .update(kind, token)
@@ -351,7 +397,11 @@ fn list_worker(mut client: Client, route: &Mutex<ProxyRoute>, shared: &Shared, f
             *shared.issue.lock().unwrap_or_else(|err| err.into_inner()) =
                 issues.into_iter().flatten().next();
         }
-        let wait = scheduled.into_iter().min().unwrap_or(time).saturating_sub(now());
+        let wait = scheduled
+            .into_iter()
+            .min()
+            .unwrap_or(time)
+            .saturating_sub(now());
         if shared.active.load(Ordering::Acquire) {
             thread::park_timeout(Duration::from_secs(wait.clamp(1, 60)));
         }
@@ -381,13 +431,21 @@ fn lookups_worker(
     let mut cache = Cache::new();
     let mut backoff = Backoff::default();
     let mut retry_after = 0;
-    while let Ok(Lookup { candidates, result }) = requests.recv() {
+    while let Ok(Lookup {
+        candidates,
+        result,
+        deadline,
+    }) = requests.recv()
+    {
         if !shared.active.load(Ordering::Acquire) {
             return;
         }
         let mut searches = 0;
         let mut found = None;
         for (kind, prefix, hash) in candidates {
+            if Instant::now() >= deadline {
+                break;
+            }
             let time = now();
             let key = (kind, prefix);
             let mut known = cache.get(&key).and_then(|entry| cached(entry, &hash, time));
@@ -411,17 +469,25 @@ fn lookups_worker(
                             }
                         }
                         cache.insert(key, entry);
-                        *shared.search_issue.lock().unwrap_or_else(|err| err.into_inner()) = None;
+                        *shared
+                            .search_issue
+                            .lock()
+                            .unwrap_or_else(|err| err.into_inner()) = None;
                     }
                     Err(problem) => {
                         retry_after = backoff.delay(now());
-                        *shared.search_issue.lock().unwrap_or_else(|err| err.into_inner()) =
-                            Some(problem);
+                        *shared
+                            .search_issue
+                            .lock()
+                            .unwrap_or_else(|err| err.into_inner()) = Some(problem);
                     }
                 }
             }
             if let Some(Some(expires)) = known {
-                found = Some(Match { threat: kind.threat(), expires });
+                found = Some(Match {
+                    threat: kind.threat(),
+                    expires,
+                });
                 break;
             }
         }

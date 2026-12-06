@@ -15,6 +15,10 @@ use super::{
 use crate::page::Page;
 
 impl Engine {
+    pub fn web_risk(&self) -> Option<crate::threats::WebRisk> {
+        self.https.web_risk.clone()
+    }
+
     pub fn set_site_preferences(&mut self, preferences: &SitePreferences) {
         if let Some(context) = self.configured_context() {
             apply_site_preferences(context, &self.site_preferences, preferences, self.guest);

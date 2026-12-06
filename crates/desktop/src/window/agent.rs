@@ -364,7 +364,9 @@ impl BrowserWindow {
     ) {
         if let Some(run) = self.full_run.take() {
             let elapsed = run.elapsed();
+            let tab = run.tab;
             run.cleanup(&mut self.engine);
+            self.engine.release_background(tab);
             let outcome = match &result {
                 Ok(_) => browser_core::RunOutcome::Completed,
                 Err(reason) if reason == "Stopped." => browser_core::RunOutcome::Stopped,
@@ -372,7 +374,6 @@ impl BrowserWindow {
             };
             self.record_agent_run(true, outcome, elapsed);
         }
-        self.engine.hide_background();
         if let Some(home) = &self.agent {
             home.update(cx, |home, cx| {
                 home.live_finished(result, cx);

@@ -36,7 +36,9 @@ pub enum Threat {
 pub enum ThreatSource {
     #[default]
     PublicFeeds,
-    WebRisk { expires_at: u64 },
+    WebRisk {
+        expires_at: u64,
+    },
 }
 
 impl Threat {
@@ -424,7 +426,9 @@ pub fn warning_details(query: &str) -> Option<ThreatWarning> {
             "address" => address = crate::web_address(&value),
             "host" => host = Some(value.into_owned()),
             "web-risk-until" => {
-                source = ThreatSource::WebRisk { expires_at: value.parse().ok()? };
+                source = ThreatSource::WebRisk {
+                    expires_at: value.parse().ok()?,
+                };
             }
             _ => {}
         }

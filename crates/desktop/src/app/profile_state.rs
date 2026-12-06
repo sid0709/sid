@@ -54,6 +54,10 @@ impl ProfileStore {
         &self.session
     }
 
+    pub(super) fn stop_history_capture(&self) {
+        self.history_index.cancel_pending();
+    }
+
     /// Whether the last run ended while windows of this profile were open.
     pub(super) fn crashed(&self) -> bool {
         self.crashed

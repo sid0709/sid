@@ -51,9 +51,9 @@ impl BrowserWindow {
         if let Err(error) = self.engine.open_extensions(page, exclude) {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not open Extensions",
+                crate::locale::t("Could not open Extensions"),
                 Some(&error.to_string()),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
         }

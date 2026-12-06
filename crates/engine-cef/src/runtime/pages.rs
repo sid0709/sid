@@ -22,13 +22,10 @@ impl Engine {
         parent: WindowHandle<'_>,
         viewport: Viewport,
     ) -> io::Result<bool> {
-        // A page parked in the background (a scheduled run's) stays working, unless it is shown.
-        if self.background == Some(id) {
-            self.hide_background();
-        }
         if !self.ensure_page(id, address, parent, viewport)? {
             return Ok(false);
         }
+        self.background.remove(&id);
         let changed = self.active != Some(id);
         if changed {
             self.hide_active();
@@ -47,26 +44,25 @@ impl Engine {
         parent: WindowHandle<'_>,
         mut viewport: Viewport,
     ) -> io::Result<()> {
+        if self.active == Some(id) || self.secondary == Some(id) {
+            return Ok(());
+        }
         // Park native views outside the window. Keeping the renderer visible also
         // lets a windowless CEF page continue layout while GPUI omits its frames.
         viewport.x = -viewport.width.max(1) - 1;
         viewport.y = 0;
-        if self.background != Some(id) {
-            self.hide_background();
-        }
         if self.ensure_page(id, address, parent, viewport)?
-            && self.background != Some(id)
             && let Some(page) = self.pages.get(&id)
+            && self.background.insert(id)
         {
             page.set_background(true);
-            self.background = Some(id);
         }
         Ok(())
     }
 
     /// Starts a link opened in the background so that it loads now. The page is parked outside
     /// the window, as the background run page is, so the current page stays in front. Only a
-    /// page that does not exist yet is started; the background slot and open pages are left alone.
+    /// page that does not exist yet is started; the run pages and open pages are left alone.
     pub fn preload(
         &mut self,
         id: TabId,
@@ -87,10 +83,25 @@ impl Engine {
         Ok(())
     }
 
-    pub fn hide_background(&mut self) {
-        if let Some(page) = self.background.take().and_then(|id| self.pages.get(&id)) {
+    pub fn release_background(&mut self, id: TabId) {
+        if self.background.remove(&id)
+            && let Some(page) = self.pages.get(&id)
+        {
             page.set_background(false);
         }
+    }
+
+    pub fn retain_background(&mut self, keep: impl Fn(TabId) -> bool) {
+        let pages = &self.pages;
+        self.background.retain(|id| {
+            if keep(*id) {
+                return true;
+            }
+            if let Some(page) = pages.get(id) {
+                page.set_background(false);
+            }
+            false
+        });
     }
 
     pub fn has_page(&self, id: TabId) -> bool {

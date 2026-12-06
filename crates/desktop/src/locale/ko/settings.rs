@@ -9,6 +9,7 @@
 //! say so (`"Chromium" => "Chromium"`). `more.rs` holds what drawing the pages once does not reach
 //! and the messages of the status line.
 
+mod automation;
 mod browsing;
 mod codecs;
 mod common;
@@ -31,6 +32,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         .or_else(|| codecs::word(english))
         .or_else(|| extensions::word(english))
         .or_else(|| limits::word(english))
+        .or_else(|| automation::word(english))
 }
 
 /// Korean words to find a Settings page by, beside the English words of its entry.

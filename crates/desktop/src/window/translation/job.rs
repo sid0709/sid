@@ -26,9 +26,9 @@ impl TranslationJob {
                     if browser.tabs.active().is_some_and(|tab| tab.id == self.tab) {
                         drop(window.prompt(
                             PromptLevel::Warning,
-                            "Could not translate the page",
+                            crate::locale::t("Could not translate the page"),
                             Some(&error),
-                            &["OK"],
+                            &[crate::locale::t("OK")],
                             cx,
                         ));
                     }

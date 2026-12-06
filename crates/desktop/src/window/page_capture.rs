@@ -58,7 +58,9 @@ impl BrowserWindow {
                 .request(PageRequest::Capture(clip), Duration::from_secs(10), cx)
                 .await
                 .and_then(|reply| {
-                    let data = reply["data"].as_str().ok_or("Chromium drew no picture.")?;
+                    let data = reply["data"]
+                        .as_str()
+                        .ok_or(crate::locale::t("Chromium drew no picture."))?;
                     base64::engine::general_purpose::STANDARD
                         .decode(data)
                         .map_err(|error| error.to_string())
@@ -68,17 +70,24 @@ impl BrowserWindow {
                     cx.background_spawn(async move { save(&folder, &name, &bytes) })
                         .await
                 }
-                (Ok(_), None) => Err("There is no downloads folder to keep the picture in.".into()),
+                (Ok(_), None) => Err(crate::locale::t(
+                    "There is no downloads folder to keep the picture in.",
+                )
+                .into()),
                 (Err(error), _) => Err(error),
             };
             let _ = view.update_in(cx, |_, window, cx| {
                 let (title, detail, buttons): (&str, String, &[&str]) = match &saved {
                     Ok(path) => (
-                        "Page captured",
+                        crate::locale::t("Page captured"),
                         path.display().to_string(),
-                        &["OK", reveal_label()],
+                        &[crate::locale::t("OK"), reveal_label()],
                     ),
-                    Err(error) => ("Could not capture the page", error.clone(), &["OK"]),
+                    Err(error) => (
+                        crate::locale::t("Could not capture the page"),
+                        error.clone(),
+                        &[crate::locale::t("OK")],
+                    ),
                 };
                 let answer = window.prompt(PromptLevel::Info, title, Some(&detail), buttons, cx);
                 cx.spawn(async move |_, cx| {
@@ -97,9 +106,9 @@ impl BrowserWindow {
 
 fn reveal_label() -> &'static str {
     if cfg!(target_os = "macos") {
-        "Show in Finder"
+        crate::locale::t("Show in Finder")
     } else {
-        "Show in Folder"
+        crate::locale::t("Show in Folder")
     }
 }
 

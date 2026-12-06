@@ -117,15 +117,15 @@ impl BrowserWindow {
                         PromptLevel::Info,
                         &note.title,
                         Some(&preview),
-                        &["Close"],
+                        &[crate::locale::t("Close")],
                         cx,
                     ));
                 }
                 _ => drop(window.prompt(
                     PromptLevel::Info,
-                    "Could not open the note",
+                    crate::locale::t("Could not open the note"),
                     None,
-                    &["OK"],
+                    &[crate::locale::t("OK")],
                     cx,
                 )),
             });

@@ -52,9 +52,9 @@ impl BrowserWindow {
         let Some(address) = address else {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Enter a valid bookmark address",
+                crate::locale::t("Enter a valid bookmark address"),
                 None,
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
             return;

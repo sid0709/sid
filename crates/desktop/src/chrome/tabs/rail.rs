@@ -23,6 +23,7 @@ use crate::{
     },
     icons::{embedded, icon},
     lively::Palette,
+    locale::t,
     sidebar::composer::tip,
     toolbar::{self, chrome_button, round_button},
     window::BrowserWindow,
@@ -112,7 +113,7 @@ fn header(
         .child(drag_region(window_inset(window)))
         .child(
             chrome_button("tab-collapse", 34., palette, true)
-                .tooltip(tip("Collapse Tabs", palette))
+                .tooltip(tip(t("Collapse Tabs"), palette))
                 .on_click(cx.listener(|view, _, _, cx| view.toggle_rail_collapsed(cx))),
         )
         .when(browser.kind.is_private(), |row| {
@@ -167,7 +168,7 @@ fn strip_button(
         .cursor_pointer()
         .hover(move |style| style.bg(rgb(palette.wash)))
         .child(icon(glyph, 16., palette.ink))
-        .tooltip(tip(help, palette))
+        .tooltip(tip(t(help), palette))
 }
 
 /// The button that widens the collapsed sidebar, in it and in the flyout that opens from it.
@@ -176,7 +177,7 @@ fn expand_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div>
 }
 
 fn expand_tile(palette: Palette) -> Stateful<Div> {
-    chrome_button("tab-expand", TILE, palette, true).tooltip(tip("Expand Tabs", palette))
+    chrome_button("tab-expand", TILE, palette, true).tooltip(tip(t("Expand Tabs"), palette))
 }
 
 /// The controls at the top of the collapsed sidebar and of the flyout: the one that widens the
@@ -437,7 +438,7 @@ fn new_tab(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
         .cursor_pointer()
         .hover(move |style| style.bg(rgb(palette.wash)))
         .child(icon("plus", 15., palette.ink))
-        .tooltip(tip("New Tab", palette))
+        .tooltip(tip(t("New Tab"), palette))
         .on_click(cx.listener(|view, _, window, cx| view.request_new_tab(window, cx)))
 }
 

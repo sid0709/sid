@@ -138,6 +138,7 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
         return card(&row(task(&folder), "This run kept no steps.", ""));
     };
     let mut body = row(task(&folder), started(name), "");
+    body.push_str(&scheduled_header(&folder));
     for (number, step) in steps(&trace).into_iter().take(STEPS) {
         let status = step["status"].as_str().unwrap_or("");
         let said = step["message"]
@@ -178,6 +179,45 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
         ));
     }
     card(&body)
+}
+
+/// What a scheduled task's run found, kept in its folder when it ended: what it answered, and the
+/// pages it visited. Nothing for a run that is not one.
+fn scheduled_header(folder: &Path) -> String {
+    let Some(note) = fs::read(folder.join("schedule.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+    else {
+        return String::new();
+    };
+    let summary = note["summary"].as_str().unwrap_or("");
+    let mut html = format!(
+        r#"<div class="row" style="display:block"><strong>{}</strong><p>{}</p>"#,
+        Text::Words("Result of the scheduled task").html(),
+        esc(&crate::locale::message(summary.to_owned())),
+    );
+    let links: Vec<&str> = note["links"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|link| link.starts_with("https://") || link.starts_with("http://"))
+        .collect();
+    if !links.is_empty() {
+        html.push_str(&format!(
+            "<strong>{}</strong><p>",
+            Text::Words("Pages it visited").html()
+        ));
+        for link in links {
+            html.push_str(&format!(
+                r#"<a href="{0}" target="_blank" rel="noopener">{0}</a><br>"#,
+                esc(link)
+            ));
+        }
+        html.push_str("</p>");
+    }
+    html.push_str("</div>");
+    html
 }
 
 /// An action as the trace keeps it, in a few words.

@@ -3,6 +3,7 @@
 
 mod commands;
 mod credentials;
+pub(crate) mod sync;
 
 pub(crate) use commands::{Command, Failure, server_address};
 
@@ -14,7 +15,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use account::{Account, AccountConfig, DeviceEntry, Error, transport::Transport};
@@ -30,7 +31,7 @@ static SERVICES: OnceLock<Services> = OnceLock::new();
 pub(crate) struct AccountService(Arc<Service>);
 
 struct Service {
-    commands: SyncSender<Command>,
+    commands: SyncSender<Message>,
     state: Arc<Mutex<State>>,
 }
 
@@ -43,6 +44,11 @@ pub(crate) struct View {
     pub(crate) devices: Vec<DeviceEntry>,
     pub(crate) pending_recovery: bool,
     pub(crate) error: Option<Failure>,
+    pub(crate) syncing: bool,
+    pub(crate) last_sync: Option<u64>,
+    pub(crate) sync_error: Option<Failure>,
+    pub(crate) other_tabs: Vec<account::schema::TabsRecord>,
+    pub(crate) extensions_to_install: Vec<String>,
 }
 
 #[derive(Default)]
@@ -50,6 +56,7 @@ struct State {
     view: View,
     account: Option<Arc<Account>>,
     recovery: Option<Zeroizing<String>>,
+    next_sync: Option<Instant>,
 }
 
 pub(crate) fn for_profile(folder: &Path, device_name: &str) -> Option<AccountService> {
@@ -65,6 +72,7 @@ pub(crate) fn for_profile(folder: &Path, device_name: &str) -> Option<AccountSer
         Arc::new(credentials::System(folder.into())),
         device_name.into(),
         None,
+        Some(folder.to_owned()),
     )?;
     services.insert(folder.into(), Arc::downgrade(&service.0));
     Some(service)
@@ -75,6 +83,7 @@ impl AccountService {
         credentials: Arc<dyn credentials::Credentials>,
         device_name: String,
         transport: Option<Arc<dyn Transport>>,
+        folder: Option<PathBuf>,
     ) -> Option<Self> {
         let (commands, receiver) = mpsc::sync_channel(COMMAND_LIMIT);
         let state = Arc::new(Mutex::new(State {
@@ -89,6 +98,7 @@ impl AccountService {
             device_name,
             state: state.clone(),
             transport,
+            folder,
             credential_failure: Arc::new(AtomicBool::new(false)),
         };
         std::thread::Builder::new()
@@ -124,7 +134,33 @@ impl AccountService {
     }
 
     pub(crate) fn send(&self, command: Command) -> bool {
-        self.0.commands.try_send(command).is_ok()
+        self.0.commands.try_send(Message::Request(command)).is_ok()
+    }
+
+    pub(crate) fn begin_sync(
+        &self,
+        input: impl FnOnce() -> sync::Input,
+        manual: bool,
+    ) -> Option<SyncTicket> {
+        let mut state = lock(&self.0.state);
+        if state.view.syncing || (!manual && state.next_sync.is_some_and(|next| next > Instant::now())) {
+            return None;
+        }
+        state.view.syncing = true;
+        state.view.revision = state.view.revision.wrapping_add(1);
+        drop(state);
+        let (reply, receiver) = futures::channel::oneshot::channel();
+        let ticket = SyncTicket { service: self.clone(), receiver };
+        self.0.commands.try_send(Message::Sync(Box::new(input()), reply)).ok()?;
+        Some(ticket)
+    }
+
+    pub(crate) fn nudge_sync(&self) {
+        let mut state = lock(&self.0.state);
+        // Preserve a failure backoff while letting fresh edits reach a healthy server sooner.
+        if state.view.sync_error.is_none() {
+            state.next_sync = None;
+        }
     }
 
     pub(crate) fn recovery_key(&self) -> Option<Zeroizing<String>> {
@@ -139,7 +175,36 @@ impl AccountService {
     }
 }
 
+enum Message {
+    Request(Command),
+    Sync(
+        Box<sync::Input>,
+        futures::channel::oneshot::Sender<account::Result<sync::Output>>,
+    ),
+    Applied(sync::Applied),
+}
+
+pub(crate) struct SyncTicket {
+    service: AccountService,
+    pub(crate) receiver: futures::channel::oneshot::Receiver<account::Result<sync::Output>>,
+}
+
+impl SyncTicket {
+    pub(crate) fn applied(&self, result: sync::Applied) {
+        let _ = self.service.0.commands.try_send(Message::Applied(result));
+    }
+}
+
+impl Drop for SyncTicket {
+    fn drop(&mut self) {
+        let mut state = lock(&self.service.0.state);
+        state.view.syncing = false;
+        state.view.revision = state.view.revision.wrapping_add(1);
+    }
+}
+
 struct Worker {
+    folder: Option<PathBuf>,
     credentials: Arc<dyn credentials::Credentials>,
     device_name: String,
     state: Arc<Mutex<State>>,
@@ -148,15 +213,26 @@ struct Worker {
 }
 
 impl Worker {
-    fn run(self, receiver: Receiver<Command>) {
+    fn run(self, receiver: Receiver<Message>) {
         let result = self.resume();
         self.finish(result);
+        let mut backoff = account::backoff::Backoff::new();
         loop {
             match receiver.recv_timeout(DEVICES_INTERVAL) {
-                Ok(command) => {
+                Ok(Message::Request(command)) => {
                     self.set_loading();
                     let result = self.perform(command);
                     self.finish(result);
+                }
+                Ok(Message::Sync(input, reply)) => {
+                    let result = self.sync(*input);
+                    self.publish_sync(&result, &mut backoff);
+                    let _ = reply.send(result);
+                }
+                Ok(Message::Applied(applied)) => {
+                    if let (Ok(account), Some(folder)) = (self.account(), self.folder.as_deref()) {
+                        let _ = sync::remember(&account, folder, applied);
+                    }
                 }
                 Err(RecvTimeoutError::Timeout) => {
                     if self.account().is_ok() {
@@ -272,6 +348,40 @@ impl Worker {
                 self.refresh_devices()
             }
         }
+    }
+
+    fn sync(&self, input: sync::Input) -> account::Result<sync::Output> {
+        let folder = self.folder.as_deref().ok_or(Error::Invalid("profile folder"))?;
+        let account = self.account()?;
+        sync::run(&account, folder, input)
+    }
+
+    fn publish_sync(
+        &self,
+        result: &account::Result<sync::Output>,
+        backoff: &mut account::backoff::Backoff,
+    ) {
+        let mut state = lock(&self.state);
+        let error = match result {
+            Ok(output) => {
+                state.view.other_tabs = output.other_tabs();
+                state.view.extensions_to_install = output.suggested_extensions();
+                if output.error.is_none() {
+                    state.view.last_sync = Some(output.last_sync);
+                }
+                output.error.as_ref()
+            }
+            Err(error) => Some(error),
+        };
+        let delay = if error.is_some() {
+            backoff.failed().max(Duration::from_secs(5))
+        } else {
+            backoff.succeeded();
+            Duration::from_secs(60)
+        };
+        state.next_sync = Some(Instant::now() + delay);
+        state.view.sync_error = error.map(Failure::for_sync);
+        state.view.revision = state.view.revision.wrapping_add(1);
     }
 
     fn refresh_devices(&self) -> Result<(), Error> {

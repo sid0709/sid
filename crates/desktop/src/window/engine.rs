@@ -15,6 +15,7 @@ impl BrowserWindow {
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
         self.refresh_shared_profile(cx);
+        self.prune_history_index(false, cx);
         self.close_ai_when_off(window, cx);
         self.watch_shield_counts(cx);
         self.publish_tasks();
@@ -305,11 +306,12 @@ impl BrowserWindow {
             {
                 self.finish_full_agent(Err(error.to_string()), window, cx);
             }
-        } else if !self.park_scheduled(window) {
-            self.engine.hide_background();
         }
-        let performance = &self.profile.preferences.performance;
+        self.park_scheduled(window);
+        let full = self.full_run.as_ref().filter(|_| self.full_agent).map(|run| run.tab);
         let scheduled = self.scheduled_tab();
+        self.engine.retain_background(|tab| Some(tab) == full || Some(tab) == scheduled);
+        let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
                 scheduled == Some(id)

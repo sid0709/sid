@@ -57,6 +57,9 @@ qrcode = "0.15"
 # TestAppContext and VisualTestContext: a window that takes simulated mouse events.
 gpui = { workspace = true, features = ["test-support"] }
 
+[build-dependencies]
+cc = "1"
+
 [target.'cfg(unix)'.dependencies]
 # The control socket: which process and user is on its other end.
 libc = "0.2"

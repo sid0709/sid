@@ -28,7 +28,7 @@ pub use startup::Startup;
 
 use std::{
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     rc::{Rc, Weak},
     sync::{
         Arc,
@@ -55,7 +55,7 @@ pub struct Engine {
     sender: Sender<EngineEvent>,
     active: Option<TabId>,
     secondary: Option<TabId>,
-    background: Option<TabId>,
+    background: HashSet<TabId>,
     group: Rc<context::ContextGroup>,
     context: Option<RequestContext>,
     extensions_window: Option<cef::Window>,
@@ -134,7 +134,9 @@ impl Engine {
         if guest {
             web_preferences.block_third_party_cookies = true;
         }
-        let https = Arc::<crate::scheme::HttpsPolicy>::default();
+        let https = Arc::new(crate::scheme::HttpsPolicy::new(
+            (!guest && !group.private).then(|| group.network.web_risk.clone()),
+        ));
         let styles = Arc::<crate::page_styles::PageStyles>::default();
         let user_agent = Arc::<std::sync::RwLock<String>>::default();
         let drops = client::drops::Drops::default();
@@ -157,7 +159,7 @@ impl Engine {
             sender,
             active: None,
             secondary: None,
-            background: None,
+            background: HashSet::new(),
             context: None,
             extensions_window: None,
             #[cfg(target_os = "windows")]
@@ -226,9 +228,7 @@ impl Engine {
                 if self.secondary == Some(id) {
                     self.secondary = None;
                 }
-                if self.background == Some(id) {
-                    self.background = None;
-                }
+                self.background.remove(&id);
             }
             if let EngineEvent::Address(id, address) = &event
                 && let Some(page) = self.pages.get(id)
@@ -293,6 +293,7 @@ impl Engine {
     }
 
     pub fn close(&mut self, id: TabId) {
+        self.background.remove(&id);
         self.permissions.cancel(id);
         self.popups.refuse(id);
         #[cfg(target_os = "macos")]

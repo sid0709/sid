@@ -16,10 +16,18 @@ use std::{
 pub(crate) struct HttpsPolicy {
     pub(crate) only: AtomicBool,
     pub(crate) warns: crate::threats::Warns,
+    pub(crate) web_risk: Option<crate::threats::WebRisk>,
     allowed: Mutex<HashSet<String>>,
 }
 
 impl HttpsPolicy {
+    pub(crate) fn new(web_risk: Option<crate::threats::WebRisk>) -> Self {
+        Self {
+            web_risk,
+            ..Self::default()
+        }
+    }
+
     /// The HTTPS address to ask for in place of `raw`, when HTTPS is asked for and the site
     /// was not let through over HTTP.
     pub(crate) fn upgrade(&self, raw: &str) -> Option<url::Url> {

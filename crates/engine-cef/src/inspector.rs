@@ -261,7 +261,7 @@ wrap_keyboard_handler! {
         // key) work while the tools have the keyboard; the rest of the keys are the tools'.
         fn on_pre_key_event(
             &self, _browser: Option<&mut Browser>, event: Option<&KeyEvent>,
-            _os_event: *mut u8, _is_keyboard_shortcut: Option<&mut i32>,
+            _os_event: crate::client::keyboard::NativeKeyEvent<'_>, _is_keyboard_shortcut: Option<&mut i32>,
         ) -> i32 {
             let Some(event) = event else { return 0 };
             let Some(shortcut) = crate::client::keyboard::shortcut(event, false, cfg!(target_os = "macos"))

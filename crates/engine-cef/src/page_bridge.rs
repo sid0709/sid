@@ -294,11 +294,12 @@ fn notifications_allowed(browser: &Browser, address: &str) -> bool {
 
 pub(crate) use renderer::install;
 
-/// The renderer process's handler on the systems where Developer Tools are not embedded (all
-/// but macOS, whose handler in `inspector` installs the bridge as well): it only gives each web
-/// page's main frame the bridge. It is compiled everywhere, so that a macOS build checks it too.
+/// The renderer process's handler on the systems where Developer Tools are not embedded (Linux;
+/// macOS and Windows use the one in `inspector`, which installs the bridge as well): it only gives
+/// each web page's main frame the bridge. It is compiled everywhere, so that a macOS or Windows
+/// build checks it too.
 mod bridge_renderer {
-    #![cfg_attr(target_os = "macos", allow(dead_code))]
+    #![cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
 
     use cef::*;
 
@@ -329,7 +330,7 @@ mod bridge_renderer {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub(crate) use bridge_renderer::render_handler;
 
 /// The renderer side: the bridge function and the script that wraps the page's APIs.

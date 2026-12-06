@@ -53,16 +53,25 @@ impl NavigationReporter {
     }
 
     fn warn(&self, ticket: u64, address: &str, matched: web_risk::Match) -> bool {
-        let Ok(target) = self.0.lock() else { return false };
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs());
+        let Ok(target) = self.0.lock() else {
+            return false;
+        };
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |time| time.as_secs());
         target.serial == ticket
             && matched.expires > now
-            && target.sender.send(EngineEvent::Dangerous {
-                tab: target.tab,
-                address: address.to_owned(),
-                threat: matched.threat,
-                source: ThreatSource::WebRisk { expires_at: matched.expires },
-            }).is_ok()
+            && target
+                .sender
+                .send(EngineEvent::Dangerous {
+                    tab: target.tab,
+                    address: address.to_owned(),
+                    threat: matched.threat,
+                    source: ThreatSource::WebRisk {
+                        expires_at: matched.expires,
+                    },
+                })
+                .is_ok()
     }
 }
 
@@ -112,7 +121,11 @@ struct Wait {
 
 fn schedule(wait: Arc<Wait>, callback: &Callback) -> bool {
     let mut task = CompleteCheck::new(wait, callback.clone());
-    post_delayed_task(ThreadId::IO, Some(&mut task), Duration::from_millis(20).as_millis() as i64) != 0
+    post_delayed_task(
+        ThreadId::IO,
+        Some(&mut task),
+        Duration::from_millis(20).as_millis() as i64,
+    ) != 0
 }
 
 wrap_task! {

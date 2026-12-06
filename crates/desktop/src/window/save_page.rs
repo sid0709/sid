@@ -60,9 +60,9 @@ impl BrowserWindow {
                 let _ = view.update_in(cx, |_, window, cx| {
                     drop(window.prompt(
                         PromptLevel::Warning,
-                        "Could not save the page",
+                        crate::locale::t("Could not save the page"),
                         Some(&error),
-                        &["OK"],
+                        &[crate::locale::t("OK")],
                         cx,
                     ));
                 });
