@@ -2,6 +2,8 @@
 // does back as forms, one at a time: a form sent while another is on its way would cancel it.
   const root = document.getElementById('vault');
   if (!root) return;
+  // What this page sets on the document, the window and the body ends with it.
+  const life = settingsLife.signal;
 
   // The system symbols the page uses, drawn in the units of a 130 pt symbol at the weight the
   // page draws it: its box, and the shapes in it. `icon(name, size)` draws one at a font size of
@@ -113,6 +115,7 @@
   let numbers = 0;
   let waiting = null;
   let patience = 0;
+  life.addEventListener('abort', () => clearTimeout(patience));
 
   /** Sends a request, after the ones before it have been taken. Gives its number. */
   function send(fields) {
@@ -123,7 +126,7 @@
   }
 
   function pump() {
-    if (waiting !== null || !queue.length) return;
+    if (life.aborted || waiting !== null || !queue.length) return;
     const { number, fields } = queue.shift();
     waiting = number;
     const inputs = Object.entries({ ...fields, page: self, number }).map(([name, value]) => {

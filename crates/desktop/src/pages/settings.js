@@ -1,5 +1,19 @@
 const settingsScroll = document.querySelector('.scroll');
 
+// The content as the page drew it, before any script changed it. inplace.js compares the next
+// drawing of the page with this, so that only what has changed is changed.
+const settingsDrawn = document.querySelector('#sections').cloneNode(true);
+
+// The life of the page being shown. A page with scripts of its own (the Agent page, the Memory
+// Vault, a game) sets things on the document, on the window and on the scrolling area, which
+// outlast its content. It ties them to `settingsLife.signal`, and they are taken back when another
+// page is shown in place (see inplace.js).
+let settingsLife = new AbortController();
+function endSettingsLife() {
+  settingsLife.abort();
+  settingsLife = new AbortController();
+}
+
 // Setup for content that can arrive without a page load (see inplace.js). It runs now, with the
 // document, and again with the element that holds the content each time new content arrives.
 const settingsSetups = [];

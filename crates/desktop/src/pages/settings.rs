@@ -35,6 +35,8 @@ pub(super) mod theme;
 mod transfer;
 mod vault;
 
+use std::fmt::Write as _;
+
 use browser_core::InternalUrl;
 
 use super::{CEF_VERSION, CHROMIUM_VERSION, PageSnapshot, SID_VERSION, frame::esc};
@@ -144,13 +146,17 @@ pub(super) fn page(
     } else {
         (String::new(), "")
     };
+    let vault_script = if path == "memory" { vault::SCRIPT } else { "" };
     let agent_css = include_str!("settings/agent.css");
-    // A page with scripts of its own is entered and left by a real page load; see inplace.js.
-    let reload = if !agent_script.is_empty() || !extra_script.is_empty() || carries_script(&pages) {
-        " data-reload"
-    } else {
-        ""
-    };
+    // The scripts of a page that has some of its own come after those of Settings. They draw into
+    // the page, so inplace.js runs them again when the page is shown in place, and ends them when
+    // another page is.
+    let mut page_scripts = String::new();
+    for script in [agent_script, vault_script, extra_script] {
+        if !script.is_empty() {
+            write!(page_scripts, "<script data-page>{script}</script>").unwrap();
+        }
+    }
     let status = snap
         .status
         .as_ref()
@@ -164,11 +170,11 @@ pub(super) fn page(
     let html = format!(
         r#"<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{}</title><style>{css}{controls}{agent_css}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}"{reload}>
+<title>{}</title><style>{css}{controls}{agent_css}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}">
 <div class="app"><nav class="nav" aria-label="Settings sections">{nav}</nav>
 <main><div class="search-bar"><div class="search">{}<input id="find" type="text" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false" value="{}"><button class="erase" type="button" aria-label="Clear the search" hidden>{}</button></div></div>
 <div class="scroll"><div class="content" id="sections" data-find="{}">{status}{pages}</div><div class="content" id="matches" aria-live="polite" hidden></div></div>
-</main></div>{overlays}<template id="settings-index">{index}</template><script>{script}</script><script>{find_script}</script><script>{theme_script}</script><script>{inplace_script}</script><script>{agent_script}</script><script>{extra_script}</script></body></html>"#,
+</main></div><div id="overlays">{overlays}</div><template id="settings-index">{index}</template><script>{script}</script><script>{find_script}</script><script>{theme_script}</script><script>{inplace_script}</script>{page_scripts}</body></html>"#,
         esc(window_title),
         icon("search", 19, 2.0),
         esc(&global_query),
@@ -190,12 +196,6 @@ fn panel(title: &str, glyph: &str, detail: &str, body: &str) -> String {
         icon(glyph, 26, 1.7),
         esc(title),
     )
-}
-
-/// Whether content has a script of its own, which only runs as the page loads. A data block is
-/// `<script type="...">`; a script of its own has no attributes.
-fn carries_script(html: &str) -> bool {
-    html.contains("<script>")
 }
 
 fn unavailable() -> String {
@@ -261,6 +261,7 @@ mod tests {
             let html = render(&path);
             for part in [
                 r#"id="sections""#,
+                r#"id="overlays""#,
                 r#"<nav class="nav""#,
                 r#"id="find""#,
                 "<title>",
@@ -275,25 +276,42 @@ mod tests {
         }
     }
 
-    /// A page with scripts of its own cannot be swapped in: its scripts only run as it loads. It
-    /// says so on its body, and the link to it says so too, so that no request is wasted.
+    /// The scripts of Settings come first and run once. The scripts of a page that has some of its
+    /// own are marked, come after them, and are run again by inplace.js each time the page is
+    /// shown in place and ended when another is. Nothing else in a page can run once it is shown
+    /// in place, so nothing in the content may be a script.
     #[test]
-    fn a_page_with_scripts_of_its_own_says_so_on_its_body_and_on_the_link_to_it() {
-        let mut loaded = Vec::new();
+    fn a_page_with_scripts_of_its_own_marks_them_and_has_no_others() {
+        let mut marked = Vec::new();
         for (id, path) in pages() {
             let html = render(&path);
-            let link = format!(r#"<a class="item" href="sid://settings/{path}""#);
-            let page_says = tag(&html, "<body").contains("data-reload");
-            assert_eq!(page_says, tag(&html, &link).contains("data-reload"), "{id}");
-            if page_says {
-                loaded.push(id);
+            assert!(!html.contains("data-reload"), "{id}");
+            let index = html.find(r#"<template id="settings-index">"#).unwrap();
+            let (content, scripts) = html.split_at(index);
+            assert!(
+                !content.contains("<script>"),
+                "{id}: a script in the content"
+            );
+            assert!(
+                !content.contains("<script data-page"),
+                "{id}: a script in the content"
+            );
+            assert_eq!(
+                scripts.matches("<script>").count(),
+                4,
+                "{id}: the scripts of Settings"
+            );
+            if scripts.contains("<script data-page>") {
+                marked.push(id);
             }
         }
-        assert_eq!(loaded, ["agent", "memory"]);
+        assert_eq!(marked, ["agent", "memory"]);
     }
 
     #[test]
-    fn a_diagnostics_page_with_a_script_is_loaded_not_swapped() {
-        assert!(tag(&render("system/dino"), "<body").contains("data-reload"));
+    fn a_diagnostics_page_with_a_script_marks_it_too() {
+        let html = render("system/dino");
+        assert!(html.contains("<script data-page>"));
+        assert!(!html.contains("data-reload"));
     }
 }

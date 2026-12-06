@@ -2,6 +2,7 @@
 
   const alertBox = el('dialog', 'vc-dialog vc-alert');
   document.body.append(alertBox);
+  life.addEventListener('abort', () => alertBox.remove());
   let answer = null;
 
   /** Lively's alert. The first button is the rightmost; `done` is told which was pressed. */
@@ -88,6 +89,7 @@
 
   const noteBox = el('dialog', 'vc-dialog vc-sheet');
   document.body.append(noteBox);
+  life.addEventListener('abort', () => noteBox.remove());
   let requests = 0;
   let reading = null;
   let saving = null;

@@ -70,7 +70,7 @@ fn tint_pad(colors: &[TintColor]) -> String {
     let action = action("theme-tint", "appearance");
     format!(
         r#"<form class="tint-editor" action="{action}" method="post" data-colors="{}"><!--sid-form-token-->
-<input type="hidden" name="value"><div class="tint-pad" aria-label="Theme colors"></div>
+<input type="hidden" name="value"><div class="tint-pad" aria-label="Theme colors" data-drawn-by-script></div>
 <div class="tint-actions"><button type="button" class="icon-button" data-fewer aria-label="Use one color fewer">{}</button>
 <button type="button" class="icon-button" data-more aria-label="Blend in another color">{}</button><button class="button" data-apply-tint hidden>Apply</button></div></form>"#,
         super::esc(&value),

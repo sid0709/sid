@@ -32,16 +32,9 @@ pub(super) fn navigation(path: &str) -> (String, Option<&'static Entry>) {
             } else {
                 String::new()
             };
-            // These sections have scripts of their own, so they are entered by a real page load
-            // (see inplace.js); a test keeps this in step with what the pages say of themselves.
-            let reload = if matches!(entry.id, "agent" | "memory") {
-                "data-reload"
-            } else {
-                ""
-            };
             write!(
                 nav,
-                r#"<a class="item" href="{}" {active} {reload}><span class="mark">{}</span><span class="label">{}</span>{trail}</a>"#,
+                r#"<a class="item" href="{}" {active}><span class="mark">{}</span><span class="label">{}</span>{trail}</a>"#,
                 entry.href(),
                 icon(entry.icon, 17, 1.45),
                 esc(t(entry.title))

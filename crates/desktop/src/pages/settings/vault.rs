@@ -1,11 +1,24 @@
 //! Settings > Memory Vault: the page. Its script draws the vault from what the
 //! window last showed of it, and again as the window tells it of changes; what the person does
 //! there goes back to the window as forms (`sid://settings/apply/vault`), which leave the page
-//! where it is.
+//! where it is. The script is not in the page: Settings puts it after its own (see `SCRIPT`).
 
 use serde_json::Value;
 
 use super::{PageSnapshot, controls::*};
+
+/// The script of the page. The fragments share the page state within a single closure. It runs
+/// when the page is shown, in place or not, and what it sets on the document and the window ends
+/// with the page (`settingsLife`, in settings.js).
+pub(super) const SCRIPT: &str = concat!(
+    "(() => {\n",
+    include_str!("vault/setup.js"),
+    include_str!("vault/rows.js"),
+    include_str!("vault/menus.js"),
+    include_str!("vault/dialogs.js"),
+    include_str!("vault.js"),
+    "})();\n",
+);
 
 const ANALYZE: &str = "Writes a one-line memo for each file that has none, by reading it and asking the model. Locked files and memos you wrote are left alone.";
 
@@ -31,16 +44,6 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         "Show in Folder"
     };
     let css = include_str!("vault.css");
-    // The fragments share the page state within a single closure.
-    let script = concat!(
-        "(() => {\n",
-        include_str!("vault/setup.js"),
-        include_str!("vault/rows.js"),
-        include_str!("vault/menus.js"),
-        include_str!("vault/dialogs.js"),
-        include_str!("vault.js"),
-        "})();\n",
-    );
     format!(
         r#"<style>{css}</style>
 <div id="vault" data-reveal="{reveal}">
@@ -64,8 +67,7 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
 </div>
 </div>
 <form id="vault-form" method="post" action="{action}" hidden><!--sid-form-token--></form>
-<script type="application/json" id="vault-state">{state}</script>
-<script>{script}</script>"#,
+<script type="application/json" id="vault-state">{state}</script>"#,
         action = "sid://settings/apply/vault",
     )
 }

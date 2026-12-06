@@ -1,8 +1,11 @@
 // Settings > You and the Agent. Changes are posted to sid://settings/apply/agent/<name>, answered
 // with what the page shows now; the window tells of changes made elsewhere with `sid-agent-state`.
+// The page can be shown in place, so what it sets on the document, the window and the scrolling
+// area ends with it (`settingsLife`, in settings.js).
 (() => {
   const root = document.querySelector('[data-agent]');
   if (!root) return;
+  const life = settingsLife.signal;
 
   const token = root.querySelector('input[name="sid_form_token"]')?.value ?? '';
   const icons = document.querySelector('#agent-icons').content;
@@ -92,7 +95,7 @@
   // Asks again while a check is out, in case the window's word of it is missed.
   function watchKey(request) {
     setTimeout(() => {
-      if (waiting !== request) return;
+      if (waiting !== request || life.aborted) return;
       post('state').then(apply, () => {}).finally(() => watchKey(request));
     }, 1000);
   }
@@ -216,11 +219,13 @@
     }
   }
   let width = 0;
-  new ResizeObserver(([entry]) => {
+  const resized = new ResizeObserver(([entry]) => {
     if (entry.contentRect.width === width) return;
     width = entry.contentRect.width;
     fitRows();
-  }).observe(root);
+  });
+  resized.observe(root);
+  life.addEventListener('abort', () => resized.disconnect());
 
   for (const face of faces) face.addEventListener('click', () => picker.toggle(face));
   for (const pill of unsetPills) {
@@ -249,6 +254,7 @@
     let catalog = { version: -1, loading: false, failure: null, models: [] };
     let anchor = null;
     let poll = 0;
+    life.addEventListener('abort', () => clearTimeout(poll));
 
     const matches = (model, words) => {
       const text = `${model.id} ${model.name}`.toLowerCase();
@@ -290,7 +296,7 @@
       } catch (error) {
         catalog = { ...catalog, loading: false, failure: error.message };
       }
-      if (!anchor) return;
+      if (!anchor || life.aborted) return;
       draw();
       clearTimeout(poll);
       if (catalog.loading) poll = setTimeout(() => load('read'), 700);
@@ -433,9 +439,9 @@
     refresh.addEventListener('click', () => load('refresh'));
     document.addEventListener('pointerdown', event => {
       if (anchor && !element.contains(event.target) && !anchor.contains(event.target)) close();
-    });
-    addEventListener('resize', position);
-    document.querySelector('.scroll').addEventListener('scroll', position, { passive: true });
+    }, { signal: life });
+    addEventListener('resize', position, { signal: life });
+    document.querySelector('.scroll').addEventListener('scroll', position, { passive: true, signal: life });
 
     return {
       toggle,
@@ -459,9 +465,10 @@
     else return;
     event.preventDefault();
     event.stopPropagation();
-  }, true);
+  }, { capture: true, signal: life });
 
   function apply(next) {
+    if (life.aborted) return;
     const changed = ['version', 'loading', 'failure'].some(key => next.catalog[key] !== state.catalog[key]);
     state = next;
     settleKey();
@@ -471,9 +478,9 @@
     picker.update(changed);
   }
 
-  addEventListener('sid-agent-state', event => apply(event.detail));
+  addEventListener('sid-agent-state', event => apply(event.detail), { signal: life });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) send('state');
-  });
+  }, { signal: life });
   apply(state);
 })();

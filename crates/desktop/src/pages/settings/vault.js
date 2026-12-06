@@ -7,16 +7,16 @@
     const over = list.contains(event.target);
     list.classList.toggle('vc-dropping', over);
     event.dataTransfer.dropEffect = over ? 'copy' : 'none';
-  });
+  }, { signal: life });
   document.addEventListener('dragleave', event => {
     if (!event.relatedTarget) list.classList.remove('vc-dropping');
-  });
+  }, { signal: life });
   document.addEventListener('drop', event => {
     if (!carriesFiles(event)) return;
     event.preventDefault();
     list.classList.remove('vc-dropping');
     if (list.contains(event.target)) send({ op: 'dropped' });
-  });
+  }, { signal: life });
 
   addEventListener('sid-vault', event => {
     const told = event.detail;
@@ -31,7 +31,7 @@
       reading = null;
       sheet(told.note);
     }
-  });
+  }, { signal: life });
 
   render();
   // The vault may have changed since the page was made.

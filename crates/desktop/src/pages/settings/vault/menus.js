@@ -63,7 +63,7 @@
 
   document.addEventListener('pointerdown', event => {
     if (menus.length && !event.target.closest('.vc-menu')) closeMenus();
-  }, true);
+  }, { capture: true, signal: life });
   document.addEventListener('keydown', event => {
     if (!menus.length) return;
     const box = menus[menus.length - 1];
@@ -79,10 +79,11 @@
     else return;
     event.preventDefault();
     event.stopPropagation();
-  }, true);
-  document.querySelector('.scroll')?.addEventListener('scroll', closeMenus, { passive: true });
-  addEventListener('resize', closeMenus);
-  addEventListener('blur', closeMenus);
+  }, { capture: true, signal: life });
+  document.querySelector('.scroll')?.addEventListener('scroll', closeMenus, { passive: true, signal: life });
+  addEventListener('resize', closeMenus, { signal: life });
+  addEventListener('blur', closeMenus, { signal: life });
+  life.addEventListener('abort', closeMenus);
 
   importButton.addEventListener('click', () => {
     const others = state?.others ?? [];

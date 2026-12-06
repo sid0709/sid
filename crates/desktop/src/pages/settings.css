@@ -55,6 +55,8 @@
 [hidden] { display: none !important; }
 ::selection { background: var(--accent-ring); }
 html, body, .app { margin: 0; height: 100%; color: var(--ink); overflow: hidden; }
+/* What a page hangs outside its content (its dialogs) is put in and taken out as one. */
+#overlays { display: contents; }
 .app { background: var(--canvas, var(--bg)); }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; }
