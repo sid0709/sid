@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="settings_shields_lists">
+        <item quantity="other">필터 목록 %d개</item>
+    </plurals>
+    <plurals name="settings_summary_permissions">
+        <item quantity="other">저장된 설정 %d개</item>
+    </plurals>
+</resources>

@@ -297,3 +297,179 @@ mod signed_download {
         assert_eq!(sums, SUMS);
     }
 }
+
+/// The downloads go out the way the window's pages do, which is by the agent of its route
+/// (`AppRoute::agent`): that follows no redirect, and GitHub answers a release file with one.
+mod routed {
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+    };
+
+    use crate::app::proxy::AppRoute;
+
+    use super::*;
+
+    const ARCHIVE: &[u8] = b"the bytes of the archive";
+
+    /// A server on this computer where `/release/<name>` answers with a redirect to
+    /// `/storage/<name>`, as a release's address does, and `/storage/<name>` has the bytes. Any
+    /// other address is 404. Returns its address.
+    fn serve() -> String {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                let mut request = Vec::new();
+                let mut chunk = [0; 1024];
+                while !request.windows(4).any(|end| end == b"\r\n\r\n") {
+                    match stream.read(&mut chunk) {
+                        Ok(read) if read > 0 => request.extend_from_slice(&chunk[..read]),
+                        _ => break,
+                    }
+                }
+                let request = String::from_utf8_lossy(&request);
+                let path = request.split_whitespace().nth(1).unwrap_or("/");
+                let answer = if let Some(name) = path.strip_prefix("/release/") {
+                    format!(
+                        "HTTP/1.1 302 Found\r\nLocation: /storage/{name}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    )
+                } else if path.starts_with("/storage/") {
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        ARCHIVE.len()
+                    )
+                } else {
+                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        .to_owned()
+                };
+                let _ = stream.write_all(answer.as_bytes());
+                if path.starts_with("/storage/") {
+                    let _ = stream.write_all(ARCHIVE);
+                }
+            }
+        });
+        format!("http://127.0.0.1:{port}")
+    }
+
+    /// The agent of a direct route, or None when this computer's environment sends requests
+    /// through a proxy, which would not reach a server that is only on the loopback.
+    fn direct() -> Option<ureq::Agent> {
+        let agent = AppRoute::Direct.agent(Duration::from_secs(10)).unwrap();
+        if agent.config().proxy().is_some() {
+            eprintln!("skipped: the environment names a proxy");
+            return None;
+        }
+        Some(agent)
+    }
+
+    #[test]
+    fn the_agent_of_a_route_follows_no_redirect_so_the_request_asks_for_them() {
+        let Some(agent) = direct() else { return };
+        assert_eq!(agent.config().max_redirects(), 0);
+        let base = serve();
+        // Without the setting of the request, a release's address answers with the redirect
+        // itself, which is no file: saved as the archive it would only fail the checksum.
+        let plain = agent
+            .get(&format!("{base}/release/archive"))
+            .call()
+            .expect("a redirect that is not followed is an answer");
+        assert_eq!(plain.status().as_u16(), 302);
+        // With it, the file behind the redirect arrives.
+        let mut response = get(&agent, &format!("{base}/release/archive"), None)
+            .call()
+            .expect("the redirect is followed");
+        assert_eq!(
+            response.body_mut().read_to_vec().unwrap(),
+            ARCHIVE,
+            "the bytes of the file behind the redirect"
+        );
+    }
+
+    #[test]
+    fn a_download_over_a_routes_agent_follows_the_redirect_to_the_file() {
+        let Some(agent) = direct() else { return };
+        let base = serve();
+        let folder = tempfile::tempdir().expect("temporary folder");
+        let path = folder.path().join("SID-macos-arm64.zip");
+        download_to(
+            &agent,
+            &format!("{base}/release/SID-macos-arm64.zip"),
+            &path,
+        )
+        .unwrap();
+        assert_eq!(fs::read(&path).unwrap(), ARCHIVE);
+        // An address that is not there is still an error, not an empty file.
+        let error = download_to(&agent, &format!("{base}/nothing"), &path).unwrap_err();
+        assert!(
+            error.contains("Could not download the Sid update"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn the_small_files_of_a_release_follow_the_redirect_too() {
+        let Some(agent) = direct() else { return };
+        let base = serve();
+        let bytes = read_bytes(
+            &agent,
+            &format!("{base}/release/SHA256SUMS"),
+            MAX_TEXT_BYTES,
+            "Sid release checksums",
+        )
+        .unwrap();
+        assert_eq!(bytes, ARCHIVE);
+    }
+
+    /// The request still goes to the relay by name: the setting that follows redirects is made
+    /// for the request alone and does not drop the agent's proxy.
+    #[test]
+    fn a_request_over_a_relay_route_still_goes_to_the_relay_by_name() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let relay = std::thread::spawn(move || {
+            let (mut client, _) = listener.accept().unwrap();
+            let mut greeting = [0; 2];
+            client.read_exact(&mut greeting).unwrap();
+            let mut methods = vec![0; usize::from(greeting[1])];
+            client.read_exact(&mut methods).unwrap();
+            client.write_all(&[5, 0]).unwrap();
+            let mut request = [0; 5];
+            client.read_exact(&mut request).unwrap();
+            let mut name = vec![0; usize::from(request[4])];
+            client.read_exact(&mut name).unwrap();
+            let mut port = [0; 2];
+            client.read_exact(&mut port).unwrap();
+            // Refused: the test never leaves this computer.
+            client.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]).unwrap();
+            (
+                request[3],
+                String::from_utf8(name).unwrap(),
+                u16::from_be_bytes(port),
+            )
+        });
+        let agent = AppRoute::Relay(port).agent(Duration::from_secs(5)).unwrap();
+        let folder = tempfile::tempdir().expect("temporary folder");
+        let path = folder.path().join("archive");
+        let error = download_to(
+            &agent,
+            "https://github.com/sid0709/sid/releases/download/v9.0.0/archive",
+            &path,
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("Could not download the Sid update"),
+            "{error}"
+        );
+        let (kind, name, port) = relay.join().unwrap();
+        assert_eq!(kind, 3, "the address goes as a name");
+        assert_eq!(name, "github.com");
+        assert_eq!(port, 443);
+    }
+
+    #[test]
+    fn a_closed_route_has_no_agent_so_nothing_is_sent() {
+        assert!(AppRoute::Closed.agent(Duration::from_secs(5)).is_err());
+    }
+}

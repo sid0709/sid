@@ -148,6 +148,11 @@ impl Engine {
             return Ok(false);
         }
         self.popups.set_parent(parent.as_raw());
+        // A page of Chrome style whose window is made waits here for its browser.
+        #[cfg(target_os = "macos")]
+        if self.chrome_pending.contains_key(&id) && !self.finish_chrome_page(id)? {
+            return Ok(false);
+        }
         if !self.pages.contains_key(&id) && !self.adopt_popup(id, parent, viewport)? {
             // A popup's page is being made for this tab: it is taken in once it is.
             if self.popups.is_waiting(id) {
@@ -156,8 +161,11 @@ impl Engine {
             let Some((mut context, routes)) = self.page_context(id)? else {
                 return Ok(false);
             };
-            let target = navigation_address(address)
-                .ok_or_else(|| io::Error::other("Unsupported starting address"))?;
+            let target = match self.start_overrides.remove(&id) {
+                Some(address) => address,
+                None => navigation_address(address)
+                    .ok_or_else(|| io::Error::other("Unsupported starting address"))?,
+            };
             let platform = host::PageHost::new(parent, viewport)?;
             let accepts_focus = Arc::new(AtomicBool::new(false));
             let counts: Arc<crate::scheme::PageCounts> = Arc::default();
@@ -167,6 +175,7 @@ impl Engine {
                 self.permissions.clone(),
                 self.popups.link(),
             );
+            events.set_store_words(!self.guest && !self.group.private);
             let mut client = client::new(
                 events.clone(),
                 self.internal_pages
@@ -204,6 +213,32 @@ impl Engine {
                 windowless_frame_rate: 30,
                 ..Default::default()
             };
+            // Chrome style on a Mac is a window of Views over the page: its browser comes later.
+            // A window that cannot be made to look like part of the tab (its frame stays) is not
+            // tried again: this page and the ones after it are made as before.
+            #[cfg(target_os = "macos")]
+            let mut platform = platform;
+            #[cfg(target_os = "macos")]
+            if crate::runtime_style::chrome() {
+                match platform.start_chrome(
+                    &mut client,
+                    &target,
+                    &settings,
+                    &mut context,
+                    events.popups(),
+                ) {
+                    Ok(()) => {
+                        self.hold_chrome_page(id, target, platform, events, accepts_focus, counts)?;
+                        return Ok(false);
+                    }
+                    Err(error) => {
+                        eprintln!(
+                            "Sid: a page of Chrome style could not be made ({error}); pages are made in Alloy style from now on."
+                        );
+                        crate::runtime_style::refuse_chrome();
+                    }
+                }
+            }
             let browser = browser_host_create_browser_sync(
                 Some(&platform.window_info()),
                 Some(&mut client),
@@ -242,6 +277,12 @@ impl Engine {
         let Some(page_host) = browser.host() else {
             return Ok(false);
         };
+        #[cfg(target_os = "macos")]
+        let platform = match self.popups.take_window(id) {
+            Some(window) => host::PageHost::adopt_chrome(parent, viewport, window)?,
+            None => host::PageHost::adopt(parent, viewport, &page_host)?,
+        };
+        #[cfg(not(target_os = "macos"))]
         let platform = host::PageHost::adopt(parent, viewport, &page_host)?;
         let page = Page::new(
             browser,

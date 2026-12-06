@@ -148,29 +148,26 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
 fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
     let count = ids.len();
     let first = ids[0];
-    let muted = ids.iter().all(|id| {
-        browser
-            .tabs
-            .iter()
-            .find(|tab| tab.id == *id)
-            .is_some_and(|tab| tab.muted)
-    });
-    let grouped = ids.iter().any(|id| {
-        browser
-            .tabs
-            .iter()
-            .find(|tab| tab.id == *id)
-            .is_some_and(|tab| tab.group.is_some())
-    });
+    let picked = |ids: &[TabId]| -> Vec<&browser_core::Tab> {
+        ids.iter()
+            .filter_map(|id| browser.tabs.iter().find(|tab| tab.id == *id))
+            .collect()
+    };
+    let tabs = picked(&ids);
+    let muted = tabs.iter().all(|tab| tab.muted);
+    let grouped = tabs.iter().any(|tab| tab.group.is_some());
+    let pinned = tabs.iter().all(|tab| tab.pinned);
+    let any_page = tabs.iter().any(|tab| tab.address != NEW_TAB);
+    let can_bookmark = !browser.kind.is_private() && any_page;
     let (close, mute, ungroup, context) = (ids.clone(), ids.clone(), ids.clone(), ids.clone());
+    let (to_window, duplicate, pin, reload, bookmark) = (
+        ids.clone(),
+        ids.clone(),
+        ids.clone(),
+        ids.clone(),
+        ids.clone(),
+    );
     vec![
-        Entry::item(format!("Close {count} Tabs"), move |view, window, cx| {
-            view.close_tabs(&close, window, cx)
-        }),
-        Entry::item("Use as Agent Context", move |view, window, cx| {
-            view.use_tabs_as_context(context, window, cx)
-        })
-        .enabled(browser.uses_ai()),
         Entry::item(
             format!("Add {count} Tabs to New Group…"),
             move |view, window, cx| view.begin_input(Popup::GroupTab(first), "", window, cx),
@@ -179,8 +176,28 @@ fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
             view.ungroup_tabs(&ungroup, window, cx)
         })
         .enabled(grouped),
+        Entry::item(
+            format!("Move {count} Tabs to New Window"),
+            move |view, window, cx| view.move_tabs_to_window(&to_window, None, window, cx),
+        ),
         Entry::Submenu("Container", container_entries(browser, ids)),
         Separator,
+        Entry::item(format!("Reload {count} Tabs"), move |view, window, cx| {
+            view.reload_tabs(&reload, window, cx)
+        })
+        .enabled(any_page),
+        Entry::item(
+            format!("Duplicate {count} Tabs"),
+            move |view, window, cx| view.duplicate_tabs(&duplicate, window, cx),
+        ),
+        Entry::item(
+            if pinned {
+                format!("Unpin {count} Tabs")
+            } else {
+                format!("Pin {count} Tabs")
+            },
+            move |view, window, cx| view.pin_tabs(&pin, !pinned, window, cx),
+        ),
         Entry::item(
             if muted {
                 format!("Unmute {count} Tabs")
@@ -190,6 +207,19 @@ fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
             move |view, window, cx| view.mute_tabs(&mute, !muted, window, cx),
         ),
         Separator,
+        Entry::item(
+            format!("Bookmark {count} Tabs…"),
+            move |view, window, cx| view.begin_bookmark_tabs(bookmark.clone(), window, cx),
+        )
+        .enabled(can_bookmark),
+        Entry::item("Use as Agent Context", move |view, window, cx| {
+            view.use_tabs_as_context(context, window, cx)
+        })
+        .enabled(browser.uses_ai()),
+        Separator,
+        Entry::item(format!("Close {count} Tabs"), move |view, window, cx| {
+            view.close_tabs(&close, window, cx)
+        }),
         Entry::item("Clear Selection", |view, window, cx| {
             view.tabs.clear_selection();
             view.close_popup(window, cx);
@@ -283,7 +313,7 @@ pub(super) fn bar(browser: &BrowserWindow, window: &Window) -> Vec<Entry> {
         ),
         reopen(browser),
         Entry::item("Bookmark All Tabs...", |view, window, cx| {
-            view.begin_input(Popup::BookmarkTabs, "Bookmarked Tabs", window, cx);
+            view.begin_bookmark_tabs(Vec::new(), window, cx);
         })
         .shortcut("d", true, true)
         .enabled(

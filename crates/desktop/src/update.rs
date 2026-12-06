@@ -34,6 +34,13 @@ const PACKAGE_MARKER: &str = ".sid-package";
 const BUNDLE_ID: &str = "org.sid.browser";
 const MAX_TEXT_BYTES: u64 = 1_000_000;
 const MAX_ARCHIVE_BYTES: u64 = 1 << 30;
+/// How many redirects a request for a release's file follows: GitHub answers the address of a
+/// release asset with one, to the storage the file is served from.
+const REDIRECTS: u32 = 5;
+/// How long the small files of a release (its checksums and their signature) may take to arrive.
+const SMALL_FILE_TIME: Duration = Duration::from_secs(30);
+/// How long a release's archive may take to arrive.
+const ARCHIVE_TIME: Duration = Duration::from_secs(900);
 
 /// A newer release. `package` is set only when this running copy can be replaced in place.
 pub(crate) struct Available {
@@ -79,13 +86,10 @@ struct Asset {
     url: String,
 }
 
-/// Looks for a published release newer than this build. `Ok(None)` means this build is current
-/// or no release has been published yet.
-pub(crate) fn check() -> Result<Option<Available>, String> {
-    check_with(&agent(Duration::from_secs(12), 0))
-}
-
-/// `check` over `agent`, so that a background check goes out the way the profile's pages do.
+/// Looks for a published release newer than this build, over `agent`: a check goes out the way
+/// the profile's pages do (`AppRoute::agent`), whether a person asked for it in About or a
+/// profile's background check did. `Ok(None)` means this build is current or no release has been
+/// published yet.
 pub(crate) fn check_with(agent: &ureq::Agent) -> Result<Option<Available>, String> {
     let current = current_version().ok_or("Could not read this build’s version.")?;
     let Some(release) = latest_release(agent)? else {
@@ -105,19 +109,16 @@ pub(crate) fn check_with(agent: &ureq::Agent) -> Result<Option<Available>, Strin
     }))
 }
 
-/// Downloads this platform's archive, checks the release checksums against the release key and
-/// the archive against the checksums, and unpacks it.
-pub(crate) fn download(update: &Available) -> Result<Staged, String> {
+/// Downloads this platform's archive over `agent`, which goes out the way the profile's pages do,
+/// checks the release checksums against the release key and the archive against the checksums,
+/// and unpacks it.
+pub(crate) fn download(update: &Available, agent: &ureq::Agent) -> Result<Staged, String> {
     let package = update
         .package
         .as_ref()
         .ok_or("This copy of Sid cannot be updated in place.")?;
     // The checksums are believed only once the release key has signed them.
-    let sums = signed_checksums(
-        &agent(Duration::from_secs(30), 5),
-        package,
-        signature::embedded_key(),
-    )?;
+    let sums = signed_checksums(agent, package, signature::embedded_key())?;
     let expected = checksum_for(&sums, &package.archive.name)?;
     let base = updates_dir()?.join(update.version.to_string());
     if base.exists() {
@@ -125,7 +126,7 @@ pub(crate) fn download(update: &Available) -> Result<Staged, String> {
     }
     fs::create_dir_all(&base).map_err(|_| "Could not create the update folder.")?;
     let archive = base.join(&package.archive.name);
-    download_to(&package.archive.url, &archive)?;
+    download_to(agent, &package.archive.url, &archive)?;
     if sha256_file(&archive)? != expected {
         let _ = fs::remove_file(&archive);
         return Err(
@@ -186,8 +187,8 @@ fn believe(sums: Vec<u8>, signature: Option<&[u8]>, key: Option<&str>) -> Result
 }
 
 /// Starts a helper that waits for this process to exit, swaps the installed copy, and starts Sid
-/// again. The caller quits Sid after this returns `Ok`. Where the helper can, the copy it
-/// replaces stays beside the new one, so that Settings > About can offer to go back to it.
+/// again. The caller quits Sid after this returns `Ok`. The copy it replaces stays beside the
+/// new one (on every system), so that Settings > About can offer to go back to it.
 pub(crate) fn install_on_exit(staged: &Staged) -> Result<(), String> {
     swap_on_exit(
         &staged.installed,
@@ -212,9 +213,6 @@ fn swap_on_exit(
     executable: &Path,
     swap: Swap,
 ) -> Result<(), String> {
-    if cfg!(windows) && swap == Swap::GoBack {
-        return Err("Going back to an earlier version is not available on Windows.".into());
-    }
     let folder = installed
         .parent()
         .ok_or("Sid could not find its install folder.")?;
@@ -228,26 +226,16 @@ fn swap_on_exit(
         let script = updates.join("apply-update.ps1");
         fs::write(&script, helper::WINDOWS).map_err(|_| "Could not write the update helper.")?;
         let mut command = Command::new("powershell.exe");
-        command
-            .args([
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-WindowStyle",
-                "Hidden",
-                "-File",
-            ])
-            .arg(&script)
-            .arg("-ProcessId")
-            .arg(&pid)
-            .arg("-Installed")
-            .arg(installed)
-            .arg("-Staged")
-            .arg(incoming)
-            .arg("-Executable")
-            .arg(executable)
-            .arg("-Log")
-            .arg(&log);
+        // An update leaves the copy it replaces beside the new one; going back does not.
+        command.args(helper::windows_arguments(
+            &script,
+            &pid,
+            installed,
+            incoming,
+            executable,
+            &log,
+            swap == Swap::Install,
+        ));
         command
     } else {
         let script = updates.join("apply-update.sh");
@@ -296,10 +284,8 @@ fn detach(command: &mut Command) {
 fn detach(_command: &mut Command) {}
 
 fn latest_release(agent: &ureq::Agent) -> Result<Option<Value>, String> {
-    let mut response = match agent
-        .get(LATEST_RELEASE)
+    let mut response = match get(agent, LATEST_RELEASE, None)
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "Sid")
         .call()
     {
         Ok(response) => response,
@@ -317,12 +303,20 @@ fn latest_release(agent: &ureq::Agent) -> Result<Option<Value>, String> {
     .map_err(|_| "GitHub returned an invalid release.".into())
 }
 
-fn agent(timeout: Duration, redirects: u32) -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(timeout))
-        .max_redirects(redirects)
-        .build()
-        .into()
+/// A request for `url` as Sid, over `agent`. The agent of a route follows no redirect
+/// (`AppRoute::agent`) and GitHub answers the address of a release's file with one, so up to
+/// `REDIRECTS` are followed for this request alone; `limit` is how long it may take, or the
+/// agent's own time when there is none.
+fn get(
+    agent: &ureq::Agent,
+    url: &str,
+    limit: Option<Duration>,
+) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
+    let mut config = agent.get(url).config().max_redirects(REDIRECTS);
+    if let Some(limit) = limit {
+        config = config.timeout_global(Some(limit));
+    }
+    config.build().header("User-Agent", "Sid")
 }
 
 fn package_for(release: &Value) -> Option<Package> {
@@ -452,9 +446,7 @@ fn probe_writable(folder: &Path) -> Result<(), String> {
 
 /// A small file of the release, called `what` in the messages, of at most `limit` bytes.
 fn read_bytes(agent: &ureq::Agent, url: &str, limit: u64, what: &str) -> Result<Vec<u8>, String> {
-    let mut response = agent
-        .get(url)
-        .header("User-Agent", "Sid")
+    let mut response = get(agent, url, Some(SMALL_FILE_TIME))
         .call()
         .map_err(|_| format!("Could not download the {what}."))?;
     let mut bytes = Vec::new();
@@ -468,10 +460,8 @@ fn read_bytes(agent: &ureq::Agent, url: &str, limit: u64, what: &str) -> Result<
     Ok(bytes)
 }
 
-fn download_to(url: &str, path: &Path) -> Result<(), String> {
-    let mut response = agent(Duration::from_secs(900), 5)
-        .get(url)
-        .header("User-Agent", "Sid")
+fn download_to(agent: &ureq::Agent, url: &str, path: &Path) -> Result<(), String> {
+    let mut response = get(agent, url, Some(ARCHIVE_TIME))
         .call()
         .map_err(|_| "Could not download the Sid update.")?;
     let mut file = fs::File::create(path).map_err(|_| "Could not save the Sid update.")?;

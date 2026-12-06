@@ -13,18 +13,24 @@ pub enum ExtensionsPage {
 }
 
 impl ExtensionsPage {
-    fn address(&self) -> io::Result<String> {
+    /// The address of the page: Chromium's own for the manager, its shortcuts and an extension's
+    /// details, the Chrome Web Store's for the store.
+    pub fn address(&self) -> io::Result<String> {
         Ok(match self {
             Self::Manager => "chrome://extensions/".into(),
             Self::Shortcuts => "chrome://extensions/shortcuts".into(),
             Self::Store => "https://chromewebstore.google.com/".into(),
-            Self::Details(id)
-                if id.len() == 32 && id.bytes().all(|byte| (b'a'..=b'p').contains(&byte)) =>
-            {
+            Self::Details(id) if crate::extensions::is_extension_id(id) => {
                 format!("chrome://extensions/?id={id}")
             }
             Self::Details(_) => return Err(io::Error::other("Invalid extension ID")),
         })
+    }
+
+    /// Whether the page is one of Chromium's own (`chrome://`), which only a page of Chrome
+    /// style can show.
+    pub fn is_chromium_page(&self) -> bool {
+        !matches!(self, Self::Store)
     }
 }
 
@@ -37,6 +43,123 @@ impl Engine {
             .as_ref()
             .map(crate::scheme::extension_records)
             .unwrap_or_default()
+    }
+
+    /// Opens an extension's popup page under the button that was pressed: `anchor` is a point of
+    /// the window, in points from its top left. The popup is a window of Chrome style of its own
+    /// (`extensions/popup.rs`); it closes when the keyboard goes elsewhere.
+    pub fn open_extension_popup(
+        &mut self,
+        id: &str,
+        parent: raw_window_handle::WindowHandle<'_>,
+        anchor: (i32, i32),
+    ) -> io::Result<()> {
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (id, parent, anchor);
+            Err(crate::extensions::unsupported())
+        }
+        #[cfg(target_os = "macos")]
+        {
+            if self.guest || !crate::runtime_style::chrome() {
+                return Err(io::Error::other(
+                    "Extension popups need pages of Chrome style, in a regular window.",
+                ));
+            }
+            let extension = self
+                .installed_extensions()
+                .into_iter()
+                .find(|extension| extension.id == id && extension.enabled)
+                .ok_or_else(|| io::Error::other("That extension is not on."))?;
+            let address = extension
+                .popup
+                .as_deref()
+                .and_then(|page| crate::extensions::popup_address(id, page))
+                .ok_or_else(|| io::Error::other("That extension has no popup."))?;
+            self.close_extension_popup();
+            if !self.context_ready()? {
+                return Err(io::Error::other(
+                    "This profile is still starting. Try again in a moment.",
+                ));
+            }
+            let mut context = self
+                .context
+                .clone()
+                .ok_or_else(|| io::Error::other("This profile is not ready."))?;
+            let popup =
+                crate::extensions::ExtensionPopup::open(parent, anchor, &address, &mut context)?;
+            *self.extension_popup.borrow_mut() = Some(popup);
+            Ok(())
+        }
+    }
+
+    /// Closes the extension popup, when one is open.
+    pub fn close_extension_popup(&self) {
+        #[cfg(target_os = "macos")]
+        if let Some(popup) = self.extension_popup.borrow_mut().take() {
+            popup.close();
+        }
+    }
+
+    /// Whether an extension popup is open. One closes itself when its page closes it, Escape is
+    /// pressed or the keyboard goes to another window.
+    pub fn extension_popup_open(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            self.extension_popup.borrow().is_some()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            false
+        }
+    }
+
+    /// Closes the extension popup that should close: called every turn.
+    pub(super) fn watch_extension_popup(&self) {
+        #[cfg(target_os = "macos")]
+        {
+            let closing = self
+                .extension_popup
+                .borrow()
+                .as_ref()
+                .is_some_and(|popup| !popup.tick());
+            if closing {
+                self.close_extension_popup();
+            }
+        }
+    }
+
+    /// Pins an extension to the toolbar, or takes it off. The profile's list is the one Chromium's
+    /// own toolbar model reads. False when Chromium would not take it.
+    pub fn set_extension_pinned(&self, id: &str, pinned: bool) -> bool {
+        !self.guest
+            && self
+                .context
+                .as_ref()
+                .is_some_and(|context| crate::extensions::set_pinned(context, id, pinned))
+    }
+
+    /// Makes tab `id`'s page one of Chromium's own (`chrome://extensions`), which a page of Chrome
+    /// style can show in a tab as Chrome does. The tab's page starts there when it is made, or
+    /// goes there if it exists. The address the tab shows; an error where Chrome style is off.
+    pub fn open_extensions_in_tab(
+        &mut self,
+        id: browser_core::TabId,
+        page: &ExtensionsPage,
+    ) -> io::Result<String> {
+        if self.guest || !crate::runtime_style::chrome() {
+            return Err(io::Error::other(
+                "Chromium's extension pages need pages of Chrome style, in a regular window.",
+            ));
+        }
+        let address = page.address()?;
+        match self.pages.get(&id) {
+            Some(page) => page.load_address(&address),
+            None => {
+                self.start_overrides.insert(id, address.clone());
+            }
+        }
+        Ok(address)
     }
 
     pub fn open_extensions(

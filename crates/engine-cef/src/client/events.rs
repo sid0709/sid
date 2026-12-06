@@ -17,6 +17,9 @@ struct Target {
     /// Set once the page is discarded: nothing it reports afterwards, its close included, is
     /// sent, since the tab is still open in the model.
     silenced: bool,
+    /// Whether the Web Store's install button says Sid's name on this page: not in a private
+    /// window, and not on a page an agent works on, which reads the Store as the Store wrote it.
+    store_words: bool,
 }
 
 impl Events {
@@ -32,18 +35,21 @@ impl Events {
             permissions,
             popups,
             silenced: false,
+            store_words: true,
         })))
     }
 
     /// Where a page this one opened reports: the same window, under its own tab.
     pub(crate) fn for_tab(&self, tab: TabId) -> Self {
         let target = self.0.borrow();
-        Self::new(
+        let events = Self::new(
             tab,
             target.sender.clone(),
             target.permissions.clone(),
             target.popups.clone(),
-        )
+        );
+        events.0.borrow_mut().store_words = target.store_words;
+        events
     }
 
     pub(crate) fn retarget(
@@ -53,13 +59,24 @@ impl Events {
         permissions: Permissions,
         popups: PopupLink,
     ) {
+        let store_words = self.0.borrow().store_words;
         *self.0.borrow_mut() = Target {
             tab,
             sender,
             permissions,
             popups,
             silenced: false,
+            store_words,
         };
+    }
+
+    /// Whether the Web Store's install button says Sid's name on this page.
+    pub(crate) fn store_words(&self) -> bool {
+        self.0.borrow().store_words
+    }
+
+    pub(crate) fn set_store_words(&self, say: bool) {
+        self.0.borrow_mut().store_words = say;
     }
 
     pub(crate) fn popups(&self) -> PopupLink {

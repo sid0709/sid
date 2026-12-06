@@ -21,9 +21,21 @@ pub(super) fn render(snap: &PageSnapshot, address: &str) -> String {
         form_token: "token".into(),
         downloads: Vec::new(),
         extensions: vec![engine_cef::Extension {
-            id: "abcdefgh".into(),
+            id: "abcdefghabcdefghabcdefghabcdefgh".into(),
             name: "Dark Reader".into(),
             version: "4.9.1".into(),
+            description: "Dark mode for every website".into(),
+            enabled: true,
+            pinned: true,
+            incognito: true,
+            unpacked: true,
+            has_action: true,
+            all_sites: true,
+            permissions: engine_cef::extension_permission_texts()
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            ..Default::default()
         }],
     };
     page(&url, snap, &request).0
@@ -198,6 +210,7 @@ pub(super) fn addresses() -> Vec<String> {
             "system/sandbox",
             "system/profile-internals",
             "system/gpu",
+            "system/codecs",
             "system/inspect",
             "system/prefs-internals",
             "system/dino",

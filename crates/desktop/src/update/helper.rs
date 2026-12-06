@@ -2,6 +2,11 @@
 //! installed and starts it again when the swap fails, so a failed update never leaves the user
 //! without Sid.
 
+use std::{
+    ffi::{OsStr, OsString},
+    path::Path,
+};
+
 /// The swap, for a POSIX shell. Arguments: Sid process id, installed copy, the copy to put in its
 /// place (a verified update, or the kept earlier copy), executable inside the copy, log file, and
 /// `keep` to leave the replaced copy beside the new one as `<installed>.previous` (an update) or
@@ -43,36 +48,99 @@ pub(super) fn posix() -> String {
     format!("{POSIX_SWAP}{POSIX_START}")
 }
 
-/// The swap on Windows. It deletes the replaced copy once the new one is in place, so no earlier
-/// copy is kept there and Settings > About offers no way back.
+/// The swap on Windows, for PowerShell: the same steps as the shell script above. Its parameters
+/// are Sid's process id, the installed copy, the copy to put in its place, the executable inside
+/// it and the log file, and `-Keep` to leave the replaced copy beside the new one as
+/// `<installed>.previous` (an update) or to delete it (going back). The copy that was installed
+/// is put back when the swap fails, and Sid is started again whatever happened.
+///
+/// `$ErrorActionPreference = 'Stop'` is what makes the `try` blocks see a failure: without it a
+/// `Move-Item` that cannot finish (a file in the folder still open) only writes an error, the
+/// script goes on as if it had worked, and the next `Move-Item` puts the new copy inside the old
+/// folder.
 pub(super) const WINDOWS: &str = r#"param(
     [int]$ProcessId,
     [string]$Installed,
     [string]$Staged,
     [string]$Executable,
-    [string]$Log
+    [string]$Log,
+    [switch]$Keep
 )
-Start-Transcript -Path $Log -Append | Out-Null
+$ErrorActionPreference = 'Stop'
+try { Start-Transcript -Path $Log -Append | Out-Null } catch { }
 $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
 if ($process) { $process.WaitForExit() }
 $previous = "${Installed}.previous"
+$aside = "${Installed}.replaced"
+$swapped = $false
 try {
-    if (Test-Path -LiteralPath $previous) { Remove-Item -LiteralPath $previous -Recurse -Force }
-    Move-Item -LiteralPath $Installed -Destination $previous
+    if (Test-Path -LiteralPath $aside) { Remove-Item -LiteralPath $aside -Recurse -Force }
+    # Sid's helper processes can still be closing files in the folder for a moment after Sid quits.
+    for ($attempt = 1; ; $attempt++) {
+        try { Move-Item -LiteralPath $Installed -Destination $aside; break }
+        catch { if ($attempt -ge 20) { throw }; Start-Sleep -Milliseconds 500 }
+    }
     try {
         Move-Item -LiteralPath $Staged -Destination $Installed
-        Remove-Item -LiteralPath $previous -Recurse -Force -ErrorAction SilentlyContinue
-        Write-Output "Installed the update."
+        $swapped = $true
     } catch {
-        Write-Output "Restoring the previous copy: $_"
-        if (-not (Test-Path -LiteralPath $Installed)) { Move-Item -LiteralPath $previous -Destination $Installed }
+        Write-Output "The swap failed; putting back the copy that was installed: $_"
+        if (Test-Path -LiteralPath $Installed) { Remove-Item -LiteralPath $Installed -Recurse -Force }
+        Move-Item -LiteralPath $aside -Destination $Installed
+    }
+    if ($swapped -and $Keep) {
+        if (Test-Path -LiteralPath $previous) { Remove-Item -LiteralPath $previous -Recurse -Force }
+        Move-Item -LiteralPath $aside -Destination $previous
+        Write-Output "Installed the new copy and kept the earlier one."
+    } elseif ($swapped) {
+        Remove-Item -LiteralPath $aside -Recurse -Force
+        Write-Output "Went back to the earlier copy."
     }
 } catch {
-    Write-Output "The update failed: $_"
+    Write-Output "The update did not finish: $_"
 }
 Start-Process -FilePath (Join-Path -Path $Installed -ChildPath $Executable)
-Stop-Transcript | Out-Null
+try { Stop-Transcript | Out-Null } catch { }
 "#;
+
+/// What `powershell.exe` is started with to run `script`: the options that keep it quiet and
+/// unrestricted, then the script's parameters in the order it declares them, and `-Keep` when
+/// the copy it replaces is to be kept beside the new one.
+pub(super) fn windows_arguments(
+    script: &Path,
+    process: &str,
+    installed: &Path,
+    incoming: &Path,
+    executable: &Path,
+    log: &Path,
+    keep: bool,
+) -> Vec<OsString> {
+    let mut arguments: Vec<OsString> = [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-WindowStyle",
+        "Hidden",
+        "-File",
+    ]
+    .map(OsString::from)
+    .into();
+    arguments.push(script.into());
+    for (name, value) in [
+        ("-ProcessId", OsStr::new(process)),
+        ("-Installed", installed.as_os_str()),
+        ("-Staged", incoming.as_os_str()),
+        ("-Executable", executable.as_os_str()),
+        ("-Log", log.as_os_str()),
+    ] {
+        arguments.push(name.into());
+        arguments.push(value.into());
+    }
+    if keep {
+        arguments.push("-Keep".into());
+    }
+    arguments
+}
 
 /// The swap is run for real, in a temporary folder, with the process id of a process that has
 /// already exited, so it does not wait.
@@ -205,5 +273,155 @@ mod tests {
         let whole = posix();
         assert!(whole.starts_with(POSIX_SWAP) && whole.ends_with(POSIX_START));
         assert!(whole.contains(r#"open "$installed""#));
+    }
+}
+
+/// PowerShell is not here to run the Windows script, so what is checked is its text: that it is
+/// the shell script's swap, with the same care about what is deleted and when.
+#[cfg(test)]
+mod windows_tests {
+    use super::*;
+
+    /// Where `text` first is in the script.
+    fn at(text: &str) -> usize {
+        WINDOWS
+            .find(text)
+            .unwrap_or_else(|| panic!("the script has no {text:?}"))
+    }
+
+    #[test]
+    fn a_failing_command_stops_the_script_so_that_the_catch_blocks_see_it() {
+        assert!(at("$ErrorActionPreference = 'Stop'") < at("Move-Item"));
+        assert!(at("$ErrorActionPreference = 'Stop'") < at("Remove-Item"));
+        // Logging never decides whether an update goes in.
+        assert!(
+            WINDOWS.contains("try { Start-Transcript -Path $Log -Append | Out-Null } catch { }")
+        );
+        assert!(WINDOWS.contains("try { Stop-Transcript | Out-Null } catch { }"));
+    }
+
+    #[test]
+    fn the_installed_copy_goes_aside_and_the_new_one_in_before_anything_is_deleted() {
+        let aside = at(r#"$aside = "${Installed}.replaced""#);
+        let first_move = at("Move-Item -LiteralPath $Installed -Destination $aside");
+        let second_move = at("Move-Item -LiteralPath $Staged -Destination $Installed");
+        let keep = at("if ($swapped -and $Keep)");
+        let back = at("elseif ($swapped)");
+        assert!(aside < first_move && first_move < second_move);
+        // What the earlier copies are deleted after: the move of the new copy into place worked.
+        assert!(second_move < at("$swapped = $true"));
+        assert!(at("$swapped = $true") < keep && keep < back);
+        for deleted in [
+            "Remove-Item -LiteralPath $previous",
+            "Remove-Item -LiteralPath $aside -Recurse -Force\n        Write-Output \"Went back",
+        ] {
+            assert!(
+                at(deleted) > keep,
+                "{deleted:?} is deleted before the swap worked"
+            );
+        }
+        // The copy that is put in place is only ever moved, never deleted.
+        assert_eq!(WINDOWS.matches("$Staged").count(), 2, "declared and moved");
+        assert!(!WINDOWS.contains("Remove-Item -LiteralPath $Staged"));
+    }
+
+    #[test]
+    fn an_update_keeps_the_earlier_copy_and_going_back_deletes_the_newer_one() {
+        assert!(WINDOWS.contains("[switch]$Keep"));
+        let keep = at("if ($swapped -and $Keep)");
+        let back = at("elseif ($swapped)");
+        // The kept copy takes the place of the one kept before it, which goes first.
+        assert!(at("Remove-Item -LiteralPath $previous") > keep);
+        assert!(
+            at("Move-Item -LiteralPath $aside -Destination $previous")
+                > at("Remove-Item -LiteralPath $previous")
+        );
+        assert!(at("Move-Item -LiteralPath $aside -Destination $previous") < back);
+        // Going back leaves no `.previous` of its own to keep: the newer copy is deleted.
+        assert!(WINDOWS[back..].contains("Remove-Item -LiteralPath $aside -Recurse -Force"));
+        assert!(!WINDOWS[back..].contains("-Destination $previous"));
+    }
+
+    #[test]
+    fn a_swap_that_fails_puts_the_installed_copy_back_and_sid_starts_anyway() {
+        let failed = at("The swap failed; putting back the copy that was installed");
+        assert!(failed > at("Move-Item -LiteralPath $Staged -Destination $Installed"));
+        // What the failed move left in the install folder goes, then the copy that was put
+        // aside takes its place again.
+        let cleared = at("Remove-Item -LiteralPath $Installed");
+        let restore = at("Move-Item -LiteralPath $aside -Destination $Installed");
+        assert!(failed < cleared && cleared < restore);
+        assert!(restore < at("$swapped -and $Keep"));
+        // After every try and catch, whatever they did.
+        assert!(at("Start-Process") > at(r#"Write-Output "The update did not finish: $_""#));
+        assert_eq!(WINDOWS.matches("Start-Process").count(), 1);
+    }
+
+    #[test]
+    fn the_script_is_balanced() {
+        for (open, close) in [('{', '}'), ('(', ')')] {
+            assert_eq!(
+                WINDOWS.matches(open).count(),
+                WINDOWS.matches(close).count(),
+                "{open} and {close} do not pair up"
+            );
+        }
+        assert_eq!(
+            WINDOWS.matches('"').count() % 2,
+            0,
+            "a string is not closed"
+        );
+    }
+
+    #[test]
+    fn the_arguments_are_the_scripts_parameters_and_keep_only_for_an_update() {
+        let arguments = |keep| -> Vec<String> {
+            windows_arguments(
+                Path::new(r"C:\Sid\updates\apply-update.ps1"),
+                "42",
+                Path::new(r"C:\Program Files\Sid"),
+                Path::new(r"C:\Sid\updates\0.2.0\app"),
+                Path::new("SID.exe"),
+                Path::new(r"C:\Sid\updates\update.log"),
+                keep,
+            )
+            .iter()
+            .map(|argument| argument.to_string_lossy().into_owned())
+            .collect()
+        };
+        let update = arguments(true);
+        assert_eq!(
+            update,
+            [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+                r"C:\Sid\updates\apply-update.ps1",
+                "-ProcessId",
+                "42",
+                "-Installed",
+                r"C:\Program Files\Sid",
+                "-Staged",
+                r"C:\Sid\updates\0.2.0\app",
+                "-Executable",
+                "SID.exe",
+                "-Log",
+                r"C:\Sid\updates\update.log",
+                "-Keep",
+            ]
+        );
+        let back = arguments(false);
+        assert_eq!(back, update[..update.len() - 1], "going back has no -Keep");
+        // Each name it passes is a parameter the script declares.
+        for name in update.iter().filter(|argument| {
+            argument.starts_with('-')
+                && !["-NoProfile", "-ExecutionPolicy", "-WindowStyle", "-File"]
+                    .contains(&argument.as_str())
+        }) {
+            assert!(WINDOWS.contains(&format!("${}", &name[1..])), "{name}");
+        }
     }
 }

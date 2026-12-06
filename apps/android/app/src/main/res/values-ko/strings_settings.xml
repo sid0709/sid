@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 설정 화면. 모든 이름은 settings_로 시작한다. -->
+<resources>
+    <string name="settings_title">설정</string>
+
+    <string name="settings_section_search">검색</string>
+    <string name="settings_section_appearance">모양</string>
+    <string name="settings_section_privacy">개인정보 보호 및 보안</string>
+    <string name="settings_section_shields">광고 및 추적기 차단</string>
+    <string name="settings_section_permissions">사이트 권한</string>
+    <string name="settings_section_default_browser">기본 브라우저</string>
+    <string name="settings_section_about">정보</string>
+
+    <string name="settings_summary_appearance">%1$s, %2$d%%</string>
+    <string name="settings_summary_privacy">HTTPS, 쿠키, 인터넷 사용 기록</string>
+    <string name="settings_summary_default_browser">다른 앱의 링크를 Sid에서 열기</string>
+
+    <string name="settings_search_engine_heading">검색엔진</string>
+    <string name="settings_search_suggestions">검색어 추천</string>
+    <string name="settings_search_suggestions_summary">입력하는 내용을 검색엔진에 보내 추천 검색어를 받습니다. 시크릿 탭에서는 사용하지 않습니다.</string>
+
+    <string name="settings_theme_heading">테마</string>
+    <string name="settings_theme_system">시스템 기본값</string>
+    <string name="settings_theme_light">밝게</string>
+    <string name="settings_theme_dark">어둡게</string>
+    <string name="settings_text_size_heading">글자 크기</string>
+    <string name="settings_text_size_value">%1$d%%</string>
+    <string name="settings_text_size_sample">다람쥐 헌 쳇바퀴에 타고파.</string>
+    <string name="settings_text_size_summary">페이지가 이 크기로 열립니다. 사이트마다 페이지 메뉴에서 크기를 따로 정할 수 있습니다.</string>
+
+    <string name="settings_https_first">HTTPS 우선 사용</string>
+    <string name="settings_https_first_summary">페이지를 HTTPS로 먼저 요청합니다. 응답하지 않는 사이트는 HTTP로 열지 물어봅니다.</string>
+    <string name="settings_block_third_party_cookies">서드 파티 쿠키 차단</string>
+    <string name="settings_block_third_party_cookies_summary">다른 사이트의 쿠키로 웹에서 나를 추적하지 못하게 합니다.</string>
+    <string name="settings_site_permissions_entry_summary">카메라, 마이크, 위치 권한 설정</string>
+    <string name="settings_clear_data_entry">인터넷 사용 기록 삭제</string>
+    <string name="settings_clear_data_entry_summary">방문 기록, 쿠키, 사이트 데이터, 캐시된 파일</string>
+
+    <string name="settings_clear_dialog_title">인터넷 사용 기록 삭제</string>
+    <string name="settings_clear_dialog_warning">이 작업은 되돌릴 수 없습니다.</string>
+    <string name="settings_clear_history">방문 기록</string>
+    <string name="settings_clear_site_data">쿠키 및 사이트 데이터</string>
+    <string name="settings_clear_cache">캐시된 이미지 및 파일</string>
+    <string name="settings_clear_done">인터넷 사용 기록을 삭제했습니다</string>
+
+    <string name="settings_shields_enabled">광고 및 추적기 차단</string>
+    <string name="settings_shields_enabled_summary">데스크톱용 Sid와 같은 필터 목록을 사용합니다. 페이지 메뉴에서 사이트별로 끌 수 있습니다.</string>
+    <string name="settings_shields_checked">마지막 확인: %1$s</string>
+    <string name="settings_shields_never_checked">아직 필터 목록을 확인하지 않았습니다</string>
+    <string name="settings_shields_no_lists">내려받은 필터 목록이 아직 없습니다. 첫 업데이트 후에 차단이 시작됩니다.</string>
+    <string name="settings_shields_update_now">지금 목록 업데이트</string>
+    <string name="settings_shields_updating">목록 업데이트 중…</string>
+    <string name="settings_shields_sites_heading">차단을 끈 사이트</string>
+    <string name="settings_shields_sites_empty">모든 사이트에서 차단이 켜져 있습니다.</string>
+    <string name="settings_shields_sites_hint">사이트별로 차단을 끄려면 해당 사이트에서 페이지 메뉴를 사용하세요.</string>
+    <string name="settings_shields_site_remove_description">%1$s에서 차단 다시 켜기</string>
+
+    <string name="settings_permissions_empty">허용하거나 차단한 사이트가 아직 없습니다. 사이트가 카메라, 마이크, 위치 사용을 요청할 때 기억하도록 선택하면 여기에 저장됩니다.</string>
+    <string name="settings_permissions_row">%1$s: %2$s</string>
+    <string name="settings_permission_camera">카메라</string>
+    <string name="settings_permission_microphone">마이크</string>
+    <string name="settings_permission_location">위치</string>
+    <string name="settings_permission_state_allowed">허용됨</string>
+    <string name="settings_permission_state_blocked">차단됨</string>
+    <string name="settings_permission_state_ask">물어보기</string>
+    <string name="settings_permissions_reset">초기화</string>
+    <string name="settings_permissions_reset_description">%2$s의 %1$s 권한 초기화</string>
+    <string name="settings_permissions_reset_all">모두 초기화</string>
+    <string name="settings_permissions_reset_all_title">사이트 권한을 모두 초기화할까요?</string>
+    <string name="settings_permissions_reset_all_message">모든 사이트가 카메라, 마이크, 위치를 사용하기 전에 다시 물어봅니다.</string>
+
+    <string name="settings_default_explanation">Sid를 기본 브라우저로 설정하면 다른 앱의 링크가 Sid에서 열립니다. 설정할 때 Android가 확인을 요청합니다.</string>
+    <string name="settings_default_held">Sid가 기본 브라우저입니다</string>
+    <string name="settings_default_request">기본 브라우저로 설정</string>
+    <string name="settings_default_open_settings">기본 앱 설정 열기</string>
+    <string name="settings_default_settings_hint">기본 앱 목록에서 브라우저 앱을 선택한 다음 Sid를 고르세요.</string>
+
+    <string name="settings_about_version">버전 %1$s (%2$d)</string>
+    <string name="settings_about_core">데스크톱용 Sid와 같은 Rust 코어를 기반으로 만들었습니다</string>
+    <string name="settings_about_licenses">Sid는 오픈소스 소프트웨어를 사용해 만들었습니다. 라이선스 고지는 소스 코드 저장소에 있습니다.</string>
+</resources>

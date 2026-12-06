@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 탭 전환기, 새 탭 페이지, 링크 시트, 권한 및 다운로드 확인 창 (접두사 tabs_, newtab_, link_, prompt_). -->
+<resources>
+    <!-- 탭 전환기 -->
+    <string name="tabs_new_tab_title">새 탭</string>
+    <string name="tabs_switch_regular">탭 %1$d</string>
+    <string name="tabs_switch_private">시크릿 %1$d</string>
+    <string name="tabs_close_tab">%1$s 탭 닫기</string>
+    <string name="tabs_move_to_start">맨 앞으로 이동</string>
+    <string name="tabs_close_all">모두 닫기</string>
+    <string name="tabs_close_all_title">모든 탭을 닫으시겠습니까?</string>
+    <string name="tabs_close_all_private_title">모든 시크릿 탭을 닫으시겠습니까?</string>
+    <string name="tabs_reopen_closed">닫은 탭 다시 열기</string>
+    <string name="tabs_empty_regular">열려 있는 탭이 없습니다.</string>
+    <string name="tabs_empty_private_title">시크릿 탭이 없습니다</string>
+    <string name="tabs_empty_private_message">시크릿 탭은 방문 기록, 쿠키, 사이트 데이터를 저장하지 않습니다.</string>
+
+    <!-- 새 탭 페이지 -->
+    <string name="newtab_search_hint">검색하거나 웹 주소 입력</string>
+    <string name="newtab_site_options">사이트 옵션</string>
+    <string name="newtab_bookmarks">북마크</string>
+    <string name="newtab_history">방문 기록</string>
+    <string name="newtab_reading_list">읽기 목록</string>
+    <string name="newtab_downloads">다운로드</string>
+    <string name="newtab_private_title">시크릿 모드</string>
+    <string name="newtab_private_not_saved">시크릿 탭의 방문 기록, 쿠키, 사이트 데이터는 저장되지 않으며 시크릿 탭을 모두 닫으면 삭제됩니다.</string>
+    <string name="newtab_private_kept">다운로드한 파일과 추가한 북마크는 유지됩니다.</string>
+    <string name="newtab_private_visible">방문한 사이트, 사용 중인 네트워크, 인터넷 서비스 제공업체에서는 내 활동을 볼 수 있습니다.</string>
+
+    <!-- 링크 및 이미지 시트 -->
+    <string name="link_share_link">링크 공유</string>
+    <string name="link_download_image">이미지 다운로드</string>
+    <string name="link_open_image_in_new_tab">새 탭에서 이미지 열기</string>
+    <string name="link_section_link">링크</string>
+    <string name="link_section_image">이미지</string>
+
+    <!-- 권한 요청 및 다운로드 경고 -->
+    <string name="prompt_permission_title">권한 요청</string>
+    <string name="prompt_permission_message">%1$s에서 %2$s 사용 권한을 요청합니다.</string>
+    <string name="prompt_permission_generic">%1$s에서 기기 기능 사용 권한을 요청합니다.</string>
+    <string name="prompt_permission_camera">카메라</string>
+    <string name="prompt_permission_microphone">마이크</string>
+    <string name="prompt_permission_location">위치</string>
+    <string name="prompt_list_two">%1$s 및 %2$s</string>
+    <string name="prompt_list_three">%1$s, %2$s 및 %3$s</string>
+    <string name="prompt_permission_remember">이 사이트에서 선택 기억</string>
+    <string name="prompt_download_title">이 파일을 다운로드하시겠습니까?</string>
+    <string name="prompt_download_from">출처: %1$s</string>
+    <string name="prompt_download_dangerous">이 유형의 파일은 기기에 해를 끼칠 수 있습니다. 신뢰하는 사이트인 경우에만 다운로드하세요.</string>
+    <string name="prompt_download_insecure">이 파일은 보안되지 않은 연결로 전송되어 전송 중에 변경될 수 있습니다.</string>
+    <string name="prompt_download_confirm">다운로드</string>
+</resources>

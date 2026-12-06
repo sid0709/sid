@@ -5,9 +5,12 @@ use super::BrowserWindow;
 
 impl BrowserWindow {
     pub(super) fn bookmark_tabs_named(&mut self, title: String, cx: &mut Context<Self>) {
+        // The picked tabs, when the folder was asked for them.
+        let only = std::mem::take(&mut self.tab_drag.bookmark_only);
         let pages: Vec<_> = self
             .tabs
             .iter()
+            .filter(|tab| only.is_empty() || only.contains(&tab.id))
             .filter_map(|tab| {
                 let url = navigation_address(&tab.address).filter(|url| url != NEW_TAB)?;
                 Some(Link::new(tab.label(), url))

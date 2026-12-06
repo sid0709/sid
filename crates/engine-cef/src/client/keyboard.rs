@@ -12,6 +12,37 @@ pub(super) fn new(events: Events) -> KeyboardHandler {
     Keyboard::new(events)
 }
 
+/// Whether a command of Sid's is taken from the keys pressed in Developer Tools. Most keys are the
+/// tools' own there (find, print, zoom, back), as they are in Chrome; the commands of the window
+/// around them (tabs, the address, the tools themselves) go to the window.
+pub(crate) fn forwarded_from_devtools(shortcut: BrowserShortcut) -> bool {
+    use BrowserShortcut::*;
+    matches!(
+        shortcut,
+        Address
+            | NewTab
+            | NewWindow
+            | Incognito
+            | CloseTab
+            | CloseWindow
+            | ReopenTab
+            | SearchTabs
+            | NextTab
+            | PreviousTab
+            | Reload
+            | HardReload
+            | Settings
+            | History
+            | AgentPanel
+            | TabSidebar
+            | TaskManager
+            | DevTools
+            | DevToolsConsole
+            | InspectElements
+            | SelectTab(_)
+    )
+}
+
 /// The keys the person chose for commands, set once at launch.
 static CUSTOM: OnceLock<Vec<(KeyChord, BrowserShortcut)>> = OnceLock::new();
 
@@ -69,7 +100,7 @@ wrap_keyboard_handler! {
     }
 }
 
-fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcut> {
+pub(crate) fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcut> {
     if !matches!(
         event.type_,
         KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN
@@ -111,6 +142,14 @@ fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<BrowserShortcu
         }
         // View source is ⌥⌘U on macOS, where ⌘U underlines in editors.
         (0x55, true, false, true, true, false) if mac => Some(ViewSource),
+        // Developer Tools: F12 everywhere; ⌥⌘I, ⌥⌘J (console) and ⌥⌘C (pick an element) on
+        // macOS; Ctrl+Shift+I elsewhere. Ctrl+Shift+J and C are Sid's own (autofill, copy the
+        // address) there, so the console and the picker have no key there.
+        (0x7b, _, false, false, false, false) => Some(DevTools),
+        (0x49, true, false, true, true, false) if mac => Some(DevTools),
+        (0x4a, true, false, true, true, false) if mac => Some(DevToolsConsole),
+        (0x43, true, false, true, true, false) if mac => Some(InspectElements),
+        (0x49, true, true, false, false, true) if !mac => Some(DevTools),
         (code, true, _, _, false, shift) if control != command => match (code, shift) {
             (0x4c, false) => Some(Address),
             (0x4c, true) => Some(Lasso),
@@ -184,6 +223,27 @@ mod tests {
     }
 
     #[test]
+    fn developer_tools_keep_their_own_editing_and_search_keys() {
+        use BrowserShortcut::*;
+        for kept in [
+            Find,
+            Print,
+            ZoomIn,
+            ZoomOut,
+            ResetZoom,
+            Back,
+            Forward,
+            Bookmark,
+            CopyAddress,
+        ] {
+            assert!(!forwarded_from_devtools(kept), "{kept:?}");
+        }
+        for sent in [NewTab, CloseTab, Address, Reload, DevTools, SelectTab(3)] {
+            assert!(forwarded_from_devtools(sent), "{sent:?}");
+        }
+    }
+
+    #[test]
     fn menu_shortcuts_reach_the_browser_from_the_page() {
         use BrowserShortcut::*;
         let command = Flags::EVENTFLAG_COMMAND_DOWN;
@@ -206,6 +266,27 @@ mod tests {
             Some(BookmarksBar)
         ));
         assert!(matches!(on_mac(0x1b, &[shift]), Some(TaskManager)));
+        assert!(matches!(on_mac(0x49, &[command, option]), Some(DevTools)));
+        assert!(matches!(
+            on_mac(0x4a, &[command, option]),
+            Some(DevToolsConsole)
+        ));
+        assert!(matches!(
+            on_mac(0x43, &[command, option]),
+            Some(InspectElements)
+        ));
+        assert!(matches!(on_mac(0x7b, &[]), Some(DevTools)));
+        assert!(matches!(elsewhere(0x7b, &[]), Some(DevTools)));
+        assert!(matches!(elsewhere(0x49, &[control, shift]), Some(DevTools)));
+        // Sid's own Ctrl+Shift+J and Ctrl+Shift+C keep their meaning where Chrome uses them
+        // for the tools.
+        assert!(matches!(elsewhere(0x4a, &[control, shift]), Some(Autofill)));
+        assert!(matches!(
+            elsewhere(0x43, &[control, shift]),
+            Some(CopyAddress)
+        ));
+        // ⌘I and ⌘J alone stay with the page.
+        assert!(on_mac(0x49, &[command]).is_none());
         assert!(matches!(on_mac(0x31, &[command]), Some(SelectTab(1))));
         assert!(matches!(elsewhere(0x39, &[control]), Some(SelectTab(9))));
         assert!(matches!(elsewhere(0x74, &[]), Some(Reload)));

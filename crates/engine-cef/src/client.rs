@@ -1,3 +1,4 @@
+mod command;
 mod context_menu;
 pub(crate) mod drops;
 mod events;
@@ -11,7 +12,7 @@ pub(crate) use events::Events;
 pub(crate) use navigation::{open_from_tab, render_terminated};
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
-mod keyboard;
+pub(crate) mod keyboard;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 pub use keyboard::set_custom_shortcuts;
 
@@ -71,6 +72,11 @@ wrap_client! {
         drops: drops::Drops,
     }
     impl Client {
+        // Called for pages of Chrome style only.
+        fn command_handler(&self) -> Option<CommandHandler> {
+            Some(command::new(self.events.clone()))
+        }
+
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
             Some(context_menu::new(self.events.clone()))
         }
@@ -200,7 +206,17 @@ wrap_load_handler! {
                 .load(Ordering::Relaxed)
                 .then(|| crate::shields::cosmetic_script(&address))
                 .flatten();
-            for script in cosmetic.into_iter().chain(self.styles.script_for(&address)) {
+            // The Web Store's install button says Sid's name, in an ordinary page only.
+            let store = self
+                .events
+                .store_words()
+                .then(|| crate::extensions::store_words_script(&address))
+                .flatten();
+            for script in cosmetic
+                .into_iter()
+                .chain(self.styles.script_for(&address))
+                .chain(store.map(str::to_owned))
+            {
                 frame.execute_java_script(
                     Some(&CefString::from(script.as_str())),
                     Some(&CefString::from(address.as_str())),

@@ -41,7 +41,7 @@ pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
     AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DiaryEntry,
     DownloadPreferences, InactiveSearch, LassoHotkey, LassoMode, LassoPreferences, LassoShortcut,
-    ManagedPolicy, PerformancePreferences, RunOutcome, RuntimePreferences, SecureDns,
+    ManagedPolicy, PerformancePreferences, RunOutcome, RuntimePreferences, RuntimeStyle, SecureDns,
     ShieldPreferences, SitePermission, SitePreferences, SiteRule, SiteSearch, StartMotion,
     TRANSLATION_LANGUAGES, ThemeTint, TintColor, ToolbarButtons, USER_AGENTS, UiLanguage,
     WebPreferences, automatic_download_type, model_id, remote_debugging_port, shield_host,
@@ -57,8 +57,8 @@ pub use proxy::{ProxyKind, ProxySettings};
 pub use session::Session;
 pub use shield_report::{REPORT_DAYS, ShieldDay, ShieldReport};
 pub use tabs::{
-    CONTAINERS, ClosedEntry, ClosedRecord, ClosedTab, GroupColor, SavedGroup, Tab, TabId, Tabs,
-    container_color,
+    CONTAINERS, ClosedEntry, ClosedRecord, ClosedTab, DropAt, GroupColor, SavedGroup, Tab, TabId,
+    Tabs, container_color,
 };
 pub use text_fragment::text_fragment_link;
 pub use threats::{

@@ -40,12 +40,16 @@ pub(super) fn about_sid(snap: &PageSnapshot) -> String {
         r#"<div class="row"><div class="texts"><strong>{}</strong><span class="detail" data-user-agent></span></div></div>"#,
         Text::Words("User agent").html(),
     );
-    card(&(identity + &updates + &versions + &agent))
-        + &card(&row_link(
-            "Open source licenses",
-            "Sid is made possible by the Chromium open source project and other open source software.",
-            "sid://settings/help/credits",
-        ))
+    let notices = row_link(
+        "Media codecs",
+        "Check which audio and video formats this build can play, such as H.264 and AAC.",
+        "sid://settings/system/codecs",
+    ) + &row_link(
+        "Open source licenses",
+        "Sid is made possible by the Chromium open source project and other open source software.",
+        "sid://settings/help/credits",
+    );
+    card(&(identity + &updates + &versions + &agent)) + &card(&notices)
 }
 
 /// The rows about updates that follow the Check button. `signatures` is whether this build has the
@@ -199,5 +203,18 @@ mod tests {
         for pair in order.windows(2) {
             assert!(position(pair[0]) < position(pair[1]), "{pair:?}");
         }
+    }
+
+    /// The codecs are asked about on a page of their own: a page with a script of its own is never
+    /// patched in place (`inplace.js`), and About's switches are.
+    #[test]
+    fn a_row_leads_to_the_media_codecs_page_and_about_stays_without_a_script() {
+        let page = about_sid(&snapshot());
+        assert!(page.contains("Media codecs"), "{page}");
+        assert!(
+            page.contains(r#"href="sid://settings/system/codecs""#),
+            "{page}"
+        );
+        assert!(!page.contains("<script"), "{page}");
     }
 }

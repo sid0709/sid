@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="tabs_count">
+        <item quantity="one">%1$d tab</item>
+        <item quantity="other">%1$d tabs</item>
+    </plurals>
+    <plurals name="tabs_close_all_message">
+        <item quantity="one">%1$d tab will be closed.</item>
+        <item quantity="other">%1$d tabs will be closed.</item>
+    </plurals>
+    <plurals name="tabs_close_all_private_message">
+        <item quantity="one">%1$d private tab will be closed and what it saved will be erased.</item>
+        <item quantity="other">%1$d private tabs will be closed and what they saved will be erased.</item>
+    </plurals>
+</resources>

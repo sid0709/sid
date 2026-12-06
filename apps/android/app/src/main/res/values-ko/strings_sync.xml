@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 다른 기기의 탭, 기기로 보내기. 동기화가 포함된 빌드에서만 표시된다. 모든 이름은 sync_로 시작한다. -->
+<resources>
+    <string name="sync_remote_tabs_title">다른 기기의 탭</string>
+    <string name="sync_refresh">새로고침</string>
+    <string name="sync_not_signed_in">Sid에 로그인하면 다른 기기에서 열려 있는 탭을 볼 수 있습니다.</string>
+    <string name="sync_no_tabs">다른 기기에 열려 있는 탭이 없습니다.</string>
+    <string name="sync_device_unknown_name">다른 기기</string>
+
+    <string name="sync_send_title">기기로 보내기</string>
+    <string name="sync_send_not_signed_in">Sid에 로그인하면 다른 기기로 페이지를 보낼 수 있습니다.</string>
+    <string name="sync_send_no_devices">보낼 수 있는 다른 기기가 없습니다. 다른 기기에서 Sid에 로그인하세요.</string>
+    <string name="sync_device_kind_phone">휴대전화</string>
+    <string name="sync_device_kind_tablet">태블릿</string>
+    <string name="sync_device_kind_desktop">컴퓨터</string>
+    <string name="sync_send_done">%1$s(으)로 보냈습니다</string>
+    <string name="sync_send_error_not_signed_in">로그인되어 있지 않습니다.</string>
+    <string name="sync_send_error_unavailable">지금은 보낼 수 없습니다.</string>
+    <string name="sync_send_error_failed">페이지를 보내지 못했습니다. 다시 시도해 주세요.</string>
+</resources>

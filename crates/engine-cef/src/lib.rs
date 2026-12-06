@@ -1,7 +1,9 @@
 mod automation;
 mod client;
 mod cookies;
+mod devtools;
 mod downloads;
+mod extensions;
 mod host;
 mod page;
 mod page_bridge;
@@ -9,11 +11,12 @@ mod page_styles;
 mod policy;
 mod popups;
 mod runtime;
+mod runtime_style;
 mod scheme;
 pub mod shields;
 pub mod threats;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod inspector;
 
 #[cfg(target_os = "linux")]
@@ -21,7 +24,9 @@ mod offscreen;
 
 pub use automation::{FileTarget, PageInteraction, PageReply, PageRequest, TranslationRequest};
 pub use client::set_custom_shortcuts;
+pub use devtools::DevToolsPanel;
 pub use downloads::{Download, DownloadAction, DownloadQuestion, DownloadState};
+pub use extensions::{is_extension_id, permission_texts as extension_permission_texts};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;
 #[cfg(target_os = "macos")]
@@ -33,6 +38,7 @@ pub use runtime::{
     BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, MixedContent, PageCertificate,
     ProxyRoute, Runtime, Startup, Storage,
 };
+pub use runtime_style::chrome_style_active;
 pub use scheme::{Extension, InternalPage, InternalRequest};
 
 #[cfg(target_os = "linux")]

@@ -1,3 +1,4 @@
+mod devtools;
 mod split;
 mod start_page;
 
@@ -39,6 +40,8 @@ pub(crate) struct ViewportState {
     bounds: Rc<Cell<Option<Viewport>>>,
     split_bounds: Rc<Cell<SplitBounds>>,
     overlay: Rc<Cell<Option<OverlayRect>>>,
+    /// Developer Tools docked beside the page: each tab's width for them, and where they are.
+    devtools: devtools::DevToolsLayout,
     #[cfg(target_os = "linux")]
     frames: offscreen::ViewFrames,
     #[cfg(target_os = "linux")]
@@ -68,7 +71,8 @@ impl ViewportState {
         self.overlay.get()
     }
 
-    pub(crate) fn render(
+    /// The page itself, without the tools that may be docked beside it (`render`).
+    fn render_page(
         &self,
         browser: &BrowserWindow,
         page_width: f32,
@@ -106,6 +110,7 @@ impl ViewportState {
             .relative()
             .flex_1()
             .min_h_0()
+            .min_w_0()
             .rounded(px(14.))
             .overflow_hidden()
             .border_1()

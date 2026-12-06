@@ -28,6 +28,21 @@ pub(crate) fn release_point(event: &MouseUpEvent, window: &Window) -> Option<Poi
     Some(window.bounds().origin + event.position)
 }
 
+/// Where the pointer is on the screen now, or None when the platform does not tell.
+#[cfg(target_os = "macos")]
+pub(crate) fn pointer_now(_window: &Window) -> Option<Point<Pixels>> {
+    macos::pointer()
+}
+
+/// Where the pointer is on the screen now, or None when the platform does not tell.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn pointer_now(window: &Window) -> Option<Point<Pixels>> {
+    if on_wayland() {
+        return None;
+    }
+    Some(window.bounds().origin + window.mouse_position())
+}
+
 /// Where a window is on the screen, or None when the platform does not tell.
 #[cfg(target_os = "macos")]
 pub(crate) fn window_frame(window: &Window) -> Option<Bounds<Pixels>> {

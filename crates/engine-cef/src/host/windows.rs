@@ -1,3 +1,5 @@
+mod inspector;
+
 use std::{io, ptr};
 
 use cef::{BrowserHost, ImplBrowserHost, WindowInfo};
@@ -10,6 +12,8 @@ use windows_sys::Win32::{
 };
 
 use super::{OverlayRect, Viewport};
+
+pub(crate) use inspector::InspectorHost;
 
 pub(crate) struct PageHost {
     parent: cef::sys::HWND,
@@ -58,7 +62,9 @@ impl PageHost {
 
     pub(crate) fn window_info(&self) -> WindowInfo {
         let mut info = WindowInfo::default().set_as_child(self.parent, &self.viewport.child_rect());
-        info.runtime_style = cef::RuntimeStyle::ALLOY;
+        // Chrome style, which runs extensions, is hosted by CEF as a Views window that is a
+        // child of this HWND (`chrome_child_window.cc`).
+        info.runtime_style = crate::runtime_style::cef_style();
         info.bounds = physical_rect(self.viewport);
         info
     }

@@ -24,6 +24,8 @@ pub(super) fn sections(
                 && slot.tab.last_viewed_day.is_some_and(|last| last < day)
         });
     let mut children = Vec::new();
+    // The order the tabs are shown in, which a range picked from one to another follows.
+    let mut listed = Vec::new();
     if !today.is_empty() {
         children.push(section("Today", 10., palette).into_any_element());
     }
@@ -31,20 +33,34 @@ pub(super) fn sections(
     for tab in &today {
         if let Some(group) = tab.tab.group.as_deref() {
             if groups.insert(group) {
+                listed.extend(
+                    today
+                        .iter()
+                        .filter(|slot| slot.tab.group.as_deref() == Some(group) && !slot.closing)
+                        .map(|slot| slot.tab.id),
+                );
                 children.push(group_rows(group, &today, browser, palette, cx).into_any_element());
             }
         } else {
+            listed.extend((!tab.closing).then_some(tab.tab.id));
             children.push(row(tab, browser, show_ring, palette, cx).into_any_element());
         }
     }
     if !earlier.is_empty() {
         children.push(section("Earlier", 16., palette).into_any_element());
+        listed.extend(
+            earlier
+                .iter()
+                .filter(|slot| !slot.closing)
+                .map(|slot| slot.tab.id),
+        );
         children.extend(
             earlier
                 .into_iter()
                 .map(|tab| row(tab, browser, show_ring, palette, cx).into_any_element()),
         );
     }
+    browser.tab_drag.rects.note_listed(listed);
     children
 }
 

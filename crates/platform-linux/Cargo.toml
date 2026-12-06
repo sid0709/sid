@@ -1,0 +1,22 @@
+[package]
+name = "platform-linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Linux system integration for Sid: Secret Service, StatusNotifierItem tray, default-browser registration and share fallback. Pure Rust (zbus); every function returns Error::Unsupported on non-Unix systems."
+
+[lints]
+workspace = true
+
+# zbus is pure Rust (no C build script, no libdbus), so this crate type-checks from any Unix host
+# with `cargo check -p platform-linux --target x86_64-unknown-linux-gnu`, and its D-Bus logic is
+# tested here over a private socket instead of a session bus.
+[target.'cfg(unix)'.dependencies]
+zbus = "5"
+
+# The tests talk to the code under test over a socket pair, without a bus: zbus needs its `p2p`
+# feature for that. It only turns on `uuid/v4`, which is already in the lock file.
+[target.'cfg(unix)'.dev-dependencies]
+zbus = { version = "5", features = ["p2p"] }

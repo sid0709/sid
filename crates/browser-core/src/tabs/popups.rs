@@ -58,6 +58,8 @@ impl Tabs {
             None => self.pages.push(tab),
         }
         if !background {
+            self.selection.clear();
+            self.anchor = Some(id);
             self.selected.insert(workspace, id);
         }
         true

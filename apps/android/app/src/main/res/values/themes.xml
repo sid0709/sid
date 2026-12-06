@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown for a moment before the first Compose frame. The in-app theme (system, light, dark) is applied by Compose. -->
+    <color name="sid_window_background">#FFFBFE</color>
+
+    <!-- A platform theme: no Material Components library is used. Bar colours are transparent because the
+         activity draws edge to edge (enableEdgeToEdge sets the icon colours of the bars). -->
+    <style name="Theme.Sid" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sid_window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

@@ -12,19 +12,25 @@ crate-type = ["rlib", "staticlib", "cdylib"]
 
 [features]
 bindgen = ["uniffi/cli"]
+# Turns the sync seam on (see src/sync.rs). It stays off until the account and sync client
+# library is wired in: with it off, no screen for other devices' tabs is shown and nothing
+# is sent anywhere. It changes behaviour only, never the exported interface, so the generated
+# bindings are the same either way.
+sync = []
+
+[dependencies]
+adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "content-blocking"] }
+browser-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile = "3"
+uniffi = "=0.32.2"
+url.workspace = true
 
 [[bin]]
 name = "sid-bindgen"
 path = "src/bin/bindgen.rs"
 required-features = ["bindgen"]
-
-[dependencies]
-browser-core.workspace = true
-serde_json.workspace = true
-uniffi = "=0.32.2"
-
-[dev-dependencies]
-tempfile = "3"
 
 [lints]
 workspace = true

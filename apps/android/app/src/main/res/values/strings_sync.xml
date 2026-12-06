@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tabs from other devices and Send to device. Shown only when sync is built in. Every name starts with sync_. -->
+<resources>
+    <string name="sync_remote_tabs_title">Tabs from your other devices</string>
+    <string name="sync_refresh">Refresh</string>
+    <string name="sync_not_signed_in">Sign in to Sid to see the tabs open on your other devices.</string>
+    <string name="sync_no_tabs">No tabs are open on your other devices.</string>
+    <string name="sync_device_unknown_name">Other device</string>
+
+    <string name="sync_send_title">Send to device</string>
+    <string name="sync_send_not_signed_in">Sign in to Sid to send pages to your other devices.</string>
+    <string name="sync_send_no_devices">No other devices were found. Sign in to Sid on another device to send pages to it.</string>
+    <string name="sync_device_kind_phone">Phone</string>
+    <string name="sync_device_kind_tablet">Tablet</string>
+    <string name="sync_device_kind_desktop">Computer</string>
+    <string name="sync_send_done">Sent to %1$s</string>
+    <string name="sync_send_error_not_signed_in">You are not signed in.</string>
+    <string name="sync_send_error_unavailable">Sending is not available right now.</string>
+    <string name="sync_send_error_failed">The page could not be sent. Try again.</string>
+</resources>

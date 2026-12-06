@@ -117,6 +117,9 @@ fn selection_toggles_and_extends_in_tab_order() {
     assert_eq!(tabs.selection(), vec![first, third]);
     tabs.clear_selection();
 
+    // The tab clicked with ⌘ was shown, and a ⇧ click counts from the tab that was clicked last,
+    // so the range starts from the first tab again once that one is clicked plainly.
+    tabs.select_only(first);
     tabs.extend_selection(third);
     assert_eq!(tabs.selection(), vec![first, second, third]);
     assert_eq!(tabs.targets(second), vec![first, second, third]);

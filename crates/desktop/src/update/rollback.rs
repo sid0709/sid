@@ -2,7 +2,7 @@
 //! copy it replaced beside the new one, as the install path with `.previous` added
 //! (`SID.app.previous`), so that a person whose update misbehaves can return to it from
 //! Settings > About. Only one is kept: the next update replaces it, and going back uses it up.
-//! The Windows helper does not keep one, so nothing is offered there.
+//! The Windows helper keeps one too (`helper::WINDOWS`), under the same name.
 
 use std::{
     fs,
@@ -32,9 +32,6 @@ impl Previous {
 
 /// The copy the last update kept, when it is an older Sid than this one.
 pub(crate) fn previous_copy() -> Option<Previous> {
-    if cfg!(windows) {
-        return None;
-    }
     let (installed, executable) = installed_copy().ok()?;
     find(&installed, &executable, &current_version()?)
 }
@@ -139,6 +136,8 @@ mod tests {
         );
         // The helper's script builds the same name: "$installed.previous".
         assert!(super::super::helper::POSIX_SWAP.contains(r#"previous="$installed.previous""#));
+        // And so does the Windows one, in PowerShell's words.
+        assert!(super::super::helper::WINDOWS.contains(r#"$previous = "${Installed}.previous""#));
     }
 
     #[test]

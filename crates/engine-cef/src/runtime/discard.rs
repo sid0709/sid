@@ -36,6 +36,8 @@ impl Engine {
             .pages
             .iter()
             .filter(|(id, _)| !shown.contains(&Some(**id)))
+            // A tab whose Developer Tools are up keeps its page: the tools would lose it.
+            .filter(|(_, page)| !page.devtools_open())
             .filter_map(|(&id, page)| {
                 let hidden = page.hidden_since()?;
                 if now.duration_since(hidden) < after || page.is_loading() {

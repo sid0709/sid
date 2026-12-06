@@ -2,7 +2,7 @@ use std::env::consts::{ARCH, OS};
 
 use browser_core::{BuiltinGroup, CHROMIUM_EMBEDDED_PAGES, InternalUrl, builtin_pages};
 
-use super::{CEF_VERSION, CHROMIUM_VERSION, PageSnapshot, SID_VERSION, controls::*, library};
+use super::{CEF_VERSION, CHROMIUM_VERSION, PageSnapshot, SID_VERSION, controls::*, esc, library};
 
 pub(super) struct Detail {
     pub title: &'static str,
@@ -40,6 +40,13 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
             "Rendering APIs available to Sid.",
             graphics(),
             include_str!("diagnostics/graphics.js"),
+        ),
+        "codecs" => make(
+            "Media codecs",
+            "film",
+            "Which audio and video formats this build of Sid can play.",
+            codecs(),
+            include_str!("diagnostics/codecs.js"),
         ),
         "inspect" | "discards" => make(
             "Open tabs",
@@ -232,12 +239,69 @@ fn graphics() -> String {
     card(&rows)
 }
 
+/// What the Media codecs page asks the engine about: the id its script finds each row by, the
+/// name, the container and the codec strings that are tried with it. A build made without
+/// proprietary codecs says no to the first two (docs/cef-codecs.md); VP9, AV1 and Opus are in
+/// every Chromium.
+const FORMATS: [(&str, &str, &str, &[&str]); 5] = [
+    (
+        "h264",
+        "H.264 video",
+        "video/mp4",
+        &["avc1.42E01E", "avc1.640028"],
+    ),
+    ("aac", "AAC audio", "audio/mp4", &["mp4a.40.2"]),
+    ("vp9", "VP9 video", "video/webm", &["vp9"]),
+    ("av1", "AV1 video", "video/mp4", &["av01.0.05M.08"]),
+    ("opus", "Opus audio", "audio/webm", &["opus"]),
+];
+
+/// The three answers a row of the Media codecs page can show, all in the page and in the
+/// language of Sid's screens: the script only chooses which one is visible.
+fn answers() -> String {
+    format!(
+        r#"<span data-codec-state="checking">{}</span><span data-codec-state="supported" hidden>{}</span><span data-codec-state="unsupported" hidden>{}</span>"#,
+        Text::Words("Checking…").html(),
+        Text::Words("Supported").html(),
+        Text::Words("Not supported by this build").html(),
+    )
+}
+
+/// The Media codecs page: one row for each format, answered by `diagnostics/codecs.js` from the
+/// types in the row's `data-types` (separated by `|`).
+fn codecs() -> String {
+    let mut rows: String = FORMATS
+        .iter()
+        .map(|(id, title, container, codecs)| {
+            let types: Vec<String> = codecs
+                .iter()
+                .map(|codec| format!(r#"{container}; codecs="{codec}""#))
+                .collect();
+            row(
+                *title,
+                format!("{container} · {}", codecs.join(", ")),
+                &format!(
+                    r#"<span class="detail" data-codec="{id}" data-types="{}">{}</span>"#,
+                    esc(&types.join("|")),
+                    answers(),
+                ),
+            )
+        })
+        .collect();
+    rows += &row(
+        "Protected video (DRM)",
+        "Widevine is not included in this build, so services that need it do not play.",
+        "",
+    );
+    card(&rows)
+}
+
 fn credits() -> String {
     card(
         &[
             row(
                 "Sid",
-                "This browser. MIT or Apache-2.0, as you choose.",
+                "This browser. All rights reserved; the notice is in the LICENSE file that ships with Sid.",
                 "",
             ),
             row(
@@ -287,4 +351,170 @@ fn blocked(query: &str) -> String {
         ]
         .concat(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use browser_core::{InternalUrl, Profile};
+
+    use super::*;
+
+    const IDS: [&str; 5] = ["h264", "aac", "vp9", "av1", "opus"];
+
+    fn page(path: &str) -> Option<Detail> {
+        let snap = crate::pages::snapshot(&Profile::default(), false, "", "", false, true);
+        let url = InternalUrl {
+            host: "settings".into(),
+            path: path.into(),
+            query: String::new(),
+            fragment: String::new(),
+        };
+        detail(&url, &snap)
+    }
+
+    /// The part of the Media codecs page's body that belongs to each of the five formats.
+    fn cells(body: &str) -> Vec<&str> {
+        let starts: Vec<usize> = IDS
+            .iter()
+            .map(|id| {
+                body.find(&format!(r#"data-codec="{id}""#))
+                    .unwrap_or_else(|| panic!("no row for {id}"))
+            })
+            .collect();
+        assert!(
+            starts.windows(2).all(|pair| pair[0] < pair[1]),
+            "the formats are out of order: {starts:?}"
+        );
+        (0..IDS.len())
+            .map(|at| &body[starts[at]..starts.get(at + 1).copied().unwrap_or(body.len())])
+            .collect()
+    }
+
+    #[test]
+    fn the_codecs_page_is_one_of_the_system_pages() {
+        let found = page("system/codecs").expect("system/codecs is a page");
+        assert_eq!(found.title, "Media codecs");
+        assert_eq!(found.icon, "film");
+        assert_eq!(
+            found.description,
+            "Which audio and video formats this build of Sid can play."
+        );
+        assert!(found.script.contains("canPlayType"));
+        assert!(page("system/codecs-nothing").is_none());
+    }
+
+    #[test]
+    fn it_lists_the_five_formats_in_order_with_only_the_waiting_answer_showing() {
+        let body = page("system/codecs").unwrap().body;
+        for (id, cell) in IDS.iter().zip(cells(&body)) {
+            assert!(
+                cell.contains(r#"<span data-codec-state="checking">Checking…</span>"#),
+                "{id}: {cell}"
+            );
+            assert!(
+                cell.contains(r#"<span data-codec-state="supported" hidden>Supported</span>"#),
+                "{id}: {cell}"
+            );
+            assert!(
+                cell.contains(
+                    r#"<span data-codec-state="unsupported" hidden>Not supported by this build</span>"#
+                ),
+                "{id}: {cell}"
+            );
+            assert_eq!(cell.matches(" hidden>").count(), 2, "{id}: {cell}");
+        }
+        for name in [
+            "H.264 video",
+            "AAC audio",
+            "VP9 video",
+            "AV1 video",
+            "Opus audio",
+        ] {
+            assert!(body.contains(name), "no row called {name}");
+        }
+    }
+
+    #[test]
+    fn each_format_is_asked_about_with_its_own_types() {
+        let body = page("system/codecs").unwrap().body;
+        let types = |cell: &str| {
+            let start = cell.find("data-types=\"").unwrap() + "data-types=\"".len();
+            let end = start + cell[start..].find('"').unwrap();
+            cell[start..end].replace("&quot;", "\"")
+        };
+        let asked: Vec<String> = cells(&body).into_iter().map(types).collect();
+        assert_eq!(
+            asked,
+            [
+                r#"video/mp4; codecs="avc1.42E01E"|video/mp4; codecs="avc1.640028""#,
+                r#"audio/mp4; codecs="mp4a.40.2""#,
+                r#"video/webm; codecs="vp9""#,
+                r#"video/mp4; codecs="av01.0.05M.08""#,
+                r#"audio/webm; codecs="opus""#,
+            ]
+        );
+        // The container and the codec strings are told in each row, whatever the language.
+        assert!(
+            body.contains("video/mp4 · avc1.42E01E, avc1.640028"),
+            "{body}"
+        );
+    }
+
+    #[test]
+    fn the_page_says_that_protected_video_is_not_included() {
+        let body = page("system/codecs").unwrap().body;
+        let drm = body.find("Protected video (DRM)").expect("a DRM row");
+        assert!(
+            drm > body.find("data-codec=\"opus\"").unwrap(),
+            "it comes last"
+        );
+        assert!(body.contains("Widevine is not included in this build"));
+    }
+
+    #[test]
+    fn the_script_draws_no_text_of_its_own_in_any_language() {
+        let script = include_str!("diagnostics/codecs.js");
+        for write in ["textContent", "innerHTML", "innerText", "insertAdjacent"] {
+            assert!(!script.contains(write), "the script writes with {write}");
+        }
+        for words in ["Checking…", "Supported", "Not supported by this build"] {
+            for quote in ['\'', '"', '`'] {
+                assert!(
+                    !script.contains(&format!("{quote}{words}{quote}")),
+                    "the script has {words:?} as a string: the page holds those words"
+                );
+            }
+        }
+        // Whatever the table of the scripts knows, none of it is a string of this script.
+        let (korean, _) =
+            crate::locale::testing::drawn_in(true, || crate::locale::script(script).into_owned());
+        assert_eq!(korean, script);
+    }
+
+    #[test]
+    fn the_codecs_page_is_told_in_korean_with_the_same_markup() {
+        let (korean, missing) =
+            crate::locale::testing::drawn_in(true, || page("system/codecs").unwrap().body);
+        assert!(missing.is_empty(), "no Korean for {missing:?}");
+        for text in [
+            "지원됨",
+            "이 빌드에서 지원되지 않음",
+            "확인 중…",
+            "H.264 동영상",
+            "AAC 오디오",
+        ] {
+            assert!(korean.contains(text), "{text}");
+        }
+        // The ids and the types are what the script reads, so they are never told.
+        assert!(korean.contains(r#"data-codec="h264""#));
+        assert!(korean.contains(r#"data-codec-state="supported" hidden>"#));
+        assert!(korean.contains("avc1.42E01E"));
+    }
+
+    #[test]
+    fn the_licence_row_does_not_claim_a_license_the_repository_does_not_have() {
+        let notices = credits();
+        assert!(!notices.contains("MIT or Apache"), "{notices}");
+        assert!(notices.contains("All rights reserved"));
+    }
 }

@@ -3819,10 +3819,13 @@ dependencies = [
 name = "mobile-bridge"
 version = "0.1.0"
 dependencies = [
+ "adblock",
  "browser-core",
+ "serde",
  "serde_json",
  "tempfile",
  "uniffi",
+ "url",
 ]
 
 [[package]]
@@ -4463,6 +4466,20 @@ name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
+
+[[package]]
+name = "platform-linux"
+version = "0.1.0"
+dependencies = [
+ "zbus",
+]
+
+[[package]]
+name = "platform-windows"
+version = "0.1.0"
+dependencies = [
+ "windows 0.61.3",
+]
 
 [[package]]
 name = "plist"

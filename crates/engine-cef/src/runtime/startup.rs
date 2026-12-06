@@ -85,8 +85,11 @@ impl Runtime {
         profile: &Path,
         preferences: browser_core::RuntimePreferences,
     ) -> io::Result<Self> {
+        crate::runtime_style::init(preferences.runtime_style);
         std::fs::create_dir_all(profile)?;
         let root = profile.canonicalize()?;
+        // The programs password managers installed for other browsers, found through the profile.
+        crate::extensions::mirror_native_hosts(&root);
         let profile = root
             .to_str()
             .ok_or_else(|| io::Error::other("CEF needs a Unicode profile path"))?;
@@ -258,6 +261,12 @@ impl Runtime {
 wrap_browser_process_handler! {
     struct SidProcess { ready: Arc<AtomicBool>, dns: browser_core::SecureDns, default_network: ProfileNetwork }
     impl BrowserProcessHandler {
+        // A browser Chromium's own UI makes (an extension opening a page): shown as Chromium
+        // made it, and closed when Sid quits.
+        fn default_client(&self) -> Option<Client> {
+            Some(crate::extensions::stray_client())
+        }
+
         fn on_context_initialized(&self) {
             if self.dns != browser_core::SecureDns::System && let Err(error) = super::dns::apply(self.dns) {
                 eprintln!("Sid: {error}");
@@ -303,13 +312,13 @@ wrap_app! {
             Some(SidProcess::new(self.ready.clone(), self.preferences.secure_dns, self.default_network.clone()))
         }
 
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         fn render_process_handler(&self) -> Option<RenderProcessHandler> {
             Some(crate::inspector::render_handler())
         }
 
         // Where Developer Tools are not embedded, the renderer only needs the page bridge.
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         fn render_process_handler(&self) -> Option<RenderProcessHandler> {
             Some(crate::page_bridge::render_handler())
         }

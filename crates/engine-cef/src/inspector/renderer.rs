@@ -2,7 +2,8 @@ use std::{cell::RefCell, collections::HashSet, rc::Rc};
 
 use cef::*;
 
-use super::{EXTRA, MESSAGE, URL, frontend_frame};
+use super::{EXTRA, MESSAGE, frontend_frame};
+use crate::devtools::FRONTEND;
 
 pub(crate) fn render_handler() -> RenderProcessHandler {
     InspectorRenderer::new(Default::default())
@@ -46,7 +47,7 @@ wrap_render_process_handler! {
             global.set_value_bykey(Some(&name), Some(&mut function), V8Propertyattribute::default());
             context.eval(
                 Some(&CefString::from(include_str!("frontend.js"))),
-                Some(&CefString::from(URL)), 1, Some(&mut None), Some(&mut None),
+                Some(&CefString::from(FRONTEND)), 1, Some(&mut None), Some(&mut None),
             );
         }
     }

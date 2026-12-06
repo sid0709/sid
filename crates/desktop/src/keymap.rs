@@ -43,6 +43,9 @@ actions!(
         HardReload,
         PrintPage,
         ViewSource,
+        ToggleDevTools,
+        ShowConsole,
+        InspectElements,
         BookmarkAllTabs,
         ToggleBookmarksBar,
         ShowTaskManager,
@@ -149,10 +152,18 @@ pub(crate) fn install(cx: &mut App) {
             KeyBinding::new("cmd-]", Forward, None),
             // ⌘U underlines in editors: page source is ⌥⌘U, as in Safari and Chrome.
             KeyBinding::new("alt-cmd-u", ViewSource, Some("Browser")),
+            // Developer Tools, as in Chrome: ⌥⌘I, the console ⌥⌘J, picking an element ⌥⌘C.
+            KeyBinding::new("alt-cmd-i", ToggleDevTools, Some("Browser")),
+            KeyBinding::new("alt-cmd-j", ShowConsole, Some("Browser")),
+            KeyBinding::new("alt-cmd-c", InspectElements, Some("Browser")),
         ]);
     } else {
         cx.bind_keys([
             KeyBinding::new("ctrl-u", ViewSource, Some("Browser")),
+            // Ctrl+Shift+J and C are Sid's own here (autofill, copy the address), so the
+            // console and the picker are in the menu and in the tools themselves.
+            KeyBinding::new("f12", ToggleDevTools, Some("Browser")),
+            KeyBinding::new("ctrl-shift-i", ToggleDevTools, Some("Browser")),
             KeyBinding::new("f5", Refresh, None),
             KeyBinding::new("ctrl-f5", HardReload, None),
             KeyBinding::new("shift-f5", HardReload, None),
@@ -238,6 +249,16 @@ pub(crate) fn install(cx: &mut App) {
                 MenuItem::action(t("Actual Size"), ResetZoom),
                 MenuItem::separator(),
                 MenuItem::action(t("View Page Source"), ViewSource),
+                MenuItem::submenu(Menu {
+                    name: t("Developer").into(),
+                    items: vec![
+                        MenuItem::action(t("Developer Tools"), ToggleDevTools),
+                        MenuItem::action(t("JavaScript Console"), ShowConsole),
+                        MenuItem::action(t("Inspect Elements"), InspectElements),
+                        MenuItem::separator(),
+                        MenuItem::action(t("View Page Source"), ViewSource),
+                    ],
+                }),
                 MenuItem::action(t("Task Manager"), ShowTaskManager),
             ],
         },
@@ -280,6 +301,9 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
         BrowserShortcut::BookmarkAllTabs => Box::new(BookmarkAllTabs),
         BrowserShortcut::BookmarksBar => Box::new(ToggleBookmarksBar),
         BrowserShortcut::TaskManager => Box::new(ShowTaskManager),
+        BrowserShortcut::DevTools => Box::new(ToggleDevTools),
+        BrowserShortcut::DevToolsConsole => Box::new(ShowConsole),
+        BrowserShortcut::InspectElements => Box::new(InspectElements),
         BrowserShortcut::SelectTab(place) => match place {
             1 => Box::new(SelectTab1),
             2 => Box::new(SelectTab2),

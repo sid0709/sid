@@ -3,7 +3,7 @@ use gpui::{Context, Div, Render, Window, div, prelude::*, px, rgb};
 
 use crate::{
     address_bar::{NextSuggestion, PreviousSuggestion},
-    chrome::{self, GUTTER, RailMode, bookmarks, popup, tabs},
+    chrome::{self, GUTTER, RailMode, bookmarks, popup, tabs, tabs::DraggedTab},
     keymap::*,
     toolbar,
 };
@@ -53,6 +53,8 @@ impl BrowserWindow {
             self.rail.width(mode)
         };
         let tabs_moving = self.tab_transitions.sync(&self.tabs);
+        // The strips drawn now say where the tabs are, for a drag of tabs to find its place by.
+        self.tab_drag.begin_frame();
         if moving || sidebar_moving || tabs_moving {
             window.request_animation_frame();
         }
@@ -85,6 +87,9 @@ impl BrowserWindow {
         let root = self
             .shortcut_handlers(self.key_handlers(cx), cx)
             .size_full()
+            .on_drag_move::<DraggedTab>(
+                cx.listener(|view, event, window, cx| view.tab_drag_moved(event, window, cx)),
+            )
             .relative()
             .flex()
             .bg(if private && self.profile.workspaces.is_empty() {
@@ -292,11 +297,9 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &ZoomIn, _, cx| view.change_zoom(Some(true), cx)))
             .on_action(cx.listener(|view, _: &ZoomOut, _, cx| view.change_zoom(Some(false), cx)))
             .on_action(cx.listener(|view, _: &ResetZoom, _, cx| view.change_zoom(None, cx)))
-            .on_action(cx.listener(|view, _: &CloseTab, window, cx| {
-                if let Some(tab) = view.tabs.active() {
-                    view.close(tab.id, window, cx);
-                }
-            }))
+            .on_action(
+                cx.listener(|view, _: &CloseTab, window, cx| view.close_for_shortcut(window, cx)),
+            )
             .on_action(cx.listener(|view, _: &CloseWindow, window, _| {
                 view.prepare_to_close(false);
                 window.remove_window();
@@ -334,7 +337,9 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &CopyAddress, _, cx| view.copy_address(cx)))
             .on_action(cx.listener(|view, _: &SharePage, window, cx| view.share_page(window, cx)))
             .on_action(cx.listener(|view, _: &Dismiss, window, cx| {
-                if view.popup.is_some() {
+                if view.cancel_tab_drag(window, cx) {
+                    // The tabs dragged stay where they were, and that was all Escape was for.
+                } else if view.popup.is_some() {
                     view.close_popup(window, cx);
                 } else if view.dismiss_peek(cx) {
                     // The flyout closed, and that was all Escape was for.
@@ -343,6 +348,9 @@ impl BrowserWindow {
                     cx.notify();
                 } else if view.start_customize {
                     view.start_customize = false;
+                    cx.notify();
+                } else if !view.tabs.selection().is_empty() {
+                    view.tabs.clear_selection();
                     cx.notify();
                 } else {
                     view.command(NavigationCommand::Stop);

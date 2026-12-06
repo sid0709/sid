@@ -4,6 +4,7 @@ use browser_core::{EditCommand, TabId};
 use cef::{CefString, ImplBrowserHost as _, ImplTaskManager as _, TaskInfo, task_manager_get};
 
 use super::Engine;
+use crate::{Viewport, devtools::DevToolsPanel};
 
 pub struct BrowserTask {
     pub id: i64,
@@ -26,16 +27,77 @@ impl Engine {
         }
     }
 
+    /// Opens Developer Tools for a tab's page, with the element at (`x`, `y`) of the page
+    /// selected (the page menu's Inspect). They dock beside the page once the window has made
+    /// room for them (`place_devtools`) on macOS and Windows, and open in Chromium's own window
+    /// on Linux.
     pub fn inspect(&mut self, id: TabId, x: i32, y: i32) -> std::io::Result<()> {
-        if !crate::policy::allows_devtools() {
-            return Err(std::io::Error::other(
-                "Developer tools are turned off by your organization.",
-            ));
-        }
+        self.open_tools(id, DevToolsPanel::Elements, Some((x, y)))
+    }
+
+    /// Opens Developer Tools for a tab's page on `panel`, or brings them forward if they are up.
+    pub fn open_devtools(&mut self, id: TabId, panel: DevToolsPanel) -> std::io::Result<()> {
+        self.open_tools(id, panel, None)
+    }
+
+    /// Turns the front-end's switch for picking an element out of the page, opening the tools if
+    /// they are not up.
+    pub fn inspect_elements(&mut self, id: TabId) -> std::io::Result<()> {
+        self.check_devtools_allowed()?;
         if let Some(page) = self.pages.get_mut(&id) {
-            page.inspect(x, y)?;
+            page.pick_element()?;
         }
         Ok(())
+    }
+
+    fn open_tools(
+        &mut self,
+        id: TabId,
+        panel: DevToolsPanel,
+        point: Option<(i32, i32)>,
+    ) -> std::io::Result<()> {
+        self.check_devtools_allowed()?;
+        if let Some(page) = self.pages.get_mut(&id) {
+            page.open_devtools(panel, point)?;
+        }
+        Ok(())
+    }
+
+    fn check_devtools_allowed(&self) -> std::io::Result<()> {
+        if crate::policy::allows_devtools() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(
+                "Developer tools are turned off by your organization.",
+            ))
+        }
+    }
+
+    pub fn close_devtools(&mut self, id: TabId) {
+        if let Some(page) = self.pages.get_mut(&id) {
+            page.close_devtools();
+        }
+    }
+
+    /// Whether a tab's Developer Tools are up, or asked for and on their way.
+    pub fn devtools_open(&self, id: TabId) -> bool {
+        self.pages.get(&id).is_some_and(|page| page.devtools_open())
+    }
+
+    /// Whether the tools dock beside the page on this system, so that the window makes room for
+    /// them. Where they do not, they open in a window of Chromium's own.
+    pub const fn devtools_docked() -> bool {
+        cfg!(any(target_os = "macos", target_os = "windows"))
+    }
+
+    /// Puts a tab's docked tools where the window made room for them, or takes them off with
+    /// `None`. Called as often as the page is shown. An error is tools that could not be
+    /// started: they are given up.
+    pub fn place_devtools(&mut self, id: TabId, bounds: Option<Viewport>) -> std::io::Result<()> {
+        match self.pages.get_mut(&id) {
+            Some(page) => page.place_devtools(bounds),
+            None => Ok(()),
+        }
     }
 
     /// Adds the page's style rules now, after a change to them, as a load would.

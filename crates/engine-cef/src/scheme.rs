@@ -31,11 +31,31 @@ pub struct InternalRequest {
     pub extensions: Vec<Extension>,
 }
 
-#[derive(Clone)]
+/// An installed extension, as the profile's preferences describe it.
+#[derive(Clone, Default)]
 pub struct Extension {
     pub id: String,
     pub name: String,
     pub version: String,
+    pub description: String,
+    pub enabled: bool,
+    /// Pinned to the toolbar, and where among the pinned ones (the order of the toolbar).
+    pub pinned: bool,
+    pub pin_position: usize,
+    /// Allowed in private windows.
+    pub incognito: bool,
+    /// Loaded from a folder on this computer rather than installed from the Web Store.
+    pub unpacked: bool,
+    /// What it may do, in plain words.
+    pub permissions: Vec<String>,
+    /// It may read and change every site, or only the `sites`.
+    pub all_sites: bool,
+    pub sites: Vec<String>,
+    /// It has a toolbar button, and the page that button opens, if any.
+    pub has_action: bool,
+    pub popup: Option<String>,
+    /// The file of its icon.
+    pub icon: Option<std::path::PathBuf>,
 }
 
 pub(crate) type PageProvider = Arc<dyn Fn(InternalRequest) -> InternalPage + Send + Sync>;
@@ -286,31 +306,7 @@ fn is_extensions(url: &str) -> bool {
 }
 
 pub(crate) fn extension_records(context: &RequestContext) -> Vec<Extension> {
-    let Some(extensions) = context
-        .preference(Some(&CefString::from("extensions.settings")))
-        .and_then(|value| value.dictionary())
-    else {
-        return Vec::new();
-    };
-    let mut keys = CefStringList::new();
-    extensions.keys(Some(&mut keys));
-    let mut records: Vec<_> = keys
-        .into_iter()
-        .filter_map(|id| {
-            let entry = extensions.dictionary(Some(&CefString::from(id.as_str())))?;
-            let manifest = entry.dictionary(Some(&CefString::from("manifest")))?;
-            let name = text(manifest.string(Some(&CefString::from("name"))));
-            let version = text(manifest.string(Some(&CefString::from("version"))));
-            let name = if name.is_empty() || name.starts_with("__MSG_") {
-                id.clone()
-            } else {
-                name
-            };
-            Some(Extension { id, name, version })
-        })
-        .collect();
-    records.sort_unstable_by(|a, b| a.name.cmp(&b.name));
-    records
+    crate::extensions::installed(context)
 }
 
 /// The longest form a page may send. The Memory Vault's carry whole notes, which are at most

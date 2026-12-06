@@ -110,3 +110,34 @@ impl VisualTab {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use browser_core::{DropAt, Tabs};
+
+    use super::TabTransitions;
+
+    /// A drag moves several tabs at once, from places that are not next to each other. The strip
+    /// takes the tabs to their new places, and none is left behind as one that is closing.
+    #[test]
+    fn tabs_moved_together_take_their_new_places_and_leave_no_ghost() {
+        let mut tabs = Tabs::default();
+        let ids: Vec<_> = (0..6)
+            .map(|index| tabs.open(format!("https://example.com/{index}")))
+            .collect();
+        let mut transitions = TabTransitions::default();
+        transitions.sync(&tabs);
+
+        assert!(tabs.move_tabs(&[ids[1], ids[3], ids[4]], DropAt::After(ids[5])));
+        transitions.sync(&tabs);
+        let drawn: Vec<_> = transitions.iter().map(|slot| slot.tab.id).collect();
+        assert_eq!(drawn, [ids[0], ids[2], ids[5], ids[1], ids[3], ids[4]]);
+        assert!(transitions.iter().all(|slot| !slot.closing));
+
+        // Pinning moves nothing in the Vec but the strip has the pinned tab first.
+        assert!(tabs.move_tabs(&[ids[5]], DropAt::Before(ids[0])));
+        transitions.sync(&tabs);
+        let drawn: Vec<_> = transitions.iter().map(|slot| slot.tab.id).collect();
+        assert_eq!(drawn, [ids[5], ids[0], ids[2], ids[1], ids[3], ids[4]]);
+    }
+}

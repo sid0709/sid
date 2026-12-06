@@ -2,6 +2,7 @@
 
 mod application;
 pub(crate) mod capture;
+pub(crate) mod chrome;
 mod inspector;
 mod overlay;
 mod termination;
@@ -19,13 +20,16 @@ use raw_window_handle::{RawWindowHandle, WindowHandle};
 use super::{OverlayRect, Viewport};
 
 pub(crate) use application::{install_application_methods, load_framework};
+pub(crate) use inspector::InspectorHost;
 pub(crate) use termination::{allow_quit, arm_quit, install_quit_handler, quit_requested};
 
 pub(crate) struct PageHost {
     container: id,
     viewport: Viewport,
     overlay: Option<OverlayRect>,
-    inspector_docked: bool,
+    /// The page's window when it is of Chrome style: kept over the container, which stays
+    /// hidden and measures where the page is.
+    chrome: Option<chrome::ChromeWindow>,
 }
 
 impl PageHost {
@@ -54,8 +58,55 @@ impl PageHost {
                 container,
                 viewport,
                 overlay: None,
-                inspector_docked: false,
+                chrome: None,
             })
+        }
+    }
+
+    /// Makes this page one of Chrome style (`chrome`): a window of Views over the container.
+    /// The page's browser follows (`chrome_browser`).
+    pub(crate) fn start_chrome(
+        &mut self,
+        client: &mut cef::Client,
+        address: &str,
+        settings: &cef::BrowserSettings,
+        context: &mut cef::RequestContext,
+        popups: crate::popups::PopupLink,
+    ) -> io::Result<()> {
+        self.chrome = Some(chrome::ChromeWindow::create(
+            client, address, settings, context, popups,
+        )?);
+        Ok(())
+    }
+
+    /// A page of Chrome style that another page opened (a popup, which keeps its opener): its
+    /// window is made already and goes over a container of its own now.
+    pub(crate) fn adopt_chrome(
+        parent: WindowHandle<'_>,
+        viewport: Viewport,
+        window: chrome::ChromeWindow,
+    ) -> io::Result<Self> {
+        let mut page = Self::new(parent, viewport)?;
+        page.chrome = Some(window);
+        Ok(page)
+    }
+
+    /// What the page's Views delegates told, when the page is of Chrome style.
+    pub(crate) fn chrome_shared(&self) -> Option<std::rc::Rc<chrome::Shared>> {
+        self.chrome.as_ref().map(|chrome| chrome.shared().clone())
+    }
+
+    /// Puts the Chrome page's window where the container is, or takes it off.
+    fn sync_chrome(&self) {
+        if let Some(chrome) = &self.chrome {
+            chrome.sync(self.container, chrome::is_parked(self.viewport));
+        }
+    }
+
+    /// The keyboard to the page, when its window is not Sid's.
+    pub(crate) fn focus_page(&self) {
+        if let Some(chrome) = &self.chrome {
+            chrome.focus_page();
         }
     }
 
@@ -99,6 +150,10 @@ impl PageHost {
             let _: () = msg_send![parent, addSubview: self.container];
             let _: () = msg_send![self.container, setFrame: frame(parent, self.viewport)];
         }
+        // The page's window follows its container to the new window when it is next placed.
+        if let Some(chrome) = &self.chrome {
+            chrome.hide();
+        }
         Ok(())
     }
 
@@ -110,6 +165,11 @@ impl PageHost {
     }
 
     pub(crate) fn set_visible(&self, _host: &BrowserHost, visible: bool) {
+        if let Some(chrome) = &self.chrome {
+            chrome.set_wanted(visible);
+            self.sync_chrome();
+            return;
+        }
         // SAFETY: This is the retained AppKit container, used on the UI thread.
         unsafe {
             let _: () = msg_send![self.container, setHidden: if visible { NO } else { YES }];
@@ -117,10 +177,19 @@ impl PageHost {
     }
 
     pub(crate) fn detach_for_close(&self, host: &BrowserHost) {
+        if let Some(chrome) = &self.chrome {
+            chrome.set_wanted(false);
+            chrome.hide();
+            return;
+        }
         detach_view(host);
     }
 
     pub(crate) fn focus_chrome(&self) {
+        if let Some(chrome) = &self.chrome {
+            chrome.focus_host();
+            return;
+        }
         // SAFETY: The retained container belongs to the GPUI window on the AppKit thread.
         unsafe {
             let parent: id = msg_send![self.container, superview];
@@ -131,6 +200,9 @@ impl PageHost {
 
     pub(crate) fn resize(&mut self, viewport: Viewport) -> bool {
         if self.viewport == viewport {
+            // Sid's window resized from its left or bottom edge moves the page on the screen
+            // without moving it in the window.
+            self.sync_chrome();
             return false;
         }
         self.viewport = viewport;
@@ -142,12 +214,19 @@ impl PageHost {
         if self.overlay.is_some() {
             overlay::apply(self.container, self.viewport, self.overlay);
         }
+        if let Some(chrome) = &self.chrome {
+            self.sync_chrome();
+            chrome.set_cutout(self.viewport, self.overlay);
+        }
         true
     }
     pub(crate) fn set_overlay(&mut self, _host: &BrowserHost, rect: Option<OverlayRect>) {
         if self.overlay != rect {
             self.overlay = rect;
             overlay::apply(self.container, self.viewport, self.overlay);
+            if let Some(chrome) = &self.chrome {
+                chrome.set_cutout(self.viewport, self.overlay);
+            }
         }
     }
 }

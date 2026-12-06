@@ -109,6 +109,12 @@ pub enum BrowserShortcut {
     BookmarkAllTabs,
     BookmarksBar,
     TaskManager,
+    /// Developer Tools beside the page: open them, or close them.
+    DevTools,
+    /// Developer Tools on their console.
+    DevToolsConsole,
+    /// Developer Tools' switch for picking an element out of the page.
+    InspectElements,
     /// ⌘1 to ⌘8 select the tab at that place in the strip; ⌘9 the last one (`9`).
     SelectTab(u8),
 }

@@ -80,6 +80,10 @@ pub(crate) enum Operation {
     SetUiLanguage(browser_core::UiLanguage),
     RevealLicenses,
     SetBlockAutoplay(bool),
+    /// Chrome style (on) or Alloy style (off) for the pages made from the next launch.
+    SetRuntimeStyle(bool),
+    /// Pins an extension to the toolbar, or takes it off.
+    PinExtension(String, bool),
     SetReduceMotion(bool),
     /// Gives a command new keys, or its default with none.
     SetShortcut(String, String),
@@ -122,6 +126,30 @@ impl State {
                 };
                 self.snapshot.block_autoplay = enabled;
                 Operation::SetBlockAutoplay(enabled)
+            }
+            ("runtime-style", value) if !self.snapshot.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.runtime_style = if enabled {
+                    browser_core::RuntimeStyle::Chrome
+                } else {
+                    browser_core::RuntimeStyle::Alloy
+                };
+                Operation::SetRuntimeStyle(enabled)
+            }
+            ("pin-extension", value) if !self.snapshot.guest => {
+                // `<id>:on` pins, `<id>:off` takes it off the toolbar.
+                let Some((id, pin)) = value.split_once(':') else {
+                    return false;
+                };
+                if !engine_cef::is_extension_id(id) {
+                    return false;
+                }
+                let Some(pin) = toggle(pin) else {
+                    return false;
+                };
+                Operation::PinExtension(id.to_owned(), pin)
             }
             ("shortcut-set", _) => {
                 let name = field("name");

@@ -58,7 +58,11 @@ pub(crate) fn horizontal(
         .reveal(selected, viewport, content);
 
     let show_ring = browser.profile.preferences.performance.show_inactive_ring;
+    // Where the tabs scroll, for a tab held at its ends to scroll them: after the window's buttons,
+    // the sidebar's button and the workspace's badge, each with its gap.
+    let scrolls_from = inset + RAIL_BUTTON + WORKSPACE_BADGE + 3. * GAP;
     div()
+        .relative()
         .h(px(HORIZONTAL_HEIGHT))
         .w_full()
         .flex_none()
@@ -66,6 +70,17 @@ pub(crate) fn horizontal(
         .items_center()
         .gap(px(GAP))
         .pr(px(TRAILING_INSET))
+        .child(browser.tab_drag.rects.strip().absolute().size_full())
+        .child(
+            browser
+                .tab_drag
+                .rects
+                .viewport()
+                .absolute()
+                .left(px(scrolls_from))
+                .w(px(viewport))
+                .h_full(),
+        )
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
@@ -162,6 +177,18 @@ pub(crate) struct HorizontalTabScroll {
 impl HorizontalTabScroll {
     pub(crate) fn hide(&mut self) {
         self.last_selection = None;
+    }
+
+    /// Scrolls the strip by `delta` px, towards its end when positive. Returns whether it moved.
+    pub(crate) fn scroll_by(&mut self, delta: f32) -> bool {
+        let furthest = f32::from(self.handle.max_offset().width).max(0.);
+        let offset = -f32::from(self.handle.offset().x);
+        let next = (offset + delta).clamp(0., furthest);
+        if (next - offset).abs() < 0.01 {
+            return false;
+        }
+        self.handle.set_offset(point(px(-next), px(0.)));
+        true
     }
 
     fn reveal(&mut self, selected: Option<(TabId, f32, f32)>, viewport: f32, content: f32) {

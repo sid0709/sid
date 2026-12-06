@@ -10,15 +10,17 @@ mod context_page;
 pub(crate) mod context_tabs;
 mod crash_restore;
 mod default_browser;
+mod devtools;
 mod diary;
 pub(crate) mod downloads;
 mod engine;
-mod extensions;
+pub(crate) mod extensions;
 mod favicons;
 mod find;
 mod lasso;
 mod menu;
 mod tab_actions;
+pub(crate) mod tab_drag;
 mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
@@ -120,6 +122,10 @@ pub(crate) struct BrowserWindow {
     pub(crate) fill_declined: Vec<(TabId, String)>,
     /// Tabs whose page has media, whether it plays, and its title.
     pub(crate) media_tabs: std::collections::HashMap<TabId, (bool, String)>,
+    /// The profile's extensions as the toolbar shows them.
+    pub(crate) extension_bar: extensions::ExtensionBar,
+    /// The extension whose popup is open under its button.
+    pub(crate) extension_popup: Option<String>,
     /// The tab that shows a link's preview beside the page.
     link_preview: Option<TabId>,
     pub(crate) rail: RailMotion,
@@ -129,6 +135,8 @@ pub(crate) struct BrowserWindow {
     _drag: drag::Adopted,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
+    /// Where the strips drew the tabs, and the drag of tabs that is going on.
+    pub(crate) tab_drag: tab_drag::TabDrag,
     pub(crate) start_spin: usize,
     pub(crate) start_customize: bool,
     pub(crate) clock: time::OffsetDateTime,
@@ -233,12 +241,15 @@ impl BrowserWindow {
             fill_offer: None,
             fill_declined: Vec::new(),
             media_tabs: Default::default(),
+            extension_bar: Default::default(),
+            extension_popup: None,
             link_preview: None,
             rail: RailMotion::default(),
             peek: Default::default(),
             _drag: drag::adopt(window),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),
+            tab_drag: Default::default(),
             start_spin: 0,
             start_customize: false,
             clock: local_now(),

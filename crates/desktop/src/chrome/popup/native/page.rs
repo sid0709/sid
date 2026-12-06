@@ -85,15 +85,10 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         .enabled(available),
         Entry::item("Inspect", move |view, window, cx| {
             view.close_popup(window, cx);
-            if let Err(error) = view.engine.inspect(id, x, y) {
-                view.context_error(
-                    "Could not open Developer Tools",
-                    &error.to_string(),
-                    window,
-                    cx,
-                );
-            }
+            view.inspect_at(id, x, y, window, cx);
         })
+        .shortcut("i", true, !cfg!(target_os = "macos"))
+        .option_on_mac()
         .enabled(available),
     ]);
     entries

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="settings_shields_lists">
+        <item quantity="one">%d filter list</item>
+        <item quantity="other">%d filter lists</item>
+    </plurals>
+    <plurals name="settings_summary_permissions">
+        <item quantity="one">%d saved decision</item>
+        <item quantity="other">%d saved decisions</item>
+    </plurals>
+</resources>

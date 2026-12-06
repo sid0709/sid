@@ -1,9 +1,11 @@
 //! Korean for Sid's menus and bars, in the words Korean browsers use (Chrome, Edge, Whale).
 
+mod devtools;
 mod panel;
 mod script;
 mod settings;
 mod start;
+mod tabs;
 
 /// The Korean for an English menu or bar word.
 pub(super) fn word(english: &str) -> Option<&'static str> {
@@ -289,7 +291,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             return settings::word(english)
                 .or_else(|| panel::word(english))
                 .or_else(|| start::word(english))
-                .or_else(|| script::word(english));
+                .or_else(|| script::word(english))
+                .or_else(|| devtools::word(english));
         }
     })
 }
@@ -312,6 +315,9 @@ pub(super) fn message(english: &str) -> Option<String> {
 /// The Korean for a title with a count or a name in it, by its English pattern.
 pub(super) fn sentence(english: &str) -> Option<String> {
     let count = |rest: &str, end: &str| rest.strip_suffix(end).map(str::to_owned);
+    if let Some(korean) = tabs::sentence(english) {
+        return Some(korean);
+    }
     if let Some(language) = english.strip_prefix("Translate to ") {
         return Some(format!("번역: {language}"));
     }

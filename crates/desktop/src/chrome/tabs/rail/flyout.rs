@@ -52,6 +52,7 @@ pub(crate) fn flyout(
                 view.show_context(Popup::TabBar, event.position, window, cx);
             }),
         )
+        .child(browser.tab_drag.rects.strip().absolute().size_full())
         // The cut takes in the border, which would otherwise be under the page.
         .child(
             div()

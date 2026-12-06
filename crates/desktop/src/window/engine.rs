@@ -16,6 +16,10 @@ impl BrowserWindow {
         self.refresh_shared_profile(cx);
         self.close_ai_when_off(window, cx);
         self.watch_shield_counts(cx);
+        if self.refresh_extensions(false) {
+            cx.notify();
+        }
+        self.sync_extension_popup(cx);
         #[cfg(target_os = "windows")]
         if let Err(error) = self.engine.update_extensions_capture(
             cx.global::<crate::app::RuntimeSettings>()
@@ -255,6 +259,7 @@ impl BrowserWindow {
             }
         }
         self.sync_split(window);
+        self.sync_devtools(window, cx);
         if self.full_agent
             && let (Some(run), Some(tab), Ok(parent)) = (
                 &self.full_run,

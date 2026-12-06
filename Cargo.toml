@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/agent-home", "crates/browser-core", "crates/desktop", "crates/engine-cef", "crates/memory-vault", "crates/mobile-bridge", "crates/proxy-relay", "benches"]
+members = ["crates/agent-home", "crates/browser-core", "crates/desktop", "crates/engine-cef", "crates/memory-vault", "crates/mobile-bridge", "crates/platform-linux", "crates/platform-windows", "crates/proxy-relay", "benches"]
 default-members = ["crates/desktop"]
 exclude = ["third_party/block"]
 resolver = "3"
@@ -16,6 +16,8 @@ agent-home = { path = "crates/agent-home" }
 browser-core = { path = "crates/browser-core" }
 engine-cef = { path = "crates/engine-cef" }
 memory-vault = { path = "crates/memory-vault" }
+platform-linux = { path = "crates/platform-linux" }
+platform-windows = { path = "crates/platform-windows" }
 proxy-relay = { path = "crates/proxy-relay" }
 gpui = "=0.2.2"
 cef = { version = "=156.7.0", default-features = false, features = ["sandbox"] }

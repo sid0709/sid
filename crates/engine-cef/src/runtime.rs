@@ -1,4 +1,6 @@
 mod appearance;
+#[cfg(target_os = "macos")]
+mod chrome_pages;
 mod containers;
 mod context;
 mod data;
@@ -80,6 +82,15 @@ pub struct Engine {
     last_discard_check: Instant,
     /// Popups the window's pages opened, kept until their tabs take them.
     popups: crate::popups::Popups,
+    /// Pages of Chrome style whose window is made and whose browser is not yet.
+    #[cfg(target_os = "macos")]
+    chrome_pending: HashMap<TabId, chrome_pages::PendingChrome>,
+    /// The address a tab's page opens at when it is made, instead of its tab's: one of Chromium's
+    /// own pages that Sid's address rules would not let through.
+    start_overrides: HashMap<TabId, String>,
+    /// The popup of an extension's button, while one is open.
+    #[cfg(target_os = "macos")]
+    extension_popup: RefCell<Option<crate::extensions::ExtensionPopup>>,
 }
 
 #[derive(Clone)]
@@ -169,6 +180,11 @@ impl Engine {
             containers: HashMap::new(),
             last_discard_check: Instant::now(),
             popups,
+            #[cfg(target_os = "macos")]
+            chrome_pending: HashMap::new(),
+            start_overrides: HashMap::new(),
+            #[cfg(target_os = "macos")]
+            extension_popup: RefCell::new(None),
         }
     }
 
@@ -185,12 +201,16 @@ impl Engine {
     }
 
     pub fn take_events(&mut self) -> Vec<EngineEvent> {
+        self.watch_extension_popup();
         self.sample_sound();
         let mut output = Vec::new();
         for event in self.events.try_iter() {
             if let EngineEvent::Closed(id) = event {
                 self.permissions.cancel(id);
                 self.popups.forget(id);
+                #[cfg(target_os = "macos")]
+                self.chrome_pending.remove(&id);
+                self.start_overrides.remove(&id);
                 self.containers.remove(&id);
                 if let Some(page) = self.pages.remove(&id)
                     && !page.is_closed()
@@ -236,6 +256,7 @@ impl Engine {
         reply: Sender<crate::PageReply>,
     ) {
         if let Some(page) = self.pages.get_mut(&id) {
+            page.stop_store_words();
             page.agent_request(request, reply);
         } else {
             let _ = reply.send(Err("The browser page is unavailable.".into()));
@@ -271,12 +292,15 @@ impl Engine {
     pub fn close(&mut self, id: TabId) {
         self.permissions.cancel(id);
         self.popups.refuse(id);
+        #[cfg(target_os = "macos")]
+        self.chrome_pending.remove(&id);
         if let Some(page) = self.pages.get_mut(&id) {
             page.close();
         }
     }
 
     pub fn close_all(&mut self) {
+        self.close_extension_popup();
         self.release_window();
         self.retire_extensions();
         self.popups.close_all();

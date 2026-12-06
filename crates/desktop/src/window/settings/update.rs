@@ -1,14 +1,40 @@
+use std::time::Duration;
+
 use gpui::{AppContext as _, Context, PromptLevel, Window};
 
 use crate::{
-    app::request_quit,
+    app::{proxy::AppRoute, request_quit},
     update::{self, Available},
     window::BrowserWindow,
 };
 
+/// How long the release server may take to answer a request that is not for a whole archive.
+const ANSWER_TIME: Duration = Duration::from_secs(12);
+/// What a person is told to do when the profile's proxy is not up, after the sentence that says
+/// nothing was sent.
+const WAY_OUT: &str = "Open the releases page and download the release there.";
+
+/// The agent a request for an update goes out by: the way this window's pages go out, through
+/// its profile's proxy when it has one, and not at all while that proxy is not connected. `Err`
+/// is the sentence for the status line then, which says what to do instead.
+fn agent_for(route: AppRoute, limit: Duration) -> Result<ureq::Agent, String> {
+    match route.refusal() {
+        Some(refusal) => Err(format!("{refusal} {WAY_OUT}")),
+        None => route.agent(limit),
+    }
+}
+
 impl BrowserWindow {
     pub(super) fn check_release(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let check = cx.background_spawn(async { update::check() });
+        let agent = match agent_for(self.network_route(cx), ANSWER_TIME) {
+            Ok(agent) => agent,
+            Err(refusal) => {
+                self.internal_pages.status(refusal, true);
+                self.refresh_settings_page();
+                return;
+            }
+        };
+        let check = cx.background_spawn(async move { update::check_with(&agent) });
         cx.spawn_in(window, async move |view, cx| {
             let result = check.await;
             let prompt = view
@@ -105,10 +131,20 @@ impl BrowserWindow {
     /// Downloads and verifies the release, then offers to restart into it.
     fn install_release(&self, update: Available, window: &mut Window, cx: &mut Context<Self>) {
         let version = update.version.to_string();
+        // The way out is asked for again: the window's profile may have got a proxy, or lost its
+        // connection, since the check.
+        let agent = match agent_for(self.network_route(cx), ANSWER_TIME) {
+            Ok(agent) => agent,
+            Err(refusal) => {
+                self.internal_pages.status(refusal, true);
+                self.refresh_settings_page();
+                return;
+            }
+        };
         self.internal_pages
             .status(format!("Downloading Sid {version}…"), false);
         self.refresh_settings_page();
-        let download = cx.background_spawn(async move { update::download(&update) });
+        let download = cx.background_spawn(async move { update::download(&update, &agent) });
         cx.spawn_in(window, async move |view, cx| {
             let result = download.await;
             let prompt = view
@@ -150,5 +186,33 @@ impl BrowserWindow {
             }
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_closed_route_has_no_agent_and_says_what_to_do_instead() {
+        let refusal = agent_for(AppRoute::Closed, ANSWER_TIME).expect_err("nothing may be sent");
+        assert_eq!(
+            refusal,
+            "The profile’s proxy is not connected, so nothing was sent from this computer. \
+             Open the releases page and download the release there."
+        );
+        // The status line tells it in Korean as one sentence.
+        let (korean, _) =
+            crate::locale::testing::drawn_in(true, || crate::locale::message(refusal.clone()));
+        assert_ne!(korean, refusal);
+        assert!(korean.contains("릴리스 페이지"), "{korean}");
+    }
+
+    #[test]
+    fn a_direct_route_and_a_relay_route_each_have_their_agent() {
+        assert!(agent_for(AppRoute::Direct, ANSWER_TIME).is_ok());
+        let agent = agent_for(AppRoute::Relay(4000), ANSWER_TIME).expect("an agent");
+        let proxy = agent.config().proxy().expect("the relay is the proxy");
+        assert_eq!((proxy.host(), proxy.port()), ("127.0.0.1", 4000));
     }
 }

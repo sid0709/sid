@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+# A template: packaging/windows/winget.py fills in the double-brace names and writes the four manifests.
+#
+# OPEN OWNER DECISIONS: the publisher name and the copyright holder are placeholders (the LICENSE
+# of 2026-12-06 is a temporary proprietary one, holder "Sid Authors"); PublisherUrl, PackageUrl
+# and LicenseUrl are left out until Sid has a public site (the repository may stay private, and
+# the winget pipeline checks every URL it finds).
+PackageIdentifier: {{PackageIdentifier}}
+PackageVersion: {{PackageVersion}}
+PackageLocale: en-US
+Publisher: Sid
+PackageName: Sid
+License: Proprietary
+Copyright: Copyright (c) 2026 Sid Authors
+ShortDescription: Chromium-based web browser
+Description: >-
+  Sid is a tabbed web browser. Chromium draws the pages; tabs, profiles, bookmarks, history and
+  settings are handled by Sid's own Rust core. Sid keeps several profiles, opens private windows,
+  blocks ads and trackers, and has a side panel with an assistant that works with the page you
+  are viewing.
+Tags:
+- browser
+- chromium
+- internet
+- web
+- web-browser
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

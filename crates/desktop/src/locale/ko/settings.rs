@@ -10,7 +10,9 @@
 //! and the messages of the status line.
 
 mod browsing;
+mod codecs;
 mod common;
+mod extensions;
 mod more;
 mod privacy;
 mod system;
@@ -24,6 +26,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         .or_else(|| browsing::word(english))
         .or_else(|| privacy::word(english))
         .or_else(|| system::word(english))
+        .or_else(|| extensions::word(english))
+        .or_else(|| codecs::word(english))
+        .or_else(|| extensions::word(english))
 }
 
 /// Korean words to find a Settings page by, beside the English words of its entry.

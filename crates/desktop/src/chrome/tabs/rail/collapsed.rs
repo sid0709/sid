@@ -14,7 +14,7 @@ use crate::{
     icons::icon,
     lively::Palette,
     sidebar::composer::tip,
-    window::BrowserWindow,
+    window::{BrowserWindow, tab_drag::Axis},
 };
 
 use super::{
@@ -31,13 +31,19 @@ pub(crate) fn collapsed(
     let active = browser.tabs.active().map(|tab| tab.id);
     let pinned: Vec<_> = browser.tabs.visible().filter(|tab| tab.pinned).collect();
     let many_workspaces = browser.workspace_names().count() > 1;
+    browser
+        .tab_drag
+        .rects
+        .note_scroller(&browser.tab_drag.collapsed_scroll);
     div()
         .id("collapsed-rail")
+        .relative()
         .w(px(COLLAPSED_WIDTH))
         .h_full()
         .flex_none()
         .flex()
         .flex_col()
+        .child(browser.tab_drag.rects.strip().absolute().size_full())
         .on_hover(cx.listener(|view, hovered, window, cx| view.hover_rail(*hovered, window, cx)))
         .on_mouse_down(
             gpui::MouseButton::Right,
@@ -92,7 +98,9 @@ pub(crate) fn collapsed(
                         "collapsed-tabs",
                         tiles(browser, palette, cx),
                         new_tab_tile(palette, cx),
-                    ),
+                        &browser.tab_drag.collapsed_scroll,
+                    )
+                    .child(browser.tab_drag.rects.viewport().absolute().size_full()),
                     // The workspace the tabs are in, when there is more than one.
                     div().flex_none().when(many_workspaces, |foot| {
                         foot.child(workspace_tile(browser, palette, cx))
@@ -135,7 +143,8 @@ fn pin_tile(
         tab,
         Some(tab.id) == active,
         false,
-        browser.tabs.is_selected(tab.id),
+        browser.tab_look(tab.id, Axis::Down),
+        12.,
         palette,
         cx,
     )
@@ -143,7 +152,6 @@ fn pin_tile(
     .h(px(TILE))
     .flex_none()
     .justify_center()
-    .rounded(px(12.))
     .bg(rgb(palette.surface))
     .shadow(palette.tab_lift())
     .child(tab_icon(tab, browser, 20., palette.ink, palette, false))
@@ -190,7 +198,8 @@ fn tile(
         tab,
         selected,
         slot.closing,
-        browser.tabs.is_selected(tab.id),
+        browser.tab_look(tab.id, Axis::Down),
+        10.,
         palette,
         cx,
     )

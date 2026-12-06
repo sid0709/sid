@@ -54,6 +54,9 @@ impl MessagePump {
         if state.stopped.get() {
             return;
         }
+        if self.runtime.is_quitting() {
+            crate::extensions::close_strays();
+        }
         let mut retired = state.retired.take();
         for batch in &mut retired {
             for page in &mut batch.pages {

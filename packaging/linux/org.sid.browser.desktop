@@ -1,0 +1,29 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Sid
+GenericName=Web Browser
+GenericName[ko]=웹 브라우저
+Comment=Access the Internet
+Comment[ko]=인터넷에 액세스
+Keywords=web;browser;internet;chromium;
+Keywords[ko]=웹;브라우저;인터넷;
+Exec=sid %U
+TryExec=sid
+Icon=org.sid.browser
+Terminal=false
+StartupNotify=true
+StartupWMClass=org.sid.browser
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[ko]=새 창
+Exec=sid --new-window
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Name[ko]=새 시크릿 창
+Exec=sid --new-private-window

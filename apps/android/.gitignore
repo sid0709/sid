@@ -1,0 +1,19 @@
+# The repo root .gitignore already covers .gradle/, local.properties and every build/ folder. That includes
+# app/build/generated/sid, where prepare.sh puts the generated Kotlin bindings and the native libraries:
+# they are not tracked, run prepare.sh after a fresh clone.
+
+# Android Studio and IntelliJ
+.idea/
+*.iml
+
+# Kotlin Gradle plugin session files
+.kotlin/
+
+# Native build output and profiler captures
+.cxx/
+.externalNativeBuild/
+/captures/
+
+# Never commit a signing key
+*.jks
+*.keystore

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sid_window_background">#1C1B1F</color>
+
+    <style name="Theme.Sid" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sid_window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

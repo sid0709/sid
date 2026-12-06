@@ -1,0 +1,27 @@
+# EXAMPLE, not installed by anything and not tested on a real system.
+#
+# The AppImage cannot ship an AppArmor profile: it is a single file that runs from a temporary
+# FUSE mount (/tmp/.mount_<name><random>), and a profile belongs in /etc/apparmor.d, which only
+# root can write. On Ubuntu 24.04 and later the restriction on unprivileged user namespaces then
+# stops Chromium's sandbox ("No usable sandbox!"). Pick ONE of these:
+#
+#   1. Install the .deb instead (it brings /etc/apparmor.d/sid).
+#   2. Keep the AppImage and let root add this profile:
+#        sudo cp sid-appimage.example /etc/apparmor.d/sid-appimage
+#        sudo apparmor_parser -r /etc/apparmor.d/sid-appimage
+#      The path below matches the mount directory the AppImage runtime uses; if your TMPDIR is
+#      somewhere else, change it.
+#   3. Turn the restriction off for the whole machine (weakens a security feature of Ubuntu):
+#        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+#      To keep it after a restart, write the same setting into a file in /etc/sysctl.d.
+#
+# Do not start Sid with --no-sandbox: it removes Chromium's process sandbox.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile sid-appimage /tmp/.mount_*/usr/lib/sid/sid flags=(unconfined) {
+  userns,
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/sid-appimage>
+}

@@ -11,7 +11,8 @@ mod collapsed;
 mod flyout;
 
 use gpui::{
-    Context, Div, FontWeight, ObjectFit, SharedString, Stateful, Window, div, prelude::*, px, rgb,
+    Context, Div, FontWeight, ObjectFit, ScrollHandle, SharedString, Stateful, Window, div,
+    prelude::*, px, rgb,
 };
 
 use crate::{
@@ -79,6 +80,7 @@ pub(crate) fn vertical(
                 view.show_context(Popup::TabBar, event.position, window, cx);
             }),
         )
+        .child(browser.tab_drag.rects.strip().absolute().size_full())
         .child(
             div()
                 .w(px(TABS_WIDTH))
@@ -228,13 +230,16 @@ fn half<E: Styled>(button: E, along: Along, second: bool) -> E {
 }
 
 /// A list that scrolls, and a button after its last row. While the rows are shorter than the room
-/// the button follows them; when they fill it the list scrolls and the button stays in view.
+/// the button follows them; when they fill it the list scrolls and the button stays in view. The
+/// list scrolls by `scroll`, which a tab dragged to its ends scrolls too.
 fn list_then_button<E: IntoElement>(
     id: &'static str,
     rows: impl IntoIterator<Item = E>,
     button: impl IntoElement,
+    scroll: &ScrollHandle,
 ) -> Div {
     div()
+        .relative()
         .flex_initial()
         .min_h_0()
         .flex()
@@ -245,6 +250,7 @@ fn list_then_button<E: IntoElement>(
                 .flex_initial()
                 .min_h_0()
                 .overflow_y_scroll()
+                .track_scroll(scroll)
                 .flex()
                 .flex_col()
                 .gap(px(2.))
@@ -378,11 +384,15 @@ fn favorites(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWind
 /// after the last of them. When the tabs fill the sidebar the list scrolls and the button stays
 /// where it is.
 fn tab_list(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    let rects = &browser.tab_drag.rects;
+    rects.note_scroller(&browser.tab_drag.rail_scroll);
     list_then_button(
         "vertical-tabs",
         list::sections(browser, palette, cx),
         new_tab(palette, cx),
+        &browser.tab_drag.rail_scroll,
     )
+    .child(rects.viewport().absolute().size_full())
     .mb(px(8.))
 }
 
@@ -559,7 +569,13 @@ fn footer(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>
                             view.switch_workspace(index, window, cx)
                         }))
                         .on_drop(cx.listener(move |view, dragged: &DraggedTab, window, cx| {
-                            if view.tabs.move_to_workspace(dragged.0, index) {
+                            // The tabs dragged are this one, or the picked ones when it is one of them.
+                            view.tab_drop_taken();
+                            let mut moved = false;
+                            for id in view.tabs.targets(dragged.0) {
+                                moved |= view.tabs.move_to_workspace(id, index);
+                            }
+                            if moved {
                                 view.selection_changed(window, cx);
                             }
                         }))
@@ -637,7 +653,12 @@ mod tests {
                     _ => tab,
                 }
             });
-            let list = list_then_button("test-list", rows, stand_in("plus", TAB_ROW).mt(px(2.)));
+            let list = list_then_button(
+                "test-list",
+                rows,
+                stand_in("plus", TAB_ROW).mt(px(2.)),
+                &ScrollHandle::new(),
+            );
             div()
                 .w(px(TABS_WIDTH))
                 .h(px(300.))

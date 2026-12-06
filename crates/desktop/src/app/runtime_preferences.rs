@@ -80,6 +80,10 @@ impl RuntimeSettings {
         self.update(|preferences| preferences.block_autoplay = block);
     }
 
+    pub(crate) fn set_runtime_style(&mut self, style: browser_core::RuntimeStyle) {
+        self.update(|preferences| preferences.runtime_style = style);
+    }
+
     pub(crate) fn set_reduce_motion(&mut self, reduce: bool) {
         self.update(|preferences| preferences.reduce_motion = reduce);
         crate::chrome::motion::refresh(reduce);

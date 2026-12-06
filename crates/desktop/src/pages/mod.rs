@@ -166,6 +166,7 @@ impl Pages {
             state.snapshot.background_apps = runtime.background_apps;
             state.snapshot.ui_language = runtime.ui_language;
             state.snapshot.block_autoplay = runtime.block_autoplay;
+            state.snapshot.runtime_style = runtime.runtime_style;
             state.snapshot.reduce_motion = runtime.reduce_motion;
             state.snapshot.policy = policy;
             state.snapshot.profile_id = profile_info.id;

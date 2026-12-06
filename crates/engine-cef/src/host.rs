@@ -1,14 +1,14 @@
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
 #[cfg(target_os = "macos")]
-pub(crate) use macos::PageHost;
+pub(crate) use macos::{InspectorHost, PageHost};
 
 #[cfg(target_os = "windows")]
 pub(crate) mod capture;
 #[cfg(target_os = "windows")]
 mod windows;
 #[cfg(target_os = "windows")]
-pub(crate) use windows::PageHost;
+pub(crate) use windows::{InspectorHost, PageHost};
 
 #[cfg(target_os = "linux")]
 pub(crate) use crate::offscreen::PageHost;

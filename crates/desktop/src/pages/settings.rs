@@ -91,7 +91,7 @@ pub(super) fn page(
             ("downloads", "downloads/history") => {
                 library::downloads(&request.downloads, &snap.preferences.downloads)
             }
-            ("extensions", _) => extensions::page(&request.extensions, snap.guest),
+            ("extensions", _) => extensions::page(&request.extensions, snap),
             _ => sections::section(path, url, snap),
         };
         (

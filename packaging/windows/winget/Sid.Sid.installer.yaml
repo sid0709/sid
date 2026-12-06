@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+# A template: packaging/windows/winget.py fills in the double-brace names and writes the four manifests.
+#
+# The package is the per-user MSI of packaging/windows/build_msi.py: no administrator rights, so
+# the scope is user and elevation is prohibited. winget runs it silently with `wix` switches.
+# The ProductCode of an MSI changes with every version; build_msi.py derives it from the version
+# and the architecture (sidwin_common.product_code), and winget.py writes the same one here, so
+# winget can match an installed Sid to this entry. The UpgradeCode never changes (Sid.wxs).
+PackageIdentifier: {{PackageIdentifier}}
+PackageVersion: {{PackageVersion}}
+InstallerLocale: en-US
+InstallerType: wix
+Scope: user
+UpgradeBehavior: install
+ElevationRequirement: elevationProhibited
+# What Sid registers for: web addresses and web page files (no leading dots, no colons).
+Protocols:
+- http
+- https
+FileExtensions:
+- htm
+- html
+- shtml
+- xht
+- xhtml
+ReleaseDate: {{ReleaseDate}}
+Installers:
+# BEGIN INSTALLER (winget.py repeats this block for each architecture that has an MSI in SHA256SUMS)
+- Architecture: {{Architecture}}
+  InstallerUrl: {{InstallerUrl}}
+  InstallerSha256: {{InstallerSha256}}
+  ProductCode: '{{ProductCode}}'
+  AppsAndFeaturesEntries:
+  - DisplayName: Sid
+    Publisher: Sid
+    DisplayVersion: {{ProductVersion}}
+    ProductCode: '{{ProductCode}}'
+    UpgradeCode: '{{UpgradeCode}}'
+# END INSTALLER
+ManifestType: installer
+ManifestVersion: 1.10.0

@@ -21,6 +21,8 @@ enum Button {
     Bookmarks,
     History,
     Share,
+    /// The `n`th extension the person pinned (`window::extensions`).
+    Extension(usize),
     Menu(Popup),
 }
 
@@ -43,6 +45,23 @@ fn shown(browser: &BrowserWindow) -> Vec<Button> {
     .collect()
 }
 
+/// The round buttons before the menu with the extensions the person pinned among them, which
+/// stand before the menu of extensions, as in Chrome.
+fn buttons(browser: &BrowserWindow) -> Vec<Button> {
+    let mut buttons = shown(browser);
+    let pinned = browser.extension_bar.pinned().len();
+    let at = [Popup::Extensions, Popup::Shields, Popup::Profile]
+        .into_iter()
+        .find_map(|popup| {
+            buttons
+                .iter()
+                .position(|button| *button == Button::Menu(popup))
+        })
+        .unwrap_or(buttons.len());
+    buttons.splice(at..at, (0..pinned).map(Button::Extension));
+    buttons
+}
+
 fn shows_agent(browser: &BrowserWindow) -> bool {
     browser.uses_ai() && browser.profile.preferences.toolbar.agent
 }
@@ -50,7 +69,7 @@ fn shows_agent(browser: &BrowserWindow) -> bool {
 pub(super) fn width(browser: &BrowserWindow, compact: bool, horizontal: bool) -> f32 {
     let stride = MENU_BUTTON_SIZE + MENU_BUTTON_GAP;
     // The chosen buttons and the menu.
-    let buttons = shown(browser).len() as f32 + 1.;
+    let buttons = buttons(browser).len() as f32 + 1.;
     let mut width = buttons * stride - MENU_BUTTON_GAP;
     if browser.kind.is_private() && horizontal {
         width += PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP;
@@ -116,8 +135,11 @@ pub(super) fn render(
                     .on_click(cx.listener(|view, _, window, cx| view.show_full_agent(window, cx))),
             )
         })
-        .children(shown(browser).into_iter().map(|button| {
+        .children(buttons(browser).into_iter().map(|button| {
             let page = match button {
+                Button::Extension(index) => {
+                    return crate::window::extensions::button(browser, index, palette, cx);
+                }
                 Button::Downloads => ("download-circle", "sid://settings/downloads/history"),
                 Button::Bookmarks => ("bookmarks-stack", "sid://settings/bookmarks"),
                 Button::History => ("history", "sid://settings/history"),

@@ -119,6 +119,28 @@ impl BrowserWindow {
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
                 }
+                Operation::SetRuntimeStyle(chrome) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_runtime_style(if chrome {
+                            browser_core::RuntimeStyle::Chrome
+                        } else {
+                            browser_core::RuntimeStyle::Alloy
+                        });
+                    self.internal_pages
+                        .status("Extensions change when Sid starts again.", false);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
+                Operation::PinExtension(id, pin) => {
+                    let done = self.engine.set_extension_pinned(&id, pin);
+                    if !done {
+                        self.internal_pages
+                            .status("Chromium would not change the toolbar's extensions.", true);
+                    }
+                    self.refresh_extensions(true);
+                    self.refresh_settings_page();
+                    cx.notify();
+                }
                 Operation::SetShortcut(name, keys) => {
                     match crate::shortcuts::set(&name, &keys) {
                         Ok(()) => self

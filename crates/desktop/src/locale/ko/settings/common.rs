@@ -67,8 +67,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Crash reports stored on this computer." => "이 컴퓨터에 저장된 비정상 종료 보고서입니다.",
         "Crashes" => "비정상 종료",
         // Open-source notices.
-        "This browser. MIT or Apache-2.0, as you choose." => {
-            "이 브라우저입니다. MIT 또는 Apache-2.0 중 원하는 라이선스를 선택할 수 있습니다."
+        "This browser. All rights reserved; the notice is in the LICENSE file that ships with Sid." => {
+            "이 브라우저입니다. 모든 권리는 보유자에게 있으며, 고지문은 Sid와 함께 제공되는 LICENSE 파일에 있습니다."
         }
         "The browser engine. BSD-3-Clause, with the licenses of its own components in CREDITS.html." => {
             "브라우저 엔진입니다. BSD-3-Clause 라이선스이며, 자체 구성요소의 라이선스는 CREDITS.html에 있습니다."
