@@ -96,6 +96,7 @@ struct SendToDeviceSheet: View {
         }
         .presentationDetents([.medium, .large])
         .task {
+            await store.refreshAccount()
             let sync = store.sync
             devices = await Task.detached(priority: .userInitiated) { readDevices(sync) }.value
         }

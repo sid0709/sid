@@ -13,6 +13,7 @@ final class BrowserStore: ObservableObject {
     let https: MobileHttps
     let downloadList: MobileDownloads
     let sync: MobileSync
+    let account: AccountController
 
     /// The tabs of the set in front, the tab in front, private mode.
     @Published private(set) var state: MobileState
@@ -72,6 +73,7 @@ final class BrowserStore: ObservableObject {
         https = MobileHttps()
         downloadList = MobileDownloads(path: support.appendingPathComponent("downloads.json").path)
         sync = MobileSync()
+        account = AccountController(sync: sync)
         state = browser.state()
         settings = library.settings()
         savedSession = session
@@ -412,9 +414,22 @@ final class BrowserStore: ObservableObject {
 
     // MARK: Scene
 
-    func sceneBecameActive() { updater.updateIfDue() }
+    func sceneBecameActive() {
+        updater.updateIfDue()
+        account.start { [weak self] in
+            guard let self, !state.privateMode else { return nil }
+            return browser.syncTabs()
+        }
+    }
+
+    func refreshAccount() async {
+        guard !state.privateMode else { return }
+        await account.resume()
+        await account.refresh(tabs: browser.syncTabs())
+    }
 
     func sceneLeftForeground() {
+        account.stop()
         capturePreview()
         refresh()
     }

@@ -1,11 +1,11 @@
-//! The seam for the accounts and encrypted-sync client library (`crates/account`, built apart):
-//! "Tabs from your other devices" and "Send to device". This crate has no networking for either.
-//! A provider written in Rust or in Swift or Kotlin is handed to `MobileSync::set_provider`, and
-//! the screens call `MobileSync`. The flag `sync_enabled` is off (the Cargo feature `sync`
-//! turns it on) and, off, `MobileSync` shows nothing and sends nothing whatever a provider
-//! says, so no screen or share action for it appears.
+//! The mobile account client and the common account, open tabs and send-tab UI interface.
 
-use std::sync::{Arc, Mutex, MutexGuard};
+mod account_client;
+
+use account_client::MobileAccount;
+pub(crate) use account_client::MobileOpenTab;
+
+use std::sync::{Arc, Mutex};
 
 /// Whether sync is built in. It stays off until the sync client is wired in.
 const SYNC_ENABLED: bool = cfg!(feature = "sync");
@@ -31,10 +31,10 @@ pub struct MobileRemoteTab {
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Error)]
 pub enum SyncError {
     NotSignedIn,
-    /// Sync is not built in, or its servers could not be reached.
+    /// Sync is disabled, the server is unreachable, or the credential store is unavailable.
     Unavailable,
     Failed {
-        message: String,
+        reason: String,
     },
 }
 
@@ -43,7 +43,7 @@ impl std::fmt::Display for SyncError {
         match self {
             Self::NotSignedIn => formatter.write_str("not signed in"),
             Self::Unavailable => formatter.write_str("sync is not available"),
-            Self::Failed { message } => write!(formatter, "sync failed: {message}"),
+            Self::Failed { reason } => write!(formatter, "sync failed: {reason}"),
         }
     }
 }
@@ -93,10 +93,11 @@ pub struct MobileSync {
 }
 
 impl MobileSync {
-    fn provider(&self) -> MutexGuard<'_, Arc<dyn SyncProvider>> {
+    fn provider(&self) -> Arc<dyn SyncProvider> {
         self.provider
             .lock()
             .unwrap_or_else(|error| error.into_inner())
+            .clone()
     }
 }
 
@@ -111,7 +112,14 @@ impl MobileSync {
 
     /// Hands over the sync client.
     pub fn set_provider(&self, provider: Arc<dyn SyncProvider>) {
-        *self.provider() = provider;
+        *self
+            .provider
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = provider;
+    }
+
+    pub fn set_account(&self, account: Arc<MobileAccount>) {
+        self.set_provider(account);
     }
 
     pub fn enabled(&self) -> bool {
@@ -150,7 +158,7 @@ impl MobileSync {
         }
         if !crate::omnibox::is_web_page(address.clone()) {
             return Err(SyncError::Failed {
-                message: "only web pages can be sent".into(),
+                reason: "only web pages can be sent".into(),
             });
         }
         self.provider().send_tab(device_id, title, address)

@@ -93,7 +93,7 @@ final class BridgeTests: XCTestCase {
     }
 
     func testSyncIsOffAndSendsNothing() {
-        XCTAssertFalse(syncEnabled())
+        XCTAssertTrue(syncEnabled())
         let sync = MobileSync()
         XCTAssertFalse(sync.signedIn())
         XCTAssertTrue(sync.devices().isEmpty)

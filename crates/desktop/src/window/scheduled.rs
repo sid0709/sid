@@ -67,6 +67,14 @@ pub(super) struct Hosted {
     failure: Option<String>,
 }
 
+pub(super) struct ScheduledRunView<'a> {
+    pub(super) tab: TabId,
+    pub(super) title: &'a str,
+    pub(super) step: &'a str,
+    pub(super) waiting: bool,
+    pub(super) elapsed: u64,
+}
+
 /// What the person is told when a run ends for what the approvals do not cover.
 const NEEDS_YOU: &str = "The task needs you";
 
@@ -75,10 +83,9 @@ impl BrowserWindow {
     pub(crate) fn can_host_scheduled(&self) -> bool {
         !self.closing
             && self.profile_id.is_some()
-            && !self.kind.is_private()
-            && self.scheduled.is_none()
-            && self.full_run.is_none()
-            && !self.sidebar.has_run()
+            && self.uses_ai()
+            && self.runs.scheduled.is_none()
+            && self.run_slot_available()
             && !self.private_lock.locked()
     }
 
@@ -107,9 +114,11 @@ impl BrowserWindow {
             &self.profile.preferences,
         );
         match started {
-            Ok(Started { run, asks, folder, .. }) => {
+            Ok(Started {
+                run, asks, folder, ..
+            }) => {
                 let record = RunRecord::started(&task.id, &task.title(), occurrence, now);
-                self.scheduled = Some(Hosted {
+                self.runs.scheduled = Some(Hosted {
                     schedule: task.id.clone(),
                     title: task.title(),
                     sites: task.sites.clone(),
@@ -143,7 +152,7 @@ impl BrowserWindow {
         popup: Option<TabId>,
         address: &str,
     ) -> bool {
-        let Some(hosted) = &self.scheduled else {
+        let Some(hosted) = &self.runs.scheduled else {
             return false;
         };
         if hosted.tab != opener {
@@ -153,7 +162,10 @@ impl BrowserWindow {
         if let Some(popup) = popup {
             self.engine.refuse_popup(popup);
         }
-        if followed && let Some(address) = web_address(address) {
+        if followed
+            && address_allowed(&hosted.sites, address)
+            && let Some(address) = web_address(address)
+        {
             self.engine
                 .command(opener, browser_core::NavigationCommand::Load(address));
         }
@@ -162,13 +174,24 @@ impl BrowserWindow {
 
     /// The tab of the scheduled run, which stays loaded while it works.
     pub(super) fn scheduled_tab(&self) -> Option<TabId> {
-        self.scheduled.as_ref().map(|hosted| hosted.tab)
+        self.runs.scheduled.as_ref().map(|hosted| hosted.tab)
+    }
+
+    pub(super) fn scheduled_run_view(&self) -> Option<ScheduledRunView<'_>> {
+        let run = self.runs.scheduled.as_ref()?;
+        Some(ScheduledRunView {
+            tab: run.tab,
+            title: &run.title,
+            step: run.steps.last().map_or("", String::as_str),
+            waiting: !run.waiting.is_empty(),
+            elapsed: run.run.elapsed(),
+        })
     }
 
     /// Parks the run's page out of the window so that it works while another tab is in front.
     /// True when it is parked, so that the background slot is left as it is.
     pub(super) fn park_scheduled(&mut self, window: &mut Window) -> bool {
-        let Some(hosted) = &self.scheduled else {
+        let Some(hosted) = &self.runs.scheduled else {
             return false;
         };
         let tab = hosted.tab;
@@ -199,7 +222,7 @@ impl BrowserWindow {
         if let Err(error) = self
             .engine
             .prepare_background(tab, &address, parent, viewport)
-            && let Some(hosted) = &mut self.scheduled
+            && let Some(hosted) = &mut self.runs.scheduled
         {
             hosted.failure = Some(error.to_string());
         }
@@ -208,19 +231,19 @@ impl BrowserWindow {
 
     /// Carries the run on: what the person decided, what the run asks, what it reports.
     pub(super) fn poll_scheduled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(mut hosted) = self.scheduled.take() else {
+        let Some(mut hosted) = self.runs.scheduled.take() else {
             return;
         };
         let Some(profile) = self.profile_id else {
-            self.scheduled = Some(hosted);
+            self.runs.scheduled = Some(hosted);
             return;
         };
         if let Some(reason) = hosted.failure.take() {
             self.finish_scheduled(hosted, (RunStatus::Failed, reason), window, cx);
             return;
         }
-        if self.closing || self.full_run.is_some() {
-            let reason = t("Stopped because this window started another agent task.").to_owned();
+        if self.closing || !self.uses_ai() || !self.tabs.iter().any(|tab| tab.id == hosted.tab) {
+            let reason = t("Stopped by you.").to_owned();
             self.finish_scheduled(hosted, (RunStatus::Stopped, reason), window, cx);
             return;
         }
@@ -372,7 +395,7 @@ impl BrowserWindow {
             let address = item.address.clone();
             hosted.run.note_visit(hosted.tab, &address);
         }
-        self.scheduled = Some(hosted);
+        self.runs.scheduled = Some(hosted);
     }
 
     fn next_approval(&self, hosted: &mut Hosted) -> String {

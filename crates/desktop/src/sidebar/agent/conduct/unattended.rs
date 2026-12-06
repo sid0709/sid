@@ -60,7 +60,9 @@ pub(in crate::sidebar::agent) fn conduct_unattended(
         understood = sheet.summary.clone();
         intake::apply(&sheet, &mut task);
         // The sheet may name another place to start. A scheduled task starts on its own sites.
-        if task
+        if let Some(address) = unattended.start_page {
+            task.start_url = Some(address);
+        } else if task
             .start_url
             .as_deref()
             .is_none_or(|url| !browser_core::address_allowed(&unattended.gate.sites, url))
@@ -68,9 +70,6 @@ pub(in crate::sidebar::agent) fn conduct_unattended(
             task.start_url = browser_core::start_address(&unattended.gate.sites);
         }
         tell(events, &understood, &task);
-    }
-    if let Some(address) = unattended.start_page {
-        task.start_url = Some(address);
     }
     check(cancelled)?;
     let carried = intake::carried(&task, &understood);

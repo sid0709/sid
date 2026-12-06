@@ -119,9 +119,19 @@ pub(super) fn list(runs: &Path) -> String {
                 },
                 &[&started(name), &count],
             );
+            let detail = crate::window::runs::SavedResult::read(&folder).map_or_else(
+                || detail.plain().to_owned(),
+                |run| {
+                    format!(
+                        "{} · {}",
+                        crate::locale::t(run.ending.label()),
+                        detail.plain()
+                    )
+                },
+            );
             row_link(
                 task(&folder),
-                detail,
+                data(&detail),
                 &format!("sid://settings/system/runs?run={name}"),
             )
         })
@@ -134,11 +144,18 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
         return card(&row("No such run", "", ""));
     }
     let folder = runs.join(name);
-    let Some(trace) = trace(&folder) else {
-        return card(&row(task(&folder), "This run kept no steps.", ""));
-    };
     let mut body = row(task(&folder), started(name), "");
     body.push_str(&scheduled_header(&folder));
+    if let Some(result) = crate::window::runs::SavedResult::read(&folder) {
+        body.push_str(&format!(
+            r#"<div class="row" style="display:block"><strong>{}</strong><p>{}</p></div>"#,
+            esc(crate::locale::t(result.ending.label())),
+            esc(result.ending.summary()),
+        ));
+    }
+    let Some(trace) = trace(&folder) else {
+        return card(&(body + &row("This run kept no steps.", "", "")));
+    };
     for (number, step) in steps(&trace).into_iter().take(STEPS) {
         let status = step["status"].as_str().unwrap_or("");
         let said = step["message"]

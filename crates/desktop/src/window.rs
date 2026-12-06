@@ -54,6 +54,7 @@ mod profile_state;
 mod recently_closed;
 mod gestures;
 mod routines;
+pub(crate) mod runs;
 mod scheduled;
 mod screen;
 mod settings;
@@ -188,7 +189,7 @@ pub(crate) struct BrowserWindow {
     /// When the session was last checkpointed, and what it was then.
     last_checkpoint: Option<(std::time::Instant, String)>,
     /// The scheduled task this window runs, in a tab of its own.
-    scheduled: Option<scheduled::Hosted>,
+    runs: runs::RunManager,
     /// The steps being recorded on a page of this window, and the routine being replayed.
     recording: Option<routines::Recording>,
     replaying: Option<routines::Replaying>,
@@ -307,7 +308,7 @@ impl BrowserWindow {
             vault: None,
             last_archive_check: None,
             last_checkpoint: None,
-            scheduled: None,
+            runs: runs::RunManager::new(cx),
             recording: None,
             replaying: None,
             gestures: Default::default(),
@@ -488,6 +489,7 @@ impl BrowserWindow {
             self.sidebar.cancel_voice();
             self.sidebar
                 .stop(&mut self.engine, "Browser window closed.");
+            self.runs.stop(&mut self.engine);
             if let Some(run) = self.full_run.take() {
                 run.cleanup(&mut self.engine);
             }

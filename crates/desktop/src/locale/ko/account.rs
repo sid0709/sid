@@ -23,6 +23,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Account server address" => "계정 서버 주소",
         "Device name (optional)" => "기기 이름(선택)",
         "Sign in" => "로그인",
+        "Sign out" => "로그아웃",
+        "Email address" => "이메일 주소",
         "Create account" => "계정 만들기",
         "Keep the recovery key somewhere safe. It is needed if you forget your password." => {
             "비밀번호를 잊었을 때 필요하므로 복구 키를 안전한 곳에 보관하세요."

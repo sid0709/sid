@@ -87,7 +87,7 @@ impl Engine {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub fn download_drag_path(&self, id: u32) -> Option<PathBuf> {
         let page = self.pages.get(&self.active?)?;
-        if page.address().split(['?', '#']).next()? != "sid://settings/downloads/history" {
+        if crate::scheme::internal_address(&page.address()) != "sid://settings/downloads/history" {
             return None;
         }
         finished_drag_path(self.download_path(id)?)

@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tabs from other devices and Send to device. Shown only when sync is built in. Every name starts with sync_. -->
 <resources>
+    <string name="sync_account">Sid account</string>
+    <string name="sync_server">Server address</string>
+    <string name="sync_email">Email</string>
+    <string name="sync_password">Password</string>
+    <string name="sync_new_password">New password</string>
+    <string name="sync_sign_in">Sign in</string>
+    <string name="sync_sign_out">Sign out</string>
+    <string name="sync_create_account">Create an account</string>
+    <string name="sync_recover_account">Recover account</string>
+    <string name="sync_account_failed">Sid could not complete this action. Check your connection and account details, then try again.</string>
+    <string name="sync_recovery_key">Recovery key</string>
+    <string name="sync_recovery_keep">Save this key somewhere safe. Sid shows it once and uses it to recover your account.</string>
+    <string name="sync_recovery_saved">I saved it</string>
+    <string name="sync_copy_key">Copy key</string>
+    <string name="sync_share_tabs">Sync open tabs</string>
+    <string name="sync_share_tabs_detail">Share your regular tabs with other devices on this Sid account.</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_received_notifications">Notify me about received tabs</string>
+    <string name="sync_received_title">Received tabs</string>
+    <string name="sync_received_empty">No tabs have been sent to this device.</string>
+    <string name="sync_received_notification">Open your Sid account to see the tabs you received.</string>
+    <string name="sync_dismiss_received">Dismiss</string>
     <string name="sync_remote_tabs_title">Tabs from your other devices</string>
     <string name="sync_refresh">Refresh</string>
     <string name="sync_not_signed_in">Sign in to Sid to see the tabs open on your other devices.</string>

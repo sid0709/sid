@@ -317,6 +317,19 @@ impl BrowserWindow {
     fn begin_agent_run(&mut self, tab: TabId, text: String, cx: &mut Context<Self>) -> bool {
         self.dismiss_popup();
         self.sidebar.history_open = false;
+        let occupied = self.background_run_owns(tab);
+        if occupied || !self.run_slot_available() {
+            self.sidebar.append(Entry::Activity(
+                crate::locale::t(if occupied {
+                    "This tab already has an agent task."
+                } else {
+                    "All background run slots are in use."
+                })
+                .into(),
+            ));
+            cx.notify();
+            return false;
+        }
         if cx.global::<AgentHub>().provider().is_err() {
             self.sidebar.has_key = false;
             self.sidebar.append(Entry::User(text.clone()));

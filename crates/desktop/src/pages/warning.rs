@@ -46,6 +46,7 @@ p { margin: 0 0 14px; }
 .back { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 22px; border-radius: 999px; background: var(--danger); color: var(--on-danger); font-weight: 600; text-decoration: none; }
 .small { margin-top: 26px; color: var(--muted); font-size: 13px; }
 .small p { margin-bottom: 8px; }
+.small a { color: inherit; }
 .proceed { margin: 0; }
 .proceed button { all: unset; color: var(--muted); font-size: 13px; text-decoration: underline; cursor: pointer; }
 .back:focus-visible, .proceed button:focus-visible { outline: 2px solid var(--danger); outline-offset: 3px; }
@@ -189,6 +190,11 @@ mod tests {
         assert!(html.contains("Potentially deceptive site"));
         assert!(html.contains("Advisory provided by Google"));
         assert!(html.contains("https://docs.cloud.google.com/web-risk/docs/advisory"));
+        let ((status, html), missing) =
+            crate::locale::testing::drawn_in(true, || render(&warning(later), true));
+        assert_eq!(status, 200);
+        assert!(html.contains("Google에서 제공한 경고"));
+        assert!(missing.is_empty(), "{missing:?}");
         assert_eq!(render(&warning(1), true).0, 404);
         assert!(
             !render(&warning_address(url, Threat::Phishing), true)

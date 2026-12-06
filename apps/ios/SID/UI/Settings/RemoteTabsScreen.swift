@@ -56,6 +56,7 @@ struct RemoteTabsScreen: View {
                 }
         }
         .task(id: reloads) {
+            await store.refreshAccount()
             let sync = store.sync
             loaded = await Task.detached(priority: .userInitiated) { readRemoteTabs(sync) }.value
         }

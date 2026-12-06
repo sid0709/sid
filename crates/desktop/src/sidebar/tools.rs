@@ -15,23 +15,30 @@ pub(crate) enum SideTool {
     Bookmarks,
     ReadingList,
     History,
+    Runs,
 }
 
-const TOOLS: [(SideTool, &str); 4] = [
+const TOOLS: [(SideTool, &str); 5] = [
     (SideTool::Chat, "Sid"),
     (SideTool::Bookmarks, "Bookmarks"),
     (SideTool::ReadingList, "Reading List"),
     (SideTool::History, "History"),
+    (SideTool::Runs, "Runs"),
 ];
 
 /// Pages of history the panel lists.
 const HISTORY: usize = 100;
 
 impl Sidebar {
+    pub(crate) fn is_runs_open(&self) -> bool {
+        self.open && self.tool == SideTool::Runs
+    }
+
     pub(super) fn tools_row(&self, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
         div()
             .flex_none()
             .flex()
+            .flex_wrap()
             .gap(px(4.))
             .px(px(12.))
             .pb(px(6.))
@@ -64,6 +71,7 @@ impl Sidebar {
     ) -> Div {
         let mut list = div().flex().flex_col().gap(px(2.));
         let pages: Vec<(Option<String>, Link)> = match self.tool {
+            SideTool::Runs => return browser.render_runs(palette, cx),
             SideTool::Chat => Vec::new(),
             SideTool::Bookmarks => bookmarks(&browser.profile.bookmarks),
             SideTool::ReadingList => browser

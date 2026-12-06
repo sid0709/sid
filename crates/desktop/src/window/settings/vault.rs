@@ -190,7 +190,7 @@ impl BrowserWindow {
             files: !folders,
             directories: folders,
             multiple: true,
-            prompt: Some("Import".into()),
+            prompt: Some(crate::locale::t("Import").into()),
         });
         cx.spawn_in(window, async move |_, cx| {
             let Ok(Ok(Some(paths))) = picker.await else {

@@ -84,10 +84,7 @@ mod tests {
             snap.preferences.gestures.action("DR"),
             GestureAction::ReopenTab
         );
-        assert!(snap.change_gestures(
-            "gesture-set",
-            form(&[("pattern", "L"), ("value", "none")])
-        ));
+        assert!(snap.change_gestures("gesture-set", form(&[("pattern", "L"), ("value", "none")])));
         assert_eq!(snap.preferences.gestures.action("L"), GestureAction::None);
         assert!(snap.change_gestures("gestures-reset", form(&[("value", "reset")])));
         assert_eq!(snap.preferences.gestures.action("L"), GestureAction::Back);

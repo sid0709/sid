@@ -556,7 +556,11 @@ mod tests {
         // Taken from the profile, the settings have the level and not the seed.
         let captured = serde_json::to_value(ProfileSettings::capture(&source)).unwrap();
         assert_eq!(captured["preferences"]["web"]["fingerprint"], "strong");
-        assert!(captured["preferences"]["web"].get("fingerprint_seed").is_none());
+        assert!(
+            captured["preferences"]["web"]
+                .get("fingerprint_seed")
+                .is_none()
+        );
         assert_eq!(captured["preferences"]["web"]["zoom"], 125);
 
         // Nor does the seed reach the archive's bytes, whatever carries it.

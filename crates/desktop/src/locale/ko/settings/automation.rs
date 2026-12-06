@@ -3,7 +3,57 @@
 
 /// The Korean for a text of those.
 pub(super) fn word(english: &str) -> Option<&'static str> {
-    scheduled(english).or_else(|| routines(english))
+    scheduled(english)
+        .or_else(|| routines(english))
+        .or_else(|| gestures(english))
+}
+
+fn gestures(english: &str) -> Option<&'static str> {
+    Some(match english {
+        // The entry in the list of Settings pages.
+        "Mouse Gestures" => "마우스 제스처",
+        "Hold the right mouse button and drag to go back, forward, or open and close tabs." => {
+            "마우스 오른쪽 버튼을 누른 채 드래그해 뒤로·앞으로 가거나 탭을 열고 닫습니다."
+        }
+        // The page.
+        "Mouse gestures" => "마우스 제스처",
+        "Hold the right mouse button and drag the mouse to go back, forward, or open and close a tab. A plain right click still opens the page menu. The page shows the path of the mouse while you drag." => {
+            "마우스 오른쪽 버튼을 누른 채 드래그해 뒤로·앞으로 가거나 탭을 열고 닫습니다. 그냥 오른쪽 버튼을 클릭하면 이전처럼 페이지 메뉴가 열립니다. 드래그하는 동안 페이지에 마우스가 지나간 경로가 표시됩니다."
+        }
+        "Drag distance" => "드래그 거리",
+        "How far the mouse must move before it counts as a gesture. A shorter drag is a plain right click." => {
+            "마우스를 얼마나 움직여야 제스처로 인정할지 정합니다. 이보다 짧게 움직이면 그냥 오른쪽 클릭으로 처리됩니다."
+        }
+        "Short" => "짧게",
+        "Normal" => "보통",
+        "Long" => "길게",
+        "Longer" => "더 길게",
+        "One stroke" => "한 번 드래그",
+        "Two strokes" => "두 번 연속 드래그",
+        "What each gesture does" => "제스처별 동작",
+        "Drag the way the arrows point. Two arrows are two strokes in a row, such as down and then right." => {
+            "화살표 방향으로 드래그하세요. 화살표가 두 개이면 아래로 갔다가 오른쪽으로 가는 것처럼 두 방향으로 연달아 드래그합니다."
+        }
+        "Reset gestures" => "제스처 초기화",
+        "Go back to the four strokes Sid starts with: back, forward, new tab and close tab." => {
+            "Sid의 기본 제스처 네 가지(뒤로, 앞으로, 새 탭, 탭 닫기)로 되돌립니다."
+        }
+        "Reset" => "초기화",
+        "What the gesture does" => "제스처 동작",
+        // What a gesture can do.
+        "Nothing" => "없음",
+        "Back" => "뒤로",
+        "Forward" => "앞으로",
+        "New tab" => "새 탭",
+        "Close tab" => "탭 닫기",
+        "Reload" => "새로고침",
+        "Reopen closed tab" => "닫은 탭 다시 열기",
+        "Previous tab" => "이전 탭",
+        "Next tab" => "다음 탭",
+        "Scroll to top" => "맨 위로 스크롤",
+        "Scroll to bottom" => "맨 아래로 스크롤",
+        _ => return None,
+    })
 }
 
 fn scheduled(english: &str) -> Option<&'static str> {

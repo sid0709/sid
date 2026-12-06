@@ -27,7 +27,9 @@ from __future__ import annotations
 
 import argparse
 import base64
+import filecmp
 import hashlib
+import importlib.util
 import json
 import mmap
 import os
@@ -46,7 +48,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "third_party/cef/manifest.toml"
@@ -57,7 +59,13 @@ AUTOMATE_URL = "https://raw.githubusercontent.com/chromiumembedded/cef/{branch}/
 CHROMIUM_TEXT_URL = "https://chromium.googlesource.com/chromium/src/+/refs/tags/{version}/{path}?format=TEXT"
 MARKER = ".sid-cef-build"
 GIB = 1024 ** 3
-STAGES = ["preflight", "tools", "update", "sync", "configure", "build", "distrib", "install", "verify"]
+# The stages in order. To add one: put its name here, give it a branch in run_stage (what it does) and describe_stage (what the
+# dry run says), and a fingerprint in `fingerprint` if its result depends on settings. Or write a hooks.py (see ENGINE below).
+STAGES = ["preflight", "check", "tools", "update", "sync", "engine", "configure", "build", "distrib", "install", "verify"]
+# A stage that runs again does not make the stages after it run again, for these (they only look or fetch tools).
+NO_CASCADE = ("preflight", "check", "tools")
+# Sid's own changes to CEF and Chromium (stream P): patches, new files, headers, a checker and hooks. See the section below.
+ENGINE = Path(__file__).resolve().parent / "engine"
 # Set for every command of the build; the dry run prints them once, not on each line.
 COMMON_ENV = ("DEPOT_TOOLS_UPDATE", "GN_DEFINES", "GN_OUT_CONFIGS", "CEF_ARCHIVE_FORMAT", "DEPOT_TOOLS_WIN_TOOLCHAIN",
               "CEF_INSTALL_SYSROOT")
@@ -437,6 +445,9 @@ class Options:
     adopt_xcode: bool = False
     verbose: bool = False
     automate_sha256: str = ""
+    engine_dir: Optional[Path] = None
+    compile_first: bool = False
+    skip_check: bool = False
 
 
 @dataclass
@@ -451,6 +462,11 @@ class Context:
     @property
     def work(self) -> Path:
         return self.options.work_dir
+
+    @property
+    def engine(self) -> Path:
+        """Where Sid's own changes to CEF and Chromium are (packaging/cef-build/engine unless --engine-dir)."""
+        return self.options.engine_dir or ENGINE
 
     @property
     def depot_tools(self) -> Path:
@@ -564,6 +580,12 @@ def stage_steps(ctx: Context, stage: str) -> List[Step]:
     options, host, pins = ctx.options, ctx.host, ctx.pins
     env = ctx.environment()
     python = sys.executable
+    if stage == "check":
+        checker = ctx.engine / "check_patches.py"
+        if not checker.is_file() or not sid_patches(ctx.engine, host):
+            return []
+        return [Step(stage, "do Sid's patches fit this CEF and Chromium (nothing is downloaded but public source files)?",
+                     [python, str(checker), "--cef-version", pins.cef_version, "--system", host.os], ctx.engine)]
     if stage == "tools":
         steps: List[Step] = []
         if not ctx.depot_tools.exists():
@@ -809,6 +831,8 @@ def fingerprint(ctx: Context, stage: str) -> str:
         parts["gn"] = format_gn_defines(ctx.gn)
         parts["thinlto"] = ctx.resources.thinlto_jobs
         parts["targets"] = list(ctx.targets)
+    if stage in ("check", "engine", "configure", "build", "distrib", "install", "verify"):
+        parts["engine"] = engine_fingerprint(ctx)
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -968,6 +992,311 @@ def fetch_automate(ctx: Context, say=print) -> str:
     return digest
 
 
+# ---- Sid's engine changes (stream P) -----------------------------------------------------------
+#
+# packaging/cef-build/engine/ holds what Sid adds to CEF and Chromium, in the layout of the reference app's engine. Nothing in it is
+# needed to build: with no patches and no files these functions do nothing and the build is CEF's with the codecs turned on.
+#
+#   patches/<part>/chromium/*.patch   changes to Chromium's own files (paths relative to chromium/src, made with `git diff --no-prefix`)
+#   patches/<part>/cef/*.patch        changes to CEF's files (paths relative to chromium/src/cef)
+#   src/<part>/<path in the tree>     new files, copied into chromium/src as they are (src/common/cef/libcef/x.cc -> chromium/src/cef/libcef/x.cc)
+#   include/                          headers shared with the app, copied into chromium/src/cef/libcef/browser/sid/
+#   REVISION                          a number raised on every change; it is kept in sid-build.json and CEF/CODECS.txt
+#   check_patches.py                  `--cef-version <full> --system <os>`: exits 0 when every patch fits that Chromium and CEF
+#   hooks.py                          optional: before(ctx, stage, say) and after(ctx, stage, say) are called around every stage
+#
+# <part> is `common` (every system) or the system's own (`macos`, `windows`, `linux`); a patch's name is in one place only. The stages:
+#   check   before anything big is downloaded: check_patches.py (skipped by --skip-check, and when there is no checker or no patch)
+#   engine  after the sync: take back the patches that changed since they went in, copy the files, put the patches in CEF's own patch list
+#           (chromium/src/cef/patch/patch.cfg), where CEF's patcher applies them after its own when `configure` runs it
+#   build   with --compile-first, Sid's own files are compiled before the rest, so that an error shows in minutes, not hours in
+
+ENGINE_IGNORED = {".DS_Store", "__pycache__"}
+INCLUDE_DESTINATION = Path("cef/libcef/browser/sid")
+PATCH_BEGIN = "# BEGIN Sid (packaging/cef-build/build.py): Sid's patches, applied after CEF's own."
+PATCH_END = "# END Sid"
+
+
+def engine_parts(host: Host) -> Tuple[str, str]:
+    """The parts of engine/patches and engine/src that a system's build takes: every system's, then its own."""
+    return ("common", host.os)
+
+
+def engine_files(base: Path) -> List[Path]:
+    """The files below `base`, sorted, without the debris of editors and Python."""
+    if not base.is_dir():
+        return []
+    return sorted(path for path in base.rglob("*")
+                  if path.is_file() and not (set(path.parts) & ENGINE_IGNORED) and path.suffix != ".pyc")
+
+
+def sid_source_files(engine: Path, host: Host) -> List[Tuple[Path, Path]]:
+    """(destination below chromium/src, file in the engine folder) for every new file of Sid's, the system's own over the common one."""
+    destinations: Dict[Path, Path] = {}
+    for part in engine_parts(host):
+        base = engine / "src" / part
+        for path in engine_files(base):
+            destinations[path.relative_to(base)] = path
+    include = engine / "include"
+    for path in engine_files(include):
+        destinations[INCLUDE_DESTINATION / path.relative_to(include)] = path
+    return sorted(destinations.items())
+
+
+def sid_patches(engine: Path, host: Host) -> List[Tuple[str, str, Path]]:
+    """(kind, file name, path) of Sid's patches for a system: Chromium's, then CEF's, each by name, every system's and the system's own as
+    one list. The same name in two parts is an error: a patch is in one place."""
+    found: List[Tuple[str, str, Path]] = []
+    for kind in ("chromium", "cef"):
+        named: Dict[str, Path] = {}
+        for part in engine_parts(host):
+            folder = engine / "patches" / part / kind
+            if not folder.is_dir():
+                continue
+            for path in sorted(folder.glob("*.patch")):
+                if path.name in named:
+                    raise Failure(f"engine/patches: {kind}/{path.name} is both a patch of every system and one of {part}'s; a patch is in one place.")
+                named[path.name] = path
+        found += [(kind, name, named[name]) for name in sorted(named)]
+    return found
+
+
+def registered_name(kind: str, file_name: str) -> str:
+    """How CEF's patch list knows a patch of Sid's: sid_<kind>_<name>, without .patch."""
+    return f"sid_{kind}_{file_name[:-len('.patch')]}"
+
+
+def engine_revision(engine: Path) -> str:
+    revision = engine / "REVISION"
+    if not revision.is_file():
+        return ""
+    lines = revision.read_text().strip().splitlines()
+    return lines[0].strip() if lines else ""
+
+
+def engine_fingerprint(ctx: Context) -> str:
+    """What Sid's engine folder amounts to for this system; empty when there is nothing, so that a build without it keeps its fingerprints."""
+    patches = sid_patches(ctx.engine, ctx.host)
+    files = sid_source_files(ctx.engine, ctx.host)
+    revision = engine_revision(ctx.engine)
+    hooks = ctx.engine / "hooks.py"
+    if not (patches or files or revision or hooks.is_file()):
+        return ""
+    digest = hashlib.sha256()
+    for kind, name, path in patches:
+        digest.update(registered_name(kind, name).encode() + b"\0" + path.read_bytes() + b"\0")
+    for destination, path in files:
+        digest.update(str(destination).encode() + b"\0" + path.read_bytes() + b"\0")
+    digest.update(revision.encode())
+    if hooks.is_file():
+        digest.update(hooks.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def engine_summary(ctx: Context) -> Optional[dict]:
+    """What the build record says of Sid's engine changes, or None when there are none."""
+    patches = sid_patches(ctx.engine, ctx.host)
+    files = sid_source_files(ctx.engine, ctx.host)
+    revision = engine_revision(ctx.engine)
+    if not (patches or files or revision):
+        return None
+    return {"revision": revision, "patches": [registered_name(kind, name) for kind, name, _ in patches], "files": len(files),
+            "fingerprint": engine_fingerprint(ctx)}
+
+
+def patch_config_with(text: str, entries: Sequence[Tuple[str, str]]) -> str:
+    """CEF's patch.cfg with Sid's block replaced by one for `entries` ((registered name, kind) in order), or without any."""
+    start = text.find("# BEGIN Sid")
+    if start >= 0:
+        end = text.find(PATCH_END, start)
+        text = text[:start] + (text[end + len(PATCH_END):] if end >= 0 else "")
+    text = text.rstrip("\n") + "\n"
+    if not entries:
+        return text
+    lines = [PATCH_BEGIN, "patches += ["]
+    for registered, kind in entries:
+        lines.append(f"  {{'name': '{registered}', 'path': 'cef'}}," if kind == "cef" else f"  {{'name': '{registered}'}},")
+    lines += ["]", PATCH_END]
+    return text + "\n".join(lines) + "\n"
+
+
+def patch_files(path: Path) -> Set[str]:
+    """The files a patch changes (its `+++` lines)."""
+    return set(re.findall(r"^\+\+\+ (\S+)", path.read_text(errors="replace"), re.MULTILINE))
+
+
+def take_back_changed_patches(ctx: Context, say=print) -> List[str]:
+    """CEF's patcher skips a patch it can read as applied and stops on one it can neither read nor apply, so a patch of Sid's that changed
+    since it went in, or that changes lines of a file CEF's own patches changed, comes out of the tree first, last one first, and the patcher
+    applies it again. (The reference app's note of 2026-11-05: a patch that shared a file with CEF's stopped every build after the first.)"""
+    applied = ctx.cef_src / "patch" / "patches"
+    if not applied.is_dir():
+        return []
+    current = {registered_name(kind, name): path for kind, name, path in sid_patches(ctx.engine, ctx.host)}
+    cef_files: Set[str] = set()
+    for path in applied.glob("*.patch"):
+        if not path.name.startswith("sid_"):
+            cef_files |= patch_files(path)
+    taken: List[str] = []
+    for path in sorted(applied.glob("sid_*.patch"), reverse=True):
+        kind = "chromium" if path.name.startswith("sid_chromium_") else "cef"
+        now = current.get(path.stem)
+        changed = now is None or not filecmp.cmp(str(path), str(now), shallow=False)
+        if not changed and not (kind == "chromium" and patch_files(path) & cef_files):
+            continue
+        tree = ctx.src if kind == "chromium" else ctx.cef_src
+        text = path.read_bytes()
+        reverse = ["git", "apply", "-p0", "--ignore-whitespace", "--reverse"]
+        # A run that stopped earlier may have taken it out already.
+        if subprocess.run(reverse + ["--check"], cwd=str(tree), input=text, stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode == 0:
+            subprocess.run(reverse, cwd=str(tree), input=text, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            taken.append(path.name)
+            say(f"    taken back, for the patcher to apply again: {path.name}")
+    return taken
+
+
+def register_sid_patches(ctx: Context, say=print) -> List[str]:
+    """Puts Sid's patches into CEF's patch folder as sid_<kind>_<name>.patch and into its patch list after CEF's own; a patch that is no
+    longer in the engine folder is dropped. Returns the registered names."""
+    applied = ctx.cef_src / "patch" / "patches"
+    config = ctx.cef_src / "patch" / "patch.cfg"
+    if not applied.is_dir() or not config.is_file():
+        raise Failure(f"There is no CEF checkout with a patch folder at {ctx.cef_src}: run the update stage first.")
+    for stale in applied.glob("sid_*.patch"):
+        stale.unlink()
+    entries: List[Tuple[str, str]] = []
+    for kind, name, path in sid_patches(ctx.engine, ctx.host):
+        registered = registered_name(kind, name)
+        shutil.copyfile(str(path), str(applied / f"{registered}.patch"))
+        entries.append((registered, kind))
+    config.write_text(patch_config_with(config.read_text(), entries))
+    return [registered for registered, _ in entries]
+
+
+def copy_sid_files(ctx: Context, say=print) -> int:
+    """Copies Sid's new files into the Chromium tree. A file that is the same is left alone (its time stays, so ninja does not compile it
+    again). Returns how many changed."""
+    changed = 0
+    for destination, source in sid_source_files(ctx.engine, ctx.host):
+        target = ctx.src / destination
+        data = source.read_bytes()
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        shutil.copymode(str(source), str(target))
+        changed += 1
+    return changed
+
+
+def run_engine(ctx: Context, say=print) -> None:
+    """The engine stage: Sid's patches and files into the checkout, before CEF's patcher runs (configure)."""
+    patches = sid_patches(ctx.engine, ctx.host)
+    files = sid_source_files(ctx.engine, ctx.host)
+    has_tree = (ctx.cef_src / "patch" / "patch.cfg").is_file()
+    if not patches and not files and not has_tree:
+        say("    no engine changes of Sid's in " + str(ctx.engine) + ": CEF is built as it is")
+        return
+    if not has_tree:
+        raise Failure(f"There is no CEF checkout at {ctx.cef_src}: run the update stage first.")
+    take_back_changed_patches(ctx, say)
+    copied = copy_sid_files(ctx, say)
+    names = register_sid_patches(ctx, say)
+    revision = engine_revision(ctx.engine)
+    say(f"    Sid's engine{(' revision ' + revision) if revision else ''}: {len(names)} patches registered, {copied} of {len(files)} files copied")
+
+
+def run_check(ctx: Context, logs: Path, say=print) -> None:
+    """The check stage: the checker of Sid's patches, before anything big is downloaded."""
+    steps = stage_steps(ctx, "check")
+    if ctx.options.skip_check:
+        say("    --skip-check: Sid's patches are not checked")
+        return
+    if not steps:
+        if sid_patches(ctx.engine, ctx.host):
+            say(f"    WARNING: Sid has patches but there is no {ctx.engine / 'check_patches.py'}: nobody checks that they fit before the download")
+        else:
+            say("    no patches of Sid's to check")
+        return
+    for step in steps:
+        run_step(ctx, step, logs / f"check-{time.strftime('%Y%m%d-%H%M%S')}.log", say)
+
+
+def choose_early_targets(listing: str, names: Set[str]) -> List[str]:
+    """From the output of `ninja -t targets all`, the object files whose source is called one of `names` (a name without its suffix)."""
+    wanted: Set[str] = set()
+    for line in listing.splitlines():
+        target = line.split(":")[0]
+        if target.endswith(".o") and os.path.splitext(os.path.basename(target))[0] in names:
+            wanted.add(target)
+    return sorted(wanted)
+
+
+def early_names(ctx: Context) -> Set[str]:
+    """The C++ files of Sid's: its new files and the Chromium and CEF files its patches change."""
+    names: Set[str] = set()
+    for destination, _ in sid_source_files(ctx.engine, ctx.host):
+        if destination.suffix in (".cc", ".mm"):
+            names.add(destination.stem)
+    for _, _, path in sid_patches(ctx.engine, ctx.host):
+        for changed in re.findall(r"^\+\+\+ ([^\t\n]+)", path.read_text(errors="replace"), re.MULTILINE):
+            if changed.endswith((".cc", ".mm")):
+                names.add(os.path.splitext(os.path.basename(changed))[0])
+    return names
+
+
+def run_compile_first(ctx: Context, log: Path, say=print) -> None:
+    """--compile-first: builds the object files of Sid's own C++ before the rest, so that a patch or a file that no longer fits this Chromium
+    fails a few minutes into the build. (The reference app saw one build compile everything twice with this, for a reason not found; it is
+    off unless asked for.)"""
+    names = early_names(ctx)
+    if not names:
+        say("    --compile-first: Sid has no C++ of its own to compile first")
+        return
+    ninja = ctx.src / "third_party" / "ninja" / ("ninja.exe" if ctx.host.os == "windows" else "ninja")
+    listing = run_capture([str(ninja) if ninja.is_file() else "ninja", "-C", str(ctx.out), "-t", "targets", "all"], timeout=600)
+    targets = choose_early_targets(listing, names)
+    if not targets:
+        raise Failure("--compile-first: Sid's files are not among the build's targets (the build files do not list them: cef/BUILD.gn).")
+    say(f"    compiling Sid's own files first ({len(targets)} files)")
+    run_step(ctx, Step("build", "Sid's own files first", [autoninja_name(ctx.host), "-j", str(ctx.resources.jobs), "-C",
+                                                          str(ctx.out.relative_to(ctx.src)), *targets], ctx.src, ctx.environment()), log, say)
+
+
+_HOOKS: Dict[str, object] = {}
+
+
+def engine_hooks(engine: Path):
+    """The module engine/hooks.py, loaded once, or None. Its functions before(ctx, stage, say) and after(ctx, stage, say) are optional."""
+    key = str(engine)
+    if key not in _HOOKS:
+        module = None
+        path = engine / "hooks.py"
+        if path.is_file():
+            try:
+                spec = importlib.util.spec_from_file_location("sid_engine_hooks", path)
+                module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+                sys.modules["sid_engine_hooks"] = module
+                spec.loader.exec_module(module)  # type: ignore[union-attr]
+            except Exception as error:
+                raise Failure(f"{path} could not be loaded: {error}")
+        _HOOKS[key] = module
+    return _HOOKS[key]
+
+
+def call_hook(ctx: Context, name: str, stage: str, say=print) -> None:
+    module = engine_hooks(ctx.engine)
+    function = getattr(module, name, None) if module is not None else None
+    if not callable(function):
+        return
+    try:
+        function(ctx, stage, say)
+    except Failure:
+        raise
+    except Exception as error:
+        raise Failure(f"engine/hooks.py {name}() for the {stage} stage failed: {error}")
+
+
 # ---- distrib → install ------------------------------------------------------------------------
 
 def sha1_file(path: Path) -> str:
@@ -1097,6 +1426,7 @@ def build_record(ctx: Context, archive_name: str, sha1: str) -> dict:
         "archive": archive_name,
         "sha1": sha1,
         "codecs": {"h264": True, "aac": True, "widevine_cdm": False},
+        "engine": engine_summary(ctx),
         "built": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "tools": {"python": platform.python_version(), "xcode": run_capture(["xcodebuild", "-version"]).replace("\n", ", ")
                   if platform.system() == "Darwin" else ""},
@@ -1278,6 +1608,11 @@ def print_plan(ctx: Context, say=print) -> None:
     say(f"  result      {ctx.sdk_dir}")
     say(f"  GN_DEFINES  {format_gn_defines(ctx.gn)}")
     say(f"  GN_OUT_CONFIGS {ctx.host.out_name}; targets {' '.join(ctx.targets)}")
+    summary = engine_summary(ctx)
+    if summary is None:
+        say(f"  Sid's engine changes: none ({ctx.engine} has no patches or files)")
+    else:
+        say(f"  Sid's engine changes: revision {summary['revision'] or '?'}, {len(summary['patches'])} patches, {summary['files']} files ({ctx.engine})")
     if ctx.options.profile == "official":
         link = f"ThinLTO link threads {ctx.resources.thinlto_jobs or 'all (Chromium default)'}"
     else:
@@ -1294,6 +1629,19 @@ def describe_stage(ctx: Context, stage: str, say=print) -> None:
     say(f"[{stage}]")
     if stage == "preflight":
         say("    checks of the machine (disk, memory, Xcode and its SDK against Chromium's, tools, network); nothing is changed")
+    elif stage == "check":
+        steps = stage_steps(ctx, stage)
+        for step in steps:
+            say(f"    {step.shown(full=False)}")
+        if not steps:
+            say("    nothing to check: Sid has no patches, or there is no check_patches.py in the engine folder")
+        say("    (before anything big is downloaded; --skip-check leaves it out)")
+    elif stage == "engine":
+        patches = sid_patches(ctx.engine, ctx.host)
+        files = sid_source_files(ctx.engine, ctx.host)
+        say("    take back Sid's patches that changed since they went in, copy Sid's files into chromium/src,")
+        say("    put Sid's patches in CEF's patch list (chromium/src/cef/patch/patch.cfg) after CEF's own")
+        say(f"    now: {len(patches)} patches ({', '.join(registered_name(k, n) for k, n, _ in patches) or 'none'}), {len(files)} files")
     elif stage == "tools":
         if not ctx.depot_tools.exists():
             for step in stage_steps(ctx, stage):
@@ -1308,6 +1656,11 @@ def describe_stage(ctx: Context, stage: str, say=print) -> None:
         say(f"    then set the ThinLTO link threads to {ctx.resources.thinlto_jobs} in build/config/compiler/BUILD.gn"
             if ctx.options.profile == "official" and ctx.resources.thinlto_jobs else "    (no ThinLTO thread limit to set)")
         say(f"    gn gen out/{ctx.host.out_name}  (only after that edit)")
+    elif stage == "build":
+        if ctx.options.compile_first:
+            say("    first: compile Sid's own C++ files and the files its patches change (their targets are found in build.ninja)")
+        for step in stage_steps(ctx, stage):
+            say(f"    {step.shown(full=False)}")
     elif stage == "install":
         say(f"    unpack {ctx.pins.archive_name(ctx.host)} from {ctx.distrib_dir}, lay it out as download-cef does, write archive.json,")
         say(f"    index-{ctx.host.index_key}.json and sid-build.json under {ctx.install_dir}")
@@ -1360,7 +1713,9 @@ def run_pipeline(ctx: Context, say=print) -> int:
             began = time.time()
             state.mark(stage, "running", started=time.strftime("%Y-%m-%d %H:%M:%S"))
             try:
+                call_hook(ctx, "before", stage, say)
                 run_stage(ctx, state, stage, say)
+                call_hook(ctx, "after", stage, say)
             except (Failure, SystemExit) as error:
                 state.mark(stage, "failed", error=str(error))
                 raise
@@ -1369,7 +1724,7 @@ def run_pipeline(ctx: Context, say=print) -> int:
                 say(f"\nStopped during {stage}. Run the same command again to go on from there.")
                 return 130
             state.mark(stage, "done", seconds=round(time.time() - began), fingerprint=fingerprint(ctx, stage))
-            if stage not in ("preflight", "tools"):
+            if stage not in NO_CASCADE:
                 ran_before = True
             if options.stop_after == stage:
                 say(f"Stopped after {stage}, as asked.")
@@ -1401,6 +1756,12 @@ def run_stage(ctx: Context, state: State, stage: str, say) -> None:
         if not ok and not ctx.options.force:
             raise Failure("Something above must be fixed first (--force goes on anyway).")
         return
+    if stage == "check":
+        run_check(ctx, logs, say)
+        return
+    if stage == "engine":
+        run_engine(ctx, say)
+        return
     if stage == "tools":
         for step in stage_steps(ctx, stage):
             run_step(ctx, step, logs / f"tools-{stamp}.log", say)
@@ -1416,6 +1777,8 @@ def run_stage(ctx: Context, state: State, stage: str, say) -> None:
             restored, result = thinlto_patch_text(path.read_text(), None)
             if result == "restored":
                 path.write_text(restored)
+    if stage == "build" and ctx.options.compile_first:
+        run_compile_first(ctx, logs / f"{stage}-{stamp}.log", say)
     for step in stage_steps(ctx, stage):
         run_step(ctx, step, logs / f"{stage}-{stamp}.log", say)
     if stage == "configure":
@@ -1528,6 +1891,10 @@ def parse_options(argv: Optional[Sequence[str]] = None) -> Tuple[Options, argpar
     parser.add_argument("--adopt-xcode", action="store_true", help="accept another Xcode than the build folder was made with (compiles everything again)")
     parser.add_argument("--verbose", action="store_true", help="show every line of the commands' output")
     parser.add_argument("--automate-sha256", default="", help="refuse an automate-git.py that does not have this sha256")
+    parser.add_argument("--engine-dir", type=Path, help="Sid's engine changes (patches, files, hooks); default: packaging/cef-build/engine")
+    parser.add_argument("--skip-check", action="store_true", help="do not run the engine folder's check_patches.py before the download")
+    parser.add_argument("--compile-first", action="store_true",
+                        help="build Sid's own C++ files before the rest, to find a patch that does not fit in minutes (off: see run_compile_first)")
     args = parser.parse_args(argv)
     if args.status:
         args.command = "status"
@@ -1537,7 +1904,9 @@ def parse_options(argv: Optional[Sequence[str]] = None) -> Tuple[Options, argpar
         index=args.index, jobs=args.jobs, thinlto_jobs=args.thinlto_jobs, low_memory=args.low_memory,
         caffeinate=not args.no_caffeinate, target=args.target, pgo=False if args.no_pgo else None, gn_defines=args.gn_define,
         retries=max(0, args.retries), redo=args.redo, only=args.only, stop_after=args.stop_after, dry_run=args.dry_run,
-        yes=args.yes, force=args.force, adopt_xcode=args.adopt_xcode, verbose=args.verbose, automate_sha256=args.automate_sha256)
+        yes=args.yes, force=args.force, adopt_xcode=args.adopt_xcode, verbose=args.verbose, automate_sha256=args.automate_sha256,
+        engine_dir=args.engine_dir.expanduser().resolve() if args.engine_dir else None, compile_first=args.compile_first,
+        skip_check=args.skip_check)
     return options, args
 
 

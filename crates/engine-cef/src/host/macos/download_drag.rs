@@ -8,7 +8,9 @@ use cocoa::{
     foundation::{NSPoint, NSRect, NSSize},
 };
 use objc::{
-    class, declare::ClassDecl, msg_send,
+    class,
+    declare::ClassDecl,
+    msg_send,
     runtime::{Class, Object, Protocol, Sel},
     sel, sel_impl,
 };
@@ -53,7 +55,8 @@ pub(super) fn begin(view: id, path: &Path) -> bool {
         let _: () = msg_send![item, setDraggingFrame: bounds contents: icon];
         let items: id = msg_send![class!(NSArray), arrayWithObject: item];
         let _: () = msg_send![item, release];
-        let session: id = msg_send![view, beginDraggingSessionWithItems: items event: event source: source()];
+        let session: id =
+            msg_send![view, beginDraggingSessionWithItems: items event: event source: source()];
         !session.is_null()
     }
 }
@@ -82,7 +85,7 @@ fn drag_event(app: id, window: id) -> id {
 
 fn source() -> id {
     static CLASS: OnceLock<&'static Class> = OnceLock::new();
-    let class = CLASS.get_or_init(|| {
+    CLASS.get_or_init(|| {
         let mut class = ClassDecl::new("SidDownloadDragSource", class!(NSObject))
             .expect("Sid registers the download drag source once");
         if let Some(protocol) = Protocol::get("NSDraggingSource") {
@@ -101,11 +104,15 @@ fn source() -> id {
     thread_local! {
         static SOURCE: id = unsafe { msg_send![*CLASS.get().expect("drag source class"), new] };
     }
-    let _ = class;
     SOURCE.with(|source| *source)
 }
 
-extern "C" fn drag_operations(_source: &Object, _selector: Sel, _session: id, context: isize) -> usize {
+extern "C" fn drag_operations(
+    _source: &Object,
+    _selector: Sel,
+    _session: id,
+    context: isize,
+) -> usize {
     // NSDragOperationCopy and NSDraggingContextOutsideApplication.
     usize::from(context == 0)
 }

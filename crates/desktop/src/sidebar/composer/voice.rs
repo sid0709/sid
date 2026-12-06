@@ -45,6 +45,24 @@ enum Phase {
     Finishing(Instant),
 }
 
+impl Phase {
+    fn listen(&mut self, now: Instant) -> bool {
+        if matches!(self, Self::Starting(_)) {
+            *self = Self::Listening(now);
+            return true;
+        }
+        false
+    }
+
+    fn finish(&mut self, now: Instant) -> bool {
+        if matches!(self, Self::Finishing(_)) {
+            return false;
+        }
+        *self = Self::Finishing(now);
+        true
+    }
+}
+
 struct Draft {
     original: String,
     displayed: String,
@@ -287,11 +305,11 @@ impl BrowserWindow {
         }
         let notice = loop {
             match capture.session.event() {
-                Ok(Event::Listening) if matches!(capture.phase, Phase::Starting(_)) => {
-                    capture.phase = Phase::Listening(Instant::now());
-                    cx.notify();
+                Ok(Event::Listening) => {
+                    if capture.phase.listen(Instant::now()) {
+                        cx.notify();
+                    }
                 }
-                Ok(Event::Listening) => {}
                 Ok(Event::Transcript { text, finished }) => {
                     if let Some(text) = capture.draft.update(&text) {
                         self.sidebar
@@ -324,8 +342,7 @@ impl BrowserWindow {
 
 impl Capture {
     fn stop(&mut self) {
-        if !matches!(self.phase, Phase::Finishing(_)) {
-            self.phase = Phase::Finishing(Instant::now());
+        if self.phase.finish(Instant::now()) {
             self.session.stop();
         }
     }
@@ -333,7 +350,17 @@ impl Capture {
 
 #[cfg(test)]
 mod tests {
-    use super::Draft;
+    use super::{Draft, Instant, Phase};
+
+    #[test]
+    fn a_late_listening_event_cannot_restart_a_stopping_capture() {
+        let now = Instant::now();
+        let mut phase = Phase::Starting(now);
+        assert!(phase.finish(now));
+        assert!(!phase.listen(now));
+        assert!(!phase.finish(now));
+        assert!(matches!(phase, Phase::Finishing(_)));
+    }
 
     #[test]
     fn dictation_replaces_its_hypothesis_and_preserves_the_typed_draft() {

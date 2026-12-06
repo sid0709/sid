@@ -43,6 +43,7 @@ import org.sid.browser.BrowserStore
 import org.sid.browser.R
 import uniffi.sid_mobile.MobileRemoteTab
 import uniffi.sid_mobile.displayHost
+import uniffi.sid_mobile.isWebPage
 
 /** What the screen shows: the answer is read off the main thread, as a real sync client may be slow. */
 private sealed interface RemoteTabsState {
@@ -85,8 +86,8 @@ private fun groupByDevice(tabs: List<MobileRemoteTab>): List<RemoteRow> {
 /** Reads the tabs of the other devices. A sync client that fails is shown as having nothing to show. */
 private fun readRemoteTabs(store: BrowserStore): RemoteTabsState =
     try {
-        if (store.sync.signedIn()) {
-            RemoteTabsState.Ready(groupByDevice(store.sync.remoteTabs()))
+        if (store.account?.privateMode == false && store.sync.signedIn()) {
+            RemoteTabsState.Ready(groupByDevice(store.sync.remoteTabs().filter { isWebPage(it.address) }))
         } else {
             RemoteTabsState.SignedOut
         }

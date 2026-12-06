@@ -35,7 +35,14 @@ pub enum Kind {
 }
 
 /// A provider's address and login.
-pub struct Upstream {
+pub struct Upstream(Provider);
+
+enum Provider {
+    Configured(Configured),
+    Sid(Arc<crate::sid::Protection>),
+}
+
+struct Configured {
     kind: Kind,
     host: String,
     port: u16,
@@ -48,16 +55,22 @@ pub struct Upstream {
 
 impl Upstream {
     pub fn new(kind: Kind, host: &str, port: u16, user: &str, password: &str) -> Self {
-        Self {
+        Self(Provider::Configured(Configured {
             kind,
             host: host.trim().to_owned(),
             port,
             user: user.to_owned(),
             password: password.to_owned(),
             plain: AtomicBool::new(false),
-        }
+        }))
     }
 
+    pub fn sid(protection: Arc<crate::sid::Protection>) -> Self {
+        Self(Provider::Sid(protection))
+    }
+}
+
+impl Configured {
     fn has_login(&self) -> bool {
         !self.user.is_empty() || !self.password.is_empty()
     }
@@ -80,6 +93,10 @@ pub(crate) async fn connect(upstream: &Upstream, host: &str, port: u16) -> io::R
 }
 
 async fn connect_now(upstream: &Upstream, host: &str, port: u16) -> io::Result<Stream> {
+    let upstream = match &upstream.0 {
+        Provider::Configured(upstream) => upstream,
+        Provider::Sid(protection) => return protection.open(host, port).await,
+    };
     match upstream.kind {
         Kind::Socks5 => {
             let mut tcp = dial(upstream).await?;
@@ -110,7 +127,7 @@ async fn connect_now(upstream: &Upstream, host: &str, port: u16) -> io::Result<S
 }
 
 /// The TCP connection to the proxy itself, whose own name is looked up here as any app would.
-async fn dial(upstream: &Upstream) -> io::Result<TcpStream> {
+async fn dial(upstream: &Configured) -> io::Result<TcpStream> {
     let tcp = TcpStream::connect((upstream.host.as_str(), upstream.port))
         .await
         .map_err(|error| {
@@ -125,7 +142,7 @@ async fn dial(upstream: &Upstream) -> io::Result<TcpStream> {
 
 async fn socks5_open<S: AsyncRead + AsyncWrite + Unpin>(
     stream: &mut S,
-    upstream: &Upstream,
+    upstream: &Configured,
     host: &str,
     port: u16,
 ) -> io::Result<()> {
@@ -231,7 +248,7 @@ async fn socks5_open<S: AsyncRead + AsyncWrite + Unpin>(
 
 async fn http_open<S: AsyncRead + AsyncWrite + Unpin>(
     stream: &mut S,
-    upstream: &Upstream,
+    upstream: &Configured,
     host: &str,
     port: u16,
 ) -> io::Result<()> {
@@ -250,6 +267,23 @@ async fn http_open<S: AsyncRead + AsyncWrite + Unpin>(
     request.push_str("\r\n");
     stream.write_all(request.as_bytes()).await?;
 
+    let (code, status_line) = http_reply(stream).await?;
+    match code {
+        200..=299 => Ok(()),
+        407 => Err(failure(if upstream.has_login() {
+            "the proxy refused the user name and password"
+        } else {
+            "the proxy asks for a user name and password"
+        })),
+        0 => Err(failure("the proxy does not speak HTTP")),
+        _ => Err(failure(format!(
+            "the proxy answered: {}",
+            status_line.trim()
+        ))),
+    }
+}
+
+pub(crate) async fn http_reply<S: AsyncRead + Unpin>(stream: &mut S) -> io::Result<(u16, String)> {
     // The answer's head, read a byte at a time so that nothing of the tunnel after it is taken.
     let mut head = Vec::with_capacity(256);
     let mut byte = [0; 1];
@@ -269,23 +303,11 @@ async fn http_open<S: AsyncRead + AsyncWrite + Unpin>(
         .nth(1)
         .and_then(|code| code.parse::<u16>().ok())
         .unwrap_or(0);
-    match code {
-        200..=299 => Ok(()),
-        407 => Err(failure(if upstream.has_login() {
-            "the proxy refused the user name and password"
-        } else {
-            "the proxy asks for a user name and password"
-        })),
-        0 => Err(failure("the proxy does not speak HTTP")),
-        _ => Err(failure(format!(
-            "the proxy answered: {}",
-            status_line.trim()
-        ))),
-    }
+    Ok((code, status_line.to_owned()))
 }
 
 /// TLS to the proxy, then CONNECT inside it.
-async fn https_open(upstream: &Upstream, host: &str, port: u16) -> io::Result<Stream> {
+async fn https_open(upstream: &Configured, host: &str, port: u16) -> io::Result<Stream> {
     let tcp = dial(upstream).await?;
     let mut tls = tls_connect(&upstream.host, tcp)
         .await

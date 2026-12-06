@@ -67,14 +67,10 @@ impl TabBrowser {
             .as_ref()
             .map(|(url, _)| url.clone())
             .unwrap_or_default();
-        let address = match &action.kind {
-            Kind::Navigate { url } => Some(web_address(url).unwrap_or_else(|| url.clone())),
-            _ => None,
-        };
-        let Some(step) = step_of(action, address.as_deref()) else {
+        let Some(verdict) = judge_action(action, &page, &gate.sites) else {
             return Ok(None);
         };
-        match browser_core::judge(step, &page, &gate.sites) {
+        match verdict {
             Verdict::Allow => Ok(None),
             Verdict::Refuse(why) => Ok(Some(why.message().to_owned())),
             Verdict::Ask(ask) => match self.ask_owner(&gate, ask, describe(action), page)? {
@@ -117,6 +113,22 @@ impl TabBrowser {
             }
         }
     }
+}
+
+/// What the policy says of an action on the page at `page`. An address is read the way the browser
+/// reads it (`web_address`: a scheme, a host, no user name), so that what is checked is what is
+/// opened; one the browser would not open is no web page. None for the kinds the browser itself
+/// refuses.
+fn judge_action(action: &Action, page: &str, sites: &[String]) -> Option<Verdict> {
+    let address = match &action.kind {
+        Kind::Navigate { url } => match web_address(url) {
+            Some(address) => Some(address),
+            None => return Some(Verdict::Refuse(browser_core::Refusal::NotWeb)),
+        },
+        _ => None,
+    };
+    let step = step_of(action, address.as_deref())?;
+    Some(browser_core::judge(step, page, sites))
 }
 
 /// An action as the policy sees it. None for the kinds the browser itself refuses.
@@ -206,7 +218,7 @@ fn describe(action: &Action) -> String {
 
 #[cfg(test)]
 mod tests {
-    use browser_core::{Ask, Sensitivity};
+    use browser_core::{Ask, Refusal, Sensitivity};
     use sid_harness::action::{Commit, Target};
 
     use super::*;
@@ -231,11 +243,7 @@ mod tests {
 
     fn verdict(action: &Action, page: &str, sites: &[&str]) -> Verdict {
         let sites: Vec<String> = sites.iter().map(|site| (*site).to_owned()).collect();
-        let address = match &action.kind {
-            Kind::Navigate { url } => Some(web_address(url).unwrap_or_else(|| url.clone())),
-            _ => None,
-        };
-        browser_core::judge(step_of(action, address.as_deref()).unwrap(), page, &sites)
+        judge_action(action, page, &sites).unwrap()
     }
 
     #[test]
@@ -281,14 +289,30 @@ mod tests {
     #[test]
     fn an_address_is_read_as_the_browser_reads_it_before_it_is_checked() {
         let go = |url: &str| Action::new("a", Kind::Navigate { url: url.into() });
+        // The address is made the way the browser makes it (the host in lower case, a path of at
+        // least a slash) before the sites are checked.
         assert_eq!(
-            verdict(&go("w.example/seoul"), "", &["w.example"]),
+            verdict(&go("HTTPS://W.Example/seoul"), "", &["w.example"]),
             Verdict::Allow
         );
         assert!(matches!(
-            verdict(&go("evil.example"), "", &["w.example"]),
-            Verdict::Refuse(_)
+            verdict(&go("https://evil.example/"), "", &["w.example"]),
+            Verdict::Refuse(Refusal::OutsideSites)
         ));
+        // The browser opens web addresses with a scheme only, so these are no address.
+        for odd in [
+            "w.example/seoul",
+            "https://me:secret@w.example/",
+            "javascript:alert(1)",
+        ] {
+            assert!(
+                matches!(
+                    verdict(&go(odd), "", &["w.example"]),
+                    Verdict::Refuse(Refusal::NotWeb)
+                ),
+                "{odd}"
+            );
+        }
         let search = Action::new("a", Kind::Search { query: "x".into() });
         assert!(matches!(
             verdict(&search, "", &["w.example"]),

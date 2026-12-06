@@ -8,7 +8,7 @@ impl BrowserWindow {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Choose a folder on your PATH".into()),
+            prompt: Some(crate::locale::t("Choose a folder on your PATH").into()),
         });
         cx.spawn_in(window, async move |view, cx| {
             let Ok(Ok(Some(mut paths))) = pick.await else {

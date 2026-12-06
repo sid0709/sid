@@ -13,6 +13,7 @@ workspace = true
 # Only the `windows` crate (pure Rust bindings, no C build script), so that this crate can be
 # type-checked from any host with `cargo check -p platform-windows --target x86_64-pc-windows-msvc`.
 [target.'cfg(windows)'.dependencies]
+windows-core = "0.61"
 windows = { version = "0.61", features = [
     "ApplicationModel_DataTransfer",
     "Foundation",

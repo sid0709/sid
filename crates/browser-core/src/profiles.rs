@@ -1,7 +1,7 @@
 use std::{io, path::Path};
 
 use crate::{
-    ProxySettings,
+    IpProtection, IpProtectionMode, ProxySettings,
     session::{load_json, save_json},
 };
 
@@ -18,6 +18,10 @@ pub struct ProfileIdentity {
     /// Where this profile's pages go out from, when not from this computer's own address.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy: Option<ProxySettings>,
+    /// The regular profile's optional authenticated Sid relay. Kept beside the custom proxy so
+    /// the route can be set before Chromium opens the profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ip_protection: Option<IpProtection>,
 }
 
 impl ProfileIdentity {
@@ -43,6 +47,7 @@ impl ProfileDirectory {
                 color: None,
                 blocks_ads: None,
                 proxy: None,
+                ip_protection: None,
             }],
             next_id: 1,
             show_on_startup: false,
@@ -74,6 +79,7 @@ impl ProfileDirectory {
             color: None,
             blocks_ads: None,
             proxy: None,
+            ip_protection: None,
         });
         Ok(id)
     }
@@ -103,7 +109,20 @@ impl ProfileDirectory {
     }
 
     pub fn set_proxy(&mut self, id: u64, proxy: Option<ProxySettings>) -> io::Result<()> {
-        self.profile_mut(id)?.proxy = proxy;
+        let profile = self.profile_mut(id)?;
+        if proxy.is_some() && profile.ip_protection.as_ref().is_some_and(|settings| settings.mode != IpProtectionMode::Off) {
+            return Err(io::Error::other("Turn off IP protection before using a profile proxy."));
+        }
+        profile.proxy = proxy;
+        Ok(())
+    }
+
+    pub fn set_ip_protection(&mut self, id: u64, settings: IpProtection) -> io::Result<()> {
+        let profile = self.profile_mut(id)?;
+        if settings.mode != IpProtectionMode::Off && profile.proxy.is_some() {
+            return Err(io::Error::other("Turn off the profile proxy before using IP protection."));
+        }
+        profile.ip_protection = (settings != IpProtection::default()).then_some(settings);
         Ok(())
     }
 
@@ -145,7 +164,7 @@ impl ProfileDirectory {
 #[cfg(test)]
 mod tests {
     use super::ProfileDirectory;
-    use crate::{ProxyKind, ProxySettings};
+    use crate::{IpProtection, IpProtectionMode, ProxyKind, ProxySettings};
 
     #[test]
     fn a_profile_keeps_its_blocking_and_proxy_and_older_files_read() {
@@ -199,5 +218,24 @@ mod tests {
         assert!(restored.get(work).is_none());
         assert_eq!(restored.last_used, 0);
         assert!(restored.add("Studio").unwrap() > work);
+    }
+
+    #[test]
+    fn ip_protection_is_per_profile_persistent_and_excludes_custom_proxies() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("profiles.json");
+        let mut directory = ProfileDirectory::load(&path, "Default".into()).unwrap();
+        assert!(directory.get(0).unwrap().ip_protection.is_none());
+        let work = directory.add("Work").unwrap();
+        let protection = IpProtection { mode: IpProtectionMode::All, relay: "https://relay.example:8443".into(), direct_on_failure: false };
+        directory.set_ip_protection(work, protection.clone()).unwrap();
+        let proxy = ProxySettings { kind: ProxyKind::Socks5, host: "proxy.example".into(), port: 1080, username: String::new() };
+        assert!(directory.set_proxy(work, Some(proxy.clone())).is_err());
+        directory.save(&path).unwrap();
+        let mut restored = ProfileDirectory::load(&path, "Default".into()).unwrap();
+        assert_eq!(restored.get(work).unwrap().ip_protection.as_ref(), Some(&protection));
+        restored.set_ip_protection(work, IpProtection::default()).unwrap();
+        restored.set_proxy(work, Some(proxy)).unwrap();
+        assert!(restored.set_ip_protection(work, protection).is_err());
     }
 }

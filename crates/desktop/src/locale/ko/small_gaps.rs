@@ -105,6 +105,52 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Use in Agent Panel" => "에이전트 패널에서 사용",
         "Drag this file to another app" => "이 파일을 다른 앱으로 드래그",
         "Run" => "실행",
+        "Guest mode" => "게스트 모드",
+        "A window with nothing of any profile in it: no sign-ins, history or bookmarks, and nothing is kept" => {
+            "게스트 창에서는 프로필의 로그인 정보, 방문 기록, 북마크를 사용하지 않습니다. 창을 닫으면 탐색 데이터가 삭제됩니다."
+        }
+        "Choose a browser bookmarks export or bookmarks data file" => {
+            "브라우저에서 내보낸 북마크 또는 북마크 데이터 파일 선택"
+        }
+        "Choose a folder on your PATH" => "PATH에 등록된 폴더 선택",
+        "Choose download folder" => "다운로드 폴더 선택",
+        "Autofill" => "자동 완성",
+        "Choose what to fill on {}." => "{}에 자동으로 입력할 항목을 선택하세요.",
+        "Fill a saved entry?" => "저장된 항목을 자동으로 입력할까요?",
+        "No enabled saved entries match this page." => {
+            "이 페이지에서 자동으로 입력할 수 있는 저장 항목이 없습니다."
+        }
+        "Import Passwords" => "비밀번호 가져오기",
+        "Open its menu again." => "해당 북마크의 메뉴를 다시 여세요.",
+        "Mouse gestures" => "마우스 제스처",
+        "Hold the right mouse button and drag the mouse to go back, forward, or open and close a tab. A plain right click still opens the page menu. The page shows the path of the mouse while you drag." => {
+            "마우스 오른쪽 버튼을 누른 채 드래그하면 뒤로 또는 앞으로 이동하거나 탭을 열고 닫을 수 있습니다. 오른쪽 버튼만 클릭하면 페이지 메뉴가 열립니다. 드래그하는 동안 포인터의 이동 경로가 표시됩니다."
+        }
+        "Drag distance" => "드래그 거리",
+        "How far the mouse must move before it counts as a gesture. A shorter drag is a plain right click." => {
+            "제스처로 인식하는 데 필요한 최소 이동 거리입니다. 이보다 짧게 드래그하면 오른쪽 클릭으로 처리됩니다."
+        }
+        "Short" => "짧게",
+        "Normal" => "보통",
+        "Long" => "길게",
+        "Longer" => "더 길게",
+        "One stroke" => "한 방향",
+        "Two strokes" => "두 방향",
+        "What each gesture does" => "제스처별 동작",
+        "Drag the way the arrows point. Two arrows are two strokes in a row, such as down and then right." => {
+            "화살표 방향으로 드래그하세요. 화살표가 두 개면 아래로 이동한 뒤 오른쪽으로 이동하는 식으로 두 방향을 이어서 그립니다."
+        }
+        "Reset gestures" => "제스처 초기화",
+        "Go back to the four strokes Sid starts with: back, forward, new tab and close tab." => {
+            "뒤로, 앞으로, 새 탭, 탭 닫기의 기본 제스처 네 가지로 되돌립니다."
+        }
+        "What the gesture does" => "제스처 동작",
+        "Close tab" => "탭 닫기",
+        "Reopen closed tab" => "닫은 탭 다시 열기",
+        "Previous tab" => "이전 탭",
+        "Next tab" => "다음 탭",
+        "Scroll to top" => "페이지 맨 위로 이동",
+        "Scroll to bottom" => "페이지 맨 아래로 이동",
         _ => return None,
     })
 }

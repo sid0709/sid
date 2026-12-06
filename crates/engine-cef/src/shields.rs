@@ -6,6 +6,7 @@
 
 mod lists;
 mod tally;
+mod tracker_hosts;
 
 use std::sync::{Arc, LazyLock, RwLock};
 
@@ -15,6 +16,7 @@ use browser_core::ShieldPreferences;
 pub use lists::{Status, load, status, update, update_if_due};
 pub(crate) use tally::ShieldTally;
 pub use tally::TallyDelta;
+pub use tracker_hosts::tracker_host;
 
 static FILTERS: RwLock<Option<Arc<Engine>>> = RwLock::new(None);
 static RULES: LazyLock<RwLock<Arc<ShieldPreferences>>> = LazyLock::new(RwLock::default);

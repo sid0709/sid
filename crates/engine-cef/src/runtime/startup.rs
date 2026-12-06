@@ -375,6 +375,9 @@ mod tests {
         let mut second = runtime.engine(Storage::Incognito(0)).unwrap();
         let other_profile = runtime.engine(Storage::Incognito(7)).unwrap();
         let guest = runtime.engine(Storage::Guest).unwrap();
+        assert!(regular.web_risk().is_some());
+        assert!(first.web_risk().is_none());
+        assert!(guest.web_risk().is_none());
         let other_guest = runtime.engine(Storage::Guest).unwrap();
 
         assert!(Rc::ptr_eq(&first.group, &second.group));

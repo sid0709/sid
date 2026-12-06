@@ -53,8 +53,8 @@ impl Pages {
                         return unchanged();
                     }
                     if action == "drag-download" {
-                        state.download_drag = download_drag_id(&form)
-                            .map(|id| (id, std::time::Instant::now()));
+                        state.download_drag =
+                            download_drag_id(&form).map(|id| (id, std::time::Instant::now()));
                         return unchanged();
                     }
                     state.snapshot.status = None;
@@ -231,4 +231,22 @@ fn missing_html(raw: &str) -> String {
         esc(t("is not a Sid address.")),
         esc(t("Open Settings")),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::download_drag_id;
+
+    #[test]
+    fn a_download_drag_post_names_one_recorded_id() {
+        assert_eq!(download_drag_id("sid_form_token=0123&value=42"), Some(42));
+        for invalid in [
+            "path=/tmp/file",
+            "value=file%3A%2F%2F%2Ftmp%2Ffile",
+            "value=42&value=43",
+            "value=-1",
+        ] {
+            assert_eq!(download_drag_id(invalid), None, "{invalid}");
+        }
+    }
 }

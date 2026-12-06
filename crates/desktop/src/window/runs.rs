@@ -5,12 +5,15 @@ mod panel;
 
 use std::{
     collections::{HashSet, VecDeque},
+    fs,
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
         mpsc::{Receiver, Sender, TryRecvError},
     },
-    time::Duration,
+    time::Instant,
 };
 
 use browser_core::{NEW_TAB, NavigationCommand, TabId, address_allowed};
@@ -29,12 +32,16 @@ use crate::{
 const MAX_ACTIVE: usize = 3;
 const MAX_FINISHED: usize = 30;
 const MAX_PROMPT_CHARS: usize = 4_000;
+const RESULT_LIMIT: usize = 64 * 1024;
+const RESULT_FILE: &str = "background-result.json";
 
 pub(super) struct RunManager {
+    pub(super) scheduled: Option<super::scheduled::Hosted>,
     input: Entity<AddressBar>,
     active: Vec<BackgroundRun>,
     finished: VecDeque<FinishedRun>,
     error: Option<String>,
+    last_elapsed_refresh: Instant,
 }
 
 struct BackgroundRun {
@@ -43,6 +50,7 @@ struct BackgroundRun {
     run: Run,
     asks: Receiver<Request>,
     trace: String,
+    directory: PathBuf,
     paused: Arc<AtomicBool>,
     deferred: Option<Event>,
     approval: Option<Approval>,
@@ -62,32 +70,81 @@ struct Approval {
     decision: Decision,
 }
 
-enum Ending {
+#[derive(serde::Deserialize, serde::Serialize)]
+pub(crate) enum Ending {
     Done(String),
     Failed(String),
     Cancelled,
+}
+
+impl Ending {
+    pub(crate) fn label(&self) -> &'static str {
+        match self {
+            Self::Done(_) => "Done",
+            Self::Failed(_) => "Failed",
+            Self::Cancelled => "Cancelled",
+        }
+    }
+
+    pub(crate) fn summary(&self) -> &str {
+        match self {
+            Self::Done(text) | Self::Failed(text) => text,
+            Self::Cancelled => "",
+        }
+    }
+
+    fn limit(&mut self) {
+        if let Self::Done(text) | Self::Failed(text) = self {
+            // Escaped JSON may need several bytes for a single input byte.
+            text.truncate(text.floor_char_boundary(RESULT_LIMIT / 8));
+        }
+    }
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+pub(crate) struct SavedResult {
+    pub(crate) ending: Ending,
+    pub(crate) elapsed: u64,
+}
+
+impl SavedResult {
+    fn write(&self, directory: &Path) -> io::Result<()> {
+        let mut file = tempfile::NamedTempFile::new_in(directory)?;
+        serde_json::to_writer(file.as_file_mut(), self)?;
+        file.as_file_mut().flush()?;
+        file.persist(directory.join(RESULT_FILE))?;
+        Ok(())
+    }
+
+    pub(crate) fn read(directory: &Path) -> Option<Self> {
+        let file = fs::File::open(directory.join(RESULT_FILE)).ok()?;
+        serde_json::from_reader(file.take(RESULT_LIMIT as u64)).ok()
+    }
 }
 
 struct FinishedRun {
     tab: TabId,
     title: String,
     trace: String,
-    ending: Ending,
-    elapsed: u64,
+    result: SavedResult,
 }
 
 impl RunManager {
     pub(super) fn new(cx: &mut Context<BrowserWindow>) -> Self {
         Self {
-            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", t("Describe a background task")).multiline(5)),
+            scheduled: None,
+            input: cx.new(|cx| {
+                AddressBar::with_placeholder(cx, "", t("Describe a background task")).multiline(5)
+            }),
             active: Vec::new(),
             finished: VecDeque::new(),
             error: None,
+            last_elapsed_refresh: Instant::now(),
         }
     }
 
-    pub(super) fn is_empty(&self) -> bool {
-        self.active.is_empty()
+    pub(super) fn has_background(&self) -> bool {
+        self.scheduled.is_some() || !self.active.is_empty()
     }
 
     pub(super) fn owns(&self, tab: TabId) -> bool {
@@ -104,13 +161,23 @@ impl RunManager {
         self.active.iter_mut().find(|task| task.run.tab == tab)
     }
 
-    fn finish(&mut self, at: usize, ending: Ending, engine: &mut Engine) {
+    fn finish(&mut self, at: usize, mut ending: Ending, engine: &mut Engine) {
         let task = self.active.remove(at);
         let tab = task.run.tab;
         let elapsed = task.run.elapsed();
         task.run.cleanup(engine);
         engine.release_background(tab);
-        self.finished.push_front(FinishedRun { tab, title: task.title, trace: task.trace, ending, elapsed });
+        ending.limit();
+        let result = SavedResult { ending, elapsed };
+        if let Err(error) = result.write(&task.directory) {
+            eprintln!("Sid: could not save the background run result: {error}");
+        }
+        self.finished.push_front(FinishedRun {
+            tab,
+            title: task.title,
+            trace: task.trace,
+            result,
+        });
         self.finished.truncate(MAX_FINISHED);
     }
 
@@ -130,8 +197,16 @@ impl BrowserWindow {
         self.run_slots_in_use() < MAX_ACTIVE
     }
 
+    pub(crate) fn background_run_owns(&self, tab: TabId) -> bool {
+        self.runs.owns(tab) || self.scheduled_tab() == Some(tab)
+    }
+
     fn run_slots_in_use(&self) -> usize {
-        in_use(self.runs.active.len(), self.scheduled_tab().is_some(), self.sidebar.has_run() || self.full_run.is_some())
+        in_use(
+            self.runs.active.len(),
+            self.scheduled_tab().is_some(),
+            self.sidebar.has_run() || self.full_run.is_some(),
+        )
     }
 
     fn start_parallel_run(&mut self, cx: &mut Context<Self>) {
@@ -149,7 +224,12 @@ impl BrowserWindow {
             if !address.username().is_empty() || address.password().is_some() {
                 return None;
             }
-            Some((tab.id, tab.address.clone(), browser_core::web_host(&tab.address)?, tab.container.clone()))
+            Some((
+                tab.id,
+                tab.address.clone(),
+                browser_core::web_host(&tab.address)?,
+                tab.container.clone(),
+            ))
         }) else {
             self.runs.error = Some(t("Open a website to start a background run.").into());
             cx.notify();
@@ -164,13 +244,26 @@ impl BrowserWindow {
         if container.is_some() && self.tabs.set_container(tab, container.clone()) {
             self.engine.set_container(tab, container.as_deref());
         }
-        match Run::start_parallel(tab, &prompt, address, cx.global::<AgentHub>(), &self.profile.preferences) {
-            Ok(Started { run, asks, folder, paused }) => {
+        let hub = cx.global::<AgentHub>();
+        match Run::start_parallel(tab, &prompt, address, hub, &self.profile.preferences) {
+            Ok(Started {
+                run,
+                asks,
+                folder,
+                paused,
+            }) => {
                 self.runs.active.push(BackgroundRun {
-                    title: prompt.lines().next().unwrap_or_default().chars().take(120).collect(),
+                    title: prompt
+                        .lines()
+                        .next()
+                        .unwrap_or_default()
+                        .chars()
+                        .take(120)
+                        .collect(),
                     sites: vec![host],
                     run,
                     asks,
+                    directory: hub.runs_folder().join(&folder),
                     trace: folder,
                     paused,
                     deferred: None,
@@ -179,7 +272,9 @@ impl BrowserWindow {
                     step: t("Preparing the task").into(),
                     failure: None,
                 });
-                self.runs.input.update(cx, |input, cx| input.set_text("", cx));
+                self.runs
+                    .input
+                    .update(cx, |input, cx| input.set_text("", cx));
                 self.runs.error = None;
             }
             Err(error) => {
@@ -192,10 +287,12 @@ impl BrowserWindow {
     }
 
     pub(super) fn park_parallel_runs(&mut self, window: &Window) {
-        if self.runs.is_empty() {
+        if self.runs.active.is_empty() {
             return;
         }
-        let Ok(parent) = window.window_handle() else { return };
+        let Ok(parent) = HasWindowHandle::window_handle(window) else {
+            return;
+        };
         let viewport = self.viewport.bounds().unwrap_or_else(|| {
             let size = window.viewport_size();
             Viewport {
@@ -210,7 +307,9 @@ impl BrowserWindow {
             let id = task.run.tab;
             if let Some(tab) = self.tabs.iter().find(|tab| tab.id == id)
                 && (tab.address != NEW_TAB || self.engine.has_page(id))
-                && let Err(error) = self.engine.prepare_background(id, &tab.address, parent, viewport)
+                && let Err(error) =
+                    self.engine
+                        .prepare_background(id, &tab.address, parent, viewport)
             {
                 task.failure = Some(error.to_string());
             }
@@ -218,7 +317,7 @@ impl BrowserWindow {
     }
 
     pub(super) fn poll_parallel_runs(&mut self, cx: &mut Context<Self>) {
-        if self.runs.is_empty() {
+        if !self.runs.has_background() {
             return;
         }
         if self.closing || !self.uses_ai() {
@@ -236,13 +335,24 @@ impl BrowserWindow {
                 changed = true;
             }
         }
+        if self.runs.last_elapsed_refresh.elapsed().as_secs() >= 1 {
+            self.runs.last_elapsed_refresh = Instant::now();
+            changed |= self.sidebar.is_runs_open();
+        }
         if changed {
             cx.notify();
         }
     }
 
-    pub(super) fn parallel_popup(&mut self, tab: TabId, popup: Option<TabId>, address: &str) -> bool {
-        let Some(task) = self.runs.find(tab) else { return false };
+    pub(super) fn parallel_popup(
+        &mut self,
+        tab: TabId,
+        popup: Option<TabId>,
+        address: &str,
+    ) -> bool {
+        let Some(task) = self.runs.find(tab) else {
+            return false;
+        };
         if let Some(popup) = popup {
             self.engine.refuse_popup(popup);
         }
@@ -251,7 +361,8 @@ impl BrowserWindow {
             && task.run.follows_popup(tab)
             && address_allowed(&task.sites, address)
         {
-            self.engine.command(tab, NavigationCommand::Load(address.to_owned()));
+            self.engine
+                .command(tab, NavigationCommand::Load(address.to_owned()));
         }
         true
     }
@@ -271,15 +382,24 @@ impl BrowserWindow {
     }
 
     fn answer_parallel_run(&mut self, tab: TabId, allow: bool, cx: &mut Context<Self>) {
-        let address = self.tabs.iter().find(|item| item.id == tab).map(|item| item.address.clone());
-        let Some(task) = self.runs.find(tab) else { return };
+        let address = self
+            .tabs
+            .iter()
+            .find(|item| item.id == tab)
+            .map(|item| item.address.clone());
+        let Some(task) = self.runs.find(tab) else {
+            return;
+        };
         if task.paused.load(Ordering::Acquire) {
             return;
         }
         if let Some(question) = task.approval.take() {
-            let allow = allow && approval_is_current(address.as_deref(), &question.address, &task.sites);
+            let allow =
+                allow && approval_is_current(address.as_deref(), &question.address, &task.sites);
             match question.decision {
-                Decision::Browser(reply) => { let _ = reply.send(allow); }
+                Decision::Browser(reply) => {
+                    let _ = reply.send(allow);
+                }
                 Decision::Question(id) => {
                     let _ = task.run.send(Command::Answer {
                         id,
@@ -298,7 +418,11 @@ fn approval_is_current(address: Option<&str>, approved_address: &str, sites: &[S
 }
 
 impl BackgroundRun {
-    fn poll(&mut self, engine: &mut Engine, tabs: &mut browser_core::Tabs) -> (Option<Ending>, bool) {
+    fn poll(
+        &mut self,
+        engine: &mut Engine,
+        tabs: &mut browser_core::Tabs,
+    ) -> (Option<Ending>, bool) {
         if let Some(reason) = self.failure.take() {
             return (Some(Ending::Failed(reason)), true);
         }
@@ -307,10 +431,18 @@ impl BackgroundRun {
         };
         let address = tab.address.clone();
         if tab.renderer_exit.is_some() {
-            return (Some(Ending::Failed(t("The run’s page stopped responding.").into())), true);
+            return (
+                Some(Ending::Failed(
+                    t("The run’s page stopped responding.").into(),
+                )),
+                true,
+            );
         }
         if address != NEW_TAB && !address_allowed(&self.sites, &address) {
-            return (Some(Ending::Failed(t("The tab left the run’s site.").into())), true);
+            return (
+                Some(Ending::Failed(t("The tab left the run’s site.").into())),
+                true,
+            );
         }
         self.run.note_visit(tab.id, &address);
         let mut changed = self.receive_approval();
@@ -320,12 +452,19 @@ impl BackgroundRun {
             return (None, changed);
         }
         for _ in 0..32 {
-            let event = if let Some(event) = self.deferred.take() { event } else {
+            let event = if let Some(event) = self.deferred.take() {
+                event
+            } else {
                 match self.run.events.try_recv() {
                     Ok(event) => event,
                     Err(TryRecvError::Empty) => break,
                     Err(TryRecvError::Disconnected) => {
-                        return (Some(Ending::Failed(t("Sid’s connection to the task closed.").into())), true);
+                        return (
+                            Some(Ending::Failed(
+                                t("Sid’s connection to the task closed.").into(),
+                            )),
+                            true,
+                        );
                     }
                 }
             };
@@ -340,7 +479,9 @@ impl BackgroundRun {
                 let _ = reply.send(Err(t("The tab left the run’s site.").into()));
                 continue;
             }
-            let Some(event) = self.run.dispatch(event, engine, tabs, false) else { continue };
+            let Some(event) = self.run.dispatch(event, engine, tabs, false) else {
+                continue;
+            };
             changed = true;
             match event {
                 Event::Progress(step) | Event::Action(step) => self.step = step,
@@ -383,7 +524,9 @@ impl BackgroundRun {
         if self.approval.is_some() {
             return false;
         }
-        let Ok(request) = self.asks.try_recv() else { return false };
+        let Ok(request) = self.asks.try_recv() else {
+            return false;
+        };
         self.approval = Some(Approval {
             text: format!("{} · {}", t(request.ask.words()), request.detail),
             address: request.page,
@@ -394,8 +537,7 @@ impl BackgroundRun {
 }
 
 fn elapsed(seconds: u64) -> String {
-    let duration = Duration::from_secs(seconds);
-    format!("{:02}:{:02}", duration.as_secs() / 60, duration.as_secs() % 60)
+    format!("{:02}:{:02}", seconds / 60, seconds % 60)
 }
 
 #[cfg(test)]
@@ -414,9 +556,28 @@ mod tests {
         let sites = ["example.org".into()];
         let original = "https://example.org/forms";
         assert!(approval_is_current(Some(original), original, &sites));
-        assert!(!approval_is_current(Some("https://example.org/confirmation"), original, &sites));
+        assert!(!approval_is_current(
+            Some("https://example.org/confirmation"),
+            original,
+            &sites
+        ));
         assert!(!approval_is_current(None, original, &sites));
         let outside = "https://other.example/forms";
         assert!(!approval_is_current(Some(outside), outside, &sites));
+    }
+
+    #[test]
+    fn finished_results_can_be_read_after_the_window_closes() {
+        let directory = tempfile::tempdir().unwrap();
+        let result = SavedResult {
+            ending: Ending::Done("결과".into()),
+            elapsed: 18,
+        };
+        result.write(directory.path()).unwrap();
+        let saved = SavedResult::read(directory.path()).unwrap();
+        assert_eq!(
+            (saved.ending.label(), saved.ending.summary(), saved.elapsed),
+            ("Done", "결과", 18)
+        );
     }
 }

@@ -224,7 +224,7 @@ impl ContextGroup {
         next: &WebPreferences,
     ) -> Vec<&'static str> {
         self.prediction.set(Some(preferences::prediction(next)));
-        let proxied = self.network.route() != ProxyRoute::Direct;
+        let proxied = self.network.route().for_private(self.private) != ProxyRoute::Direct;
         preferences::apply_web_preferences(context, previous, next, proxied, self.private)
     }
 

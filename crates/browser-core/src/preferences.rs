@@ -1,4 +1,5 @@
 mod account;
+mod ip_protection;
 mod agent;
 mod agent_settings;
 mod autofill;
@@ -24,6 +25,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 pub use account::AccountPreferences;
+pub use ip_protection::{IpProtection, IpProtectionMode};
 pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
 pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;

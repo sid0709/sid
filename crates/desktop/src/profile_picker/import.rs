@@ -62,7 +62,9 @@ impl ProfilePicker {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Choose a browser bookmarks export or bookmarks data file".into()),
+            prompt: Some(
+                crate::locale::t("Choose a browser bookmarks export or bookmarks data file").into(),
+            ),
         });
         let generation = self.imports.generation;
         cx.spawn_in(window, async move |view, cx| {

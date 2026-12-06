@@ -54,8 +54,9 @@ impl Run {
         hub: &AgentHub,
         preferences: &BrowserPreferences,
     ) -> Result<Started, String> {
-        let host = browser_core::web_host(&address)
-            .ok_or_else(|| crate::locale::t("Open a website to start a background run.").to_owned())?;
+        let host = browser_core::web_host(&address).ok_or_else(|| {
+            crate::locale::t("Open a website to start a background run.").to_owned()
+        })?;
         Self::start_in_background(tab, prompt, (vec![host], Some(address)), hub, preferences)
     }
 
@@ -126,6 +127,11 @@ impl Run {
             commands,
             cancelled,
         };
-        Ok(Started { run, asks, folder, paused })
+        Ok(Started {
+            run,
+            asks,
+            folder,
+            paused,
+        })
     }
 }

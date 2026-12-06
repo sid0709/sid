@@ -69,12 +69,10 @@ impl BrowserWindow {
                 if self.full_run.is_some() {
                     return;
                 }
-                if self.scheduled.is_some() {
+                if !self.run_slot_available() {
                     if let Some(home) = &self.agent {
-                        let note = crate::locale::t(
-                            "A scheduled task is running in this window. Ask again when it has finished.",
-                        )
-                        .to_owned();
+                        let note =
+                            crate::locale::t("All background run slots are in use.").to_owned();
                         home.update(cx, |home, cx| home.live_note(note, cx));
                     }
                     return;
@@ -83,7 +81,7 @@ impl BrowserWindow {
                 let existing = self
                     .tabs
                     .active()
-                    .filter(|tab| tab.address == NEW_TAB)
+                    .filter(|tab| tab.address == NEW_TAB && !self.background_run_owns(tab.id))
                     .map(|tab| tab.id);
                 let tab = existing.unwrap_or_else(|| self.tabs.open(NEW_TAB.into()));
                 let kit = self.vault_kit(cx);

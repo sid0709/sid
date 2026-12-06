@@ -62,7 +62,6 @@ impl BrowserWindow {
             .run_page_script(id, &format!("(() => {{\n{READABILITY}\n{script}\n}})()"));
     }
 
-    #[cfg(target_os = "macos")]
     pub(crate) fn show_qr(&mut self, address: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(png) = qr::encode(address) else {
             self.context_error(

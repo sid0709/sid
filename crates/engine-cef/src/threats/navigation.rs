@@ -1,6 +1,6 @@
 use std::{
     sync::{Arc, Mutex, mpsc::Sender},
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
 use browser_core::{EngineEvent, TabId, ThreatSource, canonical_host};
@@ -121,11 +121,7 @@ struct Wait {
 
 fn schedule(wait: Arc<Wait>, callback: &Callback) -> bool {
     let mut task = CompleteCheck::new(wait, callback.clone());
-    post_delayed_task(
-        ThreadId::IO,
-        Some(&mut task),
-        Duration::from_millis(20).as_millis() as i64,
-    ) != 0
+    post_delayed_task(ThreadId::IO, Some(&mut task), 20) != 0
 }
 
 wrap_task! {

@@ -119,10 +119,7 @@ mod tests {
         }
         assert_eq!(html.matches("gesture-set").count(), 16);
         // The four a profile starts with are chosen: Back for left.
-        assert!(
-            html.contains(r#"<option value="back" selected>"#),
-            "{html}"
-        );
+        assert!(html.contains(r#"<option value="back" selected>"#), "{html}");
         assert!(html.contains(r#"name="pattern" value="DR""#), "{html}");
     }
 

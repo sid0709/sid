@@ -79,6 +79,7 @@ pub use profile::{
 };
 pub use profile::{Clip, ClipKind, collections};
 pub use profiles::{ProfileDirectory, ProfileIdentity};
+pub use preferences::{IpProtection, IpProtectionMode};
 pub use proxy::{ProxyKind, ProxySettings};
 pub use routine::{
     Action as RoutineAction, ImportError as RoutineImportError, Line as RoutineLine,

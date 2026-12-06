@@ -30,7 +30,7 @@ struct PageMenu: View {
                     row("clock", t("menu_history")) { open(.history) }
                     row("list.bullet", t("menu_reading_list")) { open(.readingList) }
                     row("arrow.down.circle", t("menu_downloads")) { open(.downloads) }
-                    if syncEnabled() { row("laptopcomputer.and.iphone", t("menu_other_devices")) { open(.remoteTabs) } }
+                    if syncEnabled() && !store.state.privateMode { row("laptopcomputer.and.iphone", t("menu_other_devices")) { open(.remoteTabs) } }
                 }
                 if onPage {
                     Section {
@@ -49,7 +49,7 @@ struct PageMenu: View {
                         )) { Label(t("menu_desktop_site"), systemImage: "desktopcomputer") }
                         shieldsToggle(address: address)
                         row("safari", t("ios_menu_open_in_safari")) { act { store.openInSafari() } }
-                        if syncEnabled() {
+                        if syncEnabled() && !store.state.privateMode {
                             row("paperplane", t("menu_send_to_device")) { then(onSendToDevice); dismiss() }
                         }
                     }

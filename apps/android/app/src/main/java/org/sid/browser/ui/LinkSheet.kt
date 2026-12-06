@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sid.browser.R
 import uniffi.sid_mobile.displayHost
+import uniffi.sid_mobile.isWebPage
 
 /** What a long press in a page landed on: a link, an image, or an image inside a link. */
 internal data class LinkTarget(val linkUrl: String?, val imageUrl: String?)
@@ -57,6 +58,7 @@ internal fun LinkSheet(
     onOpenInPrivateTab: (String) -> Unit,
     onCopyLink: (String) -> Unit,
     onShare: (String) -> Unit,
+    onSendToDevice: ((String) -> Unit)?,
     onDownloadImage: (String) -> Unit,
     onOpenImageInNewTab: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -99,6 +101,12 @@ internal fun LinkSheet(
                 SheetRow(Icons.Filled.Share, R.string.link_share_link) {
                     onShare(link)
                     onDismiss()
+                }
+                if (onSendToDevice != null && isWebPage(link)) {
+                    SheetRow(Icons.Filled.Share, R.string.sync_send_title) {
+                        onSendToDevice(link)
+                        onDismiss()
+                    }
                 }
             }
             if (image != null) {

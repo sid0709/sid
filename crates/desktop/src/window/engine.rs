@@ -42,7 +42,7 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
-        if self.full_run.is_some() || self.sidebar.has_run() {
+        if self.full_run.is_some() || self.sidebar.has_run() || self.runs.has_background() {
             let _ = self.engine.take_completed_downloads();
         } else if window.is_window_active() && !self.full_agent {
             let (show, files) = self.engine.take_completed_downloads();
@@ -92,8 +92,10 @@ impl BrowserWindow {
                 }
                 EngineEvent::PageMenu(id, menu) => self.page_menu_event(id, menu, window, cx),
                 EngineEvent::OpenTab(source, address) => {
-                    if self.scheduled_popup(source, None, &address) {
-                        // The scheduled run's page opened it: handled there.
+                    if self.parallel_popup(source, None, &address)
+                        || self.scheduled_popup(source, None, &address)
+                    {
+                        // A background run's page opened it: handled there.
                     } else if (self.sidebar.follows_popup(source)
                         || self
                             .full_run
@@ -109,7 +111,11 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::OpenLink(source, address, target) => {
-                    self.open_link(source, address, target, window, cx);
+                    if !self.parallel_popup(source, None, &address)
+                        && !self.scheduled_popup(source, None, &address)
+                    {
+                        self.open_link(source, address, target, window, cx);
+                    }
                 }
                 EngineEvent::PopupOpened {
                     opener,
@@ -129,6 +135,7 @@ impl BrowserWindow {
                 }
                 EngineEvent::LoadFailed(id, reason) => {
                     self.sidebar.report_load_failure(id, &reason);
+                    self.runs.load_failed(id, &reason);
                     if let Some(run) = &mut self.full_run {
                         run.report_load_failure(id, &reason);
                     }
@@ -290,13 +297,20 @@ impl BrowserWindow {
             }
         }
         self.park_scheduled(window);
-        let full = self.full_run.as_ref().filter(|_| self.full_agent).map(|run| run.tab);
+        self.park_parallel_runs(window);
+        let full = self
+            .full_run
+            .as_ref()
+            .filter(|_| self.full_agent)
+            .map(|run| run.tab);
         let scheduled = self.scheduled_tab();
-        self.engine.retain_background(|tab| Some(tab) == full || Some(tab) == scheduled);
+        let runs = &self.runs;
+        self.engine
+            .retain_background(|tab| Some(tab) == full || Some(tab) == scheduled || runs.owns(tab));
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
-                scheduled == Some(id)
+                (scheduled == Some(id) || runs.owns(id))
                     || self
                         .tabs
                         .iter()
@@ -309,6 +323,7 @@ impl BrowserWindow {
         self.checkpoint_session();
         self.poll_full_agent(window, cx);
         self.poll_scheduled(window, cx);
+        self.poll_parallel_runs(cx);
         self.poll_agent(window, cx);
         self.sync_lasso_watch(window, cx);
         #[cfg(target_os = "linux")]

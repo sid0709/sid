@@ -249,7 +249,7 @@ struct BrowserView: View {
         case .readingList: ReadingListScreen(onOpen: { store.openInActive($0) })
         case .downloads: DownloadsScreen()
         case .settings: SettingsScreen(onOpen: { store.openInActive($0) })
-        case .remoteTabs: RemoteTabsScreen(onOpen: { store.openInActive($0) })
+        case .remoteTabs: RemoteTabsScreen(onOpen: { store.openTab($0, inPrivate: false) })
         }
     }
 

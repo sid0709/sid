@@ -90,6 +90,7 @@ pub fn status() -> Status {
 pub fn load(folder: &Path) {
     let kept = read_kept(folder);
     let ready = load_engine(folder) || build(folder);
+    super::tracker_hosts::load(folder);
     let mut status = lock();
     status.updated = kept.updated.map(time);
     status.ready |= ready;
@@ -158,6 +159,9 @@ pub fn update(folder: &Path, force: bool) {
     }
     let ready = status().ready;
     let built = (changed || !ready) && build(folder);
+    if changed {
+        super::tracker_hosts::load(folder);
+    }
     if failed.len() < LISTS.len() {
         kept.updated = SystemTime::now()
             .duration_since(UNIX_EPOCH)

@@ -2,10 +2,11 @@ import SwiftUI
 
 /// The pages of Settings, in the order they are listed.
 enum SettingsSection: CaseIterable, Hashable {
-    case search, appearance, privacy, shields, permissions, defaultBrowser, about
+    case account, search, appearance, privacy, shields, permissions, defaultBrowser, about
 
     var title: String {
         switch self {
+        case .account: return t("ios_account_title")
         case .search: return t("settings_section_search")
         case .appearance: return t("settings_section_appearance")
         case .privacy: return t("settings_section_privacy")
@@ -18,6 +19,7 @@ enum SettingsSection: CaseIterable, Hashable {
 
     var systemImage: String {
         switch self {
+        case .account: return "person.crop.circle"
         case .search: return "magnifyingglass"
         case .appearance: return "textformat.size"
         case .privacy: return "lock.shield"
@@ -46,7 +48,7 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(SettingsSection.allCases, id: \.self) { section in
+                ForEach(SettingsSection.allCases.filter { $0 != .account || (syncEnabled() && !store.state.privateMode) }, id: \.self) { section in
                     NavigationLink(value: SettingsDestination.section(section)) {
                         SettingsSummaryRow(
                             title: section.title,
@@ -66,7 +68,7 @@ struct SettingsScreen: View {
             .navigationDestination(for: SettingsDestination.self) { destination in
                 switch destination {
                 case .section(let section):
-                    SettingsPage(section: section)
+                    SettingsPage(section: section, onOpen: onOpen)
                 case .clearData:
                     ClearDataPage()
                 }
@@ -78,6 +80,8 @@ struct SettingsScreen: View {
     private func summary(of section: SettingsSection) -> String? {
         let settings = store.settings
         switch section {
+        case .account:
+            return t("ios_account_settings_summary")
         case .search:
             return engines.first { $0.key == settings.searchEngine }?.name ?? settings.searchEngine
         case .appearance:
@@ -100,6 +104,8 @@ struct SettingsScreen: View {
 /// The page a row of the list opens.
 private struct SettingsPage: View {
     let section: SettingsSection
+    let onOpen: (String) -> Void
+    @EnvironmentObject private var store: BrowserStore
 
     var body: some View {
         content
@@ -110,6 +116,10 @@ private struct SettingsPage: View {
     @ViewBuilder
     private var content: some View {
         switch section {
+        case .account:
+            if !store.state.privateMode {
+                AccountSettingsPage(account: store.account, regularTabs: { store.browser.syncTabs() }, open: onOpen)
+            }
         case .search: SearchSettingsPage()
         case .appearance: AppearanceSettingsPage()
         case .privacy: PrivacySettingsPage()

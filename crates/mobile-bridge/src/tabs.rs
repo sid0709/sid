@@ -152,6 +152,20 @@ impl MobileBrowser {
         }
     }
 
+    /// The regular web tabs for the account service. Private tabs never enter the returned snapshot.
+    pub fn sync_tabs(&self) -> Vec<crate::sync::MobileOpenTab> {
+        self.inner()
+            .normal
+            .iter()
+            .filter(|tab| crate::omnibox::is_web_page(tab.address.clone()))
+            .take(account::schema::MAX_SHARED_TABS)
+            .map(|tab| crate::sync::MobileOpenTab {
+                title: tab.label().into(),
+                address: tab.address.clone(),
+            })
+            .collect()
+    }
+
     /// The regular tabs as text to save. Private tabs are not in it.
     pub fn session(&self) -> String {
         serde_json::to_string(&self.inner().normal.snapshot()).unwrap_or_default()

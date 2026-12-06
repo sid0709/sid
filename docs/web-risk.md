@@ -11,5 +11,5 @@ Sid checks confirmed full hashes against Google's expiry times. A local prefix b
 ## Manual checks
 
 1. In a regular test profile, open Privacy and security and confirm that Web Risk starts off. Paste an API key for a Google Cloud project with Web Risk enabled. Reopen the panel to see whether both lists reached the ready state. Restart Sid and check that the key field starts empty while the provider stays enabled.
-2. Use Google's documented test pages in a disposable test profile to verify a qualified warning and working advisory links. Verify Back to safety and Visit this site anyway. Repeat with URLhaus or OpenPhish and confirm Google attribution is absent.
+2. In a disposable test profile, use the demonstration URL from [Google's Web Risk guide](https://docs.cloud.google.com/web-risk/docs/lookup-api) to verify a qualified warning and working advisory links. Verify Back to safety and Visit this site anyway. Confirm that public-list warnings omit Google attribution.
 3. In a traffic monitor, verify that the credential is only in the HTTPS request header and that confirmations contain a hash prefix without the full URL. Retest with private and guest windows and a proxied profile. Disable the feature and confirm that subsequent navigations make no Web Risk requests.

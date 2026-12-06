@@ -20,20 +20,29 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewFeature
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.sid.browser.ui.LinkTarget
 import uniffi.sid_mobile.MobileBrowser
 import uniffi.sid_mobile.MobileDownloads
 import uniffi.sid_mobile.MobileHttps
 import uniffi.sid_mobile.MobileLibrary
+import uniffi.sid_mobile.MobileOpenTab
 import uniffi.sid_mobile.MobileSettings
 import uniffi.sid_mobile.MobileShields
 import uniffi.sid_mobile.MobileState
 import uniffi.sid_mobile.MobileTheme
 import uniffi.sid_mobile.MobileSync
+import uniffi.sid_mobile.SyncException
 import uniffi.sid_mobile.displayHost
 import uniffi.sid_mobile.isWebPage
 
@@ -49,7 +58,8 @@ internal class BrowserStore(val activity: ComponentActivity) {
     val shields = MobileShields(File(activity.filesDir, "shields").apply { mkdirs() }.path)
     val https = MobileHttps()
     val downloadList = MobileDownloads(File(activity.filesDir, "downloads.json").path)
-    val sync = MobileSync()
+    val account = AndroidAccount.get(activity)
+    val sync = MobileSync().apply { account?.let { setAccount(it.bridge) } }
 
     /** What only the activity can do; set by it right after this is made. */
     var platform: Platform? = null
@@ -79,6 +89,7 @@ internal class BrowserStore(val activity: ComponentActivity) {
     var customView: View? by mutableStateOf(null)
         private set
     var linkTarget: LinkTarget? by mutableStateOf(null)
+    var accountInboxRequested by mutableStateOf(false)
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
     /** One web view per tab, made when the tab is first shown and kept until it closes. */
@@ -101,6 +112,27 @@ internal class BrowserStore(val activity: ComponentActivity) {
         refresh()
         downloads.start()
         updater.start()
+        if (account != null) {
+            activity.lifecycleScope.launch {
+                activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (isActive) {
+                        try {
+                            syncAccountNow()
+                        } catch (_: SyncException) {
+                            // The next foreground tick or worker can retry a transient failure.
+                        }
+                        delay(45_000)
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun syncAccountNow() {
+        if (state.privateMode) return
+        val tabs = state.tabs.filter { !it.`private` && isWebPage(it.address) }
+            .map { MobileOpenTab(it.title, it.address) }
+        withContext(Dispatchers.IO) { account?.sync(tabs) }
     }
 
     fun toast(@StringRes id: Int, argument: String = "") {
@@ -150,6 +182,7 @@ internal class BrowserStore(val activity: ComponentActivity) {
             next = browser.state()
         }
         state = next
+        account?.privateMode = next.privateMode
         val session = browser.session()
         if (session != savedSession) {
             savedSession = session

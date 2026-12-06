@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
     private fun route(incoming: Intent) {
         val target = store ?: return
         when (incoming.action) {
+            AndroidAccount.OPEN_INBOX -> if (!target.state.privateMode) target.accountInboxRequested = true
             Intent.ACTION_VIEW -> {
                 val data = incoming.data ?: return
                 when (data.scheme?.lowercase()) {

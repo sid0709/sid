@@ -3987,6 +3987,7 @@ dependencies = [
 name = "mobile-bridge"
 version = "0.1.0"
 dependencies = [
+ "account",
  "adblock",
  "browser-core",
  "serde",
@@ -3994,6 +3995,7 @@ dependencies = [
  "tempfile",
  "uniffi",
  "url",
+ "zeroize",
 ]
 
 [[package]]
@@ -4666,6 +4668,7 @@ name = "platform-windows"
 version = "0.1.0"
 dependencies = [
  "windows 0.61.3",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
@@ -4863,6 +4866,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "webpki-roots",
+ "zeroize",
 ]
 
 [[package]]

@@ -112,22 +112,25 @@ internal class AndroidAccount private constructor(private val context: Context) 
         preferences.edit().clear().apply()
         _state.value = AccountUiState()
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
-        context.getSystemService(NotificationManager::class.java).cancel(INBOX_NOTIFICATION)
+        context.getSystemService(NotificationManager::class.java)?.cancel(INBOX_NOTIFICATION)
     }
 
     @Synchronized
     fun shareTabs(enabled: Boolean) {
         requireRegularProfile()
-        preferences.edit().putBoolean("share-open-tabs", enabled).apply()
+        preferences.edit()
+            .putBoolean("share-open-tabs", enabled)
+            .putBoolean("clear-shared-tabs", !enabled)
+            .apply()
         _state.value = _state.value.copy(sharedTabs = enabled)
-        if (!enabled) bridge.clearSharedTabs()
+        clearSharedTabsIfRequested()
     }
 
     @Synchronized
     fun notifications(enabled: Boolean) {
         preferences.edit().putBoolean("received-notifications", enabled).apply()
         _state.value = _state.value.copy(notifications = enabled)
-        if (!enabled) context.getSystemService(NotificationManager::class.java).cancel(INBOX_NOTIFICATION)
+        if (!enabled) context.getSystemService(NotificationManager::class.java)?.cancel(INBOX_NOTIFICATION)
     }
 
     @Synchronized
@@ -135,6 +138,7 @@ internal class AndroidAccount private constructor(private val context: Context) 
         if (privateMode) return
         resume()
         if (_state.value.email == null) return
+        clearSharedTabsIfRequested()
         val publish = tabs != null && _state.value.sharedTabs
         val inbox = bridge.refresh(tabs.orEmpty(), publish).filter { isWebPage(it.address) }
         _state.value = _state.value.copy(received = inbox)
@@ -146,6 +150,9 @@ internal class AndroidAccount private constructor(private val context: Context) 
         requireRegularProfile()
         bridge.acknowledge(id)
         _state.value = _state.value.copy(received = _state.value.received.filterNot { it.id == id })
+        if (_state.value.received.isEmpty()) {
+            context.getSystemService(NotificationManager::class.java)?.cancel(INBOX_NOTIFICATION)
+        }
     }
 
     private fun requireRegularProfile() {
@@ -163,6 +170,13 @@ internal class AndroidAccount private constructor(private val context: Context) 
         _state.value = _state.value.copy(email = view.email, server = view.server)
     }
 
+    private fun clearSharedTabsIfRequested() {
+        if (preferences.getBoolean("clear-shared-tabs", false)) {
+            bridge.clearSharedTabs()
+            preferences.edit().remove("clear-shared-tabs").apply()
+        }
+    }
+
     private fun scheduleSync() {
         val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val request = PeriodicWorkRequestBuilder<SidAccountSyncWorker>(15, TimeUnit.MINUTES)
@@ -175,7 +189,7 @@ internal class AndroidAccount private constructor(private val context: Context) 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!manager.areNotificationsEnabled()) return
         val previous = preferences.getStringSet("notified-tab-ids", emptySet()).orEmpty()
         val current = inbox.mapTo(HashSet()) { it.id }

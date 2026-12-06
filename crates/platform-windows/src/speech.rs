@@ -152,9 +152,22 @@ mod imp {
         receiver: &Receiver<Command>,
         report: Arc<impl Fn(Event) + Send + Sync + 'static>,
     ) -> windows::core::Result<Event> {
-        if recognizer.CompileConstraintsAsync()?.get()?.Status()?
-            != SpeechRecognitionResultStatus::Success
-        {
+        let compilation = recognizer.CompileConstraintsAsync()?;
+        let expires = Instant::now() + Duration::from_secs(30);
+        while compilation.Status()?.0 == 0 {
+            match receiver.recv_timeout(Duration::from_millis(35)) {
+                Err(RecvTimeoutError::Timeout) if Instant::now() < expires => {}
+                Err(RecvTimeoutError::Timeout) => {
+                    let _ = compilation.Cancel();
+                    return Ok(Event::Failed);
+                }
+                _ => {
+                    let _ = compilation.Cancel();
+                    return Ok(Event::Finished(String::new()));
+                }
+            }
+        }
+        if compilation.get()?.Status()? != SpeechRecognitionResultStatus::Success {
             return Ok(Event::Unavailable);
         }
         if !matches!(receiver.try_recv(), Err(mpsc::TryRecvError::Empty)) {

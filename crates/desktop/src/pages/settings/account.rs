@@ -76,7 +76,7 @@ fn signed_out(saved: &str) -> String {
 }
 
 fn auth_fields(server: &str, password_type: &str) -> String {
-    field(
+    account_field(
         "server",
         "Account server address",
         "url",
@@ -84,9 +84,9 @@ fn auth_fields(server: &str, password_type: &str) -> String {
         server,
         "https://",
         400,
-    ) + &field("email", "Email address", "email", "username", "", "", 254)
+    ) + &account_field("email", "Email address", "email", "username", "", "", 254)
         + &secret("password", "Password", password_type)
-        + &field(
+        + &account_field(
             "device-name",
             "Device name (optional)",
             "text",
@@ -239,10 +239,10 @@ fn authentication_sheet(
 }
 
 fn secret(name: &str, label: &'static str, autocomplete: &str) -> String {
-    field(name, label, "password", autocomplete, "", "", 1024)
+    account_field(name, label, "password", autocomplete, "", "", 1024)
 }
 
-fn field(
+fn account_field(
     name: &str,
     label: &'static str,
     kind: &str,

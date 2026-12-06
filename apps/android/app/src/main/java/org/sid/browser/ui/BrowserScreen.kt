@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,7 @@ import uniffi.sid_mobile.MobileSite
 import uniffi.sid_mobile.MobileTab
 import uniffi.sid_mobile.addressSecurity
 import uniffi.sid_mobile.displayHost
+import uniffi.sid_mobile.isWebPage
 import uniffi.sid_mobile.syncEnabled
 
 /** The browser: tabs, address bar, page, bars, and whatever is drawn over them. */
@@ -58,7 +60,7 @@ internal fun BrowserScreen(store: BrowserStore) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var bookmarkSheet by rememberSaveable { mutableStateOf(false) }
-    var sendSheet by rememberSaveable { mutableStateOf(false) }
+    var sendTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var sizeDialog by rememberSaveable { mutableStateOf(false) }
     var field by remember { mutableStateOf(TextFieldValue("")) }
     val find = store.actions.find
@@ -79,6 +81,15 @@ internal fun BrowserScreen(store: BrowserStore) {
         overlay = Overlay.None
         // The private set can be empty when the switcher closes: it never shows nothing.
         if (store.state.active == null) store.openTab()
+    }
+    LaunchedEffect(store.accountInboxRequested) {
+        if (store.accountInboxRequested) {
+            store.accountInboxRequested = false
+            if (!state.privateMode) openOverlay(Overlay.AccountInbox)
+        }
+    }
+    LaunchedEffect(state.privateMode) {
+        if (state.privateMode) sendTarget = null
     }
     val submit: (String) -> Unit = { text ->
         editing = false
@@ -205,7 +216,11 @@ internal fun BrowserScreen(store: BrowserStore) {
             onDismiss = { menuOpen = false },
             onOverlay = openOverlay,
             onBookmark = { bookmarkSheet = true },
-            onSendToDevice = { sendSheet = true },
+            onSendToDevice = {
+                if (tab != null && !tab.`private` && isWebPage(tab.address)) {
+                    sendTarget = tab.title.ifEmpty { displayHost(tab.address) } to tab.address
+                }
+            },
             onTextSize = { sizeDialog = true },
         )
     }
@@ -217,13 +232,10 @@ internal fun BrowserScreen(store: BrowserStore) {
             onDismiss = { bookmarkSheet = false },
         )
     }
-    if (sendSheet && tab != null && syncEnabled()) {
-        SendToDeviceSheet(
-            store = store,
-            title = tab.title.ifEmpty { displayHost(tab.address) },
-            address = tab.address,
-            onDismiss = { sendSheet = false },
-        )
+    if (!state.privateMode && syncEnabled()) {
+        sendTarget?.let { (title, address) ->
+            SendToDeviceSheet(store, title, address, onDismiss = { sendTarget = null })
+        }
     }
     if (sizeDialog && tab != null) {
         val current = remember(store.libraryVersion, tab.address) { store.library.textSize(tab.address) }
@@ -233,7 +245,7 @@ internal fun BrowserScreen(store: BrowserStore) {
             onDismiss = { sizeDialog = false },
         )
     }
-    BrowserPrompts(store)
+    BrowserPrompts(store) { address -> sendTarget = displayHost(address) to address }
 }
 
 /** Whether the page in front is secure: from its address, and never when its certificate was refused. */
@@ -295,7 +307,7 @@ private fun PageArea(
 
 /** The questions that wait for an answer: site permissions, risky downloads, a bookmarks file, a link's menu. */
 @Composable
-private fun BrowserPrompts(store: BrowserStore) {
+private fun BrowserPrompts(store: BrowserStore, onSendLink: (String) -> Unit) {
     store.permissions.current?.let { ask ->
         PermissionPromptDialog(
             host = ask.host,
@@ -343,6 +355,7 @@ private fun BrowserPrompts(store: BrowserStore) {
             },
             onCopyLink = { address -> store.actions.copyLink(address) },
             onShare = { address -> store.actions.shareLink(address) },
+            onSendToDevice = onSendLink.takeIf { !store.state.privateMode && syncEnabled() },
             onDownloadImage = { address -> store.actions.downloadImage(address) },
             onOpenImageInNewTab = { address ->
                 store.openTab(address, inPrivate = store.state.privateMode, background = true)

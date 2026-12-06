@@ -236,7 +236,9 @@ impl Page {
         self.observe_visibility(visible);
         self.accepts_focus.store(false, Ordering::Release);
         self.set_visible(visible);
-        self.focus(false);
+        if let Some(host) = self.host() {
+            host.set_focus(0);
+        }
     }
 
     fn set_visible(&self, visible: bool) {

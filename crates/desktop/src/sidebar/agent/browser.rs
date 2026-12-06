@@ -100,7 +100,11 @@ impl TabBrowser {
             if self.cancelled.load(Ordering::Acquire) {
                 return Err("Stopped.".into());
             }
-            if self.gate.as_ref().is_none_or(|gate| !gate.paused.load(Ordering::Acquire)) {
+            if self
+                .gate
+                .as_ref()
+                .is_none_or(|gate| !gate.paused.load(Ordering::Acquire))
+            {
                 return Ok(started.elapsed());
             }
             thread::sleep(Duration::from_millis(40));

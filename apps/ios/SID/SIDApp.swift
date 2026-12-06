@@ -14,6 +14,9 @@ struct SIDApp: App {
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { store.handleActivity($0) }
         }
         .commands { BrowserCommands(store: store) }
+        .backgroundTask(.appRefresh(AccountController.backgroundIdentifier)) {
+            await store.account.backgroundRefresh()
+        }
         .onChange(of: phase) { _, new in
             switch new {
             case .active: store.sceneBecameActive()

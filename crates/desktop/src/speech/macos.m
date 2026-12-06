@@ -66,7 +66,7 @@ static SidSpeechCapture *current;
 
 - (void)startAudio {
     if (current != self) return;
-    if (!self.recognizer.isAvailable) {
+    if (!self.recognizer.isAvailable || (self.local && !self.recognizer.supportsOnDeviceRecognition)) {
         [self finish:SidSpeechUnavailable];
         return;
     }
@@ -203,12 +203,13 @@ int32_t sid_speech_mode(const char *language) {
 bool sid_speech_start(uint64_t number, const char *language, bool online, SidSpeechEvent event) {
     if (current || !NSThread.isMainThread || !sid_speech_available()) return false;
     SFSpeechRecognizer *speech = recognizer(language);
-    if (!speech || (!speech.supportsOnDeviceRecognition && !online)) return false;
+    BOOL local = speech.supportsOnDeviceRecognition;
+    if (!speech || (!local && !online)) return false;
     SidSpeechCapture *capture = [[SidSpeechCapture alloc] init];
     capture.number = number;
     capture.event = event;
     capture.recognizer = speech;
-    capture.local = speech.supportsOnDeviceRecognition;
+    capture.local = local;
     current = capture;
     [capture authorizeSpeech];
     return true;

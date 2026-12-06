@@ -299,7 +299,7 @@ wrap_request_handler! {
     }
 }
 
-fn internal_address(url: &str) -> &str {
+pub(crate) fn internal_address(url: &str) -> &str {
     url.split(['?', '#'])
         .next()
         .unwrap_or(url)

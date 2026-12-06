@@ -42,6 +42,7 @@ import org.sid.browser.R
 import uniffi.sid_mobile.MobileDevice
 import uniffi.sid_mobile.SyncException
 import uniffi.sid_mobile.displayHost
+import uniffi.sid_mobile.isWebPage
 
 private sealed interface DevicesState {
     data object Loading : DevicesState
@@ -54,7 +55,11 @@ private enum class SendResult { Sent, NotSignedIn, Unavailable, Failed }
 /** The devices a page can be sent to; read off the main thread. */
 private fun readDevices(store: BrowserStore): DevicesState =
     try {
-        if (store.sync.signedIn()) DevicesState.Ready(store.sync.devices()) else DevicesState.SignedOut
+        if (store.account?.privateMode == false && store.sync.signedIn()) {
+            DevicesState.Ready(store.sync.devices())
+        } else {
+            DevicesState.SignedOut
+        }
     } catch (error: Exception) {
         DevicesState.Ready(emptyList())
     }
@@ -62,6 +67,7 @@ private fun readDevices(store: BrowserStore): DevicesState =
 /** Sends the page. The bridge reports a refusal as a [SyncException]; its text is never shown. */
 private fun sendTo(store: BrowserStore, deviceId: String, title: String, address: String): SendResult =
     try {
+        if (store.account?.privateMode != false || !isWebPage(address)) throw SyncException.Unavailable()
         store.sync.sendTab(deviceId, title, address)
         SendResult.Sent
     } catch (error: SyncException) {

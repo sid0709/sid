@@ -38,7 +38,17 @@ internal fun OverlayHost(
         Overlay.ReadingList -> FullScreen(onClose) { ReadingListScreen(store, onClose, onOpen, openInNewTab) }
         Overlay.Downloads -> FullScreen(onClose) { DownloadsScreen(store, onClose) }
         Overlay.Settings -> FullScreen(onClose) { SettingsScreen(store, onClose) }
-        Overlay.RemoteTabs -> FullScreen(onClose) { RemoteTabsScreen(store, onClose, onOpen) }
+        Overlay.AccountInbox -> FullScreen(onClose) { SettingsScreen(store, onClose, openAccount = true) }
+        Overlay.RemoteTabs -> if (!store.state.privateMode) {
+            FullScreen(onClose) {
+                RemoteTabsScreen(store, onClose) { address ->
+                    if (uniffi.sid_mobile.isWebPage(address) && !store.state.privateMode) {
+                        store.openTab(address, inPrivate = false)
+                        onClose()
+                    }
+                }
+            }
+        }
     }
 }
 

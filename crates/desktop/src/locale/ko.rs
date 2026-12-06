@@ -7,6 +7,7 @@ mod devtools;
 mod fingerprint;
 mod history_text;
 mod panel;
+mod parallel_runs;
 mod platform;
 mod script;
 mod settings;
@@ -300,6 +301,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         _ => {
             return settings::word(english)
                 .or_else(|| panel::word(english))
+                .or_else(|| parallel_runs::word(english))
                 .or_else(|| start::word(english))
                 .or_else(|| script::word(english))
                 .or_else(|| history_text::word(english))

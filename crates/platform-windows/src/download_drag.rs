@@ -20,9 +20,7 @@ mod windows_impl {
 
     use windows::{
         Win32::{
-            Foundation::{
-                DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, S_OK,
-            },
+            Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, S_OK},
             System::{
                 Com::{DVASPECT_CONTENT, FORMATETC, IBindCtx, IDataObject, TYMED_HGLOBAL},
                 Ole::{
@@ -74,7 +72,9 @@ mod windows_impl {
     pub(super) fn begin(path: &Path) -> Result<()> {
         let wide: Vec<u16> = path.as_os_str().encode_wide().collect();
         if wide.contains(&0) {
-            return Err(Error::invalid("The download path contains a null character."));
+            return Err(Error::invalid(
+                "The download path contains a null character.",
+            ));
         }
         let wide: Vec<u16> = wide.into_iter().chain(Some(0)).collect();
         // SAFETY: All interfaces live on this UI thread. The shell takes the UTF-16 path

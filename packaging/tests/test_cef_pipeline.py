@@ -30,6 +30,9 @@ src = work / "chromium" / "src"
 (src / "build" / "config" / "compiler" / "BUILD.gn").write_text({BUILD_GN!r})
 tools = src / "cef" / "tools"
 tools.mkdir(parents=True, exist_ok=True)
+(src / "cef" / "patch" / "patches").mkdir(parents=True, exist_ok=True)
+if not (src / "cef" / "patch" / "patch.cfg").exists():
+    (src / "cef" / "patch" / "patch.cfg").write_text("patches = [\\n  {{'name': 'cef_own'}},\\n]\\n")
 (tools / "gclient_hook.py").write_text("""
 import os
 from pathlib import Path

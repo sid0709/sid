@@ -51,6 +51,7 @@ import uniffi.sid_mobile.searchEngines
 /** The pages of Settings, in the order they are listed. */
 internal enum class SettingsSection(@StringRes val title: Int) {
     Search(R.string.settings_section_search),
+    Account(R.string.sync_account),
     Appearance(R.string.settings_section_appearance),
     Privacy(R.string.settings_section_privacy),
     Shields(R.string.settings_section_shields),
@@ -66,13 +67,18 @@ internal enum class SettingsSection(@StringRes val title: Int) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreen(store: BrowserStore, onBack: () -> Unit) {
+internal fun SettingsScreen(store: BrowserStore, onBack: () -> Unit, openAccount: Boolean = false) {
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    var openName by rememberSaveable { mutableStateOf<String?>(null) }
+    val showAccount = store.account != null && !store.state.privateMode
+    var openName by rememberSaveable(openAccount) {
+        mutableStateOf(if (openAccount && showAccount) SettingsSection.Account.name else null)
+    }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val showMessage: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
-    val open = SettingsSection.entries.firstOrNull { it.name == openName }
+    val open = SettingsSection.entries.firstOrNull {
+        it.name == openName && (it != SettingsSection.Account || showAccount)
+    }
     val inSection = !wide && open != null
 
     BackHandler(enabled = inSection) { openName = null }
@@ -181,7 +187,8 @@ private fun SectionList(
     val versionName = remember { settingsVersionName(context) }
     val engineName = engines.firstOrNull { it.key == settings.searchEngine }?.name ?: settings.searchEngine
     Column {
-        SettingsSection.entries.forEach { section ->
+        val showAccount = store.account != null && !store.state.privateMode
+        SettingsSection.entries.filter { it != SettingsSection.Account || showAccount }.forEach { section ->
             SettingsEntryRow(
                 title = stringResource(section.title),
                 summary = sectionSummary(section, store, settings, engineName, permissionCount, versionName),
@@ -203,6 +210,7 @@ private fun sectionSummary(
     versionName: String,
 ): String? = when (section) {
     SettingsSection.Search -> engineName
+    SettingsSection.Account -> null
     SettingsSection.Appearance -> stringResource(
         R.string.settings_summary_appearance,
         stringResource(themeLabelRes(settings.theme)),
@@ -226,6 +234,7 @@ private fun SectionContent(
 ) {
     when (section) {
         SettingsSection.Search -> SearchSection(store)
+        SettingsSection.Account -> AccountSection(store)
         SettingsSection.Appearance -> AppearanceSection(store)
         SettingsSection.Privacy -> PrivacySection(
             store = store,

@@ -11,7 +11,7 @@
 //! - `https`: asking for HTTPS first
 //! - `downloads`: the list of downloads
 //! - `pages`: the error page
-//! - `sync`: the seam for tabs from other devices and Send to device (off)
+//! - `sync`: the account client, tabs from other devices and Send to device
 
 uniffi::setup_scaffolding!();
 

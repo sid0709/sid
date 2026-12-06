@@ -125,7 +125,10 @@ impl RunOptions {
         task.persistence.max_steps = unattended.limits.max_steps;
         task.language = self.language.clone();
         task.skills = self.skills.clone();
-        task.start_url = unattended.start_page.clone().or_else(|| browser_core::start_address(&unattended.gate.sites));
+        task.start_url = unattended
+            .start_page
+            .clone()
+            .or_else(|| browser_core::start_address(&unattended.gate.sites));
         task.site_notes.push(SITE_NOTE.into());
         task.site_notes.push(SCHEDULED_NOTE.into());
         task.site_notes.push(format!(

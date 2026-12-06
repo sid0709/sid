@@ -11,14 +11,14 @@ name = "sid_mobile"
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [features]
+default = ["sync"]
 bindgen = ["uniffi/cli"]
-# Turns the sync seam on (see src/sync.rs). It stays off until the account and sync client
-# library is wired in: with it off, no screen for other devices' tabs is shown and nothing
-# is sent anywhere. It changes behaviour only, never the exported interface, so the generated
-# bindings are the same either way.
+# Disabling sync hides the features and keeps the same generated interface.
 sync = []
 
 [dependencies]
+account = { path = "../account", default-features = false }
+zeroize = "1"
 adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "content-blocking"] }
 browser-core.workspace = true
 serde.workspace = true

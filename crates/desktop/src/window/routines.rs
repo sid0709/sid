@@ -68,11 +68,6 @@ impl BrowserWindow {
         self.recording.is_some()
     }
 
-    /// Whether the window is replaying a routine.
-    pub(crate) fn is_replaying(&self) -> bool {
-        self.replaying.is_some()
-    }
-
     /// Whether the tab in front can be recorded: a web page of a profile that is open.
     pub(crate) fn can_record(&self) -> bool {
         self.profile_id.is_some()

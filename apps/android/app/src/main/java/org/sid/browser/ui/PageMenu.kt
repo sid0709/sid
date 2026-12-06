@@ -68,7 +68,7 @@ internal fun PageMenu(
     val blocking = remember(store.settingsVersion, address) { onPage && store.shields.blockingFor(address) }
     val shieldsOn = remember(store.settingsVersion) { store.shields.enabled() }
     val size = remember(store.libraryVersion, address) { store.library.textSize(address) }
-    val sync = syncEnabled()
+    val sync = !store.state.privateMode && syncEnabled()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.verticalScroll(rememberScrollState())) {

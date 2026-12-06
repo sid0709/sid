@@ -28,7 +28,6 @@ impl Pages {
             .insert("page-source", title, content)
     }
 
-    #[cfg(target_os = "macos")]
     pub(crate) fn show_page_qr(&self, address: &str, png: &[u8]) -> String {
         use std::fmt::Write as _;
         let mut data = String::new();

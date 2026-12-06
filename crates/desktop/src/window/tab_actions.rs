@@ -450,9 +450,10 @@ impl BrowserWindow {
             return;
         }
         self.last_archive_check = Some(Instant::now());
-        let stale = self
+        let mut stale = self
             .tabs
             .stale_tabs(self.clock.date().to_julian_day(), days);
+        stale.retain(|id| !self.background_run_owns(*id));
         if !stale.is_empty() && self.change_tabs(|tabs| tabs.close_tabs(&stale)) > 0 {
             self.release_tabs(&stale, window, cx);
         }
