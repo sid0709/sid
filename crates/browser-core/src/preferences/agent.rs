@@ -16,6 +16,9 @@ pub struct AgentPreferences {
     /// has handled, the history, what waits for a yes) is in a file of its own.
     #[serde(deserialize_with = "crate::schedule::lenient")]
     pub schedules: Vec<crate::Schedule>,
+    /// Steps recorded on a page, to be replayed or turned into a prompt.
+    #[serde(deserialize_with = "crate::routine::lenient_routines")]
+    pub routines: Vec<crate::Routine>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

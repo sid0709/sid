@@ -4,6 +4,15 @@ use super::BrowserWindow;
 
 impl BrowserWindow {
     pub(crate) fn save_profile(&mut self) {
+        let before = self.disk.as_ref().map(crate::app::ProfileWindow::revision);
+        self.commit_profile_changes();
+        let changed = before != self.disk.as_ref().map(crate::app::ProfileWindow::revision);
+        if changed && let Some(account) = &self.account {
+            account.nudge_sync();
+        }
+    }
+
+    pub(super) fn commit_profile_changes(&mut self) {
         if self.kind.is_private() {
             return;
         }

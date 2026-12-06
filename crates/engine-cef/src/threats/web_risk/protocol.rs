@@ -127,7 +127,7 @@ fn agent(route: ProxyRoute, timeout: Duration) -> ureq::Agent {
         .http_status_as_error(false);
     if let ProxyRoute::Relay(port) = route {
         config = config.proxy(Some(
-            ureq::Proxy::new(format!("socks5h://127.0.0.1:{port}"))
+            ureq::Proxy::new(&format!("socks5h://127.0.0.1:{port}"))
                 .expect("valid loopback SOCKS proxy"),
         ));
     }

@@ -9,6 +9,7 @@ mod dns;
 pub use energy::EnergySaver;
 mod energy;
 mod extensions;
+mod identity;
 mod network;
 mod page_tools;
 mod pages;

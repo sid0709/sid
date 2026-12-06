@@ -369,7 +369,6 @@ class StateAndRunTests(unittest.TestCase):
             self.assertTrue(cef.should_run(ctx, state, "build", True))  # an earlier stage ran in this run
             fast = self.context(folder, profile="fast")
             self.assertTrue(cef.should_run(fast, state, "build", False))  # other GN arguments
-            self.assertFalse(cef.should_run(fast, state, "update", False) and False)
             redo = self.context(folder, redo=["update"])
             self.assertTrue(cef.should_run(redo, state, "update", False))
             only = self.context(folder, only=["verify"])
@@ -397,6 +396,38 @@ class StateAndRunTests(unittest.TestCase):
             self.assertIn("proprietary_codecs=true", distrib.env["GN_DEFINES"])
             fast = self.context(folder, profile="fast")
             self.assertNotIn("--with-pgo-profiles", cef.stage_steps(fast, "update")[0].argv)
+
+    def test_windows_and_linux_plans_name_their_own_tools_and_targets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for system, machine, target, tool, env_name in (("Windows", "AMD64", "bootstrapc", "autoninja.bat", "DEPOT_TOOLS_WIN_TOOLCHAIN"),
+                                                            ("Linux", "x86_64", "chrome_sandbox", "autoninja", "CEF_INSTALL_SYSROOT")):
+                options = cef.Options(work_dir=Path(folder) / "work", install_root=Path(folder) / "root")
+                host = cef.host_for(system, machine)
+                resources = cef.plan_resources(16, 32.0, "official")
+                ctx = cef.Context(options, host, cef.Pins(FULL), resources, cef.gn_args("official", host, resources), True)
+                build = cef.stage_steps(ctx, "build")[0]
+                self.assertEqual(build.argv[0], tool)
+                self.assertIn(target, build.argv)
+                self.assertIn(env_name, ctx.environment())
+                self.assertEqual(ctx.environment()["GN_OUT_CONFIGS"], "Release_GN_x64")
+                self.assertIn("--x64-build", cef.stage_steps(ctx, "update")[0].argv)
+                self.assertEqual(ctx.sdk_dir.name, host.sdk_dir)
+            self.assertEqual(cef.stage_steps(ctx, "sync")[0].argv[0], "gclient")
+            win = cef.host_for("Windows", "AMD64")
+            self.assertEqual(cef.gclient_name(win), "gclient.bat")
+
+    def test_the_preflight_of_every_system_runs_and_says_what_that_system_needs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for system, machine, needle in (("Windows", "AMD64", "Visual Studio"), ("Linux", "x86_64", "install-build-deps"),
+                                            ("Darwin", "arm64", "Xcode")):
+                options = cef.Options(work_dir=Path(folder) / "work", install_root=Path(folder) / "root")
+                host = cef.host_for(system, machine)
+                resources = cef.plan_resources(8, 16.0, "official")
+                ctx = cef.Context(options, host, cef.Pins(FULL), resources, cef.gn_args("official", host, resources), True)
+                checks = cef.preflight_checks(ctx, offline=True)
+                text = " ".join(check.text for check in checks)
+                self.assertIn(needle, text)
+                self.assertTrue(all(check.level in ("ok", "warn", "fail", "info") for check in checks))
 
     def test_a_step_runs_logs_and_reports_failure(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -457,6 +488,14 @@ class CommandLineTests(unittest.TestCase):
                                        "--install-root", str(Path(folder) / "r"))
             self.assertIn("profile fast", text)
             self.assertIn("is_official_build=false", text)
+
+    def test_version_prints_the_pins_and_the_release_tag_for_the_workflow(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code, text = self.run_main("version", "--cef-version", FULL, "--install-root", folder)
+        values = dict(line.split("=", 1) for line in text.splitlines())
+        self.assertEqual(code, 0)
+        self.assertEqual((values["short"], values["branch"], values["tag"]), ("158.0.7", "8127", "cef-158.0.7-codecs"))
+        self.assertTrue(values["archive"].endswith("_minimal.tar.bz2"))
 
     def test_status_of_an_empty_work_folder(self):
         with tempfile.TemporaryDirectory() as folder:

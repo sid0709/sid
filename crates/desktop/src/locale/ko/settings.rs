@@ -9,9 +9,11 @@
 //! say so (`"Chromium" => "Chromium"`). `more.rs` holds what drawing the pages once does not reach
 //! and the messages of the status line.
 
+mod annotations;
 mod automation;
 mod browsing;
 mod codecs;
+mod collections;
 mod common;
 mod extensions;
 mod limits;
@@ -32,6 +34,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         .or_else(|| codecs::word(english))
         .or_else(|| extensions::word(english))
         .or_else(|| limits::word(english))
+        .or_else(|| collections::word(english))
+        .or_else(|| annotations::word(english))
         .or_else(|| automation::word(english))
 }
 
@@ -84,4 +88,6 @@ pub(super) fn terms(page: &str) -> Option<&'static str> {
 /// The Korean for a message of the status line of Settings that has a name or a path in it.
 pub(super) fn message(english: &str) -> Option<String> {
     more::message(english)
+        .or_else(|| collections::message(english))
+        .or_else(|| annotations::message(english))
 }

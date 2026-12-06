@@ -1,6 +1,6 @@
 # Windows packaging: notes
 
-Written 2026-12-06 on a Mac, so nothing here has met Windows or WiX yet. The owner's CI run is the real check.
+Written 2026-12-06 on a Mac, so nothing here has met Windows or WiX yet. The owner's CI run is the real check. What the app itself does on Windows (jump list, tray, Windows Hello, share, default browser) is in `docs/windows-linux.md`.
 
 ## What is here
 
@@ -36,7 +36,7 @@ WiX is installed once: `dotnet tool install --global wix --version 5.0.2` and `w
 - PNG-compressed icon frames below 256 pixels (Vista and later read them; not tried).
 - The resource update of `brand_exe.py` (ctypes over `BeginUpdateResourceW`): written from the API, never run.
 - `CloseApplication` on a running Sid (helper processes share the name `SID.exe`) and Restart Manager behaviour in a silent install.
-- Authenticode signing: `packaging/sign.py` did not exist when this was written. `sidwin_common.sign_files` calls `sign_authenticode(paths) -> bool` in it when it is there and prints why it did not sign when it is not. Change `SIGN_FUNCTION` in `sidwin_common.py` if C's function has another name or signature.
+- Authenticode signing: `packaging/sign.py` (stream C) exists now and `sidwin_common.sign_files` calls its `sign_authenticode(paths) -> bool`; the variables it reads (`SID_WINDOWS_CERT_PFX_BASE64`, `SID_WINDOWS_CERT_PASSWORD`, or Trusted Signing) are listed in `docs/windows-linux.md`. No certificate has been tried: `signtool` itself never ran.
 - ARM64: `-arch arm64` is passed through; no CEF ARM64 SDK was at hand.
 
 ## Manual checks for the owner's CI run (a clean Windows 10 or 11 machine)

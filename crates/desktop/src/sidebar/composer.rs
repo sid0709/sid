@@ -4,6 +4,7 @@
 mod buttons;
 mod menus;
 mod picker;
+mod voice;
 
 pub(crate) use menus::overlay;
 pub(crate) use picker::Picker;
@@ -40,6 +41,7 @@ const READS: &str = "Read only: the agent reads, scrolls, opens and searches pag
 pub(super) struct Composer {
     anchors: Anchors,
     pub(super) picker: Picker,
+    voice: voice::Voice,
 }
 
 impl Composer {
@@ -47,7 +49,12 @@ impl Composer {
         Self {
             anchors: Anchors::default(),
             picker: Picker::new(cx),
+            voice: voice::Voice::default(),
         }
+    }
+
+    pub(super) fn cancel_voice(&mut self) {
+        self.voice.cancel();
     }
 }
 
@@ -115,6 +122,7 @@ impl Sidebar {
             .find(|listed| listed.id == model)
             .cloned();
         let locked = self.has_run();
+        let voice = voice::can_dictate(browser);
         let name = short_name(&model).to_owned();
         let asking = settings.permission();
         let row = Row {
@@ -124,7 +132,7 @@ impl Sidebar {
                 text_width(window, &name, 12., MEDIUM),
                 text_width(window, t(asking), 12., MEDIUM),
                 locked,
-            ) > width - COMPOSER_INSET,
+            ) + if voice { 32. } else { 0. } > width - COMPOSER_INSET,
         };
         let focused = self.input.read(cx).focus_handle(cx).is_focused(window);
         self.input
@@ -147,6 +155,9 @@ impl Sidebar {
             .child(div().flex_1())
             .child(self.autonomy_pill(row, (settings.read_only, settings.decides), cx))
             .when(locked, |controls| controls.child(stop_button(palette, cx)))
+            .when(voice, |controls| {
+                controls.child(self.composer.voice.button(palette, cx))
+            })
             .child(send_button(palette, can_send, working, cx));
         let halo = gpui::BoxShadow {
             color: palette.faded(palette.accent_ink(), 0.18).into(),
@@ -206,7 +217,8 @@ impl Sidebar {
                         ))
                         .child(self.input.clone()),
                 )
-                .child(controls),
+                .child(controls)
+                .children(self.composer.voice.status(palette)),
         )
     }
 

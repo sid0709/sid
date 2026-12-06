@@ -20,6 +20,7 @@ mod relative;
 mod services;
 mod shortcuts;
 mod sidebar;
+mod speech;
 mod toolbar;
 mod update;
 mod vault;

@@ -3,6 +3,7 @@
 mod account;
 mod crash_reports;
 mod devtools;
+mod fingerprint;
 mod history_text;
 mod panel;
 mod platform;
@@ -304,7 +305,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| crash_reports::word(english))
                 .or_else(|| account::word(english))
                 .or_else(|| small_gaps::word(english))
-                .or_else(|| platform::word(english));
+                .or_else(|| platform::word(english))
+                .or_else(|| fingerprint::word(english));
         }
     })
 }

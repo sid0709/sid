@@ -3,7 +3,9 @@ mod appkit;
 mod fallback;
 
 pub(super) use fallback::render;
+mod annotations;
 mod bookmarks;
+mod collections;
 mod page;
 mod tabs;
 

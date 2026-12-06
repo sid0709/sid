@@ -17,6 +17,24 @@ impl State {
         let field = |name: &str| fields.get(name).map_or("", |value| value.as_str());
         let command = if action == "account-show-recovery" && field("value") == "show" {
             Operation::AccountShowRecovery
+        } else if action == "account-sync-now" && field("value") == "sync" {
+            Operation::AccountSyncNow
+        } else if let Some(key) = action.strip_prefix("account-sync-") {
+            let Some(collection) = ::account::Collection::from_name(key) else {
+                return false;
+            };
+            if !crate::app::account::sync::CHOICES
+                .iter()
+                .any(|(choice, _)| *choice == collection)
+            {
+                return false;
+            }
+            let on = match field("value") {
+                "on" => true,
+                "off" => false,
+                _ => return false,
+            };
+            Operation::AccountSyncChoice(collection, on)
         } else {
             let Some(command) = Command::parse(action, |name| field(name).to_owned()) else {
                 return false;

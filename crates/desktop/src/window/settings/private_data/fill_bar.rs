@@ -35,7 +35,7 @@ fn fitting(
     entries
         .into_iter()
         .filter(|entry| match field {
-            FillField::Login => entry.kind == RecordKind::Login && entry.title == origin,
+            FillField::Login | FillField::Email => entry.kind == RecordKind::Login && entry.title == origin,
             FillField::Card => entry.kind == RecordKind::Card,
             FillField::Address => entry.kind == RecordKind::Address,
             FillField::Code => {
@@ -66,7 +66,7 @@ impl BrowserWindow {
     ) {
         let preferences = self.managed_autofill();
         let enabled = match field {
-            FillField::Login | FillField::Code => preferences.logins,
+            FillField::Login | FillField::Email | FillField::Code => preferences.logins,
             FillField::Card => preferences.cards,
             FillField::Address => preferences.addresses,
         };
@@ -78,21 +78,19 @@ impl BrowserWindow {
             item.id == tab
                 && crate::private_data::secure_origin(&item.address).as_deref() == Some(&origin)
         });
-        if !enabled || declined || !current || self.kind.is_private() || self.profile_id.is_none() {
+        let alias = field == FillField::Email && self.can_make_alias();
+        if (!enabled && !alias) || declined || !current || self.kind.is_private() || self.profile_id.is_none() {
             return;
         }
-        let Some(store) = self.private_store() else {
-            return;
-        };
+        let store = enabled.then(|| self.private_store()).flatten();
         cx.spawn_in(window, async move |view, cx| {
-            let Ok(entries) = cx
-                .background_spawn(async move { store.update(Change::Refresh) })
-                .await
-            else {
-                return;
+            let entries = if let Some(store) = store {
+                cx.background_spawn(async move { store.update(Change::Refresh) }).await.unwrap_or_default()
+            } else {
+                Vec::new()
             };
             let entries = fitting(entries, &origin, field);
-            if entries.is_empty() {
+            if entries.is_empty() && !alias {
                 return;
             }
             let _ = view.update(cx, |browser, cx| {
@@ -165,6 +163,12 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    pub(crate) fn alias_for_focused_email(&self, tab: TabId) -> bool {
+        self.can_make_alias() && self.fill_offer.as_ref().is_some_and(|offer| {
+            offer.tab == tab && offer.field == FillField::Email
+        })
+    }
+
     pub(crate) fn fill_bar(&self, palette: Palette, cx: &Context<Self>) -> Option<Div> {
         let offer = self.fill_offer.as_ref()?;
         if self.full_agent || self.tabs.active().is_none_or(|tab| tab.id != offer.tab) {
@@ -172,6 +176,7 @@ impl BrowserWindow {
         }
         let question = t(match offer.field {
             FillField::Login => "Fill a saved sign-in?",
+            FillField::Email => "Fill an email address?",
             FillField::Card => "Fill a saved card?",
             FillField::Address => "Fill a saved address?",
             FillField::Code => "Fill a verification code?",
@@ -191,6 +196,14 @@ impl BrowserWindow {
                         browser.fill_offered(index, window, cx)
                     }))
             });
+        let alias = self.alias_for_focused_email(offer.tab).then(|| {
+            crate::toolbar::round_button("fill-email-alias", 24., palette, true)
+                .px(px(12.))
+                .w_auto()
+                .max_w(px(270.))
+                .child(div().truncate().child(super::super::aliases::create_label(&offer.origin)))
+                .on_click(cx.listener(|browser, _, window, cx| browser.create_and_fill_alias(window, cx)))
+        });
         let close = crate::toolbar::round_button("fill-close", 24., palette, true)
             .px(px(12.))
             .w_auto()
@@ -209,6 +222,7 @@ impl BrowserWindow {
                 .bg(rgb(palette.plate))
                 .child(div().flex_1().min_w_0().truncate().child(question))
                 .children(choices)
+                .children(alias)
                 .child(close),
         )
     }

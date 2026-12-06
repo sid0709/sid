@@ -25,16 +25,22 @@ name: Platforms
 on:
   workflow_dispatch:
   pull_request:
-    paths: &paths
+    paths:
       - "crates/**"
       - "packaging/**"
+      - "third_party/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "third_party/cef/**"
       - ".github/workflows/platform.yml"
   push:
     branches: [main]
-    paths: *paths
+    paths:
+      - "crates/**"
+      - "packaging/**"
+      - "third_party/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/platform.yml"
     tags: ["v*"]
 
 concurrency:
@@ -48,10 +54,11 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   # cef-dll-sys downloads the CEF SDK (about 100 MB per system) from Spotify's CDN at build time. With
-  # CEF_PATH set it extracts into <CEF_PATH>/<cef version>/cef_<os>_<arch> (read from cef-dll-sys 156.7.0's
-  # build.rs and download-cef 3.0.1), and packaging/build.py finds the same folder. Without it the SDK
-  # would land inside target/ and be downloaded again whenever the Rust cache misses. The folder is
-  # cached below, keyed on the CEF version that third_party/cef/manifest.toml pins.
+  # CEF_PATH set to a folder that does not hold an SDK it extracts into <CEF_PATH>/<cef version>/cef_<os>_<arch>
+  # (read from cef-dll-sys 158.1.0's build.rs and download-cef 3.0.1), and packaging/build.py finds the same
+  # folder. Without it the SDK would land inside target/ and be downloaded again whenever the Rust cache
+  # misses. The folder is cached below, keyed on the CEF version that third_party/cef/manifest.toml pins.
+  # A codec-enabled build (docs/cef-codecs.md) is used instead by setting SID_CEF_DIST for packaging.
   CEF_PATH: ${{ github.workspace }}/.cef
   # Pinned tools for the Linux packages. The sha256 values were read from the release pages of
   # nfpm v2.49.0 and appimagetool 1.9.1 on 2026-12-06; a download that does not match fails the job.
@@ -60,9 +67,12 @@ env:
   NFPM_SHA256_X86_64: "2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7"
   APPIMAGETOOL_VERSION: "1.9.1"
   APPIMAGETOOL_SHA256_X86_64: "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
-  # The GPUI and CEF libraries a Linux runner needs to compile and to start the app.
+  # The GPUI and CEF libraries a Linux runner needs to compile and to start the app (GPUI's own Linux
+  # build list in Zed's script/linux, plus the compilers and cmake that `freetype-sys` and the CEF wrapper
+  # use; the hosted image has most of them already).
   LINUX_BUILD_PACKAGES: >-
-    libxkbcommon-x11-dev libxcb1-dev libwayland-dev libvulkan-dev libasound2-dev libfontconfig-dev libssl-dev
+    build-essential clang cmake pkg-config libxkbcommon-x11-dev libxkbcommon-dev libxcb1-dev libx11-xcb-dev
+    libwayland-dev libvulkan-dev libasound2-dev libfontconfig-dev libssl-dev libzstd-dev
   LINUX_RUNTIME_PACKAGES: >-
     libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libgbm1 libxkbcommon0
     libasound2t64 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 libgtk-3-0t64
@@ -165,10 +175,17 @@ jobs:
     needs: [desktop-windows]
     runs-on: windows-latest
     env:
-      # The names packaging/sign.py documents (stream C) win: change these two when they differ. Empty
-      # secrets mean an unsigned build, which is a success.
-      SID_WIN_CERT_PFX_BASE64: ${{ secrets.SID_WIN_CERT_PFX_BASE64 }}
-      SID_WIN_CERT_PASSWORD: ${{ secrets.SID_WIN_CERT_PASSWORD }}
+      # Authenticode, as packaging/sign.py reads it (`python3 packaging/sign.py status` lists what is set up):
+      # a certificate file as a secret, or Azure Trusted Signing. Empty secrets mean an unsigned build, which
+      # is a success; see "Signing" in docs/windows-linux.md.
+      SID_WINDOWS_CERT_PFX_BASE64: ${{ secrets.SID_WINDOWS_CERT_PFX_BASE64 }}
+      SID_WINDOWS_CERT_PASSWORD: ${{ secrets.SID_WINDOWS_CERT_PASSWORD }}
+      SID_TRUSTED_SIGNING_ENDPOINT: ${{ vars.SID_TRUSTED_SIGNING_ENDPOINT }}
+      SID_TRUSTED_SIGNING_ACCOUNT: ${{ vars.SID_TRUSTED_SIGNING_ACCOUNT }}
+      SID_TRUSTED_SIGNING_PROFILE: ${{ vars.SID_TRUSTED_SIGNING_PROFILE }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
       SID_UPDATE_PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -218,7 +235,9 @@ jobs:
     needs: [desktop-linux]
     runs-on: ubuntu-latest
     env:
-      # GPG: the names packaging/sign.py documents (stream C) win: change these when they differ.
+      # GPG, as packaging/sign.py reads it: build_linux.py signs each package with it when the key is
+      # there (a detached .asc beside the file); an unsigned build is a success. See "Signing" in
+      # docs/windows-linux.md.
       SID_GPG_PRIVATE_KEY: ${{ secrets.SID_GPG_PRIVATE_KEY }}
       SID_GPG_PASSPHRASE: ${{ secrets.SID_GPG_PASSPHRASE }}
       SID_UPDATE_PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
@@ -250,9 +269,6 @@ jobs:
           echo "${APPIMAGETOOL_SHA256_X86_64}  appimagetool" | sha256sum -c -
           sudo install -m 755 appimagetool /usr/local/bin/appimagetool
           nfpm --version
-      - name: Import the GPG key
-        if: env.SID_GPG_PRIVATE_KEY != ''
-        run: printf '%s' "$SID_GPG_PRIVATE_KEY" | gpg --batch --import
       - name: Build the app and the tarball
         run: python3 packaging/build.py
       - name: Check the metadata the packages carry
@@ -275,6 +291,15 @@ jobs:
           fi
           rpm -qpl "$dist"SID-linux-x86_64.rpm | head -n 40
           rpm -qp --requires "$dist"SID-linux-x86_64.rpm | head -n 40
+      # The tarball, the packages and SHA256SUMS get a GPG signature (FILE.asc) when the key exists; the
+      # public half is written beside them so that people can check the files.
+      - name: GPG signatures for the release folder
+        if: env.SID_GPG_PRIVATE_KEY != ''
+        run: |
+          for dist in target/dist/*/; do
+            python3 packaging/sign.py gpg-dist "$dist"
+            python3 packaging/sign.py gpg-public --out "${dist}sid-release-key.asc"
+          done
       - name: Sign the release checksums
         if: env.SID_UPDATE_SIGNING_KEY != ''
         env:

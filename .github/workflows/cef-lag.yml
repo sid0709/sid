@@ -4,6 +4,12 @@ name: CEF lag
 # security release about every two weeks, so a pin more than one major behind the newest stable
 # build is missing fixes that are already public. This looks once a week and keeps one open issue
 # while the pin is too old; bumping it is a person's job (docs/cef-update.md).
+#
+# Releases use a CEF that Sid builds itself, with H.264 and AAC (docs/cef-codecs.md), published as the
+# release `cef-<version>-codecs` and named by the repository variable SID_CEF_DIST (the release's
+# download address). When that variable is set, the same check also looks at that build: it trails
+# CEF's own build by the day it takes to compile, which is allowed, but it must not be older than the
+# pin (a release would not find its SDK) or two Chromium majors behind the newest stable build.
 
 on:
   schedule:
@@ -20,6 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: check
+        env:
+          # The index of the codec-enabled build, when SID_CEF_DIST is an address; empty otherwise.
+          SID_CEF_CODECS_INDEX: ${{ startsWith(vars.SID_CEF_DIST, 'http') && format('{0}/index.json', vars.SID_CEF_DIST) || '' }}
         run: python3 packaging/cef_lag.py --max-lag 1 | tee lag.txt
         continue-on-error: true
       - name: Open or update the issue
@@ -32,15 +41,15 @@ jobs:
           if [ -n "$number" ]; then
             gh issue comment "$number" --body-file lag.txt
           else
-            gh issue create --label cef-lag --title "CEF is more than one Chromium major behind" --body-file lag.txt
+            gh issue create --label cef-lag --title "CEF is out of date: the pin or the codec-enabled build" --body-file lag.txt
           fi
-      - name: Close the issue once the pin is current
+      - name: Close the issue once everything is current
         if: steps.check.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           number="$(gh issue list --state open --label cef-lag --json number --jq '.[0].number')"
-          if [ -n "$number" ]; then gh issue close "$number" --comment "The pin is current again."; fi
-      - name: Fail the run while the pin is too old
+          if [ -n "$number" ]; then gh issue close "$number" --comment "The pin and the codec-enabled build are current again."; fi
+      - name: Fail the run while something is out of date
         if: steps.check.outcome == 'failure'
         run: exit 1

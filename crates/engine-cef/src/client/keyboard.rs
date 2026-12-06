@@ -63,7 +63,7 @@ pub fn set_custom_shortcuts(custom: Vec<(KeyChord, BrowserShortcut)>) {
 /// whether the default command of this press was moved to other keys.
 fn custom(event: &KeyEvent, default: Option<BrowserShortcut>) -> Option<Option<BrowserShortcut>> {
     let custom = CUSTOM.get()?;
-    let down = |flag: Flags| event.modifiers & flag.0 != 0;
+    let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
     let pressed = KeyChord {
         code: event.windows_key_code,
         command: down(Flags::EVENTFLAG_COMMAND_DOWN),
@@ -114,7 +114,7 @@ pub(crate) fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<Bro
     ) {
         return None;
     }
-    let down = |flag: Flags| event.modifiers & flag.0 != 0;
+    let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
     let shift = down(Flags::EVENTFLAG_SHIFT_DOWN);
     let control = down(Flags::EVENTFLAG_CONTROL_DOWN);
     let command = down(Flags::EVENTFLAG_COMMAND_DOWN);

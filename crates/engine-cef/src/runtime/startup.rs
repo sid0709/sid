@@ -268,6 +268,15 @@ wrap_browser_process_handler! {
             Some(crate::extensions::stray_client())
         }
 
+        // The two preferences Sid's own engine reads for the fingerprint protection of a profile.
+        fn on_register_custom_preferences(
+            &self, kind: PreferencesType, registrar: Option<&mut PreferenceRegistrar>,
+        ) {
+            if let Some(registrar) = registrar {
+                super::identity::register(kind, registrar);
+            }
+        }
+
         fn on_context_initialized(&self) {
             if self.dns != browser_core::SecureDns::System && let Err(error) = super::dns::apply(self.dns) {
                 eprintln!("Sid: {error}");

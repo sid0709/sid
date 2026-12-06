@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 
+mod annotations;
 mod calc;
 mod cookies;
 mod download_safety;
 mod engine;
+mod gestures;
 mod history_digest;
 mod internal;
 mod key_chord;
@@ -12,6 +14,7 @@ mod preferences;
 mod profile;
 mod profiles;
 mod proxy;
+mod routine;
 mod schedule;
 mod sensitive;
 
@@ -23,12 +26,23 @@ mod threats;
 mod tracking;
 mod url_filter;
 
+pub use annotations::{
+    Annotation, Annotations, Found as AnnotationFound, HighlightColor,
+    LONGEST_NOTE as ANNOTATION_NOTE_LIMIT, PageAnnotations,
+    locate_all as locate_annotations, markdown as annotations_markdown, page_key as annotation_key,
+};
 pub use calc::instant_answer;
 pub use cookies::cookie_created_since;
 pub use download_safety::{DownloadWarning, download_warning};
 pub use engine::{
     BrowserShortcut, EditCommand, EngineEvent, LinkTarget, Navigation, NavigationCommand,
     PageMedia, PageMenu, PermissionPrompt, RendererExit,
+};
+pub use gestures::{
+    Clock as MenuClock, DEFAULT_THRESHOLD as GESTURE_DEFAULT_THRESHOLD, Direction as GestureDirection,
+    GestureAction, GesturePreferences, MAX_THRESHOLD as GESTURE_MAX_THRESHOLD,
+    MIN_THRESHOLD as GESTURE_MIN_THRESHOLD, MenuHold, Release as MenuRelease,
+    patterns as gesture_patterns,
 };
 pub use history_digest::history_digest;
 pub use internal::{
@@ -40,6 +54,9 @@ pub use omnibox::{
     search_address, web_address,
 };
 pub use preferences::AccountPreferences;
+pub use preferences::{
+    EngineIdentity, FingerprintLevel, engine_identity, seed_from_bytes, valid_seed,
+};
 pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
     AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DiaryEntry,
@@ -63,6 +80,10 @@ pub use profile::{
 pub use profile::{Clip, ClipKind, collections};
 pub use profiles::{ProfileDirectory, ProfileIdentity};
 pub use proxy::{ProxyKind, ProxySettings};
+pub use routine::{
+    Action as RoutineAction, ImportError as RoutineImportError, Line as RoutineLine,
+    MAX_ROUTINES, Pause as RoutinePause, Routine, Step as RoutineStep, Target as RoutineTarget,
+};
 pub use schedule::build as build_schedule;
 pub use schedule::clip as clip_text;
 pub use schedule::due as schedules_due;

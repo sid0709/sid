@@ -57,6 +57,32 @@ mod tests {
     }
 
     #[test]
+    fn a_windows_recorded_routines_are_committed_and_a_profile_from_before_has_none() {
+        let previous = Profile::default();
+        assert!(previous.preferences.agent.routines.is_empty());
+        let older: Profile = serde_json::from_str(r#"{"preferences":{"agent":{}}}"#).unwrap();
+        assert!(older.preferences.agent.routines.is_empty());
+        let routine = crate::Routine::record(
+            "Look at the news",
+            "https://news.example/",
+            vec![crate::RoutineStep {
+                action: crate::RoutineAction::Navigate {
+                    url: "https://news.example/".into(),
+                },
+                page: String::new(),
+            }],
+            Moment::new(2026, 12, 6, 12, 0).unwrap(),
+            &[],
+        )
+        .unwrap();
+        let mut edited = previous.clone();
+        edited.preferences.agent.routines.push(routine.clone());
+        let mut stored = previous.clone();
+        assert!(stored.apply_changes(&previous, &edited));
+        assert_eq!(stored.preferences.agent.routines, [routine]);
+    }
+
+    #[test]
     fn a_profile_from_before_scheduled_tasks_reads_with_none() {
         let older: Profile = serde_json::from_str("{}").unwrap();
         assert!(older.preferences.agent.schedules.is_empty());

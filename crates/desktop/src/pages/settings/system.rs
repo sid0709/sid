@@ -10,11 +10,17 @@ pub(super) fn system(snap: &PageSnapshot) -> String {
             &submit("reveal-profile", "open", "system", "Show folder"),
         )
     };
-    // GPUI on Linux ends its event loop with the last window, so Sid cannot stay open there.
-    let background = if cfg!(any(target_os = "macos", target_os = "windows")) && !snap.guest {
+    // On Windows and Linux GPUI ends its event loop with the last window, so Sid keeps a hidden
+    // window open and an icon in the notification area to get back in (`app/tray.rs`).
+    let background = if !snap.guest {
         let mut detail = vec!["Keep Sid running after closing the last window."];
-        if cfg!(target_os = "windows") {
-            detail.push("Start Sid again to open a window.");
+        if cfg!(any(target_os = "windows", target_os = "linux")) {
+            detail.push("Open a window again from Sid’s icon in the notification area.");
+        }
+        if cfg!(target_os = "linux") {
+            detail.push(
+                "Needs a desktop that shows notification-area icons. Without one, closing the last window quits Sid.",
+            );
         }
         if snap.policy.policy.background_apps.is_some() {
             detail.push("Set by your organization.");

@@ -146,6 +146,12 @@ pub(super) const COMMANDS: &[Command] = &[
         run: |view, window, cx| view.open_builtin("sid://settings/bookmarks", window, cx),
     },
     Command {
+        label: "Collections",
+        keywords: "clips boards saved notes text pictures",
+        private: false,
+        run: |view, window, cx| view.open_builtin("sid://settings/collections", window, cx),
+    },
+    Command {
         label: "Downloads",
         keywords: "files",
         private: true,

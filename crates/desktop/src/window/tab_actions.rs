@@ -414,6 +414,11 @@ impl BrowserWindow {
             && let Some(disk) = &self.disk
         {
             disk.checkpoint(session);
+            if self.profile.preferences.account.sync.contains("tabs")
+                && let Some(account) = &self.account
+            {
+                account.nudge_sync();
+            }
         }
         self.last_checkpoint = Some((Instant::now(), key));
     }

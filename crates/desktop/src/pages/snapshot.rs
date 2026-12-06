@@ -73,6 +73,8 @@ pub(crate) struct PageSnapshot {
     /// What Chromium's task manager lists, as it was read last, for `sid://tasks`; and when.
     pub(super) tasks: Vec<engine_cef::BrowserTask>,
     pub(super) tasks_at: Option<std::time::Instant>,
+    /// What was highlighted on pages, for the Highlights page; none in a private window.
+    pub(super) annotations: browser_core::Annotations,
 }
 
 impl PageSnapshot {
@@ -145,6 +147,7 @@ pub(super) fn snapshot(
         tabs: Vec::new(),
         tasks: Vec::new(),
         tasks_at: None,
+        annotations: profile.annotations.clone(),
     }
 }
 

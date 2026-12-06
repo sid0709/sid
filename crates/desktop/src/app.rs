@@ -42,6 +42,7 @@ mod window_buttons;
 pub(crate) use lifecycle::request_quit;
 use lifecycle::{install_close_handler, poll_engine};
 
+pub(crate) use browser::other_profile_tabs;
 pub(crate) use browser::{
     WindowProfile, import_profile_data, new_browser_window, open_browser, open_transfer_window,
     open_window_with_tabs, profile_is_open,

@@ -9,6 +9,7 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> Strin
             super::ai_features::ai_features(snap)
                 + &agent::agent(snap)
                 + &super::schedules::page(snap)
+                + &super::routines::page(snap)
         }
         "profiles" => super::profiles::page(snap),
         "account" => super::account::page(snap),
@@ -28,10 +29,13 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> Strin
         "privacy" => privacy(snap),
         "history" => super::library::history(url, snap),
         "bookmarks" => super::library::bookmarks(url, snap),
+        "collections" => super::collections::page(snap),
+        "annotations" => super::annotations::page(snap),
         "content" => site_settings(url, snap),
         "performance" => super::performance::page(snap),
         "downloads" => super::downloads::page(snap),
         "languages" => super::languages::page(snap),
+        "gestures" => super::gestures::page(snap),
         "accessibility" => super::accessibility::page(snap),
         "system" => system::system(snap),
         "reset" => system::reset(),

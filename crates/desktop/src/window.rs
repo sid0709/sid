@@ -26,6 +26,8 @@ mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
 mod tasks;
+mod collections;
+mod annotations;
 
 pub(crate) mod drag;
 mod navigation;
@@ -50,6 +52,8 @@ mod private_lock;
 mod profile;
 mod profile_state;
 mod recently_closed;
+mod gestures;
+mod routines;
 mod scheduled;
 mod screen;
 mod settings;
@@ -62,6 +66,8 @@ mod translation;
 mod view;
 
 pub(crate) use bookmark_folders::BookmarkEdit;
+pub(crate) use annotations::AnnotationEdit;
+pub(crate) use collections::{Clipping, CollectionEdit};
 pub(crate) use profile::ProfileWriter;
 pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
 pub(crate) use scheduled::StartError;
@@ -156,6 +162,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) sidebar: Sidebar,
     pub(crate) agent: Option<Entity<AgentHome>>,
     pub(crate) full_agent: bool,
+    /// Highlights on the page that is open: what was painted, and where to scroll to.
+    pub(crate) annotations: annotations::AnnotationState,
     pub(crate) full_run: Option<Run>,
     /// What the Full Agent's missions keep of each other, for the next one.
     full_chat: crate::sidebar::agent::Chat,
@@ -179,6 +187,11 @@ pub(crate) struct BrowserWindow {
     last_checkpoint: Option<(std::time::Instant, String)>,
     /// The scheduled task this window runs, in a tab of its own.
     scheduled: Option<scheduled::Hosted>,
+    /// The steps being recorded on a page of this window, and the routine being replayed.
+    recording: Option<routines::Recording>,
+    replaying: Option<routines::Replaying>,
+    /// A page menu held while the right button may be a gesture, and the pages told gestures are on.
+    gestures: gestures::Gestures,
 }
 
 impl BrowserWindow {
@@ -287,11 +300,15 @@ impl BrowserWindow {
             last_archive_check: None,
             last_checkpoint: None,
             scheduled: None,
+            recording: None,
+            replaying: None,
+            gestures: Default::default(),
             error: None,
             viewport: ViewportState::default(),
             sidebar,
             agent: None,
             full_agent: false,
+            annotations: Default::default(),
             full_run: None,
             full_chat: Default::default(),
             page_focus: cx.focus_handle(),
@@ -316,6 +333,10 @@ impl BrowserWindow {
                     .reduce_motion;
                 crate::chrome::motion::refresh(reduce);
                 browser.refresh_default_browser(window, cx);
+                if let Some(account) = &browser.account {
+                    account.nudge_sync();
+                    browser.sync_profile(false, window, cx);
+                }
                 // The key file can be changed outside Sid: look again when the person comes back.
                 if !browser.kind.is_private() {
                     cx.global::<AgentHub>().touch();
@@ -401,6 +422,20 @@ impl BrowserWindow {
             }
         })
         .detach();
+        if browser.account.is_some() {
+            cx.spawn_in(window, async move |view, cx| {
+                loop {
+                    Timer::after(Duration::from_secs(2)).await;
+                    if view.update_in(cx, |browser, window, cx| {
+                        if window.is_window_active() {
+                            browser.sync_profile(false, window, cx);
+                        }
+                    }).is_err() {
+                        break;
+                    }
+                }
+            }).detach();
+        }
         browser.publish_internal_pages(cx);
         if browser.profile_vault(cx).is_some() {
             browser.show_vault(cx);

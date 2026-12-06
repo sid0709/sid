@@ -2,16 +2,20 @@ mod account;
 mod agent;
 mod browsing;
 mod clear;
+mod fingerprint;
 mod lasso;
 mod limits;
 mod performance;
 mod private;
+mod gestures;
+mod routines;
 mod scheduled;
 mod search;
 mod services;
 mod site;
 mod transfer;
 
+pub(crate) use routines::RoutineAction;
 pub(crate) use scheduled::{ScheduleAction, date_text, time_text};
 pub(crate) use transfer::Transfer;
 mod web;
@@ -35,6 +39,8 @@ pub(crate) enum ControlAction {
 pub(crate) enum Operation {
     Account(crate::app::account::Command),
     AccountShowRecovery,
+    AccountSyncNow,
+    AccountSyncChoice(::account::Collection, bool),
     ChooseDownloads,
     RevealDownloads,
     ClearHistory(Option<u64>),
@@ -105,10 +111,16 @@ pub(crate) enum Operation {
     Password(crate::window::PasswordAction),
     /// A change to the bookmark folders.
     Bookmarks(crate::window::BookmarkEdit),
+    /// A change to the collections, or a file or text made of them.
+    Collections(crate::window::CollectionEdit),
+    /// A change to the highlights, or a file or text made of them, or a page to go to.
+    Annotations(crate::window::AnnotationEdit),
     /// Other programs using Sid.
     Control(ControlAction),
     /// A scheduled task to run now, or an action of a run that waits for a yes.
     Schedule(ScheduleAction),
+    /// Replay a recorded routine, or turn it into a prompt.
+    Routine(RoutineAction),
 }
 
 impl State {
@@ -264,6 +276,18 @@ impl State {
                 };
                 Operation::Bookmarks(edit)
             }
+            (action, _) if action.starts_with("annotation-") && !self.snapshot.guest => {
+                let Some(edit) = crate::window::AnnotationEdit::parse(action, &field) else {
+                    return false;
+                };
+                Operation::Annotations(edit)
+            }
+            (action, _) if action.starts_with("collection-") && !self.snapshot.guest => {
+                let Some(edit) = crate::window::CollectionEdit::parse(action, &field) else {
+                    return false;
+                };
+                Operation::Collections(edit)
+            }
             ("passwords-export", "export") if !self.snapshot.guest => {
                 Operation::Password(crate::window::PasswordAction::Export)
             }
@@ -346,6 +370,14 @@ impl State {
                     return false;
                 };
                 Operation::Schedule(operation)
+            }
+            ("routine-replay" | "routine-prompt" | "routine-stop", value)
+                if !self.snapshot.guest =>
+            {
+                let Some(operation) = routines::action(action, value) else {
+                    return false;
+                };
+                Operation::Routine(operation)
             }
             ("cli-install", "install") => Operation::InstallCommand,
             ("secure-dns", key) if !self.snapshot.guest && self.snapshot.secure_dns.is_some() => {
@@ -481,6 +513,8 @@ impl State {
                 return self.snapshot.change_performance(action, &field)
                     || self.snapshot.change_limits(action, &field)
                     || self.snapshot.change_schedule(action, &field)
+                    || self.snapshot.change_routine(action, &field)
+                    || self.snapshot.change_gestures(action, &field)
                     || self.snapshot.change_lasso(action, &field)
                     || self.snapshot.change_autofill(action, value)
                     || self.snapshot.change_ai(action, value)

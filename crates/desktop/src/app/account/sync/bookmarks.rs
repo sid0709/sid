@@ -24,7 +24,9 @@ pub(super) fn capture<'a>(
         ids,
         used: HashSet::new(),
         previous: previous
-            .filter_map(|record| Some((record.id.clone(), BookmarkRecord::from_record(record).ok()?)))
+            .filter_map(|record| {
+                Some((record.id.clone(), BookmarkRecord::from_record(record).ok()?))
+            })
             .collect(),
         live_folders: HashSet::new(),
         records: Vec::new(),
@@ -50,7 +52,11 @@ impl Capture<'_> {
         for (position, bookmark) in entries.iter().enumerate() {
             match bookmark {
                 Bookmark::Page(link) => self.page(link, position, parent),
-                Bookmark::Folder { title, pages, folders } => {
+                Bookmark::Folder {
+                    title,
+                    pages,
+                    folders,
+                } => {
                     let record = BookmarkRecord {
                         kind: BookmarkKind::Folder,
                         title: super::title(title),
@@ -110,7 +116,9 @@ impl Capture<'_> {
                 if !self.used.contains(&id) && !self.previous.contains_key(&id) {
                     break;
                 }
-                id = self.ids.keyed(Collection::Bookmarks, &format!("{seed}\0{index}"));
+                id = self
+                    .ids
+                    .keyed(Collection::Bookmarks, &format!("{seed}\0{index}"));
             }
             id
         });
@@ -122,7 +130,9 @@ impl Capture<'_> {
     }
 
     fn matching(&self, mut test: impl FnMut(&BookmarkRecord) -> bool) -> Option<String> {
-        let mut found = self.previous.iter()
+        let mut found = self
+            .previous
+            .iter()
             .filter(|(id, old)| !self.used.contains(*id) && test(old))
             .map(|(id, _)| id.clone());
         let one = found.next()?;
@@ -140,32 +150,44 @@ fn folder_names(entries: &[Bookmark], names: &mut HashSet<String>) {
 }
 
 pub(super) fn materialize(records: &[PlainRecord], previous: &[Bookmark]) -> Vec<Bookmark> {
-    let mut items: BTreeMap<_, _> = records.iter()
+    let mut items: BTreeMap<_, _> = records
+        .iter()
         .filter_map(|record| Some((record.id.clone(), BookmarkRecord::from_record(record).ok()?)))
         .collect();
 
-    let detached: Vec<_> = items.keys().filter(|id| {
-        let mut parents = BTreeSet::new();
-        let mut next = Some(id.as_str());
-        while let Some(id) = next {
-            if !parents.insert(id) || parents.len() > MAX_DEPTH {
-                return true;
+    let detached: Vec<_> = items
+        .keys()
+        .filter(|id| {
+            let mut parents = BTreeSet::new();
+            let mut next = Some(id.as_str());
+            while let Some(id) = next {
+                if !parents.insert(id) || parents.len() > MAX_DEPTH {
+                    return true;
+                }
+                let item = &items[id];
+                next = item.parent.as_deref();
+                if next.is_some_and(|parent| {
+                    items
+                        .get(parent)
+                        .is_none_or(|node| node.kind != BookmarkKind::Folder)
+                }) {
+                    return true;
+                }
             }
-            let item = &items[id];
-            next = item.parent.as_deref();
-            if next.is_some_and(|parent| items.get(parent).is_none_or(|node| node.kind != BookmarkKind::Folder)) {
-                return true;
-            }
-        }
-        false
-    }).cloned().collect();
+            false
+        })
+        .cloned()
+        .collect();
     for id in detached {
         items.get_mut(&id).unwrap().parent = None;
     }
 
     let mut children = BTreeMap::<_, Vec<_>>::new();
     for (id, item) in items {
-        children.entry(item.parent.clone()).or_default().push((id, item));
+        children
+            .entry(item.parent.clone())
+            .or_default()
+            .push((id, item));
     }
     let mut original = HashMap::new();
     previous_links(previous, &mut original);
@@ -177,7 +199,9 @@ pub(super) fn materialize(records: &[PlainRecord], previous: &[Bookmark]) -> Vec
 fn previous_links<'a>(entries: &'a [Bookmark], links: &mut HashMap<&'a str, &'a Link>) {
     for entry in entries {
         match entry {
-            Bookmark::Page(link) => { links.insert(&link.url, link); }
+            Bookmark::Page(link) => {
+                links.insert(&link.url, link);
+            }
             Bookmark::Folder { pages, folders, .. } => {
                 links.extend(pages.iter().map(|link| (link.url.as_str(), link)));
                 previous_links(folders, links);
@@ -191,37 +215,49 @@ fn build(
     parent: Option<String>,
     previous: &HashMap<&str, &Link>,
 ) -> Vec<Bookmark> {
-    let Some(mut items) = children.remove(&parent) else { return Vec::new() };
-    items.sort_by(|a, b| a.1.position.total_cmp(&b.1.position).then_with(|| a.0.cmp(&b.0)));
-    items.into_iter().filter_map(|(id, item)| {
-        let title = super::title(&item.title);
-        Some(match item.kind {
-            BookmarkKind::Page => {
-                let url = item.url?;
-                if !super::web_url(&url) {
-                    return None;
+    let Some(mut items) = children.remove(&parent) else {
+        return Vec::new();
+    };
+    items.sort_by(|a, b| {
+        a.1.position
+            .total_cmp(&b.1.position)
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    items
+        .into_iter()
+        .filter_map(|(id, item)| {
+            let title = super::title(&item.title);
+            Some(match item.kind {
+                BookmarkKind::Page => {
+                    let url = item.url?;
+                    if !super::web_url(&url) {
+                        return None;
+                    }
+                    let mut link = previous
+                        .get(url.as_str())
+                        .map_or_else(|| Link::new(&title, &url), |entry| (*entry).clone());
+                    link.title = title;
+                    link.visited_at = item.visited_at.map(|time| time / 1000);
+                    Bookmark::Page(link)
                 }
-                let mut link = previous.get(url.as_str()).map_or_else(
-                    || Link::new(&title, &url),
-                    |entry| (*entry).clone(),
-                );
-                link.title = title;
-                link.visited_at = item.visited_at.map(|time| time / 1000);
-                Bookmark::Page(link)
-            }
-            BookmarkKind::Folder => {
-                let mut pages = Vec::new();
-                let mut folders = Vec::new();
-                for child in build(children, Some(id), previous) {
-                    match child {
-                        Bookmark::Page(page) => pages.push(page),
-                        folder => folders.push(folder),
+                BookmarkKind::Folder => {
+                    let mut pages = Vec::new();
+                    let mut folders = Vec::new();
+                    for child in build(children, Some(id), previous) {
+                        match child {
+                            Bookmark::Page(page) => pages.push(page),
+                            folder => folders.push(folder),
+                        }
+                    }
+                    Bookmark::Folder {
+                        title,
+                        pages,
+                        folders,
                     }
                 }
-                Bookmark::Folder { title, pages, folders }
-            }
+            })
         })
-    }).collect()
+        .collect()
 }
 
 fn preserve_local(previous: &[Bookmark], records: &mut Vec<Bookmark>) {
@@ -229,11 +265,22 @@ fn preserve_local(previous: &[Bookmark], records: &mut Vec<Bookmark>) {
         match item {
             Bookmark::Page(link) if !super::web_url(&link.url) => records.push(item.clone()),
             Bookmark::Page(_) => {}
-            Bookmark::Folder { title, pages, folders } => {
-                let local_only = pages.iter().filter(|link| !super::web_url(&link.url)).cloned();
-                if let Some(Bookmark::Folder { pages: next_pages, folders: next_folders, .. }) =
-                    records.iter_mut().find(|item| matches!(item, Bookmark::Folder { title: name, .. } if name == title))
-                {
+            Bookmark::Folder {
+                title,
+                pages,
+                folders,
+            } => {
+                let local_only = pages
+                    .iter()
+                    .filter(|link| !super::web_url(&link.url))
+                    .cloned();
+                if let Some(Bookmark::Folder {
+                    pages: next_pages,
+                    folders: next_folders,
+                    ..
+                }) = records.iter_mut().find(
+                    |item| matches!(item, Bookmark::Folder { title: name, .. } if name == title),
+                ) {
                     next_pages.extend(local_only);
                     preserve_local(folders, next_folders);
                 } else {
@@ -241,7 +288,11 @@ fn preserve_local(previous: &[Bookmark], records: &mut Vec<Bookmark>) {
                     let mut next_folders = Vec::new();
                     preserve_local(folders, &mut next_folders);
                     if !pages.is_empty() || !next_folders.is_empty() {
-                        records.push(Bookmark::Folder { title: title.clone(), pages, folders: next_folders });
+                        records.push(Bookmark::Folder {
+                            title: title.clone(),
+                            pages,
+                            folders: next_folders,
+                        });
                     }
                 }
             }
@@ -259,7 +310,9 @@ mod tests {
         let ids = sample_account().record_ids();
         let link = Link::new("Link to move", "https://sid.example/");
         let folder = |pages| Bookmark::Folder {
-            title: "Read".into(), pages, folders: Vec::new(),
+            title: "Read".into(),
+            pages,
+            folders: Vec::new(),
         };
         let initial = [Bookmark::Page(link.clone()), folder(Vec::new())];
         let first = capture(&initial, &ids, std::iter::empty());
@@ -273,7 +326,11 @@ mod tests {
     fn an_orphaned_page_survives_a_folder_tombstone() {
         let ids = sample_account().record_ids();
         let page = Link::new("Page", "https://sid.example/");
-        let tree = [Bookmark::Folder { title: "Folder".into(), pages: vec![page.clone()], folders: vec![] }];
+        let tree = [Bookmark::Folder {
+            title: "Folder".into(),
+            pages: vec![page.clone()],
+            folders: vec![],
+        }];
         let records = capture(&tree, &ids, std::iter::empty());
         assert_eq!(materialize(&records[1..], &tree), [Bookmark::Page(page)]);
     }

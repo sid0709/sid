@@ -146,6 +146,9 @@ impl Sidebar {
             self.reveal.set(open, std::time::Instant::now(), 0.26);
             self.open = open;
             self.history_open = false;
+            if !open {
+                self.composer.cancel_voice();
+            }
         }
     }
 
@@ -188,6 +191,7 @@ impl Sidebar {
 
     fn new_chat(&mut self) {
         self.words.clear();
+        self.composer.cancel_voice();
         if !self.transcript.is_empty() {
             self.history.push((
                 std::mem::take(&mut self.transcript),
@@ -257,6 +261,7 @@ impl BrowserWindow {
         if text.is_empty() || self.sidebar.selection.is_some() || !self.uses_ai() {
             return;
         }
+        self.sidebar.composer.cancel_voice();
         if self.full_run.is_some() {
             self.sidebar.append(Entry::Activity(
                 crate::locale::t("Open Full Agent to reply to or stop its active mission.").into(),

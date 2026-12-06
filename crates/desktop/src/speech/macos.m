@@ -103,9 +103,13 @@ static SidSpeechCapture *current;
         });
     }];
     @try {
+        // The replacement API is unavailable on Sid's minimum supported macOS.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
         [input installTapOnBus:0 bufferSize:1024 format:format block:^(AVAudioPCMBuffer *buffer, AVAudioTime *_) {
             [request appendAudioPCMBuffer:buffer];
         }];
+#pragma clang diagnostic pop
         self.tapped = YES;
         [engine prepare];
         if (![engine startAndReturnError:NULL]) {
@@ -126,7 +130,7 @@ static SidSpeechCapture *current;
     case AVAuthorizationStatusAuthorized:
         [self startAudio];
         break;
-    case AVAuthorizationStatusNotDetermined:
+    case AVAuthorizationStatusNotDetermined: {
         [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL allowed) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (allowed) [self startAudio];
@@ -134,6 +138,7 @@ static SidSpeechCapture *current;
             });
         }];
         break;
+    }
     default:
         [self finish:SidSpeechPermissionDenied];
         break;
@@ -145,7 +150,7 @@ static SidSpeechCapture *current;
     case SFSpeechRecognizerAuthorizationStatusAuthorized:
         [self authorizeMicrophone];
         break;
-    case SFSpeechRecognizerAuthorizationStatusNotDetermined:
+    case SFSpeechRecognizerAuthorizationStatusNotDetermined: {
         [SFSpeechRecognizer requestAuthorization:^(SFSpeechRecognizerAuthorizationStatus status) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (current != self) return;
@@ -154,6 +159,7 @@ static SidSpeechCapture *current;
             });
         }];
         break;
+    }
     default:
         [self finish:SidSpeechPermissionDenied];
         break;

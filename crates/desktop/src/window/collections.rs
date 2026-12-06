@@ -283,7 +283,8 @@ impl BrowserWindow {
             .is_some();
         if added {
             self.save_profile();
-            self.internal_pages.status("Added to the collection.", false);
+            self.internal_pages
+                .status("Added to the collection.", false);
         } else {
             self.internal_pages.status(
                 "The collection could not take it: it is full, or it was changed meanwhile.",
@@ -308,7 +309,9 @@ impl BrowserWindow {
         let root_title = crate::locale::t("Collections");
         let bookmarks = &mut self.profile.bookmarks;
         let done = match edit {
-            CollectionEdit::Create(name) => collections::create(bookmarks, root_title, &name).is_some(),
+            CollectionEdit::Create(name) => {
+                collections::create(bookmarks, root_title, &name).is_some()
+            }
             CollectionEdit::Rename { index, name } => collections::rename(bookmarks, index, &name),
             CollectionEdit::Delete(index) => collections::delete(bookmarks, index),
             CollectionEdit::MoveCollection { from, to } => {
@@ -359,10 +362,8 @@ impl BrowserWindow {
             self.save_profile();
             self.internal_pages.status("Collections updated.", false);
         } else {
-            self.internal_pages.status(
-                "The collections changed meanwhile: nothing was done.",
-                true,
-            );
+            self.internal_pages
+                .status("The collections changed meanwhile: nothing was done.", true);
         }
         self.publish_internal_pages(cx);
         self.refresh_settings_page();
@@ -406,10 +407,8 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         let Some((name, mut text)) = self.collection_text(collection, format) else {
-            self.internal_pages.status(
-                "The collections changed meanwhile: nothing was done.",
-                true,
-            );
+            self.internal_pages
+                .status("The collections changed meanwhile: nothing was done.", true);
             self.refresh_settings_page();
             return;
         };
@@ -450,10 +449,9 @@ impl BrowserWindow {
                 self.internal_pages
                     .status("The collection is on the clipboard as Markdown.", false);
             }
-            None => self.internal_pages.status(
-                "The collections changed meanwhile: nothing was done.",
-                true,
-            ),
+            None => self
+                .internal_pages
+                .status("The collections changed meanwhile: nothing was done.", true),
         }
         self.refresh_settings_page();
     }
@@ -471,10 +469,8 @@ impl BrowserWindow {
             .filter(|link| link.url == url)
             .map(|link| (link.title.clone(), link.url.clone()));
         let Some((title, address)) = found else {
-            self.internal_pages.status(
-                "The collections changed meanwhile: nothing was done.",
-                true,
-            );
+            self.internal_pages
+                .status("The collections changed meanwhile: nothing was done.", true);
             self.refresh_settings_page();
             return;
         };
@@ -490,19 +486,16 @@ impl BrowserWindow {
 mod tests {
     use super::*;
 
-    fn form<'a>(
-        pairs: &'a [(&'a str, &'a str)],
-    ) -> impl Fn(&str) -> &'a str + 'a {
-        move |name: &str| {
+    fn parse(
+        action: &str,
+        pairs: &'static [(&'static str, &'static str)],
+    ) -> Option<CollectionEdit> {
+        let field = move |name: &str| {
             pairs
                 .iter()
                 .find(|(key, _)| *key == name)
                 .map_or("", |(_, value)| *value)
-        }
-    }
-
-    fn parse(action: &str, pairs: &[(&str, &str)]) -> Option<CollectionEdit> {
-        let field = form(pairs);
+        };
         CollectionEdit::parse(action, &field)
     }
 
@@ -520,7 +513,10 @@ mod tests {
                 name: "Food".into()
             })
         );
-        assert_eq!(parse("collection-delete", &[("value", "3")]), Some(CollectionEdit::Delete(3)));
+        assert_eq!(
+            parse("collection-delete", &[("value", "3")]),
+            Some(CollectionEdit::Delete(3))
+        );
         assert_eq!(parse("collection-delete", &[("value", "x")]), None);
         assert_eq!(
             parse("collection-move", &[("value", "3/0")]),
@@ -576,18 +572,32 @@ mod tests {
             Some(CollectionEdit::EditItem { to: Some(0), .. })
         ));
         // No address: no change, and a place past the limits is no place.
-        assert_eq!(parse("collection-item-remove", &[("collection", "1"), ("item", "2")]), None);
         assert_eq!(
             parse(
                 "collection-item-remove",
-                &[("collection", "1"), ("item", "500"), ("url", "https://example.com/")]
+                &[("collection", "1"), ("item", "2")]
             ),
             None
         );
         assert_eq!(
             parse(
                 "collection-item-remove",
-                &[("collection", "1"), ("item", "499"), ("url", "https://example.com/")]
+                &[
+                    ("collection", "1"),
+                    ("item", "500"),
+                    ("url", "https://example.com/")
+                ]
+            ),
+            None
+        );
+        assert_eq!(
+            parse(
+                "collection-item-remove",
+                &[
+                    ("collection", "1"),
+                    ("item", "499"),
+                    ("url", "https://example.com/")
+                ]
             ),
             Some(CollectionEdit::RemoveItem {
                 collection: 1,
@@ -598,7 +608,12 @@ mod tests {
         assert!(matches!(
             parse(
                 "collection-item-edit",
-                &[("collection", "1"), ("item", "2"), ("url", "https://example.com/"), ("to", "nope")]
+                &[
+                    ("collection", "1"),
+                    ("item", "2"),
+                    ("url", "https://example.com/"),
+                    ("to", "nope")
+                ]
             ),
             None
         ));
@@ -622,8 +637,14 @@ mod tests {
         );
         assert_eq!(parse("collection-export", &[("value", "4:pdf")]), None);
         assert_eq!(parse("collection-export", &[("value", "markdown")]), None);
-        assert_eq!(parse("collection-copy", &[("value", "all")]), Some(CollectionEdit::Copy(None)));
-        assert_eq!(parse("collection-copy", &[("value", "2")]), Some(CollectionEdit::Copy(Some(2))));
+        assert_eq!(
+            parse("collection-copy", &[("value", "all")]),
+            Some(CollectionEdit::Copy(None))
+        );
+        assert_eq!(
+            parse("collection-copy", &[("value", "2")]),
+            Some(CollectionEdit::Copy(Some(2)))
+        );
         assert_eq!(parse("collection-copy", &[("value", "")]), None);
         assert_eq!(parse("collection-unknown", &[("value", "1")]), None);
     }

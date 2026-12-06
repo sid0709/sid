@@ -112,8 +112,9 @@ impl CaptureWindows {
         if !exclude && !self.0.contains_key(&id) {
             return Ok(());
         }
-        let handle =
-            raw_window_handle::HasWindowHandle::window_handle(window).map_err(io::Error::other)?;
+        // `HandleError` has no `std::error::Error` here, so it cannot go through `io::Error::other`.
+        let handle = raw_window_handle::HasWindowHandle::window_handle(window)
+            .map_err(|error| io::Error::other(error.to_string()))?;
         self.0.entry(id).or_default().apply(handle, exclude)?;
         if !exclude {
             self.0.remove(&id);

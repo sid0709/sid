@@ -35,6 +35,7 @@ pub(super) fn page(snapshot: &PageSnapshot) -> String {
     }
     if let Some(view) = view.filter(|view| view.email.is_some()) {
         page.push_str(&signed_in(view));
+        page.push_str(&sync_controls(view, &snapshot.preferences.account));
     } else {
         page.push_str(&signed_out(snapshot.preferences.account.server.as_str()));
     }
@@ -165,6 +166,60 @@ fn signed_in(view: &View) -> String {
         devices.push_str(&row(data(&device.name), detail, &control));
     }
     group("Signed in to Sid", "", &rows) + &group("Devices", "", &devices)
+}
+
+fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> String {
+    if view.email.is_none() {
+        return String::new();
+    }
+    let mut rows = String::new();
+    for &(collection, label) in crate::app::account::sync::CHOICES {
+        let key = format!("account-sync-{}", collection.name());
+        let enabled = choices.sync.contains(collection.name());
+        rows.push_str(&row(label, "", &switch(&key, BACK, label, enabled)));
+    }
+    let status = if view.syncing {
+        Text::Words("Syncing…")
+    } else if let Some(error) = view.sync_error.as_ref() {
+        failure(error)
+    } else if let Some(time) = view.last_sync {
+        phrase("Last synced {}", &[&device_time(time)])
+    } else {
+        Text::Words("No sync has completed yet.")
+    };
+    let sync_now = if choices.sync.is_empty() || view.syncing {
+        String::new()
+    } else {
+        submit("account-sync-now", "sync", BACK, "Sync now")
+    };
+    rows.push_str(&row("Sync status", status, &sync_now));
+    if choices.sync.contains("extensions") {
+        for id in &view.extensions_to_install {
+            let href = format!("https://chromewebstore.google.com/detail/{id}");
+            rows.push_str(&row_link(
+                "Install extension on this device",
+                data(id),
+                &href,
+            ));
+        }
+    }
+    if choices.sync.contains("tabs") {
+        for device in &view.other_tabs {
+            let items: String = device
+                .tabs
+                .iter()
+                .map(|tab| row_link(data(&tab.title), data(&tab.url), &tab.url))
+                .collect();
+            if !items.is_empty() {
+                rows.push_str(&group(data(&device.device_name), "Open tabs", &items));
+            }
+        }
+    }
+    group(
+        "Encrypted sync",
+        "Choose what Sid shares with your signed-in devices. All collections start off.",
+        &rows,
+    )
 }
 
 fn authentication_sheet(

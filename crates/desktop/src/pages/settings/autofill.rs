@@ -75,14 +75,37 @@ pub(super) fn sign_in(snap: &PageSnapshot) -> String {
         &submit("passwords-import", "import", "sign-in", "Import…"),
     ) + &row(
         "Export passwords",
-        "To a CSV file other browsers import, after Touch ID or your Mac password. The file is not encrypted.",
+        export_note(),
         &submit("passwords-export", "export", "sign-in", "Export…"),
     );
     group(
         "Saved sign-ins",
-        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store; showing, copying or exporting them asks for Touch ID or your Mac password.",
+        saved_sign_ins_note(),
         &(toggle + &offer + &records + &editable + &transfer + &refresh("sign-in")),
     )
+}
+
+/// What the export of passwords asks first, in the words of this system: Touch ID or the Mac
+/// password, Windows Hello or a PIN. Linux has no such check, so it does not export.
+fn export_note() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "To a CSV file other browsers import, after Windows Hello or your PIN. The file is not encrypted."
+    } else if cfg!(target_os = "linux") {
+        "To a CSV file other browsers import. Not available on Linux yet: Sid cannot check who is at the computer. The file is not encrypted."
+    } else {
+        "To a CSV file other browsers import, after Touch ID or your Mac password. The file is not encrypted."
+    }
+}
+
+/// How saved passwords are guarded, in the words of this system (see `export_note`).
+fn saved_sign_ins_note() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store; showing, copying or exporting them asks for Windows Hello or your PIN."
+    } else if cfg!(target_os = "linux") {
+        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store. Showing, copying or exporting them is not available on Linux yet, because Sid cannot check who is at the computer."
+    } else {
+        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store; showing, copying or exporting them asks for Touch ID or your Mac password."
+    }
 }
 
 pub(super) fn autofill(snap: &PageSnapshot) -> String {

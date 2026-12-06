@@ -216,6 +216,10 @@ pub(super) fn apply_web_preferences(
             rejected.push("page preloading");
         }
     }
+    // Sid's own engine: the fingerprint protection of the profile (a no-op on stock CEF).
+    if !super::identity::apply(context, previous, next, private) {
+        rejected.push("fingerprint protection");
+    }
     rejected
 }
 

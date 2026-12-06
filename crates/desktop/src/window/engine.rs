@@ -19,6 +19,7 @@ impl BrowserWindow {
         self.close_ai_when_off(window, cx);
         self.watch_shield_counts(cx);
         self.publish_tasks();
+        self.sync_annotations(window, cx);
         if self.refresh_extensions(false) {
             cx.notify();
         }
@@ -89,29 +90,7 @@ impl BrowserWindow {
                         window.focus(&self.page_focus);
                     }
                 }
-                EngineEvent::PageMenu(id, menu) => {
-                    let visible = self.tabs.active().is_some_and(|tab| tab.id == id)
-                        || self.visible_split_partner() == Some(id);
-                    let bounds = visible.then(|| self.viewport.bounds_for(id)).flatten();
-                    if !self.full_agent
-                        && let Some(bounds) = bounds
-                    {
-                        if self.tabs.activate(id) {
-                            self.selection_changed(window, cx);
-                        }
-                        let location = (menu.x as f32, menu.y as f32);
-                        self.page_menu = menu;
-                        self.show_context(
-                            crate::chrome::popup::Popup::Page,
-                            gpui::point(
-                                gpui::px(bounds.x as f32 + location.0),
-                                gpui::px(bounds.y as f32 + location.1),
-                            ),
-                            window,
-                            cx,
-                        );
-                    }
-                }
+                EngineEvent::PageMenu(id, menu) => self.page_menu_event(id, menu, window, cx),
                 EngineEvent::OpenTab(source, address) => {
                     if self.scheduled_popup(source, None, &address) {
                         // The scheduled run's page opened it: handled there.
@@ -178,6 +157,7 @@ impl BrowserWindow {
                     self.offer_http(tab, address, cx);
                 }
                 EngineEvent::Closed(id) => {
+                    self.forget_gestures(id);
                     self.history_text_tasks.remove(&id);
                     self.favicons.remove(id, window);
                     self.forget_translation(id);
@@ -245,6 +225,7 @@ impl BrowserWindow {
             return false;
         }
         self.poll_page_bridge(window, cx);
+        self.poll_gestures(window, cx);
         self.check_private_lock(cx);
         if self.full_agent
             || self.private_lock.locked()
@@ -378,6 +359,9 @@ impl BrowserWindow {
                 PageEvent::NewPassword { origin } => self.offer_strong_password(tab, origin, cx),
                 PageEvent::FillField { origin, field } => {
                     self.suggest_fill(tab, origin, field, gpui_window, cx)
+                }
+                PageEvent::Gesture { phase, far, points } => {
+                    self.gesture_event(tab, &phase, far, &points, gpui_window, cx)
                 }
             }
         }

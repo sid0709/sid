@@ -172,14 +172,24 @@ wrap_permission_handler! {
     }
 }
 
-fn description(requested: u32, choices: &[(u32, &'static str)]) -> Option<Vec<&'static str>> {
-    let supported = choices.iter().fold(0, |mask, (bit, _)| mask | bit);
+/// The labels of the permissions in `requested`, or `None` when it asks for one that is not listed.
+/// The raw value of a CEF enum is `u32` on the Mac and Linux and `i32` on Windows, so the choices
+/// may be of either.
+fn description<T: Copy>(
+    requested: u32,
+    choices: &[(T, &'static str)],
+) -> Option<Vec<&'static str>>
+where
+    u32: TryFrom<T>,
+{
+    let bits = |raw: &T| u32::try_from(*raw).unwrap_or(0);
+    let supported = choices.iter().fold(0, |mask, (raw, _)| mask | bits(raw));
     if requested == 0 || requested & !supported != 0 {
         return None;
     }
     let labels: Vec<_> = choices
         .iter()
-        .filter(|(bit, _)| requested & bit != 0)
+        .filter(|(raw, _)| requested & bits(raw) != 0)
         .map(|(_, label)| *label)
         .collect();
     Some(labels)
@@ -219,7 +229,7 @@ fn media_setting(
         (Media::DEVICE_AUDIO_CAPTURE, Kind::MEDIASTREAM_MIC),
         (Media::DEVICE_VIDEO_CAPTURE, Kind::MEDIASTREAM_CAMERA),
     ] {
-        if requested & flag.get_raw() != 0 {
+        if requested & u32::try_from(flag.get_raw()).unwrap_or(0) != 0 {
             let value = context.content_setting(Some(&origin), Some(&origin), kind);
             if value == Value::BLOCK {
                 return Value::BLOCK;

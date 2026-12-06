@@ -143,15 +143,23 @@ impl AccountService {
         manual: bool,
     ) -> Option<SyncTicket> {
         let mut state = lock(&self.0.state);
-        if state.view.syncing || (!manual && state.next_sync.is_some_and(|next| next > Instant::now())) {
+        if state.view.syncing
+            || (!manual && state.next_sync.is_some_and(|next| next > Instant::now()))
+        {
             return None;
         }
         state.view.syncing = true;
         state.view.revision = state.view.revision.wrapping_add(1);
         drop(state);
         let (reply, receiver) = futures::channel::oneshot::channel();
-        let ticket = SyncTicket { service: self.clone(), receiver };
-        self.0.commands.try_send(Message::Sync(Box::new(input()), reply)).ok()?;
+        let ticket = SyncTicket {
+            service: self.clone(),
+            receiver,
+        };
+        self.0
+            .commands
+            .try_send(Message::Sync(Box::new(input()), reply))
+            .ok()?;
         Some(ticket)
     }
 
@@ -351,7 +359,10 @@ impl Worker {
     }
 
     fn sync(&self, input: sync::Input) -> account::Result<sync::Output> {
-        let folder = self.folder.as_deref().ok_or(Error::Invalid("profile folder"))?;
+        let folder = self
+            .folder
+            .as_deref()
+            .ok_or(Error::Invalid("profile folder"))?;
         let account = self.account()?;
         sync::run(&account, folder, input)
     }

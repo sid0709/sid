@@ -62,6 +62,7 @@ impl ProfileSettings {
     pub fn capture(profile: &Profile) -> Self {
         let mut fields = to_fields(profile).unwrap_or_default();
         fields.retain(|name, _| !NOT_SETTINGS.contains(&name.as_str()));
+        leave_out_seed(&mut fields);
         Self(fields)
     }
 
@@ -125,6 +126,17 @@ fn fill(local: &mut Value, default: &Value, incoming: &Value) {
     }
 }
 
+/// The seed of a profile's fingerprint protection is its own: it stays out of an archive, so that
+/// two profiles (or two people) never get the same noise and cannot be told to be the same.
+fn leave_out_seed(fields: &mut Map<String, Value>) {
+    if let Some(Value::Object(web)) = fields
+        .get_mut("preferences")
+        .and_then(|preferences| preferences.get_mut("web"))
+    {
+        web.remove("fingerprint_seed");
+    }
+}
+
 fn to_fields(profile: &Profile) -> Result<Map<String, Value>, String> {
     match serde_json::to_value(profile) {
         Ok(Value::Object(fields)) => Ok(fields),
@@ -153,6 +165,10 @@ fn sanitize(next: &mut Profile, current: &Profile) {
     if !valid_time_zone(&web.time_zone) {
         web.time_zone.clone_from(&current.preferences.web.time_zone);
     }
+    // The profile's own seed stays, whatever an archive made by another tool says: the level may
+    // travel, the seed never does (a profile that has none makes its own when it needs one).
+    web.fingerprint_seed
+        .clone_from(&current.preferences.web.fingerprint_seed);
     let preferences = &mut next.preferences;
     // A downloads folder of another computer means nothing on this one.
     if preferences
@@ -528,5 +544,59 @@ mod tests {
         let text = serde_json::to_string(&sync).unwrap();
         assert!(!text.contains("settings") && !text.contains("key_shortcuts"));
         assert!(!sync.has_settings());
+    }
+
+    #[test]
+    fn the_fingerprint_seed_is_never_exported_and_never_replaces_the_profiles_own() {
+        use crate::FingerprintLevel;
+
+        let mut source = chosen();
+        source.preferences.web.fingerprint = FingerprintLevel::Strong;
+        source.preferences.web.fingerprint_seed = "0123456789abcdef".into();
+        // Taken from the profile, the settings have the level and not the seed.
+        let captured = serde_json::to_value(ProfileSettings::capture(&source)).unwrap();
+        assert_eq!(captured["preferences"]["web"]["fingerprint"], "strong");
+        assert!(captured["preferences"]["web"].get("fingerprint_seed").is_none());
+        assert_eq!(captured["preferences"]["web"]["zoom"], 125);
+
+        // Nor does the seed reach the archive's bytes, whatever carries it.
+        let archive = ProfileTransfer::capture(&source).with_settings(&source, BTreeMap::new());
+        let text = serde_json::to_string(&archive).unwrap();
+        assert!(!text.contains("fingerprint_seed"), "{text}");
+        assert!(!text.contains("0123456789abcdef"), "{text}");
+        assert!(text.contains(r#""fingerprint":"strong""#), "{text}");
+        let archive: ProfileTransfer = serde_json::from_str(&text).unwrap();
+
+        // A profile that has a seed of its own keeps it, whichever way the archive comes in.
+        for mode in [ImportMode::Replace, ImportMode::Merge] {
+            let mut target = Profile::default();
+            target.preferences.web.fingerprint_seed = "fedcba9876543210".into();
+            archive.import(&mut target, mode).unwrap();
+            let web = &target.preferences.web;
+            assert_eq!(web.fingerprint, FingerprintLevel::Strong, "{mode:?}");
+            assert_eq!(web.fingerprint_seed, "fedcba9876543210", "{mode:?}");
+        }
+        // One that has none still has none: it makes its own when it needs one.
+        let mut fresh = Profile::default();
+        archive.import(&mut fresh, ImportMode::Replace).unwrap();
+        assert!(fresh.preferences.web.fingerprint_seed.is_empty());
+
+        // An archive made by another tool with a seed in it does not bring that seed in either.
+        let foreign: ProfileTransfer = serde_json::from_str(
+            r#"{"settings":{"preferences":{"web":{"fingerprint":"standard","fingerprint_seed":"aaaaaaaaaaaaaaaa"}}}}"#,
+        )
+        .unwrap();
+        for mode in [ImportMode::Replace, ImportMode::Merge] {
+            let mut own = Profile::default();
+            foreign.import(&mut own, mode).unwrap();
+            assert_eq!(own.preferences.web.fingerprint, FingerprintLevel::Standard);
+            assert!(own.preferences.web.fingerprint_seed.is_empty(), "{mode:?}");
+            own.preferences.web.fingerprint_seed = "fedcba9876543210".into();
+            foreign.import(&mut own, mode).unwrap();
+            assert_eq!(
+                own.preferences.web.fingerprint_seed, "fedcba9876543210",
+                "{mode:?}"
+            );
+        }
     }
 }

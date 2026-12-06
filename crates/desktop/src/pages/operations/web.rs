@@ -3,6 +3,9 @@ use crate::pages::PageSnapshot;
 
 impl PageSnapshot {
     pub(super) fn change_web(&mut self, action: &str, value: &str) -> bool {
+        if action == "fingerprint" {
+            return self.change_fingerprint(value);
+        }
         if action == "user-agent" {
             let chosen = match value {
                 "default" => String::new(),

@@ -1,9 +1,11 @@
 //! In-process CEF DevTools transport. No port or additional browser process is opened.
 
+mod annotate;
 mod interaction;
 mod limits;
 mod translation;
 
+pub use annotate::AnnotateRequest;
 pub use interaction::PageInteraction;
 pub use limits::LimitRequest;
 pub(crate) use limits::commands as limit_commands;
@@ -29,6 +31,8 @@ pub enum PageRequest {
     Interact(PageInteraction),
     /// A limit the profile puts on the page: a slower network or processor.
     Limit(LimitRequest),
+    /// A command to the script that paints the page's highlights.
+    Annotate(AnnotateRequest),
     Screenshot,
     LassoPicture {
         x: f64,
@@ -105,6 +109,7 @@ impl PageRequest {
             Self::Translation(request) => request.protocol(),
             Self::Interact(request) => request.protocol(),
             Self::Limit(request) => request.protocol(),
+            Self::Annotate(request) => request.protocol(),
             Self::Frame => ("Page.getFrameTree", json!({})),
             Self::UserAgent(agent) => (
                 "Emulation.setUserAgentOverride",

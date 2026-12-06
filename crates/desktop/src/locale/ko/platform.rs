@@ -45,8 +45,28 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Too many wrong tries. Try again later." => {
             "잘못 입력한 횟수가 너무 많습니다. 나중에 다시 시도하세요."
         }
-        // The notification-area icon's menu (the other lines are the app menu's own words).
+        // The notification-area icon's menu (the other lines are the app menu's own words), and
+        // what Settings > System says about running in the background.
         "Open Sid" => "Sid 열기",
+        "Open a window again from Sid’s icon in the notification area." => {
+            "알림 영역의 Sid 아이콘에서 창을 다시 열 수 있습니다."
+        }
+        "Needs a desktop that shows notification-area icons. Without one, closing the last window quits Sid." => {
+            "알림 영역 아이콘을 표시하는 데스크톱이 필요합니다. 아이콘을 표시하지 않으면 마지막 창을 닫을 때 Sid가 종료됩니다."
+        }
+        // Settings > Autofill, where the check before showing passwords is another one than the Mac's.
+        "To a CSV file other browsers import, after Windows Hello or your PIN. The file is not encrypted." => {
+            "Windows Hello 또는 PIN으로 확인한 뒤 다른 브라우저에서 가져올 수 있는 CSV 파일로 내보냅니다. 파일은 암호화되지 않습니다."
+        }
+        "To a CSV file other browsers import. Not available on Linux yet: Sid cannot check who is at the computer. The file is not encrypted." => {
+            "다른 브라우저에서 가져올 수 있는 CSV 파일로 내보냅니다. Linux에서는 아직 사용할 수 없습니다. Sid가 컴퓨터 앞의 사람을 확인할 수 없기 때문입니다. 파일은 암호화되지 않습니다."
+        }
+        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store; showing, copying or exporting them asks for Windows Hello or your PIN." => {
+            "로그인 정보는 HTTPS 사이트에 연결됩니다. 비밀번호는 시스템의 자격 증명 저장소로 보호되며, 표시하거나 복사하거나 내보낼 때는 Windows Hello 또는 PIN으로 확인합니다."
+        }
+        "Sign-ins are tied to an HTTPS site. Passwords are protected by your system’s credential store. Showing, copying or exporting them is not available on Linux yet, because Sid cannot check who is at the computer." => {
+            "로그인 정보는 HTTPS 사이트에 연결됩니다. 비밀번호는 시스템의 자격 증명 저장소로 보호됩니다. Sid가 컴퓨터 앞의 사람을 확인할 수 없어 Linux에서는 아직 비밀번호를 표시하거나 복사하거나 내보낼 수 없습니다."
+        }
         // The taskbar button's jump list on Windows.
         "Open a new Sid window" => "새 Sid 창 열기",
         "Open a new private Sid window" => "새 Sid 시크릿 창 열기",

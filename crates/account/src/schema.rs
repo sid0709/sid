@@ -421,7 +421,7 @@ pub fn remote_devices<'a>(
             })
         })
         .collect();
-    out.sort_by(|a, b| b.captured_at.cmp(&a.captured_at));
+    out.sort_by_key(|device| std::cmp::Reverse(device.captured_at));
     out
 }
 

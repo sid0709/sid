@@ -1,0 +1,158 @@
+name: CEF build (H.264 and AAC)
+
+# Builds CEF (Chromium) from source with H.264 and AAC turned on, with packaging/cef-build/build.py, and
+# publishes it as the GitHub release `cef-<version>-codecs`: the archive of each platform and an index.json
+# in CEF's own format. Releases then use it through the repository variable SID_CEF_DIST (the release's
+# download address, https://github.com/<owner>/<repo>/releases/download/cef-<version>-codecs), which
+# packaging/build.py passes on as CEF_DOWNLOAD_URL. docs/cef-codecs.md has the whole story.
+#
+# Run it by hand (Actions > CEF build > Run workflow) on machines of your own. It is NOT for GitHub's hosted runners:
+#   - a hosted job stops after 6 hours, and a Chromium build takes 10 to 20 hours of compile and link on 8 to 14
+#     cores (the official profile; roughly half that on a big machine), so no hosted runner can finish one;
+#   - a standard hosted runner has about 14 GB of free disk, and the build needs 100 to 160 GB;
+#   - larger hosted runners (paid, per minute, with the disk) are no way round the 6 hours either.
+# A self-hosted runner has neither limit and costs only the machine. Label it as below and give it: Python 3.9+,
+# git, Xcode (macOS), Visual Studio 2026 with the Windows 11 SDK (Windows), or Ubuntu 22.04's build packages
+# (Linux: `build/install-build-deps.sh`, once, by hand). The build is resumable: if a job is cancelled or the runner
+# reboots, run the workflow again with the same inputs and it goes on from where it was (the work folder is under
+# the runner's home, outside the workspace that checkout cleans).
+#
+# On the owner's own Mac the same script runs without this workflow: python3 packaging/cef-build/build.py
+
+on:
+  workflow_dispatch:
+    inputs:
+      cef_version:
+        description: "CEF version, short (158.0.7) or full; empty means third_party/cef/manifest.toml"
+        required: false
+        default: ""
+      profile:
+        description: "official = PGO and ThinLTO (fastest to run, a long link); fast = neither (the fallback)"
+        type: choice
+        options: [official, fast]
+        default: official
+      platforms:
+        description: "Which platforms to build (each on a runner of its own system)"
+        type: choice
+        options: [all, macos-arm64, windows-x64, linux-x64]
+        default: all
+      publish:
+        description: "Upload the result to the release cef-<version>-codecs (created when it does not exist)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # Every command of the build is the script's; this is the only place the inputs are turned into its arguments.
+  BUILD_ARGS: --yes --profile ${{ inputs.profile }} ${{ inputs.cef_version != '' && format('--cef-version {0}', inputs.cef_version) || '' }}
+
+jobs:
+  macos:
+    name: macOS arm64
+    if: inputs.platforms == 'all' || inputs.platforms == 'macos-arm64'
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 2880
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build CEF
+        shell: bash
+        run: python3 packaging/cef-build/build.py $BUILD_ARGS --install-root "$GITHUB_WORKSPACE/cef-out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cef-codecs-macos-arm64
+          path: |
+            cef-out/*-codecs/*.tar.bz2
+            cef-out/*-codecs/index-*.json
+            cef-out/*-codecs/sid-build.json
+            cef-out/*-codecs/CEF-LICENSE.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    name: Windows x64
+    if: inputs.platforms == 'all' || inputs.platforms == 'windows-x64'
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 2880
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build CEF
+        shell: bash
+        run: python packaging/cef-build/build.py $BUILD_ARGS --install-root "$GITHUB_WORKSPACE/cef-out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cef-codecs-windows-x64
+          path: |
+            cef-out/*-codecs/*.tar.bz2
+            cef-out/*-codecs/index-*.json
+            cef-out/*-codecs/sid-build.json
+            cef-out/*-codecs/CEF-LICENSE.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  linux:
+    name: Linux x64
+    if: inputs.platforms == 'all' || inputs.platforms == 'linux-x64'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 2880
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build CEF
+        shell: bash
+        run: python3 packaging/cef-build/build.py $BUILD_ARGS --install-root "$GITHUB_WORKSPACE/cef-out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cef-codecs-linux-x64
+          path: |
+            cef-out/*-codecs/*.tar.bz2
+            cef-out/*-codecs/index-*.json
+            cef-out/*-codecs/sid-build.json
+            cef-out/*-codecs/CEF-LICENSE.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish the release
+    needs: [macos, windows, linux]
+    # At least one platform built, and the person asked for it.
+    if: ${{ !cancelled() && inputs.publish && (needs.macos.result == 'success' || needs.windows.result == 'success' || needs.linux.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cef-codecs-*
+          path: parts
+          merge-multiple: true
+      - name: Name the release
+        id: pins
+        run: python3 packaging/cef-build/build.py version ${{ inputs.cef_version != '' && format('--cef-version {0}', inputs.cef_version) || '' }} --install-root /tmp/none >> "$GITHUB_OUTPUT"
+      - name: Join the index and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pins.outputs.tag }}
+        run: |
+          set -euo pipefail
+          find parts -type f | sort
+          # An earlier run may have published other platforms: keep their entries.
+          mkdir -p previous
+          gh release download "$TAG" --pattern index.json --dir previous 2>/dev/null || true
+          fragments=$(find parts -name 'index-*.json' | sort)
+          python3 packaging/cef-build/build.py merge-index $(ls previous/index.json 2>/dev/null) $fragments --out index.json
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "CEF ${{ steps.pins.outputs.short }} with H.264 and AAC" --prerelease \
+              --notes "CEF ${{ steps.pins.outputs.full }}, built from source with proprietary_codecs=true and ffmpeg_branding=Chrome (docs/cef-codecs.md). Widevine is not included. Use it with SID_CEF_DIST=https://github.com/${{ github.repository }}/releases/download/$TAG."
+          fi
+          gh release upload "$TAG" --clobber index.json $(find parts -name '*.tar.bz2')
+          for record in $(find parts -name 'sid-build.json'); do
+            platform=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['platform'])" "$record")
+            cp "$record" "sid-build-$platform.json"
+            gh release upload "$TAG" --clobber "sid-build-$platform.json"
+          done
+          echo "SID_CEF_DIST=https://github.com/${{ github.repository }}/releases/download/$TAG" >> "$GITHUB_STEP_SUMMARY"

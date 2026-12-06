@@ -91,6 +91,12 @@ fn browser_actions(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
                     "Bookmarks",
                     "sid://settings/bookmarks",
                 ),
+                (
+                    "collections",
+                    "bookmarks-stack",
+                    "Collections",
+                    "sid://settings/collections",
+                ),
                 ("history", "history", "History", "sid://settings/history"),
                 (
                     "downloads",

@@ -3,9 +3,11 @@ mod accessibility;
 mod account;
 mod agent;
 mod ai_features;
+mod annotations;
 mod appearance;
 mod autofill;
 mod browsing;
+mod collections;
 mod command_line;
 mod connections;
 mod content;
@@ -16,6 +18,8 @@ mod display;
 mod downloads;
 mod extensions;
 mod find;
+mod gestures;
+mod fingerprint;
 mod history_days;
 mod icons;
 mod languages;
@@ -27,6 +31,7 @@ mod performance;
 mod plugins;
 mod privacy;
 mod profiles;
+mod routines;
 mod runs;
 mod safety_check;
 mod schedules;
@@ -123,6 +128,8 @@ pub(super) fn page(
     let window_title = match (path, url.path.as_str()) {
         ("extensions", _)
         | ("bookmarks", _)
+        | ("collections", _)
+        | ("annotations", _)
         | ("history", _)
         | ("downloads", "downloads/history") => title,
         _ => t("Settings"),
@@ -157,12 +164,19 @@ pub(super) fn page(
         (String::new(), "")
     };
     let vault_script = if path == "memory" { vault::SCRIPT } else { "" };
+    let collections_script = if path == "collections" && !snap.guest {
+        collections::SCRIPT
+    } else {
+        ""
+    };
     let agent_css = include_str!("settings/agent.css");
     // The scripts of a page that has some of its own come after those of Settings. They draw into
     // the page, so inplace.js runs them again when the page is shown in place, and ends them when
     // another page is.
     let mut page_scripts = String::new();
-    for script in [agent_script, vault_script, extra_script].map(crate::locale::script) {
+    for script in [agent_script, vault_script, collections_script, extra_script]
+        .map(crate::locale::script)
+    {
         if !script.is_empty() {
             write!(page_scripts, "<script data-page>{script}</script>").unwrap();
         }

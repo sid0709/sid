@@ -5,6 +5,8 @@ pub(super) fn path(host: &str, old_path: &str) -> Option<String> {
         "settings" | "newtab" | "page-source" | "page-qr" => return None,
         "history" => "history",
         "bookmarks" => "bookmarks",
+        "collections" => "collections",
+        "annotations" | "highlights" => "annotations",
         "downloads" | "download-internals" => return Some("downloads/history".into()),
         "extensions" | "extensions-internals" | "plugins" => return Some("extensions".into()),
         "password-manager" => return Some("sign-in".into()),

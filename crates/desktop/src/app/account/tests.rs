@@ -66,8 +66,13 @@ fn a_worker_resumes_and_signs_out_a_profile_with_a_fake_server() {
     let credentials = Arc::new(MemoryCredentials::default());
     *lock(&credentials.0) = Some(sample_session());
     let server = Arc::new(FakeServer(Mutex::default()));
-    let service =
-        AccountService::start(credentials.clone(), "Sid".into(), Some(server.clone()), None).unwrap();
+    let service = AccountService::start(
+        credentials.clone(),
+        "Sid".into(),
+        Some(server.clone()),
+        None,
+    )
+    .unwrap();
     wait_for(|| service.revision() >= 1);
     assert_eq!(service.view().email.as_deref(), Some("user@example.org"));
     assert!(service.signed_in_account().is_some());
@@ -85,7 +90,6 @@ fn wait_for(done: impl Fn() -> bool) {
         std::thread::sleep(Duration::from_millis(5));
     }
 }
-
 
 fn sample_session() -> SessionState {
     SessionState {
@@ -106,5 +110,9 @@ fn sample_session() -> SessionState {
 }
 
 pub(super) fn sample_account() -> Account {
-    Account::resume(AccountConfig::new("https://sync.example", "Sid", "macos"), sample_session()).unwrap()
+    Account::resume(
+        AccountConfig::new("https://sync.example", "Sid", "macos"),
+        sample_session(),
+    )
+    .unwrap()
 }

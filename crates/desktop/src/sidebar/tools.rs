@@ -45,6 +45,9 @@ impl Sidebar {
                             .font_weight(FontWeight::SEMIBOLD)
                     })
                     .on_click(cx.listener(move |browser, _, _, cx| {
+                        if tool != SideTool::Chat {
+                            browser.sidebar.composer.cancel_voice();
+                        }
                         browser.sidebar.tool = tool;
                         cx.notify();
                     }))

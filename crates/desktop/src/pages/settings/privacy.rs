@@ -98,6 +98,7 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
             safe_browsing(snap),
             lock_private(web.lock_private),
             identity(&web.user_agent, &web.time_zone),
+            super::fingerprint::fingerprint(snap),
             if snap.guest {
                 String::new()
             } else {

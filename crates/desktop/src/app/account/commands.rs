@@ -127,7 +127,10 @@ impl Failure {
     pub(super) fn for_sync(error: &Error) -> Self {
         match error.kind() {
             ErrorKind::Store => Self::LocalSync,
-            kind => Self::Account { kind, retry_after: error.retry_after() },
+            kind => Self::Account {
+                kind,
+                retry_after: error.retry_after(),
+            },
         }
     }
 }

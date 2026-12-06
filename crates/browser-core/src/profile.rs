@@ -121,6 +121,9 @@ pub struct Profile {
     /// Tabs and groups closed recently, oldest first, for the Recently Closed list.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recently_closed: Vec<ClosedRecord>,
+    /// Highlights and notes on pages. A private window has none and keeps none.
+    #[serde(default, skip_serializing_if = "crate::Annotations::is_empty")]
+    pub annotations: crate::Annotations,
 }
 
 impl Default for Profile {
@@ -154,6 +157,7 @@ impl Default for Profile {
             diary: Vec::new(),
             saved_groups: Vec::new(),
             recently_closed: Vec::new(),
+            annotations: crate::Annotations::default(),
         }
     }
 }
@@ -209,6 +213,9 @@ impl Profile {
         self.preferences.search_suggestions = false;
         self.preferences.history_text = Default::default();
         self.preferences.web.block_third_party_cookies = true;
+        // A private window never wears the profile's own fingerprint seed, which would link its
+        // pages to the profile; the engine makes it a fresh one for the run.
+        self.preferences.web.fingerprint_seed.clear();
     }
 
     pub fn load(path: &Path) -> io::Result<Option<Self>> {

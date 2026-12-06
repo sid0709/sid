@@ -122,8 +122,90 @@ fn scheduled(english: &str) -> Option<&'static str> {
     })
 }
 
-fn routines(_english: &str) -> Option<&'static str> {
-    None
+fn routines(english: &str) -> Option<&'static str> {
+    Some(match english {
+        // The group in Settings > Agent.
+        "Recorded routines" => "기록한 루틴",
+        "Record steps from a page's menu, then do them again here. A replay goes step by step in front of you, and waits where you must press or type yourself: payments, sign-ins, deletions, messages and secret fields. Passwords, card numbers and codes are never recorded. When a step cannot be done, the agent finishes the rest." => {
+            "페이지 메뉴에서 단계를 기록한 뒤 여기에서 다시 실행할 수 있습니다. 다시 실행은 단계별로 눈앞에서 진행되며, 결제, 로그인, 삭제, 메시지 전송, 보안 입력란처럼 직접 누르거나 입력해야 하는 곳에서는 기다립니다. 비밀번호, 카드 번호, 인증 코드는 기록되지 않습니다. 실행할 수 없는 단계가 있으면 나머지는 에이전트가 이어서 처리합니다."
+        }
+        "Import a routine" => "루틴 가져오기",
+        "Paste a routine that was exported from Sid. Anything typed into a secret field is left out." => {
+            "Sid에서 내보낸 루틴을 붙여넣으세요. 보안 입력란에 입력한 내용은 포함되지 않습니다."
+        }
+        "Import" => "가져오기",
+        "Replay" => "다시 실행",
+        "Turn into a prompt" => "프롬프트로 변환",
+        "Export" => "내보내기",
+        "Export a routine" => "루틴 내보내기",
+        "Copy this text to keep the routine or send it. It holds no password, card number or code." => {
+            "이 텍스트를 복사해 루틴을 보관하거나 공유하세요. 비밀번호, 카드 번호, 인증 코드는 들어 있지 않습니다."
+        }
+        "Rename" => "이름 바꾸기",
+        "Rename a routine" => "루틴 이름 바꾸기",
+        "Routine name" => "루틴 이름",
+        "Routine as text" => "텍스트로 된 루틴",
+        "Paste the routine here" => "여기에 루틴을 붙여넣으세요",
+        "{} step · {}" => "{}단계 · {}",
+        "{} steps · {}" => "{}단계 · {}",
+        "Cancel" => "취소",
+        // The page menu.
+        "Record Steps" => "단계 기록",
+        "Stop Recording Steps" => "단계 기록 중지",
+        // Recording and replaying.
+        "Recording steps" => "단계 기록 중",
+        "Stop" => "중지",
+        "Steps on {}" => "{}의 단계",
+        "Steps recorded" => "단계를 기록했습니다",
+        "{} was saved in Settings > Agent." => "{}을(를) 설정 > 에이전트에 저장했습니다.",
+        "Steps were not saved" => "단계를 저장하지 못했습니다",
+        "Delete a recorded routine in Settings > Agent first." => {
+            "먼저 설정 > 에이전트에서 기록한 루틴을 삭제하세요."
+        }
+        "Nothing was done on the page while recording." => {
+            "기록하는 동안 페이지에서 한 일이 없습니다."
+        }
+        "All the steps were done." => "모든 단계를 실행했습니다.",
+        "{} could not finish" => "{}을(를) 끝내지 못했습니다",
+        "The page did not load." => "페이지를 불러오지 못했습니다.",
+        "The page could not be opened." => "페이지를 열 수 없습니다.",
+        "“{}” was not found on the page." => "페이지에서 “{}”을(를) 찾지 못했습니다.",
+        "{}: press it yourself to go on" => "{}: 계속하려면 직접 누르세요",
+        "Type it yourself to go on" => "계속하려면 직접 입력하세요",
+        "Type it yourself, then press Enter or Tab" => {
+            "직접 입력한 뒤 Enter 또는 Tab 키를 누르세요"
+        }
+        "Press Enter yourself to go on" => "계속하려면 직접 Enter 키를 누르세요",
+        "“{}” could not be typed into." => "“{}”에 입력할 수 없습니다.",
+        "“{}” is not one of the choices of “{}”." => {
+            "“{}”은(는) “{}”의 선택 항목이 아닙니다."
+        }
+        "Nobody pressed it in time." => "제때 누르지 않아 중지되었습니다.",
+        "Replaying: step {} of {}" => "다시 실행 중: {}/{}단계",
+        // The prompt a routine becomes.
+        "I was repeating the steps I recorded as “{}”, and the step {} could not be done: {}. Carry on from there and finish the steps that are left." => {
+            "“{}”로 기록한 단계를 다시 실행하던 중 {}번째 단계를 할 수 없었습니다: {}. 그 단계부터 이어서 남은 단계를 마무리해 줘."
+        }
+        "Do these steps on the web in this order, as I did them in “{}”." => {
+            "“{}”에서 내가 한 것처럼 웹에서 아래 단계를 순서대로 진행해 줘."
+        }
+        "Open {}" => "{} 열기",
+        "Click “{}”" => "“{}” 클릭",
+        "Type “{}” into “{}”" => "“{}”에 “{}” 입력",
+        "Ask me to type what goes into “{}” myself, and wait for me" => {
+            "“{}”에 들어갈 내용은 내가 직접 입력할 수 있게 요청하고 기다려 줘"
+        }
+        "Choose “{}” in “{}”" => "“{}”에서 “{}” 선택",
+        "Scroll to the part of the page I scrolled to" => {
+            "내가 스크롤했던 위치까지 페이지를 스크롤"
+        }
+        "Wait {} seconds" => "{}초 기다리기",
+        "Press {}" => "{} 키 누르기",
+        "Stop and ask me before paying, signing in, deleting or sending anything." => {
+            "결제, 로그인, 삭제, 전송을 하기 전에는 멈추고 먼저 물어봐 줘."
+        }
+        _ => return None,
+    })
 }
 
 #[cfg(test)]

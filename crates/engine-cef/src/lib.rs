@@ -14,6 +14,7 @@ mod runtime;
 mod runtime_style;
 mod scheme;
 pub mod shields;
+pub mod sid_engine;
 pub mod threats;
 
 mod history_text;
@@ -24,7 +25,8 @@ mod inspector;
 mod offscreen;
 
 pub use automation::{
-    FileTarget, LimitRequest, PageInteraction, PageReply, PageRequest, TranslationRequest,
+    AnnotateRequest, FileTarget, LimitRequest, PageInteraction, PageReply, PageRequest,
+    TranslationRequest,
 };
 pub use client::set_custom_shortcuts;
 pub use devtools::DevToolsPanel;

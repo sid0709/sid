@@ -296,10 +296,9 @@ impl<S: SyncStore> SyncEngine<S> {
             }
         }
         if collection == Collection::Tabs {
-            match self.forget_removed_devices(&mut report) {
-                Err(Error::SignedOut) => return Err(Error::SignedOut),
-                // The tabs were synced; a failure of this tidying is tried again at the next pass.
-                Ok(()) | Err(_) => {}
+            // The tabs were synced; a failure of this tidying is tried again at the next pass.
+            if let Err(Error::SignedOut) = self.forget_removed_devices(&mut report) {
+                return Err(Error::SignedOut);
             }
         }
         Ok(report)

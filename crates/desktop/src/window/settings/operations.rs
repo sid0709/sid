@@ -17,6 +17,8 @@ impl BrowserWindow {
             match operation {
                 Operation::Account(command) => self.run_account_command(command),
                 Operation::AccountShowRecovery => self.show_recovery_key(window, cx),
+                Operation::AccountSyncNow => self.sync_profile(true, window, cx),
+                Operation::AccountSyncChoice(collection, on) => self.set_account_sync(collection, on),
                 Operation::Transfer(transfer) => self.transfer_profile(transfer, window, cx),
                 Operation::ImportAgentFile { skill } => self.import_agent_file(skill, window, cx),
                 Operation::ViewNote(id) => self.view_saved_note(id, window, cx),
@@ -134,6 +136,8 @@ impl BrowserWindow {
                     self.internal_pages
                         .set_tasks(engine_cef::Engine::browser_tasks());
                 }
+                Operation::Collections(edit) => self.edit_collections(edit, window, cx),
+                Operation::Annotations(edit) => self.edit_annotations(edit, window, cx),
                 Operation::SetJsHeapLimit(megabytes) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()
                         .set_js_heap_limit(megabytes);
@@ -221,6 +225,14 @@ impl BrowserWindow {
                 Operation::ExportBookmarks => self.export_bookmarks(cx),
                 Operation::Bookmarks(edit) => self.edit_bookmark_folders(edit, cx),
                 Operation::Control(action) => self.run_control_action(action, cx),
+                Operation::Routine(action) => {
+                    use crate::pages::RoutineAction;
+                    match action {
+                        RoutineAction::Replay(id) => self.replay_routine(&id, window, cx),
+                        RoutineAction::Prompt(id) => self.routine_as_prompt(&id, window, cx),
+                        RoutineAction::StopReplay => self.stop_replay(cx),
+                    }
+                }
                 Operation::Schedule(action) => {
                     use crate::pages::ScheduleAction;
                     if let Some(profile) = self.profile_id {

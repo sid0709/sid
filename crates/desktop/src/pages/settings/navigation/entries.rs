@@ -184,6 +184,13 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "translate use google translate offer language always never sites site spell check spelling customize spell check dictionary learned words sid's language menus interface 한국어 accept answers in my languages korean chinese japanese spanish french english"
             ),
             entry!(
+                "gestures",
+                "Mouse Gestures",
+                "hand",
+                "Hold the right mouse button and drag to go back, forward, or open and close tabs.",
+                "mouse gestures right button drag back forward new tab close tab reload swipe stroke"
+            ),
+            entry!(
                 "accessibility",
                 "Accessibility",
                 "access",
@@ -241,5 +248,19 @@ pub(super) const LIBRARY: &[Entry] = &[
         "bookmark",
         "Pages saved in this profile.",
         "saved favorite sites bookmarks bar folders"
+    ),
+    entry!(
+        "collections",
+        "Collections",
+        "doc",
+        "Pages, text and pictures kept together, each with a note.",
+        "collections clips clipping boards saved notes text pictures images export markdown html csv"
+    ),
+    entry!(
+        "annotations",
+        "Highlights",
+        "textformat",
+        "Text you highlighted on pages, with your notes.",
+        "highlights highlighter annotations notes marker color yellow green blue pink export markdown"
     ),
 ];

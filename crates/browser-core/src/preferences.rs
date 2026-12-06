@@ -3,6 +3,7 @@ mod agent;
 mod agent_settings;
 mod autofill;
 mod downloads;
+mod fingerprint;
 mod history_text;
 mod languages;
 mod lasso;
@@ -27,6 +28,9 @@ pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEn
 pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;
 pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
+pub use fingerprint::{
+    EngineIdentity, FingerprintLevel, engine_identity, seed_from_bytes, valid_seed,
+};
 pub use history_text::HistoryTextPreferences;
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
@@ -114,6 +118,8 @@ pub struct BrowserPreferences {
     /// Cookies, site data, caches and visit history go when Sid quits.
     pub clear_on_exit: bool,
     pub toolbar: ToolbarButtons,
+    /// Hold the right button and drag: back, forward, a new tab, close the tab. Off until turned on.
+    pub gestures: crate::GesturePreferences,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -194,6 +200,15 @@ pub struct WebPreferences {
     pub user_agent: String,
     /// The time zone pages see, as an IANA name. Empty, the computer's.
     pub time_zone: String,
+    /// How far Sid's own engine blurs what pages can measure about this computer (canvas, WebGL
+    /// and audio read-backs, cores, fonts, the screen). Off until the person chooses; stock CEF
+    /// ignores it.
+    pub fingerprint: FingerprintLevel,
+    /// The profile's own 64 random bits for the blurring, as 16 lowercase hex digits; made when
+    /// the level first leaves Off and kept so that the same profile gives the same results every
+    /// run. Never shared between profiles: a transfer neither exports nor imports it, and
+    /// private windows do not use it.
+    pub fingerprint_seed: String,
     /// Private windows hide their tabs and pages while Sid is in the background, until the
     /// person unlocks them.
     pub lock_private: bool,
@@ -225,6 +240,8 @@ impl Default for WebPreferences {
             force_dark: false,
             user_agent: String::new(),
             time_zone: String::new(),
+            fingerprint: FingerprintLevel::Off,
+            fingerprint_seed: String::new(),
             lock_private: false,
             // Safari, Firefox and Brave block them from the start; the sites that need one are
             // let through in the privacy page's exceptions. Profiles that already chose keep it.

@@ -98,6 +98,19 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "The account service is busy. Try again shortly." => {
             "계정 서비스가 사용 중입니다. 잠시 후에 다시 시도하세요."
         }
+        "Open tabs" => "열린 탭",
+        "Encrypted sync" => "암호화된 동기화",
+        "Choose what Sid shares with your signed-in devices. All collections start off." => {
+            "로그인한 기기와 공유할 데이터를 선택하세요. 모든 항목은 기본적으로 꺼져 있습니다."
+        }
+        "Syncing…" => "동기화 중…",
+        "Last synced {}" => "마지막 동기화 {}",
+        "No sync has completed yet." => "아직 완료된 동기화가 없습니다.",
+        "Sync status" => "동기화 상태",
+        "Sync now" => "지금 동기화",
+        "Sid couldn’t save the local sync state." => "로컬 동기화 상태를 저장할 수 없습니다.",
+        "Install extension on this device" => "이 기기에 확장 프로그램 설치",
+        "Reading list" => "읽기 목록",
         _ => return None,
     })
 }

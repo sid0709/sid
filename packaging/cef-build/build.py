@@ -628,7 +628,9 @@ def preflight_checks(ctx: Context, offline: bool = False) -> List[Check]:
         else:
             sdk = run_capture(["xcrun", "--sdk", "macosx", "--show-sdk-version"])
             minimum, official, where = mac_sdk_requirements(ctx.pins.chromium, ctx.src, offline)
-            detail = f"Xcode {xcode} ({build}), macOS SDK {sdk or '?'}; Chromium {ctx.pins.chromium} needs SDK {minimum} or newer ({where})"
+            selected = run_capture(["xcode-select", "-p"]) or "?"
+            detail = (f"Xcode {xcode} ({build}) at {selected}, macOS SDK {sdk or '?'}; "
+                      f"Chromium {ctx.pins.chromium} needs SDK {minimum} or newer ({where})")
             if sdk and version_tuple(sdk) < version_tuple(minimum):
                 add("fail", detail, f"Update Xcode: Chromium {ctx.pins.chromium} does not build with an SDK older than {minimum}.")
             else:
@@ -885,6 +887,9 @@ def execute(ctx: Context, step: Step, log_path: Path, say) -> int:
     except KeyboardInterrupt:
         stop_group(process)
         raise
+    finally:
+        if process.stdout is not None:
+            process.stdout.close()
     if status != 0:
         say("    last output:")
         for line in tail[-12:]:
@@ -1346,7 +1351,8 @@ def run_pipeline(ctx: Context, say=print) -> int:
     try:
         for stage in STAGES:
             if not should_run(ctx, state, stage, ran_before):
-                say(f"[{stage}] done before, skipped (--redo {stage} runs it again)")
+                if not options.only:
+                    say(f"[{stage}] done before, skipped (--redo {stage} runs it again)")
                 if options.stop_after == stage:
                     break
                 continue
@@ -1421,9 +1427,10 @@ def run_stage(ctx: Context, state: State, stage: str, say) -> None:
             raise Failure(f"CEF generated no {ctx.out}/args.gn")
         say(f"    args.gn:\n      " + (ctx.out / "args.gn").read_text().replace("\n", "\n      "))
         if ctx.options.profile == "official" and ctx.pgo:
-            if not list((ctx.src / "chrome" / "build" / "pgo_profiles").glob("*.profdata")):
-                raise Failure("No PGO profile was downloaded (chrome/build/pgo_profiles/*.profdata): the official build would fail or "
-                              "silently lose PGO. Run again with --redo update --redo sync, or build with --no-pgo.")
+            if not any((ctx.src / "chrome" / "build").rglob("*.profdata")):
+                say("    WARNING: no PGO profile (*.profdata) was found under chrome/build. gclient's hook downloads it when the .gclient file "
+                    "has checkout_pgo_profiles=True; ninja stops at its first compile if it is missing. If that happens: "
+                    "--redo update --redo sync, or build with --no-pgo.")
     if stage == "distrib":
         find_distribution(ctx)
     if stage == "install":
@@ -1450,6 +1457,11 @@ def dry_run(ctx: Context, say=print) -> int:
 
 
 # ---- Commands: clean, merge-index, CLI ---------------------------------------------------------
+
+def release_tag(pins: Pins) -> str:
+    """The GitHub release that holds the codec-enabled builds of a CEF version (.github/workflows/cef-build.yml)."""
+    return f"cef-{pins.short}-codecs"
+
 
 def command_clean(work: Path, yes: bool, say=print) -> int:
     if not work.exists():
@@ -1484,8 +1496,9 @@ def command_merge_index(files: Sequence[str], out: str, say=print) -> int:
 
 def parse_options(argv: Optional[Sequence[str]] = None) -> Tuple[Options, argparse.Namespace]:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", nargs="?", default="build", choices=["build", "status", "clean", "verify", "merge-index"],
-                        help="build (the default), status, clean, verify (the self-check of an installed SDK) or merge-index")
+    parser.add_argument("command", nargs="?", default="build", choices=["build", "status", "clean", "verify", "merge-index", "version"],
+                        help="build (the default), status, clean, verify (the self-check of an installed SDK), merge-index, "
+                             "or version (print the pins and the release tag, as name=value lines for $GITHUB_OUTPUT)")
     parser.add_argument("files", nargs="*", help="merge-index: the index files to join")
     parser.add_argument("--profile", choices=PROFILES, default="official",
                         help="official: PGO and ThinLTO (the fastest to run, a long link); fast: neither (the fallback)")
@@ -1539,6 +1552,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "status":
         ctx = None
         return show_status(ctx, options.work_dir, options.log_dir or options.work_dir / "logs")
+    if args.command == "version":
+        host = current_host()
+        pins = resolve_pins(options.cef_version or manifest_value("version"), host, options.index, options.install_root)
+        print(f"short={pins.short}\nfull={pins.cef_version}\nchromium={pins.chromium}\nbranch={pins.branch}\ncommit={pins.commit}\n"
+              f"tag={release_tag(pins)}\nplatform={host.index_key}\narchive={pins.archive_name(host)}")
+        return 0
     ctx = make_context(options)
     if args.command == "verify":
         archive = ctx.install_dir / ctx.pins.archive_name(ctx.host)

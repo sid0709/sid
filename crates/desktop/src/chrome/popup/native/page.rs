@@ -16,6 +16,7 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
     let (save, source) = (address.clone(), address.clone());
     let (x, y) = (browser.page_menu.x, browser.page_menu.y);
     let mut entries = contextual_entries(browser, id);
+    entries.extend(super::collections::entries(browser));
     entries.extend([
         command(id, "Back", NavigationCommand::Back).enabled(tab.navigation.can_go_back),
         command(id, "Forward", NavigationCommand::Forward).enabled(tab.navigation.can_go_forward),
@@ -68,6 +69,7 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.show_hidden_elements(id, cx)
         })
         .enabled(web && browser.has_hidden_elements(&address)),
+        record_entry(browser),
         Separator,
         qr_entry(address).enabled(web),
         Separator,
@@ -92,6 +94,20 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         .enabled(available),
     ]);
     entries
+}
+
+/// Starts recording the steps done on the page, or ends the recording.
+fn record_entry(browser: &BrowserWindow) -> Entry {
+    if browser.is_recording() {
+        Entry::item("Stop Recording Steps", |view, window, cx| {
+            view.stop_recording(window, cx)
+        })
+    } else {
+        Entry::item("Record Steps", |view, window, cx| {
+            view.start_recording(window, cx)
+        })
+        .enabled(browser.can_record())
+    }
 }
 
 fn qr_entry(address: String) -> Entry {
@@ -188,6 +204,9 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
     };
     if menu.editable {
         let mut entries = spelling(menu, id);
+        if browser.alias_for_focused_email(id) {
+            entries.push(Entry::item("Create a new email alias", BrowserWindow::create_and_fill_alias));
+        }
         entries.extend([
             Entry::item("Autofill…", BrowserWindow::fill_page).enabled(browser.can_fill_page()),
             edit("Cut", EditCommand::Cut, menu.can_cut),
@@ -219,6 +238,7 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
         if let Some(link) = highlight {
             entries.push(copy("Copy Link to Highlight", link));
         }
+        entries.extend(super::annotations::entries(browser));
         if browser.profile.preferences.web.page_translation {
             let text = selected.clone();
             entries.push(Entry::item(

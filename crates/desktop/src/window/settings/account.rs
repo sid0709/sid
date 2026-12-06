@@ -3,7 +3,7 @@ use std::sync::Arc;
 use gpui::{ClipboardItem, Context, PromptLevel, Window};
 
 use crate::{
-    app::account::{AccountService, Command},
+    app::account::{AccountService, Command, sync},
     window::BrowserWindow,
 };
 
@@ -45,6 +45,7 @@ impl BrowserWindow {
         if account.send(command) {
             if let Some(server) = server {
                 self.profile.preferences.account.server = server;
+                self.profile.preferences.account.sync.clear();
                 self.save_profile();
             }
         } else {
@@ -52,6 +53,95 @@ impl BrowserWindow {
                 .status("The account service is busy. Try again shortly.", true);
             self.refresh_settings_page();
         }
+    }
+
+    pub(in crate::window) fn sync_profile(
+        &self,
+        manual: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(account), Some(profile_id)) = (&self.account, self.profile_id) else {
+            return;
+        };
+        if self.profile.preferences.account.sync.is_empty() || self.signed_in_account().is_none() {
+            return;
+        }
+        let current_window = window.window_handle().window_id();
+        let Some(mut pending) = account.begin_sync(
+            || {
+                let enabled = &self.profile.preferences.account.sync;
+                let tabs = if enabled.contains("tabs") {
+                    sync::open_tabs(&self.tabs)
+                        .chain(crate::app::other_profile_tabs(
+                            profile_id,
+                            current_window,
+                            cx,
+                        ))
+                        .take(::account::schema::MAX_SHARED_TABS)
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                let extension_ids = if enabled.contains("extensions") {
+                    self.extension_bar
+                        .all()
+                        .iter()
+                        .filter(|extension| !extension.unpacked)
+                        .map(|extension| extension.id.clone())
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                sync::Input {
+                    profile: self.profile.clone(),
+                    tabs,
+                    extension_ids,
+                }
+            },
+            manual,
+        ) else {
+            return;
+        };
+        cx.spawn_in(window, async move |view, cx| {
+            let Ok(Ok(output)) = (&mut pending.receiver).await else {
+                return;
+            };
+            let applied = view.update_in(cx, |browser, _, cx| {
+                let device = browser.signed_in_account()?.device_id().ok()?;
+                if device != output.device {
+                    return None;
+                }
+                browser.refresh_shared_profile(cx);
+                let previous = browser.profile.clone();
+                let applied = output.apply(&mut browser.profile);
+                if previous != browser.profile {
+                    browser.commit_profile_changes();
+                    browser.engine.set_internal_appearance(browser.is_light());
+                    browser.publish_internal_pages(cx);
+                    cx.notify();
+                }
+                Some(applied)
+            });
+            if let Ok(Some(applied)) = applied {
+                pending.applied(applied);
+            }
+        })
+        .detach();
+    }
+
+    pub(super) fn set_account_sync(&mut self, collection: ::account::Collection, on: bool) {
+        if self.signed_in_account().is_none() {
+            return;
+        }
+        let choices = &mut self.profile.preferences.account.sync;
+        if on {
+            choices.insert(collection.name().into());
+        } else {
+            choices.remove(collection.name());
+        }
+        self.save_profile();
+        self.refresh_settings_page();
     }
 
     pub(super) fn show_recovery_key(&self, window: &mut Window, cx: &mut Context<Self>) {

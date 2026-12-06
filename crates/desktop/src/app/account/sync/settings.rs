@@ -60,7 +60,8 @@ pub(super) fn capture(profile: &Profile, ids: &RecordIds) -> Vec<PlainRecord> {
 }
 
 pub(super) fn apply(profile: &mut Profile, base: &Profile, incoming: &[PlainRecord]) {
-    let settings: BTreeMap<_, _> = incoming.iter()
+    let settings: BTreeMap<_, _> = incoming
+        .iter()
         .filter_map(|record| SettingRecord::from_record(record).ok())
         .filter(|record| valid(&record.key, &record.value))
         .map(|record| (record.key, record.value))
@@ -83,12 +84,14 @@ fn valid(key: &str, value: &Value) -> bool {
         return false;
     }
     match key {
-        "home_url" => value.as_str().is_some_and(|address| address.is_empty() || super::web_url(address)),
+        "home_url" => value
+            .as_str()
+            .is_some_and(|address| address.is_empty() || super::web_url(address)),
         "start_color" => value.as_u64().is_some_and(|color| color < 256),
         "accent" => value.is_null() || value.as_u64().is_some_and(|color| color <= 0xffffff),
-        "translation_language" => value.as_str().is_some_and(|language| {
-            browser_core::translation_language(language).is_some()
-        }),
+        "translation_language" => value
+            .as_str()
+            .is_some_and(|language| browser_core::translation_language(language).is_some()),
         _ => true,
     }
 }
@@ -100,13 +103,26 @@ mod tests {
 
     fn ids() -> RecordIds {
         let config = AccountConfig::new("https://sync.example", "Sid", "macos");
-        Account::resume(config, SessionState {
-            server: "https://sync.example".into(), email: String::new(), account_id: String::new(),
-            device_id: String::new(), device_name: String::new(), platform: String::new(),
-            kdf: KdfParams::standard(), account_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into(),
-            device_secret: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into(), access_token: String::new(),
-            access_expires_at: 0, refresh_token: String::new(), refresh_expires_at: 0,
-        }).unwrap().record_ids()
+        Account::resume(
+            config,
+            SessionState {
+                server: "https://sync.example".into(),
+                email: String::new(),
+                account_id: String::new(),
+                device_id: String::new(),
+                device_name: String::new(),
+                platform: String::new(),
+                kdf: KdfParams::standard(),
+                account_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into(),
+                device_secret: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into(),
+                access_token: String::new(),
+                access_expires_at: 0,
+                refresh_token: String::new(),
+                refresh_expires_at: 0,
+            },
+        )
+        .unwrap()
+        .record_ids()
     }
 
     #[test]
@@ -118,7 +134,13 @@ mod tests {
         profile.show_home_button = !profile.show_home_button;
         let tabs = capture(&profile, &ids());
         let encoded = serde_json::to_string(&tabs).unwrap();
-        for secret in ["private.example", "/private/path", "ai_off", "account", "proxy"] {
+        for secret in [
+            "private.example",
+            "/private/path",
+            "ai_off",
+            "account",
+            "proxy",
+        ] {
             assert!(!encoded.contains(secret));
         }
         let base = Profile::default();

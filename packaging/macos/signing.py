@@ -95,43 +95,55 @@ def _get(env: Mapping[str, str], name: str) -> str:
     return (env.get(name) or "").strip()
 
 
-def notary_from_env(env: Mapping[str, str]) -> Optional[Notary]:
-    """The notarization credentials in `env`, None when none are set. A half-set group is an error: it is a mistake that
-    would otherwise turn into a release that is silently not notarized."""
+def notary_choice(env: Mapping[str, str]) -> Tuple[Optional[Notary], List[str]]:
+    """(the first complete group of notarization credentials in `env`, what is wrong with the half-set groups). A group is
+    a stored profile, an API key, or an Apple ID with its app-specific password."""
     profile = _get(env, "SID_NOTARY_PROFILE")
-    key_path, key_id, issuer = _get(env, "SID_NOTARY_KEY_PATH"), _get(env, "SID_NOTARY_KEY_ID"), _get(env, "SID_NOTARY_ISSUER")
-    apple_id, password, team = _get(env, "SID_NOTARY_APPLE_ID"), _get(env, "SID_NOTARY_PASSWORD"), _get(env, "SID_NOTARY_TEAM_ID")
     if profile:
-        return Notary("profile", profile=profile)
+        return Notary("profile", profile=profile), []
+    chosen: Optional[Notary] = None
+    problems: List[str] = []
+    key_path, key_id, issuer = _get(env, "SID_NOTARY_KEY_PATH"), _get(env, "SID_NOTARY_KEY_ID"), _get(env, "SID_NOTARY_ISSUER")
     if key_path or key_id:
         missing = [name for name, value in (("SID_NOTARY_KEY_PATH", key_path), ("SID_NOTARY_KEY_ID", key_id)) if not value]
         if missing:
-            raise SigningError("Notarization with an API key needs " + " and ".join(missing) + ".")
-        if not Path(key_path).is_file():
-            raise SigningError(f"SID_NOTARY_KEY_PATH does not point at a file: {key_path}")
-        return Notary("api_key", key_path=key_path, key_id=key_id, issuer=issuer)
+            problems.append("Notarization with an API key needs " + " and ".join(missing) + ".")
+        elif not Path(key_path).is_file():
+            problems.append(f"SID_NOTARY_KEY_PATH does not point at a file: {key_path}")
+        else:
+            chosen = Notary("api_key", key_path=key_path, key_id=key_id, issuer=issuer)
+    apple_id, password, team = _get(env, "SID_NOTARY_APPLE_ID"), _get(env, "SID_NOTARY_PASSWORD"), _get(env, "SID_NOTARY_TEAM_ID")
     if apple_id or password or team:
         missing = [name for name, value in (("SID_NOTARY_APPLE_ID", apple_id), ("SID_NOTARY_PASSWORD", password),
                                             ("SID_NOTARY_TEAM_ID", team)) if not value]
         if missing:
-            raise SigningError("Notarization with an Apple ID needs " + ", ".join(missing) + ".")
-        return Notary("apple_id", apple_id=apple_id, team_id=team)
-    return None
+            problems.append("Notarization with an Apple ID needs " + ", ".join(missing) + ".")
+        elif chosen is None:
+            chosen = Notary("apple_id", apple_id=apple_id, team_id=team)
+    return chosen, problems
+
+
+def notary_from_env(env: Mapping[str, str]) -> Optional[Notary]:
+    """The notarization credentials in `env`, None when none are set. A half-set group is an error: it is a mistake that
+    would otherwise turn into a release that is silently not notarized."""
+    notary, problems = notary_choice(env)
+    if problems:
+        raise SigningError(problems[0])
+    return notary
 
 
 def settings_from_env(env: Optional[Mapping[str, str]] = None) -> Settings:
     """The signing settings of `env`. A half-set notarization is an error, except with SID_SIGNING_LENIENT=1 (which CI
-    sets, because a missing secret reaches a job as an empty variable): then it is a warning and nothing is notarized."""
+    sets, because a missing secret reaches a job as an empty variable): then it is a warning, and a complete group of
+    credentials is still used."""
     env = os.environ if env is None else env
     identity = _get(env, "SID_SIGN_IDENTITY")
     warnings: List[str] = []
-    try:
-        notary = notary_from_env(env)
-    except SigningError as error:
+    notary, problems = notary_choice(env)
+    if problems:
         if not _get(env, "SID_SIGNING_LENIENT"):
-            raise
-        warnings.append(f"{error} Not notarizing.")
-        notary = None
+            raise SigningError(problems[0])
+        warnings += [f"{problem} Ignoring that group." for problem in problems]
     if notary is not None and not identity:
         warnings.append("Notarization credentials are set but SID_SIGN_IDENTITY is not: notarization needs a Developer ID "
                         "signature, so the app is signed ad hoc and not sent to Apple.")

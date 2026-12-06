@@ -122,6 +122,13 @@ const SHAPES: &[(&str, (f32, &str))] = &[
     ("close", (2.3, r#"<path d="M6 6l12 12M18 6L6 18"/>"#)),
     ("check", (2.4, r#"<path d="M7.8 12.3l2.8 2.8 5.6-5.8"/>"#)),
     (
+        "mic",
+        (
+            2.,
+            r#"<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/>"#,
+        ),
+    ),
+    (
         "copy",
         (
             2.,
