@@ -160,7 +160,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Performance",
                 "gauge",
                 "Memory, energy, and how fast pages open.",
-                "performance memory saver sleep unused inactive tabs moderate balanced maximum always keep these sites active exceptions dotted circle ring energy saver battery power unplugged speed preload pages preloading extended standard prefetch tab hover preview card appearance"
+                "performance memory saver sleep unused inactive tabs moderate balanced maximum always keep these sites active exceptions dotted circle ring energy saver battery power unplugged speed preload pages preloading extended standard prefetch tab hover preview card appearance resource limits network throttling slow 3g 4g custom processor cpu slowdown script memory heap limit javascript sleep after minutes"
             ),
             entry!(
                 "downloads",

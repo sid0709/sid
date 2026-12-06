@@ -102,8 +102,11 @@
 "ios_find_next_hint" = "Finds the next match on the page";
 "ios_js_dialog_title" = "%1$@ says";
 "ios_link_copy_image_address" = "Copy image address";
+"ios_link_save_to_photos" = "Save to Photos";
 "ios_menu_open_in_safari" = "Open in Safari";
 "ios_open_failed" = "Could not open this link";
+"ios_photos_failed" = "Could not save the image to Photos";
+"ios_photos_saved" = "Saved to Photos";
 "ios_private_label" = "Private";
 "ios_set_default_entitlement" = "Sid appears in that list only after Apple has approved the default-browser entitlement (com.apple.developer.web-browser) for the team that signs this build. Apple grants it to developers on request.";
 "ios_set_default_explanation" = "Make Sid your default browser so that links in other apps open here.";

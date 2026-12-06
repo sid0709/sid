@@ -91,7 +91,8 @@ fn custom_network(prefs: &PerformancePreferences) -> String {
 /// The cap on the memory of page scripts, behind a warning: a page that needs more than it
 /// gets stops working.
 fn script_memory(megabytes: u32) -> String {
-    let choices = JS_HEAP_CHOICES_MB.map(|megabytes| (megabytes_key(megabytes), heap_label(megabytes)));
+    let choices =
+        JS_HEAP_CHOICES_MB.map(|megabytes| (megabytes_key(megabytes), heap_label(megabytes)));
     let key = megabytes_key(megabytes);
     let key = if choices.iter().any(|(choice, _)| *choice == key) {
         key
@@ -194,7 +195,14 @@ mod tests {
     use super::*;
 
     fn snap() -> PageSnapshot {
-        super::super::super::snapshot(&browser_core::Profile::default(), false, "", "", false, true)
+        super::super::super::snapshot(
+            &browser_core::Profile::default(),
+            false,
+            "",
+            "",
+            false,
+            true,
+        )
     }
 
     #[test]

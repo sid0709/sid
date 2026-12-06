@@ -9,9 +9,10 @@ extension BrowserStore: PageHost {
         guard live(page) else { return }
         let view = page.webView
         let address = view.url?.absoluteString ?? ""
-        let title = view.title ?? ""
-        // Before its first commit a web view has no address: the model keeps what it has.
-        guard !address.isEmpty || view.isLoading else { return }
+        var title = view.title ?? ""
+        // Before its first commit a web view has no address or title: the model keeps what it has, and still hears
+        // that the load is over (a load that never commits, Stop, a download).
+        if address.isEmpty, let known = state.tabs.first(where: { $0.id == page.tabID }) { title = known.title }
         browser.committed(
             id: page.tabID, address: address, title: title, loading: view.isLoading,
             back: view.canGoBack, forward: view.canGoForward
@@ -109,6 +110,9 @@ extension BrowserStore: PageHost {
     func createWindow(from page: PageController, configuration: WKWebViewConfiguration) -> PageController? {
         guard live(page), let id = openTab("", inPrivate: page.isPrivate, background: false) else { return nil }
         let created = makePage(id: id, isPrivate: page.isPrivate, configuration: configuration)
+        // The window's configuration shares the opener's content controller, rules included.
+        created.blockingApplied = page.blockingApplied
+        created.rulesRevision = page.rulesRevision
         // Until the opener fills the window the tab counts as loading, so its start page does not show.
         browser.committed(id: id, address: "about:blank", title: "", loading: true, back: false, forward: false)
         refresh()
@@ -160,7 +164,13 @@ extension BrowserStore: PageHost {
 
     func contentProcessEnded(_ page: PageController) {
         guard live(page) else { return }
-        // WebKit lets the page be asked for again; the tab keeps its place.
-        page.webView.reload()
+        // WebKit lets the page be asked for again; the tab keeps its place. iOS ends the processes of tabs in the
+        // background when memory is short, so only the tab in front is loaded at once and the others when they come
+        // forward (loading them all would ask for the memory again).
+        if state.active?.id == page.tabID {
+            reload(page)
+        } else {
+            page.needsReload = true
+        }
     }
 }

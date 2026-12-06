@@ -102,8 +102,11 @@
 "ios_find_next_hint" = "페이지에서 다음 결과를 찾습니다";
 "ios_js_dialog_title" = "%1$@의 메시지";
 "ios_link_copy_image_address" = "이미지 주소 복사";
+"ios_link_save_to_photos" = "사진에 저장";
 "ios_menu_open_in_safari" = "Safari에서 열기";
 "ios_open_failed" = "이 링크를 열 수 없습니다";
+"ios_photos_failed" = "이미지를 사진에 저장할 수 없습니다";
+"ios_photos_saved" = "사진에 저장했습니다";
 "ios_private_label" = "시크릿";
 "ios_set_default_entitlement" = "이 빌드에 서명하는 개발자 팀이 Apple의 기본 브라우저 권한(com.apple.developer.web-browser)을 승인받은 뒤에야 Sid가 이 목록에 나타납니다. Apple은 개발자의 요청에 따라 이 권한을 부여합니다.";
 "ios_set_default_explanation" = "Sid를 기본 브라우저로 설정하면 다른 앱의 링크가 Sid에서 열립니다.";

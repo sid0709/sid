@@ -100,8 +100,9 @@ impl Ask {
     }
 }
 
-/// What the policy says of `step` for a task that may use `sites`.
-pub fn judge(step: Step<'_>, sites: &[String]) -> Verdict {
+/// What the policy says of `step` on the page at `page` (an address; empty when not known yet),
+/// for a task that may use `sites`.
+pub fn judge(step: Step<'_>, page: &str, sites: &[String]) -> Verdict {
     match step {
         Step::Wait | Step::Scroll | Step::Hover | Step::Read | Step::Back => Verdict::Allow,
         Step::Navigate { url } | Step::Search { url } => match web_host(url) {
@@ -120,10 +121,13 @@ pub fn judge(step: Step<'_>, sites: &[String]) -> Verdict {
             }
             if commits {
                 Verdict::Ask(Ask::Committing)
-            } else if role.eq_ignore_ascii_case("link") {
-                Verdict::Allow
-            } else {
+            } else if !role.eq_ignore_ascii_case("link") {
                 Verdict::Ask(Ask::Click)
+            } else if let Some(kind) = sensitive::of_url(page) {
+                // Even a plain link is not free on a checkout, a sign-in or a deletion page.
+                Verdict::Ask(Ask::Serious(kind))
+            } else {
+                Verdict::Allow
             }
         }
         Step::Type => Verdict::Ask(Ask::Type),
@@ -208,25 +212,25 @@ mod tests {
             Step::Read,
             Step::Back,
         ] {
-            assert_eq!(judge(step, &none), Verdict::Allow, "{step:?}");
+            assert_eq!(judge(step, "", &none), Verdict::Allow, "{step:?}");
         }
     }
 
     #[test]
     fn a_plain_link_is_free_and_any_other_click_waits() {
         let list = sites(&["weather.example"]);
-        assert_eq!(judge(click("link", "Seoul", false), &list), Verdict::Allow);
+        assert_eq!(judge(click("link", "Seoul", false), "", &list), Verdict::Allow);
         assert_eq!(
-            judge(click("button", "Show more", false), &list),
+            judge(click("button", "Show more", false), "", &list),
             Verdict::Ask(Ask::Click)
         );
         assert_eq!(
-            judge(click("checkbox", "Remember me", false), &list),
+            judge(click("checkbox", "Remember me", false), "", &list),
             Verdict::Ask(Ask::Click)
         );
         // A link the model says commits something waits.
         assert_eq!(
-            judge(click("link", "Continue", true), &list),
+            judge(click("link", "Continue", true), "", &list),
             Verdict::Ask(Ask::Committing)
         );
     }
@@ -235,33 +239,54 @@ mod tests {
     fn a_serious_name_waits_even_on_a_link() {
         let list = sites(&["shop.example"]);
         assert_eq!(
-            judge(click("link", "Log out", false), &list),
+            judge(click("link", "Log out", false), "", &list),
             Verdict::Ask(Ask::Serious(Sensitivity::Login))
         );
         assert_eq!(
-            judge(click("link", "결제하기", false), &list),
+            judge(click("link", "결제하기", false), "", &list),
             Verdict::Ask(Ask::Serious(Sensitivity::Payment))
         );
         assert_eq!(
-            judge(click("button", "Delete account", true), &list),
+            judge(click("button", "Delete account", true), "", &list),
             Verdict::Ask(Ask::Serious(Sensitivity::Delete))
+        );
+    }
+
+    #[test]
+    fn a_plain_link_waits_on_a_checkout_page() {
+        let list = sites(&["shop.example"]);
+        assert_eq!(
+            judge(
+                click("link", "Terms", false),
+                "https://shop.example/cart/checkout",
+                &list
+            ),
+            Verdict::Ask(Ask::Serious(Sensitivity::Payment))
+        );
+        assert_eq!(
+            judge(
+                click("link", "Terms", false),
+                "https://shop.example/help",
+                &list
+            ),
+            Verdict::Allow
         );
     }
 
     #[test]
     fn typing_keys_choices_drags_and_uploads_wait() {
         let list = sites(&["a.example"]);
-        assert_eq!(judge(Step::Type, &list), Verdict::Ask(Ask::Type));
-        assert_eq!(judge(Step::Key, &list), Verdict::Ask(Ask::Key));
-        assert_eq!(judge(Step::Choose, &list), Verdict::Ask(Ask::Choose));
-        assert_eq!(judge(Step::Drag, &list), Verdict::Ask(Ask::Drag));
-        assert_eq!(judge(Step::Upload, &list), Verdict::Ask(Ask::Upload));
+        assert_eq!(judge(Step::Type, "", &list), Verdict::Ask(Ask::Type));
+        assert_eq!(judge(Step::Key, "", &list), Verdict::Ask(Ask::Key));
+        assert_eq!(judge(Step::Choose, "", &list), Verdict::Ask(Ask::Choose));
+        assert_eq!(judge(Step::Drag, "", &list), Verdict::Ask(Ask::Drag));
+        assert_eq!(judge(Step::Upload, "", &list), Verdict::Ask(Ask::Upload));
     }
 
     #[test]
     fn going_somewhere_is_checked_against_the_sites_and_refused_outside_them() {
         let list = sites(&["weather.example", "news.example.org"]);
-        let go = |url| judge(Step::Navigate { url }, &list);
+        let go = |url| judge(Step::Navigate { url }, "", &list);
         assert_eq!(go("https://weather.example/seoul"), Verdict::Allow);
         assert_eq!(go("https://www.weather.example/seoul"), Verdict::Allow);
         assert_eq!(go("https://forecast.weather.example/"), Verdict::Allow);
@@ -295,9 +320,9 @@ mod tests {
         let search = Step::Search {
             url: "https://www.google.com/search?q=weather",
         };
-        assert_eq!(judge(search, &with), Verdict::Allow);
+        assert_eq!(judge(search, "", &with), Verdict::Allow);
         assert_eq!(
-            judge(search, &without),
+            judge(search, "", &without),
             Verdict::Refuse(Refusal::OutsideSites)
         );
     }
@@ -308,7 +333,7 @@ mod tests {
             url: "https://weather.example/",
         };
         assert_eq!(
-            judge(go, &sites(&[])),
+            judge(go, "", &sites(&[])),
             Verdict::Refuse(Refusal::OutsideSites)
         );
     }

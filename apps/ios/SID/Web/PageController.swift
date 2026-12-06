@@ -22,6 +22,8 @@ final class PageController: NSObject, ObservableObject {
     /// Whether the blocker's rules are on this page's web view now, and which set of them.
     var blockingApplied = false
     var rulesRevision = 0
+    /// The web view's process ended while the tab was in the background: it is loaded again when it comes forward.
+    var needsReload = false
     /// The visit that was recorded for the page and the title it had then.
     var visitAddress: String?
     var visitTitle = ""
@@ -41,9 +43,6 @@ final class PageController: NSObject, ObservableObject {
         webView.allowsBackForwardNavigationGestures = true
         // Links and images get Sid's own menu (see `longPressed`), not the system's preview.
         webView.allowsLinkPreview = false
-        webView.isOpaque = false
-        webView.backgroundColor = .clear
-        webView.scrollView.backgroundColor = .clear
         #if DEBUG
         webView.isInspectable = true
         #endif
@@ -215,6 +214,12 @@ extension PageController: WKNavigationDelegate {
                 host.openOutside(url)
             }
             decisionHandler(.cancel, preferences)
+            return
+        }
+        // A page that opens a window: the new tab's own page decides about the address (HTTPS first, the blocker's
+        // rules), so nothing here may touch this page.
+        if action.targetFrame == nil {
+            decisionHandler(.allow, preferences)
             return
         }
         // A new load, "Try again" included, is a page of its own: the error page is over.

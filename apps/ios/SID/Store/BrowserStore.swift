@@ -125,7 +125,13 @@ final class BrowserStore: ObservableObject {
 
     @discardableResult
     private func ensurePage(for tab: MobileTab) -> PageController? {
-        if let page = pages[tab.id] { return page }
+        if let page = pages[tab.id] {
+            if page.needsReload {
+                page.needsReload = false
+                reload(page)
+            }
+            return page
+        }
         if tab.isStartPage { return nil }
         let page = makePage(id: tab.id, isPrivate: tab.private, configuration: nil)
         load(page, tab.address)

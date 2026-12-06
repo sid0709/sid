@@ -68,6 +68,7 @@ pub(super) fn busy() -> PageSnapshot {
     profile.preferences.startup_pages = vec!["https://example.com/".into()];
     profile.preferences.open_startup_pages = true;
     profile.preferences.performance.pause_after_minutes = 30;
+    profile.preferences.performance.network = browser_core::NetworkPreset::Custom;
     profile.preferences.performance.keep_active = ["example.com".to_owned()].into();
     profile.preferences.web.preload_pages = true;
     profile.preferences.home_url = "https://example.com/home".into();
@@ -151,6 +152,7 @@ fn busy_other() -> PageSnapshot {
     snap.energy_saver = Some(engine_cef::EnergySaver::Unplugged);
     snap.horizontal_tabs = true;
     snap.preferences.performance.pause_after_minutes = 0;
+    snap.preferences.performance.network = browser_core::NetworkPreset::Off;
     snap.preferences.web.preload_pages = false;
     snap.preferences.home_url.clear();
     snap.preferences.open_startup_pages = false;

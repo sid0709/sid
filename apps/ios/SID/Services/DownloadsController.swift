@@ -1,3 +1,4 @@
+import Photos
 import UIKit
 import WebKit
 
@@ -39,7 +40,10 @@ final class DownloadsController: NSObject {
     func cancel(_ id: String) {
         cancelled.insert(id)
         if let download = downloads[id] {
-            download.cancel(nil)
+            // WebKit may answer a cancel only here and not through the delegate; `end` is safe to run twice.
+            download.cancel { [weak self] _ in
+                Task { @MainActor [weak self] in self?.end(download, state: .failed) }
+            }
         } else {
             list.finish(id: id, state: .cancelled)
             store.downloadsChanged()
@@ -67,12 +71,31 @@ final class DownloadsController: NSObject {
 
     // MARK: Images
 
+    /// Fetches an image the way the page did: with the page's cookies and its address as the referrer, in a session that
+    /// keeps nothing (a private tab's image leaves no cache or cookie behind).
+    private func fetch(_ url: URL, page: PageController?) async throws -> (URL, URLResponse) {
+        var request = URLRequest(url: url)
+        if let page {
+            if let referrer = page.webView.url?.absoluteString { request.setValue(referrer, forHTTPHeaderField: "Referer") }
+            let cookies = await page.webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+            let matching = cookies.filter { cookie in
+                guard let host = url.host?.lowercased() else { return false }
+                let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                return host == domain || host.hasSuffix("." + domain)
+            }
+            for (name, value) in HTTPCookie.requestHeaderFields(with: matching) { request.setValue(value, forHTTPHeaderField: name) }
+        }
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        return try await session.download(for: request)
+    }
+
     /// Saves the image at an address to the downloads folder.
-    func downloadImage(_ address: String) {
+    func downloadImage(_ address: String, page: PageController? = nil) {
         guard let url = URL(string: address), isWebPage(address: address) else { return }
         Task {
             do {
-                let (temporary, response) = try await URLSession.shared.download(from: url)
+                let (temporary, response) = try await fetch(url, page: page)
                 let suggested = response.suggestedFilename ?? url.lastPathComponent
                 let name = uniqueFileName(suggested: suggested.isEmpty ? "image" : suggested, taken: takenNames())
                 let id = list.start(fileName: name, address: address)
@@ -87,6 +110,27 @@ final class DownloadsController: NSObject {
                 store.downloadsChanged()
             } catch {
                 store.toast(t("ios_download_image_failed"))
+            }
+        }
+    }
+
+    /// Saves the image at an address to the photo library (the first time, the system asks for permission).
+    func saveImageToPhotos(_ address: String, page: PageController? = nil) {
+        guard let url = URL(string: address), isWebPage(address: address) else { return }
+        Task {
+            guard let (file, _) = try? await fetch(url, page: page), let data = try? Data(contentsOf: file),
+                  UIImage(data: data) != nil else {
+                store.toast(t("ios_photos_failed"))
+                return
+            }
+            try? FileManager.default.removeItem(at: file)
+            do {
+                try await PHPhotoLibrary.shared().performChanges {
+                    PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+                }
+                store.toast(t("ios_photos_saved"))
+            } catch {
+                store.toast(t("ios_photos_failed"))
             }
         }
     }

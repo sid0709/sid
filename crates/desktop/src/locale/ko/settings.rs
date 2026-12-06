@@ -13,6 +13,7 @@ mod browsing;
 mod codecs;
 mod common;
 mod extensions;
+mod limits;
 mod more;
 mod privacy;
 mod system;
@@ -29,6 +30,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         .or_else(|| extensions::word(english))
         .or_else(|| codecs::word(english))
         .or_else(|| extensions::word(english))
+        .or_else(|| limits::word(english))
 }
 
 /// Korean words to find a Settings page by, beside the English words of its entry.
@@ -61,7 +63,9 @@ pub(super) fn terms(page: &str) -> Option<&'static str> {
         "content" => {
             "사이트 설정 권한 카메라 마이크 위치 알림 클립보드 자바스크립트 이미지 팝업 pdf 소리 확대 자동 재생"
         }
-        "performance" => "성능 메모리 절약 에너지 절약 비활성 탭 미리 로드 배터리 전원",
+        "performance" => {
+            "성능 메모리 절약 에너지 절약 비활성 탭 미리 로드 배터리 전원 리소스 제한 네트워크 속도 제한 느린 3g 4g 프로세서 cpu 속도 절전 스크립트 메모리 힙 자바스크립트"
+        }
         "downloads" => "다운로드 위치 폴더 저장 위치 묻기 자동으로 열기 일시중지 다시 시작",
         "languages" => "언어 번역 맞춤법 검사 사전 표시 언어 한국어 영어",
         "accessibility" => "접근성 캐럿 브라우징 텍스트 커서 자막 쓸어넘기기 동작 줄이기 단축키",

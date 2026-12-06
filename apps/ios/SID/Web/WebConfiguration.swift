@@ -54,6 +54,25 @@ enum Presenter {
         top?.traitCollection.userInterfaceStyle == .dark
     }
 
+    /// Presents an alert over the top view controller. UIKit drops a presentation made while that controller is
+    /// being presented or dismissed (a page's `alert` as a sheet opens or closes), so this waits for the transition,
+    /// and gives up (`giveUp`) after about two seconds: WebKit insists that every dialog is answered.
+    static func present(_ alert: UIAlertController, attempts: Int = 10, giveUp: @escaping @MainActor () -> Void) {
+        guard let controller = top else {
+            giveUp()
+            return
+        }
+        if controller.isBeingPresented || controller.isBeingDismissed || controller.isMovingToParent || controller.isMovingFromParent {
+            guard attempts > 0 else {
+                giveUp()
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { present(alert, attempts: attempts - 1, giveUp: giveUp) }
+            return
+        }
+        controller.present(alert, animated: true)
+    }
+
     static func share(_ items: [Any]) {
         guard let controller = top else { return }
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
@@ -67,10 +86,6 @@ enum Presenter {
 
     /// The sign-in of a site that asks for a name and a password (HTTP authentication). `finish(nil, nil)` is a refusal.
     static func credentials(host: String, realm: String?, finish: @escaping @MainActor (String?, String?) -> Void) {
-        guard let controller = top else {
-            finish(nil, nil)
-            return
-        }
         let alert = UIAlertController(title: t("ios_auth_title", host), message: realm, preferredStyle: .alert)
         alert.addTextField { field in
             field.placeholder = t("ios_auth_username")
@@ -87,7 +102,7 @@ enum Presenter {
         alert.addAction(UIAlertAction(title: t("ios_auth_signin"), style: .default) { _ in
             finish(alert.textFields?.first?.text ?? "", alert.textFields?.last?.text ?? "")
         })
-        controller.present(alert, animated: true)
+        present(alert) { finish(nil, nil) }
     }
 
     /// A page's own `alert`, `confirm` or `prompt`. `finish(accepted, text)` is called once.
@@ -95,10 +110,6 @@ enum Presenter {
         host: String, message: String, defaultText: String?, cancellable: Bool,
         finish: @escaping @MainActor (Bool, String) -> Void
     ) {
-        guard let controller = top else {
-            finish(false, "")
-            return
-        }
         let alert = UIAlertController(
             title: host.isEmpty ? nil : t("ios_js_dialog_title", host), message: message, preferredStyle: .alert
         )
@@ -115,6 +126,6 @@ enum Presenter {
         alert.addAction(UIAlertAction(title: t("common_ok"), style: .default) { _ in
             finish(true, field?.text ?? "")
         })
-        controller.present(alert, animated: true)
+        present(alert) { finish(false, "") }
     }
 }

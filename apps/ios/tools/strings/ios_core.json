@@ -71,6 +71,18 @@
     "ios_auth_signin": {
       "en": "Sign in",
       "ko": "로그인"
+    },
+    "ios_link_save_to_photos": {
+      "en": "Save to Photos",
+      "ko": "사진에 저장"
+    },
+    "ios_photos_saved": {
+      "en": "Saved to Photos",
+      "ko": "사진에 저장했습니다"
+    },
+    "ios_photos_failed": {
+      "en": "Could not save the image to Photos",
+      "ko": "이미지를 사진에 저장할 수 없습니다"
     }
   },
   "infoplist": {

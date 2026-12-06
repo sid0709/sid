@@ -133,7 +133,7 @@ struct SuggestionList: View {
                 .buttonStyle(.plain)
         }
         .listStyle(.plain)
-        .scrollDismissesKeyboard(.immediately)
+        .scrollDismissesKeyboard(.never)
     }
 
     private func choose(_ row: SuggestionRow) {

@@ -1,8 +1,10 @@
-#[cfg(target_os = "linux")]
+// The Linux and Windows modules only call `platform_linux` and `platform_windows`, which exist on
+// every host, so tests build them everywhere: the Mac type-checks them too.
+#[cfg(any(target_os = "linux", test))]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", test))]
 mod windows;
 
 #[cfg(target_os = "linux")]

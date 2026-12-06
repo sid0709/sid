@@ -48,6 +48,8 @@ struct LinkSheet: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.dismiss) private var dismiss
     let target: LinkTarget
+    /// Runs after the sheet has closed (the share sheet cannot open over a sheet that is going away).
+    let then: (@escaping () -> Void) -> Void
 
     var body: some View {
         NavigationStack {
@@ -78,6 +80,7 @@ struct LinkSheet: View {
                             store.openTab(image, inPrivate: store.state.privateMode, background: true)
                             store.toast(t("browser_opened_new_tab"))
                         }
+                        action("photo.badge.arrow.down", t("ios_link_save_to_photos")) { store.saveImageToPhotos(image) }
                         action("arrow.down.circle", t("link_download_image")) { store.downloadImage(image) }
                         action("doc.on.doc", t("ios_link_copy_image_address")) { store.copyText(image) }
                     } header: { Text(t("link_section_image")) }
@@ -92,8 +95,8 @@ struct LinkSheet: View {
 
     private func action(_ symbol: String, _ title: String, _ run: @escaping () -> Void) -> some View {
         Button {
+            then(run)
             dismiss()
-            run()
         } label: { Label(title, systemImage: symbol) }
             .foregroundStyle(.primary)
     }

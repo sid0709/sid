@@ -1,0 +1,308 @@
+//! The gate of a run that nobody is watching (a scheduled task). Before the browser carries out an
+//! action it asks the policy in `browser-core` (`browser_core::judge`): reading and plain links run,
+//! addresses outside the task's sites are refused, and anything that could change a page waits for
+//! the owner. The wait is a request on a channel of its own that the window hosting the run
+//! answers; the run's own events are left as they are.
+
+use std::{
+    sync::mpsc::{self, RecvTimeoutError, Sender},
+    time::{Duration, Instant},
+};
+
+use browser_core::{Ask, Step, Verdict, web_address};
+use sid_harness::action::{Action, Commit, Kind};
+
+use super::TabBrowser;
+
+/// How long an action waits for the owner before the run ends: a forgotten question does not keep a
+/// page open for ever.
+const APPROVAL_WAIT: Duration = Duration::from_secs(60 * 60);
+
+/// What an unattended run's browser is held to.
+#[derive(Clone)]
+pub(crate) struct Gate {
+    /// The sites the task may use.
+    pub sites: Vec<String>,
+    /// Where an action that needs the owner's yes is sent.
+    pub asks: Sender<Request>,
+}
+
+/// An action that waits for the owner.
+pub(crate) struct Request {
+    pub ask: Ask,
+    /// What it would do, in a few words; never a secret.
+    pub detail: String,
+    /// The page it would do it on.
+    pub page: String,
+    /// The owner's answer: true to run this one action, false to refuse it.
+    pub reply: Sender<bool>,
+}
+
+/// What the owner's answer was.
+enum Decision {
+    Allow,
+    Skip,
+}
+
+impl TabBrowser {
+    /// The browser held to a gate.
+    pub(in super::super) fn with_gate(mut self, gate: Option<Gate>) -> Self {
+        self.gate = gate;
+        self
+    }
+
+    /// Whether the run may carry out `action`. `Ok(None)`: it may. `Ok(Some(error))`: it may not,
+    /// and the model is told `error`. `Err`: the run is over (stopped, or nobody answered).
+    pub(super) fn gate_action(&mut self, action: &Action) -> Result<Option<String>, String> {
+        let Some(gate) = self.gate.clone() else {
+            return Ok(None);
+        };
+        let page = self
+            .observation
+            .as_ref()
+            .map(|(url, _)| url.clone())
+            .unwrap_or_default();
+        let address = match &action.kind {
+            Kind::Navigate { url } => Some(web_address(url).unwrap_or_else(|| url.clone())),
+            _ => None,
+        };
+        let Some(step) = step_of(action, address.as_deref()) else {
+            return Ok(None);
+        };
+        match browser_core::judge(step, &page, &gate.sites) {
+            Verdict::Allow => Ok(None),
+            Verdict::Refuse(why) => Ok(Some(why.message().to_owned())),
+            Verdict::Ask(ask) => match self.ask_owner(&gate, ask, describe(action), page)? {
+                Decision::Allow => Ok(None),
+                Decision::Skip => Ok(Some(
+                    "not run: the owner did not allow this action in the scheduled task".into(),
+                )),
+            },
+        }
+    }
+
+    /// Sends the owner a request and waits for the answer, looking for a stop meanwhile.
+    fn ask_owner(
+        &self,
+        gate: &Gate,
+        ask: Ask,
+        detail: String,
+        page: String,
+    ) -> Result<Decision, String> {
+        let (reply, answer) = mpsc::channel();
+        gate.asks
+            .send(Request {
+                ask,
+                detail,
+                page,
+                reply,
+            })
+            .map_err(|_| "The browser window closed.".to_owned())?;
+        let deadline = Instant::now() + APPROVAL_WAIT;
+        loop {
+            self.check()?;
+            match answer.recv_timeout(Duration::from_millis(100)) {
+                Ok(true) => return Ok(Decision::Allow),
+                Ok(false) => return Ok(Decision::Skip),
+                Err(RecvTimeoutError::Timeout) if Instant::now() < deadline => {}
+                Err(RecvTimeoutError::Timeout) => {
+                    return Err("Nobody answered the question in time, so the task ended.".into());
+                }
+                Err(RecvTimeoutError::Disconnected) => return Err("Stopped.".into()),
+            }
+        }
+    }
+}
+
+/// An action as the policy sees it. None for the kinds the browser itself refuses.
+fn step_of<'a>(action: &'a Action, address: Option<&'a str>) -> Option<Step<'a>> {
+    let (role, name) = action.target.as_ref().map_or(("", action.label.as_str()), |target| {
+        (target.role.as_str(), target.name.as_str())
+    });
+    let commits = action.commits || action.commit != Commit::None;
+    Some(match &action.kind {
+        Kind::Wait { .. } => Step::Wait,
+        Kind::Scroll { .. } => Step::Scroll,
+        Kind::Hover { .. } => Step::Hover,
+        Kind::Read => Step::Read,
+        Kind::Back => Step::Back,
+        Kind::Navigate { url } => Step::Navigate {
+            url: address.unwrap_or(url),
+        },
+        Kind::Search { .. } => Step::Search {
+            url: "https://www.google.com/search",
+        },
+        Kind::Click { .. } => Step::Click {
+            role,
+            name,
+            commits,
+        },
+        // A double click, a triple click and a right click are never a plain link follow.
+        Kind::DoubleClick { .. } | Kind::TripleClick { .. } | Kind::RightClick { .. } => {
+            Step::Click {
+                role: "",
+                name,
+                commits,
+            }
+        }
+        Kind::Drag { .. } => Step::Drag,
+        Kind::Type { .. } => Step::Type,
+        Kind::Key { .. } => Step::Key,
+        Kind::Choose { .. } => Step::Choose,
+        Kind::Upload { .. } => Step::Upload,
+        _ => return None,
+    })
+}
+
+/// The start of a text typed, for the owner to see.
+fn brief(text: &str) -> String {
+    let mut chars = text.chars();
+    let head: String = chars.by_ref().take(80).collect();
+    if chars.next().is_some() {
+        format!("{head}…")
+    } else {
+        head
+    }
+}
+
+/// What an action would do, for the owner: never the text of a secret, nor of a vault detail.
+fn describe(action: &Action) -> String {
+    let target = action.target.as_ref().map_or_else(
+        || action.label.clone(),
+        |target| {
+            if target.name.is_empty() {
+                target.role.clone()
+            } else {
+                format!("{} “{}”", target.role, target.name)
+            }
+        },
+    );
+    let text = match &action.kind {
+        Kind::Type {
+            secret: false,
+            vault: None,
+            text,
+        } => format!("“{}”", brief(text)),
+        Kind::Type { .. } => "•••".to_owned(),
+        Kind::Key { keys } => keys.clone(),
+        Kind::Choose { option, .. } => format!("“{option}”"),
+        Kind::Upload { resource, .. } => resource.clone(),
+        _ => String::new(),
+    };
+    [target, text]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use browser_core::{Ask, Sensitivity};
+    use sid_harness::action::{Commit, Target};
+
+    use super::*;
+
+    fn click(role: &str, name: &str) -> Action {
+        let mut action = Action::new(
+            "s1a1",
+            Kind::Click {
+                x: 1.,
+                y: 1.,
+                modifiers: String::new(),
+            },
+        );
+        action.target = Some(Target {
+            id: 4,
+            role: role.into(),
+            name: name.into(),
+            ..Target::default()
+        });
+        action
+    }
+
+    fn verdict(action: &Action, page: &str, sites: &[&str]) -> Verdict {
+        let sites: Vec<String> = sites.iter().map(|site| (*site).to_owned()).collect();
+        let address = match &action.kind {
+            Kind::Navigate { url } => Some(web_address(url).unwrap_or_else(|| url.clone())),
+            _ => None,
+        };
+        browser_core::judge(step_of(action, address.as_deref()).unwrap(), page, &sites)
+    }
+
+    #[test]
+    fn a_link_the_model_did_not_flag_runs_and_a_button_waits() {
+        assert_eq!(
+            verdict(&click("link", "Seoul"), "https://w.example/", &["w.example"]),
+            Verdict::Allow
+        );
+        assert_eq!(
+            verdict(&click("button", "More"), "https://w.example/", &["w.example"]),
+            Verdict::Ask(Ask::Click)
+        );
+        let mut flagged = click("link", "Continue");
+        flagged.commits = true;
+        assert_eq!(
+            verdict(&flagged, "https://w.example/", &["w.example"]),
+            Verdict::Ask(Ask::Committing)
+        );
+        let mut paying = click("link", "Next");
+        paying.commit = Commit::Pay;
+        assert_eq!(
+            verdict(&paying, "https://w.example/", &["w.example"]),
+            Verdict::Ask(Ask::Committing)
+        );
+        assert_eq!(
+            verdict(&click("link", "회원 탈퇴"), "https://w.example/", &["w.example"]),
+            Verdict::Ask(Ask::Serious(Sensitivity::Delete))
+        );
+    }
+
+    #[test]
+    fn an_address_is_read_as_the_browser_reads_it_before_it_is_checked() {
+        let go = |url: &str| Action::new("a", Kind::Navigate { url: url.into() });
+        assert_eq!(
+            verdict(&go("w.example/seoul"), "", &["w.example"]),
+            Verdict::Allow
+        );
+        assert!(matches!(
+            verdict(&go("evil.example"), "", &["w.example"]),
+            Verdict::Refuse(_)
+        ));
+        let search = Action::new("a", Kind::Search { query: "x".into() });
+        assert!(matches!(
+            verdict(&search, "", &["w.example"]),
+            Verdict::Refuse(_)
+        ));
+    }
+
+    #[test]
+    fn what_the_owner_is_shown_never_holds_a_secret() {
+        let typed = |text: &str, secret: bool, vault: Option<&str>| {
+            let mut action = Action::new(
+                "a",
+                Kind::Type {
+                    text: text.into(),
+                    secret,
+                    vault: vault.map(str::to_owned),
+                },
+            );
+            action.label = "Search".into();
+            describe(&action)
+        };
+        assert_eq!(typed("seoul weather", false, None), "Search “seoul weather”");
+        assert_eq!(typed("hunter2", true, None), "Search •••");
+        assert_eq!(typed("", false, Some("phone")), "Search •••");
+        let long = "x".repeat(500);
+        assert!(typed(&long, false, None).chars().count() < 160);
+    }
+
+    #[test]
+    fn the_kinds_the_browser_refuses_itself_are_not_judged() {
+        let action = Action::new("a", Kind::NewTab {
+            url: "https://a.example/".into(),
+            background: false,
+        });
+        assert!(step_of(&action, None).is_none());
+    }
+}

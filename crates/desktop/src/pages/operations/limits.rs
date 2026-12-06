@@ -79,7 +79,14 @@ mod tests {
     }
 
     fn snap() -> PageSnapshot {
-        super::super::super::snapshot(&browser_core::Profile::default(), false, "", "", false, true)
+        super::super::super::snapshot(
+            &browser_core::Profile::default(),
+            false,
+            "",
+            "",
+            false,
+            true,
+        )
     }
 
     #[test]
@@ -124,7 +131,11 @@ mod tests {
             "network-custom",
             &[("down", "fast"), ("up", "1"), ("latency", "1")]
         ));
-        assert!(!change(&mut snap, "network-custom", &[("down", "1"), ("up", "-1"), ("latency", "1")]));
+        assert!(!change(
+            &mut snap,
+            "network-custom",
+            &[("down", "1"), ("up", "-1"), ("latency", "1")]
+        ));
         assert_eq!(snap.preferences.performance, before);
     }
 

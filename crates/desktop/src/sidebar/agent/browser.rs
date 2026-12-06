@@ -1,5 +1,8 @@
 mod actions;
+mod unattended;
 mod vault;
+
+pub(crate) use unattended::{Gate, Request};
 
 use std::{
     io::Cursor,
@@ -54,6 +57,8 @@ pub(super) struct TabBrowser {
     holding: bool,
     /// The person chose Read only: actions that would change a page are not run.
     read_only: bool,
+    /// A scheduled task's run is held to a gate: what it may do alone, and what waits for the owner.
+    gate: Option<Gate>,
 }
 
 impl TabBrowser {
@@ -71,6 +76,7 @@ impl TabBrowser {
             kit: Kit::default(),
             holding: false,
             read_only: false,
+            gate: None,
         }
     }
 

@@ -89,7 +89,11 @@ extension BrowserStore {
     }
 
     func downloadImage(_ address: String) {
-        downloads.downloadImage(address)
+        downloads.downloadImage(address, page: activePage)
+    }
+
+    func saveImageToPhotos(_ address: String) {
+        downloads.saveImageToPhotos(address, page: activePage)
     }
 
     // MARK: Downloads (the list is `downloadList`; the files are in a folder the app owns)

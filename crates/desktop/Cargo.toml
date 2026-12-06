@@ -20,9 +20,16 @@ browser-core.workspace = true
 dirs = "5"
 engine-cef.workspace = true
 memory-vault.workspace = true
+# Windows and Linux system integration. Both crates are pure Rust and exist on every host (a call
+# that does not apply returns `Unsupported`), so the glue in `desktop` that uses them is
+# type-checked and tested on the Mac as well.
+platform-linux.workspace = true
+platform-windows.workspace = true
 proxy-relay.workspace = true
 gpui.workspace = true
 base64 = "0.22"
+# A one-shot answer from a thread to the window: Touch ID on the Mac, Windows Hello on Windows.
+futures = "0.3"
 getrandom = "0.4"
 ring = "0.17"
 zeroize = "1"
@@ -56,7 +63,6 @@ libc = "0.2"
 [target.'cfg(target_os = "macos")'.dependencies]
 block = "0.1.6"
 cocoa = "=0.26.0"
-futures = "0.3"
 objc = "0.2"
 security-framework = "3.7"
 

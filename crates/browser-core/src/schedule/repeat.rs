@@ -339,9 +339,9 @@ mod tests {
     }
 
     #[test]
-    fn a_daylight_saving_gap_is_not_a_problem_for_a_wall_clock() {
-        // The model has no zone: a skipped local hour is a minute that never comes, and the next
-        // tick after it sees the occurrence as at most a little late.
+    fn an_occurrence_in_an_hour_a_clock_change_skipped_is_reported_as_missed() {
+        // The model has no zone. A clock that jumps over 02:30 shows 03:05 at its next tick, 35
+        // minutes after the occurrence on the wall: past the grace period, so it is missed.
         let task = daily("a", 2, 30, at(2026, 3, 1, 0, 0));
         let fired = BTreeMap::new();
         let found = due(&[task], &fired, at(2026, 3, 29, 3, 5));

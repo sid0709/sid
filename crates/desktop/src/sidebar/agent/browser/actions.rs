@@ -351,6 +351,16 @@ impl Browser for TabBrowser {
                 results.push(result);
                 continue;
             }
+            // A scheduled task's run does alone only what the policy lets it.
+            match self.gate_action(action) {
+                Ok(None) => {}
+                Ok(Some(error)) => {
+                    result.error = error;
+                    results.push(result);
+                    continue;
+                }
+                Err(error) => return Err(browser_error(error)),
+            }
             if let Some(why) = self.missing_detail(action) {
                 result.error.clone_from(&why);
                 stopped = Some(why);

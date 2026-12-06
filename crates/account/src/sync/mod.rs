@@ -322,6 +322,13 @@ impl<S: SyncStore> SyncEngine<S> {
                 path.push_str(&format!("&epoch={}", cursor.epoch));
             }
             let page: PullResponse = self.account.authed(Method::Get, &path, None::<&()>)?;
+            if page.reset.is_none() && page.epoch == cursor.epoch && page.head < cursor.seq {
+                // Sequence numbers never go back. A server whose head is behind what this device already read has
+                // been restored from an older copy, or is showing an older state on purpose.
+                return Err(Error::Protocol(
+                    "the server's copy is older than what this device has already read".into(),
+                ));
+            }
             match page.reset {
                 Some(ResetReason::Wipe) => {
                     report.wiped = true;

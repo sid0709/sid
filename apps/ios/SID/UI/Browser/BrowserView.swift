@@ -12,6 +12,7 @@ struct BrowserView: View {
     @State private var showSendSheet = false
     @State private var showTextSize = false
     @State private var afterMenu: (() -> Void)?
+    @State private var afterLink: (() -> Void)?
     @State private var keyboardShown = false
 
     private var wide: Bool { sizeClass == .regular }
@@ -69,7 +70,13 @@ struct BrowserView: View {
             Color.clear.sheet(isPresented: $showBookmarkSheet) { bookmarkSheet.environmentObject(store) }
             Color.clear.sheet(isPresented: $showSendSheet) { sendSheet.environmentObject(store) }
             Color.clear.sheet(isPresented: $showTextSize) { TextSizeSheet().environmentObject(store) }
-            Color.clear.sheet(item: $store.linkTarget) { LinkSheet(target: $0).environmentObject(store) }
+            Color.clear.sheet(item: $store.linkTarget, onDismiss: {
+                let next = afterLink
+                afterLink = nil
+                next?()
+            }) { target in
+                LinkSheet(target: target, then: { afterLink = $0 }).environmentObject(store)
+            }
             Color.clear.sheet(item: permissionBinding) { ask in
                 PermissionPromptSheet(ask: ask) { allow, remember in
                     store.answer(ask, allow: allow, remember: remember)

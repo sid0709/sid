@@ -129,7 +129,10 @@ mod tests {
             })
         );
         assert_eq!(sent[1].0, "Network.disable");
-        assert_eq!(sent[2], ("Emulation.setCPUThrottlingRate", json!({ "rate": 1.0 })));
+        assert_eq!(
+            sent[2],
+            ("Emulation.setCPUThrottlingRate", json!({ "rate": 1.0 }))
+        );
     }
 
     #[test]
