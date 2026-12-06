@@ -14,13 +14,13 @@ const ZOOM_STEPS: &[u16] = &[
 impl BrowserWindow {
     /// Shares the active web page through the system's share UI.
     pub(crate) fn share_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let address = self
+        let (address, title) = self
             .tabs
             .active()
-            .map(|tab| tab.address.clone())
+            .map(|tab| (tab.address.clone(), tab.title.clone()))
             .unwrap_or_default();
         let result = if address.starts_with("http://") || address.starts_with("https://") {
-            app::share::show(window, &address)
+            app::share::show(window, &title, &address, cx)
         } else {
             Err(io::Error::other("Only web pages can be shared."))
         };

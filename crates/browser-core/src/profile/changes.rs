@@ -104,6 +104,8 @@ impl Profile {
             preferences.autofill.save_logins,
             preferences.autofill.never_save,
             preferences.ai_off,
+            preferences.history_text.enabled,
+            preferences.history_text.excluded_hosts,
             preferences.clear_on_exit,
             preferences.toolbar,
             preferences.lasso.selection,
@@ -131,6 +133,18 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::Profile;
+
+    #[test]
+    fn full_text_history_requires_opt_in_and_commits_exclusions() {
+        let previous: Profile = serde_json::from_str("{}").unwrap();
+        assert!(!previous.preferences.history_text.enabled);
+        let mut edited = previous.clone();
+        edited.preferences.history_text.enabled = true;
+        edited.preferences.history_text.set_exclusions("example.com");
+        let mut stored = previous.clone();
+        assert!(stored.apply_changes(&previous, &edited));
+        assert_eq!(stored.preferences.history_text, edited.preferences.history_text);
+    }
 
     #[test]
     fn account_choices_are_opt_in_and_are_committed() {

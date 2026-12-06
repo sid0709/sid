@@ -50,6 +50,28 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "A page that needs more memory than the limit stops working and shows a crash page, and a limit that is too small can break sites. It applies to every profile and window, and takes effect when Sid starts again. Leave it on Default unless you are testing." => {
             "제한보다 많은 메모리가 필요한 페이지는 작동을 멈추고 비정상 종료 페이지가 표시되며, 제한이 너무 작으면 사이트가 제대로 동작하지 않을 수 있습니다. 모든 프로필과 창에 적용되며 Sid를 다시 시작하면 적용됩니다. 테스트하는 경우가 아니라면 기본값으로 두세요."
         }
+        // The task manager page, sid://tasks.
+        "Task manager" => "작업 관리자",
+        "See what each tab and part of Sid is using right now, and end a process." => {
+            "각 탭과 Sid의 각 부분이 지금 사용 중인 리소스를 확인하고, 프로세스를 종료할 수 있습니다."
+        }
+        "What each tab and part of Sid is using, updated every second." => {
+            "각 탭과 Sid의 각 부분이 사용 중인 리소스를 1초마다 업데이트합니다."
+        }
+        "The task manager is not shown in a private window" => {
+            "시크릿 창에서는 작업 관리자를 표시하지 않습니다"
+        }
+        "It lists the tabs of every window, which a private window keeps to itself." => {
+            "작업 관리자는 모든 창의 탭을 나열하는데, 시크릿 창은 자신의 탭을 다른 창에 공개하지 않습니다."
+        }
+        "Memory in use" => "사용 중인 메모리",
+        "Everything Sid has running: its tabs, extensions and helper processes together." => {
+            "Sid가 실행 중인 모든 것(탭, 확장 프로그램, 보조 프로세스)의 합계입니다."
+        }
+        "Waiting for the list" => "목록을 기다리는 중",
+        "Chromium has not reported its tasks yet." => "Chromium이 아직 작업 목록을 보고하지 않았습니다.",
+        "Memory {} · CPU {}%" => "메모리 {} · CPU {}%",
+        "End process" => "프로세스 종료",
         // The status line.
         "The script memory limit changes when Sid starts again." => {
             "스크립트 메모리 제한은 Sid를 다시 시작하면 변경됩니다."

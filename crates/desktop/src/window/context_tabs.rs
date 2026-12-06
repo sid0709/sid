@@ -103,7 +103,7 @@ impl BrowserWindow {
             && self
                 .tabs
                 .iter()
-                .find(|tab| tab.id == id && tab.address != NEW_TAB)
+                .find(|tab| tab.id == id && tab.address != NEW_TAB && tab.renderer_exit.is_none())
                 .is_some_and(|tab| self.profile.save_to_reading_list(tab.label(), &tab.address));
         if saved {
             self.save_profile();

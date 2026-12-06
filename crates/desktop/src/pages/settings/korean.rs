@@ -76,6 +76,22 @@ pub(super) fn busy() -> PageSnapshot {
     let mut snap = super::super::snapshot(&profile, true, "Work", "/Users/me/.sid", false, true);
     snap.status = Some(("Saved.".into(), false));
     snap.tabs = vec![("Tab one".into(), "https://example.com/".into())];
+    snap.tasks = vec![
+        engine_cef::BrowserTask {
+            id: 4,
+            title: "Tab: Example".into(),
+            cpu: 3.5,
+            bytes: 150 * 1_048_576,
+            can_end: true,
+        },
+        engine_cef::BrowserTask {
+            id: 1,
+            title: "Browser".into(),
+            cpu: 0.5,
+            bytes: 300 * 1_048_576,
+            can_end: false,
+        },
+    ];
     snap.private_rows = vec![
         private(
             "1",
@@ -217,6 +233,7 @@ pub(super) fn addresses() -> Vec<String> {
             "system/prefs-internals",
             "system/dino",
             "system/policy",
+            "system/tasks",
             "system/blocked?address=https%3A%2F%2Fx.example%2F",
             "system/runs",
             "system/net-internals",

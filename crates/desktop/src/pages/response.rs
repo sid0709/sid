@@ -7,7 +7,7 @@ use super::{Operation, PageSnapshot, Pages, State, frame, frame::esc, settings};
 use crate::vault::Asked;
 
 impl Pages {
-    pub(super) fn respond(&self, request: InternalRequest) -> InternalPage {
+    pub(super) fn respond(&self, mut request: InternalRequest) -> InternalPage {
         let Some(routed) = route(&request.url) else {
             return html(
                 404,
@@ -34,7 +34,7 @@ impl Pages {
                     && let Some(action) = url.path.strip_prefix("apply/")
                 {
                     let mut state = self.lock();
-                    let Some(form) = request.form.as_deref() else {
+                    let Some(form) = request.form.take().map(zeroize::Zeroizing::new) else {
                         return html(
                             403,
                             crate::locale::t("Settings"),
@@ -49,11 +49,11 @@ impl Pages {
                     // The Memory Vault page draws itself again from what comes back to it, so
                     // its forms leave it where it is.
                     if action == "vault" {
-                        state.ask_vault(form);
+                        state.ask_vault(&form);
                         return unchanged();
                     }
                     state.snapshot.status = None;
-                    if !state.mutate(action, form) {
+                    if !state.mutate(action, &form) {
                         state.snapshot.status = Some((
                             crate::locale::t("Check the values and try again.").into(),
                             true,

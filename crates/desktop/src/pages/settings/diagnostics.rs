@@ -192,6 +192,7 @@ fn facts(snap: &PageSnapshot) -> String {
             "Remote debugging",
             match browser_core::remote_debugging_port() {
                 None => Text::Words("Off. Start Sid with SID_REMOTE_DEBUGGING_PORT to turn it on."),
+                Some(0) => Text::Words("On with an automatically selected loopback port."),
                 Some(port) => phrase(
                     "On at 127.0.0.1:{}: programs on this computer can drive Sid",
                     &[&port],

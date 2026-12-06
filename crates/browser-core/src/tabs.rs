@@ -10,7 +10,8 @@ mod split;
 use std::collections::BTreeMap;
 
 use crate::{
-    EngineEvent, NEW_TAB, Navigation, RendererExit, Session, navigation_address, session::TabDetails,
+    EngineEvent, NEW_TAB, Navigation, RendererExit, Session, navigation_address,
+    session::TabDetails,
 };
 
 pub use containers::{CONTAINERS, container_color};

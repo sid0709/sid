@@ -1,0 +1,252 @@
+use account::ErrorKind;
+
+use crate::app::account::{Failure, View};
+
+use super::{PageSnapshot, controls::*};
+
+const BACK: &str = "account";
+
+pub(super) fn page(snapshot: &PageSnapshot) -> String {
+    if snapshot.guest {
+        return group(
+            "Sid Account",
+            "Accounts are available in regular profile windows.",
+            "",
+        );
+    }
+    if !snapshot.policy.policy.allows_sync() {
+        return group("Sid Account", "Your organization has turned off account and sync.", "");
+    }
+    let view = snapshot.account.as_ref();
+    let mut page = String::new();
+    if let Some(error) = view.and_then(|view| view.error.as_ref()) {
+        page.push_str(&group("Account status", "", &row(failure(error), "", "")));
+    }
+    if view.is_some_and(|view| view.loading) {
+        page.push_str(&group("Account status", "", &row("Contacting the account service…", "", "")));
+    }
+    if let Some(view) = view.filter(|view| view.email.is_some()) {
+        page.push_str(&signed_in(view));
+    } else {
+        page.push_str(&signed_out(snapshot.preferences.account.server.as_str()));
+    }
+    page
+}
+
+fn signed_out(saved: &str) -> String {
+    let server = if saved.is_empty() {
+        option_env!("SID_SERVER_URL").unwrap_or_default()
+    } else {
+        saved
+    };
+    let sign_in = auth_fields(server, "current-password");
+    let register = auth_fields(server, "new-password");
+    let recovery = auth_fields(server, "new-password")
+        + &secret("recovery", "Recovery key", "off");
+    let register = authentication_sheet(
+        "Create account",
+        "Keep the recovery key somewhere safe. It is needed if you forget your password.",
+        "account-register",
+        &register,
+    );
+    let recovery = authentication_sheet(
+        "Recover account",
+        "Enter your recovery key and choose a new password.",
+        "account-recover",
+        &recovery,
+    );
+    group(
+        "Sign in to Sid",
+        "Use an account to connect your devices and choose which data to sync.",
+        &(row("Account credentials", "", &form("account-login", BACK, &sign_in, "Sign in"))
+            + &row("New to Sid?", "", &register)
+            + &row("Forgot your password?", "", &recovery)),
+    )
+}
+
+fn auth_fields(server: &str, password_type: &str) -> String {
+    field(
+        "server",
+        "Account server address",
+        "url",
+        "url",
+        server,
+        "https://",
+        400,
+    ) + &field("email", "Email address", "email", "username", "", "", 254)
+        + &secret("password", "Password", password_type)
+}
+
+fn signed_in(view: &View) -> String {
+    let sign_out = confirm(
+        "account-sign-out",
+        "confirm",
+        BACK,
+        "Sign out",
+        "Sign out of Sid on this device?",
+    );
+    let all = confirm(
+        "account-sign-out-everywhere",
+        "confirm",
+        BACK,
+        "Sign out everywhere",
+        "Sign out of Sid on all devices?",
+    );
+    let change = authentication_sheet(
+        "Change password",
+        "Choose a new password for your Sid account.",
+        "account-change-password",
+        &(secret("password", "Current password", "current-password")
+            + &secret("new-password", "New password", "new-password")),
+    );
+    let delete = authentication_sheet(
+        "Delete account",
+        "This permanently deletes your account and its synced data from the server.",
+        "account-delete",
+        &(hidden("value", "confirm") + &secret("password", "Password", "current-password")),
+    );
+    let mut rows = row(
+        data(view.email.as_deref().unwrap_or_default()),
+        &view.server,
+        &sign_out,
+    );
+    if view.pending_recovery {
+        rows.push_str(&row(
+            "Recovery key",
+            "Save this key before closing Sid.",
+            &submit("account-show-recovery", "show", BACK, "Show recovery key"),
+        ));
+    }
+    rows.push_str(&row("Account password", "", &change));
+    rows.push_str(&row("All signed-in devices", "", &all));
+    rows.push_str(&row("Permanently delete your Sid account", "", &delete));
+
+    let mut devices = row(
+        "Device list",
+        "",
+        &submit("account-refresh-devices", "refresh", BACK, "Refresh"),
+    );
+    if view.devices.is_empty() {
+        devices.push_str(&row("No devices to show yet.", "", ""));
+    }
+    for device in &view.devices {
+        let device_time = device_time(device.last_seen_at);
+        let detail = phrase("Last active {} · {}", &[&device_time, &device.platform]);
+        let control = if device.current {
+            "This device".into_text().html()
+        } else {
+            confirm(
+                "account-remove-device",
+                &device.id,
+                BACK,
+                "Remove device",
+                "Sign this device out and remove its synced tabs?",
+            )
+        };
+        devices.push_str(&row(data(&device.name), detail, &control));
+    }
+    group("Signed in to Sid", "", &rows) + &group("Devices", "", &devices)
+}
+
+fn authentication_sheet(
+    title: &'static str,
+    description: &'static str,
+    operation: &str,
+    fields: &str,
+) -> String {
+    sheet(
+        title,
+        title,
+        description,
+        &(form(operation, BACK, fields, title)
+            + &format!(r#"<div class="sheet-actions">{}</div>"#, cancel_button())),
+        None,
+    )
+}
+
+fn secret(name: &str, label: &'static str, autocomplete: &str) -> String {
+    field(name, label, "password", autocomplete, "", "", 1024)
+}
+
+fn field(
+    name: &str,
+    label: &'static str,
+    kind: &str,
+    autocomplete: &str,
+    value: &str,
+    placeholder: &str,
+    max: usize,
+) -> String {
+    let label = label.into_text().html();
+    format!(
+        r#"<label class="field-label">{label}<input class="field" type="{kind}" name="{name}" autocomplete="{autocomplete}" value="{}" placeholder="{}" maxlength="{max}" required spellcheck="false"></label>"#,
+        super::esc(value),
+        super::esc(placeholder),
+    )
+}
+
+fn device_time(seconds: u64) -> String {
+    let Some(time) = i64::try_from(seconds)
+        .ok()
+        .and_then(|seconds| time::OffsetDateTime::from_unix_timestamp(seconds).ok())
+    else {
+        return String::new();
+    };
+    let local = time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC);
+    let time = time.to_offset(local);
+    format!("{} {:02}:{:02}", time.date(), time.hour(), time.minute())
+}
+
+fn failure(failure: &Failure) -> Text<'static> {
+    let Failure::Account { kind, retry_after } = failure else {
+        return Text::Words("Sid couldn’t access the system credential store.");
+    };
+    let text = match kind {
+        ErrorKind::InvalidCredentials => "Check your email and password or recovery key.",
+        ErrorKind::Locked | ErrorKind::RateLimited => {
+            return if let Some(seconds) = retry_after {
+                phrase("Too many attempts. Try again in {} seconds.", &[seconds])
+            } else {
+                Text::Words("Too many attempts. Try again later.")
+            };
+        }
+        ErrorKind::EmailTaken => "An account already uses that email address.",
+        ErrorKind::RegistrationClosed => "This account server is closed to new accounts.",
+        ErrorKind::QuotaExceeded => "Your account’s sync storage is full.",
+        ErrorKind::SignedOut => "This device was signed out. Sign in again to continue.",
+        ErrorKind::EmailUnverified => "Verify your email address to continue.",
+        ErrorKind::Offline => "Sid couldn’t reach the account server.",
+        ErrorKind::ClockSkew => "Check the date and time on this device.",
+        ErrorKind::Invalid => "Check the account details and try again.",
+        ErrorKind::Protocol => "This build of Sid couldn’t use the account server’s response.",
+        ErrorKind::Store => "Sid couldn’t access the system credential store.",
+        ErrorKind::Server => "The account server couldn’t complete the request. Try again later.",
+    };
+    Text::Words(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lockout_time_and_bad_passwords_have_safe_feedback() {
+        let failure = |kind, retry_after| Failure::Account { kind, retry_after };
+        assert_eq!(
+            super::failure(&failure(ErrorKind::Locked, Some(7))).plain(),
+            "Too many attempts. Try again in 7 seconds."
+        );
+        assert_eq!(
+            super::failure(&failure(ErrorKind::InvalidCredentials, None)).plain(),
+            "Check your email and password or recovery key."
+        );
+    }
+
+    #[test]
+    fn recovery_and_passwords_are_posted_and_absent_from_the_address() {
+        let html = signed_out("https://example.org");
+        assert!(html.contains(r#"method="post" action="sid://settings/apply/account-login?back=account""#));
+        assert!(html.contains(r#"type="password" name="password""#));
+        assert!(html.contains("<!--sid-form-token-->"));
+    }
+}

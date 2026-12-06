@@ -360,6 +360,7 @@
   async function post(form, submitter) {
     const mine = ++latest;
     const fields = new URLSearchParams(new FormData(form, submitter));
+    for (const secret of form.querySelectorAll('input[type="password"]')) secret.value = '';
     const key = focusKey(document.activeElement);
     const top = settingsScroll.scrollTop;
     const moving = previewChange(submitter);

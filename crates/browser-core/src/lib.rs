@@ -39,6 +39,7 @@ pub use omnibox::{
     NEW_TAB, navigation_address, resolve_address, resolve_address_with_search, resolve_web_address,
     search_address, web_address,
 };
+pub use preferences::AccountPreferences;
 pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
     AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DiaryEntry,
@@ -46,7 +47,7 @@ pub use preferences::{
     ManagedPolicy, PerformancePreferences, RunOutcome, RuntimePreferences, RuntimeStyle, SecureDns,
     ShieldPreferences, SitePermission, SitePreferences, SiteRule, SiteSearch, StartMotion,
     TRANSLATION_LANGUAGES, ThemeTint, TintColor, ToolbarButtons, USER_AGENTS, UiLanguage,
-    WebPreferences, automatic_download_type, model_id, remote_debugging_port, shield_host,
+    HistoryTextPreferences, WebPreferences, automatic_download_type, model_id, remote_debugging_port, shield_host,
     site_origin, translation_language, user_agent_preset, valid_time_zone, valid_user_agent,
 };
 pub use preferences::{
@@ -60,12 +61,12 @@ pub use profile::{
 };
 pub use profiles::{ProfileDirectory, ProfileIdentity};
 pub use proxy::{ProxyKind, ProxySettings};
+pub use schedule::due as schedules_due;
 pub use schedule::{
     Approval, Ask, Due, GRACE_MINUTES, MAX_SCHEDULES, Moment, Refusal, Repeat, RunRecord,
     RunStatus, Schedule, ScheduleState, Step, Verdict, Weekday, address_allowed, judge, site_host,
     start_address, web_host,
 };
-pub use schedule::due as schedules_due;
 pub use sensitive::{Sensitivity, is_secret_field};
 
 pub use session::Session;

@@ -19,6 +19,15 @@ impl Render for BrowserWindow {
         if self.full_agent
             && let Some(agent) = &self.agent
         {
+            if let Some(banner) = debugging_banner() {
+                return div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(banner)
+                    .child(div().flex_1().min_h_0().child(agent.clone()))
+                    .into_any_element();
+            }
             return agent.clone().into_any_element();
         }
         self.browser_view(window, cx).into_any_element()
@@ -252,6 +261,7 @@ impl BrowserWindow {
                 ))
             })
             .children(bookmarks::bar(self, rail_width > 0., palette, cx))
+            .children(debugging_banner())
             .children(self.find_bar(palette, cx))
             .children(self.default_browser_bar(palette, cx))
             .children(self.https_fallback_bar(palette, cx))
@@ -272,6 +282,22 @@ impl BrowserWindow {
                     .child(self.viewport.render(self, page_width, palette, window, cx)),
             )
     }
+}
+
+fn debugging_banner() -> Option<Div> {
+    browser_core::remote_debugging_port()?;
+    Some(
+        div()
+            .flex_shrink_0()
+            .px(px(12.))
+            .py(px(4.))
+            .text_size(px(12.))
+            .text_color(rgb(0x513700))
+            .bg(rgb(0xffe4a5))
+            .child(crate::locale::t(
+                "Remote debugging is on. Programs on this computer can control Sid.",
+            )),
+    )
 }
 
 impl BrowserWindow {

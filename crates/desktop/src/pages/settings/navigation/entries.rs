@@ -31,6 +31,13 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "profiles people multiple switch add person import chrome edge safari bookmarks history manage window sync merge webdav export encrypted file reading list shortcuts"
             ),
             entry!(
+                "account",
+                "Sid Account",
+                "person",
+                "Connect your devices and choose what to sync.",
+                "account sync devices login sign in sign out recovery end to end encryption bookmark history tabs password settings"
+            ),
+            entry!(
                 "memory",
                 "Memory Vault",
                 "brain",

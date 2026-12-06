@@ -1,5 +1,6 @@
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) mod capture;
+pub(crate) mod account;
 mod clear_on_exit;
 pub(crate) mod command_line;
 #[cfg(unix)]

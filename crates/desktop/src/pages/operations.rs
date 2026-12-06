@@ -1,3 +1,4 @@
+mod account;
 mod agent;
 mod browsing;
 mod clear;
@@ -30,6 +31,8 @@ pub(crate) enum ControlAction {
 }
 
 pub(crate) enum Operation {
+    Account(crate::app::account::Command),
+    AccountShowRecovery,
     ChooseDownloads,
     RevealDownloads,
     ClearHistory(Option<u64>),

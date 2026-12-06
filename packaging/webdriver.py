@@ -7,14 +7,14 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
-import tomllib
 from urllib.request import urlopen
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
+
+from cef_lag import manifest_value
 
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = ROOT / "packaging/webdriver.lock.json"
-CEF_MANIFEST = ROOT / "third_party/cef/manifest.toml"
 ORIGIN = "https://storage.googleapis.com/chrome-for-testing-public"
 PLATFORMS = ("linux-arm64", "linux64", "mac-arm64", "mac-x64", "win32", "win64")
 MAX_ARCHIVE = 64 * 1024 * 1024
@@ -28,7 +28,7 @@ def chrome_build(version):
 
 def read_lock():
     lock = json.loads(LOCK.read_text(encoding="utf-8"))
-    cef_version = tomllib.loads(CEF_MANIFEST.read_text(encoding="utf-8"))["version"]
+    cef_version = manifest_value("version")
     if lock["cef"] != cef_version:
         raise ValueError(f"ChromeDriver lock is for CEF {lock['cef']}, expected {cef_version}")
     if chrome_build(lock["chromium"]) != chrome_build(lock["driver"]):
@@ -98,7 +98,7 @@ def main():
                 print(download(lock["driver"], args.platform, Path(temporary) / "driver.zip"))
         else:
             install(lock, args.platform, args.output)
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, BadZipFile) as error:
         parser.exit(1, f"{error}\n")
 
 

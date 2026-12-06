@@ -7,6 +7,7 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> Strin
     match id {
         "agent" => super::ai_features::ai_features(snap) + &agent::agent(snap),
         "profiles" => super::profiles::page(snap),
+        "account" => super::account::page(snap),
         "memory" => super::vault::page(snap),
         "sign-in" => super::autofill::sign_in(snap),
         "autofill" => super::autofill::autofill(snap),

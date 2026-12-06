@@ -212,6 +212,10 @@ impl Pages {
         self.lock().snapshot.control = control;
     }
 
+    pub(crate) fn set_account(&self, account: Option<crate::app::account::View>) {
+        self.lock().snapshot.account = account;
+    }
+
     /// What About says of updates, as the app knows it now.
     pub(crate) fn set_update(&self, update: crate::update::Notice) {
         self.lock().snapshot.update = update;

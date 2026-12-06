@@ -380,21 +380,16 @@ impl BrowserWindow {
         self.focus_address(window, cx);
     }
 
-    /// Loads a crashed page again.
-    pub(crate) fn reload_crashed(
-        &mut self,
-        id: TabId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.tabs.clear_crashed(id);
+    /// Loads a page again after its renderer exited.
+    pub(crate) fn reload_terminated_renderer(&mut self, id: TabId) {
+        self.tabs.clear_renderer_exit(id);
         self.engine.command(id, NavigationCommand::Reload);
-        self.focus_page(window);
-        cx.notify();
     }
 
-    pub(crate) fn shows_crash_page(&self) -> bool {
-        self.tabs.active().is_some_and(|tab| tab.crashed)
+    pub(crate) fn shows_renderer_exit_page(&self) -> bool {
+        self.tabs
+            .active()
+            .is_some_and(|tab| tab.renderer_exit.is_some())
     }
 
     /// Writes the window's session to disk when its tabs have changed, at most every two seconds.

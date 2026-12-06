@@ -138,14 +138,18 @@ impl Default for RuntimePreferences {
 
 /// The loopback port of Chromium's DevTools protocol for other programs (Puppeteer,
 /// Playwright, `chrome://inspect`), when Sid is started with `SID_REMOTE_DEBUGGING_PORT` set
-/// to a port from 1024 to 65535. Off otherwise: any program on this computer could drive the
-/// browser through it.
+/// to 0 (an ephemeral port) or a port from 1024 to 65535. Off otherwise: any local program
+/// could drive the browser through it.
 pub fn remote_debugging_port() -> Option<u16> {
     debugging_port(std::env::var("SID_REMOTE_DEBUGGING_PORT").ok().as_deref())
 }
 
 fn debugging_port(value: Option<&str>) -> Option<u16> {
-    value?.trim().parse().ok().filter(|port| *port >= 1024)
+    value?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|port| *port == 0 || *port >= 1024)
 }
 
 impl RuntimePreferences {
@@ -193,6 +197,7 @@ mod tests {
 
     #[test]
     fn remote_debugging_takes_only_a_port_of_its_own() {
+        assert_eq!(debugging_port(Some("0")), Some(0));
         assert_eq!(debugging_port(Some("9222")), Some(9222));
         assert_eq!(debugging_port(Some(" 9333 ")), Some(9333));
         assert_eq!(debugging_port(Some("80")), None);

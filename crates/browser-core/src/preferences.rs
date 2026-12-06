@@ -3,6 +3,7 @@ mod agent;
 mod agent_settings;
 mod autofill;
 mod downloads;
+mod history_text;
 mod languages;
 mod lasso;
 mod limits;
@@ -26,6 +27,7 @@ pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEn
 pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;
 pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
+pub use history_text::HistoryTextPreferences;
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
 pub use limits::{
@@ -108,6 +110,7 @@ pub struct BrowserPreferences {
     /// Every AI feature is off for the profile: no agent panel, Full Agent, Lasso, AI tab
     /// grouping or Ask in the address bar, and no call to a model.
     pub ai_off: bool,
+    pub history_text: HistoryTextPreferences,
     /// Cookies, site data, caches and visit history go when Sid quits.
     pub clear_on_exit: bool,
     pub toolbar: ToolbarButtons,
@@ -266,7 +269,9 @@ pub fn user_agent_preset(agent: &str) -> Option<&'static str> {
     let chrome = reduced_chrome(agent);
     USER_AGENTS
         .iter()
-        .find(|(_, _, known)| *known == agent || chrome.is_some() && chrome == reduced_chrome(known))
+        .find(|(_, _, known)| {
+            *known == agent || chrome.is_some() && chrome == reduced_chrome(known)
+        })
         .map(|(key, _, _)| *key)
 }
 
@@ -326,8 +331,14 @@ mod tests {
     fn the_chrome_preset_ignores_only_the_major_version() {
         let (key, _, preset) = USER_AGENTS[0];
         assert_eq!(user_agent_preset(preset), Some(key));
-        assert_eq!(user_agent_preset(&preset.replace("/158.", "/160.")), Some(key));
-        assert_eq!(user_agent_preset(&preset.replace("/158.0.", "/158.1.")), None);
+        assert_eq!(
+            user_agent_preset(&preset.replace("/158.", "/160.")),
+            Some(key)
+        );
+        assert_eq!(
+            user_agent_preset(&preset.replace("/158.0.", "/158.1.")),
+            None
+        );
         assert_eq!(user_agent_preset(&format!("{preset} Custom")), None);
         assert_eq!(user_agent_preset(USER_AGENTS[2].2), Some(USER_AGENTS[2].0));
     }
@@ -341,7 +352,10 @@ mod tests {
         for (stored, loaded) in [
             (older.clone(), preset.to_owned()),
             (format!("{older} Custom"), format!("{older} Custom")),
-            (preset.replace("/158.", "/155."), preset.replace("/158.", "/155.")),
+            (
+                preset.replace("/158.", "/155."),
+                preset.replace("/158.", "/155."),
+            ),
         ] {
             let mut profile = crate::Profile::default();
             profile.preferences.web.user_agent = stored;

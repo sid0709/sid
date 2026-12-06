@@ -15,6 +15,7 @@ name = "sid"
 path = "src/main.rs"
 
 [dependencies]
+account.workspace = true
 agent-home.workspace = true
 browser-core.workspace = true
 dirs = "5"

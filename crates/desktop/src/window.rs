@@ -144,6 +144,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) profile_id: Option<u64>,
     pub(crate) kind: app::WindowProfile,
     disk: Option<app::ProfileWindow>,
+    account: Option<app::account::AccountService>,
+    account_revision: u64,
     profile_baseline: Option<(u64, Profile)>,
     pub(crate) engine: Engine,
     pub(crate) viewport: ViewportState,
@@ -187,6 +189,10 @@ impl BrowserWindow {
             .as_ref()
             .and_then(|disk| disk.path())
             .map(PathBuf::from);
+        let account = session_file.as_deref().and_then(std::path::Path::parent).and_then(|folder| {
+            let device_name = format!("Sid ({})", std::env::consts::OS);
+            app::account::for_profile(folder, &device_name)
+        });
         let profile_baseline = disk.as_ref().map(app::ProfileWindow::snapshot);
         let mut profile = profile_baseline
             .as_ref()
@@ -228,6 +234,8 @@ impl BrowserWindow {
             default_browser_check: false,
             profile_baseline,
             disk,
+            account,
+            account_revision: u64::MAX,
             kind,
             profile,
             popup: None,
@@ -445,6 +453,11 @@ impl BrowserWindow {
         self.hide_find();
         self.start_customize = false;
         self.tabs.mark_viewed(self.clock.date().to_julian_day());
+        if let Some(tab) = self.tabs.active()
+            && tab.renderer_exit == Some(browser_core::RendererExit::MemoryEviction)
+        {
+            self.reload_terminated_renderer(tab.id);
+        }
         self.sync_address(cx);
         self.refresh_selected(window, cx);
     }

@@ -295,7 +295,40 @@ impl<S: SyncStore> SyncEngine<S> {
                 break;
             }
         }
+        if collection == Collection::Tabs {
+            match self.forget_removed_devices(&mut report) {
+                Err(Error::SignedOut) => return Err(Error::SignedOut),
+                // The tabs were synced; a failure of this tidying is tried again at the next pass.
+                Ok(()) | Err(_) => {}
+            }
+        }
         Ok(report)
+    }
+
+    /// The server cannot delete a record on its own (deletions are sealed with the account key), so when it drops a
+    /// removed device's open tabs, the devices that still hold them notice here: a tabs record whose id is no longer
+    /// in the device list belongs to a device that is gone.
+    fn forget_removed_devices(&mut self, report: &mut CollectionReport) -> Result<()> {
+        let alive: HashSet<String> = self
+            .account
+            .devices()?
+            .into_iter()
+            .map(|device| device.id)
+            .collect();
+        let now = self.account.now() * 1000;
+        let version = schema::current_version(Collection::Tabs);
+        let gone: Vec<PlainRecord> = self
+            .store
+            .synced_ids(Collection::Tabs)?
+            .into_iter()
+            .filter(|id| !alive.contains(id))
+            .map(|id| PlainRecord::tombstone(id, now, version))
+            .collect();
+        if !gone.is_empty() {
+            report.deleted_elsewhere += gone.len();
+            self.store.apply(Collection::Tabs, gone)?;
+        }
+        Ok(())
     }
 
     /// Forgets how far a collection was pulled, so that the next sync reads it all again (after an update that

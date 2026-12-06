@@ -20,7 +20,8 @@ pub(super) fn show(
 
 /// The `HWND` of a window, the number `platform_windows` takes.
 pub(crate) fn hwnd(window: &Window) -> io::Result<isize> {
-    let handle = HasWindowHandle::window_handle(window).map_err(io::Error::other)?;
+    let handle = HasWindowHandle::window_handle(window)
+        .map_err(|error| io::Error::other(error.to_string()))?;
     match handle.as_raw() {
         RawWindowHandle::Win32(handle) => Ok(handle.hwnd.get()),
         _ => Err(io::Error::other("The window has no Windows handle.")),

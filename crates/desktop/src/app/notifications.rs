@@ -13,7 +13,8 @@ mod windows;
 #[cfg(target_os = "windows")]
 use windows as os;
 
-#[cfg(target_os = "linux")]
+// Built by tests on every host: it only calls `platform_linux`, which exists everywhere.
+#[cfg(any(target_os = "linux", test))]
 mod linux;
 #[cfg(target_os = "linux")]
 use linux as os;

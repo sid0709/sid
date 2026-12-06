@@ -1,4 +1,5 @@
 mod accessibility;
+mod account;
 mod agent;
 mod agent_files;
 mod command_line;
@@ -83,6 +84,8 @@ impl BrowserWindow {
         );
         self.internal_pages
             .set_shields(crate::app::shields::view(cx));
+        self.internal_pages
+            .set_account(self.account.as_ref().map(crate::app::account::AccountService::view));
         self.internal_pages
             .set_update(crate::app::updates::notice(cx));
         // A private window adds nothing to the report and shows none.

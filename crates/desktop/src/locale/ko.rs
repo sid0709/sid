@@ -1,12 +1,15 @@
 //! Korean for Sid's menus and bars, in the words Korean browsers use (Chrome, Edge, Whale).
 
+mod account;
 mod devtools;
 mod panel;
 mod platform;
 mod script;
 mod settings;
+mod small_gaps;
 mod start;
 mod tabs;
+mod webdriver;
 
 /// The Korean for an English menu or bar word.
 pub(super) fn word(english: &str) -> Option<&'static str> {
@@ -293,7 +296,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| panel::word(english))
                 .or_else(|| start::word(english))
                 .or_else(|| script::word(english))
+                .or_else(|| webdriver::word(english))
                 .or_else(|| devtools::word(english))
+                .or_else(|| account::word(english))
+                .or_else(|| small_gaps::word(english))
                 .or_else(|| platform::word(english));
         }
     })

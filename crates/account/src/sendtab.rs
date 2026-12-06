@@ -21,6 +21,10 @@ pub const MAX_URL: usize = 8 * 1024;
 pub const MAX_TITLE: usize = 512;
 /// Messages remembered to drop a replay.
 const REMEMBERED: usize = 256;
+/// A message older than the server keeps them (seven days) plus a day is a replay.
+const MAX_AGE_MS: u64 = 8 * 24 * 3600 * 1000;
+/// A message from further ahead than a day was made on a clock that is wrong.
+const MAX_AHEAD_MS: u64 = 24 * 3600 * 1000;
 
 #[derive(Serialize, Deserialize)]
 struct Plain {
@@ -200,6 +204,10 @@ impl Account {
             return false;
         }
         if plain.url.len() > MAX_URL || plain.title.chars().count() > MAX_TITLE {
+            return false;
+        }
+        let now = self.now() * 1000;
+        if plain.sent_at > now + MAX_AHEAD_MS || plain.sent_at + MAX_AGE_MS < now {
             return false;
         }
         let Ok(tag) = b64_decode_fixed::<32>(&plain.tag) else {

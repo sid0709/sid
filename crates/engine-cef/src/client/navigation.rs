@@ -33,7 +33,10 @@ pub(crate) fn open_from_tab(
 }
 
 pub(crate) fn render_terminated(events: &Events, status: TerminationStatus) {
-    events.send(EngineEvent::RendererTerminated(events.id(), renderer_exit(status)));
+    events.send(EngineEvent::RendererTerminated(
+        events.id(),
+        renderer_exit(status),
+    ));
 }
 
 fn renderer_exit(status: TerminationStatus) -> RendererExit {

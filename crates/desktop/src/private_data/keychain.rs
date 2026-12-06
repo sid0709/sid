@@ -85,3 +85,23 @@ pub(super) fn load(path: &Path, create: bool) -> Result<Zeroizing<[u8; 32]>, Str
     )?;
     Ok(key)
 }
+
+const ACCOUNT_SERVICE: &str = "org.sid.browser.account";
+
+pub(crate) fn account_session(
+    folder: &Path,
+) -> account::Result<Option<Zeroizing<Vec<u8>>>> {
+    let profile = folder_account(folder).map_err(account::Error::Store)?;
+    system::read(ACCOUNT_SERVICE, &profile)
+        .map(|secret| secret.map(Zeroizing::new))
+        .map_err(account::Error::Store)
+}
+
+pub(crate) fn set_account_session(folder: &Path, value: Option<&[u8]>) -> account::Result<()> {
+    let profile = folder_account(folder).map_err(account::Error::Store)?;
+    match value {
+        Some(secret) => system::save(ACCOUNT_SERVICE, &profile, "Sid account session", secret),
+        None => system::delete(ACCOUNT_SERVICE, &profile),
+    }
+    .map_err(account::Error::Store)
+}

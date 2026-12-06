@@ -1,0 +1,294 @@
+//! One account worker per regular profile. The interface sees a snapshot with no credentials;
+//! key derivation, HTTP and the credential store run on the worker.
+
+mod commands;
+mod credentials;
+
+pub(crate) use commands::{Command, Failure, server_address};
+
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex, MutexGuard, OnceLock, Weak,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+use account::{Account, AccountConfig, DeviceEntry, Error, SessionState, transport::Transport};
+use zeroize::Zeroizing;
+
+const DEVICES_INTERVAL: Duration = Duration::from_secs(5 * 60);
+const COMMAND_LIMIT: usize = 16;
+
+type Services = Mutex<HashMap<PathBuf, Weak<Service>>>;
+static SERVICES: OnceLock<Services> = OnceLock::new();
+
+#[derive(Clone)]
+pub(crate) struct AccountService(Arc<Service>);
+
+struct Service {
+    commands: SyncSender<Command>,
+    state: Arc<Mutex<State>>,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct View {
+    pub(crate) revision: u64,
+    pub(crate) loading: bool,
+    pub(crate) email: Option<String>,
+    pub(crate) server: String,
+    pub(crate) devices: Vec<DeviceEntry>,
+    pub(crate) pending_recovery: bool,
+    pub(crate) error: Option<Failure>,
+}
+
+#[derive(Default)]
+struct State {
+    view: View,
+    account: Option<Arc<Account>>,
+    recovery: Option<Zeroizing<String>>,
+}
+
+pub(crate) fn for_profile(folder: &Path, device_name: &str) -> Option<AccountService> {
+    if !engine_cef::allows_sync() || !super::policy::current().allows_sync() {
+        return None;
+    }
+    let mut services = lock(SERVICES.get_or_init(Services::default));
+    if let Some(service) = services.get(folder).and_then(Weak::upgrade) {
+        return Some(AccountService(service));
+    }
+    services.retain(|_, service| service.strong_count() != 0);
+    let service = AccountService::start(
+        Arc::new(credentials::System(folder.into())),
+        device_name.into(),
+        None,
+    )?;
+    services.insert(folder.into(), Arc::downgrade(&service.0));
+    Some(service)
+}
+
+impl AccountService {
+    fn start(
+        credentials: Arc<dyn credentials::Credentials>,
+        device_name: String,
+        transport: Option<Arc<dyn Transport>>,
+    ) -> Option<Self> {
+        let (commands, receiver) = mpsc::sync_channel(COMMAND_LIMIT);
+        let state = Arc::new(Mutex::new(State {
+            view: View { loading: true, ..View::default() },
+            ..State::default()
+        }));
+        let worker = Worker {
+            credentials,
+            device_name,
+            state: state.clone(),
+            transport,
+            credential_failure: Arc::new(AtomicBool::new(false)),
+        };
+        std::thread::Builder::new()
+            .name("sid-account".into())
+            .spawn(move || worker.run(receiver))
+            .ok()?;
+        Some(Self(Arc::new(Service { commands, state })))
+    }
+
+    pub(crate) fn view(&self) -> View {
+        let mut view = lock(&self.0.state).view.clone();
+        if self.signed_in_account().is_none() {
+            view.email = None;
+            view.devices.clear();
+        }
+        view
+    }
+
+    pub(crate) fn revision(&self) -> u64 {
+        lock(&self.0.state).view.revision
+    }
+
+    pub(crate) fn signed_in_account(&self) -> Option<Arc<Account>> {
+        lock(&self.0.state)
+            .account
+            .clone()
+            .filter(|account| account.is_signed_in())
+    }
+
+    pub(crate) fn send(&self, command: Command) -> bool {
+        self.0.commands.try_send(command).is_ok()
+    }
+
+    pub(crate) fn recovery_key(&self) -> Option<Zeroizing<String>> {
+        lock(&self.0.state).recovery.clone()
+    }
+
+    pub(crate) fn saved_recovery_key(&self) {
+        let mut state = lock(&self.0.state);
+        state.recovery = None;
+        state.view.pending_recovery = false;
+        state.view.revision = state.view.revision.wrapping_add(1);
+    }
+}
+
+struct Worker {
+    credentials: Arc<dyn credentials::Credentials>,
+    device_name: String,
+    state: Arc<Mutex<State>>,
+    transport: Option<Arc<dyn Transport>>,
+    credential_failure: Arc<AtomicBool>,
+}
+
+impl Worker {
+    fn run(self, receiver: Receiver<Command>) {
+        let result = self.resume();
+        self.finish(result);
+        loop {
+            match receiver.recv_timeout(DEVICES_INTERVAL) {
+                Ok(command) => {
+                    self.set_loading();
+                    let result = self.perform(command);
+                    self.finish(result);
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    if self.account().is_ok() {
+                        let result = self.refresh_devices();
+                        self.finish(result);
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
+    }
+
+    fn config(&self, server: &str) -> AccountConfig {
+        let mut config = AccountConfig::new(server, self.device_name.clone(), std::env::consts::OS);
+        let credentials = self.credentials.clone();
+        let failure = self.credential_failure.clone();
+        config.on_state = Some(Arc::new(move |state| {
+            failure.store(credentials.keep(state).is_err(), Ordering::Release);
+        }));
+        config.transport.clone_from(&self.transport);
+        config
+    }
+
+    fn resume(&self) -> Result<(), Error> {
+        let Some(session) = self.credentials.load()? else {
+            return Ok(());
+        };
+        server_address(&session.server).ok_or(Error::Invalid("account server address"))?;
+        let config = self.config(&session.server);
+        self.install(Account::resume(config, session)?, None);
+        self.refresh_devices()
+    }
+
+    fn install(&self, account: Account, key: Option<Zeroizing<String>>) {
+        let mut state = lock(&self.state);
+        state.view.email = account.email();
+        state.view.server = account.session_state().map(|state| state.server.clone()).unwrap_or_default();
+        state.view.devices.clear();
+        state.view.pending_recovery = key.is_some();
+        state.recovery = key;
+        state.account = Some(Arc::new(account));
+    }
+
+    fn set_loading(&self) {
+        let mut state = lock(&self.state);
+        state.view.loading = true;
+        state.view.error = None;
+        state.view.revision = state.view.revision.wrapping_add(1);
+    }
+
+    fn account(&self) -> Result<Arc<Account>, Error> {
+        lock(&self.state)
+            .account
+            .clone()
+            .filter(|account| account.is_signed_in())
+            .ok_or(Error::SignedOut)
+    }
+
+    fn authenticate(&self, credentials: commands::Authentication) -> Result<(), Error> {
+        if self.account().is_ok() {
+            return Err(Error::Invalid("already signed in"));
+        }
+        let config = self.config(&credentials.server);
+        let (account, key) = match credentials.kind {
+            commands::AuthenticationKind::Register => {
+                let registration = Account::register(config, &credentials.email, &credentials.password)?;
+                (registration.account, Some(Zeroizing::new(registration.recovery_key)))
+            }
+            commands::AuthenticationKind::SignIn => (
+                Account::login(config, &credentials.email, &credentials.password)?,
+                None,
+            ),
+            commands::AuthenticationKind::Recover(recovery_key) => (
+                Account::recover(config, &credentials.email, &recovery_key, &credentials.password)?,
+                None,
+            ),
+        };
+        self.install(account, key);
+        self.refresh_devices()
+    }
+
+    fn perform(&self, command: Command) -> Result<(), Error> {
+        match command {
+            Command::Authenticate(credentials) => self.authenticate(credentials),
+            Command::RefreshDevices => self.refresh_devices(),
+            Command::SignOut => self.account()?.logout(),
+            Command::SignOutEverywhere => self.account()?.sign_out_everywhere(),
+            Command::Delete(password) => self.account()?.delete_account(&password),
+            Command::ChangePassword { current, new } => {
+                self.account()?.change_password(&current, &new)
+            }
+            Command::RemoveDevice(id) => {
+                let account = self.account()?;
+                if account.device_id()? == id {
+                    return Err(Error::Invalid("the current device"));
+                }
+                account.remove_device(&id)?;
+                self.refresh_devices()
+            }
+        }
+    }
+
+    fn refresh_devices(&self) -> Result<(), Error> {
+        let mut devices = self.account()?.devices()?;
+        devices.sort_by(|a, b| {
+            b.current
+                .cmp(&a.current)
+                .then_with(|| b.last_seen_at.cmp(&a.last_seen_at))
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        lock(&self.state).view.devices = devices;
+        Ok(())
+    }
+
+    fn finish(&self, result: Result<(), Error>) {
+        let mut state = lock(&self.state);
+        if state.account.as_ref().is_some_and(|account| !account.is_signed_in()) {
+            let revision = state.view.revision;
+            *state = State::default();
+            state.view.revision = revision;
+        }
+        state.view.loading = false;
+        state.view.error = if self.credential_failure.load(Ordering::Acquire) {
+            Some(Failure::Credentials)
+        } else {
+            result.err().map(Failure::from)
+        };
+        state.view.revision = state.view.revision.wrapping_add(1);
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+pub(super) fn timestamp() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+#[cfg(test)]
+mod tests;

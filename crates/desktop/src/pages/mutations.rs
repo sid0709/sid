@@ -4,6 +4,9 @@ use super::State;
 
 impl State {
     pub(super) fn mutate(&mut self, action: &str, form: &str) -> bool {
+        if action.starts_with("account-") {
+            return self.apply_account_operation(action, form);
+        }
         let form: std::collections::HashMap<_, _> =
             url::form_urlencoded::parse(form.as_bytes()).collect();
         let value = form.get("value").map(|value| value.as_ref()).unwrap_or("");

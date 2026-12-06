@@ -165,6 +165,23 @@ fn check_new_password(password: &str) -> Result<()> {
     Ok(())
 }
 
+/// The protocol version this library speaks (`/v1`).
+const API_VERSION: u32 = 1;
+
+/// What the server says about itself, refused when it speaks another version or asks for key derivation outside
+/// the range the protocol allows (a hostile server must not be able to ask for a cheap guess or a gigabyte).
+fn server_info(api: &Api) -> Result<ServerInfo> {
+    let info: ServerInfo = api.call(Method::Get, "/v1/info", None, None::<&()>)?;
+    if info.api != API_VERSION {
+        return Err(Error::Protocol(format!(
+            "the server speaks version {} of the protocol, this app version {API_VERSION}",
+            info.api
+        )));
+    }
+    info.kdf.validate()?;
+    Ok(info)
+}
+
 fn registration(
     id: &str,
     info: &DeviceInfo,
@@ -188,8 +205,7 @@ impl Account {
         check_new_password(password)?;
         let api = Api::new(&config.server, config.transport()?)?;
         let email = normalize_email(email);
-        let info: ServerInfo = api.call(Method::Get, "/v1/info", None, None::<&()>)?;
-        info.kdf.validate()?;
+        let info = server_info(&api)?;
 
         let keys = PasswordKeys::derive(password, &email, &info.kdf)?;
         let account_key = AccountKey::generate();
@@ -310,8 +326,7 @@ impl Account {
         let account_key = recovery
             .unwrap(&b64_decode(&begun.wrapped_ak)?, &email)
             .map_err(|_| Error::Protocol("the recovery wrap does not open with this key".into()))?;
-        let info: ServerInfo = api.call(Method::Get, "/v1/info", None, None::<&()>)?;
-        info.kdf.validate()?;
+        let info = server_info(&api)?;
         let keys = PasswordKeys::derive(new_password, &email, &info.kdf)?;
         let device = DeviceKeys::generate();
         let device_id = random_id();
@@ -618,8 +633,7 @@ impl Account {
         check_new_password(new_password)?;
         let auth_key = self.auth_key_of(old_password)?;
         let email = self.with_state(|state| state.email.clone())?;
-        let info = self.server_info()?;
-        info.kdf.validate()?;
+        let info = server_info(&self.shared.api)?;
         let keys = PasswordKeys::derive(new_password, &email, &info.kdf)?;
         let request = ChangePasswordRequest {
             auth_key,

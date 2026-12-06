@@ -15,6 +15,8 @@ impl BrowserWindow {
         let mut clearing = Vec::new();
         for operation in operations {
             match operation {
+                Operation::Account(command) => self.run_account_command(command),
+                Operation::AccountShowRecovery => self.show_recovery_key(window, cx),
                 Operation::Transfer(transfer) => self.transfer_profile(transfer, window, cx),
                 Operation::ImportAgentFile { skill } => self.import_agent_file(skill, window, cx),
                 Operation::ViewNote(id) => self.view_saved_note(id, window, cx),

@@ -11,6 +11,7 @@ impl BrowserWindow {
             return false;
         }
         self.apply_internal_pages(window, cx);
+        self.watch_account(cx);
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
         self.refresh_shared_profile(cx);
@@ -229,7 +230,7 @@ impl BrowserWindow {
         if self.full_agent
             || self.private_lock.locked()
             || self.shows_start_page()
-            || self.shows_crash_page()
+            || self.shows_renderer_exit_page()
         {
             if self.engine.has_active_page() {
                 self.engine.focus(false);

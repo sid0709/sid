@@ -53,6 +53,11 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
     ));
     if !snap.guest {
         rows.push_str(&script_memory(snap.js_heap_limit_mb));
+        rows.push_str(&row_link(
+            "Task manager",
+            "See what each tab and part of Sid is using right now, and end a process.",
+            "sid://settings/system/tasks",
+        ));
     }
     card(&rows)
 }

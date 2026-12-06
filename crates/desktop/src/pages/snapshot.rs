@@ -23,6 +23,7 @@ pub(crate) struct PageSnapshot {
     /// index of the rows.
     pub(super) agent: Option<super::agent::AgentView>,
     pub(super) default_browser: Option<bool>,
+    pub(super) account: Option<crate::app::account::View>,
     pub(super) exclude_from_capture: bool,
     pub(super) background_apps: bool,
     /// The language of Sid's menus and bars, as chosen.
@@ -103,6 +104,7 @@ pub(super) fn snapshot(
         google_pending: false,
         agent: None,
         default_browser: None,
+        account: None,
         exclude_from_capture: false,
         background_apps: false,
         ui_language: browser_core::UiLanguage::System,

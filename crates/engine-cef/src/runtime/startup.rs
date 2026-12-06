@@ -117,7 +117,7 @@ impl Runtime {
             remote_debugging_port: browser_core::remote_debugging_port().map_or(0, i32::from),
             ..Default::default()
         };
-        if let Some(port) = browser_core::remote_debugging_port() {
+        if let Some(port @ 1..) = browser_core::remote_debugging_port() {
             eprintln!(
                 "Sid: remote debugging is on at 127.0.0.1:{port} (SID_REMOTE_DEBUGGING_PORT)"
             );
@@ -290,6 +290,13 @@ wrap_app! {
             let Some(command_line) = command_line.filter(|_| browser) else {
                 return;
             };
+            // Only the command-line setting distinguishes an ephemeral port from disabled.
+            if browser_core::remote_debugging_port() == Some(0) {
+                command_line.append_switch_with_value(
+                    Some(&CefString::from("remote-debugging-port")),
+                    Some(&CefString::from("0")),
+                );
+            }
             if !self.preferences.graphics_acceleration {
                 command_line.append_switch(Some(&CefString::from("disable-gpu")));
             }
