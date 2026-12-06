@@ -80,6 +80,10 @@ impl RuntimeSettings {
         self.update(|preferences| preferences.block_autoplay = block);
     }
 
+    pub(crate) fn set_js_heap_limit(&mut self, megabytes: u32) {
+        self.update(|preferences| preferences.js_heap_limit_mb = megabytes);
+    }
+
     pub(crate) fn set_runtime_style(&mut self, style: browser_core::RuntimeStyle) {
         self.update(|preferences| preferences.runtime_style = style);
     }

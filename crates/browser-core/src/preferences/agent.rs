@@ -12,6 +12,10 @@ pub struct AgentPreferences {
     pub notes: Vec<AgentNote>,
     pub share_vault: bool,
     pub custom_skills: BTreeMap<String, String>,
+    /// Prompts the agent runs by itself at a time, on the sites they name. Run state (what each
+    /// has handled, the history, what waits for a yes) is in a file of its own.
+    #[serde(deserialize_with = "crate::schedule::lenient")]
+    pub schedules: Vec<crate::Schedule>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

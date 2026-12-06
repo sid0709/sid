@@ -1,0 +1,98 @@
+{
+  "strings": {
+    "ios_tabs_title": {
+      "en": "Tabs",
+      "ko": "탭"
+    },
+    "ios_private_label": {
+      "en": "Private",
+      "ko": "시크릿"
+    },
+    "ios_menu_open_in_safari": {
+      "en": "Open in Safari",
+      "ko": "Safari에서 열기"
+    },
+    "ios_link_copy_image_address": {
+      "en": "Copy image address",
+      "ko": "이미지 주소 복사"
+    },
+    "ios_open_failed": {
+      "en": "Could not open this link",
+      "ko": "이 링크를 열 수 없습니다"
+    },
+    "ios_find_next_hint": {
+      "en": "Finds the next match on the page",
+      "ko": "페이지에서 다음 결과를 찾습니다"
+    },
+    "ios_address_field_label": {
+      "en": "Address and search",
+      "ko": "주소 및 검색"
+    },
+    "ios_tab_card_private": {
+      "en": "Private tab",
+      "ko": "시크릿 탭"
+    },
+    "ios_tab_card_selected": {
+      "en": "Selected",
+      "ko": "선택됨"
+    },
+    "ios_tabs_duplicate": {
+      "en": "Duplicate tab",
+      "ko": "탭 복제"
+    },
+    "ios_tabs_new_private_hint": {
+      "en": "Opens a tab that saves nothing",
+      "ko": "아무것도 저장하지 않는 탭을 엽니다"
+    },
+    "ios_download_saved": {
+      "en": "Saved %1$s",
+      "ko": "%1$s 저장됨"
+    },
+    "ios_download_image_failed": {
+      "en": "Could not download the image",
+      "ko": "이미지를 다운로드할 수 없습니다"
+    },
+    "ios_js_dialog_title": {
+      "en": "%1$s says",
+      "ko": "%1$s의 메시지"
+    },
+    "ios_auth_title": {
+      "en": "Sign in to %1$s",
+      "ko": "%1$s에 로그인"
+    },
+    "ios_auth_username": {
+      "en": "User name",
+      "ko": "사용자 이름"
+    },
+    "ios_auth_password": {
+      "en": "Password",
+      "ko": "비밀번호"
+    },
+    "ios_auth_signin": {
+      "en": "Sign in",
+      "ko": "로그인"
+    }
+  },
+  "infoplist": {
+    "CFBundleDisplayName": {
+      "en": "Sid",
+      "ko": "Sid"
+    },
+    "NSCameraUsageDescription": {
+      "en": "Websites you allow can use the camera.",
+      "ko": "허용한 웹사이트에서 카메라를 사용할 수 있습니다."
+    },
+    "NSMicrophoneUsageDescription": {
+      "en": "Websites you allow can use the microphone.",
+      "ko": "허용한 웹사이트에서 마이크를 사용할 수 있습니다."
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "en": "Websites you allow can use your location.",
+      "ko": "허용한 웹사이트에서 내 위치를 사용할 수 있습니다."
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "en": "Sid saves images you choose to your photo library.",
+      "ko": "선택한 이미지를 사진 보관함에 저장합니다."
+    }
+  }
+}

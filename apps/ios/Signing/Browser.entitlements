@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Lets Sid be chosen in Settings > Apps > Default Apps > Browser App. Apple must approve this entitlement for your
+         team first (https://developer.apple.com/documentation/xcode/preparing-your-app-to-be-the-default-browser);
+         without approval, signing fails, so Build.xcconfig does not use this file until you switch it on. -->
+    <key>com.apple.developer.web-browser</key>
+    <true/>
+</dict>
+</plist>

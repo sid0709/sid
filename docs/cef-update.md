@@ -11,7 +11,7 @@ Sid's browser engine is the CEF build pinned in `third_party/cef/manifest.toml`;
 ## Steps
 
 1. Find the newest stable build of the pinned distribution (`minimal`) in <https://cef-builds.spotifycdn.com/index.json>, and the `cef` crate version published for it on crates.io (its build metadata names the CEF version).
-2. In `third_party/cef/manifest.toml` set `version`. In the workspace `Cargo.toml` set the `cef` requirement (`=` pinned), then `cargo update -p cef`.
+2. In `third_party/cef/manifest.toml` set `version`. In the workspace `Cargo.toml` set the `cef` requirement (`=` pinned), then `cargo update -p cef -p cef-dll-sys`. `CHROMIUM_VERSION` and `CEF_VERSION` in `crates/desktop/src/pages/mod.rs` (Settings > About and Diagnostics) also name the engine's version and nothing checks them, so set them too. The Chrome presets in `USER_AGENTS` (`crates/browser-core/src/preferences.rs`) carry a Chrome major as well, but a profile stores the chosen user agent as text and the privacy page recognises its preset by exact match, so do not edit them without changing that match.
 3. Build once so `cef-dll-sys` downloads and checks the archive, or point `CEF_PATH` at an SDK you already have (cargo rebuilds everything above `cef-dll-sys` when `CEF_PATH` changes between builds).
 4. `cargo check -p engine-cef`: the binding crate changes between majors, so expect a few signature fixes.
 5. `python3 packaging/build.py` and the smoke checks below, on macOS and, when a machine is at hand, Windows and Linux.

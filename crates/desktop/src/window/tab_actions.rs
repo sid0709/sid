@@ -429,8 +429,8 @@ impl BrowserWindow {
         let performance = &self.profile.preferences.performance;
         // An agent run may be using a background tab, so nothing is discarded while one runs.
         let running = self.sidebar.has_run() || self.full_run.is_some();
-        if performance.discard_after_hours > 0 && !running {
-            let after = Duration::from_secs(u64::from(performance.discard_after_hours) * 3600);
+        // The shorter of the limit in hours and the one in minutes decides.
+        if let Some(after) = performance.discard_after().filter(|_| !running) {
             self.engine.discard_idle_tabs(after, |id, address| {
                 self.tabs
                     .iter()

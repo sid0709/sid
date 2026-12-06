@@ -119,6 +119,14 @@ impl BrowserWindow {
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
                 }
+                Operation::SetJsHeapLimit(megabytes) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_js_heap_limit(megabytes);
+                    self.internal_pages
+                        .status("The script memory limit changes when Sid starts again.", false);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
                 Operation::SetRuntimeStyle(chrome) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()
                         .set_runtime_style(if chrome {

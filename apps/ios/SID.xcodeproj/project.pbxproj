@@ -2,100 +2,430 @@
 {
     archiveVersion = 1;
     classes = {};
-    objectVersion = 56;
+    objectVersion = 77;
     objects = {
-        100000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SIDApp.swift; sourceTree = "<group>"; };
-        100000000000000000000002 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserView.swift; sourceTree = "<group>"; };
-        100000000000000000000003 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserStore.swift; sourceTree = "<group>"; };
-        100000000000000000000004 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserPage.swift; sourceTree = "<group>"; };
-        100000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
-        100000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = sid_mobile.swift; sourceTree = "<group>"; };
-        100000000000000000000006 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = SID.app; sourceTree = BUILT_PRODUCTS_DIR; };
-        100000000000000000000011 = { isa = PBXBuildFile; fileRef = 100000000000000000000001; };
-        100000000000000000000012 = { isa = PBXBuildFile; fileRef = 100000000000000000000002; };
-        100000000000000000000013 = { isa = PBXBuildFile; fileRef = 100000000000000000000003; };
-        100000000000000000000014 = { isa = PBXBuildFile; fileRef = 100000000000000000000004; };
-        100000000000000000000015 = { isa = PBXBuildFile; fileRef = 100000000000000000000005; };
-        100000000000000000000016 = { isa = PBXBuildFile; fileRef = 100000000000000000000007; };
-        200000000000000000000001 = {
-            isa = PBXGroup;
-            children = (200000000000000000000002, 200000000000000000000003, 200000000000000000000004);
-            sourceTree = "<group>";
+
+/* Begin PBXBuildFile section */
+        100000000000000000000015 /* sid_mobile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000005; };
+        100000000000000000000021 /* SIDShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 100000000000000000000008; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+        100000000000000000000031 /* PBXContainerItemProxy */ = {
+            isa = PBXContainerItemProxy;
+            containerPortal = 400000000000000000000002 /* Project object */;
+            proxyType = 1;
+            remoteGlobalIDString = 400000000000000000000003;
+            remoteInfo = SIDShare;
         };
-        200000000000000000000002 = {
-            isa = PBXGroup;
-            path = SID;
-            sourceTree = "<group>";
-            children = (100000000000000000000001, 100000000000000000000002, 100000000000000000000003, 100000000000000000000004, 100000000000000000000007);
+        100000000000000000000033 /* PBXContainerItemProxy */ = {
+            isa = PBXContainerItemProxy;
+            containerPortal = 400000000000000000000002 /* Project object */;
+            proxyType = 1;
+            remoteGlobalIDString = 400000000000000000000001;
+            remoteInfo = SID;
         };
-        200000000000000000000003 = {
-            isa = PBXGroup;
-            path = Generated;
-            sourceTree = "<group>";
-            children = (100000000000000000000005);
-        };
-        200000000000000000000004 = {
-            isa = PBXGroup;
-            name = Products;
-            sourceTree = "<group>";
-            children = (100000000000000000000006);
-        };
-        300000000000000000000001 = {
-            isa = PBXSourcesBuildPhase;
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+        300000000000000000000005 /* Embed Foundation Extensions */ = {
+            isa = PBXCopyFilesBuildPhase;
             buildActionMask = 2147483647;
-            files = (100000000000000000000011, 100000000000000000000012, 100000000000000000000013, 100000000000000000000014, 100000000000000000000015, 100000000000000000000016);
+            dstPath = "";
+            dstSubfolderSpec = 13;
+            files = (
+                100000000000000000000021 /* SIDShare.appex in Embed Foundation Extensions */,
+            );
+            name = "Embed Foundation Extensions";
             runOnlyForDeploymentPostprocessing = 0;
         };
-        400000000000000000000001 = {
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+        100000000000000000000005 /* sid_mobile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = sid_mobile.swift; sourceTree = "<group>"; };
+        100000000000000000000006 /* SID.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SID.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        100000000000000000000008 /* SIDShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SIDShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+        500000000000000000000007 /* Build.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Build.xcconfig; sourceTree = SOURCE_ROOT; };
+        500000000000000000000008 /* Share.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Share.xcconfig; sourceTree = SOURCE_ROOT; };
+        500000000000000000000009 /* Common.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Common.xcconfig; sourceTree = SOURCE_ROOT; };
+        500000000000000000000010 /* Tests.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Tests.xcconfig; sourceTree = SOURCE_ROOT; };
+        100000000000000000000009 /* SIDTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SIDTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+        600000000000000000000002 /* Exceptions for "SID" folder in "SID" target */ = {
+            isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+            membershipExceptions = (
+                Info.plist,
+            );
+            target = 400000000000000000000001 /* SID */;
+        };
+        600000000000000000000004 /* Exceptions for "ShareExtension" folder in "SIDShare" target */ = {
+            isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+            membershipExceptions = (
+                Info.plist,
+            );
+            target = 400000000000000000000003 /* SIDShare */;
+        };
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+        600000000000000000000001 /* SID */ = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            exceptions = (
+                600000000000000000000002 /* Exceptions for "SID" folder in "SID" target */,
+            );
+            path = SID;
+            sourceTree = "<group>";
+        };
+        600000000000000000000003 /* ShareExtension */ = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            exceptions = (
+                600000000000000000000004 /* Exceptions for "ShareExtension" folder in "SIDShare" target */,
+            );
+            path = ShareExtension;
+            sourceTree = "<group>";
+        };
+        600000000000000000000005 /* SIDTests */ = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            path = SIDTests;
+            sourceTree = "<group>";
+        };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+        300000000000000000000002 /* Frameworks */ = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        300000000000000000000012 /* Frameworks */ = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        300000000000000000000022 /* Frameworks */ = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+        200000000000000000000001 = {
+            isa = PBXGroup;
+            children = (
+                600000000000000000000001 /* SID */,
+                600000000000000000000003 /* ShareExtension */,
+                600000000000000000000005 /* SIDTests */,
+                200000000000000000000003 /* Generated */,
+                200000000000000000000005 /* Configuration */,
+                200000000000000000000004 /* Products */,
+            );
+            sourceTree = "<group>";
+        };
+        200000000000000000000003 /* Generated */ = {
+            isa = PBXGroup;
+            children = (
+                100000000000000000000005 /* sid_mobile.swift */,
+            );
+            path = Generated;
+            sourceTree = "<group>";
+        };
+        200000000000000000000004 /* Products */ = {
+            isa = PBXGroup;
+            children = (
+                100000000000000000000006 /* SID.app */,
+                100000000000000000000008 /* SIDShare.appex */,
+                100000000000000000000009 /* SIDTests.xctest */,
+            );
+            name = Products;
+            sourceTree = "<group>";
+        };
+        200000000000000000000005 /* Configuration */ = {
+            isa = PBXGroup;
+            children = (
+                500000000000000000000009 /* Common.xcconfig */,
+                500000000000000000000007 /* Build.xcconfig */,
+                500000000000000000000008 /* Share.xcconfig */,
+                500000000000000000000010 /* Tests.xcconfig */,
+            );
+            name = Configuration;
+            sourceTree = "<group>";
+        };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+        400000000000000000000001 /* SID */ = {
             isa = PBXNativeTarget;
-            buildConfigurationList = 500000000000000000000001;
-            buildPhases = (300000000000000000000001);
-            buildRules = ();
-            dependencies = ();
+            buildConfigurationList = 500000000000000000000001 /* Build configuration list for PBXNativeTarget "SID" */;
+            buildPhases = (
+                300000000000000000000001 /* Sources */,
+                300000000000000000000002 /* Frameworks */,
+                300000000000000000000003 /* Resources */,
+                300000000000000000000005 /* Embed Foundation Extensions */,
+            );
+            buildRules = (
+            );
+            dependencies = (
+                100000000000000000000032 /* PBXTargetDependency */,
+            );
+            fileSystemSynchronizedGroups = (
+                600000000000000000000001 /* SID */,
+            );
             name = SID;
             productName = SID;
-            productReference = 100000000000000000000006;
+            productReference = 100000000000000000000006 /* SID.app */;
             productType = "com.apple.product-type.application";
         };
-        400000000000000000000002 = {
+        400000000000000000000003 /* SIDShare */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 500000000000000000000011 /* Build configuration list for PBXNativeTarget "SIDShare" */;
+            buildPhases = (
+                300000000000000000000011 /* Sources */,
+                300000000000000000000012 /* Frameworks */,
+                300000000000000000000013 /* Resources */,
+            );
+            buildRules = (
+            );
+            dependencies = (
+            );
+            fileSystemSynchronizedGroups = (
+                600000000000000000000003 /* ShareExtension */,
+            );
+            name = SIDShare;
+            productName = SIDShare;
+            productReference = 100000000000000000000008 /* SIDShare.appex */;
+            productType = "com.apple.product-type.app-extension";
+        };
+        400000000000000000000004 /* SIDTests */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 500000000000000000000021 /* Build configuration list for PBXNativeTarget "SIDTests" */;
+            buildPhases = (
+                300000000000000000000021 /* Sources */,
+                300000000000000000000022 /* Frameworks */,
+                300000000000000000000023 /* Resources */,
+            );
+            buildRules = (
+            );
+            dependencies = (
+                100000000000000000000034 /* PBXTargetDependency */,
+            );
+            fileSystemSynchronizedGroups = (
+                600000000000000000000005 /* SIDTests */,
+            );
+            name = SIDTests;
+            productName = SIDTests;
+            productReference = 100000000000000000000009 /* SIDTests.xctest */;
+            productType = "com.apple.product-type.bundle.unit-test";
+        };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+        400000000000000000000002 /* Project object */ = {
             isa = PBXProject;
-            buildConfigurationList = 500000000000000000000002;
+            attributes = {
+                BuildIndependentTargetsInParallel = 1;
+                LastSwiftUpdateCheck = 1600;
+                LastUpgradeCheck = 1600;
+                TargetAttributes = {
+                    400000000000000000000004 = {
+                        TestTargetID = 400000000000000000000001;
+                    };
+                };
+            };
+            buildConfigurationList = 500000000000000000000002 /* Build configuration list for PBXProject "SID" */;
             compatibilityVersion = "Xcode 14.0";
             developmentRegion = en;
-            knownRegions = (en, Base);
+            hasScannedForEncodings = 0;
+            knownRegions = (
+                en,
+                ko,
+                Base,
+            );
             mainGroup = 200000000000000000000001;
-            productRefGroup = 200000000000000000000004;
+            minimizedProjectReferenceProxies = 1;
+            preferredProjectObjectVersion = 77;
+            productRefGroup = 200000000000000000000004 /* Products */;
             projectDirPath = "";
             projectRoot = "";
-            targets = (400000000000000000000001);
+            targets = (
+                400000000000000000000001 /* SID */,
+                400000000000000000000003 /* SIDShare */,
+                400000000000000000000004 /* SIDTests */,
+            );
         };
-        500000000000000000000001 = {
-            isa = XCConfigurationList;
-            buildConfigurations = (500000000000000000000003, 500000000000000000000004);
-            defaultConfigurationIsVisible = 0;
-            defaultConfigurationName = Release;
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+        300000000000000000000003 /* Resources */ = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
         };
-        500000000000000000000002 = {
-            isa = XCConfigurationList;
-            buildConfigurations = (500000000000000000000005, 500000000000000000000006);
-            defaultConfigurationIsVisible = 0;
-            defaultConfigurationName = Release;
+        300000000000000000000013 /* Resources */ = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
         };
-        500000000000000000000003 = {
+        300000000000000000000023 /* Resources */ = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+        300000000000000000000001 /* Sources */ = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+                100000000000000000000015 /* sid_mobile.swift in Sources */,
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        300000000000000000000011 /* Sources */ = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        300000000000000000000021 /* Sources */ = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (
+            );
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+        100000000000000000000032 /* PBXTargetDependency */ = {
+            isa = PBXTargetDependency;
+            target = 400000000000000000000003 /* SIDShare */;
+            targetProxy = 100000000000000000000031 /* PBXContainerItemProxy */;
+        };
+        100000000000000000000034 /* PBXTargetDependency */ = {
+            isa = PBXTargetDependency;
+            target = 400000000000000000000001 /* SID */;
+            targetProxy = 100000000000000000000033 /* PBXContainerItemProxy */;
+        };
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+        500000000000000000000003 /* Debug */ = {
             isa = XCBuildConfiguration;
-            baseConfigurationReference = 500000000000000000000007;
-            buildSettings = { SWIFT_OPTIMIZATION_LEVEL = "-Onone"; };
+            baseConfigurationReference = 500000000000000000000007 /* Build.xcconfig */;
+            buildSettings = {
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+            };
             name = Debug;
         };
-        500000000000000000000004 = {
+        500000000000000000000004 /* Release */ = {
             isa = XCBuildConfiguration;
-            baseConfigurationReference = 500000000000000000000007;
-            buildSettings = { SWIFT_OPTIMIZATION_LEVEL = "-O"; };
+            baseConfigurationReference = 500000000000000000000007 /* Build.xcconfig */;
+            buildSettings = {
+                SWIFT_OPTIMIZATION_LEVEL = "-O";
+            };
             name = Release;
         };
-        500000000000000000000005 = { isa = XCBuildConfiguration; buildSettings = {}; name = Debug; };
-        500000000000000000000006 = { isa = XCBuildConfiguration; buildSettings = {}; name = Release; };
-        500000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Build.xcconfig; sourceTree = SOURCE_ROOT; };
+        500000000000000000000005 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+            };
+            name = Debug;
+        };
+        500000000000000000000006 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+            };
+            name = Release;
+        };
+        500000000000000000000013 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = 500000000000000000000008 /* Share.xcconfig */;
+            buildSettings = {
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+            };
+            name = Debug;
+        };
+        500000000000000000000014 /* Release */ = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = 500000000000000000000008 /* Share.xcconfig */;
+            buildSettings = {
+                SWIFT_OPTIMIZATION_LEVEL = "-O";
+            };
+            name = Release;
+        };
+        500000000000000000000023 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = 500000000000000000000010 /* Tests.xcconfig */;
+            buildSettings = {
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+            };
+            name = Debug;
+        };
+        500000000000000000000024 /* Release */ = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = 500000000000000000000010 /* Tests.xcconfig */;
+            buildSettings = {
+                SWIFT_OPTIMIZATION_LEVEL = "-O";
+            };
+            name = Release;
+        };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+        500000000000000000000001 /* Build configuration list for PBXNativeTarget "SID" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (
+                500000000000000000000003 /* Debug */,
+                500000000000000000000004 /* Release */,
+            );
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        500000000000000000000002 /* Build configuration list for PBXProject "SID" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (
+                500000000000000000000005 /* Debug */,
+                500000000000000000000006 /* Release */,
+            );
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        500000000000000000000011 /* Build configuration list for PBXNativeTarget "SIDShare" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (
+                500000000000000000000013 /* Debug */,
+                500000000000000000000014 /* Release */,
+            );
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        500000000000000000000021 /* Build configuration list for PBXNativeTarget "SIDTests" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (
+                500000000000000000000023 /* Debug */,
+                500000000000000000000024 /* Release */,
+            );
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+/* End XCConfigurationList section */
     };
-    rootObject = 400000000000000000000002;
+    rootObject = 400000000000000000000002 /* Project object */;
 }

@@ -2,6 +2,7 @@ mod agent;
 mod browsing;
 mod clear;
 mod lasso;
+mod limits;
 mod performance;
 mod private;
 mod search;
@@ -80,6 +81,8 @@ pub(crate) enum Operation {
     SetUiLanguage(browser_core::UiLanguage),
     RevealLicenses,
     SetBlockAutoplay(bool),
+    /// The cap on the memory of page scripts, in megabytes, from the next launch; zero is none.
+    SetJsHeapLimit(u32),
     /// Chrome style (on) or Alloy style (off) for the pages made from the next launch.
     SetRuntimeStyle(bool),
     /// Pins an extension to the toolbar, or takes it off.
@@ -126,6 +129,13 @@ impl State {
                 };
                 self.snapshot.block_autoplay = enabled;
                 Operation::SetBlockAutoplay(enabled)
+            }
+            ("js-heap-limit", value) if !self.snapshot.guest => {
+                let Some(megabytes) = limits::js_heap_limit(value) else {
+                    return false;
+                };
+                self.snapshot.js_heap_limit_mb = megabytes;
+                Operation::SetJsHeapLimit(megabytes)
             }
             ("runtime-style", value) if !self.snapshot.guest => {
                 let Some(enabled) = toggle(value) else {
@@ -419,6 +429,7 @@ impl State {
             }
             _ => {
                 return self.snapshot.change_performance(action, &field)
+                    || self.snapshot.change_limits(action, &field)
                     || self.snapshot.change_lasso(action, &field)
                     || self.snapshot.change_autofill(action, value)
                     || self.snapshot.change_ai(action, value)

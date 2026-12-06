@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/agent-home", "crates/browser-core", "crates/desktop", "crates/engine-cef", "crates/memory-vault", "crates/mobile-bridge", "crates/platform-linux", "crates/platform-windows", "crates/proxy-relay", "benches"]
+members = ["crates/account", "crates/agent-home", "crates/browser-core", "crates/desktop", "crates/engine-cef", "crates/memory-vault", "crates/mobile-bridge", "crates/platform-linux", "crates/platform-windows", "crates/proxy-relay", "benches"]
 default-members = ["crates/desktop"]
 exclude = ["third_party/block"]
 resolver = "3"
@@ -12,6 +12,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
+account = { path = "crates/account" }
 agent-home = { path = "crates/agent-home" }
 browser-core = { path = "crates/browser-core" }
 engine-cef = { path = "crates/engine-cef" }
@@ -20,7 +21,7 @@ platform-linux = { path = "crates/platform-linux" }
 platform-windows = { path = "crates/platform-windows" }
 proxy-relay = { path = "crates/proxy-relay" }
 gpui = "=0.2.2"
-cef = { version = "=156.7.0", default-features = false, features = ["sandbox"] }
+cef = { version = "=158.1.0", default-features = false, features = ["sandbox"] }
 image = "=0.25.10"
 raw-window-handle = "0.6"
 serde = { version = "1", features = ["derive"] }

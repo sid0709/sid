@@ -67,6 +67,8 @@ pub struct Engine {
     internal_pages: Option<Arc<InternalPages>>,
     site_preferences: SitePreferences,
     web_preferences: WebPreferences,
+    /// What the profile holds its pages to: a slower network and processor.
+    limits: browser_core::ResourceLimits,
     https: Arc<crate::scheme::HttpsPolicy>,
     styles: Arc<crate::page_styles::PageStyles>,
     user_agent: Arc<std::sync::RwLock<String>>,
@@ -166,6 +168,7 @@ impl Engine {
             internal_pages: None,
             site_preferences: SitePreferences::default(),
             web_preferences,
+            limits: browser_core::ResourceLimits::NONE,
             https,
             styles,
             user_agent,

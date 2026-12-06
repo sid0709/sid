@@ -20,6 +20,7 @@ mod icons;
 mod languages;
 mod lasso;
 mod library;
+mod limits;
 mod navigation;
 mod performance;
 mod plugins;

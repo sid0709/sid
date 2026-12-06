@@ -182,6 +182,12 @@ impl Profile {
         profile.preferences.downloads = self.preferences.downloads.clone();
         profile.preferences.start_motion = self.preferences.start_motion;
         profile.preferences.two_shortcut_rows = self.preferences.two_shortcut_rows;
+        // A limit on the network or the processor is a test of the profile's pages: a private
+        // window is held to it too, or the test would not hold.
+        let performance = &self.preferences.performance;
+        profile.preferences.performance.network = performance.network;
+        profile.preferences.performance.custom_network = performance.custom_network;
+        profile.preferences.performance.cpu_slowdown = performance.cpu_slowdown;
         profile.site_preferences.cookie_exceptions.clear();
         for rule in profile.site_preferences.rules.values_mut() {
             rule.permissions.retain(|_, allowed| !*allowed);

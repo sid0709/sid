@@ -19,6 +19,10 @@ pub struct RuntimePreferences {
     pub reduce_motion: bool,
     /// How Chromium makes the pages, read at launch. Chrome style runs extensions.
     pub runtime_style: RuntimeStyle,
+    /// The most memory, in megabytes, a page's scripts may use, read at launch; zero is
+    /// Chromium's own. Every renderer shares the browser's command line, so the cap is for every
+    /// profile and window, and a page that needs more stops working.
+    pub js_heap_limit_mb: u32,
 }
 
 /// How Chromium makes a page. Chrome style has Chrome's extension system and its own pages;
@@ -127,6 +131,7 @@ impl Default for RuntimePreferences {
             block_autoplay: false,
             reduce_motion: false,
             runtime_style: RuntimeStyle::Chrome,
+            js_heap_limit_mb: 0,
         }
     }
 }
@@ -260,5 +265,20 @@ mod tests {
             serde_json::from_str("{\"graphics_acceleration\":false}").unwrap();
         assert_eq!(older.runtime_style, RuntimeStyle::Chrome);
         assert!(!older.graphics_acceleration);
+    }
+
+    #[test]
+    fn the_script_memory_cap_is_off_until_chosen_and_is_saved() {
+        assert_eq!(RuntimePreferences::default().js_heap_limit_mb, 0);
+        let older: RuntimePreferences =
+            serde_json::from_str("{\"graphics_acceleration\":false}").unwrap();
+        assert_eq!(older.js_heap_limit_mb, 0);
+        let capped = RuntimePreferences {
+            js_heap_limit_mb: 1024,
+            ..RuntimePreferences::default()
+        };
+        let text = serde_json::to_string(&capped).unwrap();
+        let back: RuntimePreferences = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.js_heap_limit_mb, 1024);
     }
 }

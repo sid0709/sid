@@ -4,6 +4,7 @@ mod autofill;
 mod downloads;
 mod languages;
 mod lasso;
+mod limits;
 mod performance;
 mod policy;
 mod runtime;
@@ -25,6 +26,11 @@ pub use autofill::AutofillPreferences;
 pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
+pub use limits::{
+    CPU_SLOWDOWNS, CustomNetwork, JS_HEAP_CHOICES_MB, MAX_JS_HEAP_MB, MAX_KBPS, MAX_LATENCY_MS,
+    MIN_JS_HEAP_MB, MIN_KBPS, NetworkConditions, NetworkPreset, ResourceLimits, SLEEP_MINUTES,
+    cpu_slowdown_factor, js_flags,
+};
 pub use performance::PerformancePreferences;
 pub use policy::ManagedPolicy;
 pub use runtime::{RuntimePreferences, RuntimeStyle, SecureDns, UiLanguage, remote_debugging_port};

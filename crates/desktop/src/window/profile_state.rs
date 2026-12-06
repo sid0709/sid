@@ -44,6 +44,8 @@ impl BrowserWindow {
         }
         self.engine.set_web_preferences(&profile.preferences.web);
         self.engine
+            .set_limits(&profile.preferences.performance.limits());
+        self.engine
             .set_download_preferences(&profile.preferences.downloads);
         let mute_changed = self.profile.muted_sites != profile.muted_sites;
         self.profile_baseline = Some((revision, profile.clone()));

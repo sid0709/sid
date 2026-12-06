@@ -22,7 +22,9 @@ mod inspector;
 #[cfg(target_os = "linux")]
 mod offscreen;
 
-pub use automation::{FileTarget, PageInteraction, PageReply, PageRequest, TranslationRequest};
+pub use automation::{
+    FileTarget, LimitRequest, PageInteraction, PageReply, PageRequest, TranslationRequest,
+};
 pub use client::set_custom_shortcuts;
 pub use devtools::DevToolsPanel;
 pub use downloads::{Download, DownloadAction, DownloadQuestion, DownloadState};

@@ -12,6 +12,8 @@ mod preferences;
 mod profile;
 mod profiles;
 mod proxy;
+mod schedule;
+mod sensitive;
 
 mod session;
 mod shield_report;
@@ -47,12 +49,24 @@ pub use preferences::{
     WebPreferences, automatic_download_type, model_id, remote_debugging_port, shield_host,
     site_origin, translation_language, valid_time_zone, valid_user_agent,
 };
+pub use preferences::{
+    CPU_SLOWDOWNS, CustomNetwork, JS_HEAP_CHOICES_MB, MAX_JS_HEAP_MB, MAX_KBPS, MAX_LATENCY_MS,
+    MIN_JS_HEAP_MB, MIN_KBPS, NetworkConditions, NetworkPreset, ResourceLimits, SLEEP_MINUTES,
+    cpu_slowdown_factor, js_flags,
+};
 pub use profile::{
     Bookmark, BookmarkBar, HISTORY_LIMIT, ImportMode, Link, Profile, ProfileFiles, ProfileSettings,
     ProfileTransfer, SearchEngine, Theme, TransferCounts, bookmark_tree, bookmarks_html,
 };
 pub use profiles::{ProfileDirectory, ProfileIdentity};
 pub use proxy::{ProxyKind, ProxySettings};
+pub use schedule::{
+    Approval, Ask, Due, GRACE_MINUTES, MAX_SCHEDULES, Moment, Refusal, Repeat, RunRecord,
+    RunStatus, Schedule, ScheduleState, Step, Verdict, Weekday, address_allowed, judge, site_host,
+    start_address, web_host,
+};
+pub use schedule::due as schedules_due;
+pub use sensitive::{Sensitivity, is_secret_field};
 
 pub use session::Session;
 pub use shield_report::{REPORT_DAYS, ShieldDay, ShieldReport};

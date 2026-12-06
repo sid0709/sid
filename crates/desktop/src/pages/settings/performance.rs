@@ -46,7 +46,7 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         .energy_saver
         .filter(|_| !snap.guest)
         .map_or_else(String::new, energy_saver);
-    card(&(details + &sites)) + &memory + &lifecycle + &energy + &preload
+    card(&(details + &sites)) + &memory + &lifecycle + &super::limits::page(snap) + &energy + &preload
 }
 
 fn tab_lifecycle(prefs: &browser_core::PerformancePreferences) -> String {

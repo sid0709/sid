@@ -256,6 +256,7 @@ impl Engine {
         !self.web_preferences.user_agent.is_empty()
             || !self.web_preferences.time_zone.is_empty()
             || self.web_preferences.force_dark
+            || !self.limits.is_none()
     }
 
     /// Tells a page the browser and time zone its profile presents, and whether to draw it
@@ -276,5 +277,35 @@ impl Engine {
         }
         page.agent_request(crate::PageRequest::TimeZone(zone), reply.clone());
         page.agent_request(crate::PageRequest::ForceDark(dark), reply);
+        // A page made while the profile is limited is held to it from the start.
+        if !self.limits.is_none() {
+            self.apply_limits(id);
+        }
+    }
+
+    /// Holds the pages of this window to the limits of its profile (a slower network and
+    /// processor), and lets them go when there are none. Pages made later are held to them as
+    /// they are made.
+    pub fn set_limits(&mut self, limits: &browser_core::ResourceLimits) {
+        if *limits == self.limits {
+            return;
+        }
+        self.limits = *limits;
+        let ids: Vec<_> = self.pages.keys().copied().collect();
+        for id in ids {
+            self.apply_limits(id);
+        }
+    }
+
+    /// Sends a page the commands that bring it to the current limits, or back to none.
+    fn apply_limits(&mut self, id: browser_core::TabId) {
+        let commands = crate::automation::limit_commands(&self.limits);
+        let Some(page) = self.pages.get_mut(&id) else {
+            return;
+        };
+        let (reply, _) = std::sync::mpsc::channel();
+        for command in commands {
+            page.agent_request(crate::PageRequest::Limit(command), reply.clone());
+        }
     }
 }

@@ -1,0 +1,21 @@
+// Settings the app and its share extension have in common.
+// To sign with your own team or another bundle id, make a file `Local.xcconfig` next to this one
+// (it is ignored by git) with, for example:
+//     DEVELOPMENT_TEAM = ABCDE12345
+//     SID_BUNDLE_ID = com.example.sid
+SID_BUNDLE_ID = org.sid.browser
+
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 1,2
+SWIFT_VERSION = 5.0
+GENERATE_INFOPLIST_FILE = YES
+ALWAYS_SEARCH_USER_PATHS = NO
+CODE_SIGN_STYLE = Automatic
+// The Rust library is built for the Mac's own architecture (prepare.sh simulator).
+ARCHS[sdk=iphonesimulator*] = $(NATIVE_ARCH_ACTUAL)
+
+#include? "Local.xcconfig"

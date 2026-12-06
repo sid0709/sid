@@ -29,6 +29,8 @@ pub(crate) struct PageSnapshot {
     pub(super) ui_language: browser_core::UiLanguage,
     /// Whether media waits for a gesture, from the next launch.
     pub(super) block_autoplay: bool,
+    /// The cap on the memory of page scripts in megabytes, from the next launch; zero is none.
+    pub(super) js_heap_limit_mb: u32,
     /// How Chromium makes pages, from the next launch: Chrome style runs extensions.
     pub(super) runtime_style: browser_core::RuntimeStyle,
     pub(super) reduce_motion: bool,
@@ -102,6 +104,7 @@ pub(super) fn snapshot(
         background_apps: false,
         ui_language: browser_core::UiLanguage::System,
         block_autoplay: false,
+        js_heap_limit_mb: 0,
         runtime_style: browser_core::RuntimeStyle::Chrome,
         reduce_motion: false,
         policy: Default::default(),

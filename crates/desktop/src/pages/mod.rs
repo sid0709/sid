@@ -25,8 +25,8 @@ use crate::agent_settings::AgentHub;
 
 const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
 // Match the Chromium and CEF runtime in third_party/cef/manifest.toml.
-const CHROMIUM_VERSION: &str = "156.0.8078.100";
-const CEF_VERSION: &str = "156.0.31";
+const CHROMIUM_VERSION: &str = "158.0.8127.108";
+const CEF_VERSION: &str = "158.0.7";
 
 /// What Settings > Command Line shows of other programs using Sid.
 #[derive(Clone, Debug, Default)]
@@ -166,6 +166,7 @@ impl Pages {
             state.snapshot.background_apps = runtime.background_apps;
             state.snapshot.ui_language = runtime.ui_language;
             state.snapshot.block_autoplay = runtime.block_autoplay;
+            state.snapshot.js_heap_limit_mb = runtime.js_heap_limit_mb;
             state.snapshot.runtime_style = runtime.runtime_style;
             state.snapshot.reduce_motion = runtime.reduce_motion;
             state.snapshot.policy = policy;

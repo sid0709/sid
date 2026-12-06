@@ -1,17 +1,21 @@
-PRODUCT_BUNDLE_IDENTIFIER = org.sid.browser
+// The Sid app. Common settings are in Common.xcconfig.
+#include "Common.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(SID_BUNDLE_ID)
 PRODUCT_NAME = SID
-MARKETING_VERSION = 0.1.0
-CURRENT_PROJECT_VERSION = 1
-SDKROOT = iphoneos
-SUPPORTED_PLATFORMS = iphoneos iphonesimulator
-IPHONEOS_DEPLOYMENT_TARGET = 17.0
-TARGETED_DEVICE_FAMILY = 1,2
-SWIFT_VERSION = 5.0
-GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = SID/Info.plist
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
+INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.utilities
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 OTHER_SWIFT_FLAGS = $(inherited) -I $(SRCROOT)/Generated
 LIBRARY_SEARCH_PATHS = $(inherited) $(SRCROOT)/Generated/$(PLATFORM_NAME)/$(CURRENT_ARCH)
 OTHER_LDFLAGS = $(inherited) -lsid_mobile -lresolv
+// The unit tests (SIDTests) use the app's own code.
+ENABLE_TESTABILITY[config=Debug] = YES
 
-INFOPLIST_FILE = SID/Info.plist
+// Uncomment after Apple has approved the default-browser entitlement for your team (see README):
+// CODE_SIGN_ENTITLEMENTS = Signing/Browser.entitlements

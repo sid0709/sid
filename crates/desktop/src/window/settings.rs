@@ -119,6 +119,8 @@ impl BrowserWindow {
         self.profile.restore_session = update.restore_session;
         let rejected = self.engine.set_web_preferences(&update.preferences.web);
         self.engine
+            .set_limits(&update.preferences.performance.limits());
+        self.engine
             .set_download_preferences(&update.preferences.downloads);
         self.profile.preferences = update.preferences;
         if self.profile.site_preferences != update.site {

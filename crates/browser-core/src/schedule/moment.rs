@@ -62,6 +62,19 @@ pub struct Moment {
     pub minute: u8,
 }
 
+impl Default for Moment {
+    /// The start of 1970, before any moment a task can have.
+    fn default() -> Self {
+        Self {
+            year: 1970,
+            month: 1,
+            day: 1,
+            hour: 0,
+            minute: 0,
+        }
+    }
+}
+
 impl Moment {
     /// A moment, or none when the date or the time of day does not exist.
     pub fn new(year: i32, month: u8, day: u8, hour: u8, minute: u8) -> Option<Self> {

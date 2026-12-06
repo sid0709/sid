@@ -300,6 +300,19 @@ wrap_app! {
                     Some(&CefString::from("user-gesture-required")),
                 );
             }
+            // A cap on the memory of the scripts of every page. Chromium copies the switch to
+            // each renderer, which is why it is for every profile and window, and it keeps any
+            // flags that were given already.
+            let js_flags = CefString::from("js-flags");
+            let existing = CefString::from(&command_line.switch_value(Some(&js_flags))).to_string();
+            if let Some(flags) =
+                browser_core::js_flags(&existing, self.preferences.js_heap_limit_mb)
+            {
+                command_line.append_switch_with_value(
+                    Some(&js_flags),
+                    Some(&CefString::from(flags.as_str())),
+                );
+            }
         }
 
         fn on_register_custom_schemes(&self, registrar: Option<&mut SchemeRegistrar>) {

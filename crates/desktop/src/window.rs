@@ -207,6 +207,7 @@ impl BrowserWindow {
         );
         engine.set_site_preferences(&profile.site_preferences);
         engine.set_web_preferences(&profile.preferences.web);
+        engine.set_limits(&profile.preferences.performance.limits());
         engine.set_download_preferences(&profile.preferences.downloads);
         let mut browser = Self {
             home_search: cx.new(|cx| {

@@ -92,6 +92,7 @@ impl Profile {
             preferences.agent.notes,
             preferences.agent.share_vault,
             preferences.agent.custom_skills,
+            preferences.agent.schedules,
             preferences.warn_on_quit,
             preferences.auto_check_updates,
             preferences.default_browser_dismissed,
@@ -115,6 +116,10 @@ impl Profile {
             preferences.performance.archive_after_days,
             preferences.performance.show_inactive_ring,
             preferences.performance.keep_active,
+            preferences.performance.sleep_after_minutes,
+            preferences.performance.network,
+            preferences.performance.custom_network,
+            preferences.performance.cpu_slowdown,
             diary,
         );
         changed
@@ -165,6 +170,49 @@ mod tests {
         let mut stored = previous.clone();
         assert!(stored.apply_changes(&previous, &edited));
         assert!(!stored.preferences.web.safe_browsing);
+    }
+
+    #[test]
+    fn the_resource_limits_are_off_until_set_and_each_is_committed() {
+        use crate::{CustomNetwork, NetworkPreset};
+        let previous = Profile::default();
+        assert!(previous.preferences.performance.limits().is_none());
+        assert_eq!(previous.preferences.performance.discard_after(), None);
+        let older: Profile = serde_json::from_str("{\"preferences\":{\"performance\":{}}}").unwrap();
+        assert!(older.preferences.performance.limits().is_none());
+        let mut edited = previous.clone();
+        let performance = &mut edited.preferences.performance;
+        performance.network = NetworkPreset::Custom;
+        performance.custom_network = CustomNetwork {
+            download_kbps: 400,
+            upload_kbps: 200,
+            latency_ms: 300,
+        };
+        performance.cpu_slowdown = 4;
+        performance.sleep_after_minutes = 15;
+        let mut stored = previous.clone();
+        assert!(stored.apply_changes(&previous, &edited));
+        let kept = &stored.preferences.performance;
+        assert_eq!(kept.network, NetworkPreset::Custom);
+        assert_eq!(kept.custom_network.download_kbps, 400);
+        assert_eq!(kept.cpu_slowdown, 4);
+        assert_eq!(kept.sleep_after_minutes, 15);
+        assert!(!kept.limits().is_none());
+        // Each is committed on its own, and a window that left them alone keeps another's.
+        for change in [
+            |profile: &mut Profile| profile.preferences.performance.sleep_after_minutes = 5,
+            |profile: &mut Profile| profile.preferences.performance.cpu_slowdown = 2,
+            |profile: &mut Profile| profile.preferences.performance.network = NetworkPreset::Fast4G,
+            |profile: &mut Profile| {
+                profile.preferences.performance.custom_network.latency_ms = 20;
+            },
+        ] {
+            let mut other = stored.clone();
+            change(&mut other);
+            let mut target = stored.clone();
+            assert!(target.apply_changes(&stored, &other));
+            assert_eq!(target.preferences.performance, other.preferences.performance);
+        }
     }
 
     #[test]
