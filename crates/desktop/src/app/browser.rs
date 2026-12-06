@@ -218,7 +218,7 @@ fn select_profile(id: u64, cx: &mut App) -> io::Result<()> {
     Ok(())
 }
 
-fn profile_store(id: u64, cx: &mut App) -> Rc<ProfileStore> {
+pub(super) fn profile_store(id: u64, cx: &mut App) -> Rc<ProfileStore> {
     let data = super::profile_folder(id, cx);
     let state = cx.global_mut::<Profiles>();
     if let Some(store) = state.stores.get(&id).and_then(std::rc::Weak::upgrade) {

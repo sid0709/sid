@@ -1,22 +1,32 @@
-use std::{path::PathBuf, sync::mpsc, thread};
+use std::{io, path::PathBuf, sync::mpsc, thread};
 
 use browser_core::{Bookmark, Link, NEW_TAB, Profile, ProfileFiles, Tabs};
 
 pub(crate) struct ProfileWriter {
-    sender: Option<mpsc::Sender<Profile>>,
+    sender: Option<mpsc::Sender<Save>>,
     worker: Option<thread::JoinHandle<()>>,
+}
+
+struct Save {
+    profile: Profile,
+    reply: Option<mpsc::Sender<io::Result<()>>>,
 }
 
 impl ProfileWriter {
     pub(crate) fn new(path: PathBuf) -> Self {
-        let (sender, inbox) = mpsc::channel::<Profile>();
+        let (sender, inbox) = mpsc::channel::<Save>();
         let worker = thread::spawn(move || {
             let mut files = ProfileFiles::default();
-            while let Ok(mut profile) = inbox.recv() {
-                for update in inbox.try_iter() {
-                    profile = update;
+            while let Ok(mut request) = inbox.recv() {
+                while request.reply.is_none()
+                    && let Ok(newer) = inbox.try_recv()
+                {
+                    request = newer;
                 }
-                if let Err(error) = profile.save_to(&path, &mut files) {
+                let saved = request.profile.save_to(&path, &mut files);
+                if let Some(reply) = request.reply {
+                    let _ = reply.send(saved);
+                } else if let Err(error) = saved {
                     eprintln!("Sid: could not save browser profile: {error}");
                 }
             }
@@ -29,8 +39,25 @@ impl ProfileWriter {
 
     pub(crate) fn save(&self, profile: &Profile) {
         if let Some(sender) = &self.sender {
-            let _ = sender.send(profile.clone());
+            let _ = sender.send(Save {
+                profile: profile.clone(),
+                reply: None,
+            });
         }
+    }
+
+    pub(crate) fn save_now(&self, profile: Profile) -> io::Result<()> {
+        let (reply, saved) = mpsc::channel();
+        let closed = || io::Error::other("The profile writer is unavailable");
+        self.sender
+            .as_ref()
+            .ok_or_else(closed)?
+            .send(Save {
+                profile,
+                reply: Some(reply),
+            })
+            .map_err(|_| closed())?;
+        saved.recv().map_err(|_| closed())?
     }
 }
 

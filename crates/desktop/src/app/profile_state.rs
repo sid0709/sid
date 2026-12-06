@@ -1,6 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
+    io,
     path::{Path, PathBuf},
     rc::Rc,
 };
@@ -91,6 +92,14 @@ impl ProfileStore {
             self.revision.set(self.revision.get() + 1);
             self.writer.save(&profile);
         }
+    }
+
+    /// Saves first-run choices before setup is marked complete, even when defaults were kept.
+    pub(super) fn finish_setup(&self, profile: Profile) -> io::Result<()> {
+        self.writer.save_now(profile.clone())?;
+        self.profile.replace(profile);
+        self.revision.set(self.revision.get() + 1);
+        Ok(())
     }
 
     pub(super) fn attach(self: &Rc<Self>, restorable: bool) -> ProfileWindow {

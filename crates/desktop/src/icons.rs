@@ -71,6 +71,20 @@ pub(crate) fn mark(width: f32) -> Svg {
 
 const SHAPES: &[(&str, (f32, &str))] = &[
     (
+        "setup-tabs-side",
+        (
+            1.8,
+            r#"<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/>"#,
+        ),
+    ),
+    (
+        "setup-tabs-top",
+        (
+            1.8,
+            r#"<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>"#,
+        ),
+    ),
+    (
         "home",
         (
             2.6,

@@ -1,4 +1,4 @@
-mod sources;
+pub(crate) mod sources;
 mod view;
 
 use gpui::{Context, PathPromptOptions, SharedString, Window};

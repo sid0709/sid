@@ -7,6 +7,18 @@ use super::icon;
 
 pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
+        "setup-orbits",
+        include_bytes!("../../assets/onboarding/orbits.svg"),
+    ),
+    (
+        "setup-stars",
+        include_bytes!("../../assets/onboarding/stars.svg"),
+    ),
+    (
+        "setup-transfer",
+        include_bytes!("../../assets/onboarding/transfer.svg"),
+    ),
+    (
         "sid-glow.svg",
         include_bytes!("../../assets/chrome/sid-glow.svg"),
     ),

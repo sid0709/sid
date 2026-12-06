@@ -23,12 +23,12 @@ mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
 
+pub(crate) mod drag;
 mod navigation;
 pub(crate) mod navigation_lists;
 mod page_capture;
 mod page_popups;
 mod popup;
-pub(crate) mod drag;
 mod rail_peek;
 mod save_page;
 

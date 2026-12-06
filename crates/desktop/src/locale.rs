@@ -6,7 +6,10 @@
 //! `phrase` a sentence with parts in it, and `menu_title` a menu's title. Names, addresses and
 //! what a person or a site wrote are never passed through any of them.
 
+#[cfg(test)]
+mod coverage;
 mod ko;
+mod scripts;
 #[cfg(test)]
 pub(crate) mod testing;
 
@@ -37,14 +40,49 @@ pub(crate) fn html_lang() -> &'static str {
 
 /// `english` in the language of Sid's screens.
 pub(crate) fn t(english: &'static str) -> &'static str {
-    if is_korean() {
-        ko::word(english).unwrap_or_else(|| {
+    if !is_korean() {
+        return english;
+    }
+    match ko::word(english) {
+        Some(korean) => korean,
+        None => {
             #[cfg(test)]
             testing::missing(english);
             english
-        })
+        }
+    }
+}
+
+/// `english` in the language of Sid's screens where the same English word is another word of
+/// Korean in another place: the Korean is looked up as `"context|english"`.
+pub(crate) fn t_in(context: &'static str, english: &'static str) -> &'static str {
+    if is_korean() {
+        ko::word(&format!("{context}|{english}")).unwrap_or(english)
     } else {
         english
+    }
+}
+
+/// A message of Sid's, already made as a sentence (a status line of Settings), in the language of
+/// Sid's screens: a sentence Sid knows, or one of its patterns with a name or a path in it; any
+/// other text stays as it is.
+pub(crate) fn message(english: String) -> String {
+    if !is_korean() {
+        return english;
+    }
+    ko::word(&english)
+        .map(str::to_owned)
+        .or_else(|| ko::message(&english))
+        .unwrap_or(english)
+}
+
+/// A script of the Settings pages, with the texts it writes into its page in the language of
+/// Sid's screens.
+pub(crate) fn script(source: &'static str) -> Cow<'static, str> {
+    if is_korean() {
+        Cow::Owned(scripts::translate(source, ko::script_words()))
+    } else {
+        Cow::Borrowed(source)
     }
 }
 

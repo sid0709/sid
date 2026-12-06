@@ -56,7 +56,7 @@ pub(super) fn facts(model: &CatalogModel, palette: Palette, window: &Window) -> 
     let priced = |prices: &[(&'static str, String)]| {
         let prices: Vec<_> = prices
             .iter()
-            .map(|(label, price)| (t(*label), fact_value(price)))
+            .map(|(label, price)| (t(label), fact_value(price)))
             .collect();
         let rows: Vec<_> = prices
             .iter()

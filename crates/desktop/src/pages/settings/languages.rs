@@ -105,7 +105,7 @@ fn preferred(languages: &[String]) -> String {
     ]);
     let suggestions: String = codes
         .iter()
-        .map(|(code, label)| format!(r#"<option value="{code}">{}</option>"#, esc(t(*label))))
+        .map(|&(code, label)| format!(r#"<option value="{code}">{}</option>"#, esc(t(label))))
         .collect();
     let input = format!(
         r#"<label>{} <input class="field" name="value" list="language-codes" required maxlength="60" placeholder="{}"></label><datalist id="language-codes">{suggestions}</datalist>"#,
@@ -124,7 +124,8 @@ fn preferred(languages: &[String]) -> String {
         &sheet("Add a language", "Add a language", "", &editor, None),
     );
     for (index, code) in languages.iter().enumerate() {
-        let name = translation_language(code).map_or_else(|| data(code), |(_, name)| Text::Words(name));
+        let name =
+            translation_language(code).map_or_else(|| data(code), |(_, name)| Text::Words(name));
         rows.push_str(&row(
             name,
             code,

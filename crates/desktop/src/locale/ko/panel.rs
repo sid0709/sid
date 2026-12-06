@@ -48,7 +48,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "페이지의 컨트롤, 이름, 상태만 사용하고 이미지는 전혀 사용하지 않습니다."
         }
         "The page's controls and a picture at\nevery look." => {
-            "페이지의 컨트롤과, 살펴볼 때마다 이미지를 함께 사용합니다."
+            "살펴볼 때마다 페이지의 컨트롤과 이미지를 함께 사용합니다."
         }
         "This model does not read images, and the agent sends it a screenshot every step. Switch to Page, which sends none." => {
             "이 모델은 이미지를 읽지 못하는데 에이전트는 단계마다 스크린샷을 보냅니다. 스크린샷을 보내지 않는 ‘페이지’로 바꿔 주세요."
@@ -164,14 +164,14 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "1 answer" => "답변 1개",
         "{} answers" => "답변 {}개",
         "I can keep {} from this run for next time. Nothing is saved unless you say so." => {
-            "이번 실행에서 나온 {}를 다음에 쓸 수 있도록 보관할 수 있습니다. 직접 허락하시기 전에는 아무것도 저장되지 않습니다."
+            "이번 실행에서 나온 {}를 다음을 위해 보관할 수 있습니다. 사용자가 허락하지 않으면 아무것도 저장되지 않습니다."
         }
         "Saved to your answers" => "내 답변에 저장했습니다",
         "Skipped" => "건너뜀",
         "Yes" => "예",
         "No" => "아니요",
         "Your answer is kept in your answers for next time." => {
-            "답변은 다음을 위해 내 답변에 저장됩니다."
+            "이 답변은 다음에 쓸 수 있도록 내 답변에 저장됩니다."
         }
         "Saved to your answers: {} — {}" => "내 답변에 저장했습니다: {} — {}",
         // The answer a web search drafted while the run checks it.
@@ -202,7 +202,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Use the approval buttons to answer Sid’s request." => {
             "Sid의 요청에는 승인 버튼으로 답해 주세요."
         }
-        "Sid’s connection to the task closed." => "Sid와 작업의 연결이 끊어졌습니다.",
+        "Sid’s connection to the task closed." => "작업과의 연결이 끊어졌습니다.",
         "Stopped." => "중지했습니다.",
         "Stopped because the active tab changed." => "활성 탭이 바뀌어서 중지했습니다.",
         "Opened" => "열림",
@@ -211,7 +211,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Failed" => "실패",
         "Rewrite the selection" => "선택한 내용 다시 쓰기",
         "Finish or stop the active run before using a shortcut." => {
-            "바로가기를 쓰기 전에 진행 중인 실행을 끝내거나 중지하세요."
+            "단축 기능을 쓰기 전에 진행 중인 실행을 끝내거나 중지하세요."
         }
         "Reading your selection" => "선택한 내용을 읽는 중",
         "Done." => "완료했습니다.",
@@ -234,7 +234,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sid could not locate the Downloads folder." => "Sid가 다운로드 폴더를 찾을 수 없습니다.",
         "The picture could not be made: {}" => "그림을 만들 수 없습니다: {}",
         "The picture is saved as {}." => "그림을 다음 경로에 저장했습니다: {}",
-        "Drawn from: {}" => "그림 설명: {}",
+        "Drawn from: {}" => "다음 설명으로 그렸습니다: {}",
         "The request could not be understood: the reading stopped" => {
             "요청을 이해할 수 없습니다: 읽기가 중단되었습니다"
         }
@@ -281,7 +281,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "The page is still loading." => "페이지를 아직 로드하는 중입니다.",
         "Chromium reported an empty viewport." => "Chromium이 빈 뷰포트를 보고했습니다.",
         "The page changed during observation." => "관찰하는 동안 페이지가 바뀌었습니다.",
-        // Said into the panel by code outside it (the windows' own stops, the tabs it is given).
+        // Said into the panel by code outside it (the windows' own stops, the tabs it is given,
+        // the title of a picture it is asked to describe).
+        "Describe image" => "이미지 설명",
         "Stopped when leaving the browser." => "브라우저를 떠나서 중지했습니다.",
         "Stopped: AI features are off for this profile." => {
             "중지됨: 이 프로필에서는 AI 기능이 꺼져 있습니다."

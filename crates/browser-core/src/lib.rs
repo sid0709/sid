@@ -24,11 +24,11 @@ mod url_filter;
 pub use calc::instant_answer;
 pub use cookies::cookie_created_since;
 pub use download_safety::{DownloadWarning, download_warning};
-pub use history_digest::history_digest;
 pub use engine::{
     BrowserShortcut, EditCommand, EngineEvent, LinkTarget, Navigation, NavigationCommand,
     PageMedia, PageMenu, PermissionPrompt,
 };
+pub use history_digest::history_digest;
 pub use internal::{
     BuiltinGroup, BuiltinPage, CHROMIUM_EMBEDDED_PAGES, InternalUrl, Route, builtin_pages, route,
 };

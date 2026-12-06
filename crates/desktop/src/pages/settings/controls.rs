@@ -9,11 +9,7 @@ pub(super) fn icon(name: &str, size: u8) -> String {
     super::icons::icon(name, size, 1.8)
 }
 
-pub(super) fn group<'a>(
-    title: impl IntoText<'a>,
-    detail: impl IntoText<'a>,
-    rows: &str,
-) -> String {
+pub(super) fn group<'a>(title: impl IntoText<'a>, detail: impl IntoText<'a>, rows: &str) -> String {
     let detail = detail.into_text();
     let description = if detail.is_empty() {
         String::new()
@@ -71,12 +67,7 @@ pub(super) fn on(enabled: bool) -> &'static str {
     if enabled { "on" } else { "off" }
 }
 
-pub(super) fn switch<'a>(
-    key: &str,
-    back: &str,
-    label: impl IntoText<'a>,
-    enabled: bool,
-) -> String {
+pub(super) fn switch<'a>(key: &str, back: &str, label: impl IntoText<'a>, enabled: bool) -> String {
     format!(
         r#"<form class="inline-form" method="post" action="{}"><!--sid-form-token--><button class="switch" role="switch" type="submit" name="value" value="{}" aria-label="{}" aria-checked="{enabled}"></button></form>"#,
         esc(&action(key, back)),
@@ -224,7 +215,9 @@ pub(super) fn sheet<'a>(
             r#"<button type="button" class="icon-button" data-open-sheet aria-label="{button}" title="{button}">{}</button>"#,
             icon(glyph, 15)
         ),
-        None => format!(r#"<button type="button" class="button" data-open-sheet>{button}</button>"#),
+        None => {
+            format!(r#"<button type="button" class="button" data-open-sheet>{button}</button>"#)
+        }
     };
     let detail = detail.into_text();
     let description = if detail.is_empty() {

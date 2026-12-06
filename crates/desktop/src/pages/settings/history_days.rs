@@ -90,7 +90,13 @@ fn heading(at: Option<u64>, now: OffsetDateTime) -> String {
         _ if crate::locale::is_korean() => {
             // 2026년 12월 5일 토요일, without the year in this one.
             let weekday = [
-                "월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일",
+                "월요일",
+                "화요일",
+                "수요일",
+                "목요일",
+                "금요일",
+                "토요일",
+                "일요일",
             ][usize::from(day.weekday().number_days_from_monday())];
             let month = u8::from(day.month());
             if day.year() == today.year() {

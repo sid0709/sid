@@ -57,7 +57,11 @@ fn report(snap: &PageSnapshot) -> String {
         } else {
             phrase(
                 "{} of {} requests ({}%)",
-                &[&blocked, &requests, &((blocked * 100 + requests / 2) / requests)],
+                &[
+                    &blocked,
+                    &requests,
+                    &((blocked * 100 + requests / 2) / requests),
+                ],
             )
         }
     };
@@ -125,9 +129,7 @@ fn lists_detail(updated: Option<SystemTime>, problem: Option<&str>) -> String {
     .to_owned();
     if let Some(updated) = updated {
         detail.push(' ');
-        detail.push_str(
-            phrase("Last checked {}.", &[&crate::relative::ago(updated)]).plain(),
-        );
+        detail.push_str(phrase("Last checked {}.", &[&crate::relative::ago(updated)]).plain());
     }
     if let Some(problem) = problem {
         detail.push(' ');

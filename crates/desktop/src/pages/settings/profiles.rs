@@ -5,7 +5,7 @@ use super::{PageSnapshot, controls::*};
 pub(super) fn page(snap: &PageSnapshot) -> String {
     if snap.guest {
         return card(&row(
-            &format!("{} session", snap.profile_name),
+            phrase("{} session", &[&snap.profile_name]),
             "This window’s browsing data is temporary.",
             "",
         ));

@@ -22,22 +22,22 @@ pub(super) enum Format {
 }
 
 #[derive(Clone)]
-pub(super) struct Source {
-    pub(super) name: String,
+pub(crate) struct Source {
+    pub(crate) name: String,
     format: Format,
-    pub(super) bookmarks: Option<PathBuf>,
+    pub(crate) bookmarks: Option<PathBuf>,
     pub(super) history: Option<PathBuf>,
 }
 
-pub(super) struct Imported {
-    pub(super) name: String,
+pub(crate) struct Imported {
+    pub(crate) name: String,
     /// The bookmarks with their folders.
-    pub(super) bookmarks: Vec<Bookmark>,
+    pub(crate) bookmarks: Vec<Bookmark>,
     pub(super) history: Vec<Link>,
-    pub(super) errors: Vec<String>,
+    pub(crate) errors: Vec<String>,
 }
 
-pub(super) fn discover() -> Vec<Source> {
+pub(crate) fn discover() -> Vec<Source> {
     let mut sources = Vec::new();
     #[cfg(target_os = "macos")]
     if let Some(home) = dirs::home_dir() {
@@ -208,7 +208,7 @@ fn source(name: String, format: Format, root: PathBuf) -> Option<Source> {
 }
 
 impl Source {
-    pub(super) fn from_file(path: PathBuf) -> Self {
+    pub(crate) fn from_file(path: PathBuf) -> Self {
         let safari = path
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("plist"));
@@ -249,7 +249,7 @@ impl Source {
         }
     }
 
-    pub(super) fn read(self, bookmarks: bool, history: bool) -> Imported {
+    pub(crate) fn read(self, bookmarks: bool, history: bool) -> Imported {
         let mut errors = Vec::new();
         let bookmarks = self
             .bookmarks

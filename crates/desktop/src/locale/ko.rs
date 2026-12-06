@@ -8,6 +8,43 @@ mod start;
 /// The Korean for an English menu or bar word.
 pub(super) fn word(english: &str) -> Option<&'static str> {
     Some(match english {
+        // First-run setup.
+        "Welcome to Sid" => "Sid에 오신 것을 환영합니다",
+        "A browser with room to think." => "생각에 여유를 더하는 브라우저",
+        "A place for your tabs, your work, and a little help from Sid when you need it." => {
+            "탭과 할 일을 한 곳에서 관리하세요. 도움이 필요할 때는 Sid를 불러보세요."
+        }
+        "Make it yours." => "내 스타일로 꾸미기",
+        "Choose how Sid looks and where your tabs live." => "Sid의 테마와 탭 위치를 선택하세요.",
+        "Bring your bookmarks." => "북마크 가져오기",
+        "Pick up where you left off with bookmarks from another browser." => {
+            "다른 브라우저의 북마크를 가져와 바로 이어서 시작하세요."
+        }
+        "Skip setup" => "설정 건너뛰기",
+        "Start browsing" => "브라우징 시작",
+        "Get started" => "시작하기",
+        "Theme" => "테마",
+        "Light" => "라이트",
+        "Dark" => "다크",
+        "Tab layout" => "탭 배치",
+        "Sidebar" => "사이드바",
+        "Top bar" => "상단 바",
+        "Live preview" => "실시간 미리보기",
+        "Your bookmarks stay on this device." => "북마크는 이 기기에 저장됩니다.",
+        "Choose a bookmarks export" => "북마크 파일 선택",
+        "Choose a file or drop it here" => "파일을 선택하거나 여기에 놓으세요",
+        "Drop one bookmarks file at a time." => "북마크 파일을 한 번에 하나씩 놓으세요.",
+        "Import from a browser" => "브라우저에서 가져오기",
+        "Reading bookmarks…" => "북마크 읽는 중…",
+        "Ready to import from {}" => "{}에서 가져올 준비 완료",
+        "Remove import" => "가져오기 취소",
+        "{} of 3" => "3단계 중 {}단계",
+        "Sid couldn’t open the file picker." => "파일 선택 창을 열 수 없습니다.",
+        "Sid couldn’t read those bookmarks. Try another source." => {
+            "북마크를 읽을 수 없습니다. 다른 파일이나 브라우저를 선택하세요."
+        }
+        "There are no bookmarks in that source." => "가져올 북마크가 없습니다.",
+        "Sid couldn’t finish setup. Try again." => "설정을 완료할 수 없습니다. 다시 시도하세요.",
         // The app's menus.
         "Settings…" => "설정…",
         "Quit Sid" => "Sid 종료",
@@ -260,6 +297,16 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
 /// Korean words to find a Settings page by, from its id.
 pub(super) fn search_terms(page: &str) -> Option<&'static str> {
     settings::terms(page)
+}
+
+/// The texts the scripts of the Settings pages write, each with its Korean.
+pub(super) fn script_words() -> &'static [(&'static str, &'static str)] {
+    script::WORDS
+}
+
+/// The Korean for a message of Settings' status line that has a name or a path in it.
+pub(super) fn message(english: &str) -> Option<String> {
+    settings::message(english)
 }
 
 /// The Korean for a title with a count or a name in it, by its English pattern.

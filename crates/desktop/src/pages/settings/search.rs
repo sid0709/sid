@@ -137,10 +137,7 @@ fn default_engine(engine: SearchEngine, searches: &[SiteSearch], current: &str) 
 
 fn search_row(search: &SiteSearch, default: bool) -> String {
     let detail = if default {
-        phrase(
-            "Default · {} — {}",
-            &[&search.keyword, &search.template],
-        )
+        phrase("Default · {} — {}", &[&search.keyword, &search.template])
     } else {
         Text::Data(format!("{} — {}", search.keyword, search.template).into())
     };
@@ -178,14 +175,15 @@ fn editor(search: Option<&SiteSearch>) -> String {
     } else {
         ("Add…", "Add a site search", None)
     };
-    let field = |name, label: &'static str, value, placeholder: &'static str, hint: &'static str| {
-        format!(
-            r#"<label>{}{}</label><small>{}</small>"#,
-            esc(t(label)),
-            input(name, label, value, placeholder),
-            esc(t(hint)),
-        )
-    };
+    let field =
+        |name, label: &'static str, value, placeholder: &'static str, hint: &'static str| {
+            format!(
+                r#"<label>{}{}</label><small>{}</small>"#,
+                esc(t(label)),
+                input(name, label, value, placeholder),
+                esc(t(hint)),
+            )
+        };
     let name = search.map_or("", |entry| entry.name.as_str());
     let keyword = search.map_or("", |entry| entry.keyword.as_str());
     let template = search.map_or("", |entry| entry.template.as_str());

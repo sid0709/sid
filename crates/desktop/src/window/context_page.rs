@@ -56,7 +56,8 @@ impl BrowserWindow {
     /// second ask while it reads stops it.
     pub(crate) fn read_aloud(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
         self.close_popup(window, cx);
-        let script = include_str!("context_page/read_aloud.js");
+        // Its bar and alerts in the language of Sid's screens.
+        let script = crate::locale::script(include_str!("context_page/read_aloud.js"));
         self.engine
             .run_page_script(id, &format!("(() => {{\n{READABILITY}\n{script}\n}})()"));
     }

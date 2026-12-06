@@ -61,7 +61,12 @@ fn transfer_form(
     let (label, button) = (esc(crate::locale::t(label)), esc(crate::locale::t(button)));
     let notes: String = notes
         .lines()
-        .map(|line| format!(r#"<span class="detail">{}</span>"#, esc(crate::locale::t(line))))
+        .map(|line| {
+            format!(
+                r#"<span class="detail">{}</span>"#,
+                esc(crate::locale::t(line))
+            )
+        })
         .collect();
     format!(
         r#"<form class="transfer-form" method="post" action="{action}"><!--sid-form-token-->{}<strong>{label}</strong>{notes}{fields}{}<button class="button" type="submit">{button}</button></form>"#,

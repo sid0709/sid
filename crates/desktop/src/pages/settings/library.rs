@@ -325,9 +325,7 @@ fn download_summary(item: &Download) -> (Text<'_>, Text<'static>) {
             Text::Words("Paused")
         }
         DownloadState::Pending => Text::Words("Waiting"),
-        DownloadState::Receiving(percent) if percent >= 0 => {
-            phrase("{}% downloaded", &[&percent])
-        }
+        DownloadState::Receiving(percent) if percent >= 0 => phrase("{}% downloaded", &[&percent]),
         DownloadState::Receiving(_) => Text::Words("Downloading"),
         DownloadState::Complete => Text::Words("Complete"),
         DownloadState::Canceled => Text::Words("Canceled"),

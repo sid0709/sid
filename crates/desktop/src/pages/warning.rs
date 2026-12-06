@@ -6,6 +6,7 @@ use browser_core::{InternalUrl, Threat, ThreatWarning, warning_details};
 use engine_cef::{InternalPage, InternalRequest};
 
 use super::frame::esc;
+use crate::locale::{html_lang, phrase, t};
 
 pub(super) fn page(url: &InternalUrl, request: &InternalRequest, light: bool) -> InternalPage {
     let (status, body) = match warning_details(&url.query).filter(|_| url.path.is_empty()) {
@@ -48,45 +49,61 @@ fn document(warning: &ThreatWarning, token: &str, light: bool) -> String {
     let host = esc(&warning.host);
     let (title, lead) = match warning.threat {
         Threat::Phishing => (
-            "Deceptive site ahead",
-            format!(
-                "Attackers on <strong>{host}</strong> may trick you into doing something dangerous, like installing software or revealing your personal information, such as passwords, phone numbers or credit cards."
+            t("Deceptive site ahead"),
+            phrase(
+                "Attackers on <strong>{}</strong> may trick you into doing something dangerous, like installing software or revealing your personal information, such as passwords, phone numbers or credit cards.",
+                &[&host],
             ),
         ),
         Threat::Malware => (
-            "Malware ahead",
-            format!(
-                "<strong>{host}</strong> is known to spread harmful software. Attackers may install programs on your computer that steal your information or damage your files."
+            t("Malware ahead"),
+            phrase(
+                "<strong>{}</strong> is known to spread harmful software. Attackers may install programs on your computer that steal your information or damage your files.",
+                &[&host],
             ),
         ),
     };
     let shown = esc(warning.address.as_deref().unwrap_or(&warning.host));
     let proceed = match &warning.address {
         Some(address) => format!(
-            r#"<form class="proceed" method="post" action="sid://warning/proceed"><input type="hidden" name="sid_form_token" value="{}"><input type="hidden" name="address" value="{}"><button type="submit">Visit this site anyway</button></form>"#,
+            r#"<form class="proceed" method="post" action="sid://warning/proceed"><input type="hidden" name="sid_form_token" value="{}"><input type="hidden" name="address" value="{}"><button type="submit">{}</button></form>"#,
             esc(token),
             esc(address),
+            t("Visit this site anyway"),
         ),
-        None => "<p>This address is too long to open from here.</p>".to_owned(),
+        None => format!(
+            "<p>{}</p>",
+            t("This address is too long to open from here.")
+        ),
     };
     let theme = if light { "light" } else { "dark" };
+    let (lang, back) = (html_lang(), t("Back to safety"));
+    let why = t(
+        "Sid stopped this page because its address is on a public list of dangerous sites. The list is kept on this computer, and the addresses you visit are not sent anywhere. You can turn the warning off in Settings, under Privacy and Security.",
+    );
     format!(
-        r#"<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">
+        r#"<!doctype html><html lang="{lang}" data-theme="{theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><style>{STYLE}</style></head><body><main>{MARK}
 <h1>{title}</h1>
 <p>{lead}</p>
 <p class="address">{shown}</p>
-<div class="actions"><a class="back" id="back" href="about:blank">Back to safety</a></div>
-<div class="small"><p>Sid stopped this page because its address is on a public list of dangerous sites. The list is kept on this computer, and the addresses you visit are not sent anywhere. You can turn the warning off in Settings, under Privacy and Security.</p>{proceed}</div>
+<div class="actions"><a class="back" id="back" href="about:blank">{back}</a></div>
+<div class="small"><p>{why}</p>{proceed}</div>
 <script>{SCRIPT}</script></main></body></html>"#
     )
 }
 
 fn unknown(light: bool) -> String {
     let theme = if light { "light" } else { "dark" };
+    let lang = html_lang();
+    let (title, text, back) = (
+        t("Page not available"),
+        t("This is not a warning Sid can show."),
+        t("Back to safety"),
+    );
     format!(
-        r#"<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8"><title>Sid</title><style>{STYLE}</style></head><body><main><h1>Page not available</h1><p>This is not a warning Sid can show.</p><div class="actions"><a class="back" href="about:blank">Back to safety</a></div></main></body></html>"#
+        r#"<!doctype html><html lang="{lang}" data-theme="{theme}"><head><meta charset="utf-8"><title>Sid</title><style>{STYLE}</style></head><body><main><h1>{title}</h1><p>{text}</p><div class="actions"><a class="back" href="about:blank">{back}</a></div></main></body></html>"#
     )
 }
 

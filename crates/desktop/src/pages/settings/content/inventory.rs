@@ -48,7 +48,7 @@ pub(super) fn zoom(snap: &PageSnapshot) -> String {
         .map(|(origin, zoom)| {
             row(
                 origin,
-                &format!("{zoom}%"),
+                format!("{zoom}%"),
                 &submit("site-zoom-remove", origin, "content", "Remove"),
             )
         })

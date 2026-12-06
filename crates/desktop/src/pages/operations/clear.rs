@@ -50,7 +50,10 @@ impl State {
             }
         }
         if selected && self.operations.is_empty() {
-            self.snapshot.status = Some(("Selected browser data cleared.".into(), false));
+            self.snapshot.status = Some((
+                crate::locale::t("Selected browser data cleared.").into(),
+                false,
+            ));
         }
         selected
     }

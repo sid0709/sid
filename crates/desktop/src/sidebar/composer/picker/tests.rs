@@ -37,3 +37,11 @@ fn a_short_window_shrinks_the_list_and_the_detail_together() {
     assert!(list < LIST && detail < DETAIL);
     assert!((list + detail - 300.).abs() < 0.01);
 }
+
+#[test]
+fn the_search_says_how_many_models_it_has_in_each_language() {
+    assert_eq!(placeholder(312), "Search 312 models");
+    let (korean, missing) = crate::locale::testing::drawn_in(true, || placeholder(312));
+    assert!(missing.is_empty(), "no Korean for {missing:?}");
+    assert_eq!(korean, "모델 312개 검색");
+}

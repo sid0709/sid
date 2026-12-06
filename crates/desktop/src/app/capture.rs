@@ -38,18 +38,17 @@ pub(crate) fn set_excluded(exclude: bool, origin: WindowId, cx: &mut App) -> io:
 /// hidden, and so is every window after Sid starts again.
 #[cfg(any(target_os = "macos", test))]
 pub(crate) fn kept_visible_message(count: usize) -> String {
-    let (windows, new, old) = if count == 1 {
-        ("1 window stays".to_string(), "a new window", "the old one")
-    } else {
-        (
-            format!("{count} windows stay"),
-            "new windows",
-            "the old ones",
+    if count == 1 {
+        crate::locale::t(
+            "Stealth mode is on, but 1 window stays visible to screen capture, because macOS hides a window from capture only once. Open a new window and close the old one, or restart Sid.",
         )
-    };
-    format!(
-        "Stealth mode is on, but {windows} visible to screen capture, because macOS hides a window from capture only once. Open {new} and close {old}, or restart Sid."
-    )
+        .to_owned()
+    } else {
+        crate::locale::phrase(
+            "Stealth mode is on, but {} windows stay visible to screen capture, because macOS hides a window from capture only once. Open new windows and close the old ones, or restart Sid.",
+            &[&count],
+        )
+    }
 }
 
 #[cfg(target_os = "windows")]

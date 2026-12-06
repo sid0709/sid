@@ -49,7 +49,11 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
                     title,
                     phrase(
                         "{} · {} · {} s",
-                        &[&entry.time, &crate::locale::t(result), &entry.elapsed_seconds],
+                        &[
+                            &entry.time,
+                            &crate::locale::t(result),
+                            &entry.elapsed_seconds,
+                        ],
                     ),
                     "",
                 ));

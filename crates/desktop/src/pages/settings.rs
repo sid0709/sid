@@ -38,7 +38,7 @@ mod transfer;
 mod vault;
 
 #[cfg(test)]
-mod baseline;
+mod korean;
 
 use std::fmt::Write as _;
 
@@ -129,7 +129,7 @@ pub(super) fn page(
     let controls = include_str!("settings/controls.css");
     let find_css = include_str!("settings/find.css");
     let theme_css = include_str!("settings/theme.css");
-    let theme_script = include_str!("settings/theme.js");
+    let theme_script = crate::locale::script(include_str!("settings/theme.js"));
     let accent = snap.accent.map_or_else(String::new, |color| {
         format!(r#":root[data-theme="light"]{{--tint-base:#f7f7f7}}
 :root[data-theme="dark"]{{--tint-base:#161618}}
@@ -137,9 +137,9 @@ pub(super) fn page(
     });
     let canvas = theme::canvas(snap)
         .map_or_else(String::new, |canvas| format!(":root{{--canvas:{canvas};}}"));
-    let script = include_str!("settings.js");
-    let find_script = include_str!("settings/find.js");
-    let inplace_script = include_str!("settings/inplace.js");
+    let script = crate::locale::script(include_str!("settings.js"));
+    let find_script = crate::locale::script(include_str!("settings/find.js"));
+    let inplace_script = crate::locale::script(include_str!("settings/inplace.js"));
     // The key's status in the search's index is the one this page was drawn with.
     let key_status = snap
         .agent
@@ -158,7 +158,7 @@ pub(super) fn page(
     // the page, so inplace.js runs them again when the page is shown in place, and ends them when
     // another page is.
     let mut page_scripts = String::new();
-    for script in [agent_script, vault_script, extra_script] {
+    for script in [agent_script, vault_script, extra_script].map(crate::locale::script) {
         if !script.is_empty() {
             write!(page_scripts, "<script data-page>{script}</script>").unwrap();
         }

@@ -237,7 +237,9 @@ impl Pages {
     }
 
     pub(crate) fn status(&self, message: impl Into<String>, error: bool) {
-        self.lock().snapshot.status = Some((message.into(), error));
+        // The line of Settings says it in the language of Sid's screens when it is a sentence of
+        // Sid's; what the system said (an error) stays as it came.
+        self.lock().snapshot.status = Some((crate::locale::message(message.into()), error));
     }
 
     pub(crate) fn google_pending(&self, pending: bool) {

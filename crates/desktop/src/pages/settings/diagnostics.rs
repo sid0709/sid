@@ -23,24 +23,54 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
             let (title, description) = match name {
                 "components" => ("Components", "Versions of the browser components."),
                 "sandbox" => ("Sandbox", "Chromium’s process isolation."),
-                "profile-internals" => ("Profile information", "The active profile and its data folder."),
-                _ => ("System information", "This build of Sid and its active profile."),
+                "profile-internals" => (
+                    "Profile information",
+                    "The active profile and its data folder.",
+                ),
+                _ => (
+                    "System information",
+                    "This build of Sid and its active profile.",
+                ),
             };
             make(title, "wrench", description, facts(snap), "")
         }
         "gpu" => make(
-            "Graphics", "gauge", "Rendering APIs available to Sid.",
-            graphics(), include_str!("diagnostics/graphics.js"),
+            "Graphics",
+            "gauge",
+            "Rendering APIs available to Sid.",
+            graphics(),
+            include_str!("diagnostics/graphics.js"),
         ),
-        "inspect" | "discards" => make("Open tabs", "sliders", "Tabs in this window.", library::tabs(url, snap), ""),
-        "prefs-internals" => make("Browser preferences", "gear", "Preferences for this profile.", preferences(snap), ""),
+        "inspect" | "discards" => make(
+            "Open tabs",
+            "sliders",
+            "Tabs in this window.",
+            library::tabs(url, snap),
+            "",
+        ),
+        "prefs-internals" => make(
+            "Browser preferences",
+            "gear",
+            "Preferences for this profile.",
+            preferences(snap),
+            "",
+        ),
         "dino" => make(
-            "Dino", "globe", "Press Space or click the game to jump.",
-            r#"<canvas class="diagnostic-game" id="game" width="640" height="180"></canvas><p id="score">Score 0</p>"#.into(),
+            "Dino",
+            "globe",
+            "Press Space or click the game to jump.",
+            format!(
+                r#"<canvas class="diagnostic-game" id="game" width="640" height="180"></canvas><p id="score">{}</p>"#,
+                Text::Words("Score 0").html()
+            ),
             include_str!("diagnostics/dino.js"),
         ),
         "policy" => make(
-            "Policy", "info", "Enterprise policies applied to this browser.", policy_page(snap), "",
+            "Policy",
+            "info",
+            "Enterprise policies applied to this browser.",
+            policy_page(snap),
+            "",
         ),
         "blocked" => make("Site blocked", "info", "", blocked(&url.query), ""),
         "runs" => {
@@ -53,10 +83,20 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
                 (Some(runs), Some(run)) => super::runs::detail(runs, &run),
                 (Some(runs), None) => super::runs::list(runs),
             };
-            make("Agent runs", "steps", "Each run's task, its steps and the screens the agent saw.", body, "")
+            make(
+                "Agent runs",
+                "steps",
+                "Each run's task, its steps and the screens the agent saw.",
+                body,
+                "",
+            )
         }
         "untrusted" if CHROMIUM_EMBEDDED_PAGES.contains(&suffix) => make(
-            "Embedded Chromium page", "info", "", card(&row("Chromium interface frame", data(suffix), "")), "",
+            "Embedded Chromium page",
+            "info",
+            "",
+            card(&row("Chromium interface frame", data(suffix), "")),
+            "",
         ),
         name => {
             let page = builtin_pages().iter().find(|page| page.host == name)?;
@@ -165,7 +205,7 @@ fn preferences(snap: &PageSnapshot) -> String {
                 if snap.restore_session { "On" } else { "Off" },
                 "",
             ),
-            row("Site exceptions", &snap.site.rules.len().to_string(), ""),
+            row("Site exceptions", snap.site.rules.len().to_string(), ""),
         ]
         .concat(),
     )
@@ -182,7 +222,10 @@ fn graphics() -> String {
         row(
             title,
             "",
-            &format!(r#"<span class="detail" id="{id}">Checking…</span>"#),
+            &format!(
+                r#"<span class="detail" id="{id}">{}</span>"#,
+                Text::Words("Checking…").html()
+            ),
         )
     })
     .collect();

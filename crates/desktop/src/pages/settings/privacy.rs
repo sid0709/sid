@@ -190,26 +190,36 @@ fn safe_browsing(snap: &PageSnapshot) -> String {
     row(title, detail, &control)
         + &row(
             "Dangerous-site lists",
-            &safe_browsing_lists(&engine_cef::threats::status()),
+            safe_browsing_lists(&engine_cef::threats::status()),
             "",
         )
 }
 
 /// How the lists are: where they come from, how many addresses, when they were checked.
 fn safe_browsing_lists(status: &engine_cef::threats::Status) -> String {
-    let sources = engine_cef::threats::sources().join(" and ");
+    use crate::locale::{is_korean, phrase};
+
+    // The feeds' names, joined the way the language joins two.
+    let sources = engine_cef::threats::sources().join(if is_korean() { " 및 " } else { " and " });
     let mut detail = if status.ready {
-        format!(
-            "{} addresses from {sources}, checked once a day.",
-            grouped(status.entries)
+        phrase(
+            "{0} addresses from {1}, checked once a day.",
+            &[&grouped(status.entries), &sources],
         )
     } else if status.updating {
-        format!("Downloading {sources}…")
+        phrase("Downloading {}…", &[&sources])
     } else {
-        format!("{sources} are downloaded when Sid can; until then no page is warned about.")
+        phrase(
+            "{} are downloaded when Sid can; until then no page is warned about.",
+            &[&sources],
+        )
     };
     if let Some(updated) = status.updated {
-        detail.push_str(&format!(" Last checked {}.", crate::relative::ago(updated)));
+        detail.push(' ');
+        detail.push_str(&phrase(
+            "Last checked {}.",
+            &[&crate::relative::ago(updated)],
+        ));
     }
     if let Some(problem) = &status.problem {
         detail.push(' ');
@@ -324,11 +334,16 @@ mod tests {
             ready: true,
             entries: 12_345,
             updated: Some(std::time::SystemTime::now()),
-            problem: Some("OpenPhish (answered 403) could not be downloaded; the last copy is used.".into()),
+            problem: Some(
+                "OpenPhish (answered 403) could not be downloaded; the last copy is used.".into(),
+            ),
             ..Status::default()
         };
         let text = safe_browsing_lists(&ready);
-        assert!(text.starts_with("12,345 addresses from URLhaus and OpenPhish"), "{text}");
+        assert!(
+            text.starts_with("12,345 addresses from URLhaus and OpenPhish"),
+            "{text}"
+        );
         assert!(text.contains("Last checked now."), "{text}");
         assert!(text.ends_with("the last copy is used."), "{text}");
     }
@@ -340,7 +355,10 @@ mod tests {
         assert!(window.contains("Warn about dangerous sites"));
         assert!(window.contains("sid://settings/apply/safe-browsing?back=privacy"));
         assert!(window.contains(r#"role="switch""#));
-        assert!(window.contains(r#"aria-checked="true""#), "on from the start");
+        assert!(
+            window.contains(r#"aria-checked="true""#),
+            "on from the start"
+        );
         let private = safe_browsing(&snapshot(&profile, false, "", "", true, true));
         assert!(private.contains("Warn about dangerous sites"));
         assert!(!private.contains("safe-browsing"));

@@ -67,7 +67,10 @@ pub(super) fn phrase(template: &'static str, parts: &[&dyn Display]) -> Text<'st
 
 /// Sentences of Sid's one after another, each in the language of Sid's screens.
 pub(super) fn join(sentences: &[&'static str]) -> Text<'static> {
-    let translated: Vec<&str> = sentences.iter().map(|sentence| locale::t(sentence)).collect();
+    let translated: Vec<&str> = sentences
+        .iter()
+        .map(|sentence| locale::t(sentence))
+        .collect();
     Text::Data(Cow::Owned(translated.join(" ")))
 }
 
@@ -97,7 +100,10 @@ mod tests {
     #[test]
     fn words_data_and_phrases_read_in_english_as_they_are_written() {
         assert_eq!(Text::Words("Reduce motion").html(), "Reduce motion");
-        assert_eq!(data("A <b> & \"c\"").html(), "A &lt;b&gt; &amp; &quot;c&quot;");
+        assert_eq!(
+            data("A <b> & \"c\"").html(),
+            "A &lt;b&gt; &amp; &quot;c&quot;"
+        );
         let count = 3;
         assert_eq!(
             phrase("{} of {} requests", &[&count, &"7"]).plain(),

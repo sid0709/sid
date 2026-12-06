@@ -192,12 +192,7 @@ fn entries(snap: &PageSnapshot, kind: RecordKind, back: &str) -> String {
         .collect()
 }
 
-fn editor(
-    kind: RecordKind,
-    back: &str,
-    entry: Option<&Summary>,
-    label: &'static str,
-) -> String {
+fn editor(kind: RecordKind, back: &str, entry: Option<&Summary>, label: &'static str) -> String {
     let id = entry.map_or("", |entry| entry.id.as_str());
     let title = entry.map_or("", |entry| entry.title.as_str());
     let detail = entry.map_or("", |entry| entry.detail.as_str());

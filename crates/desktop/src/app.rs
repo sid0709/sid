@@ -17,6 +17,7 @@ pub(crate) use runtime_preferences::RuntimeSettings;
 mod browser;
 mod instance;
 mod lifecycle;
+mod onboarding;
 mod profile_state;
 pub(crate) mod proxy;
 pub(crate) mod shields;
@@ -71,6 +72,7 @@ struct Profiles {
     windows: HashMap<u64, Vec<WindowHandle<BrowserWindow>>>,
     stores: HashMap<u64, Weak<profile_state::ProfileStore>>,
     picker: Option<WindowHandle<ProfilePicker>>,
+    onboarding: Option<WindowHandle<onboarding::Onboarding>>,
 }
 
 impl Global for Profiles {}
@@ -136,8 +138,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             && let Some(state) = cx.try_global::<Profiles>()
             && !state.runtime.is_quitting()
         {
-            let id = state.directory.last_used;
-            if let Err(error) = open_browser(Some(id), Vec::new(), cx) {
+            if let Err(error) = command_line::Launch::default().open(cx) {
                 eprintln!("SID: could not reopen the browser: {error}");
             }
         }
@@ -179,6 +180,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             windows: HashMap::new(),
             stores: HashMap::new(),
             picker: None,
+            onboarding: None,
         });
         proxy::start(cx);
         shields::start(cx);
@@ -206,6 +208,12 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
                 .is_some_and(|window| !open.contains(&window.into()))
             {
                 profiles.picker = None;
+            }
+            if profiles
+                .onboarding
+                .is_some_and(|window| !open.contains(&window.into()))
+            {
+                profiles.onboarding = None;
             }
             if open.is_empty() && !cx.global::<RuntimeSettings>().preferences().background_apps {
                 request_quit(cx);

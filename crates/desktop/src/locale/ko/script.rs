@@ -15,6 +15,22 @@
 
 /// The English content of a script's string literal, and its Korean.
 pub(super) const WORDS: &[(&str, &str)] = &[
+    // read_aloud.js (a page's menu item Read Aloud): the bar and its alerts. "Stop" is below.
+    (
+        "Reading aloud is not available in this build.",
+        "이 빌드에서는 소리 내어 읽기를 사용할 수 없습니다.",
+    ),
+    (
+        "There is no text on this page to read aloud.",
+        "이 페이지에는 소리 내어 읽을 텍스트가 없습니다.",
+    ),
+    ("Reading aloud", "소리 내어 읽는 중"),
+    ("Pause", "일시정지"),
+    ("Resume", "계속"),
+    (
+        "The page could not be read aloud (",
+        "페이지를 소리 내어 읽을 수 없습니다 (",
+    ),
     // agent.js: the model key, its removal question, the model list and its details.
     (
         "Sid answered ${response.status}.",
@@ -214,7 +230,8 @@ mod tests {
     use super::{WORDS, word};
 
     /// Every script of Settings: its own, the page scripts and the diagnostics'.
-    const SCRIPTS: [&str; 12] = [
+    const SCRIPTS: [&str; 13] = [
+        include_str!("../../window/context_page/read_aloud.js"),
         include_str!("../../pages/settings.js"),
         include_str!("../../pages/settings/agent.js"),
         include_str!("../../pages/settings/find.js"),

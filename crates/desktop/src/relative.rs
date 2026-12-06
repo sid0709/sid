@@ -19,7 +19,7 @@ pub(crate) fn ago(then: SystemTime) -> String {
 /// calendar.
 fn words(seconds: f64, then: Date, today: Date) -> String {
     if seconds < 1. {
-        return "now".into();
+        return crate::locale::t("now").into();
     }
     if seconds < 60. {
         return count(seconds as i64, "second");
@@ -34,7 +34,7 @@ fn words(seconds: f64, then: Date, today: Date) -> String {
     }
     let days = i64::from(today.to_julian_day() - then.to_julian_day());
     if days <= 1 {
-        return "yesterday".into();
+        return crate::locale::t("yesterday").into();
     }
     if days < 7 {
         return count(days, "day");
@@ -53,16 +53,30 @@ fn words(seconds: f64, then: Date, today: Date) -> String {
 }
 
 fn count(number: i64, unit: &str) -> String {
+    let (one, many) = match unit {
+        "second" => ("1 second ago", "{} seconds ago"),
+        "minute" => ("1 minute ago", "{} minutes ago"),
+        "hour" => ("1 hour ago", "{} hours ago"),
+        "day" => ("1 day ago", "{} days ago"),
+        "week" => ("1 week ago", "{} weeks ago"),
+        "month" => ("1 month ago", "{} months ago"),
+        _ => ("1 year ago", "{} years ago"),
+    };
     if number == 1 {
-        format!("1 {unit} ago")
+        crate::locale::t(one).to_owned()
     } else {
-        format!("{number} {unit}s ago")
+        crate::locale::phrase(many, &[&number])
     }
 }
 
 fn last_or(number: i64, unit: &str) -> String {
     if number <= 1 {
-        format!("last {unit}")
+        let last = match unit {
+            "week" => "last week",
+            "month" => "last month",
+            _ => "last year",
+        };
+        crate::locale::t(last).to_owned()
     } else {
         count(number, unit)
     }
@@ -73,6 +87,7 @@ mod tests {
     use time::{Date, Duration, Month, PrimitiveDateTime, Time};
 
     use super::words;
+    use crate::locale::testing::drawn_in;
 
     #[test]
     fn moments_read_as_the_mac_writes_them() {
@@ -108,5 +123,37 @@ mod tests {
             let then = now - Duration::seconds_f64(seconds);
             assert_eq!(words(seconds, then.date(), today), expected, "{seconds}");
         }
+    }
+
+    #[test]
+    fn every_moment_has_its_korean() {
+        let today = Date::from_calendar_date(2026, Month::December, 4).unwrap();
+        let (words_read, missing) = drawn_in(true, || {
+            [
+                0.,
+                1.,
+                59.,
+                89.,
+                90.,
+                5_400.,
+                84_600.,
+                129_599.,
+                475_200.,
+                561_600.,
+                1_555_200.,
+                2_505_600.,
+                3_888_000.,
+                29_376_000.,
+                63_072_000.,
+            ]
+            .map(|seconds| {
+                let then = today - Duration::seconds_f64(seconds);
+                words(seconds, then, today)
+            })
+        });
+        assert!(missing.is_empty(), "{missing:?}");
+        assert_eq!(words_read[1], "1초 전");
+        assert_eq!(words_read[4], "2분 전");
+        assert!(words_read.iter().all(|moment| !moment.contains("ago")));
     }
 }

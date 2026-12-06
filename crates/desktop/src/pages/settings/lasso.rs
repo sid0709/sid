@@ -57,8 +57,16 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         format!(
             r#"<details class="lasso-prompts"><summary>{}</summary>{}{}</details>"#,
             esc(t("Customize Ask Sid prompts")),
-            prompt("lasso-text-prompt", "Text selection prompt", &prefs.selection_prompt),
-            prompt("lasso-area-prompt", "Lasso selection prompt", &prefs.area_prompt),
+            prompt(
+                "lasso-text-prompt",
+                "Text selection prompt",
+                &prefs.selection_prompt
+            ),
+            prompt(
+                "lasso-area-prompt",
+                "Lasso selection prompt",
+                &prefs.area_prompt
+            ),
         ),
     ]
     .concat()
@@ -122,7 +130,9 @@ fn editor(mode: LassoMode, shortcut: Option<&LassoShortcut>) -> String {
         esc(t("Prompt")),
         esc(prompt),
         esc(t("Copy the answer")),
-        esc(t("Use {language} in the prompt to insert your preferred language.")),
+        esc(t(
+            "Use {language} in the prompt to insert your preferred language."
+        )),
     );
     let body = format!(
         r#"<form action="{action}" method="post"><!--sid-form-token-->{}{}{fields}<div class="sheet-actions">{}<button class="button primary">{}</button></div></form>"#,

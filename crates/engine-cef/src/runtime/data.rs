@@ -86,7 +86,9 @@ impl Engine {
             Ok(context) => contexts.push(context),
             Err(error) => {
                 let (sender, receiver) = mpsc::channel();
-                let _ = sender.send(Err(format!("The profile's cookies are not reachable. {error}")));
+                let _ = sender.send(Err(format!(
+                    "The profile's cookies are not reachable. {error}"
+                )));
                 return receiver;
             }
         }

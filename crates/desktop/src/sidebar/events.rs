@@ -35,7 +35,7 @@ impl BrowserWindow {
                     updated = true;
                 }
                 Some(Event::Resources(events)) => {
-                    for event in events {
+                    for event in events.into_iter().filter(|event| event.purpose.is_none()) {
                         self.sidebar.append(Entry::Activity(format!(
                             "{} · {}",
                             event.title,
@@ -50,8 +50,8 @@ impl BrowserWindow {
                                     crate::locale::t("Failed"),
                             }
                         )));
+                        updated = true;
                     }
-                    updated = true;
                 }
                 Some(Event::Plan(_)) => {}
                 Some(Event::Question(question)) if ask::asks_detail(&question) => {

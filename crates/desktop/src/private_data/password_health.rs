@@ -50,9 +50,7 @@ pub(crate) fn weakness(password: &str) -> Option<&'static str> {
         ));
     }
     if length < 8 {
-        return Some(crate::locale::t(
-            "Weak password: shorter than 8 characters",
-        ));
+        return Some(crate::locale::t("Weak password: shorter than 8 characters"));
     }
     let one_kind = password.chars().all(|letter| letter.is_ascii_digit())
         || password.chars().all(|letter| letter.is_ascii_lowercase())

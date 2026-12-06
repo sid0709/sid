@@ -120,7 +120,7 @@ pub(super) fn list(runs: &Path) -> String {
                 &[&started(name), &count],
             );
             row_link(
-                &task(&folder),
+                task(&folder),
                 detail,
                 &format!("sid://settings/system/runs?run={name}"),
             )
@@ -135,9 +135,9 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
     }
     let folder = runs.join(name);
     let Some(trace) = trace(&folder) else {
-        return card(&row(&task(&folder), "This run kept no steps.", ""));
+        return card(&row(task(&folder), "This run kept no steps.", ""));
     };
-    let mut body = row(&task(&folder), &started(name), "");
+    let mut body = row(task(&folder), started(name), "");
     for (number, step) in steps(&trace).into_iter().take(STEPS) {
         let status = step["status"].as_str().unwrap_or("");
         let said = step["message"]

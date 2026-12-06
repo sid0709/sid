@@ -4,7 +4,12 @@
 
 use crate::{agent_settings::KeyProvider, locale::t, pages::agent::AgentView};
 
-use super::{PageSnapshot, controls::description, esc, icons::icon};
+use super::{
+    PageSnapshot,
+    controls::{description, phrase},
+    esc,
+    icons::icon,
+};
 
 /// Where the search's index of the rows takes the key's status from, as a page is drawn.
 pub(super) const KEY_STATUS: &str = "<!--sid-key-status-->";
@@ -104,7 +109,10 @@ fn page(view: &AgentView, status: &str) -> String {
         row(
             "Runs",
             "Each run's task, steps and pictures are kept in the runs folder.",
-            r#"<button type="button" class="button" data-reveal="runs">Open Folder</button>"#,
+            &format!(
+                r#"<button type="button" class="button" data-reveal="runs">{}</button>"#,
+                esc(t("Open Folder"))
+            ),
         ),
     ];
     if !view.incognito {
@@ -116,15 +124,17 @@ fn page(view: &AgentView, status: &str) -> String {
                 "Beside the page in this window (Ctrl+K)."
             },
             &format!(
-                r#"<button type="button" class="switch" role="switch" aria-checked="{}" aria-label="Show the agent panel" data-panel></button>"#,
-                view.show_panel
+                r#"<button type="button" class="switch" role="switch" aria-checked="{}" aria-label="{}" data-panel></button>"#,
+                view.show_panel,
+                esc(t("Show the agent panel"))
             ),
         ));
     }
     format!(
-        r#"<div class="agent-settings" data-agent data-machine="{MACHINE}"><div hidden><!--sid-form-token--></div><script type="application/json" id="agent-state">{state}</script><p class="feedback error" data-agent-failure role="status" hidden></p>{key}<div class="card">{rows}</div></div>"#,
+        r#"<div class="agent-settings" data-agent data-machine="{machine}"><div hidden><!--sid-form-token--></div><script type="application/json" id="agent-state">{state}</script><p class="feedback error" data-agent-failure role="status" hidden></p>{key}<div class="card">{rows}</div></div>"#,
         key = key_card(view, status),
         rows = rows.concat(),
+        machine = t(MACHINE),
     )
 }
 
@@ -132,11 +142,11 @@ fn page(view: &AgentView, status: &str) -> String {
 fn key_card(view: &AgentView, status: &str) -> String {
     let provider = view.in_use.unwrap_or(KeyProvider::OpenRouter);
     let title = provider.title();
-    let reveal = if cfg!(target_os = "macos") {
+    let reveal = t(if cfg!(target_os = "macos") {
         "Show in Finder"
     } else {
         "Show in folder"
-    };
+    });
     let providers: String = KeyProvider::ALL
         .into_iter()
         .map(|choice| {
@@ -149,18 +159,30 @@ fn key_card(view: &AgentView, status: &str) -> String {
         })
         .collect();
     let placeholder = if view.keeps(provider) {
-        format!("Paste a new {title} key to replace it")
+        phrase("Paste a new {} key to replace it", &[&title])
     } else {
-        format!("Paste your {title} key")
+        phrase("Paste your {} key", &[&title])
     };
+    let machine = t(MACHINE);
+    let remove_label = phrase("Remove the {} key", &[&title]);
+    let foot = phrase(
+        "The key is checked with {} once, then kept in Sid's .env file on this {}, where the agent reads it. Nothing goes to a server of Sid's.",
+        &[&title, &machine],
+    );
     format!(
-        r#"<div class="card key-card"><div class="row"><div class="texts"><strong>Model key</strong><span class="detail" data-key-detail>{status}</span></div><div class="control"><span class="key-mark" data-key-mark data-kept="{kept}">{warning}{check}</span><button type="button" class="button" data-reveal="env">{reveal}</button></div></div><div class="key-body" data-row-divider><div class="key-header"><div class="segment" role="group" aria-label="Model provider">{providers}</div><button type="button" class="link-button" data-remove-key {remove}>Remove the {title} key</button></div><form class="key-entry" data-key-form><input type="password" class="field" data-key aria-label="Model key" placeholder="{placeholder}" maxlength="512" autocomplete="off" spellcheck="false"><button type="submit" class="button primary" data-keep disabled>Check and Keep</button></form><p class="key-outcome" data-outcome role="status" hidden></p><div class="key-foot"><p data-key-foot>The key is checked with {title} once, then kept in Sid's .env file on this {MACHINE}, where the agent reads it. Nothing goes to a server of Sid's.</p><a class="link-button" data-keys-page href="{page}" target="_blank" rel="noopener">Where keys come from</a></div></div></div>"#,
+        r#"<div class="card key-card"><div class="row"><div class="texts"><strong>{model_key}</strong><span class="detail" data-key-detail>{status}</span></div><div class="control"><span class="key-mark" data-key-mark data-kept="{kept}">{warning}{check}</span><button type="button" class="button" data-reveal="env">{reveal}</button></div></div><div class="key-body" data-row-divider><div class="key-header"><div class="segment" role="group" aria-label="{provider_label}">{providers}</div><button type="button" class="link-button" data-remove-key {remove}>{remove_label}</button></div><form class="key-entry" data-key-form><input type="password" class="field" data-key aria-label="{model_key}" placeholder="{placeholder}" maxlength="512" autocomplete="off" spellcheck="false"><button type="submit" class="button primary" data-keep disabled>{keep}</button></form><p class="key-outcome" data-outcome role="status" hidden></p><div class="key-foot"><p data-key-foot>{foot}</p><a class="link-button" data-keys-page href="{page}" target="_blank" rel="noopener">{keys_label}</a></div></div></div>"#,
         kept = !view.kept.is_empty(),
         warning = icon("warning-fill", 16, 2.0),
         check = icon("check-circle-fill", 16, 2.0),
         remove = if view.keeps(provider) { "" } else { "hidden" },
-        placeholder = esc(&placeholder),
+        placeholder = esc(placeholder.plain()),
         page = provider.keys_page(),
+        model_key = t("Model key"),
+        provider_label = t("Model provider"),
+        remove_label = remove_label.plain(),
+        keep = t("Check and Keep"),
+        foot = foot.plain(),
+        keys_label = t("Where keys come from"),
     )
 }
 
@@ -252,11 +274,22 @@ pub(super) fn overlays() -> String {
         })
         .collect();
     format!(
-        r#"<div class="picker" id="model-picker" role="dialog" aria-label="Choose a model" hidden><i class="picker-arrow" aria-hidden="true"></i><div class="picker-search">{search}<input type="text" data-picker-query aria-label="Search models" autocomplete="off" spellcheck="false"><span class="spinner" data-picker-spinner aria-label="Loading" hidden></span><button type="button" class="picker-refresh" data-picker-refresh aria-label="Fetch the list from OpenRouter again" title="Fetch the list from OpenRouter again">{refresh}</button></div><div class="picker-tools"><label class="check" title="The agent sends a screenshot every step, so the driving model has to read images."><input type="checkbox" data-picker-images><span class="box">{tick}</span><span>Only models that read images</span></label><span class="shown" data-picker-count></span></div><p class="picker-failure" data-picker-failure hidden></p><div class="picker-line"></div><div class="picker-list" role="listbox" aria-label="Models" data-picker-list></div><div class="picker-line"></div><div class="picker-detail" data-picker-detail></div></div>
-<div class="alert-veil" data-alert hidden><div class="alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-message"><span class="alert-badge" aria-hidden="true">{mark}</span><h2 id="alert-title" data-alert-title></h2><p id="alert-message" data-alert-message></p><div class="alert-actions"><button type="button" class="button" data-alert-cancel>Cancel</button><button type="button" class="button primary" data-alert-remove>Remove</button></div></div></div><template id="agent-icons">{icons}{keys_pages}</template>"#,
+        r#"<div class="picker" id="model-picker" role="dialog" aria-label="{choose}" hidden><i class="picker-arrow" aria-hidden="true"></i><div class="picker-search">{search}<input type="text" data-picker-query aria-label="{search_models}" autocomplete="off" spellcheck="false"><span class="spinner" data-picker-spinner aria-label="{loading}" hidden></span><button type="button" class="picker-refresh" data-picker-refresh aria-label="{refetch}" title="{refetch}">{refresh}</button></div><div class="picker-tools"><label class="check" title="{images_tip}"><input type="checkbox" data-picker-images><span class="box">{tick}</span><span>{only_images}</span></label><span class="shown" data-picker-count></span></div><p class="picker-failure" data-picker-failure hidden></p><div class="picker-line"></div><div class="picker-list" role="listbox" aria-label="{models}" data-picker-list></div><div class="picker-line"></div><div class="picker-detail" data-picker-detail></div></div>
+<div class="alert-veil" data-alert hidden><div class="alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-message"><span class="alert-badge" aria-hidden="true">{mark}</span><h2 id="alert-title" data-alert-title></h2><p id="alert-message" data-alert-message></p><div class="alert-actions"><button type="button" class="button" data-alert-cancel>{cancel}</button><button type="button" class="button primary" data-alert-remove>{remove}</button></div></div></div><template id="agent-icons">{icons}{keys_pages}</template>"#,
         search = icon("search", 17, 1.7),
         refresh = icon("refresh", 18, 1.35),
         tick = icon("check", 10, 4.0),
         mark = icon("alert-mark", 24, 1.0),
+        choose = esc(t("Choose a model")),
+        search_models = esc(t("Search models")),
+        loading = esc(t("Loading")),
+        refetch = esc(t("Fetch the list from OpenRouter again")),
+        images_tip = esc(t(
+            "The agent sends a screenshot every step, so the driving model has to read images."
+        )),
+        only_images = esc(t("Only models that read images")),
+        models = esc(t("Models")),
+        cancel = esc(t("Cancel")),
+        remove = esc(t("Remove")),
     )
 }

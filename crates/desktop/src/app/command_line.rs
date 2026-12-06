@@ -54,6 +54,9 @@ impl Launch {
     /// Opens the launch in the last-used profile. While that profile has no window, a
     /// regular launch restores its session as startup does.
     pub(super) fn open(self, cx: &mut App) -> io::Result<()> {
+        if self.is_empty() && super::onboarding::show_if_needed(cx) {
+            return Ok(());
+        }
         let directory = directory(cx);
         let id = if directory.get(directory.last_used).is_some() {
             directory.last_used
