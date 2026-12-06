@@ -24,11 +24,11 @@
 | [Copy link to highlighted text](#page-text_fragment) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ | ✅ | ✅ |
 | [Link / image / selection / media / field context menus](#page-context_menu) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Visual search on an image or region](#page-visual_search) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ❔ | ✅ |
-| [Install a site as an app / web app](#page-web_apps) | — | — | ✅ | ✅ | ✅ | — | ✅ | ❔ |
+| [Install a site as an app / web app](#page-web_apps) | 🟡 | — | ✅ | ✅ | ✅ | — | ✅ | ❔ |
 | [Preview a link without leaving the page](#page-link_preview) | ✅ | — | 🟡 | ❔ | ✅ | ✅ | ❔ | — |
 | [Picture-in-picture video](#page-pip) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Control media playing in any tab from one place](#page-media_hub) | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
-| [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
+| [Highlight / annotate pages or take notes in browser](#page-annotate) | 🟡 | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | ✅ | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
 | **Score** | **84** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
@@ -313,7 +313,7 @@
 
 `page.web_apps`
 
-- **Sid** — No: No feature to install sites as apps
+- **Sid** 🟡 Partial: Page menu > Open Site as App (also the command palette and Settings > Web Apps) opens the site in a window with a slim bar (back, reload, the page's name, a menu) instead of tabs and toolbar, in the same profile and at its remembered place and size; links to other sites go to the browser and a sign-in popup opens over the app. Sid writes the launcher itself (macOS `~/Applications/<Name>.app`, a Linux desktop file, a Windows Start Menu shortcut) and starts it with `--app=<url>`. It is not a PWA install: the launcher icon is Sid's and the Dock or taskbar does not group per app. Built, not run; the Windows and Linux launcher code could not be built here (2026-12-06) ([`crates/desktop/src/window/web_app.rs`](../../../crates/desktop/src/window/web_app.rs), [`crates/desktop/src/app/web_apps.rs`](../../../crates/desktop/src/app/web_apps.rs), [`crates/browser-core/src/web_apps.rs`](../../../crates/browser-core/src/web_apps.rs), [`progress/G1.md`](../progress/G1.md))
 - **sid-browser** — No: No installing sites as apps (PWA)
 - **Chrome** ✅ Yes: ⋮ > Cast, save, and share > Install page as app. Web Install API added in 158 ([gigazine.net](<https://gigazine.net/gsc_news/en/20261118-google-chrome-158/>))
 - **Edge** ✅ Yes: ⋯ > Apps > Install this site as an app (menu bug fixed in a 158 update) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -373,7 +373,7 @@
 
 `page.annotate`
 
-- **Sid** — No: No web highlight or note feature
+- **Sid** 🟡 Partial: Select text, right-click > Highlight Selection (yellow, green, blue, pink, or with a note). The highlight is saved per page with a text-quote anchor that Rust finds again after the page changes a little, and painted with the page's CSS Custom Highlight API by a script in Sid's own world, so the page cannot see the notes. `sid://annotations` lists them by page and edits, deletes, jumps to, exports (Markdown) and copies them. Not in private windows; iframes and shadow roots are not read. Built, not run (2026-12-06) ([`crates/browser-core/src/annotations.rs`](../../../crates/browser-core/src/annotations.rs), [`crates/engine-cef/src/automation/annotate.js`](../../../crates/engine-cef/src/automation/annotate.js), [`crates/desktop/src/window/annotations.rs`](../../../crates/desktop/src/window/annotations.rs), [`progress/G1.md`](../progress/G1.md))
 - **sid-browser** — No: No web highlights or notes
 - **Chrome** 🧩 Extension: No feature for saving highlights or notes on web pages (PDF only). Extension required †
 - **Edge** 🧩 Extension: No web page annotations or notes (Collections retired). Extension required †

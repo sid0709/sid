@@ -29,7 +29,7 @@
 
 `sys.default_browser`
 
-- **Sid** ✅ Yes: Set as default browser from settings or the top notice bar (macOS registration; system settings on failure) ([`crates/desktop/src/window/default_browser.rs:35`](../../../crates/desktop/src/window/default_browser.rs#L35))
+- **Sid** ✅ Yes: Set as default browser from settings or the top notice bar (macOS registration; system settings on failure) ([`crates/desktop/src/window/default_browser.rs:35`](../../../crates/desktop/src/window/default_browser.rs#L35)). Written on 2026-12-06, not run: on Windows the registry entries the installer also writes, with Make Default opening Settings > Default apps; on Linux the desktop file and icons with `xdg-settings` and `xdg-mime` (in Flatpak a note to use the desktop's settings) ([`crates/desktop/src/app/default_browser/windows.rs`](../../../crates/desktop/src/app/default_browser/windows.rs), [`crates/desktop/src/app/default_browser/linux.rs`](../../../crates/desktop/src/app/default_browser/linux.rs))
 - **sid-browser** ✅ Yes: Set as default browser from the Sid menu or settings (`apps/macos/Sources/App/App/SidBrowserApp.swift:122@ff2938f8`)
 - **Chrome** ✅ Yes: Settings > Default browser †
 - **Edge** ✅ Yes: Settings > Default browser †
@@ -44,7 +44,7 @@
 
 `sys.dock`
 
-- **Sid** 🟡 Partial: Dock menu with New Window and New Private Window, for the last-used profile, on macOS ([`crates/desktop/src/keymap.rs`](../../../crates/desktop/src/keymap.rs)). No Windows taskbar menu or jump list yet
+- **Sid** 🟡 Partial: Dock menu with New Window and New Private Window, for the last-used profile, on macOS ([`crates/desktop/src/keymap.rs`](../../../crates/desktop/src/keymap.rs)). Built, not run (2026-12-06): on Windows a taskbar jump list (New Window, New Private Window and Recently closed from the last-used profile) and the progress of downloads on each window's taskbar button; on Linux the launcher's New Window and New Private Window actions and an app id the launcher matches windows by ([`crates/desktop/src/app/jump_list.rs`](../../../crates/desktop/src/app/jump_list.rs), [`crates/desktop/src/app/taskbar.rs`](../../../crates/desktop/src/app/taskbar.rs), [`progress/windows-linux.md`](../progress/windows-linux.md))
 - **sid-browser** ✅ Yes: Dock menu (new window, private window etc.) (`apps/macos/Sources/App/App/SidBrowserApp.swift:496@ff2938f8`)
 - **Chrome** ✅ Yes: Dock menu: new window, Incognito, profile. Jump list on Windows †
 - **Edge** ✅ Yes: Dock menu (new window, InPrivate), Windows jump list and taskbar pinning †
@@ -59,7 +59,7 @@
 
 `sys.notifications`
 
-- **Sid** ❔ Unknown: A Notifications permission item exists, but whether CEF actually displays notifications or web push is unverified ([`crates/engine-cef/src/client/permissions.rs:146`](../../../crates/engine-cef/src/client/permissions.rs#L146))
+- **Sid** ❔ Unknown: A Notifications permission item exists, but whether CEF actually displays notifications or web push is unverified ([`crates/engine-cef/src/client/permissions.rs:146`](../../../crates/engine-cef/src/client/permissions.rs#L146)). On Linux an `org.freedesktop.Notifications` path shows the site's host on the first line and lets a tag replace its notification (built, not run, 2026-12-06; [`crates/desktop/src/app/notifications/linux.rs`](../../../crates/desktop/src/app/notifications/linux.rs)); Windows toasts are not built
 - **sid-browser** ❔ Unknown: Site notification permission and Alerts helper exist. Whether CEF actually displays macOS notifications is unverified † (`apps/macos/Sources/App/Browser/SitePermissions.swift:122@ff2938f8`, `apps/macos/scripts/build.sh:207@ff2938f8`)
 - **Chrome** ✅ Yes: Web push, quieter notification UI, automatic revocation of notification permissions from abusive sites †
 - **Edge** ✅ Yes: Web notifications and push, automatic unsubscription of malicious origins (restorable) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -89,7 +89,7 @@
 
 `sys.share`
 
-- **Sid** 🟡 Partial: File > Share Page… opens the macOS share sheet for the active web page; other pages are refused ([`crates/desktop/src/window/menu.rs`](../../../crates/desktop/src/window/menu.rs)). No Windows share UI yet
+- **Sid** 🟡 Partial: File > Share Page… opens the macOS share sheet for the active web page; other pages are refused ([`crates/desktop/src/window/menu.rs`](../../../crates/desktop/src/window/menu.rs)). Built, not run (2026-12-06): on Windows the system share panel with the page's title and address, on Linux a prompt with Copy Link and Send by Mail ([`crates/desktop/src/app/share/windows.rs`](../../../crates/desktop/src/app/share/windows.rs), [`crates/desktop/src/app/share/linux.rs`](../../../crates/desktop/src/app/share/linux.rs))
 - **sid-browser** — No: No macOS share sheet integration (substituted by link copy and QR)
 - **Chrome** 🟡 Partial: 'Cast, save, and share' menu (copy link, QR, send to devices, Cast). OS share sheet integration is limited †
 - **Edge** ✅ Yes: Copy link and OS share from the toolbar share button †
@@ -119,7 +119,7 @@
 
 `sys.keychain`
 
-- **Sid** 🟡 Partial: Stores the per-profile encryption key (32 bytes) and proxy password in the OS credential store. On macOS, Touch ID or the Mac password is required before a saved card is filled ([`crates/desktop/src/private_data/presence.rs`](../../../crates/desktop/src/private_data/presence.rs)). Windows Hello is not used ([`crates/desktop/src/private_data/keychain.rs:56`](../../../crates/desktop/src/private_data/keychain.rs#L56))
+- **Sid** 🟡 Partial: Stores the per-profile encryption key (32 bytes) and proxy password in the OS credential store. On macOS, Touch ID or the Mac password is required before a saved card is filled ([`crates/desktop/src/private_data/presence.rs`](../../../crates/desktop/src/private_data/presence.rs), [`crates/desktop/src/private_data/keychain.rs:56`](../../../crates/desktop/src/private_data/keychain.rs#L56)). Built, not run (2026-12-06): on Windows Windows Hello (face, fingerprint or PIN) asks before a saved card is filled or a saved password is shown, copied or exported, and the Credential Manager holds the keys; on Linux the Secret Service over D-Bus holds them, but there is no way to ask who is at the computer, so saved passwords stay hidden there ([`crates/desktop/src/private_data/presence/windows.rs`](../../../crates/desktop/src/private_data/presence/windows.rs), [`crates/desktop/src/private_data/keychain/linux.rs`](../../../crates/desktop/src/private_data/keychain/linux.rs), [`progress/windows-linux.md`](../progress/windows-linux.md))
 - **sid-browser** 🟡 Partial: Password, card and Vault secrets in Keychain, Touch ID before viewing. Cookie encryption uses mock keychain (`apps/macos/Sources/App/Profiles/OwnerCheck.swift:12@ff2938f8`, `apps/macos/Sources/Chromium/ChromiumEngine.mm:316@ff2938f8`, `apps/macos/Sources/App/App/SidBrowserApp.swift:401@ff2938f8`)
 - **Chrome** ✅ Yes: macOS Keychain (Safe Storage) and Touch ID, Windows Hello integration †
 - **Edge** ✅ Yes: macOS Keychain and Touch ID, Windows Hello (authentication for saved password access) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -134,7 +134,7 @@
 
 `sys.background`
 
-- **Sid** 🟡 Partial: A macOS setting (on by default) keeps the app running after the window is closed ([`crates/browser-core/src/preferences/runtime.rs:20`](../../../crates/browser-core/src/preferences/runtime.rs#L20))
+- **Sid** 🟡 Partial: A macOS setting (on by default) keeps the app running after the window is closed ([`crates/browser-core/src/preferences/runtime.rs:20`](../../../crates/browser-core/src/preferences/runtime.rs#L20)). Built, not run (2026-12-06): a Windows tray icon and a Linux notification-area icon (Open Sid, New Window, New Private Window, Settings, Quit) while the setting is on, which is off by default there; on Linux only where a tray host exists, so the last window still quits Sid on a desktop with none, and the keeper window that holds the process is the least certain part ([`crates/desktop/src/app/tray.rs`](../../../crates/desktop/src/app/tray.rs), [`progress/windows-linux.md`](../progress/windows-linux.md))
 - **sid-browser** ✅ Yes: Settings > System: keeps running in the background after the window is closed. Windowless background mode for CLI (`apps/macos/Sources/App/App/SidBrowserApp.swift:474@ff2938f8`)
 - **Chrome** ✅ Yes: Windows has a setting to keep running background apps; macOS keeps the app running after windows are closed †
 - **Edge** ✅ Yes: Windows Startup boost and background running, auto-start option on managed devices (156~158) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -149,7 +149,7 @@
 
 `sys.capture_hide`
 
-- **Sid** 🟡 Partial: 'Stealth mode' excludes the window from capture on macOS and Windows (not Linux). Capture on macOS 15+ may ignore it (unverified) ([`crates/desktop/src/pages/settings/privacy.rs:127`](../../../crates/desktop/src/pages/settings/privacy.rs#L127))
+- **Sid** 🟡 Partial: 'Stealth mode' excludes the window from capture on macOS and Windows (not Linux, which offers no way). Capture on macOS 15+ may ignore it (unverified). The Windows code (`SetWindowDisplayAffinity`) did not compile before 2026-12-06 and was fixed there; it was never run ([`crates/desktop/src/pages/settings/privacy.rs:127`](../../../crates/desktop/src/pages/settings/privacy.rs#L127), [`crates/desktop/src/app/capture.rs`](../../../crates/desktop/src/app/capture.rs))
 - **sid-browser** ✅ Yes: Stealth mode: excludes all windows from screenshots, recording and screen sharing (menu bar and Dock remain visible) (`apps/views/ui/shell/settings/privacy.js:123`, `apps/macos/Sources/App/Privacy/Stealth.swift:9@ff2938f8`)
 - **Chrome** — No: No user setting to hide windows from screen capture †
 - **Edge** 🟡 Partial: Only screen capture blocking and watermarks via business policy (no setting for personal users) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

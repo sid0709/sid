@@ -9,7 +9,7 @@
 | [Built-in ad blocking](#priv-adblock) | ✅ | ✅ | 🟡 | 🟡 | 🧩 | 🧩 | ✅ | ✅ |
 | [Blocks trackers by default or by built-in setting](#priv-trackers) | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Third-party cookies blocked or partitioned by default](#priv-cookies3p) | ✅ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
-| [Anti-fingerprinting protection](#priv-fingerprint) | — | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
+| [Anti-fingerprinting protection](#priv-fingerprint) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
 | [HTTPS-first / HTTPS-only](#priv-https_first) | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ❔ |
 | [Safe browsing / phishing protection](#priv-safe_browsing) | 🟡 | 🖼️ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [DNS over HTTPS setting](#priv-secure_dns) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
@@ -19,11 +19,11 @@
 | [Report of blocked trackers etc.](#priv-report) | ✅ | 🟡 | — | 🟡 | ✅ | ✅ | 🟡 | ❔ |
 | [One-click safety / privacy check](#priv-safety_check) | ✅ | — | ✅ | 🟡 | — | — | ❔ | ❔ |
 | [Built-in VPN (free or paid)](#priv-vpn) | — | — | — | 🟡 | — | 🟡 | 🟡 | ❔ |
-| [Tor private window](#priv-tor) | — | — | — | — | — | — | ✅ | ❔ |
-| [Hides IP from trackers/sites](#priv-ip_protect) | — | — | — | 🟡 | ✅ | 🟡 | 🟡 | ❔ |
+| [Tor private window](#priv-tor) | 🟡 | — | — | — | — | — | ✅ | ❔ |
+| [Hides IP from trackers/sites](#priv-ip_protect) | 🟡 | — | — | 🟡 | ✅ | 🟡 | 🟡 | ❔ |
 | [Proxy configured per profile](#priv-proxy_profile) | ✅ | ✅ | 🧩 | 🧩 | — | ✅ | — | ❔ |
 | [Different user-agent/fingerprint identity per profile](#priv-identity_profile) | ✅ | ✅ | — | — | — | — | — | ❔ |
-| [Masked email aliases](#priv-email_alias) | — | — | 🧩 | 🧩 | 🟡 | ✅ | ✅ | ❔ |
+| [Masked email aliases](#priv-email_alias) | 🟡 | — | 🧩 | 🧩 | 🟡 | ✅ | ✅ | ❔ |
 | [Process sandbox and site isolation](#priv-sandbox) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Telemetry off or user-controllable](#priv-telemetry) | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Auto-hide or auto-reject cookie banners](#priv-cookie_banner) | ✅ | — | 🧩 | 🧩 | 🧩 | 🧩 | ✅ | ❔ |
@@ -85,7 +85,7 @@
 
 `priv.fingerprint`
 
-- **Sid** — No: No fingerprinting defense
+- **Sid** 🟡 Partial: Built, not run, and only in Sid's own CEF build: Settings > Privacy > Fingerprint protection (Off, Standard, Strong, per profile) with a random seed per profile that is never exported, imported, synced or used in private windows. The engine writes the level, seed and time zone into the profile's context, and 20 patches to CEF 158 (canvas, WebGL read-back and audio noise, core count, screen size, fonts, voices, time zone) read it. The patches were checked against the public Chromium and CEF sources and by tests of the tooling, but never compiled; on stock CEF the row says it needs Sid's own engine and has no control (2026-12-06) ([`crates/engine-cef/src/sid_engine.rs`](../../../crates/engine-cef/src/sid_engine.rs), [`packaging/cef-build/engine/`](../../../packaging/cef-build/engine/), [`docs/engine-patches.md`](../../engine-patches.md), [`progress/P-rust.md`](../progress/P-rust.md), [`progress/engine-patches.md`](../progress/engine-patches.md))
 - **sid-browser** 🟡 Partial: No general fingerprinting defense; identity-value disguise profiles (own engine) substitute canvas, WebGL, audio etc. (`engine/README.md:18`)
 - **Chrome** 🟡 Partial: Limited to User-Agent reduction. Reports conflict on the rollout status of Incognito fingerprinting script blocking (Script Blocking) ([mail-archive.com](<https://www.mail-archive.com/blink-dev@chromium.org/msg14163.html>))
 - **Edge** 🟡 Partial: Tracking prevention restricts fingerprinting trackers using a blocklist †
@@ -115,7 +115,7 @@
 
 `priv.safe_browsing`
 
-- **Sid** 🟡 Partial: CEF does not provide Chrome Safe Browsing, so Sid downloads two free lists once a day, URLhaus (malware) and OpenPhish (phishing), into a hashed list on this computer, and the check runs there. A main-frame navigation to a listed address stops at a `sid://warning` page with Back to safety and, per profile and in memory only, Visit this site anyway. Subresources, `sid:`, `about:`, `file:`, loopback and private hosts are never stopped, and nothing is stopped while no list is loaded. Settings > Privacy > Warn about dangerous sites (on by default, always on in private and guest windows) has a status line. Coverage is small, and the Google Safe Browsing provider, which needs an API key, is not built. The feeds were never fetched here, abuse.ch may now ask for an Auth-Key for URLhaus, and the feeds' terms of use were not checked (2026-12-06, compiled, not run) ([`crates/browser-core/src/threats.rs`](../../../crates/browser-core/src/threats.rs), [`crates/engine-cef/src/threats.rs`](../../../crates/engine-cef/src/threats.rs), [`crates/desktop/src/pages/warning.rs`](../../../crates/desktop/src/pages/warning.rs))
+- **Sid** 🟡 Partial: CEF does not provide Chrome Safe Browsing, so Sid downloads two free lists once a day, URLhaus (malware) and OpenPhish (phishing), into a hashed list on this computer, and the check runs there. A main-frame navigation to a listed address stops at a `sid://warning` page with Back to safety and, per profile and in memory only, Visit this site anyway. Subresources, `sid:`, `about:`, `file:`, loopback and private hosts are never stopped, and nothing is stopped while no list is loaded. Settings > Privacy > Warn about dangerous sites (on by default, always on in private and guest windows) has a status line. Coverage is small. Google Safe Browsing is not used (its terms keep the API for non-commercial use); an optional Google Web Risk provider that takes the person's own API key, kept in the OS keychain, with only hash prefixes sent, is being added by the owner's agent (WP13, partial, not run, `docs/web-risk.md`). The feeds were never fetched here, abuse.ch may now ask for an Auth-Key for URLhaus, and the feeds' terms of use were not checked (2026-12-06, compiled, not run) ([`crates/browser-core/src/threats.rs`](../../../crates/browser-core/src/threats.rs), [`crates/engine-cef/src/threats.rs`](../../../crates/engine-cef/src/threats.rs), [`crates/desktop/src/pages/warning.rs`](../../../crates/desktop/src/pages/warning.rs), [`docs/web-risk.md`](../../web-risk.md))
 - **sid-browser** 🖼️ UI only: Dangerous site warning UI exists but there is no service URL to receive the threat list (`crates/core/src/threats.rs:59`)
 - **Chrome** ✅ Yes: Safe Browsing Standard/Enhanced protection, Gemini Nano on-device scam detection ([google.com](<https://www.google.com/chrome/ai-innovations/>))
 - **Edge** ✅ Yes: SmartScreen + AI Scareware blocker. Notifications from blocked scam sites are automatically unsubscribed ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -235,7 +235,7 @@
 
 `priv.tor`
 
-- **Sid** — No
+- **Sid** 🟡 Partial: Built, not run: File > New Tor Window opens a private window whose pages go through a `tor` that Sid starts (its own copy, `PATH`, Homebrew or a Tor Browser folder, or a download that Settings > Tor Window offers after a question and checks against the Tor Project's pinned signing key and signed hash list). One Tor serves all Tor windows and stops with the last; Chromium sends every name to Tor's SOCKS port, WebRTC is limited to proxied UDP, there is no QUIC, history, saved passwords, cards, extensions, AI or translation, and a bar says this is not Tor Browser (no fingerprint defences, no per-site circuits). The `tor-host` crate has 48 tests; nothing was run, and the bundle's macOS binary may need a signature to start (2026-12-06) ([`crates/tor-host/`](../../../crates/tor-host/), [`crates/desktop/src/app/tor.rs`](../../../crates/desktop/src/app/tor.rs), [`crates/desktop/src/window/tor.rs`](../../../crates/desktop/src/window/tor.rs), [`progress/G2.md`](../progress/G2.md))
 - **sid-browser** — No: No Tor window
 - **Chrome** — No: No Tor window †
 - **Edge** — No: No Tor window †
@@ -250,7 +250,7 @@
 
 `priv.ip_protect`
 
-- **Sid** — No: No built-in IP hiding service. Only possible by assigning a proxy the user already has to a profile
+- **Sid** 🟡 Partial: Built, not run, and no relay runs anywhere yet. The `sid-relay` service (an authenticated HTTPS forward proxy that takes the account's access token, refuses private and metadata addresses, limits each account, keeps counters only and no destination in any log; 105 tests) is written in `sid-server`. In the app the local proxy relay gained an upstream for it and Settings gets the modes Off, Trackers only and All traffic of a profile, with token renewal and a choice of failing open or closed: the owner's agent's WP6, partial, not run, still being integrated on 2026-12-06. A single hop: the operator sees both the address and the destination; blind tokens and a second hop are not built. IP protection and a profile's own proxy exclude each other ([`crates/desktop/src/app/ip_protection.rs`](../../../crates/desktop/src/app/ip_protection.rs), [`crates/proxy-relay/src/sid.rs`](../../../crates/proxy-relay/src/sid.rs), [`progress/server-services.md`](../progress/server-services.md), [`progress/server-wiring.md`](../progress/server-wiring.md))
 - **sid-browser** — No: No IP hiding relay. Only possible to assign a proxy you obtained yourself to a profile
 - **Chrome** — No: Incognito IP Protection was announced as discontinued during the 2025-10 Privacy Sandbox cleanup ([webmasterid.com](<https://webmasterid.com/privacy-analytics/ip-protection-in-chrome>))
 - **Edge** 🟡 Partial: Secure Network 'Private IP': reroutes only traffic to known trackers (gradual rollout in 146) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -280,7 +280,7 @@
 
 `priv.identity_profile`
 
-- **Sid** ✅ Yes: Each profile has its own proxy, and Settings > Privacy > Browser identity: the browser its pages are told they run in (Chrome or Firefox on Windows, Chrome or Safari on a Mac, Safari on an iPhone, or a custom user agent) in every request header and to scripts, and the time zone scripts see. No canvas or font fingerprint changes (2026-12-04, compiled, not run) ([`crates/engine-cef/src/runtime/preferences.rs`](../../../crates/engine-cef/src/runtime/preferences.rs), [`crates/engine-cef/src/scheme/shields.rs`](../../../crates/engine-cef/src/scheme/shields.rs))
+- **Sid** ✅ Yes: Each profile has its own proxy, and Settings > Privacy > Browser identity: the browser its pages are told they run in (Chrome or Firefox on Windows, Chrome or Safari on a Mac, Safari on an iPhone, or a custom user agent) in every request header and to scripts, and the time zone scripts see. Canvas, font and audio noise come from Fingerprint protection above, in Sid's own CEF build only. The presets name Chrome 158 since 2026-12-06 and a stored preset of an older Chrome moves to the new one when the profile loads (2026-12-04 and 2026-12-06, compiled, not run) ([`crates/engine-cef/src/runtime/preferences.rs`](../../../crates/engine-cef/src/runtime/preferences.rs), [`crates/engine-cef/src/scheme/shields.rs`](../../../crates/engine-cef/src/scheme/shields.rs))
 - **sid-browser** ✅ Yes: Per-profile disguise of timezone, language, CPU, screen, canvas, WebGL, fonts and UA (requires own engine) (`engine/README.md:18`)
 - **Chrome** — No: No per-profile separation of UA or fingerprint (DevTools UA override is temporary) †
 - **Edge** — No: No per-profile separation of browser identifiers †
@@ -295,7 +295,7 @@
 
 `priv.email_alias`
 
-- **Sid** — No
+- **Sid** 🟡 Partial: Built, not run: the `sid-alias` service (an HTTP API plus an SMTP server that forwards through an outbound mail relay with the sender rewritten so DMARC passes, sends replies back through the alias without the real address, removes tracking pixels, limits each alias and account, encrypts the real address at rest and stores no mail; 103 tests) is written in `sid-server`. The owner's agent is adding the client: a scoped alias client, a Settings page to verify the real address and to make, switch off and delete aliases, and an alias suggestion on email fields and in their context menu (WP4, partial, not run, still being integrated on 2026-12-06). Mail passes through the operator's server in transit. No real mail domain or outbound relay was ever used ([`crates/desktop/src/services/alias.rs`](../../../crates/desktop/src/services/alias.rs), [`crates/desktop/src/window/settings/aliases.rs`](../../../crates/desktop/src/window/settings/aliases.rs), [`progress/server-services.md`](../progress/server-services.md), [`progress/server-wiring.md`](../progress/server-wiring.md))
 - **sid-browser** — No: No email aliases
 - **Chrome** 🧩 Extension: No built-in email alias. Extensions such as addy.io or iCloud required †
 - **Edge** 🧩 Extension: No built-in email alias (extensions or external services) †
@@ -325,7 +325,7 @@
 
 `priv.telemetry`
 
-- **Sid** ✅ Yes: No remote collection, analytics or crash reporting code in the app. Outbound traffic is AI, translation, suggestions, blocklists, updates and proxy checks ([`crates/desktop/src/lib.rs`](../../../crates/desktop/src/lib.rs))
+- **Sid** ✅ Yes: No analytics or remote collection. Outbound traffic is AI, translation, suggestions, blocklists, updates and proxy checks, plus what the person turns on: account sync, the IP protection relay, email aliases and crash reports (a minidump with the product, version and system; off until the person answers Send once, Always send or Never send, and never from a launch that opened a private or guest window; built, not run, 2026-12-06) ([`crates/desktop/src/lib.rs`](../../../crates/desktop/src/lib.rs))
 - **sid-browser** ✅ Yes: No own analytics or remote collection code. no-pings, domain reliability and field trial turned off (`apps/macos/Sources/Chromium/ChromiumEngine.mm:347@ff2938f8`)
 - **Chrome** 🟡 Partial: Usage statistics and crash reports can be turned off. Service communication such as Safe Browsing is set separately †
 - **Edge** 🟡 Partial: Optional diagnostic data can be turned off; required diagnostic data remains †

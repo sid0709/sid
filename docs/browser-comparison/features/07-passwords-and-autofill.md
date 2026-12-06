@@ -14,7 +14,7 @@
 | [Store or autofill one-time codes](#fill-totp) | ✅ | 🟡 | — | — | ✅ | 🧩 | — | ✅ |
 | [Address / contact autofill](#fill-address) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
 | [Payment card autofill](#fill-cards) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Works with 1Password/Bitwarden-style managers](#fill-third_party) | ❔ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Works with 1Password/Bitwarden-style managers](#fill-third_party) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Score** | **78** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
 
 ## Details
@@ -147,7 +147,7 @@
 
 `fill.third_party`
 
-- **Sid** ❔ Unknown: Web Store extensions are installed in a separate Chrome window. Whether 1Password-type extensions work in normal tabs is unverified ([`crates/engine-cef/src/runtime/extensions.rs:7`](../../../crates/engine-cef/src/runtime/extensions.rs#L7))
+- **Sid** 🟡 Partial: Built, not run: with pages in Chrome's runtime style (the default on macOS and Windows) Web Store extensions work in normal tabs, with content scripts, service workers, messaging, shortcuts and an extension's inline autofill. For a manager's desktop app (Bitwarden, 1Password) Sid copies the native-messaging host manifests that Chrome, Chromium, Edge, Brave and Vivaldi installed into its own folder, naming the extensions allowed to use each program. A desktop app that checks the browser's signature (1Password) may refuse an unsigned Sid; Windows (registry) and Linux hosts are not mirrored; passkey providers are not addressed (2026-12-06) ([`crates/engine-cef/src/extensions/native_messaging.rs`](../../../crates/engine-cef/src/extensions/native_messaging.rs), [`progress/chrome-runtime.md`](../progress/chrome-runtime.md), [`docs/chrome-runtime.md`](../../chrome-runtime.md))
 - **sid-browser** 🟡 Partial: 1Password etc. via Chrome extensions (own engine) and native messaging. Not actually verified (`engine/README.md:59`)
 - **Chrome** ✅ Yes: Supports extensions such as 1Password and Bitwarden, passkey provider extensions possible †
 - **Edge** ✅ Yes: Extensions such as 1Password and Bitwarden can be used †

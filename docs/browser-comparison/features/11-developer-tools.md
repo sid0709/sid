@@ -6,11 +6,11 @@
 
 | Feature | Sid | sid-browser | Chrome | Edge | Safari | Firefox | Brave | Aside |
 |---|---|---|---|---|---|---|---|---|
-| [Developer tools / inspector](#dev-devtools) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Developer tools / inspector](#dev-devtools) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [View page source](#dev-view_source) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Responsive design / device emulation](#dev-responsive) | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Responsive design / device emulation](#dev-responsive) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Remote debugging protocol](#dev-remote_debug) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
-| [Standard WebDriver / BiDi support](#dev-webdriver) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
+| [Standard WebDriver / BiDi support](#dev-webdriver) | 🟡 | — | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Drive the browser from a first-party CLI](#dev-cli) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | — | ✅ |
 | [HTTP API or MCP server so other agents/tools drive the browser](#dev-agent_api) | ✅ | ✅ | ✅ | 🟡 | ✅ | 🟡 | — | ✅ |
 | [chrome:// / sid:// style internal diagnostic pages](#dev-builtin_pages) | 🟡 | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
@@ -26,7 +26,7 @@
 
 `dev.devtools`
 
-- **Sid** ✅ Yes: Right-click Inspect: DevTools docked in the window on macOS, separate window elsewhere. No dedicated shortcut ([`crates/engine-cef/src/inspector.rs:22`](../../../crates/engine-cef/src/inspector.rs#L22))
+- **Sid** 🟡 Partial: The 2026-12-04 row was wrong: Inspect never opened anything, because the call that made the pane always returned no browser. Rewritten on 2026-12-06 and built, not run: Developer Tools docked at the right of the page, about 40 percent of the page area, with a draggable divider (never under 280 points, the page keeps 320), a width and state per tab, opened by the page menu's Inspect on the element under the pointer, by View > Developer (Developer Tools, JavaScript Console, Inspect Elements, View Page Source) and by ⌥⌘I, ⌥⌘J and ⌥⌘C on macOS or F12 and Ctrl+Shift+I elsewhere. The front-end is Chromium's own bundled DevTools shown in a view of Sid's and carried to the page through its in-process session, so no debugging port is opened; if it has not said it is ready after 20 seconds, Chromium's own window opens instead. macOS only: Windows is type-checked, Linux opens Chromium's window, and dock left, bottom or undocked are not built ([`crates/engine-cef/src/inspector/`](../../../crates/engine-cef/src/inspector/), [`crates/desktop/src/viewport/devtools.rs`](../../../crates/desktop/src/viewport/devtools.rs), [`progress/devtools.md`](../progress/devtools.md))
 - **sid-browser** ✅ Yes: ⌥⌘I/J/C, docked DevTools on the own engine (`apps/macos/Sources/App/App/SidBrowserApp.swift:219@ff2938f8`)
 - **Chrome** ✅ Yes: ⌥⌘I DevTools, Gemini-based AI debugging assistance ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-at-io26>))
 - **Edge** ✅ Yes: F12/⌥⌘I DevTools †
@@ -41,7 +41,7 @@
 
 `dev.view_source`
 
-- **Sid** ✅ Yes: Right-click View Page Source (only a ⌘U label, no shortcut) ([`crates/desktop/src/window/context_page.rs:69`](../../../crates/desktop/src/window/context_page.rs#L69))
+- **Sid** ✅ Yes: Right-click View Page Source and View > Developer > View Page Source, with ⌥⌘U on macOS and Ctrl+U elsewhere (2026-12-04 and 2026-12-06, compiled, not run) ([`crates/desktop/src/window/context_page.rs:69`](../../../crates/desktop/src/window/context_page.rs#L69), [`crates/desktop/src/window/devtools.rs`](../../../crates/desktop/src/window/devtools.rs))
 - **sid-browser** ✅ Yes: ⌥⌘U / ⌘U view source (`apps/macos/Sources/App/App/SidBrowserApp.swift:225@ff2938f8`)
 - **Chrome** ✅ Yes: ⌥⌘U view page source †
 - **Edge** ✅ Yes: View page source †
@@ -56,7 +56,7 @@
 
 `dev.responsive`
 
-- **Sid** ❔ Unknown: Chromium DevTools docked. Whether the device emulation tool is usable is unverified † ([`crates/engine-cef/src/inspector.rs:22`](../../../crates/engine-cef/src/inspector.rs#L22))
+- **Sid** 🟡 Partial: Built, not run: the docked DevTools front-end is Chromium's whole bundled one, with its device toolbar, and closing the tools clears the device override from the page. Whether the page lays out as a phone in CEF needs a run (2026-12-06) ([`crates/engine-cef/src/inspector/`](../../../crates/engine-cef/src/inspector/), [`progress/devtools.md`](../progress/devtools.md))
 - **sid-browser** ✅ Yes: Uses the device toolbar of Chromium DevTools (no separate UI) † (`apps/macos/Sources/App/App/SidBrowserApp.swift:219@ff2938f8`)
 - **Chrome** ✅ Yes: Screen and network emulation with the DevTools device toolbar (⌘⇧M) †
 - **Edge** ✅ Yes: DevTools device emulation †
@@ -86,7 +86,7 @@
 
 `dev.webdriver`
 
-- **Sid** — No
+- **Sid** 🟡 Partial: Built, not run: Sid's loopback debugging port (`SID_REMOTE_DEBUGGING_PORT=0` picks a free one; off by default, with a banner while it is on) is what a ChromeDriver attaches to through `debuggerAddress`. `packaging/webdriver.py` fetches the Chrome for Testing driver that matches CEF 158 (158.0.8127.107) and checks it against `packaging/webdriver.lock.json`, whose digests are filled in for Windows only; `docs/webdriver.md` shows Selenium, Playwright and Puppeteer. Nothing was attached to a running Sid, no driver ships with the app, and commands that need ChromeDriver to launch the browser may not work in an attached session (the owner's agent, WP10, partial, not run, 2026-12-06) ([`packaging/webdriver.py`](../../../packaging/webdriver.py), [`packaging/webdriver.lock.json`](../../../packaging/webdriver.lock.json), [`docs/webdriver.md`](../../webdriver.md), [`progress/small-gaps.md`](../progress/small-gaps.md))
 - **sid-browser** — No: No WebDriver/chromedriver support
 - **Chrome** ✅ Yes: ChromeDriver, WebDriver BiDi †
 - **Edge** ✅ Yes: Microsoft Edge WebDriver(msedgedriver), BiDi †

@@ -11,13 +11,13 @@
 | [Edit, move, search bookmarks](#lib-manager) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Import and export bookmarks](#lib-bm_import_export) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Reading list / read later](#lib-reading_list) | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ❔ |
-| [Collect pages/clips into collections or boards](#lib-collections) | — | — | — | — | — | — | — | ❔ |
+| [Collect pages/clips into collections or boards](#lib-collections) | 🟡 | — | — | — | — | — | — | ❔ |
 | [History page grouped by day, searchable](#lib-history) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Ask or search history in natural language](#lib-history_ai) | 🟡 | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [Clear browsing data by range and type](#lib-clear_data) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Progress, pause/resume/cancel/retry, show in folder](#lib-downloads) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Warns about or blocks dangerous downloads](#lib-download_safety) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
-| [Drag a finished download into other apps](#lib-download_drag) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Drag a finished download into other apps](#lib-download_drag) | 🟡 | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Choose download folder or ask each time](#lib-download_location) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Score** | **77** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
 
@@ -106,7 +106,7 @@
 
 `lib.collections`
 
-- **Sid** — No: No collections or boards
+- **Sid** 🟡 Partial: `sid://collections` in the Library beside History and Bookmarks: named collections of pages, text and pictures with a note each, kept as bookmark folders under one folder titled Collections. The page menu, the toolbar menu and the command palette add a page, link, selection or image (not in private windows); dragging or arrows reorder, an edit sheet moves an item to another collection; each collection and all of them export to Markdown, HTML and CSV, or copy as Markdown. Pictures are kept as addresses, not copies, there are no thumbnails, and a whole collection cannot go to the share sheet. Built, not run (2026-12-06) ([`crates/browser-core/src/profile/collections.rs`](../../../crates/browser-core/src/profile/collections.rs), [`crates/desktop/src/window/collections.rs`](../../../crates/desktop/src/window/collections.rs), [`progress/G1.md`](../progress/G1.md))
 - **sid-browser** — No: No collections or clipping (Memory Vault is separate)
 - **Chrome** — No: No board-style collections or clipping. Substituted by the reading list and saved tab groups †
 - **Edge** — No: Collections retired (further blocked in 147, removed in 149). Guidance for export and moving to favorites ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -136,7 +136,7 @@
 
 `lib.history_ai`
 
-- **Sid** 🟡 Partial: The History page has an "Ask Sid about your history" card. Its question goes to the agent panel through the Lasso path with the history entries that match the question's words best plus the 25 latest, as lines of day, title and address in the person's time zone. The model sees titles, addresses and days, never page contents, so it finds pages by name and time, not by what they say (2026-12-06, compiled, not run) ([`crates/browser-core/src/history_digest.rs`](../../../crates/browser-core/src/history_digest.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
+- **Sid** 🟡 Partial: The History page has an "Ask Sid about your history" card. Its question goes to the agent panel through the Lasso path with the history entries that match the question's words best plus the 25 latest, as lines of day, title and address in the person's time zone. By default the model sees titles, addresses and days, never page contents, so it finds pages by name and time, not by what they say. An opt-in local text index (Settings > History, off by default) adds bounded excerpts: pages left open about ten seconds are read with Readability into a SQLite full-text index in the profile folder (size and retention caps, never for private windows or excluded sites, with Pause and Clear index). Built, not run (2026-12-06) ([`crates/browser-core/src/history_digest.rs`](../../../crates/browser-core/src/history_digest.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs), [`crates/desktop/src/history_index.rs`](../../../crates/desktop/src/history_index.rs), [`progress/small-gaps.md`](../progress/small-gaps.md))
 - **sid-browser** — No: No AI natural-language history search. The agent cannot read history (`crates/harness/src/person/skills/browser-tabs/SKILL.md`)
 - **Chrome** 🟡 Partial: Describe a page in everyday language to Ask Gemini to find a visited page (personal account with history sync; not available in Incognito or with work accounts) ([support.google.com](<https://support.google.com/chrome/answer/16716225>))
 - **Edge** 🟡 Partial: Find past pages by describing them to Copilot, Journeys (English locales). A separate on-device AI history search was canceled in June ([piunikaweb.com](<https://piunikaweb.com/2026/06/29/microsoft-edge-ai-history-search-cancelled/>))
@@ -151,7 +151,7 @@
 
 `lib.clear_data`
 
-- **Sid** 🟡 Partial: Choose items and a time range (last hour, 24 hours, 7 days, 4 weeks or all time) in Settings > Privacy > Clear browsing data. History, downloads and cookies go by the range: the engine walks Chromium's cookie manager and deletes the cookies created in that range, and All time keeps the DevTools path. The HTTP cache, site permissions and saved sign-ins stay All-time only, because CEF cannot remove the cache by date, and the range note says so (2026-12-06, compiled, not run) ([`crates/desktop/src/pages/operations/clear.rs`](../../../crates/desktop/src/pages/operations/clear.rs), [`crates/engine-cef/src/cookies.rs`](../../../crates/engine-cef/src/cookies.rs), [`crates/browser-core/src/cookies.rs`](../../../crates/browser-core/src/cookies.rs))
+- **Sid** 🟡 Partial: Choose items and a time range (last hour, 24 hours, 7 days, 4 weeks or all time) in Settings > Privacy > Clear browsing data. History, downloads and cookies go by the range: the engine walks Chromium's cookie manager and deletes the cookies created in that range, and All time keeps the DevTools path. The HTTP cache of the profile and its containers is cleared whole whatever range is chosen, because CEF cannot remove it by date; site permissions and saved sign-ins stay All-time only, and the range note says so (2026-12-06, built, not run) ([`crates/desktop/src/pages/operations/clear.rs`](../../../crates/desktop/src/pages/operations/clear.rs), [`crates/engine-cef/src/cookies.rs`](../../../crates/engine-cef/src/cookies.rs), [`crates/browser-core/src/cookies.rs`](../../../crates/browser-core/src/cookies.rs), [`progress/small-gaps.md`](../progress/small-gaps.md))
 - **sid-browser** ✅ Yes: Settings > Privacy: choose time range; history, downloads, cookies, cache, passwords, autofill, permissions, conversations (`apps/views/ui/shell/settings/privacy.js:139`)
 - **Chrome** ✅ Yes: ⌘⇧⌫: selectively delete by time range and item (history, cookies, cache) †
 - **Edge** ✅ Yes: ⌘⇧⌫ select time range and items. From 146, passwords are excluded from this screen ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -196,7 +196,7 @@
 
 `lib.download_drag`
 
-- **Sid** — No: No drag-and-drop of download items ([`crates/desktop/src/pages/settings/library.rs:80`](../../../crates/desktop/src/pages/settings/library.rs#L80))
+- **Sid** 🟡 Partial: A finished download's row on the downloads page can be dragged into Finder or File Explorer, the desktop and apps that take file drops. The page marks the row and posts its id; Sid looks up the path it recorded for that download (it never takes a path from the page), refuses anything but a finished regular file asked for by the Downloads page, and starts a native drag: an `NSDraggingSession` with a file URL on macOS, a `DoDragDrop` call with a file list on Windows. None on Linux. Built, not run (the owner's agent, WP8, 2026-12-06) ([`crates/engine-cef/src/host/macos/download_drag.rs`](../../../crates/engine-cef/src/host/macos/download_drag.rs), [`crates/platform-windows/src/download_drag.rs`](../../../crates/platform-windows/src/download_drag.rs), [`crates/desktop/src/window/downloads.rs`](../../../crates/desktop/src/window/downloads.rs), [`progress/small-gaps.md`](../progress/small-gaps.md))
 - **sid-browser** — No: 2.75.1's drag-and-drop of completed files disappeared after the download list moved to a web page (`apps/macos/Sources/App/Browser/Downloads.swift:390@ff2938f8`, `apps/views/ui/shell/downloads.js`)
 - **Chrome** ✅ Yes: Drag files from the download list to other apps or Finder †
 - **Edge** ✅ Yes: Drag completed files to other apps †
