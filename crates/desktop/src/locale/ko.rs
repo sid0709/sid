@@ -116,6 +116,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Save and Close Group" => "그룹 저장 후 닫기",
         "Saved Groups" => "저장된 그룹",
         "Search Tabs..." => "탭 검색...",
+        "Search tabs" => "탭 검색",
         "Search for Selected Text" => "선택한 텍스트 검색",
         "Search Image with Google Lens" => "Google 렌즈로 이미지 검색",
         "Select All" => "모두 선택",

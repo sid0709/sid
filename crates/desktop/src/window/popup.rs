@@ -107,10 +107,26 @@ impl BrowserWindow {
     ) {
         self.popup = Some(popup);
         self.engine.focus(false);
+        // The one field serves every popup that asks for a line of text; only this one says what
+        // it is for.
+        let placeholder = if popup == Popup::TabSearch {
+            crate::locale::t("Search tabs")
+        } else {
+            ""
+        };
         self.popup_input.update(cx, |input, cx| {
+            input.set_placeholder(placeholder, cx);
             input.set_text(value.to_owned(), cx);
             input.select_entire_address(window, cx);
         });
+        window.focus(&self.popup_input.read(cx).focus_handle(cx));
+        cx.notify();
+    }
+
+    /// Empties the field of the popup and keeps the keys in it.
+    pub(crate) fn clear_popup_input(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.popup_input
+            .update(cx, |input, cx| input.set_text("", cx));
         window.focus(&self.popup_input.read(cx).focus_handle(cx));
         cx.notify();
     }
