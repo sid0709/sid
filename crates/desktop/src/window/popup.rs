@@ -70,6 +70,15 @@ impl BrowserWindow {
         }
     }
 
+    /// Opens the search of tabs, or closes it if it is open: the button for it does both.
+    pub(crate) fn toggle_tab_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.popup == Some(Popup::TabSearch) {
+            self.close_popup(window, cx);
+        } else {
+            self.begin_input(Popup::TabSearch, "", window, cx);
+        }
+    }
+
     pub(crate) fn show_context(
         &mut self,
         popup: Popup,

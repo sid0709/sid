@@ -126,6 +126,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Show Full History" => "전체 방문 기록 보기",
         "Show Tabs Horizontally" => "탭을 가로로 표시",
         "Show Tabs Vertically" => "탭을 세로로 표시",
+        "Collapse Sidebar" => "사이드바 접기",
+        "Expand Sidebar" => "사이드바 펼치기",
         "Tab Group" => "탭 그룹",
         "The bookmark changed" => "북마크가 변경되었습니다",
         "Ungroup" => "그룹 해제",

@@ -26,6 +26,7 @@ impl Profile {
             horizontal_tabs,
             show_full_urls,
             hide_tabs,
+            collapse_tabs,
             theme,
             accent,
             show_home_button,

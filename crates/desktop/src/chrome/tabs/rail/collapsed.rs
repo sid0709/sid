@@ -1,0 +1,338 @@
+//! The collapsed sidebar: a narrow column of icons under the toolbar.
+//!
+//! From the top: the button that widens it, Tab groups and Tab search, a line, the pinned tabs
+//! as tiles, each tab as a tile with its icon, and the button that opens a tab. The tiles are the
+//! sizes of the rows the flyout opens with, so each icon stays where it is as the sidebar widens.
+
+use std::collections::HashSet;
+
+use browser_core::{GroupColor, Tab};
+use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, px, rgb};
+
+use crate::{
+    chrome::{COLLAPSED_WIDTH, GUTTER, RAIL_PAD, popup::Popup},
+    icons::icon,
+    lively::Palette,
+    sidebar::composer::tip,
+    window::BrowserWindow,
+};
+
+use super::{
+    super::{VisualTab, audio_button, group_tone, tab_control, tab_icon, workspace_badge},
+    Along, STRIP_ROW, TAB_ROW, TILE, controls, divider, expand_button, half, list_over_footer,
+    list_then_button,
+};
+
+pub(crate) fn collapsed(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    let active = browser.tabs.active().map(|tab| tab.id);
+    let pinned: Vec<_> = browser.tabs.visible().filter(|tab| tab.pinned).collect();
+    let many_workspaces = browser.workspace_names().count() > 1;
+    div()
+        .id("collapsed-rail")
+        .w(px(COLLAPSED_WIDTH))
+        .h_full()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .on_hover(cx.listener(|view, hovered, window, cx| view.hover_rail(*hovered, window, cx)))
+        .on_mouse_down(
+            gpui::MouseButton::Right,
+            cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
+                view.show_context(Popup::TabBar, event.position, window, cx);
+            }),
+        )
+        .child(controls(
+            expand_button(palette, cx),
+            half(
+                strip_tile("tile-groups", "tab-groups", "Tab groups", palette),
+                Along::Column,
+                false,
+            )
+            .on_click(
+                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::TabGroups, window, cx)),
+            ),
+            half(
+                strip_tile("tile-search", "tab-search", "Search tabs", palette),
+                Along::Column,
+                true,
+            )
+            .on_click(cx.listener(|view, _, window, cx| view.toggle_tab_search(window, cx))),
+        ))
+        .child(divider(palette))
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .px(px(RAIL_PAD))
+                .pt(px(RAIL_PAD))
+                .pb(px(GUTTER))
+                .when(!pinned.is_empty(), |rail| {
+                    rail.child(
+                        div()
+                            .flex_none()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.))
+                            .mb(px(RAIL_PAD))
+                            .children(
+                                pinned
+                                    .iter()
+                                    .map(|tab| pin_tile(tab, active, browser, palette, cx)),
+                            ),
+                    )
+                })
+                .child(list_over_footer(
+                    list_then_button(
+                        "collapsed-tabs",
+                        tiles(browser, palette, cx),
+                        new_tab_tile(palette, cx),
+                    ),
+                    // The workspace the tabs are in, when there is more than one.
+                    div().flex_none().when(many_workspaces, |foot| {
+                        foot.child(workspace_tile(browser, palette, cx))
+                    }),
+                )),
+        )
+}
+
+/// Tab groups and Tab search: a tile each, still to be rounded as the half of a pair.
+pub(super) fn strip_tile(
+    id: &'static str,
+    glyph: &'static str,
+    help: &'static str,
+    palette: Palette,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .w(px(TILE))
+        .h(px(STRIP_ROW))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(rgb(palette.surface))
+        .cursor_pointer()
+        .hover(move |style| style.bg(rgb(palette.wash)))
+        .child(icon(glyph, 16., palette.ink))
+        .tooltip(tip(help, palette))
+}
+
+/// A pinned tab, as a tile as big as the sidebar has room for.
+fn pin_tile(
+    tab: &Tab,
+    active: Option<browser_core::TabId>,
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    tab_control(
+        tab,
+        Some(tab.id) == active,
+        false,
+        browser.tabs.is_selected(tab.id),
+        palette,
+        cx,
+    )
+    .w(px(TILE))
+    .h(px(TILE))
+    .flex_none()
+    .justify_center()
+    .rounded(px(12.))
+    .bg(rgb(palette.surface))
+    .shadow(palette.tab_lift())
+    .child(tab_icon(tab, browser, 20., palette.ink, palette, false))
+}
+
+/// Each tab that is not pinned. A group that is folded is one tile, and the others are marked by
+/// their group's color.
+fn tiles(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Vec<AnyElement> {
+    let show_ring = browser.profile.preferences.performance.show_inactive_ring;
+    let slots: Vec<_> = browser
+        .tab_transitions
+        .iter()
+        .filter(|slot| !slot.tab.pinned)
+        .collect();
+    let mut folded = HashSet::new();
+    let mut tiles = Vec::new();
+    for slot in &slots {
+        match slot.tab.group.as_deref() {
+            Some(group) if browser.tabs.group_collapsed(group) => {
+                if folded.insert(group) {
+                    tiles.push(group_tile(group, &slots, palette, cx).into_any_element());
+                }
+            }
+            _ => tiles.push(tile(slot, browser, show_ring, palette, cx).into_any_element()),
+        }
+    }
+    tiles
+}
+
+fn tile(
+    slot: &VisualTab,
+    browser: &BrowserWindow,
+    show_ring: bool,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
+    let tab = &slot.tab;
+    let selected = slot.selected;
+    let control = tab_control(
+        tab,
+        selected,
+        slot.closing,
+        browser.tabs.is_selected(tab.id),
+        palette,
+        cx,
+    )
+    .w(px(TILE))
+    .h(px(TAB_ROW))
+    .flex_none()
+    .justify_center()
+    .when(selected, |tile| tile.shadow(palette.tab_lift()))
+    .child(tab_icon(
+        tab,
+        browser,
+        16.,
+        palette.muted,
+        palette,
+        show_ring,
+    ))
+    .when(tab.group.is_some(), |tile| {
+        tile.child(
+            div()
+                .absolute()
+                .left(px(0.))
+                .top(px(9.))
+                .bottom(px(9.))
+                .w(px(3.))
+                .rounded_full()
+                .bg(rgb(group_tone(tab.group_color))),
+        )
+    })
+    .when(tab.audible || tab.muted, |tile| {
+        tile.child(
+            div()
+                .absolute()
+                .right(px(1.))
+                .bottom(px(1.))
+                .child(audio_button(tab, palette, cx)),
+        )
+    });
+    // A tab that opens or closes grows or shrinks into its place, as it does in a row.
+    div()
+        .h(px(TAB_ROW * slot.extent))
+        .flex_none()
+        .when(slot.extent < 1., |clip| {
+            clip.overflow_hidden().opacity(slot.extent)
+        })
+        .child(control)
+}
+
+/// A folded group: one tile with the group's color. A click unfolds it.
+fn group_tile(
+    name: &str,
+    slots: &[&VisualTab],
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    let members = || {
+        slots
+            .iter()
+            .filter(|slot| slot.tab.group.as_deref() == Some(name))
+    };
+    let color = members()
+        .next()
+        .map_or(GroupColor::default(), |slot| slot.tab.group_color);
+    let selected = members().any(|slot| slot.selected && !slot.closing);
+    let count = members().filter(|slot| !slot.closing).count();
+    let label = SharedString::from(name.to_owned());
+    let toggled = name.to_owned();
+    div()
+        .id(label.clone())
+        .w(px(TILE))
+        .h(px(TAB_ROW))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(10.))
+        .cursor_pointer()
+        .when(selected, |tile| {
+            tile.bg(rgb(palette.surface)).shadow(palette.tab_lift())
+        })
+        .when(!selected, |tile| {
+            tile.hover(move |style| style.bg(rgb(palette.wash)))
+        })
+        .child(
+            div()
+                .size(px(14.))
+                .rounded_full()
+                .bg(rgb(group_tone(color))),
+        )
+        .tooltip(tip(format!("{label} · {count}"), palette))
+        .on_click(cx.listener(move |view, _, _, cx| {
+            view.tabs.toggle_group(&toggled);
+            cx.notify();
+        }))
+}
+
+/// The button that opens a tab.
+fn new_tab_tile(palette: Palette, cx: &Context<BrowserWindow>) -> Stateful<Div> {
+    div()
+        .id("rail-new-tab")
+        .mt(px(2.))
+        .w(px(TILE))
+        .h(px(TAB_ROW))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(10.))
+        .bg(rgb(palette.surface))
+        .cursor_pointer()
+        .hover(move |style| style.bg(rgb(palette.wash)))
+        .child(icon("plus", 15., palette.ink))
+        .tooltip(tip("New Tab", palette))
+        .on_click(cx.listener(|view, _, window, cx| view.request_new_tab(window, cx)))
+}
+
+/// With more than one workspace, the one the tabs belong to, at the foot of the sidebar. A click
+/// opens the list of workspaces in the flyout.
+fn workspace_tile(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Stateful<Div> {
+    let workspace = browser.tabs.workspace();
+    let name = browser
+        .workspace_names()
+        .nth(workspace)
+        .unwrap_or("Main")
+        .to_owned();
+    div()
+        .id("rail-workspace")
+        .w(px(TILE))
+        .h(px(TILE))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(10.))
+        .cursor_pointer()
+        .hover(move |style| style.bg(rgb(palette.wash)))
+        .child(workspace_badge(workspace, 26.))
+        .tooltip(tip(name, palette))
+        .on_click(
+            cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Workspaces, window, cx)),
+        )
+}

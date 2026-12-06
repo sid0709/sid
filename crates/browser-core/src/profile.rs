@@ -85,6 +85,10 @@ pub struct Profile {
     pub horizontal_tabs: bool,
     pub show_full_urls: bool,
     pub hide_tabs: bool,
+    /// The sidebar of vertical tabs shows only its icons, and opens over the page while the
+    /// pointer is on it. It is the sidebar's narrow state, apart from `hide_tabs`, which takes
+    /// the sidebar away.
+    pub collapse_tabs: bool,
     pub theme: Theme,
     pub accent: Option<u32>,
     pub show_home_button: bool,
@@ -120,6 +124,7 @@ impl Default for Profile {
             horizontal_tabs: false,
             show_full_urls: false,
             hide_tabs: false,
+            collapse_tabs: false,
             theme: Theme::default(),
             accent: None,
             show_home_button: false,
@@ -151,6 +156,7 @@ impl Profile {
             horizontal_tabs: self.horizontal_tabs,
             show_full_urls: self.show_full_urls,
             hide_tabs: self.hide_tabs,
+            collapse_tabs: self.collapse_tabs,
             show_home_button: self.show_home_button,
             show_download_button: self.show_download_button,
             bookmark_bar: self.bookmark_bar,
@@ -331,6 +337,30 @@ mod tests {
             serde_json::from_value(serde_json::to_value(profile).unwrap()).unwrap();
         assert!(stored.show_full_urls);
         assert!(stored.horizontal_tabs);
+    }
+
+    #[test]
+    fn the_sidebar_starts_wide_and_remembers_being_collapsed() {
+        // A profile saved before the sidebar could collapse has no such field: it is wide.
+        let mut profile: Profile = serde_json::from_str(r#"{"hide_tabs":true}"#).unwrap();
+        assert!(!profile.collapse_tabs);
+        assert!(profile.hide_tabs, "hiding the sidebar is its own choice");
+        profile.collapse_tabs = true;
+        let stored: Profile =
+            serde_json::from_value(serde_json::to_value(&profile).unwrap()).unwrap();
+        assert!(stored.collapse_tabs);
+        // A private window starts as the profile left the sidebar.
+        assert!(profile.incognito().collapse_tabs);
+        // A window commits the change it made, and not one it did not.
+        let before = Profile::default();
+        let mut edited = before.clone();
+        edited.collapse_tabs = true;
+        let mut disk = before.clone();
+        assert!(disk.apply_changes(&before, &edited));
+        assert!(disk.collapse_tabs);
+        let mut untouched = before.clone();
+        assert!(!untouched.apply_changes(&before, &before));
+        assert!(!untouched.collapse_tabs);
     }
 
     #[test]

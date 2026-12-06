@@ -15,6 +15,10 @@ use crate::{
 
 pub(crate) const GUTTER: f32 = 8.;
 pub(crate) const TABS_WIDTH: f32 = 248.;
+/// The sidebar with only its icons: a column of tiles, each `COLLAPSED_WIDTH - 2 * RAIL_PAD` wide.
+pub(crate) const COLLAPSED_WIDTH: f32 = 52.;
+/// The room between the sidebar's edge and what is in it, in every state it has.
+pub(crate) const RAIL_PAD: f32 = 8.;
 pub(crate) const PRIVATE_BADGE_WIDTH: f32 = 26.;
 pub(crate) const WORKSPACES: [(&str, &str, u32); 3] = [
     ("Main", "home", 0x7a5af8),
@@ -116,18 +120,77 @@ pub(crate) fn window_inset(window: &gpui::Window) -> f32 {
     }
 }
 
+/// What the sidebar of vertical tabs is: gone, narrow or wide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RailMode {
+    /// Taken away, so that the page has the whole width. The horizontal strip has no sidebar, and
+    /// counts as this too.
+    Hidden,
+    /// Only icons, under a toolbar that runs the width of the window. Hovering it opens the wide
+    /// sidebar over the page, which does not move.
+    Collapsed,
+    /// Wide, from the top of the window, with the toolbar beside it.
+    Expanded,
+}
+
+impl RailMode {
+    pub(crate) fn of(profile: &browser_core::Profile, horizontal: bool) -> Self {
+        if horizontal || profile.hide_tabs {
+            Self::Hidden
+        } else if profile.collapse_tabs {
+            Self::Collapsed
+        } else {
+            Self::Expanded
+        }
+    }
+
+    pub(crate) fn width(self) -> f32 {
+        match self {
+            Self::Hidden => 0.,
+            Self::Collapsed => COLLAPSED_WIDTH,
+            Self::Expanded => TABS_WIDTH,
+        }
+    }
+
+    /// Whether the toolbar runs over the sidebar, as the top row of the window, rather than
+    /// standing beside it. Then the window's buttons sit in the toolbar.
+    pub(crate) fn toolbar_on_top(self) -> bool {
+        self == Self::Collapsed
+    }
+
+    /// Whether going from `self` to `to` slides the sidebar's edge. Only the two modes whose
+    /// toolbar sits in the same place can slide: when the toolbar changes shape, a slide would
+    /// show the sidebar at widths it never has in either.
+    pub(crate) fn slides_to(self, to: Self) -> bool {
+        matches!(
+            (self, to),
+            (Self::Hidden, Self::Expanded) | (Self::Expanded, Self::Hidden)
+        )
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct RailMotion {
     change: Option<(Instant, f32)>,
 }
 
 impl RailMotion {
-    pub(crate) fn begin(&mut self, visible: bool) {
-        self.change = Some((Instant::now(), self.width(visible).0));
+    /// Moves the sidebar's edge from where it is now to the width of `to`, sliding if the two
+    /// modes can.
+    pub(crate) fn change(&mut self, from: RailMode, to: RailMode) {
+        self.change = from
+            .slides_to(to)
+            .then(|| (Instant::now(), self.width(from).0));
     }
 
-    pub(crate) fn width(&self, visible: bool) -> (f32, bool) {
-        let target = if visible { TABS_WIDTH } else { 0. };
+    /// The sidebar is where it goes, with nothing left to slide.
+    pub(crate) fn settle(&mut self) {
+        self.change = None;
+    }
+
+    /// The sidebar's width and whether it is still moving, when it is in `mode`.
+    pub(crate) fn width(&self, mode: RailMode) -> (f32, bool) {
+        let target = mode.width();
         let Some((start, from)) = self.change else {
             return (target, false);
         };
@@ -136,5 +199,64 @@ impl RailMotion {
             return (target, false);
         }
         (from + (target - from) * (1. - (1. - elapsed).powi(4)), true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use browser_core::Profile;
+
+    use super::*;
+
+    #[test]
+    fn the_profile_decides_the_mode_and_hiding_wins() {
+        let mut profile = Profile::default();
+        assert_eq!(RailMode::of(&profile, false), RailMode::Expanded);
+        profile.collapse_tabs = true;
+        assert_eq!(RailMode::of(&profile, false), RailMode::Collapsed);
+        profile.hide_tabs = true;
+        assert_eq!(RailMode::of(&profile, false), RailMode::Hidden);
+        // Tabs across the top, or a window too narrow for a sidebar, leave no sidebar at all.
+        profile.hide_tabs = false;
+        assert_eq!(RailMode::of(&profile, true), RailMode::Hidden);
+    }
+
+    #[test]
+    fn only_the_collapsed_sidebar_puts_the_toolbar_on_top() {
+        assert!(RailMode::Collapsed.toolbar_on_top());
+        assert!(!RailMode::Expanded.toolbar_on_top());
+        assert!(!RailMode::Hidden.toolbar_on_top());
+    }
+
+    #[test]
+    fn the_edge_slides_only_where_the_toolbar_stays_in_place() {
+        use RailMode::*;
+        assert!(Hidden.slides_to(Expanded) && Expanded.slides_to(Hidden));
+        for (from, to) in [
+            (Expanded, Collapsed),
+            (Collapsed, Expanded),
+            (Hidden, Collapsed),
+            (Collapsed, Hidden),
+        ] {
+            assert!(!from.slides_to(to), "{from:?} to {to:?} swaps at once");
+        }
+        let mut motion = RailMotion::default();
+        motion.change(Expanded, Collapsed);
+        assert_eq!(motion.width(Collapsed), (COLLAPSED_WIDTH, false));
+        motion.change(Hidden, Expanded);
+        let (width, moving) = motion.width(Expanded);
+        assert!(
+            moving && width < TABS_WIDTH,
+            "starts at the edge, not at the end"
+        );
+        // A change that does not slide ends one that is under way.
+        motion.change(Expanded, Collapsed);
+        assert_eq!(motion.width(Collapsed), (COLLAPSED_WIDTH, false));
+    }
+
+    #[test]
+    fn the_collapsed_tiles_fit_the_collapsed_width() {
+        assert_eq!(COLLAPSED_WIDTH - 2. * RAIL_PAD, 36.);
+        const { assert!(COLLAPSED_WIDTH < TABS_WIDTH) };
     }
 }

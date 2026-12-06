@@ -113,6 +113,7 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
         .enabled(can_read),
         Separator,
         layout(browser, window),
+        collapse(browser, window),
         Separator,
         Entry::item("Close", move |view, window, cx| view.close(id, window, cx))
             .shortcut("w", true, false),
@@ -308,6 +309,7 @@ pub(super) fn bar(browser: &BrowserWindow, window: &Window) -> Vec<Entry> {
         }),
         Separator,
         layout(browser, window),
+        collapse(browser, window),
         Separator,
         Entry::item("Task Manager", BrowserWindow::show_task_manager)
             .shortcut("\u{1b}", false, true),
@@ -381,6 +383,22 @@ fn saved_groups(browser: &BrowserWindow) -> Vec<Entry> {
             .collect(),
     ));
     entries
+}
+
+/// Narrows the sidebar to its icons, or widens it again. There is a sidebar to narrow only while
+/// the tabs are in one and it is not hidden.
+fn collapse(browser: &BrowserWindow, window: &Window) -> Entry {
+    let width = window.viewport_size().width.to_f64() as f32;
+    let in_a_sidebar = !browser.uses_horizontal_tabs(width) && !browser.profile.hide_tabs;
+    Entry::item(
+        if browser.profile.collapse_tabs {
+            "Expand Sidebar"
+        } else {
+            "Collapse Sidebar"
+        },
+        |view, _, cx| view.toggle_rail_collapsed(cx),
+    )
+    .enabled(in_a_sidebar)
 }
 
 fn layout(browser: &BrowserWindow, window: &Window) -> Entry {

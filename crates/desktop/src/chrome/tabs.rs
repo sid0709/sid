@@ -19,9 +19,14 @@ use crate::{
 use super::{popup::Popup, workspace_style};
 
 pub(crate) use horizontal::{HORIZONTAL_HEIGHT, HorizontalTabScroll, horizontal};
-pub(crate) use rail::vertical;
+pub(crate) use rail::{collapsed, flyout, vertical};
 pub(crate) use transitions::TabTransitions;
 use transitions::VisualTab;
+
+/// How far a row's icon is from its start. With the sidebar's padding it puts the icon in the
+/// middle of the collapsed sidebar, where that sidebar has the tab's tile: a tab's icon does not
+/// move as the sidebar widens.
+const ICON_INSET: f32 = 10.;
 
 /// The color a tab group or container is drawn in.
 pub(crate) fn group_tone(color: GroupColor) -> u32 {
@@ -101,7 +106,7 @@ fn row(
     .h(px(34.))
     .flex_none()
     .when(selected, |row| row.shadow(palette.tab_lift()))
-    .pl(px(10.))
+    .pl(px(ICON_INSET))
     .pr(px(4.))
     .gap(px(8.))
     .child(tab_icon(

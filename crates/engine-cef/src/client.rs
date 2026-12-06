@@ -12,7 +12,16 @@ pub(crate) use navigation::{open_from_tab, render_terminated};
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod keyboard;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub use keyboard::set_custom_shortcuts;
+
+/// Linux pages take their keys through the offscreen host, which has no table of the person's own
+/// keys, so they are accepted and ignored there. This keeps the call in `desktop` free of `cfg`.
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+pub fn set_custom_shortcuts(
+    _custom: Vec<(browser_core::KeyChord, browser_core::BrowserShortcut)>,
+) {
+}
 
 use std::sync::{
     Arc,
