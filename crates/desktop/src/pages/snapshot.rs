@@ -67,6 +67,9 @@ pub(crate) struct PageSnapshot {
     /// and the earlier copy an update kept.
     pub(super) update: crate::update::Notice,
     pub(super) tabs: Vec<(String, String)>,
+    /// What Chromium's task manager lists, as it was read last, for `sid://tasks`; and when.
+    pub(super) tasks: Vec<engine_cef::BrowserTask>,
+    pub(super) tasks_at: Option<std::time::Instant>,
 }
 
 impl PageSnapshot {
@@ -134,6 +137,8 @@ pub(super) fn snapshot(
         control: Default::default(),
         update: Default::default(),
         tabs: Vec::new(),
+        tasks: Vec::new(),
+        tasks_at: None,
     }
 }
 

@@ -1,3 +1,4 @@
+mod account;
 mod agent;
 mod agent_settings;
 mod autofill;
@@ -20,6 +21,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+pub use account::AccountPreferences;
 pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
 pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;
@@ -72,6 +74,7 @@ impl Default for ToolbarButtons {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BrowserPreferences {
+    pub account: AccountPreferences,
     pub home_url: String,
     pub open_startup_pages: bool,
     pub startup_pages: Vec<String>,
@@ -234,12 +237,12 @@ pub const USER_AGENTS: [(&str, &str, &str); 5] = [
     (
         "chrome-windows",
         "Chrome on Windows",
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
     ),
     (
         "chrome-mac",
         "Chrome on a Mac",
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
     ),
     (
         "safari-mac",
@@ -257,6 +260,34 @@ pub const USER_AGENTS: [(&str, &str, &str); 5] = [
         "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1",
     ),
 ];
+
+/// Matches a preset even if its reduced Chrome version has a different major number.
+pub fn user_agent_preset(agent: &str) -> Option<&'static str> {
+    let chrome = reduced_chrome(agent);
+    USER_AGENTS
+        .iter()
+        .find(|(_, _, known)| *known == agent || chrome.is_some() && chrome == reduced_chrome(known))
+        .map(|(key, _, _)| *key)
+}
+
+fn reduced_chrome(agent: &str) -> Option<(&str, &str)> {
+    let (prefix, version) = agent.split_once(" Chrome/")?;
+    let (major, suffix) = version.split_once('.')?;
+    (!major.is_empty()
+        && major.bytes().all(|byte| byte.is_ascii_digit())
+        && suffix.starts_with("0.0.0 "))
+    .then_some((prefix, suffix))
+}
+
+/// Only the exact presets previously shipped by Sid are upgraded on profile load.
+pub(crate) fn update_legacy_user_agent(agent: &mut String) {
+    if agent.contains(" Chrome/156.0.0.0 ")
+        && let Some(key) = user_agent_preset(agent)
+        && let Some((_, _, current)) = USER_AGENTS.iter().find(|(known, _, _)| *known == key)
+    {
+        *agent = (*current).to_owned();
+    }
+}
 
 /// A user agent a header can carry: printable ASCII, not too long.
 pub fn valid_user_agent(value: &str) -> bool {
@@ -290,6 +321,35 @@ pub fn site_origin(input: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_chrome_preset_ignores_only_the_major_version() {
+        let (key, _, preset) = USER_AGENTS[0];
+        assert_eq!(user_agent_preset(preset), Some(key));
+        assert_eq!(user_agent_preset(&preset.replace("/158.", "/160.")), Some(key));
+        assert_eq!(user_agent_preset(&preset.replace("/158.0.", "/158.1.")), None);
+        assert_eq!(user_agent_preset(&format!("{preset} Custom")), None);
+        assert_eq!(user_agent_preset(USER_AGENTS[2].2), Some(USER_AGENTS[2].0));
+    }
+
+    #[test]
+    fn loading_a_profile_updates_legacy_presets_but_keeps_custom_agents() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("profile.json");
+        let preset = USER_AGENTS[1].2;
+        let older = preset.replace("/158.", "/156.");
+        for (stored, loaded) in [
+            (older.clone(), preset.to_owned()),
+            (format!("{older} Custom"), format!("{older} Custom")),
+            (preset.replace("/158.", "/155."), preset.replace("/158.", "/155.")),
+        ] {
+            let mut profile = crate::Profile::default();
+            profile.preferences.web.user_agent = stored;
+            profile.save(&path).unwrap();
+            let profile = crate::Profile::load(&path).unwrap().unwrap();
+            assert_eq!(profile.preferences.web.user_agent, loaded);
+        }
+    }
 
     #[test]
     fn identities_are_checked_before_they_reach_a_header() {

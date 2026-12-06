@@ -6,14 +6,17 @@ mod execution;
 pub(crate) mod input;
 mod options;
 mod pictures;
+mod scheduled;
 mod search;
 mod talk;
 #[cfg(test)]
 mod tests;
 mod tools;
 
+pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
 pub(crate) use pictures::Picture;
+pub(crate) use scheduled::Started;
 pub(crate) use talk::Picked;
 
 use std::{
@@ -242,7 +245,10 @@ impl Run {
                 if let Some(reason) = self.load_failure.take() {
                     let _ = reply.send(Ok(json!({ "loadFailure": reason })));
                 } else if !self.navigating
-                    && tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
+                    && tabs
+                        .iter()
+                        .find(|tab| tab.id == self.tab)
+                        .is_some_and(|tab| tab.address == NEW_TAB)
                 {
                     let _ = reply.send(Ok(json!({ "startPage": true })));
                 } else {
@@ -271,7 +277,10 @@ impl Run {
             }
             Event::Navigate(command, reply) => {
                 if matches!(command, NavigationCommand::Back)
-                    && tabs.active().is_none_or(|tab| !tab.navigation.can_go_back)
+                    && tabs
+                        .iter()
+                        .find(|tab| tab.id == self.tab)
+                        .is_none_or(|tab| !tab.navigation.can_go_back)
                 {
                     let _ = reply.send(Err("The tab has no page to go back to.".into()));
                     return None;

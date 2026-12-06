@@ -1,0 +1,9 @@
+{
+  "cef": "158.0.7",
+  "chromium": "158.0.8127.108",
+  "driver": "158.0.8127.107",
+  "sha256": {
+    "win32": "5f3cde495a663eeb9699e6e6fe44f4c7b4a863b09bc8430dc5066f3d6a77f1c4",
+    "win64": "5367ef533d22c7ea7ce0e1f57ca557e9d165286313afe8f3e8e84ebbdb91fde1"
+  }
+}

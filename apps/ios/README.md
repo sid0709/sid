@@ -79,14 +79,24 @@ Other links the app opens: `sid://new-tab`, `sid://new-private-tab`, web links, 
 | `SID/Services` | the blocker's list updater, downloads (`WKDownload`), the network monitor |
 | `SID/UI/Browser`, `Tabs` | the browser screen, address bar, suggestions, menus, find bar, tab switcher, new tab page, prompts |
 | `SID/UI/Library`, `Settings` | bookmarks, history, reading list, downloads, Settings, and the sync screens (hidden while `syncEnabled()` is false) |
-| `SID/Resources` | `en.lproj` and `ko.lproj`: `Localizable.strings`, `.stringsdict` (plurals) and `InfoPlist.strings`. Generated, see below |
+| `SID/Resources`, `SID/Assets.xcassets` | `en.lproj` and `ko.lproj`: `Localizable.strings`, `.stringsdict` (plurals) and `InfoPlist.strings` (generated, see below); the app icon (a placeholder) |
 | `ShareExtension` | the "Open in Sid" extension |
+| `SIDTests` | unit tests, hosted by the app (see Tests) |
 | `Generated` | UniFFI output and the Rust libraries (git-ignored) |
 | `tools` | `sync_strings.py` and the iOS-only strings |
 | `Signing` | the default-browser entitlement, ready to switch on |
 | `Common.xcconfig`, `Build.xcconfig`, `Share.xcconfig` | build settings (shared, app, extension) |
 
 `SID.xcodeproj` uses synchronized folders for `SID/` and `ShareExtension/`: a new Swift file or resource in those folders is part of the target without editing the project.
+
+## Tests
+
+```sh
+xcrun simctl list devices available            # pick an iPhone simulator
+xcodebuild test -project apps/ios/SID.xcodeproj -scheme SID -destination 'platform=iOS Simulator,name=<a device from the list>' CODE_SIGNING_ALLOWED=NO
+```
+
+or Product > Test (Cmd-U) in Xcode. `SIDTests` is hosted by the app, so the app starts in the Simulator while they run. They cover the order of address-bar suggestions (the Android cases), the load-error mapping, the long-press hit test, both word tables with their plurals (every key in both languages, same placeholders, Korean really Korean), and a smoke test of the generated bindings and the Rust library (tabs and private tabs, address rules, bookmarks and history across a restart, HTTPS-first, error page escaping, download names, the blocker, sync off). `xcodebuild build-for-testing` compiles them; they have not been run. The rules behind the bridge are tested in Rust: `cargo test -p mobile-bridge`.
 
 ## Words
 
@@ -111,4 +121,5 @@ WebKit blocks only with rules compiled ahead. At start the app compiles the cont
 - Find in page uses `WKWebView.find`, which says only whether there is a match, so there is no "3 of 12" count.
 - Geolocation: WebKit asks for it itself and keeps its own choice, so Settings > Site permissions lists only camera and microphone decisions made in Sid.
 - Text size uses the page zoom (`pageZoom`), the same meaning as desktop's zoom.
-- Private tabs share one non-persistent website data store; it is dropped when the last private tab closes.
+- Private tabs share one non-persistent website data store; it is dropped when the last private tab closes. Files downloaded in a private tab are kept and listed, as on Android.
+- Not done: Home Screen quick actions, Handoff and Spotlight for the current page, a privacy manifest (`PrivacyInfo.xcprivacy`, needed for the App Store), reordering tabs by dragging (the card menu has "Move to start").

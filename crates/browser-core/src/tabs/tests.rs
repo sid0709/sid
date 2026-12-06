@@ -1,6 +1,24 @@
 use super::*;
 
 #[test]
+fn renderer_exit_stays_on_its_tab_until_a_reload() {
+    let mut tabs = Tabs::default();
+    let evicted = tabs.open("https://example.org/".into());
+    let crashed = tabs.open("https://example.com/".into());
+    tabs.apply(EngineEvent::Audible(evicted, true));
+    tabs.apply(EngineEvent::RendererTerminated(evicted, RendererExit::MemoryEviction));
+    tabs.apply(EngineEvent::RendererTerminated(crashed, RendererExit::Crash));
+    let states = || tabs.iter().map(|tab| (tab.renderer_exit, tab.audible)).collect::<Vec<_>>();
+    assert_eq!(states(), [(Some(RendererExit::MemoryEviction), false), (Some(RendererExit::Crash), false)]);
+
+    tabs.apply(EngineEvent::Navigation(evicted, Navigation { loading: true, ..Navigation::default() }));
+    assert_eq!(tabs.iter().next().unwrap().renderer_exit, None);
+    assert_eq!(tabs.active().unwrap().renderer_exit, Some(RendererExit::Crash));
+    tabs.clear_renderer_exit(crashed);
+    assert_eq!(tabs.active().unwrap().renderer_exit, None);
+}
+
+#[test]
 fn closing_background_and_active_tabs_preserves_selection() {
     let mut tabs = Tabs::default();
     let first = tabs.open(NEW_TAB.into());

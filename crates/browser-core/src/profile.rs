@@ -212,6 +212,7 @@ impl Profile {
         if let Some(history) = history::read(&history::path_for(path))? {
             profile.history = history;
         }
+        crate::preferences::update_legacy_user_agent(&mut profile.preferences.web.user_agent);
         Ok(Some(profile))
     }
 

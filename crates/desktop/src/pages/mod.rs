@@ -146,6 +146,8 @@ impl Pages {
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
             let vault = state.snapshot.vault.take();
+            let tasks = std::mem::take(&mut state.snapshot.tasks);
+            let tasks_at = state.snapshot.tasks_at;
             state.snapshot = snapshot(
                 profile,
                 agent_open,
@@ -157,6 +159,8 @@ impl Pages {
             state.snapshot.status = status;
             state.snapshot.private_rows = records;
             state.snapshot.vault = vault;
+            state.snapshot.tasks = tasks;
+            state.snapshot.tasks_at = tasks_at;
             state.snapshot.google_pending = google_pending;
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
@@ -183,6 +187,21 @@ impl Pages {
 
     pub(crate) fn set_shields(&self, shields: crate::app::shields::View) {
         self.lock().snapshot.shields = shields;
+    }
+
+    /// The rows of Chromium's task manager, for the task manager page.
+    pub(crate) fn set_tasks(&self, tasks: Vec<engine_cef::BrowserTask>) {
+        let mut state = self.lock();
+        state.snapshot.tasks = tasks;
+        state.snapshot.tasks_at = Some(std::time::Instant::now());
+    }
+
+    /// Whether the task manager page's rows are older than `age`, or were never read.
+    pub(crate) fn tasks_older_than(&self, age: std::time::Duration) -> bool {
+        self.lock()
+            .snapshot
+            .tasks_at
+            .is_none_or(|at| at.elapsed() >= age)
     }
 
     pub(crate) fn set_shield_report(&self, report: browser_core::ShieldReport) {

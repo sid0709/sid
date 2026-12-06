@@ -6,8 +6,10 @@
 
 mod browser_run;
 mod history;
+mod unattended;
 
 pub(super) use browser_run::{DraftPage, Journey};
+pub(super) use unattended::{conduct_unattended, prepare_folder};
 
 use browser_run::{Drafting, Leg, browse};
 use history::{COMPACT_WAIT, Outcome, conversation_for_browser, run_folder, summarize};

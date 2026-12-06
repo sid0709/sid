@@ -35,7 +35,7 @@ pub use host::capture::CapturePolicy;
 pub use host::macos::capture::set_window_capture_excluded;
 pub use host::{OverlayRect, Viewport};
 pub use page_bridge::{FillField, PageEvent};
-pub use policy::set_managed_policy;
+pub use policy::{allows_sync, set_managed_policy};
 pub use runtime::{
     BrowserTask, EnergySaver, Engine, ExtensionsPage, MessagePump, MixedContent, PageCertificate,
     ProxyRoute, Runtime, Startup, Storage,

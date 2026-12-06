@@ -81,6 +81,8 @@ pub(crate) enum Operation {
     SetUiLanguage(browser_core::UiLanguage),
     RevealLicenses,
     SetBlockAutoplay(bool),
+    /// Ends a process of the task manager page's list.
+    EndTask(i64),
     /// The cap on the memory of page scripts, in megabytes, from the next launch; zero is none.
     SetJsHeapLimit(u32),
     /// Chrome style (on) or Alloy style (off) for the pages made from the next launch.
@@ -129,6 +131,18 @@ impl State {
                 };
                 self.snapshot.block_autoplay = enabled;
                 Operation::SetBlockAutoplay(enabled)
+            }
+            ("end-task", id) if !self.snapshot.guest => {
+                // Only a process the page listed, and Chromium lets be ended.
+                let Some(id) = id.parse::<i64>().ok().filter(|id| {
+                    self.snapshot
+                        .tasks
+                        .iter()
+                        .any(|task| task.id == *id && task.can_end)
+                }) else {
+                    return false;
+                };
+                Operation::EndTask(id)
             }
             ("js-heap-limit", value) if !self.snapshot.guest => {
                 let Some(megabytes) = limits::js_heap_limit(value) else {

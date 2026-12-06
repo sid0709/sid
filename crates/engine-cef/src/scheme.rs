@@ -232,11 +232,11 @@ wrap_request_handler! {
         fn on_render_process_terminated(
             &self,
             _browser: Option<&mut Browser>,
-            _status: TerminationStatus,
+            status: TerminationStatus,
             _error_code: c_int,
             _error_string: Option<&CefString>,
         ) {
-            crate::client::render_terminated(&self.events);
+            crate::client::render_terminated(&self.events, status);
         }
 
         fn resource_request_handler(

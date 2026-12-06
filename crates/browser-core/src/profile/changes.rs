@@ -41,6 +41,8 @@ impl Profile {
             search_engine,
             restore_session,
             site_preferences,
+            preferences.account.server,
+            preferences.account.sync,
             preferences.home_url,
             preferences.open_startup_pages,
             preferences.startup_pages,
@@ -129,6 +131,19 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::Profile;
+
+    #[test]
+    fn account_choices_are_opt_in_and_are_committed() {
+        let previous: Profile = serde_json::from_str("{}").unwrap();
+        assert!(previous.preferences.account.server.is_empty());
+        assert!(previous.preferences.account.sync.is_empty());
+        let mut edited = previous.clone();
+        edited.preferences.account.server = "https://sync.example".into();
+        edited.preferences.account.sync.insert("bookmarks".into());
+        let mut stored = previous.clone();
+        assert!(stored.apply_changes(&previous, &edited));
+        assert_eq!(stored.preferences.account, edited.preferences.account);
+    }
 
     #[test]
     fn a_windows_privacy_and_ai_choices_are_committed() {

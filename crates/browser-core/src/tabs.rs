@@ -9,7 +9,9 @@ mod split;
 
 use std::collections::BTreeMap;
 
-use crate::{EngineEvent, NEW_TAB, Navigation, Session, navigation_address, session::TabDetails};
+use crate::{
+    EngineEvent, NEW_TAB, Navigation, RendererExit, Session, navigation_address, session::TabDetails,
+};
 
 pub use containers::{CONTAINERS, container_color};
 pub use groups::{GroupColor, SavedGroup};
@@ -42,8 +44,8 @@ pub struct Tab {
     pub container: Option<String>,
     /// Whether the page is playing sound right now.
     pub audible: bool,
-    /// Whether the page's renderer ended unexpectedly and has not loaded again since.
-    pub crashed: bool,
+    /// Why the page's renderer ended, until the page is loaded again.
+    pub renderer_exit: Option<RendererExit>,
 }
 
 impl Tab {
@@ -208,7 +210,7 @@ impl Tabs {
             last_viewed_day: None,
             container: None,
             audible: false,
-            crashed: false,
+            renderer_exit: None,
         });
         // A new tab is shown, which ends the picking unless the change keeps it.
         self.selection.clear();
@@ -276,7 +278,7 @@ impl Tabs {
             | EngineEvent::Navigation(id, _)
             | EngineEvent::Inactive(id, _)
             | EngineEvent::Audible(id, _)
-            | EngineEvent::Crashed(id) => *id,
+            | EngineEvent::RendererTerminated(id, _) => *id,
             _ => return false,
         };
         let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) else {
@@ -287,13 +289,16 @@ impl Tabs {
             EngineEvent::Title(_, title) => tab.title = title,
             EngineEvent::Navigation(_, navigation) => {
                 if navigation.loading {
-                    tab.crashed = false;
+                    tab.renderer_exit = None;
                 }
                 tab.navigation = navigation;
             }
             EngineEvent::Inactive(_, inactive) => tab.inactive = inactive,
             EngineEvent::Audible(_, audible) => tab.audible = audible,
-            EngineEvent::Crashed(_) => tab.crashed = true,
+            EngineEvent::RendererTerminated(_, reason) => {
+                tab.renderer_exit = Some(reason);
+                tab.audible = false;
+            }
             _ => return false,
         }
         true

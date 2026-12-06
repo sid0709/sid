@@ -1,0 +1,71 @@
+//! Korean for what Sid says on Windows and Linux: the Windows Hello prompt, the keyring, the
+//! notification-area icon and its menu, the jump list, sharing and the default-browser steps.
+//! Written in the words Chrome, Edge and Whale use on those systems.
+
+pub(super) fn word(english: &str) -> Option<&'static str> {
+    Some(match english {
+        // Windows Hello, before a saved card is filled or saved passwords are shown.
+        "Fill a saved card in Sid." => "Sid에서 저장된 카드를 입력합니다.",
+        "Windows Hello or a PIN is needed to fill a saved card, and this PC has neither set up." => {
+            "저장된 카드를 입력하려면 Windows Hello 또는 PIN이 필요하지만, 이 PC에는 둘 다 설정되어 있지 않습니다."
+        }
+        "Windows Hello or a PIN is needed to see saved passwords, and this PC has neither set up." => {
+            "저장된 비밀번호를 보려면 Windows Hello 또는 PIN이 필요하지만, 이 PC에는 둘 다 설정되어 있지 않습니다."
+        }
+        "Windows Hello or a PIN is needed to unlock a private window, and this PC has neither set up." => {
+            "시크릿 창의 잠금을 해제하려면 Windows Hello 또는 PIN이 필요하지만, 이 PC에는 둘 다 설정되어 있지 않습니다."
+        }
+        "Card autofill was cancelled." => "카드 자동 입력이 취소되었습니다.",
+        "Cancelled: saved passwords stay hidden." => "취소됨: 저장된 비밀번호는 계속 숨겨집니다.",
+        "The private window stays locked." => "시크릿 창이 계속 잠겨 있습니다.",
+        // The line of the Windows Hello prompt: what Sid is about to do.
+        "Sid is trying to copy a saved password." => "Sid에서 저장된 비밀번호를 복사하려고 합니다.",
+        "Sid is trying to copy a verification code." => "Sid에서 인증 코드를 복사하려고 합니다.",
+        "Sid is trying to show a saved password." => "Sid에서 저장된 비밀번호를 표시하려고 합니다.",
+        "Sid is trying to export saved passwords." => {
+            "Sid에서 저장된 비밀번호를 내보내려고 합니다."
+        }
+        "Sid is trying to fill a verification code." => "Sid에서 인증 코드를 입력하려고 합니다.",
+        "Sid is trying to unlock a private window." => {
+            "Sid에서 시크릿 창의 잠금을 해제하려고 합니다."
+        }
+        // What Windows says when Windows Hello cannot be asked.
+        "This PC has no Windows Hello device and no PIN is set up." => {
+            "이 PC에는 Windows Hello 장치가 없고 PIN도 설정되어 있지 않습니다."
+        }
+        "Windows Hello is not set up for this account. Add a PIN in Settings > Accounts > Sign-in options." => {
+            "이 계정에는 Windows Hello가 설정되어 있지 않습니다. 설정 > 계정 > 로그인 옵션에서 PIN을 추가하세요."
+        }
+        "Windows Hello is turned off by your organization." => {
+            "조직에서 Windows Hello를 사용하지 않도록 설정했습니다."
+        }
+        "Windows Hello is busy. Try again in a moment." => {
+            "Windows Hello를 사용 중입니다. 잠시 후 다시 시도하세요."
+        }
+        "Too many wrong tries. Try again later." => {
+            "잘못 입력한 횟수가 너무 많습니다. 나중에 다시 시도하세요."
+        }
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::word;
+
+    #[test]
+    fn the_windows_hello_sentences_have_korean() {
+        for english in [
+            "Fill a saved card in Sid.",
+            "Card autofill was cancelled.",
+            "Cancelled: saved passwords stay hidden.",
+            "The private window stays locked.",
+            "Sid is trying to export saved passwords.",
+            "Sid is trying to unlock a private window.",
+            "Windows Hello is busy. Try again in a moment.",
+        ] {
+            assert!(word(english).is_some(), "{english}");
+        }
+        assert_eq!(word("Something else"), None);
+    }
+}

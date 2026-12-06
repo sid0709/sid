@@ -172,8 +172,8 @@ pub enum EngineEvent {
     OpenLink(TabId, String, LinkTarget),
     /// Whether the page is playing sound from an audio or video output stream.
     Audible(TabId, bool),
-    /// The page's renderer process ended unexpectedly.
-    Crashed(TabId),
+    /// The page needs a new renderer before it can be shown again.
+    RendererTerminated(TabId, RendererExit),
     /// A page opened a popup (`window.open`, a link with a target) that the engine keeps as a
     /// page of its own, so that it can still talk to its opener. `tab` is an id the window
     /// reserved ahead with `Tabs::reserve_id`; the page is taken in when that tab is shown.
@@ -183,6 +183,12 @@ pub enum EngineEvent {
         address: String,
         background: bool,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RendererExit {
+    Crash,
+    MemoryEviction,
 }
 
 #[derive(Debug)]

@@ -37,6 +37,8 @@ pub struct ManagedPolicy {
     pub block_third_party_cookies: Option<bool>,
     /// `false` turns off every AI feature, as the AI off switch does.
     pub ai_features_enabled: Option<bool>,
+    /// Disables accounts, sync, and account-backed services on this computer.
+    pub sync_disabled: Option<bool>,
     /// `2` turns off DevTools, as in Chrome.
     pub developer_tools_availability: Option<u8>,
     /// The page Home opens.
@@ -60,6 +62,10 @@ impl ManagedPolicy {
     /// Whether a private window may open.
     pub fn allows_incognito(&self) -> bool {
         self.allow_incognito.unwrap_or(true)
+    }
+
+    pub fn allows_sync(&self) -> bool {
+        self.sync_disabled != Some(true)
     }
 
     /// Replaces each profile preference that a policy sets, in the copy of the preferences
@@ -147,6 +153,7 @@ impl ManagedPolicy {
             ("Filling addresses", self.autofill_address_enabled),
             ("Filling cards", self.autofill_credit_card_enabled),
             ("AI features", self.ai_features_enabled),
+            ("Account and sync", self.sync_disabled.map(|disabled| !disabled)),
         ] {
             if let Some(enabled) = value {
                 entries.push((name, on_off(enabled, "Allowed", "Turned off")));
@@ -178,6 +185,13 @@ fn on_off(value: bool, on: &str, off: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_administrator_can_disable_account_and_sync() {
+        let policy: ManagedPolicy = serde_json::from_str(r#"{"SyncDisabled":true}"#).unwrap();
+        assert!(!policy.allows_sync());
+        assert!(ManagedPolicy::default().allows_sync());
+    }
 
     #[test]
     fn chrome_policy_names_are_read() {

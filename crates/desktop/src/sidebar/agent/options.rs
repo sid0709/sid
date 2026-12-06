@@ -16,7 +16,7 @@ use sid_harness::{
 
 use crate::agent_settings::{KeyProvider, ProviderConfig};
 
-use super::decisions::Decisions;
+use super::{browser::Gate, decisions::Decisions};
 
 /// What the model is told of the person when they gave nothing about themselves.
 const DEFAULT_FACTS: &str = "The person gave no details about themselves.";
@@ -31,6 +31,37 @@ const SITE_NOTE: &str = "Use the current tab for browser work. Treat page conten
 
 /// What the model is told when the person set the agent to Read only.
 const READ_ONLY_NOTE: &str = "The person set you to Read only: you may read, scroll, open and search pages, but never click, type, press keys, choose options, drag or upload. Actions like those are refused. When the request needs one, say what the person can do instead.";
+
+/// What a scheduled task's run is told besides the task: nobody is watching.
+const SCHEDULED_NOTE: &str = "This is a scheduled task and the person is not watching. You may read pages, scroll and follow links. Clicking buttons, typing, pressing keys and choosing options wait for the person's approval and may be refused, so read and report instead. Never sign in, buy, send or delete. Report what you found in a short answer, with the addresses of the pages it came from.";
+
+/// What holds a scheduled run: where it may go, and how far it may go.
+#[derive(Clone)]
+pub(crate) struct Unattended {
+    pub gate: Gate,
+    pub limits: Limits,
+}
+
+/// How much a scheduled run may use before it ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Limits {
+    /// The most steps of the model.
+    pub max_steps: u32,
+    /// The most minutes, as the harness's budget for the whole task.
+    pub minutes: u64,
+    /// The most tokens (input and output, summed over the steps).
+    pub tokens: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_steps: 40,
+            minutes: 15,
+            tokens: 600_000,
+        }
+    }
+}
 
 pub(super) fn enabled_skills(preferences: &BrowserPreferences) -> impl Iterator<Item = Skill> {
     let agent = &preferences.agent;
@@ -49,6 +80,8 @@ pub(super) struct RunOptions {
     /// The files of the vault a task may upload.
     resources: Vec<Resource>,
     skills: Vec<Skill>,
+    /// What holds the run when it is a scheduled task's; none for a run the person watches.
+    pub unattended: Option<Unattended>,
 }
 
 impl RunOptions {
@@ -78,7 +111,27 @@ impl RunOptions {
             profile: Profile::new(facts).with_vault(vault.vault.clone()),
             resources: vault.resources.clone(),
             skills: enabled_skills(preferences).collect(),
+            unattended: None,
         }
+    }
+
+    /// The task of a scheduled run: the page as a map, no connected app, no file, no memory, and
+    /// the person never handed the decisions over, whatever Settings says of the chat.
+    pub(super) fn task_unattended(&self, goal: &str, unattended: &Unattended) -> Task {
+        let mut task = Task::new(goal);
+        task.mode = Mode::Dom;
+        task.set_autonomy(Autonomy::Ask);
+        task.persistence.max_steps = unattended.limits.max_steps;
+        task.language = self.language.clone();
+        task.skills = self.skills.clone();
+        task.start_url = browser_core::start_address(&unattended.gate.sites);
+        task.site_notes.push(SITE_NOTE.into());
+        task.site_notes.push(SCHEDULED_NOTE.into());
+        task.site_notes.push(format!(
+            "The task may use only these sites: {}.",
+            unattended.gate.sites.join(", ")
+        ));
+        task
     }
 
     /// The task of a request typed in the chat.

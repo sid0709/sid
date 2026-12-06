@@ -1,14 +1,15 @@
 //! The local user check before a saved card is filled, or saved passwords are shown, copied or
 //! exported. The details are read only after it passes. The platform modules under presence/
-//! ask the user: Touch ID or the Mac password on macOS; Windows and Linux have no check yet, so
-//! cards fill as before and passwords stay hidden.
+//! ask the user: Touch ID or the Mac password on macOS, Windows Hello or a PIN on Windows. Linux
+//! has no desktop-wide way to ask, so cards fill as before and passwords stay hidden there.
 
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 use macos as os;
 
-#[cfg(target_os = "windows")]
+// Tests build this on every host: it only calls `platform_windows`, which exists everywhere.
+#[cfg(any(target_os = "windows", test))]
 mod windows;
 #[cfg(target_os = "windows")]
 use windows as os;

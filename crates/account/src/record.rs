@@ -74,13 +74,25 @@ pub fn random_id() -> String {
     b64_encode(crypto::random_bytes::<16>())
 }
 
-fn aad(account_id: &str, collection: Collection, record_id: &str, schema: u16) -> Vec<u8> {
-    let mut aad = b"sid-rec-v1".to_vec();
+/// What a record's ciphertext is bound to (protocol 3.5): where it lives, which schema it has, when it was written
+/// and whether it is a deletion. The server cannot move a record, relabel it, give an old version a new time, or
+/// turn a record into a deletion (or the reverse) without the ciphertext failing to open.
+fn aad(
+    account_id: &str,
+    collection: Collection,
+    record_id: &str,
+    schema: u16,
+    updated_at: u64,
+    deleted: bool,
+) -> Vec<u8> {
+    let mut aad = b"sid-rec-v2".to_vec();
     for part in [account_id, collection.name(), record_id] {
         aad.extend_from_slice(&(part.len() as u16).to_be_bytes());
         aad.extend_from_slice(part.as_bytes());
     }
     aad.extend_from_slice(&schema.to_be_bytes());
+    aad.extend_from_slice(&updated_at.to_be_bytes());
+    aad.push(u8::from(deleted));
     aad
 }
 
@@ -115,23 +127,31 @@ pub fn seal_record(
     if !is_valid_id(&record.id) {
         return Err(Error::Invalid("record id"));
     }
-    let payload = if record.deleted {
-        String::new()
+    // A deletion is sealed too (an empty content), so that only a holder of the account key can make one.
+    let json = if record.deleted {
+        Zeroizing::new(Vec::new())
     } else {
-        let json = Zeroizing::new(
+        Zeroizing::new(
             serde_json::to_vec(&record.data).map_err(|_| Error::Invalid("record content"))?,
-        );
-        let padded = Zeroizing::new(pad(&json));
-        let sealed = crypto::seal(
-            key.collection_key(collection.name()).as_bytes(),
-            &aad(account_id, collection, &record.id, record.schema),
-            &padded,
-        )?;
-        if sealed.len() > MAX_PAYLOAD {
-            return Err(Error::Invalid("record too large"));
-        }
-        b64_encode(sealed)
+        )
     };
+    let padded = Zeroizing::new(pad(&json));
+    let sealed = crypto::seal(
+        key.collection_key(collection.name()).as_bytes(),
+        &aad(
+            account_id,
+            collection,
+            &record.id,
+            record.schema,
+            record.updated_at,
+            record.deleted,
+        ),
+        &padded,
+    )?;
+    if sealed.len() > MAX_PAYLOAD {
+        return Err(Error::Invalid("record too large"));
+    }
+    let payload = b64_encode(sealed);
     Ok(WireRecord {
         id: record.id.clone(),
         updated_at: record.updated_at,
@@ -151,23 +171,34 @@ pub fn open_record(
     collection: Collection,
     wire: &WireRecord,
 ) -> Result<PlainRecord> {
-    if wire.deleted {
-        return Ok(PlainRecord {
-            id: wire.id.clone(),
-            updated_at: wire.updated_at,
-            device: wire.device.clone(),
-            deleted: true,
-            schema: wire.schema,
-            data: Value::Null,
-        });
-    }
     let sealed = b64_decode(&wire.payload)?;
     let padded = crypto::open(
         key.collection_key(collection.name()).as_bytes(),
-        &aad(account_id, collection, &wire.id, wire.schema),
+        &aad(
+            account_id,
+            collection,
+            &wire.id,
+            wire.schema,
+            wire.updated_at,
+            wire.deleted,
+        ),
         &sealed,
     )?;
     let json = unpad(&padded)?;
+    if wire.deleted {
+        return if json.is_empty() {
+            Ok(PlainRecord {
+                id: wire.id.clone(),
+                updated_at: wire.updated_at,
+                device: wire.device.clone(),
+                deleted: true,
+                schema: wire.schema,
+                data: Value::Null,
+            })
+        } else {
+            Err(Error::Crypto("a deletion with content"))
+        };
+    }
     let data: Value =
         serde_json::from_slice(json).map_err(|_| Error::Crypto("record content is not JSON"))?;
     Ok(PlainRecord {
@@ -264,20 +295,47 @@ mod tests {
     }
 
     #[test]
-    fn a_tombstone_has_no_payload_and_needs_no_key() {
+    fn a_deletion_is_sealed_too_so_the_server_cannot_make_one() {
         let plain = PlainRecord::tombstone(random_id(), 5, 1);
         let wire = seal_record(&key(), "acct", Collection::History, &plain).unwrap();
         assert!(wire.deleted);
-        assert!(wire.payload.is_empty());
-        let opened = open_record(
-            &AccountKey::from_bytes([9; 32]),
-            "acct",
-            Collection::History,
-            &wire,
-        )
-        .unwrap();
+        assert!(!wire.payload.is_empty());
+        let opened = open_record(&key(), "acct", Collection::History, &wire).unwrap();
         assert!(opened.deleted);
         assert_eq!(opened.data, Value::Null);
+        // Without the key a deletion does not open: a server cannot invent one...
+        assert!(
+            open_record(
+                &AccountKey::from_bytes([9; 32]),
+                "acct",
+                Collection::History,
+                &wire
+            )
+            .is_err()
+        );
+        // ...or make a live record into one, or the reverse, or change when it happened.
+        let mut forged = wire.clone();
+        forged.payload = String::new();
+        assert!(open_record(&key(), "acct", Collection::History, &forged).is_err());
+        let live = seal_record(&key(), "acct", Collection::History, &record()).unwrap();
+        let mut turned = live.clone();
+        turned.deleted = true;
+        assert!(open_record(&key(), "acct", Collection::History, &turned).is_err());
+        let mut revived = wire.clone();
+        revived.deleted = false;
+        assert!(open_record(&key(), "acct", Collection::History, &revived).is_err());
+        let mut later = wire.clone();
+        later.updated_at += 1;
+        assert!(open_record(&key(), "acct", Collection::History, &later).is_err());
+    }
+
+    #[test]
+    fn an_old_version_cannot_be_given_a_newer_time() {
+        let wire = seal_record(&key(), "acct", Collection::Bookmarks, &record()).unwrap();
+        let mut replay = wire.clone();
+        replay.updated_at = wire.updated_at + 60_000;
+        assert!(open_record(&key(), "acct", Collection::Bookmarks, &replay).is_err());
+        assert!(open_record(&key(), "acct", Collection::Bookmarks, &wire).is_ok());
     }
 
     #[test]

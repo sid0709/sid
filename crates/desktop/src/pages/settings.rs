@@ -33,6 +33,7 @@ mod sections;
 mod shields;
 mod start_page;
 mod system;
+mod tasks;
 mod text;
 pub(super) mod theme;
 mod transfer;

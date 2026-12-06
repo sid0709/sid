@@ -258,10 +258,7 @@ fn identity(agent: &str, zone: &str) -> String {
     let chosen = if agent.is_empty() {
         "default"
     } else {
-        browser_core::USER_AGENTS
-            .iter()
-            .find(|(_, _, known)| *known == agent)
-            .map_or("custom", |(key, _, _)| key)
+        browser_core::user_agent_preset(agent).unwrap_or("custom")
     };
     let mut choices = vec![("default", "Sid (as it is)")];
     choices.extend(

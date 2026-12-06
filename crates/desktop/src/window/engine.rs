@@ -16,6 +16,7 @@ impl BrowserWindow {
         self.refresh_shared_profile(cx);
         self.close_ai_when_off(window, cx);
         self.watch_shield_counts(cx);
+        self.publish_tasks();
         if self.refresh_extensions(false) {
             cx.notify();
         }

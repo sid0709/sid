@@ -92,6 +92,8 @@ mod ureq_transport {
     fn agent(proxy: Option<ureq::Proxy>) -> ureq::Agent {
         ureq::Agent::config_builder()
             .http_status_as_error(false)
+            // Credentials and proofs are only for the person's chosen account origin.
+            .max_redirects(0)
             .user_agent(concat!("sid-account/", env!("CARGO_PKG_VERSION")))
             .proxy(proxy)
             .build()

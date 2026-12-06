@@ -6,6 +6,7 @@ use cef::{CefString, ImplBrowserHost as _, ImplTaskManager as _, TaskInfo, task_
 use super::Engine;
 use crate::{Viewport, devtools::DevToolsPanel};
 
+#[derive(Clone, Debug)]
 pub struct BrowserTask {
     pub id: i64,
     pub title: String,

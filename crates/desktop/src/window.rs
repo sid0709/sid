@@ -24,6 +24,7 @@ pub(crate) mod tab_drag;
 mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
+mod tasks;
 
 pub(crate) mod drag;
 mod navigation;

@@ -91,6 +91,13 @@ pub(super) fn run(
                 .map_err(|error| error.to_string())?,
         };
         browser.check()?;
+        // A scheduled run has a number of tokens to use, summed over its steps.
+        if let Some(left) = &mut journey.tokens_left {
+            *left = left.saturating_sub(step.usage.input_tokens + step.usage.output_tokens);
+            if *left == 0 {
+                return Err(t("The task used up the tokens a scheduled task may use.").into());
+            }
+        }
         if !step.resource_events.is_empty() {
             browser.event(Event::Resources(std::mem::take(&mut step.resource_events)));
         }

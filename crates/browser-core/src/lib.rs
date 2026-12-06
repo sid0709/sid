@@ -28,7 +28,7 @@ pub use cookies::cookie_created_since;
 pub use download_safety::{DownloadWarning, download_warning};
 pub use engine::{
     BrowserShortcut, EditCommand, EngineEvent, LinkTarget, Navigation, NavigationCommand,
-    PageMedia, PageMenu, PermissionPrompt,
+    PageMedia, PageMenu, PermissionPrompt, RendererExit,
 };
 pub use history_digest::history_digest;
 pub use internal::{
@@ -47,7 +47,7 @@ pub use preferences::{
     ShieldPreferences, SitePermission, SitePreferences, SiteRule, SiteSearch, StartMotion,
     TRANSLATION_LANGUAGES, ThemeTint, TintColor, ToolbarButtons, USER_AGENTS, UiLanguage,
     WebPreferences, automatic_download_type, model_id, remote_debugging_port, shield_host,
-    site_origin, translation_language, valid_time_zone, valid_user_agent,
+    site_origin, translation_language, user_agent_preset, valid_time_zone, valid_user_agent,
 };
 pub use preferences::{
     CPU_SLOWDOWNS, CustomNetwork, JS_HEAP_CHOICES_MB, MAX_JS_HEAP_MB, MAX_KBPS, MAX_LATENCY_MS,

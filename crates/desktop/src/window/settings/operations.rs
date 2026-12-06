@@ -119,6 +119,11 @@ impl BrowserWindow {
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
                 }
+                Operation::EndTask(id) => {
+                    engine_cef::Engine::end_browser_task(id);
+                    self.internal_pages
+                        .set_tasks(engine_cef::Engine::browser_tasks());
+                }
                 Operation::SetJsHeapLimit(megabytes) => {
                     cx.global_mut::<crate::app::RuntimeSettings>()
                         .set_js_heap_limit(megabytes);

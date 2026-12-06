@@ -9,6 +9,8 @@ Written before any run: nothing here was seen working. The old iOS prototype (ab
 
 No simulator was booted and no device was used. Rust tests of the bridge were not changed (`cargo test -p mobile-bridge`).
 
+A second agent then read the code for bugs without running it (the same limits) and found eleven; all were fixed: a page that opens a window (`target=_blank`) no longer goes through the opener's HTTPS-first and blocker logic, the web view is opaque again (plain pages were black on black in Dark Mode), scrolling the suggestions no longer closes the address editor, the link sheet runs its action after it has closed (the share sheet could not open over it), cancelling a download is also finished from its own completion handler, "Download image" and "Save to Photos" fetch with the page's cookies and referrer in a session that keeps nothing, a JavaScript or sign-in dialog waits for a sheet that is opening or closing, a tab that never commits (Stop, a download) no longer stays "loading", pages whose process iOS ended in the background are loaded when they come forward, a window's blocker flags follow its opener, and the share extension uses a predicate rule (a dictionary rule may need every key to hold).
+
 | id | name | status | what changed and how | what is left |
 |---|---|---|---|---|
 | `b:mobile` (iOS half) | iOS app on bridge v2 | partial (not run) | Everything below. Builds and links for iPhone and Simulator. | The first run; the owner's checks 1-30; an app icon; App Store requirements (privacy manifest, screenshots) |
@@ -33,6 +35,7 @@ No simulator was booted and no device was used. Rust tests of the bridge were no
 - **Text size** is `pageZoom` (a page zoom like desktop's), not a text-only scale, so the setting means the same on all three platforms.
 - **Cookies**: Android's "block third-party cookies" switch is not shown; iOS always prevents cross-site tracking.
 - **Library and Settings screens draw their own short messages**, because the browser's toast would sit behind them.
+- **The share extension's activation rule is a predicate** (a URL or plain text attachment), not the dictionary keys, which Apple may combine with "and"; if "Open in Sid" is not listed in Safari's share sheet, check this first, then Edit Actions.
 - **Share extension opens the app by selector** on `UIApplication` found in the responder chain; this is how other browsers' extensions do it and is not Apple-documented for share extensions.
 - **The old prototype is gone** (its sources were replaced); the library file it saved is read by the bridge, or moved aside as `library.json.unreadable` when the bridge cannot read it, and never overwritten.
 - The Simulator Rust target (`aarch64-apple-ios-sim`) was installed by the owner's go-ahead during the stream; the first builds used the device SDK only.

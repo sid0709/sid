@@ -2,6 +2,7 @@
 
 mod devtools;
 mod panel;
+mod platform;
 mod script;
 mod settings;
 mod start;
@@ -292,7 +293,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| panel::word(english))
                 .or_else(|| start::word(english))
                 .or_else(|| script::word(english))
-                .or_else(|| devtools::word(english));
+                .or_else(|| devtools::word(english))
+                .or_else(|| platform::word(english));
         }
     })
 }

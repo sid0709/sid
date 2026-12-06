@@ -133,7 +133,7 @@ impl Tabs {
             last_viewed_day: None,
             container: saved.container.clone(),
             audible: false,
-            crashed: false,
+            renderer_exit: None,
         }
     }
 
@@ -277,10 +277,10 @@ impl Tabs {
         &self.window_name
     }
 
-    /// Forgets that the tab's page crashed, once it is being loaded again.
-    pub fn clear_crashed(&mut self, id: TabId) {
+    /// Forgets the renderer's termination once a reload has been requested.
+    pub fn clear_renderer_exit(&mut self, id: TabId) {
         if let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) {
-            tab.crashed = false;
+            tab.renderer_exit = None;
         }
     }
 

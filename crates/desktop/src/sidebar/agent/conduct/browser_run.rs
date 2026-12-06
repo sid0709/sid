@@ -52,6 +52,8 @@ pub(in crate::sidebar::agent) struct Journey {
     pub waiting: Option<String>,
     /// Where a yes the person gives is kept, and the request it is given for.
     keeping: Option<(PathBuf, String)>,
+    /// The tokens a scheduled run may still use, when it is one.
+    pub tokens_left: Option<u64>,
 }
 
 impl Journey {
@@ -168,7 +170,18 @@ pub(super) fn browse(
     let cancelled = &*window.cancelled;
     let mut browser = TabBrowser::new(window.events.clone(), window.cancelled.clone())
         .with_vault(job.kit.clone())
-        .reading_only(job.options.settings.read_only);
+        .reading_only(job.options.settings.read_only)
+        .with_gate(
+            job.options
+                .unattended
+                .as_ref()
+                .map(|unattended| unattended.gate.clone()),
+        );
+    journey.tokens_left = job
+        .options
+        .unattended
+        .as_ref()
+        .map(|unattended| unattended.limits.tokens);
     // A run that goes on with the chat works on the page as it is when it already shows where the
     // run starts: opening it again would lose what was typed on it.
     if let Some(url) = &task.start_url
@@ -224,7 +237,12 @@ pub(super) fn browse(
 fn agent(options: &RunOptions, model: &str, folder: &Path) -> Agent {
     let config = Config {
         history_tokens: history_budget(model),
-        answer_waits: true,
+        // Nobody is there to answer a scheduled run's question for a detail; and it has a clock.
+        answer_waits: options.unattended.is_none(),
+        budget: options
+            .unattended
+            .as_ref()
+            .map(|unattended| Duration::from_secs(unattended.limits.minutes * 60)),
         ..Config::default()
     };
     let mut agent = Agent::new(config, Box::new(options.client(model)))

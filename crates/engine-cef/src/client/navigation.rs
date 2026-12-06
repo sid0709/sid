@@ -2,7 +2,7 @@
 
 use std::os::raw::c_int;
 
-use browser_core::{EngineEvent, LinkTarget, navigation_address};
+use browser_core::{EngineEvent, LinkTarget, RendererExit, navigation_address};
 use cef::*;
 
 use super::Events;
@@ -32,9 +32,16 @@ pub(crate) fn open_from_tab(
     1
 }
 
-/// The renderer ended unexpectedly. The shell shows the tab as crashed, and it may reload it.
-pub(crate) fn render_terminated(events: &Events) {
-    events.send(EngineEvent::Crashed(events.id()));
+pub(crate) fn render_terminated(events: &Events, status: TerminationStatus) {
+    events.send(EngineEvent::RendererTerminated(events.id(), renderer_exit(status)));
+}
+
+fn renderer_exit(status: TerminationStatus) -> RendererExit {
+    if status == TerminationStatus::EVICTED_FOR_MEMORY {
+        RendererExit::MemoryEviction
+    } else {
+        RendererExit::Crash
+    }
 }
 
 // The request handler of a page that has no internal pages, so no shields either.
@@ -70,15 +77,36 @@ wrap_request_handler! {
         fn on_render_process_terminated(
             &self,
             _browser: Option<&mut Browser>,
-            _status: TerminationStatus,
+            status: TerminationStatus,
             _error_code: c_int,
             _error_string: Option<&CefString>,
         ) {
-            render_terminated(&self.events);
+            render_terminated(&self.events, status);
         }
     }
 }
 
 pub(crate) fn handler(events: Events) -> RequestHandler {
     Links::new(events)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_proactive_memory_reclamation_is_an_eviction() {
+        assert_eq!(
+            renderer_exit(TerminationStatus::EVICTED_FOR_MEMORY),
+            RendererExit::MemoryEviction,
+        );
+        for status in [
+            TerminationStatus::PROCESS_CRASHED,
+            TerminationStatus::PROCESS_OOM,
+            TerminationStatus::PROCESS_WAS_KILLED,
+            TerminationStatus::LAUNCH_FAILED,
+        ] {
+            assert_eq!(renderer_exit(status), RendererExit::Crash);
+        }
+    }
 }

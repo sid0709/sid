@@ -51,7 +51,7 @@ impl Tabs {
             last_viewed_day: None,
             container,
             audible: false,
-            crashed: false,
+            renderer_exit: None,
         };
         match source {
             Some(index) => self.pages.insert(index + 1, tab),

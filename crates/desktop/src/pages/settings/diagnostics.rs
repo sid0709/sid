@@ -55,6 +55,13 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
             library::tabs(url, snap),
             "",
         ),
+        "tasks" => make(
+            "Task manager",
+            "gauge",
+            "What each tab and part of Sid is using, updated every second.",
+            super::tasks::page(snap),
+            super::tasks::SCRIPT,
+        ),
         "prefs-internals" => make(
             "Browser preferences",
             "gear",
