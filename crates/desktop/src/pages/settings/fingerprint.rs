@@ -37,7 +37,7 @@ fn protection(level: FingerprintLevel, engine_supports: bool) -> String {
         .collect();
     row(
         "Fingerprint protection",
-        "Adds noise to the canvas, WebGL and audio readings that pages use to recognize this computer, and reports at most 8 processor cores. Strong also limits fonts and voices and reports 4 cores and a common screen size. It does not hide your IP address, is not as strong as Tor Browser, and cannot stop every kind of fingerprinting. Pages that open afterward are covered; restart Sid to be sure.",
+        "Adds noise to the canvas, WebGL and audio readings that pages use to recognize this computer, and reports at most 8 processor cores. Strong also limits fonts, adds the usual Chrome speech voices, and reports 4 cores and a common screen size. It does not hide your IP address, is not as strong as Tor Browser, and cannot stop every kind of fingerprinting. Pages that open afterward are covered; restart Sid to be sure.",
         &popup(
             "fingerprint",
             "privacy",
@@ -102,7 +102,7 @@ mod tests {
             "noise",
             "canvas, WebGL and audio",
             "at most 8 processor cores",
-            "Strong also limits fonts and voices",
+            "Strong also limits fonts, adds the usual Chrome speech voices",
             "4 cores and a common screen size",
             "does not hide your IP address",
             "not as strong as Tor Browser",

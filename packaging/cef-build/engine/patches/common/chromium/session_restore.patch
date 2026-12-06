@@ -36,3 +36,15 @@ diff --git chrome/browser/sessions/session_service.cc chrome/browser/sessions/se
  }
  
  bool SessionService::RestoreIfNecessary(const StartupTabs& startup_tabs,
+diff --git chrome/browser/sessions/BUILD.gn chrome/browser/sessions/BUILD.gn
+--- chrome/browser/sessions/BUILD.gn
++++ chrome/browser/sessions/BUILD.gn
+@@ -83,6 +83,8 @@ source_set("impl") {
+   ]
+ 
+   deps = [
++    # Sid: session_service.cc includes CEF's build flags (session_restore.patch).
++    "//cef/libcef/features:buildflags",
+     "//chrome/browser:buildflags",
+     "//chrome/browser/glic",
+     "//chrome/browser/lifetime",

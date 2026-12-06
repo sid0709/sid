@@ -336,9 +336,19 @@ class CheckTests(unittest.TestCase):
             (engine / "src" / "common" / "cef" / "libcef" / "browser" / "sid" / "x.cc").write_text(
                 '#include "base/there.h"\n#include "base/gone.h"\n#include "cef/libcef/browser/sid/sid_hooks.h"\n'
                 '#include "foo/bar.mojom.h"\n#include "third_party/skia/include/core/SkImage.h"\n#include <vector>\n#include "local.h"\n')
-            problems = cp.check_includes(es.Version.parse(NEW), fetcher_for(served, folder), engine, lambda text: None)
+            problems = cp.check_includes(es.Version.parse(NEW), fetcher_for(served, folder), engine, lambda text: None, engine / "patches")
             self.assertEqual(len(problems), 1)
             self.assertIn("base/gone.h", problems[0])
+
+    def test_a_header_that_a_patch_adds_an_include_of_is_checked_too(self):
+        served = world({}, {"base/there.h": "x\n"})
+        patch = SID_PATCH.replace("+  y = sid::Noise(y);\n", '+  y = sid::Noise(y);\n+#include "base/moved.h"\n+#include "base/there.h"\n')
+        with tempfile.TemporaryDirectory() as folder:
+            engine = self.make_engine(folder, patch)
+            problems = cp.check_includes(es.Version.parse(NEW), fetcher_for(served, folder), engine, lambda text: None, engine / "patches")
+            self.assertEqual(len(problems), 1)
+            self.assertIn("noise.patch", problems[0])
+            self.assertIn("base/moved.h", problems[0])
 
     def test_the_hints_name_a_variable_that_is_nowhere_else_in_the_file(self):
         served = world({}, {"src/b.cc": BASE})

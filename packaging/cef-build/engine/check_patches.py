@@ -196,12 +196,17 @@ def own_header_paths(engine: Path) -> set:
     return paths
 
 
-def check_includes(version: es.Version, fetcher: es.Fetcher, engine: Path, say) -> List[str]:
+def check_includes(version: es.Version, fetcher: es.Fetcher, engine: Path, say, patches: Optional[Path] = None) -> List[str]:
+    """Every header that Sid's own files include, and every header that a patch adds an #include of, must exist at the version."""
     own = own_header_paths(engine)
     problems = []
     seen = set()
-    for file in sid_files(engine):
-        for header in re.findall(r'^\s*#\s*include\s+"([^"]+)"', file.read_text(errors="replace"), re.M):
+    sources = [(file.name, file.read_text(errors="replace")) for file in sid_files(engine)]
+    for patch in sorted((patches or PATCHES).rglob("*.patch")) if (patches or PATCHES).is_dir() else []:
+        added = "\n".join(line[1:] for line in patch.read_text(errors="replace").splitlines() if line.startswith("+") and not line.startswith("+++"))
+        sources.append((patch.name, added))
+    for name, text in sources:
+        for header in re.findall(r'^\s*#\s*include\s+"([^"]+)"', text, re.M):
             if header in seen or header in own or "/" not in header:
                 continue
             seen.add(header)
@@ -212,8 +217,8 @@ def check_includes(version: es.Version, fetcher: es.Fetcher, engine: Path, say) 
             if header.startswith("include/"):
                 continue  # CEF's public headers: the generated version header is the only one used, and it is allowed above.
             if fetch_text(fetcher, version, header) is None:
-                problems.append(f"{file.name}: #include \"{header}\" is not in Chromium or CEF at {version.chromium}")
-    say(f"{len(seen)} headers included by Sid's own files: " + (paint("32", "all exist") if not problems else paint("31;1", f"{len(problems)} missing")))
+                problems.append(f"{name}: #include \"{header}\" is not in Chromium or CEF at {version.chromium}")
+    say(f"{len(seen)} headers included by Sid's own files and patches: " + (paint("32", "all exist") if not problems else paint("31;1", f"{len(problems)} missing")))
     for problem in problems:
         say(f"  {problem}")
     return problems
