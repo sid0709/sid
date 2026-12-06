@@ -12,7 +12,7 @@
 | [Toggle hardware acceleration](#perf-gpu_toggle) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 | [User-set RAM/CPU/network limits](#perf-limits) | 🟡 | — | — | 🟡 | — | — | — | ❔ |
 | [Plays H.264/AAC and DRM (Widevine/FairPlay) video](#perf-proprietary_codecs) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **58** | **75** | **83** | **92** | **42** | **50** | **67** | **50** |
+| **Score** | **75** | **75** | **83** | **92** | **42** | **50** | **67** | **50** |
 
 ## Details
 

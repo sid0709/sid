@@ -31,7 +31,7 @@
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | 🟡 | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | ✅ | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **84** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **88** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 

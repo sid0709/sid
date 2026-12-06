@@ -15,7 +15,7 @@
 | [Address / contact autofill](#fill-address) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
 | [Payment card autofill](#fill-cards) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Works with 1Password/Bitwarden-style managers](#fill-third_party) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **78** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
+| **Score** | **83** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
 
 ## Details
 

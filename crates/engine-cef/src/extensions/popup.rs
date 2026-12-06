@@ -202,16 +202,23 @@ mod mac {
         opened: Instant,
         seen_key: Cell<bool>,
         placed: Cell<(f64, f64)>,
+        /// The page this popup belongs to (`CefBrowser::GetIdentifier`), when Sid's own engine can
+        /// be told: its "current window" is that page's window (`sid_engine.h`).
+        owner: Option<i32>,
+        /// The popup page's own browser id once the engine was told of it.
+        attached: Cell<Option<i32>>,
     }
 
     impl ExtensionPopup {
         /// Opens the popup page at `address` under `anchor` (a point of Sid's window, in points
-        /// from its top left), in the storage of `context`.
+        /// from its top left), in the storage of `context`. `owner` is the page the popup belongs
+        /// to, where the engine can be told.
         pub(crate) fn open(
             parent: WindowHandle<'_>,
             anchor: (i32, i32),
             address: &str,
             context: &mut RequestContext,
+            owner: Option<i32>,
         ) -> io::Result<Self> {
             let host = host_window(parent)
                 .ok_or_else(|| io::Error::other("Sid's window is not an AppKit window."))?;
@@ -240,6 +247,8 @@ mod mac {
                 opened: Instant::now(),
                 seen_key: Cell::new(false),
                 placed: Cell::new((0.0, 0.0)),
+                owner,
+                attached: Cell::new(None),
             };
             popup.place();
             Ok(popup)
@@ -280,6 +289,7 @@ mod mac {
             if self.window.shared().gone() || self.state.escape.get() {
                 return false;
             }
+            self.attach_to_owner();
             if self.state.size.get() != self.placed.get() {
                 self.place();
             }
@@ -291,7 +301,26 @@ mod mac {
             true
         }
 
+        /// Tells Sid's own engine, once the popup's browser exists, whose popup it is, so that the
+        /// extension's `chrome.tabs.query({currentWindow: true})` finds the page and not the
+        /// popup. Tried once; stock CEF has nothing to tell.
+        fn attach_to_owner(&self) {
+            let Some(owner) = self.owner else { return };
+            if self.attached.get().is_some() {
+                return;
+            }
+            if let Some(browser) = self.window.shared().browser() {
+                let id = browser.identifier();
+                if crate::sid_engine::actions::attach_popup(id, owner) {
+                    self.attached.set(Some(id));
+                }
+            }
+        }
+
         pub(crate) fn close(&self) {
+            if let Some(id) = self.attached.take() {
+                crate::sid_engine::actions::detach_popup(id);
+            }
             self.window.close();
         }
     }

@@ -16,7 +16,7 @@
 | [Import data from other browsers](#sync-import) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Export bookmarks/passwords/data](#sync-export) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Back up or move a whole profile](#sync-profile_transfer) | 🟡 | — | — | — | 🟡 | ✅ | — | — |
-| **Score** | **75** | **55** | **85** | **75** | **75** | **90** | **80** | **65** |
+| **Score** | **80** | **55** | **85** | **75** | **75** | **90** | **80** | **65** |
 
 ## Details
 

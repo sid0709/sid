@@ -19,7 +19,7 @@
 | [Side panel for tools / web apps / bookmarks](#cust-side_panel) | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | 🟡 |
 | [Default fonts and font size](#cust-fonts) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Mouse gestures (beyond swipe back/forward)](#cust-gestures) | 🟡 | — | 🧩 | 🟡 | 🟡 | 🧩 | — | ❔ |
-| **Score** | **69** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
+| **Score** | **77** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
 
 ## Details
 

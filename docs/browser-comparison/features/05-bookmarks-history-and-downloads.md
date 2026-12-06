@@ -19,7 +19,7 @@
 | [Warns about or blocks dangerous downloads](#lib-download_safety) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Drag a finished download into other apps](#lib-download_drag) | 🟡 | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Choose download folder or ask each time](#lib-download_location) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **77** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
+| **Score** | **85** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
 
 ## Details
 

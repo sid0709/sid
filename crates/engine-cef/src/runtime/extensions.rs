@@ -86,8 +86,18 @@ impl Engine {
                 .context
                 .clone()
                 .ok_or_else(|| io::Error::other("This profile is not ready."))?;
-            let popup =
-                crate::extensions::ExtensionPopup::open(parent, anchor, &address, &mut context)?;
+            // Where Sid's own engine can be told, the page in front is the popup's owner.
+            let owner = self
+                .has_extension_actions()
+                .then(|| self.active_browser_id())
+                .flatten();
+            let popup = crate::extensions::ExtensionPopup::open(
+                parent,
+                anchor,
+                &address,
+                &mut context,
+                owner,
+            )?;
             *self.extension_popup.borrow_mut() = Some(popup);
             Ok(())
         }

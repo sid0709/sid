@@ -37,7 +37,7 @@ pub use cookies::cookie_created_since;
 pub use download_safety::{DownloadWarning, download_warning};
 pub use engine::{
     BrowserShortcut, EditCommand, EngineEvent, LinkTarget, Navigation, NavigationCommand,
-    PageMedia, PageMenu, PermissionPrompt, RendererExit,
+    PageMedia, PageMenu, PageMenuItem, PermissionPrompt, RendererExit,
 };
 pub use gestures::{
     Clock as MenuClock, DEFAULT_THRESHOLD as GESTURE_DEFAULT_THRESHOLD, Direction as GestureDirection,

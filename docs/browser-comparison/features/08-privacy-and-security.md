@@ -28,7 +28,7 @@
 | [Telemetry off or user-controllable](#priv-telemetry) | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | [Auto-hide or auto-reject cookie banners](#priv-cookie_banner) | ✅ | — | 🧩 | 🧩 | 🧩 | 🧩 | ✅ | ❔ |
 | [Lock private tabs / profile / passwords with Touch ID etc.](#priv-lock) | ✅ | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
-| **Score** | **75** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
+| **Score** | **84** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
 
 ## Details
 
@@ -220,7 +220,7 @@
 
 `priv.vpn`
 
-- **Sid** — No
+- **Sid** — No: Not required: owner decision, 2026-12-06
 - **sid-browser** — No: No VPN (substituted by per-profile proxies)
 - **Chrome** — No: No built-in VPN †
 - **Edge** 🟡 Partial: Edge Secure Network: personal MS account, 5GB free per month, region restrictions, unavailable on managed devices ([explore.microsoft.com](<https://explore.microsoft.com/en-us/edge/features/edge-secure-network-vpn>))

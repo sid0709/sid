@@ -54,6 +54,29 @@ pub struct PageMenu {
     pub suggestions: Vec<String>,
     /// The video or audio under the pointer, if any.
     pub media: Option<PageMedia>,
+    /// The entries extensions added to this menu (`chrome.contextMenus`), which Chromium made and
+    /// which only Chromium can run: the engine keeps the menu's callback until one is chosen
+    /// (`Engine::run_page_menu_command`) or the menu is let go (`Engine::cancel_page_menu`).
+    pub extensions: Vec<PageMenuItem>,
+}
+
+/// An entry of a page menu that Chromium made for an extension.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PageMenuItem {
+    /// An entry that runs: `command` is Chromium's number for it, which the engine hands back.
+    Command {
+        command: i32,
+        label: String,
+        enabled: bool,
+        /// A check box or radio button that is on.
+        checked: bool,
+    },
+    Separator,
+    /// Entries under a title (an extension that adds several is shown under its name).
+    Submenu {
+        label: String,
+        items: Vec<PageMenuItem>,
+    },
 }
 
 /// A video or audio element the page menu was opened on, and its state.

@@ -4,13 +4,13 @@
 
 ## Sid
 
-148 of 194 non-platform features supported, score 81.
+147 of 194 non-platform features supported, score 86.
 
 - **Name:** Sid
 - **Vendor:** Personal development project (Sid)
-- **Engine:** Chromium 156.0.8078.100 / CEF 156.0.31 (minimal) + own Rust and GPUI 0.2.2 UI. CEF native view on macOS and Windows, offscreen rendering on Linux
-- **Platforms:** macOS (13.0+) is the main desktop target. Windows and Linux archives are built by `packaging/build.py` but have not been run. iOS/iPadOS (one universal app) and Android are WebView-based apps with bookmarks and visit history, and no AI on mobile
-- **License:** MIT OR Apache-2.0 per Cargo metadata (publish=false). LICENSE file and public distribution unverified
+- **Engine:** Chromium 158.0.8127.108 / CEF 158.0.7 (minimal, since 2026-12-06; 156 before) + own Rust and GPUI 0.2.2 UI. CEF native view on macOS and Windows, offscreen rendering on Linux
+- **Platforms:** macOS (13.0+) is the main desktop target. Windows and Linux archives are built by `packaging/build.py` and their code type-checks from the Mac (2026-12-06), but neither has been run. iOS/iPadOS (one universal app, rewritten on 2026-12-06: it builds for the iPhone and Simulator SDKs, never run) and Android (never compiled here) are WebView-based apps, and have no AI on mobile
+- **License:** `LICENSE` is a temporary proprietary text (chosen by the owner on 2026-12-06, who does not plan to share the source); Cargo metadata still says MIT OR Apache-2.0 with publish=false; `THIRD_PARTY.md` carries the notices of others
 - **Price:** Free. AI features incur usage fees on your own OpenRouter or OpenAI API key
 - **Version:** workspace 0.1.0, HEAD 3805e531ebb5ea362d9fba5893dfc70d34223102 (committed 2026-12-04 13:49), CEF 156.0.31 / Chromium 156.0.8078.100
 - **AI name:** Sid Agent (⌘K Agent Panel · Full Agent)
@@ -42,11 +42,11 @@
 - Link handling: on macOS a page's popup (sign-in, payment) now becomes a tab right after its opener and keeps `window.opener`; on Windows and Linux it still opens as a new tab with the opener severed (2026-12-04, compiled, not run). ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run.
 - Gaps in everyday basics: hard reload, ⌘1–9, the back/forward list and the menus' ⌘P, ⌥⌘U, ⇧⌘D, ⇧⌘B and ⇧Esc shortcuts work as of 2026-12-04 (compiled, not run). Search suggestions are off by default, and there is no macOS Edit or Window menu.
 - Data safety: the session is written as tabs change (at most every 2 seconds), and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history keeps 10,000 pages, and the sample tabs and bookmarks come only with `SID_DEMO=1` (2026-12-04, compiled, not run).
-- Downloads, security and distribution: downloads can be paused, resumed, canceled and retried, and programs and plain-HTTP files wait for Keep or Discard (2026-12-04, compiled, not run); a dangerous site warning from two free lists but no Google Safe Browsing, an optional background check that only notes a newer release (off by default), and a signature check on updates that waits for a release key no one has made yet (2026-12-06, compiled, not run); Settings > About installs an update only when asked. The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
-- Passwords and extensions: a save/update bar and strong password generation as of 2026-12-04 (compiled, not run); no TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
-- AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.
+- Downloads, security and distribution: downloads can be paused, resumed, canceled and retried, and programs and plain-HTTP files wait for Keep or Discard (2026-12-04, compiled, not run); a dangerous site warning from two free lists but no Google Safe Browsing, an optional background check that only notes a newer release (off by default), and a signature check on updates that waits for a release key no one has made yet (2026-12-06, compiled, not run); Settings > About installs an update only when asked. The macOS bundle is ad-hoc signed (not notarized) until there is a Developer ID; the signing steps, a build script for a codec-enabled CEF and a drag-out of finished downloads (macOS and Windows) are written, built, not run (2026-12-06), and H.264/AAC plays only in the custom CEF build the owner makes at the end (DRM stays out).
+- Passwords and extensions: a save/update bar and strong password generation as of 2026-12-04 (compiled, not run); no TOTP, and no trace of passkey settings. Extensions work in normal tabs, with the Store button saying Add to Sid, a manager in Settings and pinned toolbar buttons, because pages are in Chrome's runtime style on macOS and Windows; this is built, not run (2026-12-06), and badges and `onClicked` need Sid's own CEF build.
+- AI constraints: OpenRouter/OpenAI key required (no local models), a Runs panel for up to three runs in background tabs, scheduled tasks, record and replay and dictation (built, not run, 2026-12-06), and Google integration requires the user to supply OAuth client environment variables and is read-only.
 - Unfinished UI: wired up or hidden as of 2026-12-04 (compiled, not run): sid:// pages without a panel say so, settings search lists only real features, and the Full Agent's microphone, Today and demo show only in the demo.
-- Accessibility and localization: menus and bars can be Korean as of 2026-12-04 (compiled, not run), the rest of the UI is English, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
+- Accessibility and localization: menus, bars, the Settings pages, the agent panel and the start page can be Korean as of 2026-12-04 and 2026-12-06 (compiled, not run), a few prompts and feed messages are English, screen reader support of its own GPUI screens is unverified, and spelling correction suggestions are missing from its own right-click menu.
 
 ### Features outside the table
 

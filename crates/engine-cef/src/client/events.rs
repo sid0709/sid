@@ -1,6 +1,7 @@
 use std::{cell::RefCell, rc::Rc, sync::mpsc::Sender};
 
 use browser_core::{EngineEvent, TabId};
+use cef::RunContextMenuCallback;
 
 use super::permissions::Permissions;
 use crate::popups::PopupLink;
@@ -23,6 +24,10 @@ struct Target {
     /// The origin a web app's window stays on, when this page belongs to one: a link to another
     /// origin that the person follows is handed to the shell instead of being followed here.
     scope: Option<String>,
+    /// What runs the entry of the page menu that the person picks (an extension's), until the menu
+    /// is settled: Chromium waits for it. Dropping it, which is what a new menu, a retarget and
+    /// the page's end do, cancels the menu.
+    menu: Option<RunContextMenuCallback>,
 }
 
 impl Events {
@@ -42,6 +47,7 @@ impl Events {
                 silenced: false,
                 store_words: true,
                 scope: None,
+                menu: None,
             })),
             navigation,
         )
@@ -80,6 +86,7 @@ impl Events {
             silenced: false,
             store_words,
             scope,
+            menu: None,
         };
     }
 
@@ -103,6 +110,19 @@ impl Events {
 
     pub(crate) fn popups(&self) -> PopupLink {
         self.0.borrow().popups.clone()
+    }
+
+    /// Keeps the callback of the page menu Chromium is waiting on. The one held before is dropped,
+    /// which cancels that menu.
+    pub(crate) fn hold_menu(&self, callback: RunContextMenuCallback) {
+        let before = self.0.borrow_mut().menu.replace(callback);
+        // Dropped here, after the borrow ended: cancelling makes Chromium call back.
+        drop(before);
+    }
+
+    /// The callback of the page menu, if one waits: whoever takes it settles the menu.
+    pub(crate) fn take_menu(&self) -> Option<RunContextMenuCallback> {
+        self.0.borrow_mut().menu.take()
     }
 
     pub(crate) fn silence(&self) {

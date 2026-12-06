@@ -45,6 +45,7 @@ pub use runtime::{
 };
 pub use runtime_style::chrome_style_active;
 pub use scheme::{Extension, InternalPage, InternalRequest};
+pub use sid_engine::actions::{ActionSnapshot, ExtensionAction, RunOutcome};
 
 #[cfg(target_os = "linux")]
 pub use offscreen::{InputModifiers, PaintFrame, PaintFrames, PointerButton, PointerState};

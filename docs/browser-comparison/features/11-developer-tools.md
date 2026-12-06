@@ -14,7 +14,7 @@
 | [Drive the browser from a first-party CLI](#dev-cli) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | 🟡 | — | ✅ |
 | [HTTP API or MCP server so other agents/tools drive the browser](#dev-agent_api) | ✅ | ✅ | ✅ | 🟡 | ✅ | 🟡 | — | ✅ |
 | [chrome:// / sid:// style internal diagnostic pages](#dev-builtin_pages) | 🟡 | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
-| **Score** | **69** | **75** | **94** | **88** | **75** | **88** | **75** | **75** |
+| **Score** | **75** | **75** | **94** | **88** | **75** | **88** | **75** | **75** |
 
 ## Details
 

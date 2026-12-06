@@ -17,6 +17,8 @@
 //! is not loaded yet); Linux `dlsym` over the global scope (libcef.so is linked into Sid);
 //! Windows `GetModuleHandleA("libcef.dll")` and `GetProcAddress`.
 
+pub mod actions;
+
 use std::sync::OnceLock;
 
 use serde_json::Value;
@@ -24,6 +26,10 @@ use serde_json::Value;
 /// The engine can blur and level what pages measure (`sid.identity`, canvas, WebGL, audio, cores,
 /// fonts, voices, screen).
 pub const FINGERPRINT: &str = "fingerprint";
+
+/// The engine can report an extension button's badge, title and icon and press it as Chrome does
+/// (see [`actions`]).
+pub const EXTENSION_ACTIONS: &str = "extension-actions";
 
 /// The longest text taken for an engine's description; a real one is a hundred bytes.
 const MAX_INFO_BYTES: usize = 16 * 1024;
@@ -89,6 +95,12 @@ pub fn engine_info() -> Option<&'static EngineInfo> {
 /// Whether the engine of this process has `feature`; false on stock CEF.
 pub fn supports(feature: &str) -> bool {
     engine_info().is_some_and(|info| info.has_feature(feature))
+}
+
+/// The address of the engine's exported function `name`, or None where the engine does not have it
+/// (stock CEF, or CEF not loaded yet). The caller says what the function is: see [`actions`].
+pub(crate) fn symbol(name: &std::ffi::CStr) -> Option<*mut std::ffi::c_void> {
+    platform::symbol(name)
 }
 
 /// How a look for the engine's description came out.
@@ -205,6 +217,26 @@ mod platform {
         }
         Lookup::NotLoaded
     }
+
+    /// The address of `name` in the loaded framework, found the way `lookup` finds the engine's
+    /// description.
+    pub(super) fn symbol(name: &std::ffi::CStr) -> Option<*mut c_void> {
+        for path in framework_paths() {
+            let Ok(path) = CString::new(path.as_os_str().as_bytes()) else {
+                continue;
+            };
+            // SAFETY: as in `lookup`: `RTLD_NOLOAD` loads nothing, the handle lives as long as the
+            // process, and `name` is a NUL-terminated string.
+            let handle = unsafe { dlopen(path.as_ptr(), RTLD_LAZY | RTLD_NOLOAD) };
+            if handle.is_null() {
+                continue;
+            }
+            // SAFETY: `handle` is a live handle.
+            let address = unsafe { dlsym(handle, name.as_ptr()) };
+            return (!address.is_null()).then_some(address);
+        }
+        None
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -228,6 +260,13 @@ mod platform {
         }
         // SAFETY: the address is that of `sid_engine_info` in libcef.so, which stays loaded.
         unsafe { read_info(symbol) }
+    }
+
+    /// The address of `name` in the global scope, where libcef.so is.
+    pub(super) fn symbol(name: &std::ffi::CStr) -> Option<*mut c_void> {
+        // SAFETY: `RTLD_DEFAULT` is a valid handle and `name` is a NUL-terminated string.
+        let address = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
+        (!address.is_null()).then_some(address)
     }
 }
 
@@ -261,6 +300,18 @@ mod platform {
         // SAFETY: the address is that of `sid_engine_info` in libcef.dll, which stays loaded.
         unsafe { read_info(symbol) }
     }
+
+    /// The address of `name` in libcef.dll, if it is loaded.
+    pub(super) fn symbol(name: &std::ffi::CStr) -> Option<*mut c_void> {
+        // SAFETY: the name is a NUL-terminated literal; this only asks for a module that is loaded.
+        let module = unsafe { GetModuleHandleA(c"libcef.dll".as_ptr()) };
+        if module.is_null() {
+            return None;
+        }
+        // SAFETY: `module` is a loaded module and `name` is a NUL-terminated string.
+        let address = unsafe { GetProcAddress(module, name.as_ptr()) };
+        (!address.is_null()).then_some(address)
+    }
 }
 
 /// Another system has no engine to ask.
@@ -270,6 +321,10 @@ mod platform {
 
     pub(super) fn lookup() -> Lookup {
         Lookup::Missing
+    }
+
+    pub(super) fn symbol(_name: &std::ffi::CStr) -> Option<*mut std::ffi::c_void> {
+        None
     }
 }
 

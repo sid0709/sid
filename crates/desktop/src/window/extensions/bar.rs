@@ -10,18 +10,37 @@ use std::{
     time::{Duration, Instant},
 };
 
-use engine_cef::Extension;
+use browser_core::TabId;
+use engine_cef::{ActionSnapshot, Extension, ExtensionAction};
 use gpui::RenderImage;
 use image::{ImageReader, Limits};
 
 /// How long the list is kept before it is read again.
 const KEEP: Duration = Duration::from_secs(2);
+/// How long to wait before asking the engine again for a page it had no buttons for.
+const RETRY: Duration = Duration::from_millis(400);
 
 #[derive(Default)]
 pub(crate) struct ExtensionBar {
     extensions: Vec<Extension>,
     read_at: Option<Instant>,
     icons: HashMap<PathBuf, Option<Arc<RenderImage>>>,
+    actions: Actions,
+}
+
+/// What Sid's own engine said about the buttons for the page in front: badge, title and the
+/// picture an extension set for that page. Empty where the engine is stock CEF.
+#[derive(Default)]
+struct Actions {
+    /// The tab the snapshot is for.
+    tab: Option<TabId>,
+    /// The engine's change counter when it was read.
+    serial: Option<i32>,
+    snapshot: Option<ActionSnapshot>,
+    asked_at: Option<Instant>,
+    /// The pictures extensions set for the page, decoded, by extension id, with a hash of the PNG
+    /// they came from so that an unchanged one is not decoded again.
+    pictures: HashMap<String, (u64, Option<Arc<RenderImage>>)>,
 }
 
 impl ExtensionBar {
@@ -54,6 +73,65 @@ impl ExtensionBar {
     /// The extension's icon as it was decoded; none when it has no readable picture.
     pub(crate) fn icon(&self, path: &Path) -> Option<Arc<RenderImage>> {
         self.icons.get(path).cloned().flatten()
+    }
+
+    /// Whether the engine's buttons must be read again for tab `tab`: another tab is in front, the
+    /// engine's counter moved, or the last read found nothing (the page may not have existed).
+    pub(crate) fn actions_stale(&self, tab: TabId, serial: Option<i32>) -> bool {
+        let actions = &self.actions;
+        if actions.tab != Some(tab) || actions.serial != serial {
+            return true;
+        }
+        actions.snapshot.is_none() && actions.asked_at.is_none_or(|at| at.elapsed() >= RETRY)
+    }
+
+    /// Takes a read of the engine's buttons for tab `tab`. True when the toolbar has something new
+    /// to draw.
+    pub(crate) fn set_actions(
+        &mut self,
+        tab: TabId,
+        serial: Option<i32>,
+        snapshot: Option<ActionSnapshot>,
+    ) -> bool {
+        let changed = self.actions.snapshot != snapshot;
+        let mut pictures = HashMap::new();
+        for action in snapshot.iter().flat_map(|snapshot| &snapshot.actions) {
+            let Some(png) = &action.icon_png else {
+                continue;
+            };
+            let hash = hash_of(png);
+            let picture = match self.actions.pictures.remove(&action.id) {
+                Some((kept, picture)) if kept == hash => picture,
+                _ => decode_bytes(png.clone()),
+            };
+            pictures.insert(action.id.clone(), (hash, picture));
+        }
+        self.actions = Actions {
+            tab: Some(tab),
+            serial,
+            snapshot,
+            asked_at: Some(Instant::now()),
+            pictures,
+        };
+        changed
+    }
+
+    /// Forgets what the engine said (stock CEF, a private window, no tab). True when the toolbar
+    /// drew something of it.
+    pub(crate) fn clear_actions(&mut self) -> bool {
+        let had = self.actions.snapshot.is_some();
+        self.actions = Actions::default();
+        had
+    }
+
+    /// The engine's word on extension `id`'s button for the page in front.
+    pub(crate) fn action(&self, id: &str) -> Option<&ExtensionAction> {
+        self.actions.snapshot.as_ref()?.get(id)
+    }
+
+    /// The picture extension `id` set for the page in front, decoded.
+    pub(crate) fn action_picture(&self, id: &str) -> Option<Arc<RenderImage>> {
+        self.actions.pictures.get(id)?.1.clone()
     }
 
     /// Decodes the icons of the extensions in the list that are not decoded yet.
@@ -96,11 +174,23 @@ fn same(left: &[Extension], right: &[Extension]) -> bool {
         })
 }
 
-/// The picture as GPUI draws it: small, and in the order of colours it wants.
+fn hash_of(bytes: &[u8]) -> u64 {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// The picture in a file, as GPUI draws it.
 fn decode(path: &Path) -> Option<Arc<RenderImage>> {
     let bytes = std::fs::read(path)
         .ok()
         .filter(|bytes| bytes.len() < 4 << 20)?;
+    decode_bytes(bytes)
+}
+
+/// The picture as GPUI draws it: small, and in the order of colours it wants.
+fn decode_bytes(bytes: Vec<u8>) -> Option<Arc<RenderImage>> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .ok()?;
@@ -181,5 +271,103 @@ mod tests {
         assert!(bar.icon(&broken).is_none());
         assert!(bar.icon(Path::new("/nonexistent/icon.png")).is_none());
         assert!(bar.icon(Path::new("/never/asked.png")).is_none());
+    }
+
+    const ALPHA: &str = "abcdefghijklmnopabcdefghijklmnop";
+
+    /// Two tabs that are not the same.
+    fn two_tabs() -> (TabId, TabId) {
+        let mut tabs = browser_core::Tabs::default();
+        (tabs.open(String::new()), tabs.open(String::new()))
+    }
+
+    fn button(id: &str, badge: &str) -> ExtensionAction {
+        ExtensionAction {
+            id: id.into(),
+            badge: badge.into(),
+            visible: true,
+            ..ExtensionAction::default()
+        }
+    }
+
+    fn snapshot(actions: Vec<ExtensionAction>) -> Option<ActionSnapshot> {
+        Some(ActionSnapshot { actions })
+    }
+
+    /// A real, tiny PNG (one pixel).
+    fn png() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        image::DynamicImage::new_rgba8(1, 1)
+            .write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png)
+            .unwrap();
+        bytes
+    }
+
+    #[test]
+    fn the_engines_buttons_are_read_again_for_another_tab_or_a_moved_counter_and_not_otherwise() {
+        let mut bar = ExtensionBar::default();
+        let (one, two) = two_tabs();
+        // Nothing read yet.
+        assert!(bar.actions_stale(one, Some(0)));
+        assert!(bar.set_actions(one, Some(0), snapshot(vec![button(ALPHA, "3")])));
+        assert!(!bar.actions_stale(one, Some(0)));
+        // The counter moved, or another tab is in front.
+        assert!(bar.actions_stale(one, Some(1)));
+        assert!(bar.actions_stale(two, Some(0)));
+        // The same snapshot again changes nothing to draw; a different badge does.
+        assert!(!bar.set_actions(one, Some(1), snapshot(vec![button(ALPHA, "3")])));
+        assert!(bar.set_actions(one, Some(2), snapshot(vec![button(ALPHA, "4")])));
+        assert_eq!(bar.action(ALPHA).unwrap().badge, "4");
+        assert!(bar.action("other").is_none());
+    }
+
+    #[test]
+    fn a_page_the_engine_had_no_buttons_for_is_asked_again_soon_but_not_at_once() {
+        let mut bar = ExtensionBar::default();
+        let tab = two_tabs().0;
+        assert!(!bar.set_actions(tab, Some(0), None), "nothing before, nothing now");
+        assert!(!bar.actions_stale(tab, Some(0)), "just asked");
+        bar.actions.asked_at = Some(Instant::now() - RETRY * 2);
+        assert!(bar.actions_stale(tab, Some(0)), "asked a while ago");
+        // An empty snapshot is an answer, not a failure: it is not asked again.
+        bar.set_actions(tab, Some(0), snapshot(Vec::new()));
+        bar.actions.asked_at = Some(Instant::now() - RETRY * 2);
+        assert!(!bar.actions_stale(tab, Some(0)));
+    }
+
+    #[test]
+    fn clearing_forgets_the_engines_buttons_and_says_whether_any_were_drawn() {
+        let mut bar = ExtensionBar::default();
+        let tab = two_tabs().0;
+        assert!(!bar.clear_actions());
+        bar.set_actions(tab, Some(0), snapshot(vec![button(ALPHA, "")]));
+        assert!(bar.clear_actions());
+        assert!(bar.action(ALPHA).is_none());
+        assert!(bar.actions_stale(tab, Some(0)));
+        assert!(!bar.clear_actions());
+    }
+
+    #[test]
+    fn a_picture_an_extension_set_is_decoded_once_and_dropped_with_its_button() {
+        let mut bar = ExtensionBar::default();
+        let tab = two_tabs().0;
+        let with_picture = ExtensionAction {
+            icon_png: Some(png()),
+            ..button(ALPHA, "")
+        };
+        bar.set_actions(tab, Some(0), snapshot(vec![with_picture.clone()]));
+        let first = bar.action_picture(ALPHA).expect("a real PNG decodes");
+        bar.set_actions(tab, Some(1), snapshot(vec![with_picture]));
+        let again = bar.action_picture(ALPHA).unwrap();
+        assert!(Arc::ptr_eq(&first, &again), "an unchanged picture is not decoded again");
+        // Bytes that are not a picture give no picture, and a button without one gives none.
+        let broken = ExtensionAction {
+            icon_png: Some(b"not a picture".to_vec()),
+            ..button(ALPHA, "")
+        };
+        bar.set_actions(tab, Some(2), snapshot(vec![broken]));
+        assert!(bar.action_picture(ALPHA).is_none());
+        bar.set_actions(tab, Some(3), snapshot(vec![button(ALPHA, "")]));
+        assert!(bar.action_picture(ALPHA).is_none());
     }
 }

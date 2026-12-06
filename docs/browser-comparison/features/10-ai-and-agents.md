@@ -35,7 +35,7 @@
 | [Answers cite the page text or sources used](#ai-citations) | ✅ | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
 | [Start page built around tasks / agent](#ai-start_page) | ✅ | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
 | [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **83** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| **Score** | **90** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 

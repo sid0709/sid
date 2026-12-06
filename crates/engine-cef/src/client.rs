@@ -8,6 +8,7 @@ mod navigation;
 pub(crate) mod permissions;
 mod popup;
 
+pub(crate) use context_menu::is_extension_command;
 pub(crate) use events::Events;
 pub(crate) use navigation::{leaves_app, open_from_tab, render_terminated};
 
