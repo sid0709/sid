@@ -469,6 +469,58 @@ mod tests {
         assert!(target == before, "not even its library was replaced");
     }
 
+    /// The paths of the scalar settings of a profile, as JSON pointers.
+    fn scalar_settings(value: &Value, path: &str, found: &mut Vec<String>) {
+        match value {
+            Value::Object(fields) => {
+                for (name, field) in fields {
+                    if path.is_empty() && NOT_SETTINGS.contains(&name.as_str()) {
+                        continue;
+                    }
+                    scalar_settings(field, &format!("{path}/{name}"), found);
+                }
+            }
+            Value::Bool(_) | Value::Number(_) | Value::String(_) => found.push(path.to_owned()),
+            _ => {}
+        }
+    }
+
+    /// An import goes in through the same commit as a change made in the settings pages, so a
+    /// setting that commit leaves out would come back from an archive and be lost at the next
+    /// save. Each scalar setting is changed in turn, and a window must commit it.
+    #[test]
+    fn every_scalar_setting_an_archive_carries_is_one_a_window_commits() {
+        let base = Profile::default();
+        let whole = serde_json::to_value(&base).unwrap();
+        let mut paths = Vec::new();
+        scalar_settings(&whole, "", &mut paths);
+        assert!(paths.len() > 60, "the walk found {} settings", paths.len());
+        let mut lost = Vec::new();
+        for path in paths {
+            let mut changed = whole.clone();
+            let leaf = changed.pointer_mut(&path).unwrap();
+            *leaf = match leaf {
+                Value::Bool(on) => Value::Bool(!*on),
+                Value::Number(number) => Value::from(number.as_u64().unwrap_or(0) + 1),
+                _ => Value::from("changed"),
+            };
+            // A setting of a kind with fixed choices does not take just any value.
+            let Ok(edited) = serde_json::from_value::<Profile>(changed) else {
+                continue;
+            };
+            if edited == base {
+                continue;
+            }
+            if !base.clone().apply_changes(&base, &edited) {
+                lost.push(path);
+            }
+        }
+        assert!(
+            lost.is_empty(),
+            "settings that profile/changes.rs does not commit: {lost:?}"
+        );
+    }
+
     #[test]
     fn an_archive_without_settings_stays_what_a_sync_writes() {
         // The archive of a sync has no settings key, so an older Sid reads it as it did.

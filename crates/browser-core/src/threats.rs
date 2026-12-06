@@ -125,24 +125,26 @@ impl ThreatList {
 
 /// The hashes of a feed's addresses, with the kind in the lowest bit.
 fn feed_entries(text: &str, threat: Threat) -> impl Iterator<Item = u64> + '_ {
-    text.trim_start_matches('\u{feff}').lines().filter_map(move |line| {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') || line.len() > LINE_LIMIT {
-            return None;
-        }
-        let token = line.split_whitespace().next()?;
-        // A line may be a bare `host/path`.
-        let address = if token.contains("://") {
-            Cow::Borrowed(token)
-        } else {
-            Cow::Owned(format!("http://{token}"))
-        };
-        let parts = parts(&address)?;
-        if is_local(&parts) {
-            return None;
-        }
-        Some((hash(&entry_expression(&parts)) & !1) | threat.bit())
-    })
+    text.trim_start_matches('\u{feff}')
+        .lines()
+        .filter_map(move |line| {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') || line.len() > LINE_LIMIT {
+                return None;
+            }
+            let token = line.split_whitespace().next()?;
+            // A line may be a bare `host/path`.
+            let address = if token.contains("://") {
+                Cow::Borrowed(token)
+            } else {
+                Cow::Owned(format!("http://{token}"))
+            };
+            let parts = parts(&address)?;
+            if is_local(&parts) {
+                return None;
+            }
+            Some((hash(&entry_expression(&parts)) & !1) | threat.bit())
+        })
 }
 
 /// An address as the lists see it: no scheme, port or credentials.
@@ -167,7 +169,10 @@ fn parts(address: &str) -> Option<Parts> {
     }
     let (host, ip) = match url.host()? {
         Host::Domain(domain) => {
-            let labels: Vec<&str> = domain.split('.').filter(|label| !label.is_empty()).collect();
+            let labels: Vec<&str> = domain
+                .split('.')
+                .filter(|label| !label.is_empty())
+                .collect();
             if labels.is_empty() {
                 return None;
             }
@@ -497,7 +502,10 @@ mod tests {
             ("http://www.GOOgle.com/", "www.google.com/"),
             ("http://www.google.com.../", "www.google.com/"),
             ("http://.www..google.com./x", "www.google.com/x"),
-            ("http://www.google.com/foo\tbar\rbaz\n2", "www.google.com/foobarbaz2"),
+            (
+                "http://www.google.com/foo\tbar\rbaz\n2",
+                "www.google.com/foobarbaz2",
+            ),
             ("http://www.google.com/q?", "www.google.com/q"),
             ("http://www.google.com/q?r?", "www.google.com/q?r?"),
             ("http://www.google.com/q?r?s", "www.google.com/q?r?s"),
@@ -518,7 +526,10 @@ mod tests {
         ] {
             assert_eq!(canonical(address), expected, "{address}");
         }
-        assert_eq!(canonical_host("https://Example.COM./a"), Some("example.com".into()));
+        assert_eq!(
+            canonical_host("https://Example.COM./a"),
+            Some("example.com".into())
+        );
         assert_eq!(canonical_host("sid://settings"), None);
     }
 
@@ -531,9 +542,18 @@ mod tests {
         // The lines that are web addresses of the internet: evil.example twice, and the bare
         // host and path. The rest is a scheme no browser opens, this network, or no address.
         assert_eq!(list.len(), 3);
-        assert_eq!(list.lookup("http://evil.example/a/b.exe"), Some(Threat::Malware));
-        assert_eq!(list.lookup("https://evil.example/c.exe?x=1"), Some(Threat::Malware));
-        assert_eq!(list.lookup("http://bare.example/payload"), Some(Threat::Malware));
+        assert_eq!(
+            list.lookup("http://evil.example/a/b.exe"),
+            Some(Threat::Malware)
+        );
+        assert_eq!(
+            list.lookup("https://evil.example/c.exe?x=1"),
+            Some(Threat::Malware)
+        );
+        assert_eq!(
+            list.lookup("http://bare.example/payload"),
+            Some(Threat::Malware)
+        );
         assert_eq!(list.lookup("http://defanged.example/"), None);
         assert_eq!(list.lookup("http://old.example/file"), None);
     }
@@ -545,32 +565,68 @@ mod tests {
             "http://files.example/dropper/\nhttp://shared.example/user/mal.exe\n1.2.3.4/bin\n",
         );
         // A whole site: its pages, its subdomains.
-        assert_eq!(list.lookup("https://phish.example/anything?x=1"), Some(Threat::Phishing));
-        assert_eq!(list.lookup("https://www.phish.example/"), Some(Threat::Phishing));
-        assert_eq!(list.lookup("https://a.b.phish.example/x/y"), Some(Threat::Phishing));
+        assert_eq!(
+            list.lookup("https://phish.example/anything?x=1"),
+            Some(Threat::Phishing)
+        );
+        assert_eq!(
+            list.lookup("https://www.phish.example/"),
+            Some(Threat::Phishing)
+        );
+        assert_eq!(
+            list.lookup("https://a.b.phish.example/x/y"),
+            Some(Threat::Phishing)
+        );
         assert_eq!(list.lookup("https://notphish.example/"), None);
         assert_eq!(list.lookup("https://example/"), None);
         // One page, with or without a query.
-        assert_eq!(list.lookup("http://kit.example/login/index.php"), Some(Threat::Phishing));
-        assert_eq!(list.lookup("http://kit.example/login/index.php?s=9"), Some(Threat::Phishing));
+        assert_eq!(
+            list.lookup("http://kit.example/login/index.php"),
+            Some(Threat::Phishing)
+        );
+        assert_eq!(
+            list.lookup("http://kit.example/login/index.php?s=9"),
+            Some(Threat::Phishing)
+        );
         assert_eq!(list.lookup("http://kit.example/"), None);
         assert_eq!(list.lookup("http://kit.example/login/"), None);
         // An entry with a query is that query only.
-        assert_eq!(list.lookup("http://pay.example/a?id=1"), Some(Threat::Phishing));
+        assert_eq!(
+            list.lookup("http://pay.example/a?id=1"),
+            Some(Threat::Phishing)
+        );
         assert_eq!(list.lookup("http://pay.example/a?id=2"), None);
         assert_eq!(list.lookup("http://pay.example/a"), None);
         // A folder, and what is in it.
-        assert_eq!(list.lookup("http://files.example/dropper/x.exe"), Some(Threat::Malware));
-        assert_eq!(list.lookup("http://files.example/dropper/deep/er/x"), Some(Threat::Malware));
+        assert_eq!(
+            list.lookup("http://files.example/dropper/x.exe"),
+            Some(Threat::Malware)
+        );
+        assert_eq!(
+            list.lookup("http://files.example/dropper/deep/er/x"),
+            Some(Threat::Malware)
+        );
         assert_eq!(list.lookup("http://files.example/other/x.exe"), None);
         // A file on a site that is fine as a whole.
-        assert_eq!(list.lookup("http://shared.example/user/mal.exe"), Some(Threat::Malware));
+        assert_eq!(
+            list.lookup("http://shared.example/user/mal.exe"),
+            Some(Threat::Malware)
+        );
         assert_eq!(list.lookup("http://shared.example/"), None);
         assert_eq!(list.lookup("http://shared.example/user/"), None);
         // The same address written otherwise.
-        assert_eq!(list.lookup("HTTP://Kit.Example./login/./index.php"), Some(Threat::Phishing));
-        assert_eq!(list.lookup("http://kit.example/login/%69ndex.php"), Some(Threat::Phishing));
-        assert_eq!(list.lookup("http://1.2.3.4:8000/bin"), Some(Threat::Malware));
+        assert_eq!(
+            list.lookup("HTTP://Kit.Example./login/./index.php"),
+            Some(Threat::Phishing)
+        );
+        assert_eq!(
+            list.lookup("http://kit.example/login/%69ndex.php"),
+            Some(Threat::Phishing)
+        );
+        assert_eq!(
+            list.lookup("http://1.2.3.4:8000/bin"),
+            Some(Threat::Malware)
+        );
         assert_eq!(list.lookup("http://0x01.2.3.4/bin"), Some(Threat::Malware));
         // Both kinds on one address: the worse.
         let both = built("a.example/x", "a.example/x");
@@ -641,12 +697,17 @@ mod tests {
         let query = warning.split_once('?').unwrap().1;
         let details = warning_details(query).unwrap();
         assert_eq!(details.threat, Threat::Phishing);
-        assert_eq!(details.address.as_deref(), Some(Url::parse(address).unwrap().as_str()));
+        assert_eq!(
+            details.address.as_deref(),
+            Some(Url::parse(address).unwrap().as_str())
+        );
         assert_eq!(details.host, "evil.example");
         // The page opens: a long address is more than a settings page's address may be.
         let long = format!("https://evil.example/{}", "a".repeat(3_000));
         let warning = warning_address(&long, Threat::Malware);
-        assert!(matches!(crate::route(&warning), Some(crate::Route::Page(url)) if url.host == "warning"));
+        assert!(
+            matches!(crate::route(&warning), Some(crate::Route::Page(url)) if url.host == "warning")
+        );
         assert_eq!(crate::navigation_address(&warning), Some(warning.clone()));
         let details = warning_details(warning.split_once('?').unwrap().1).unwrap();
         assert_eq!(details.address.as_deref(), Some(long.as_str()));
@@ -667,7 +728,8 @@ mod tests {
         assert_eq!(warning_details("threat=other&host=a.example"), None);
         assert_eq!(warning_details("threat=malware&host=a.example%2Fx"), None);
         // Not a web address: it is not offered to go on to.
-        let details = warning_details("threat=malware&address=javascript%3Aalert(1)&host=a.example").unwrap();
+        let details =
+            warning_details("threat=malware&address=javascript%3Aalert(1)&host=a.example").unwrap();
         assert_eq!(details.address, None);
         assert_eq!(details.host, "a.example");
         // Other pages keep their short queries.

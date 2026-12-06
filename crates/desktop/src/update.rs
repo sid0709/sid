@@ -113,7 +113,11 @@ pub(crate) fn download(update: &Available) -> Result<Staged, String> {
         .as_ref()
         .ok_or("This copy of Sid cannot be updated in place.")?;
     // The checksums are believed only once the release key has signed them.
-    let sums = signed_checksums(package)?;
+    let sums = signed_checksums(
+        &agent(Duration::from_secs(30), 5),
+        package,
+        signature::embedded_key(),
+    )?;
     let expected = checksum_for(&sums, &package.archive.name)?;
     let base = updates_dir()?.join(update.version.to_string());
     if base.exists() {
@@ -146,10 +150,15 @@ pub(crate) fn download(update: &Available) -> Result<Staged, String> {
     })
 }
 
-/// The release's `SHA256SUMS`, once its signature has been checked against the key built into
-/// this app. A build without a key takes the checksums as it always did.
-fn signed_checksums(package: &Package) -> Result<String, String> {
+/// The release's `SHA256SUMS`, once its signature has been checked against `key`, which is the
+/// one built into this app. A build without a key takes the checksums as it always did.
+fn signed_checksums(
+    agent: &ureq::Agent,
+    package: &Package,
+    key: Option<&str>,
+) -> Result<String, String> {
     let sums = read_bytes(
+        agent,
         &package.checksums.url,
         MAX_TEXT_BYTES,
         "Sid release checksums",
@@ -159,13 +168,14 @@ fn signed_checksums(package: &Package) -> Result<String, String> {
         .as_ref()
         .map(|asset| {
             read_bytes(
+                agent,
                 &asset.url,
                 signature::MAX_SIGNATURE_BYTES,
                 "Sid release signature",
             )
         })
         .transpose()?;
-    believe(sums, signature.as_deref(), signature::embedded_key())
+    believe(sums, signature.as_deref(), key)
 }
 
 /// `sums` as text, once `signature` has been checked against `key`. Without a key there is
@@ -441,8 +451,8 @@ fn probe_writable(folder: &Path) -> Result<(), String> {
 }
 
 /// A small file of the release, called `what` in the messages, of at most `limit` bytes.
-fn read_bytes(url: &str, limit: u64, what: &str) -> Result<Vec<u8>, String> {
-    let mut response = agent(Duration::from_secs(30), 5)
+fn read_bytes(agent: &ureq::Agent, url: &str, limit: u64, what: &str) -> Result<Vec<u8>, String> {
+    let mut response = agent
         .get(url)
         .header("User-Agent", "Sid")
         .call()

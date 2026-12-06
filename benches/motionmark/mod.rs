@@ -32,15 +32,18 @@ const READY: &str = r#"(() => {
 const RESULTS: &str = r##"(() => {
   const section = document.getElementById("results");
   const shown = !!(section && section.classList.contains("selected"));
+  const text = document.querySelector("#results .score")?.textContent ?? "";
+  if (!shown) return { state: "running", score: null, lower: null, upper: null, targetFrameRate: null, text };
   const dashboard = (typeof benchmarkRunnerClient !== "undefined" && benchmarkRunnerClient.results) || null;
-  const score = dashboard && typeof dashboard.score === "number" && isFinite(dashboard.score) ? dashboard.score : null;
+  const value = dashboard ? dashboard.score : null;
+  const score = typeof value === "number" && isFinite(value) ? value : null;
   return {
-    state: shown && score ? "done" : "running",
+    state: score ? "done" : "running",
     score,
     lower: dashboard ? dashboard.scoreLowerBound : null,
     upper: dashboard ? dashboard.scoreUpperBound : null,
     targetFrameRate: dashboard ? dashboard._targetFrameRate : null,
-    text: document.querySelector("#results .score")?.textContent ?? ""
+    text
   };
 })()"##;
 
@@ -62,8 +65,10 @@ fn drive(ctx: &Context) -> std::io::Result<Outcome> {
     )?;
     session.wait_until_ready(Duration::from_secs(90))?;
     session.attach("MotionMark1.3.1", Duration::from_secs(60))?;
-    let ready = session.poll(READY, Duration::from_secs(30), |value| {
-        value.get("state").and_then(Value::as_str) == Some("ready")
+    let ready = session.poll(READY, Duration::from_secs(120), |value| {
+        value.get("controller").and_then(Value::as_str) == Some("object")
+            && value.get("readyState").and_then(Value::as_str) == Some("complete")
+            && value.get("buttonDisabled") == Some(&Value::Bool(false))
     })?;
     // #region agent log
     crate::debug_log::log(

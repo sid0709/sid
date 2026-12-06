@@ -130,7 +130,11 @@ mod tests {
         assert!(!record.due(later + RETRY - 1));
         assert!(record.due(later + RETRY));
         assert_eq!(record.checked, NOW, "a failure is not an answer");
-        assert_eq!(record.newer.as_deref(), Some("0.2.0"), "and keeps what was found");
+        assert_eq!(
+            record.newer.as_deref(),
+            Some("0.2.0"),
+            "and keeps what was found"
+        );
         record.answered(None, later + RETRY);
         assert_eq!(record.retry_after, 0);
         assert_eq!(record.newer, None);
@@ -177,6 +181,9 @@ mod tests {
         assert_eq!(Notice::new(&record, &version("0.3.0"), None).newer, None);
         record.newer = Some("not a version".into());
         assert_eq!(Notice::new(&record, &version("0.1.0"), None).newer, None);
-        assert_eq!(Notice::new(&Record::default(), &version("0.1.0"), None).checked, None);
+        assert_eq!(
+            Notice::new(&Record::default(), &version("0.1.0"), None).checked,
+            None
+        );
     }
 }

@@ -10,6 +10,7 @@ mod frame;
 mod response;
 mod settings;
 mod snapshot;
+mod warning;
 
 use snapshot::{PageSnapshot, snapshot};
 

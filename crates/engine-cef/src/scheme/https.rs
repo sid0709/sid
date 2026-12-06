@@ -10,10 +10,12 @@ use std::{
 };
 
 /// Whether a window's pages are asked for over HTTPS, and the sites the person chose to load
-/// over HTTP anyway (by host, until Sid quits).
+/// over HTTP anyway (by host, until Sid quits). It carries too whether the window's pages are
+/// looked at for dangerous sites, which the same preferences set.
 #[derive(Default)]
 pub(crate) struct HttpsPolicy {
     pub(crate) only: AtomicBool,
+    pub(crate) warns: crate::threats::Warns,
     allowed: Mutex<HashSet<String>>,
 }
 

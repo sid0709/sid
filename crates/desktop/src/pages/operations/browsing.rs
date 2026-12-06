@@ -130,7 +130,10 @@ impl PageSnapshot {
                 };
                 prefs.auto_check_updates = enabled;
             }
-            "download-prompt" | "download-completion" | "shortcut-rows" | "warn-on-quit"
+            "download-prompt"
+            | "download-completion"
+            | "shortcut-rows"
+            | "warn-on-quit"
             | "start-agent" => {
                 let Some(enabled) = toggle(value) else {
                     return false;
@@ -146,5 +149,47 @@ impl PageSnapshot {
             _ => return false,
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use browser_core::Profile;
+
+    use crate::pages::PageSnapshot;
+
+    fn snapshot(guest: bool) -> PageSnapshot {
+        crate::pages::snapshot(&Profile::default(), false, "", "", guest, true)
+    }
+
+    /// The switch pressed: the form it posts holds `value`.
+    fn press(snap: &mut PageSnapshot, value: &str) -> bool {
+        snap.change_browsing("auto-check-updates", &|name| {
+            if name == "value" { value } else { "" }
+        })
+    }
+
+    #[test]
+    fn the_background_update_check_follows_its_switch_and_starts_off() {
+        let mut snap = snapshot(false);
+        assert!(!snap.preferences.auto_check_updates);
+        assert!(press(&mut snap, "on"));
+        assert!(snap.preferences.auto_check_updates);
+        assert!(press(&mut snap, "off"));
+        assert!(!snap.preferences.auto_check_updates);
+    }
+
+    #[test]
+    fn a_value_that_is_not_on_or_off_changes_nothing() {
+        let mut snap = snapshot(false);
+        assert!(!press(&mut snap, "maybe"));
+        assert!(!snap.preferences.auto_check_updates);
+    }
+
+    #[test]
+    fn a_guest_window_cannot_turn_it_on() {
+        let mut snap = snapshot(true);
+        assert!(!press(&mut snap, "on"));
+        assert!(!snap.preferences.auto_check_updates);
     }
 }

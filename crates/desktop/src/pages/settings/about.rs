@@ -13,8 +13,8 @@ pub(super) fn about_sid(snap: &PageSnapshot) -> String {
     static LOGO_DATA: OnceLock<String> = OnceLock::new();
     let logo = LOGO_DATA.get_or_init(|| STANDARD.encode(LOGO));
     let identity = format!(
-        r#"<div class="about-identity"><img alt="" width="64" height="64" src="data:image/png;base64,{logo}"><div><h2>Sid Browser</h2><div>Sid will make you another sid</div><p>Version {}</p></div></div>"#,
-        esc(SID_VERSION),
+        r#"<div class="about-identity"><img alt="" width="64" height="64" src="data:image/png;base64,{logo}"><div><h2>Sid Browser</h2><div>Sid will make you another sid</div><p>{}</p></div></div>"#,
+        phrase("Version {}", &[&SID_VERSION]).html(),
     );
     let updates = row(
         "Check for updates",
@@ -36,8 +36,11 @@ pub(super) fn about_sid(snap: &PageSnapshot) -> String {
         )
     })
     .concat();
-    let agent = r#"<div class="row"><div class="texts"><strong>User agent</strong><span class="detail" data-user-agent></span></div></div>"#;
-    card(&(identity + &updates + &versions + agent))
+    let agent = format!(
+        r#"<div class="row"><div class="texts"><strong>{}</strong><span class="detail" data-user-agent></span></div></div>"#,
+        Text::Words("User agent").html(),
+    );
+    card(&(identity + &updates + &versions + &agent))
         + &card(&row_link(
             "Open source licenses",
             "Sid is made possible by the Chromium open source project and other open source software.",
@@ -52,22 +55,26 @@ fn update_rows(snap: &PageSnapshot, signatures: bool) -> String {
     let mut rows = String::new();
     if let Some(newer) = &notice.newer {
         rows += &row(
-            &format!("Sid {newer} is available"),
+            phrase("Sid {} is available", &[newer]),
             "A check found a release newer than this one. Choose Check to install it, or open the releases page.",
             "",
         );
     }
     if !snap.guest {
-        let mut detail = "Looks for a newer release at most once a day, through the profile’s proxy if it has one, and only tells you here. It never downloads or installs anything by itself.".to_owned();
-        if let Some(checked) = notice.checked {
-            detail += &format!(
-                " Last checked {}.",
-                crate::relative::ago(UNIX_EPOCH + Duration::from_secs(checked))
-            );
-        }
+        let looks = "Looks for a newer release at most once a day, through the profile’s proxy if it has one, and only tells you here. It never downloads or installs anything by itself.";
+        let detail = match notice.checked {
+            Some(checked) => phrase(
+                "{} Last checked {}.",
+                &[
+                    &crate::locale::t(looks),
+                    &crate::relative::ago(UNIX_EPOCH + Duration::from_secs(checked)),
+                ],
+            ),
+            None => Text::Words(looks),
+        };
         rows += &row(
             "Check for updates automatically",
-            &detail,
+            detail,
             &switch(
                 "auto-check-updates",
                 "help",
@@ -80,8 +87,9 @@ fn update_rows(snap: &PageSnapshot, signatures: bool) -> String {
     if let Some(previous) = &notice.previous {
         rows += &row(
             "Go back to the previous version",
-            &format!(
-                "Sid {previous} was kept beside this copy when it was last updated. Going back restarts Sid and removes this version; your settings and data stay."
+            phrase(
+                "Sid {} was kept beside this copy when it was last updated. Going back restarts Sid and removes this version; your settings and data stay.",
+                &[previous],
             ),
             &submit("go-back-version", "go", "help", "Go back"),
         );
@@ -167,7 +175,10 @@ mod tests {
         snap.update.previous = Some(version("0.1.0"));
         let rows = update_rows(&snap, false);
         assert!(rows.contains("Go back to the previous version"), "{rows}");
-        assert!(rows.contains("Sid 0.1.0 was kept beside this copy"), "{rows}");
+        assert!(
+            rows.contains("Sid 0.1.0 was kept beside this copy"),
+            "{rows}"
+        );
         assert!(rows.contains("sid://settings/apply/go-back-version?back=help"));
         assert!(rows.contains(r#"value="go""#));
     }

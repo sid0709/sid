@@ -18,6 +18,18 @@ pub(super) const MAX_SIGNATURE_BYTES: u64 = 4096;
 const SIGNATURE_BYTES: usize = 64;
 const KEY_BYTES: usize = 32;
 
+// A key that is the wrong size would make this build refuse every update, which no one could
+// install over: better that the build stops. (Whether it is the right key is for
+// `packaging/sign_release.py sign`, which compares it with the key that signs.)
+const _: () = {
+    if let Some(key) = option_env!("SID_UPDATE_PUBLIC_KEY") {
+        assert!(
+            key.is_empty() || key.len() == 44,
+            "SID_UPDATE_PUBLIC_KEY must be the 44 characters of base64 that `sign_release.py keygen` prints"
+        );
+    }
+};
+
 /// The release public key this build was made with, if it was given one. An empty value, such
 /// as an unset CI variable passed along, counts as none.
 pub(super) fn embedded_key() -> Option<&'static str> {
@@ -103,7 +115,8 @@ mod tests {
 
     use super::*;
 
-    const MANIFEST: &[u8] = b"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  SID-macos-arm64.zip\n";
+    const MANIFEST: &[u8] =
+        b"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  SID-macos-arm64.zip\n";
 
     /// A new key pair: the base64 public key a build would embed, and a signer.
     fn pair() -> (String, Ed25519KeyPair) {
@@ -213,7 +226,11 @@ mod tests {
         let (key, pair) = pair();
         let signature = pair.sign(MANIFEST);
         assert_eq!(
-            check(Some(&format!(" {key}\n")), MANIFEST, Some(signature.as_ref())),
+            check(
+                Some(&format!(" {key}\n")),
+                MANIFEST,
+                Some(signature.as_ref())
+            ),
             Ok(Trust::Signed)
         );
     }
@@ -250,9 +267,40 @@ mod tests {
         for (index, message) in messages.iter().enumerate() {
             assert!(message.len() > 40, "{message}");
             assert!(
-                messages.iter().skip(index + 1).all(|other| other != message),
+                messages
+                    .iter()
+                    .skip(index + 1)
+                    .all(|other| other != message),
                 "{message}"
             );
         }
+    }
+
+    /// What `packaging/sign_release.py sign` made (OpenSSL 3, `pkeyutl -sign -rawin`) over exactly
+    /// this text, with a key made for this fixture alone and thrown away. It signs nothing real.
+    /// The verifier here must accept what the release script writes.
+    const SCRIPT_KEY: &str = "N3/kITqSBwErBRwC6bA7zLd4ehpUgn/t3wMlywS7A/w=";
+    const SCRIPT_MANIFEST: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  SID-macos-arm64.zip\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  SID-linux-x86_64.tar.gz\n";
+    const SCRIPT_SIGNATURE: &str =
+        "DKrxqlMfPqY+NHw7oXUEORzHbOoOPQPYudHvQIFH2jaSyDKZhvXDLxWN5Y3UzyGTDtzVXrpmDyem88tY9wwyCQ==";
+
+    #[test]
+    fn a_signature_made_by_the_release_script_is_accepted() {
+        let signature = STANDARD.decode(SCRIPT_SIGNATURE).unwrap();
+        assert_eq!(signature.len(), SIGNATURE_BYTES);
+        assert_eq!(
+            check(
+                Some(SCRIPT_KEY),
+                SCRIPT_MANIFEST.as_bytes(),
+                Some(&signature)
+            ),
+            Ok(Trust::Signed)
+        );
+        // One changed digit of the checksums is enough to refuse them.
+        let changed = SCRIPT_MANIFEST.replacen("ba78", "ba79", 1);
+        assert_eq!(
+            check(Some(SCRIPT_KEY), changed.as_bytes(), Some(&signature)),
+            Err(Refusal::Mismatch)
+        );
     }
 }

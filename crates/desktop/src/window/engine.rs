@@ -148,6 +148,17 @@ impl BrowserWindow {
                         NavigationCommand::Load(crate::app::policy::blocked_page(&address)),
                     );
                 }
+                EngineEvent::Dangerous {
+                    tab,
+                    address,
+                    threat,
+                } => {
+                    // The page was stopped before it opened; the tab shows the warning instead.
+                    self.engine.command(
+                        tab,
+                        NavigationCommand::Load(browser_core::warning_address(&address, threat)),
+                    );
+                }
                 EngineEvent::HttpsUnavailable { tab, address } => {
                     self.offer_http(tab, address, cx);
                 }

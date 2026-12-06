@@ -42,6 +42,14 @@ impl PageSnapshot {
             self.preferences.clear_on_exit = enabled;
             return true;
         }
+        // Private and guest windows are always warned: the engine turns the choice on there.
+        if action == "safe-browsing" && !self.guest {
+            let Some(enabled) = toggle(value) else {
+                return false;
+            };
+            self.preferences.web.safe_browsing = enabled;
+            return true;
+        }
         let web = &mut self.preferences.web;
         match action {
             "zoom" => {
@@ -158,4 +166,25 @@ fn valid_language(tag: &str) -> bool {
     }) && parts.all(|part| {
         (1..=8).contains(&part.len()) && part.bytes().all(|byte| byte.is_ascii_alphanumeric())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::pages::snapshot::snapshot;
+
+    #[test]
+    fn the_dangerous_site_warning_switch_changes_the_profiles_choice() {
+        let profile = browser_core::Profile::default();
+        let mut snap = snapshot(&profile, false, "", "", false, true);
+        assert!(snap.preferences.web.safe_browsing);
+        assert!(snap.change_web("safe-browsing", "off"));
+        assert!(!snap.preferences.web.safe_browsing);
+        assert!(snap.change_web("safe-browsing", "on"));
+        assert!(snap.preferences.web.safe_browsing);
+        assert!(!snap.change_web("safe-browsing", "maybe"));
+        // Private and guest windows are always warned: the page cannot turn it off there.
+        let mut private = snapshot(&profile, false, "", "", true, true);
+        assert!(!private.change_web("safe-browsing", "off"));
+        assert!(private.preferences.web.safe_browsing);
+    }
 }

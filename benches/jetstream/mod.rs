@@ -74,7 +74,16 @@ fn drive(ctx: &Context) -> std::io::Result<Outcome> {
         ready.clone(),
     );
     // #endregion
-    session.evaluate("JetStream.start()")?;
+    let started = std::time::Instant::now();
+    session.evaluate("(JetStream.start(), 'started')")?;
+    // #region agent log
+    crate::debug_log::log(
+        "J1",
+        "jetstream/mod.rs:started",
+        "JetStream.start call returned without waiting for the suite",
+        serde_json::json!({ "elapsedMs": started.elapsed().as_millis() }),
+    );
+    // #endregion
     let results = session.poll(RESULTS, Duration::from_secs(90 * 60), |value| {
         value.get("state").and_then(Value::as_str) == Some("done")
     })?;

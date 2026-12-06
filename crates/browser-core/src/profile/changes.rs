@@ -111,6 +111,8 @@ impl Profile {
             preferences.lasso.shortcuts,
             preferences.lasso.next_shortcut,
             preferences.performance.pause_after_minutes,
+            preferences.performance.discard_after_hours,
+            preferences.performance.archive_after_days,
             preferences.performance.show_inactive_ring,
             preferences.performance.keep_active,
             diary,

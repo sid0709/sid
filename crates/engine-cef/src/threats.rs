@@ -32,7 +32,9 @@ fn install(list: ThreatList) {
 }
 
 fn current() -> Option<Arc<ThreatList>> {
-    LIST.read().unwrap_or_else(|error| error.into_inner()).clone()
+    LIST.read()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone()
 }
 
 /// Whether a window's pages are looked at: the profile's choice, on until it says otherwise.
@@ -117,15 +119,14 @@ pub(crate) fn proceed(visited: &Visited, url: &str, form: Option<&str>) -> Optio
     if path != PROCEED {
         return None;
     }
-    let address = form.and_then(|form| {
-        url::form_urlencoded::parse(form.as_bytes())
-            .find(|(name, _)| name == "address")
-            .and_then(|(_, address)| web_address(&address))
+    let site = form.and_then(|form| {
+        let (_, address) =
+            url::form_urlencoded::parse(form.as_bytes()).find(|(name, _)| name == "address")?;
+        let address = web_address(&address)?;
+        let host = canonical_host(&address)?;
+        Some((address, host))
     });
-    let (Some(address), Some(host)) = (
-        address.clone(),
-        address.as_deref().and_then(canonical_host),
-    ) else {
+    let Some((address, host)) = site else {
         return Some(page(
             403,
             "<p>Open the warning page again to go on to the site.</p>".into(),
@@ -169,9 +170,10 @@ fn escape(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use browser_core::{Threat, ThreatList};
+    use browser_core::{EngineEvent, Threat, ThreatList};
 
-    use super::{Visited, escape, proceed, verdict};
+    use super::{LIST, Visited, Warns, escape, install, proceed, stops_navigation, verdict};
+    use crate::client::Events;
 
     fn list() -> ThreatList {
         ThreatList::from_feeds([
@@ -193,9 +195,15 @@ mod tests {
             Some(Threat::Malware)
         );
         assert_eq!(verdict(&list, &visited, "https://fine.example/"), None);
-        assert_eq!(verdict(&list, &visited, "sid://warning?threat=phishing"), None);
+        assert_eq!(
+            verdict(&list, &visited, "sid://warning?threat=phishing"),
+            None
+        );
         visited.allow("phish.example");
-        assert_eq!(verdict(&list, &visited, "https://Phish.Example./login"), None);
+        assert_eq!(
+            verdict(&list, &visited, "https://Phish.Example./login"),
+            None
+        );
         assert_eq!(verdict(&list, &visited, "http://phish.example:8080/"), None);
         // Another site is still warned about, and the sites of one storage are its own.
         assert_eq!(
@@ -219,9 +227,19 @@ mod tests {
         assert!(!visited.allows("evil.example"));
         // A form that is not about a web address.
         let form = "sid_form_token=ab&address=javascript%3Aalert(1)";
-        assert_eq!(proceed(&visited, "sid://warning/proceed", Some(form)).unwrap().status, 403);
+        assert_eq!(
+            proceed(&visited, "sid://warning/proceed", Some(form))
+                .unwrap()
+                .status,
+            403
+        );
         let form = "sid_form_token=ab";
-        assert_eq!(proceed(&visited, "sid://warning/proceed", Some(form)).unwrap().status, 403);
+        assert_eq!(
+            proceed(&visited, "sid://warning/proceed", Some(form))
+                .unwrap()
+                .status,
+            403
+        );
         assert!(!visited.allows("javascript"));
 
         let form = "sid_form_token=ab&address=https%3A%2F%2FEvil.example%2Fa%3Fb%3D1%26c%3D%22";
@@ -233,12 +251,70 @@ mod tests {
             body.contains(r#"content="0;url=https://evil.example/a?b=1&amp;c=%22">"#),
             "{body}"
         );
-        assert!(body.contains(r#"<a href="https://evil.example/a?b=1&amp;c=%22">Continue to evil.example</a>"#));
+        assert!(body.contains(
+            r#"<a href="https://evil.example/a?b=1&amp;c=%22">Continue to evil.example</a>"#
+        ));
         assert!(page.redirect.is_none());
     }
 
     #[test]
+    fn only_the_page_a_tab_opens_is_stopped_and_only_once_a_list_is_at_work() {
+        let mut tabs = browser_core::Tabs::default();
+        let tab = tabs.open("https://example.org/".into());
+        let (sender, events) = std::sync::mpsc::channel();
+        let page = Events::new(tab, sender, Default::default(), Default::default());
+        let (warns, visited) = (Warns::default(), Visited::default());
+        let phish = "https://phish.example/login";
+
+        // This is the one test that puts a list to work: the list is the app's.
+        *LIST.write().unwrap() = None;
+        assert!(!stops_navigation(&page, &warns, &visited, true, phish));
+        install(list());
+        // A frame is let through, as is every other request: only a page a tab opens is asked.
+        assert!(!stops_navigation(&page, &warns, &visited, false, phish));
+        assert!(events.try_recv().is_err());
+        assert!(stops_navigation(&page, &warns, &visited, true, phish));
+        match events.try_recv() {
+            Ok(EngineEvent::Dangerous {
+                tab: stopped,
+                address,
+                threat,
+            }) => assert_eq!(
+                (stopped, address.as_str(), threat),
+                (tab, phish, Threat::Phishing)
+            ),
+            other => panic!("the tab is told: {other:?}"),
+        }
+        for address in [
+            "sid://warning?threat=phishing&host=phish.example",
+            "sid://settings",
+            "about:blank",
+            "file:///phish.example/",
+            "http://localhost:3000/",
+            "http://192.168.1.2/",
+            "https://fine.example/",
+        ] {
+            assert!(
+                !stops_navigation(&page, &warns, &visited, true, address),
+                "{address}"
+            );
+        }
+        assert!(events.try_recv().is_err());
+        // Turned off in the profile, and chosen to be visited.
+        warns.set(false);
+        assert!(!stops_navigation(&page, &warns, &visited, true, phish));
+        warns.set(true);
+        visited.allow("phish.example");
+        assert!(!stops_navigation(&page, &warns, &visited, true, phish));
+        assert!(events.try_recv().is_err());
+        *LIST.write().unwrap() = None;
+    }
+
+    #[test]
     fn text_in_a_page_is_escaped() {
-        assert_eq!(escape(r#"<a href="x">&'"#), "&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
+        assert_eq!(
+            escape(r#"<a href="x">&'"#),
+            "&lt;a href=&quot;x&quot;&gt;&amp;&#39;"
+        );
     }
 }

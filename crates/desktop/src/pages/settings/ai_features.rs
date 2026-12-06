@@ -43,7 +43,13 @@ pub(super) fn ai_features(snap: &PageSnapshot) -> String {
         ("Provider key", key),
     ]
     .into_iter()
-    .map(|(name, value)| row(name, "", &format!(r#"<span class="detail">{value}</span>"#)))
+    .map(|(name, value)| {
+        row(
+            name,
+            "",
+            &format!(r#"<span class="detail">{}</span>"#, Text::Words(value).html()),
+        )
+    })
     .collect::<String>();
     group(
         "AI features",

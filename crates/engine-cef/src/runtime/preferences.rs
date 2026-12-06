@@ -41,6 +41,8 @@ impl Engine {
         }
         if self.guest {
             preferences.block_third_party_cookies = true;
+            // Private and guest windows are always looked after.
+            preferences.safe_browsing = true;
         }
         if preferences == self.web_preferences {
             return Vec::new();
@@ -59,6 +61,7 @@ impl Engine {
         self.https
             .only
             .store(preferences.https_only, std::sync::atomic::Ordering::Relaxed);
+        self.https.warns.set(preferences.safe_browsing);
         self.web_preferences = preferences;
         for page in self.pages.values() {
             self.apply_zoom(page, &page.address());

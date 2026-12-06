@@ -89,7 +89,8 @@ pub(super) fn all_sites(snap: &PageSnapshot) -> String {
         "All sites",
         "Sites in this profile’s browsing history or with their own settings.",
         &format!(
-            r#"<div class="row"><input class="field" type="search" aria-label="Search sites" placeholder="Search sites" data-filter-sites></div><div data-site-list>{rows}</div>"#,
+            r#"<div class="row"><input class="field" type="search" aria-label="{search}" placeholder="{search}" data-filter-sites></div><div data-site-list>{rows}</div>"#,
+            search = esc(crate::locale::t("Search sites")),
         ),
     )
 }
@@ -139,7 +140,7 @@ pub(super) fn site(snap: &PageSnapshot, origin: &str) -> String {
             "Remove the custom choices for this site?",
         ),
     ));
-    group(origin, "", &rows)
+    group(data(origin), "", &rows)
 }
 
 fn zoom_form(origin: &str, zoom: Option<u16>) -> String {

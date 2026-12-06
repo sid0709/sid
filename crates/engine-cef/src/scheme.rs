@@ -59,8 +59,13 @@ pub(crate) struct InternalPages {
     form_token: String,
 }
 
+/// The pages of a storage (a profile's, a private session's, a container's) by browser, and the
+/// dangerous sites the person chose to visit in it.
 #[derive(Default)]
-pub(crate) struct SchemeRoutes(Mutex<HashMap<i32, Arc<InternalPages>>>);
+pub(crate) struct SchemeRoutes(
+    Mutex<HashMap<i32, Arc<InternalPages>>>,
+    crate::threats::Visited,
+);
 
 impl SchemeRoutes {
     pub(crate) fn register(self: &Arc<Self>, context: &RequestContext) -> io::Result<()> {
@@ -98,6 +103,10 @@ impl SchemeRoutes {
     fn routes(&self) -> std::sync::MutexGuard<'_, HashMap<i32, Arc<InternalPages>>> {
         self.0.lock().unwrap_or_else(|error| error.into_inner())
     }
+
+    pub(crate) fn visited(&self) -> &crate::threats::Visited {
+        &self.1
+    }
 }
 
 impl InternalPages {
@@ -112,7 +121,11 @@ impl InternalPages {
         }))
     }
 
-    fn respond(&self, request: &Request) -> Option<ResourceHandler> {
+    fn respond(
+        &self,
+        request: &Request,
+        visited: &crate::threats::Visited,
+    ) -> Option<ResourceHandler> {
         let url = text(request.url());
         url.strip_prefix("sid://")?;
         let method = text(request.method());
@@ -121,6 +134,11 @@ impl InternalPages {
             "POST" => read_form(request, form_limit(&url)).filter(|body| self.valid_form(body)),
             _ => return None,
         };
+        // "Visit this site anyway" on the warning page is answered here: the site it names is
+        // let through in this storage, and the page it was headed to opens.
+        if let Some(page) = crate::threats::proceed(visited, &url, form.as_deref()) {
+            return Some(SidResource::new(Arc::new(page), false, Cell::new(0)));
+        }
         let downloads = if internal_address(&url) == "sid://settings/downloads/history" {
             self.downloads.snapshot()
         } else {
@@ -172,7 +190,7 @@ wrap_scheme_handler_factory! {
                 return None;
             }
             let pages = self.routes.routes().get(&id).cloned()?;
-            pages.respond(request?)
+            pages.respond(request?, self.routes.visited())
         }
     }
 }
@@ -223,6 +241,18 @@ wrap_request_handler! {
                 .as_deref()
                 .is_some_and(|address| crate::policy::stops_navigation(&self.events, main, address))
             {
+                return 1;
+            }
+            // Then the lists of dangerous sites, for the page a tab opens and no other request.
+            if address.as_deref().is_some_and(|address| {
+                crate::threats::stops_navigation(
+                    &self.events,
+                    &self.rules.https.warns,
+                    self.routes.visited(),
+                    main,
+                    address,
+                )
+            }) {
                 return 1;
             }
             if main

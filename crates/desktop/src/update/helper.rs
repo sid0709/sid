@@ -169,11 +169,33 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let installed = copy(folder.path(), "SID.app", "0.1.0");
         let kept = copy(folder.path(), "SID.app.previous", "0.0.9");
-        let log = swap(folder.path(), &installed, &folder.path().join("missing"), "keep");
+        let log = swap(
+            folder.path(),
+            &installed,
+            &folder.path().join("missing"),
+            "keep",
+        );
         assert!(log.contains("the swap failed"), "{log}");
         assert_eq!(which(&installed).as_deref(), Some("0.1.0"));
-        assert_eq!(which(&kept).as_deref(), Some("0.0.9"), "the kept copy stays");
+        assert_eq!(
+            which(&kept).as_deref(),
+            Some("0.0.9"),
+            "the kept copy stays"
+        );
         assert!(!folder.path().join("SID.app.replaced").exists());
+    }
+
+    #[test]
+    fn a_folder_with_spaces_in_its_name_is_swapped_like_any_other() {
+        let folder = tempfile::tempdir().unwrap();
+        let installed = copy(folder.path(), "My Apps/SID Browser.app", "0.1.0");
+        let staged = copy(folder.path(), "stage here/app", "0.2.0");
+        swap(folder.path(), &installed, &staged, "keep");
+        assert_eq!(which(&installed).as_deref(), Some("0.2.0"));
+        assert_eq!(
+            which(&folder.path().join("My Apps/SID Browser.app.previous")).as_deref(),
+            Some("0.1.0")
+        );
     }
 
     #[test]

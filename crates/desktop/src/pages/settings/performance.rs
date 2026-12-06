@@ -85,13 +85,14 @@ fn tab_lifecycle(prefs: &browser_core::PerformancePreferences) -> String {
 fn exception(origin: &str) -> String {
     let action = action("edit-active-site", BACK);
     let edit = format!(
-        r#"<form method="post" action="{action}"><!--sid-form-token-->{}{}<div class="sheet-actions">{}<button class="button primary">Save</button></div></form>"#,
+        r#"<form method="post" action="{action}"><!--sid-form-token-->{}{}<div class="sheet-actions">{}<button class="button primary">{}</button></div></form>"#,
         hidden("original", origin),
         input("value", "Site address", origin, "example.com"),
         cancel_button(),
+        super::esc(crate::locale::t("Save")),
     );
     row(
-        origin,
+        data(origin),
         "",
         &format!(
             r#"<div class="form-controls">{}{}</div>"#,

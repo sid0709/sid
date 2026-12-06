@@ -202,11 +202,11 @@ fn layout(snap: &PageSnapshot) -> String {
 fn home(snap: &PageSnapshot) -> String {
     let url = &snap.preferences.home_url;
     let detail = if !snap.show_home_button {
-        "Disabled"
+        Text::Words("Disabled")
     } else if url.is_empty() {
-        "Start Page"
+        Text::Words("Start Page")
     } else {
-        url
+        data(url)
     };
     let mut rows = row(
         "Show home button",

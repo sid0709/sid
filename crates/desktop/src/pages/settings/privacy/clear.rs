@@ -2,9 +2,12 @@ use super::super::{PageSnapshot, controls::*, esc};
 use crate::pages::data_range::OPTIONS;
 
 pub(super) fn card_for(snap: &PageSnapshot) -> String {
-    let history = format!("{} pages remembered by this profile.", snap.history.len());
-    let mut fields = [
-        ("history", "Browsing history", history.as_str(), true),
+    let history = phrase(
+        "{} pages remembered by this profile.",
+        &[&snap.history.len()],
+    );
+    let mut fields = check("history", "Browsing history", history, true);
+    fields += &[
         (
             "downloads",
             "Download history",
@@ -60,18 +63,27 @@ pub(super) fn card_for(snap: &PageSnapshot) -> String {
         "Clear browsing data?",
         "This removes the selected data from this profile.",
         &format!(
-            r#"<div class="sheet-actions">{}<button class="button primary" type="submit" name="value" value="confirm">Clear data</button></div>"#,
+            r#"<div class="sheet-actions">{}<button class="button primary" type="submit" name="value" value="confirm">{}</button></div>"#,
             cancel_button(),
+            esc(crate::locale::t("Clear data")),
         ),
         None,
     );
     let action = esc(&action("clear-data", "privacy"));
+    let note = esc(crate::locale::t(
+        "A recent range clears browsing and download history, and the cookies made in that time. Cached images and files stay: Chromium cannot remove its cache by date. Choose All time to clear the cache and the other categories.",
+    ));
     card(&format!(
-        r#"<form action="{action}" method="post" data-clear-data><!--sid-form-token-->{heading}<p class="detail clear-range-note" data-clear-range-note hidden>A recent range clears browsing and download history, and the cookies made in that time. Cached images and files stay: Chromium cannot remove its cache by date. Choose All time to clear the cache and the other categories.</p>{fields}<div class="row row-end">{button}</div></form>"#,
+        r#"<form action="{action}" method="post" data-clear-data><!--sid-form-token-->{heading}<p class="detail clear-range-note" data-clear-range-note hidden>{note}</p>{fields}<div class="row row-end">{button}</div></form>"#,
     ))
 }
 
-fn check(key: &str, title: &str, detail: &str, checked: bool) -> String {
+fn check<'a>(
+    key: &str,
+    title: impl IntoText<'a>,
+    detail: impl IntoText<'a>,
+    checked: bool,
+) -> String {
     let checked = if checked { " checked" } else { "" };
     let all_time = if matches!(key, "history" | "downloads" | "cookies") {
         ""

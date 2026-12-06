@@ -20,6 +20,11 @@ impl Pages {
             Route::Start => redirect("about:blank", 302),
             Route::Redirect(target) => redirect(&target, 302),
             Route::Page(url) => {
+                // The warning about a dangerous site stands on its own, with no Settings around.
+                if url.host == "warning" {
+                    let light = self.lock().snapshot.is_light();
+                    return super::warning::page(&url, &request, light);
+                }
                 if url.host == "settings"
                     && let Some(name) = url.path.strip_prefix("apply/agent/")
                 {

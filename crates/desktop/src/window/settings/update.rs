@@ -87,7 +87,7 @@ impl BrowserWindow {
             if answer.await != Ok(1) {
                 return;
             }
-            // Checking the kept copy's signature takes a moment.
+            // Checking the kept copy (macOS verifies its code signature) takes a moment.
             let result = cx
                 .background_spawn(async move { update::roll_back_on_exit(&previous) })
                 .await;

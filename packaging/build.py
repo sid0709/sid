@@ -130,8 +130,11 @@ def sha256(path):
 
 def write_checksums(folder):
     lines = [f"{sha256(archive)}  {archive.name}"
-        for archive in sorted(folder.iterdir()) if archive.is_file() and archive.name != "SHA256SUMS"]
+        for archive in sorted(folder.iterdir())
+        if archive.is_file() and archive.name not in ("SHA256SUMS", "SHA256SUMS.sig")]
     (folder / "SHA256SUMS").write_text("\n".join(lines) + "\n")
+    # A signature (packaging/sign_release.py) made for the old checksums does not fit these.
+    (folder / "SHA256SUMS.sig").unlink(missing_ok=True)
 
 
 def main():

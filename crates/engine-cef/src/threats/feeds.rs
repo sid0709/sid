@@ -337,8 +337,8 @@ mod tests {
 
     use browser_core::Threat;
 
-    use super::{Feed, Refreshed, SystemTime, agent, due, fetch, read_kept, read_list, refresh};
     use super::{FEEDS, Status};
+    use super::{Feed, Refreshed, SystemTime, agent, due, fetch, read_kept, read_list, refresh};
 
     /// A server on this computer that gives each connection the next answer of `answers`, and
     /// the heads of the requests it got.
@@ -511,8 +511,14 @@ mod tests {
         for feed in &FEEDS {
             fs::write(folder.path().join(format!("{}.txt", feed.id)), "x").unwrap();
         }
-        assert!(!due(&fresh, &FEEDS, folder.path()), "all feeds are here and fresh");
-        assert!(due(&Status::default(), &FEEDS, folder.path()), "no list yet");
+        assert!(
+            !due(&fresh, &FEEDS, folder.path()),
+            "all feeds are here and fresh"
+        );
+        assert!(
+            due(&Status::default(), &FEEDS, folder.path()),
+            "no list yet"
+        );
         let old = Status {
             ready: true,
             updated: Some(SystemTime::now() - std::time::Duration::from_secs(90_000)),

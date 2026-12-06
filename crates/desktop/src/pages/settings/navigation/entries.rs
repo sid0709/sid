@@ -141,7 +141,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Privacy and Security",
                 "hand",
                 "Shields, browsing data, cookies and security.",
-                "clear browsing data history cookies cache site data autofill form data addresses payment methods incognito shields block ads trackers adblock ad blocker easylist easyprivacy stealth screen recording screenshot capture sharing hide"
+                "clear browsing data history cookies cache site data autofill form data addresses payment methods incognito shields block ads trackers adblock ad blocker easylist easyprivacy stealth screen recording screenshot capture sharing hide safe browsing dangerous sites phishing malware deceptive warning urlhaus openphish"
             ),
             entry!(
                 "content",

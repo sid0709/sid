@@ -11,6 +11,7 @@ mod popups;
 mod runtime;
 mod scheme;
 pub mod shields;
+pub mod threats;
 
 #[cfg(target_os = "macos")]
 mod inspector;

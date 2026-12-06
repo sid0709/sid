@@ -1,4 +1,7 @@
-use crate::private_data::{RecordKind, Summary};
+use crate::{
+    locale::t,
+    private_data::{RecordKind, Summary},
+};
 
 use super::{PageSnapshot, controls::*, esc};
 
@@ -119,7 +122,11 @@ pub(super) fn mcp(snap: &PageSnapshot) -> String {
         if local {
             fields.push_str(&input("arguments", "Arguments", "", r#"["--flag"]"#));
         } else {
-            fields.push_str(r#"<input class="field" type="password" name="token" aria-label="Bearer token" placeholder="Bearer token (optional)" autocomplete="off" maxlength="1024">"#);
+            fields.push_str(&format!(
+                r#"<input class="field" type="password" name="token" aria-label="{}" placeholder="{}" autocomplete="off" maxlength="1024">"#,
+                esc(t("Bearer token")),
+                esc(t("Bearer token (optional)")),
+            ));
         }
         row(
             title,
@@ -164,11 +171,14 @@ fn server(server: &Summary) -> String {
         let choices: Vec<_> = server
             .tools
             .iter()
-            .map(|name| (name.as_str(), name.as_str()))
+            .map(|name| (name.as_str(), data(name)))
             .collect();
         let fields = id
             + &select("tool", "Tool", &choices, "")
-            + r#"<textarea class="field" name="arguments" aria-label="JSON arguments" maxlength="4096" placeholder="{}"></textarea>"#;
+            + &format!(
+                r#"<textarea class="field" name="arguments" aria-label="{}" maxlength="4096" placeholder="{{}}"></textarea>"#,
+                esc(t("JSON arguments"))
+            );
         disclosure(
             "Run a tool",
             &form("service-mcp-call", "plugins", &fields, "Continue"),
@@ -176,15 +186,15 @@ fn server(server: &Summary) -> String {
     } else {
         String::new()
     };
-    let detail = format!("{} · {} tools", server.detail, server.tools.len());
+    let detail = phrase("{} · {} tools", &[&server.detail, &server.tools.len()]);
     row(
         &server.title,
-        &detail,
+        detail,
         &format!(r#"<div class="form-controls">{toggle}{refresh}{remove}{call}</div>"#),
     )
 }
 
-fn guest(label: &str) -> String {
+fn guest(label: &'static str) -> String {
     card(&row(
         label,
         "Connections belong to a regular browser profile.",
@@ -192,9 +202,9 @@ fn guest(label: &str) -> String {
     ))
 }
 
-fn disclosure(title: &str, content: &str) -> String {
+fn disclosure(title: &'static str, content: &str) -> String {
     format!(
         r#"<details class="confirm"><summary class="button">{}</summary><div>{content}</div></details>"#,
-        esc(title)
+        esc(t(title))
     )
 }

@@ -103,7 +103,7 @@ def signature_is_good(openssl, public_b64, manifest, signature, scratch):
     der = Path(scratch) / "public.der"
     der.write_bytes(SPKI_PREFIX + raw)
     checked = subprocess.run(
-        ["" + openssl, "pkeyutl", "-verify", "-pubin", "-inkey", str(der), "-keyform", "DER",
+        [openssl, "pkeyutl", "-verify", "-pubin", "-inkey", str(der), "-keyform", "DER",
          "-rawin", "-in", str(manifest), "-sigfile", str(signature)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return checked.returncode == 0

@@ -32,9 +32,13 @@ mod sections;
 mod shields;
 mod start_page;
 mod system;
+mod text;
 pub(super) mod theme;
 mod transfer;
 mod vault;
+
+#[cfg(test)]
+mod baseline;
 
 use std::fmt::Write as _;
 
@@ -67,12 +71,18 @@ pub(super) fn page(
         path => path.split('/').next().unwrap_or(path),
     };
     let (nav, current) = navigation::navigation(path);
+    let t = crate::locale::t;
     let (title, pages, response, extra_script) = if url.host != "settings" {
-        ("Settings", unavailable(), 404, "")
+        (t("Settings"), unavailable(), 404, "")
     } else if let Some(detail) = diagnostics::detail(url, snap) {
         (
-            detail.title,
-            panel(detail.title, detail.icon, detail.description, &detail.body),
+            t(detail.title),
+            panel(
+                t(detail.title),
+                detail.icon,
+                t(detail.description),
+                &detail.body,
+            ),
             200,
             detail.script,
         )
@@ -86,17 +96,12 @@ pub(super) fn page(
         };
         (
             crate::locale::t(entry.title),
-            panel(
-                crate::locale::t(entry.title),
-                entry.icon,
-                entry.detail,
-                &body,
-            ),
+            panel(t(entry.title), entry.icon, t(entry.detail), &body),
             200,
             "",
         )
     } else {
-        ("Settings", unavailable(), 404, "")
+        (t("Settings"), unavailable(), 404, "")
     };
     let query = |name: &str| {
         url::form_urlencoded::parse(url.query.as_bytes())
@@ -116,7 +121,7 @@ pub(super) fn page(
         | ("bookmarks", _)
         | ("history", _)
         | ("downloads", "downloads/history") => title,
-        _ => "Settings",
+        _ => t("Settings"),
     };
     let theme = if snap.is_light() { "light" } else { "dark" };
     let diagnostic_css = include_str!("settings/diagnostics.css");
@@ -169,11 +174,11 @@ pub(super) fn page(
             )
         });
     let html = format!(
-        r#"<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">
+        r#"<!doctype html><html lang="{lang}" data-theme="{theme}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{}</title><style>{css}{controls}{agent_css}{find_css}{theme_css}{diagnostic_css}{accent}{canvas}</style></head><body data-section="{path}">
-<div class="app"><nav class="nav" aria-label="Settings sections">{nav}</nav>
-<main><div class="search-bar"><div class="search">{}<input id="find" type="text" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false" value="{}"><button class="erase" type="button" aria-label="Clear the search" hidden>{}</button></div></div>
+<div class="app"><nav class="nav" aria-label="{sections_label}">{nav}</nav>
+<main><div class="search-bar"><div class="search">{}<input id="find" type="text" placeholder="{search_label}" aria-label="{search_label}" autocomplete="off" spellcheck="false" value="{}"><button class="erase" type="button" aria-label="{clear_label}" hidden>{}</button></div></div>
 <div class="scroll"><div class="content" id="sections" data-find="{}">{status}{pages}</div><div class="content" id="matches" aria-live="polite" hidden></div></div>
 </main></div><div id="overlays">{overlays}</div><template id="settings-index">{index}</template><script>{script}</script><script>{find_script}</script><script>{theme_script}</script><script>{inplace_script}</script>{page_scripts}</body></html>"#,
         esc(window_title),
@@ -182,6 +187,10 @@ pub(super) fn page(
         icon("xmark", 9, 3.2),
         esc(&query("find")),
         path = esc(path),
+        lang = crate::locale::html_lang(),
+        sections_label = esc(t("Settings sections")),
+        search_label = esc(t("Search settings")),
+        clear_label = esc(t("Clear the search")),
     );
     (html, response)
 }
@@ -200,11 +209,15 @@ fn panel(title: &str, glyph: &str, detail: &str, body: &str) -> String {
 }
 
 fn unavailable() -> String {
+    let t = crate::locale::t;
     panel(
-        "Page unavailable",
+        t("Page unavailable"),
         "info",
         "",
-        r#"<p><a href="sid://settings">Open Settings</a></p>"#,
+        &format!(
+            r#"<p><a href="sid://settings">{}</a></p>"#,
+            esc(t("Open Settings"))
+        ),
     )
 }
 

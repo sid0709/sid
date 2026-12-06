@@ -1,4 +1,7 @@
-use crate::private_data::{RecordKind, Summary};
+use crate::{
+    locale::t,
+    private_data::{RecordKind, Summary},
+};
 
 use super::{PageSnapshot, controls::*, esc};
 
@@ -19,14 +22,18 @@ pub(super) fn sign_in(snap: &PageSnapshot) -> String {
     let never = snap.preferences.autofill.never_save.len();
     let offer = row(
         "Offer to save passwords",
-        &if never == 0 {
-            "Offer to save a sign-in an HTTPS page sends, and a strong password for a new one."
-                .to_owned()
-        } else {
-            format!(
-                "Offer to save a sign-in an HTTPS page sends, and a strong password for a new one. Never offered on {never} site{}.",
-                if never == 1 { "" } else { "s" }
-            )
+        match never {
+            0 => Text::Words(
+                "Offer to save a sign-in an HTTPS page sends, and a strong password for a new one.",
+            ),
+            1 => phrase(
+                "Offer to save a sign-in an HTTPS page sends, and a strong password for a new one. Never offered on {} site.",
+                &[&never],
+            ),
+            _ => phrase(
+                "Offer to save a sign-in an HTTPS page sends, and a strong password for a new one. Never offered on {} sites.",
+                &[&never],
+            ),
         },
         &switch(
             "save-logins",
@@ -44,9 +51,13 @@ pub(super) fn sign_in(snap: &PageSnapshot) -> String {
         String::new()
     } else {
         row(
-            &format!(
-                "{flagged} password{} to change",
-                if flagged == 1 { "" } else { "s" }
+            phrase(
+                if flagged == 1 {
+                    "{} password to change"
+                } else {
+                    "{} passwords to change"
+                },
+                &[&flagged],
             ),
             "Weak or reused, judged on this computer, or found in a breach when you check.",
             "",
@@ -104,8 +115,8 @@ pub(super) fn autofill(snap: &PageSnapshot) -> String {
 fn autofill_group(
     snap: &PageSnapshot,
     kind: RecordKind,
-    title: &str,
-    label: &str,
+    title: &'static str,
+    label: &'static str,
     key: &str,
     enabled: bool,
 ) -> String {
@@ -181,7 +192,12 @@ fn entries(snap: &PageSnapshot, kind: RecordKind, back: &str) -> String {
         .collect()
 }
 
-fn editor(kind: RecordKind, back: &str, entry: Option<&Summary>, label: &str) -> String {
+fn editor(
+    kind: RecordKind,
+    back: &str,
+    entry: Option<&Summary>,
+    label: &'static str,
+) -> String {
     let id = entry.map_or("", |entry| entry.id.as_str());
     let title = entry.map_or("", |entry| entry.title.as_str());
     let detail = entry.map_or("", |entry| entry.detail.as_str());
@@ -240,30 +256,33 @@ fn editor(kind: RecordKind, back: &str, entry: Option<&Summary>, label: &str) ->
     };
     let action = format!("sid://settings/apply/private-save?back={back}");
     let form = format!(
-        r#"<form class="form-controls" autocomplete="off" method="post" action="{action}"><!--sid-form-token-->{}{}{fields}<button class="button" type="submit">Save</button></form>"#,
+        r#"<form class="form-controls" autocomplete="off" method="post" action="{action}"><!--sid-form-token-->{}{}{fields}<button class="button" type="submit">{}</button></form>"#,
         hidden("kind", kind_key(kind)),
         hidden("id", id),
+        esc(t("Save")),
     );
     disclosure(label, &form)
 }
 
 /// A secret field that may stay empty; saving with it empty removes what it held.
-fn optional_secret(name: &str, label: &str) -> String {
+fn optional_secret(name: &str, label: &'static str) -> String {
+    let label = t(label);
     format!(
         r#"<input class="field" type="password" maxlength="1000" name="{name}" aria-label="{label}" placeholder="{label}" autocomplete="off">"#
     )
 }
 
-fn password(name: &str, label: &str) -> String {
+fn password(name: &str, label: &'static str) -> String {
+    let label = t(label);
     format!(
         r#"<input class="field" type="password" maxlength="1000" name="{name}" aria-label="{label}" placeholder="{label}" autocomplete="off" required>"#
     )
 }
 
-fn disclosure(label: &str, control: &str) -> String {
+fn disclosure(label: &'static str, control: &str) -> String {
     format!(
         r#"<details class="confirm"><summary class="button">{}</summary><div>{control}</div></details>"#,
-        esc(label)
+        esc(t(label))
     )
 }
 

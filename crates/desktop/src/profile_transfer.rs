@@ -236,15 +236,7 @@ mod tests {
     fn a_changed_file_is_refused_wherever_it_was_changed() {
         let bytes = seal(&exported(), PASSPHRASE).unwrap();
         let salt = PREFIX.len() + 1;
-        for position in [
-            // The format, changed to another one that is read.
-            PREFIX.len(),
-            salt,
-            salt + 16,
-            salt + 28,
-            bytes.len() / 2,
-            bytes.len() - 1,
-        ] {
+        for position in [salt, salt + 16, salt + 28, bytes.len() / 2, bytes.len() - 1] {
             let mut changed = bytes.clone();
             changed[position] ^= 1;
             let error = refusal(unseal(&changed, PASSPHRASE));
@@ -253,6 +245,12 @@ mod tests {
                 "{position}: {error}"
             );
         }
+        // The format is part of what the tag covers: an exported copy made to pass for the
+        // first format, which every Sid reads, does not open either.
+        let mut older = bytes.clone();
+        older[PREFIX.len()] = LIBRARY_FORMAT;
+        let error = refusal(unseal(&older, PASSPHRASE));
+        assert!(error.contains("or the file was changed"), "{error}");
     }
 
     #[test]

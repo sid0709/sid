@@ -80,7 +80,9 @@ pub(super) fn start(cx: &mut App) {
 /// What Settings > About says of updates.
 pub(crate) fn notice(cx: &App) -> Notice {
     match (cx.try_global::<UpdateStore>(), update::current_version()) {
-        (Some(store), Some(current)) => Notice::new(&store.record, &current, store.previous.clone()),
+        (Some(store), Some(current)) => {
+            Notice::new(&store.record, &current, store.previous.clone())
+        }
         _ => Notice::default(),
     }
 }

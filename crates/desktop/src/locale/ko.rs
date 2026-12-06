@@ -1,5 +1,7 @@
 //! Korean for Sid's menus and bars, in the words Korean browsers use (Chrome, Edge, Whale).
 
+mod settings;
+
 /// The Korean for an English menu or bar word.
 pub(super) fn word(english: &str) -> Option<&'static str> {
     Some(match english {
@@ -243,8 +245,13 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "This file came over an insecure connection (HTTP), so it could have been changed on the way." => {
             "이 파일은 안전하지 않은 연결(HTTP)로 받았기 때문에 전송 중에 변경되었을 수 있습니다."
         }
-        _ => return None,
+        _ => return settings::word(english),
     })
+}
+
+/// Korean words to find a Settings page by, from its id.
+pub(super) fn search_terms(page: &str) -> Option<&'static str> {
+    settings::terms(page)
 }
 
 /// The Korean for a title with a count or a name in it, by its English pattern.

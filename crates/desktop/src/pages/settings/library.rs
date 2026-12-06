@@ -67,10 +67,10 @@ pub(super) fn bookmarks(url: &InternalUrl, snap: &PageSnapshot) -> String {
 fn folders(tree: &[browser_core::Bookmark]) -> String {
     use browser_core::{Bookmark, bookmark_tree};
     let paths = bookmark_tree::folder_paths(tree);
-    let disclosure = |label: &str, control: &str| {
+    let disclosure = |label: &'static str, control: &str| {
         format!(
             r#"<details class="confirm"><summary class="button">{}</summary><div>{control}</div></details>"#,
-            esc(label)
+            esc(crate::locale::t(label))
         )
     };
     let name_field = |value: &str| input("title", "Folder name", value, "Folder name");
@@ -118,7 +118,14 @@ fn folders(tree: &[browser_core::Bookmark]) -> String {
         );
         rows.push_str(&row(
             name,
-            &format!("{count} bookmark{}", if count == 1 { "" } else { "s" }),
+            phrase(
+                if count == 1 {
+                    "{} bookmark"
+                } else {
+                    "{} bookmarks"
+                },
+                &[&count],
+            ),
             &controls,
         ));
     }
@@ -142,20 +149,20 @@ fn folders(tree: &[browser_core::Bookmark]) -> String {
         }
     }
     if !places.is_empty() {
-        let pages: Vec<(&str, &str)> = places
+        let pages: Vec<(&str, Text)> = places
             .iter()
-            .map(|(value, label)| (value.as_str(), label.as_str()))
+            .map(|(value, label)| (value.as_str(), data(label)))
             .collect();
         let path_texts: Vec<String> = paths
             .iter()
             .map(|(path, _)| bookmark_tree::path_text(path))
             .collect();
-        let mut targets: Vec<(&str, &str)> = vec![("", "The top of the bookmarks")];
+        let mut targets: Vec<(&str, Text)> = vec![("", Text::Words("The top of the bookmarks"))];
         targets.extend(
             path_texts
                 .iter()
                 .zip(&paths)
-                .map(|(value, (_, name))| (value.as_str(), name.as_str())),
+                .map(|(value, (_, name))| (value.as_str(), data(name))),
         );
         rows.push_str(&row(
             "Edit a bookmark",
@@ -187,10 +194,16 @@ pub(super) fn tabs(url: &InternalUrl, snap: &PageSnapshot) -> String {
     links(url, &snap.tabs, "No tabs are open", "Search open tabs")
 }
 
-fn links(url: &InternalUrl, entries: &[(String, String)], empty: &str, label: &str) -> String {
+fn links(
+    url: &InternalUrl,
+    entries: &[(String, String)],
+    empty: &'static str,
+    label: &'static str,
+) -> String {
     if entries.is_empty() {
         return card(&row(empty, "", ""));
     }
+    let label = esc(crate::locale::t(label));
     let query = url::form_urlencoded::parse(url.query.as_bytes())
         .find(|(key, _)| key == "q")
         .map(|(_, value)| value)
@@ -220,7 +233,8 @@ fn links(url: &InternalUrl, entries: &[(String, String)], empty: &str, label: &s
         .collect();
     let none = if visible { " hidden" } else { "" };
     format!(
-        r#"<section class="section">{filter}<div class="card" id="results">{rows}<p class="row" data-library-empty{none}>No matching pages.</p></div></section>"#
+        r#"<section class="section">{filter}<div class="card" id="results">{rows}<p class="row" data-library-empty{none}>{}</p></div></section>"#,
+        esc(crate::locale::t("No matching pages."))
     )
 }
 
@@ -232,10 +246,11 @@ pub(super) fn downloads(downloads: &[Download], preferences: &DownloadPreference
             .iter()
             .map(|item| {
                 let (name, status) = download_summary(item);
+                let status = status.html();
                 let action = download_buttons(item) + &automatic_open_action(item, preferences);
                 let detail = match item.warning {
-                    Some(warning) => warning.reason(),
-                    None => &item.path,
+                    Some(warning) => Text::Words(warning.reason()),
+                    None => data(&item.path),
                 };
                 row(
                     name,
@@ -273,8 +288,9 @@ fn automatic_open_action(item: &Download, preferences: &DownloadPreferences) -> 
 /// resume and cancel one under way, retry a failed one, open or show a finished one.
 fn download_buttons(item: &Download) -> String {
     let back = "downloads/history";
-    let button =
-        |verb: &str, label: &str| submit("download", &format!("{verb}:{}", item.id), back, label);
+    let button = |verb: &str, label: &'static str| {
+        submit("download", &format!("{verb}:{}", item.id), back, label)
+    };
     if item.warning.is_some() {
         return button("discard", "Discard") + &button("keep", "Keep");
     }
@@ -302,21 +318,25 @@ const REVEAL: &str = if cfg!(target_os = "macos") {
     "Show in Folder"
 };
 
-fn download_summary(item: &Download) -> (&str, String) {
+fn download_summary(item: &Download) -> (Text<'_>, Text<'static>) {
     let status = match item.state {
-        _ if item.warning.is_some() => "Waiting for your answer".into(),
-        DownloadState::Pending | DownloadState::Receiving(_) if item.paused => "Paused".into(),
-        DownloadState::Pending => "Waiting".into(),
-        DownloadState::Receiving(percent) if percent >= 0 => format!("{percent}% downloaded"),
-        DownloadState::Receiving(_) => "Downloading".into(),
-        DownloadState::Complete => "Complete".into(),
-        DownloadState::Canceled => "Canceled".into(),
-        DownloadState::Interrupted => "Interrupted".into(),
+        _ if item.warning.is_some() => Text::Words("Waiting for your answer"),
+        DownloadState::Pending | DownloadState::Receiving(_) if item.paused => {
+            Text::Words("Paused")
+        }
+        DownloadState::Pending => Text::Words("Waiting"),
+        DownloadState::Receiving(percent) if percent >= 0 => {
+            phrase("{}% downloaded", &[&percent])
+        }
+        DownloadState::Receiving(_) => Text::Words("Downloading"),
+        DownloadState::Complete => Text::Words("Complete"),
+        DownloadState::Canceled => Text::Words("Canceled"),
+        DownloadState::Interrupted => Text::Words("Interrupted"),
     };
     let name = if item.name.is_empty() {
-        "File"
+        Text::Words("File")
     } else {
-        &item.name
+        data(&item.name)
     };
     (name, status)
 }

@@ -56,7 +56,7 @@ pub(super) fn detail(url: &InternalUrl, snap: &PageSnapshot) -> Option<Detail> {
             make("Agent runs", "steps", "Each run's task, its steps and the screens the agent saw.", body, "")
         }
         "untrusted" if CHROMIUM_EMBEDDED_PAGES.contains(&suffix) => make(
-            "Embedded Chromium page", "info", "", card(&row("Chromium interface frame", suffix, "")), "",
+            "Embedded Chromium page", "info", "", card(&row("Chromium interface frame", data(suffix), "")), "",
         ),
         name => {
             let page = builtin_pages().iter().find(|page| page.host == name)?;
@@ -93,7 +93,7 @@ fn policy_page(snap: &PageSnapshot) -> String {
     let entries = snap.policy.policy.entries();
     let mut rows: Vec<String> = entries
         .iter()
-        .map(|(name, value)| row(name, value, ""))
+        .map(|(name, value)| row(data(name), data(value), ""))
         .collect();
     if entries.is_empty() {
         rows.push(row("No policies are set", "", ""));
@@ -120,26 +120,29 @@ fn make(
 
 fn facts(snap: &PageSnapshot) -> String {
     let rows: String = [
-        ("Sid", SID_VERSION),
-        ("Chromium", CHROMIUM_VERSION),
-        ("Chromium Embedded Framework", CEF_VERSION),
-        ("System", &format!("{OS} {ARCH}")),
-        ("Profile", &snap.profile_name),
-        ("Profile files", &snap.profile_path),
+        ("Sid", data(SID_VERSION)),
+        ("Chromium", data(CHROMIUM_VERSION)),
+        ("Chromium Embedded Framework", data(CEF_VERSION)),
+        ("System", data(&format!("{OS} {ARCH}"))),
+        ("Profile", data(&snap.profile_name)),
+        ("Profile files", data(&snap.profile_path)),
         (
             "Windowless rendering",
-            if cfg!(target_os = "linux") {
+            Text::Words(if cfg!(target_os = "linux") {
                 "On"
             } else {
                 "Off"
-            },
+            }),
         ),
         (
             "Remote debugging",
-            &browser_core::remote_debugging_port().map_or_else(
-                || "Off. Start Sid with SID_REMOTE_DEBUGGING_PORT to turn it on.".to_owned(),
-                |port| format!("On at 127.0.0.1:{port}: programs on this computer can drive Sid"),
-            ),
+            match browser_core::remote_debugging_port() {
+                None => Text::Words("Off. Start Sid with SID_REMOTE_DEBUGGING_PORT to turn it on."),
+                Some(port) => phrase(
+                    "On at 127.0.0.1:{}: programs on this computer can drive Sid",
+                    &[&port],
+                ),
+            },
         ),
     ]
     .into_iter()
@@ -156,7 +159,7 @@ fn preferences(snap: &PageSnapshot) -> String {
                 if snap.is_light() { "Light" } else { "Dark" },
                 "",
             ),
-            row("Search engine", snap.search_engine.name(), ""),
+            row("Search engine", data(snap.search_engine.name()), ""),
             row(
                 "Restore session",
                 if snap.restore_session { "On" } else { "Off" },

@@ -48,13 +48,20 @@ pub(super) fn page() -> String {
 /// What an exported copy holds and leaves out, and why, shown on the export form.
 const EXPORT_NOTES: &str = "The copy holds bookmarks, history, reading list, start page shortcuts, this profile’s settings (search, start page, toolbar, downloads and each site’s choices) and your keyboard shortcuts.\n\
 Cookies are not in it: Chromium keeps them encrypted with a key that stays on this computer, so they cannot be moved. You will sign in to websites again.\n\
-Saved passwords, cards and addresses are not in it: export passwords from Autofill settings, and add cards and addresses again. The Vault is not in it either.";
+Saved passwords, cards and addresses are not in it: export passwords from Autofill settings (it asks for Touch ID or your Mac password), and add cards and addresses again. The Vault is not in it either: its files can be larger than an archive holds.";
 
-fn transfer_form(mode: &str, label: &str, notes: &str, button: &str, fields: &str) -> String {
+fn transfer_form(
+    mode: &str,
+    label: &'static str,
+    notes: &'static str,
+    button: &'static str,
+    fields: &str,
+) -> String {
     let action = action("profile-transfer", "profiles");
+    let (label, button) = (esc(crate::locale::t(label)), esc(crate::locale::t(button)));
     let notes: String = notes
         .lines()
-        .map(|line| format!(r#"<span class="detail">{}</span>"#, esc(line)))
+        .map(|line| format!(r#"<span class="detail">{}</span>"#, esc(crate::locale::t(line))))
         .collect();
     format!(
         r#"<form class="transfer-form" method="post" action="{action}"><!--sid-form-token-->{}<strong>{label}</strong>{notes}{fields}{}<button class="button" type="submit">{button}</button></form>"#,
@@ -73,7 +80,8 @@ fn webdav_fields() -> String {
         + &secret("password", "WebDAV password", false)
 }
 
-fn secret(name: &str, label: &str, required: bool) -> String {
+fn secret(name: &str, label: &'static str, required: bool) -> String {
+    let label = esc(crate::locale::t(label));
     let required = if required {
         r#"required minlength="12""#
     } else {

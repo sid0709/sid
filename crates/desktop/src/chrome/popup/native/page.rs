@@ -202,9 +202,10 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
         ]);
         if browser.uses_ai() && browser.profile.preferences.lasso.selection && menu.has_selection {
             let words = menu.selection.clone();
-            entries.push(Entry::item("Rewrite Selection with Sid", move |view, window, cx| {
-                view.rewrite_selection(words.clone(), window, cx)
-            }));
+            entries.push(Entry::item(
+                "Rewrite Selection with Sid",
+                move |view, window, cx| view.rewrite_selection(words.clone(), window, cx),
+            ));
         }
         entries.push(Separator);
         return entries;

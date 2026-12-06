@@ -93,8 +93,32 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-x11-dev libxcb1-dev libwayland-dev libvulkan-dev libasound2-dev libfontconfig-dev libssl-dev
+      # Updates are signed (docs/release.md): the secret holds the private key, and the variable the
+      # public key that the app is built with. One without the other is a mistake worth a warning.
+      - name: Check the release signing setup
+        id: signing
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.SID_UPDATE_SIGNING_KEY }}
+          PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$SIGNING_KEY" ] && [ -z "$PUBLIC_KEY" ]; then
+            echo "::warning::SID_UPDATE_SIGNING_KEY is set but the SID_UPDATE_PUBLIC_KEY variable is not, so the app will not check signatures."
+          elif [ -z "$SIGNING_KEY" ] && [ -n "$PUBLIC_KEY" ]; then
+            echo "::warning::SID_UPDATE_PUBLIC_KEY is set but there is no SID_UPDATE_SIGNING_KEY secret, so the release will be unsigned and the app will refuse it."
+          fi
       - name: Build and package
+        env:
+          SID_UPDATE_PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
         run: python3 packaging/build.py
+      - name: Sign the release checksums
+        if: steps.signing.outputs.present == 'true'
+        shell: bash
+        env:
+          SID_UPDATE_SIGNING_KEY: ${{ secrets.SID_UPDATE_SIGNING_KEY }}
+          SID_UPDATE_PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
+        run: for dist in target/dist/*/; do python3 packaging/sign_release.py sign "$dist"; done
       - uses: actions/upload-artifact@v4
         with:
           name: SID-${{ runner.os }}-${{ runner.arch }}

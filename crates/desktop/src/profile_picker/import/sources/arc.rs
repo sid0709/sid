@@ -64,7 +64,10 @@ fn parse(root: &Value) -> Vec<Bookmark> {
 
 /// The strings of a list that mixes strings with objects.
 fn strings(list: &Value) -> impl Iterator<Item = &str> {
-    list.as_array().into_iter().flatten().filter_map(Value::as_str)
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
 }
 
 /// The string right after `label` in a list of labels and ids.
@@ -102,7 +105,9 @@ fn entry(id: &str, items: &Items<'_>, depth: usize) -> Vec<Bookmark> {
     }
     let inside = children(id, items, depth);
     if data["list"].is_object() {
-        folder(title.unwrap_or("Folder"), inside).into_iter().collect()
+        folder(title.unwrap_or("Folder"), inside)
+            .into_iter()
+            .collect()
     } else {
         inside
     }
@@ -147,7 +152,11 @@ mod tests {
     #[test]
     fn favorites_and_pinned_tabs_become_folders() {
         let entries = parse(&sample());
-        assert_eq!(entries.len(), 2, "empty spaces leave no folder: {entries:?}");
+        assert_eq!(
+            entries.len(),
+            2,
+            "empty spaces leave no folder: {entries:?}"
+        );
         let Bookmark::Folder { title, pages, .. } = &entries[0] else {
             panic!("favorites first")
         };

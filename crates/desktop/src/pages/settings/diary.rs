@@ -47,7 +47,10 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
                 };
                 rows.push_str(&row(
                     title,
-                    &format!("{} · {result} · {} s", entry.time, entry.elapsed_seconds),
+                    phrase(
+                        "{} · {} · {} s",
+                        &[&entry.time, &crate::locale::t(result), &entry.elapsed_seconds],
+                    ),
                     "",
                 ));
             }
@@ -62,7 +65,7 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
                     "Delete this day’s entries?",
                 ),
             ));
-            group(day, "", &rows)
+            group(data(day), "", &rows)
         })
         .collect();
     history + &days

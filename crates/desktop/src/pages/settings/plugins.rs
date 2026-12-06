@@ -4,12 +4,15 @@ use super::{PageSnapshot, controls::*, esc};
 
 pub(super) fn page(snap: &PageSnapshot) -> String {
     format!(
-        r#"<div class="plugin-tabs"><div class="segment" role="tablist" aria-label="Plugins &amp; MCPs">
-<button type="button" role="tab" aria-controls="plugin-skills" data-plugin-tab="skills" aria-selected="true">Skills</button>
-<button type="button" role="tab" aria-controls="plugin-mcps" data-plugin-tab="mcps" aria-selected="false">MCPs</button>
-</div></div><div id="plugin-skills" class="section" role="tabpanel" aria-label="Skills">{}</div><div id="plugin-mcps" class="section" role="tabpanel" aria-label="MCPs" hidden>{}</div>"#,
+        r#"<div class="plugin-tabs"><div class="segment" role="tablist" aria-label="{plugins}">
+<button type="button" role="tab" aria-controls="plugin-skills" data-plugin-tab="skills" aria-selected="true">{skills_label}</button>
+<button type="button" role="tab" aria-controls="plugin-mcps" data-plugin-tab="mcps" aria-selected="false">{mcps_label}</button>
+</div></div><div id="plugin-skills" class="section" role="tabpanel" aria-label="{skills_label}">{}</div><div id="plugin-mcps" class="section" role="tabpanel" aria-label="{mcps_label}" hidden>{}</div>"#,
         skills(snap),
-        super::connections::mcp(snap)
+        super::connections::mcp(snap),
+        plugins = esc(crate::locale::t("Plugins & MCPs")),
+        skills_label = esc(crate::locale::t("Skills")),
+        mcps_label = esc(crate::locale::t("MCPs")),
     )
 }
 
@@ -31,7 +34,7 @@ fn skills(snap: &PageSnapshot) -> String {
         .filter_map(|(key, body)| Skill::parse(body).ok().map(|item| (key, item)))
         .map(|(key, item)| skill_row(snap, key, key, &item, true))
         .collect();
-    let bundled = group(&format!("Built-in ({built_in_count})"), "", &bundled);
+    let bundled = group(phrase("Built-in ({})", &[&built_in_count]), "", &bundled);
     let imported = if imported.is_empty() {
         String::new()
     } else {
@@ -60,7 +63,7 @@ fn skill_row(snap: &PageSnapshot, label: &str, key: &str, item: &Skill, custom: 
         esc(label),
     );
     let body = format!(r#"<div class="skill-text">{}</div>"#, esc(&item.body));
-    let read = sheet("Read", label, &item.description, &body, None);
+    let read = sheet("Read", data(label), data(&item.description), &body, None);
     let remove = if custom {
         confirm(
             "remove-custom-skill",
@@ -83,6 +86,6 @@ fn skill_row(snap: &PageSnapshot, label: &str, key: &str, item: &Skill, custom: 
     format!(
         r#"<div class="row"><span class="skill-icon">{}</span>{}<div class="form-controls">{read}{actions}{remove}</div></div>"#,
         icon(glyph, 16),
-        description(label, &item.description)
+        description(data(label), data(&item.description))
     )
 }

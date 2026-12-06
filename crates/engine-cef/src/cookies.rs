@@ -32,11 +32,13 @@ impl Drop for Tally {
         for store in &self.stores {
             store.flush_store(None);
         }
-        let _ = self.answer.send(if self.unreadable.load(Ordering::Acquire) {
-            Err("Chromium would not let Sid look through the cookies.".into())
-        } else {
-            Ok(json!({ "deleted": self.deleted.load(Ordering::Acquire) }))
-        });
+        let _ = self
+            .answer
+            .send(if self.unreadable.load(Ordering::Acquire) {
+                Err("Chromium would not let Sid look through the cookies.".into())
+            } else {
+                Ok(json!({ "deleted": self.deleted.load(Ordering::Acquire) }))
+            });
     }
 }
 

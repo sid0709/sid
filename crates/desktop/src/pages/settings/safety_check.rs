@@ -9,7 +9,7 @@ use super::{PageSnapshot, controls::*, esc};
 use crate::private_data::RecordKind;
 
 /// A row that is fine shows a tick; one that is not shows `fix`, the button for it.
-fn item(title: &str, detail: &str, good: bool, fix: &str) -> String {
+fn item(title: &'static str, detail: &'static str, good: bool, fix: &str) -> String {
     let control = if good {
         format!(
             r#"<span style="display:inline-flex;color:#1a7f4b">{}</span>"#,
@@ -26,7 +26,7 @@ fn review(address: &str) -> String {
     format!(
         r#"<a class="button" href="{}">{}</a>"#,
         esc(address),
-        esc("Review")
+        esc(crate::locale::t("Review"))
     )
 }
 
@@ -74,6 +74,18 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
             "Web addresses are upgraded to HTTPS.",
             web.https_only,
             submit("https-only", "on", "privacy", "Turn on"),
+        ),
+        (
+            "Dangerous-site warning",
+            "A page that phishing and malware lists name is not opened without a warning.",
+            web.safe_browsing,
+            submit("safe-browsing", "on", "privacy", "Turn on"),
+        ),
+        (
+            "Update check",
+            "Sid looks for a newer release once a day and tells you in About.",
+            snap.preferences.auto_check_updates,
+            submit("auto-check-updates", "on", "privacy", "Turn on"),
         ),
         (
             "Saved sign-ins",

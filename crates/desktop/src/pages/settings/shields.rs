@@ -19,7 +19,7 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
     let update = if status.updating {
         format!(
             r#"<button class="button" type="button" disabled>{}</button>"#,
-            esc("Checking…")
+            esc(crate::locale::t("Checking…"))
         )
     } else {
         submit("shields-update", "update", "privacy", "Update Now")
@@ -42,7 +42,10 @@ fn report(snap: &PageSnapshot) -> String {
     if report.is_empty() {
         return card(&row(
             "Report",
-            &format!("Nothing has been counted yet. {intro}"),
+            phrase(
+                "Nothing has been counted yet. {}",
+                &[&crate::locale::t(intro)],
+            ),
             "",
         ));
     }
@@ -50,17 +53,17 @@ fn report(snap: &PageSnapshot) -> String {
     let first = |days: i64| (today - time::Duration::days(days - 1)).to_string();
     let share = |(blocked, requests): (u64, u64)| {
         if requests == 0 {
-            "Nothing yet".to_owned()
+            Text::Words("Nothing yet")
         } else {
-            format!(
-                "{blocked} of {requests} requests ({}%)",
-                (blocked * 100 + requests / 2) / requests
+            phrase(
+                "{} of {} requests ({}%)",
+                &[&blocked, &requests, &((blocked * 100 + requests / 2) / requests)],
             )
         }
     };
     let mut rows = row("Report", intro, "");
     for (label, days) in [("Today", 1), ("Last 7 days", 7), ("Last 30 days", 30)] {
-        let figures = esc(&share(report.totals_since(&first(days))));
+        let figures = share(report.totals_since(&first(days))).html();
         rows.push_str(&row(label, "", &format!("<span>{figures}</span>")));
     }
     let by_day: std::collections::HashMap<_, _> =
@@ -73,7 +76,12 @@ fn report(snap: &PageSnapshot) -> String {
             (date, stopped)
         })
         .collect();
-    let tallest = days.iter().map(|(_, stopped)| *stopped).max().unwrap_or(0).max(1);
+    let tallest = days
+        .iter()
+        .map(|(_, stopped)| *stopped)
+        .max()
+        .unwrap_or(0)
+        .max(1);
     let bars: String = days
         .iter()
         .map(|(date, stopped)| {
@@ -81,13 +89,13 @@ fn report(snap: &PageSnapshot) -> String {
             let opacity = if *stopped > 0 { "1" } else { "0.25" };
             format!(
                 r#"<span title="{}" style="flex:1;height:{height}%;min-height:2px;background:var(--accent);opacity:{opacity};border-radius:2px"></span>"#,
-                esc(&format!("{date}: {stopped} stopped")),
+                phrase("{}: {} stopped", &[date, stopped]).html(),
             )
         })
         .collect();
     rows.push_str(&format!(
         r#"<div class="row"><div role="img" aria-label="{}" style="display:flex;align-items:flex-end;gap:3px;height:56px;width:100%">{bars}</div></div>"#,
-        esc("Requests stopped on each of the last 14 days"),
+        esc(crate::locale::t("Requests stopped on each of the last 14 days")),
     ));
     let top = report.top_hosts_since(&first(30), 8);
     if !top.is_empty() {
@@ -111,11 +119,15 @@ fn report(snap: &PageSnapshot) -> String {
 }
 
 fn lists_detail(updated: Option<SystemTime>, problem: Option<&str>) -> String {
-    let mut detail =
-        "EasyList, EasyPrivacy, uBlock Origin Unbreak and Cookie notices, checked once a day."
-            .to_owned();
+    let mut detail = crate::locale::t(
+        "EasyList, EasyPrivacy, uBlock Origin Unbreak and Cookie notices, checked once a day.",
+    )
+    .to_owned();
     if let Some(updated) = updated {
-        detail.push_str(&format!(" Last checked {}.", crate::relative::ago(updated)));
+        detail.push(' ');
+        detail.push_str(
+            phrase("Last checked {}.", &[&crate::relative::ago(updated)]).plain(),
+        );
     }
     if let Some(problem) = problem {
         detail.push(' ');

@@ -158,7 +158,12 @@ mod tests {
     fn only_an_older_version_counts_as_going_back() {
         let folder = tempfile::tempdir().unwrap();
         let (installed, executable) = installed(folder.path());
-        lay_out(&kept_path(&installed).unwrap(), &executable, BUNDLE_ID, "0.2.0");
+        lay_out(
+            &kept_path(&installed).unwrap(),
+            &executable,
+            BUNDLE_ID,
+            "0.2.0",
+        );
         assert!(find(&installed, &executable, &version("0.2.0")).is_none());
         assert!(find(&installed, &executable, &version("0.1.0")).is_none());
         assert!(find(&installed, &executable, &version("0.2.1")).is_some());
@@ -169,17 +174,21 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let (installed, executable) = installed(folder.path());
         let kept = kept_path(&installed).unwrap();
+        let newer = version("9.0.0");
         // A folder with nothing in it.
         fs::create_dir_all(&kept).unwrap();
-        assert!(find(&installed, &executable, &version("9.0.0")).is_none());
-        // Another app's bundle, on macOS; no executable, anywhere.
-        fs::remove_dir_all(&kept).unwrap();
-        lay_out(&kept, &executable, "com.example.other", "0.1.0");
-        let other_app = find(&installed, &executable, &version("9.0.0")).is_some();
-        assert_eq!(other_app, !cfg!(target_os = "macos"));
-        fs::remove_file(kept.join(&executable)).unwrap();
+        assert!(find(&installed, &executable, &newer).is_none());
+        // A Sid copy that has lost its executable.
         lay_out(&kept, &executable, BUNDLE_ID, "0.1.0");
+        assert!(find(&installed, &executable, &newer).is_some());
         fs::remove_file(kept.join(&executable)).unwrap();
-        assert!(find(&installed, &executable, &version("9.0.0")).is_none());
+        assert!(find(&installed, &executable, &newer).is_none());
+        // Another app's bundle: told apart by its identifier on macOS, where one is read. Elsewhere
+        // the package marker is what makes a folder a Sid copy.
+        lay_out(&kept, &executable, "com.example.other", "0.1.0");
+        assert_eq!(
+            find(&installed, &executable, &newer).is_some(),
+            !cfg!(target_os = "macos")
+        );
     }
 }

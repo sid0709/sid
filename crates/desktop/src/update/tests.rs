@@ -137,3 +137,163 @@ mod release_trust {
         assert!(asset(&release, signature::SIGNATURE_ASSET).is_some());
     }
 }
+
+/// The download of the checksums and their signature, over a real HTTP exchange on the loopback.
+mod signed_download {
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+    };
+
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use ring::{
+        rand::SystemRandom,
+        signature::{Ed25519KeyPair, KeyPair as _},
+    };
+
+    use super::*;
+
+    const SUMS: &str =
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  SID-macos-arm64.zip\n";
+
+    /// A server on this computer that answers a request for one of `files` with its bytes and any
+    /// other with 404. It runs until the test program ends. Returns its address.
+    fn serve(files: Vec<(&'static str, Vec<u8>)>) -> String {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                let mut request = Vec::new();
+                let mut chunk = [0; 1024];
+                while !request.windows(4).any(|end| end == b"\r\n\r\n") {
+                    match stream.read(&mut chunk) {
+                        Ok(read) if read > 0 => request.extend_from_slice(&chunk[..read]),
+                        _ => break,
+                    }
+                }
+                let request = String::from_utf8_lossy(&request);
+                let path = request.split_whitespace().nth(1).unwrap_or("/");
+                let (status, body) = match files.iter().find(|(name, _)| path == format!("/{name}"))
+                {
+                    Some((_, body)) => ("200 OK", body.clone()),
+                    None => ("404 Not Found", Vec::new()),
+                };
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&body);
+            }
+        });
+        format!("http://127.0.0.1:{port}")
+    }
+
+    /// An agent that does not look at the environment for a proxy.
+    fn agent() -> ureq::Agent {
+        ureq::Agent::config_builder()
+            .proxy(None)
+            .timeout_global(Some(Duration::from_secs(10)))
+            .build()
+            .into()
+    }
+
+    /// The release as GitHub would list it, with the signature among its assets or not.
+    fn package(base: &str, with_signature: bool) -> Package {
+        let asset = |name: &str| Asset {
+            name: name.into(),
+            url: format!("{base}/{name}"),
+        };
+        Package {
+            archive: asset("SID-macos-arm64.zip"),
+            checksums: asset("SHA256SUMS"),
+            signature: with_signature.then(|| asset("SHA256SUMS.sig")),
+            installed: PathBuf::from("/Applications/SID.app"),
+            executable: PathBuf::from("Contents/MacOS/SID"),
+        }
+    }
+
+    fn release_key() -> (String, Ed25519KeyPair) {
+        let document = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).expect("a key pair");
+        let pair = Ed25519KeyPair::from_pkcs8(document.as_ref()).expect("a readable key pair");
+        (STANDARD.encode(pair.public_key().as_ref()), pair)
+    }
+
+    #[test]
+    fn a_release_signed_by_the_release_key_is_believed() {
+        let (key, pair) = release_key();
+        let signature = pair.sign(SUMS.as_bytes()).as_ref().to_vec();
+        let base = serve(vec![
+            ("SHA256SUMS", SUMS.as_bytes().to_vec()),
+            ("SHA256SUMS.sig", signature),
+        ]);
+        let sums = signed_checksums(&agent(), &package(&base, true), Some(&key)).unwrap();
+        assert_eq!(sums, SUMS);
+    }
+
+    #[test]
+    fn a_signature_from_another_key_is_refused_once_downloaded() {
+        let (key, _) = release_key();
+        let (_, stranger) = release_key();
+        let base = serve(vec![
+            ("SHA256SUMS", SUMS.as_bytes().to_vec()),
+            (
+                "SHA256SUMS.sig",
+                stranger.sign(SUMS.as_bytes()).as_ref().to_vec(),
+            ),
+        ]);
+        let error = signed_checksums(&agent(), &package(&base, true), Some(&key)).unwrap_err();
+        assert!(error.contains("does not match"), "{error}");
+    }
+
+    #[test]
+    fn checksums_changed_on_the_server_are_refused() {
+        let (key, pair) = release_key();
+        let signature = pair.sign(SUMS.as_bytes()).as_ref().to_vec();
+        let forged = SUMS.replace("ba78", "0000");
+        let base = serve(vec![
+            ("SHA256SUMS", forged.into_bytes()),
+            ("SHA256SUMS.sig", signature),
+        ]);
+        let error = signed_checksums(&agent(), &package(&base, true), Some(&key)).unwrap_err();
+        assert!(error.contains("does not match"), "{error}");
+    }
+
+    #[test]
+    fn a_release_that_lists_no_signature_is_refused_when_a_key_is_built_in() {
+        let (key, _) = release_key();
+        let base = serve(vec![("SHA256SUMS", SUMS.as_bytes().to_vec())]);
+        let error = signed_checksums(&agent(), &package(&base, false), Some(&key)).unwrap_err();
+        assert!(error.contains("no signature"), "{error}");
+    }
+
+    #[test]
+    fn a_listed_signature_that_cannot_be_downloaded_is_refused() {
+        let (key, _) = release_key();
+        let base = serve(vec![("SHA256SUMS", SUMS.as_bytes().to_vec())]);
+        let error = signed_checksums(&agent(), &package(&base, true), Some(&key)).unwrap_err();
+        assert!(
+            error.contains("Could not download the Sid release signature"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_signature_file_that_is_far_too_large_is_not_read() {
+        let (key, _) = release_key();
+        let base = serve(vec![
+            ("SHA256SUMS", SUMS.as_bytes().to_vec()),
+            ("SHA256SUMS.sig", vec![7; 100_000]),
+        ]);
+        let error = signed_checksums(&agent(), &package(&base, true), Some(&key)).unwrap_err();
+        assert!(error.contains("could not be read"), "{error}");
+    }
+
+    #[test]
+    fn a_build_without_a_key_needs_no_signature() {
+        let base = serve(vec![("SHA256SUMS", SUMS.as_bytes().to_vec())]);
+        let sums = signed_checksums(&agent(), &package(&base, false), None).unwrap();
+        assert_eq!(sums, SUMS);
+    }
+}

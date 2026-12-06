@@ -2,7 +2,7 @@
 //! card of the models each job uses, the two decision models, the runs and the agent panel. The
 //! page is drawn whole here and kept up to date in place by `agent.js`.
 
-use crate::{agent_settings::KeyProvider, pages::agent::AgentView};
+use crate::{agent_settings::KeyProvider, locale::t, pages::agent::AgentView};
 
 use super::{PageSnapshot, controls::description, esc, icons::icon};
 
@@ -164,7 +164,7 @@ fn key_card(view: &AgentView, status: &str) -> String {
     )
 }
 
-fn row(title: &str, detail: &str, control: &str) -> String {
+fn row(title: &'static str, detail: &'static str, control: &str) -> String {
     format!(
         r#"<div class="row">{}<div class="control">{control}</div></div>"#,
         description(title, detail)
@@ -174,19 +174,20 @@ fn row(title: &str, detail: &str, control: &str) -> String {
 /// A job's model: the one chosen, or what the job falls back to, and a way back to that.
 fn model_row(
     role: &str,
-    title: &str,
-    detail: &str,
+    title: &'static str,
+    detail: &'static str,
     value: &str,
-    fallback: &str,
-    unset: Option<&str>,
+    fallback: &'static str,
+    unset: Option<&'static str>,
     disabled: bool,
 ) -> String {
     let value = value.trim();
+    let fallback = t(fallback);
     let pill = unset.map_or_else(String::new, |label| {
         format!(
             r#"<button type="button" class="button" data-unset="{role}" {}>{}</button>"#,
             if value.is_empty() { "hidden" } else { "" },
-            esc(label)
+            esc(t(label))
         )
     });
     format!(
@@ -194,20 +195,26 @@ fn model_row(
         texts = description(title, detail),
         unset_class = if value.is_empty() { " unset" } else { "" },
         fallback = esc(fallback),
-        label = esc(title),
+        label = esc(t(title)),
         disabled = if disabled { "disabled" } else { "" },
         shown = esc(if value.is_empty() { fallback } else { value }),
         chevron = icon("chevron-down", 15, 2.4),
     )
 }
 
-fn text_row(field: &str, title: &str, detail: &str, value: &str, placeholder: &str) -> String {
+fn text_row(
+    field: &str,
+    title: &'static str,
+    detail: &'static str,
+    value: &str,
+    placeholder: &str,
+) -> String {
     row(
         title,
         detail,
         &format!(
             r#"<input class="field agent-field" data-text="{field}" aria-label="{}" value="{}" placeholder="{}" maxlength="200" autocomplete="off" spellcheck="false">"#,
-            esc(title),
+            esc(t(title)),
             esc(value),
             esc(placeholder),
         ),

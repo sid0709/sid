@@ -95,7 +95,7 @@ impl Page {
                     "could not open {websocket_url} at {address}: {error}"
                 ))
             })?;
-        stream.set_read_timeout(Some(Duration::from_secs(60)))?;
+        stream.set_read_timeout(Some(Duration::from_secs(600)))?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
         let request = websocket_url
             .into_client_request()
