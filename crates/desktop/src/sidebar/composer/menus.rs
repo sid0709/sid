@@ -12,6 +12,7 @@ use crate::{
     chrome::popup::Popup,
     icons::icon,
     lively::{ACCENT, Palette},
+    locale::t,
     window::BrowserWindow,
 };
 
@@ -134,23 +135,23 @@ fn options(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow
         .find(|listed| listed.id == model)
         .cloned();
     let locked = browser.sidebar.has_run();
-    let mut menu = body().child(title("How I see the page", palette));
+    let mut menu = body().child(title(t("How I see the page"), palette));
     for (index, (mode, _, name)) in AgentViewMode::OPTIONS.into_iter().enumerate() {
         let (was, text) = match mode {
-            AgentViewMode::Image => ("Image", "A screenshot at every step."),
+            AgentViewMode::Image => (t("Image"), t("A screenshot at every step.")),
             AgentViewMode::Dom => (
-                "DOM",
-                "The page's own controls, names and states, and no picture at all.",
+                t("DOM"),
+                t("The page's own controls, names and states, and no picture at all."),
             ),
             // Broken as the reference breaks it, which leaves no word alone on the last line.
             AgentViewMode::Hybrid => (
-                "Hybrid",
-                "The page's controls and a picture at\nevery look.",
+                t("Hybrid"),
+                t("The page's controls and a picture at\nevery look."),
             ),
         };
         let choice = Choice {
             id: ("sid-view", index),
-            name,
+            name: t(name),
             was,
             text,
             picked: settings.view == mode,
@@ -158,16 +159,16 @@ fn options(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow
         };
         menu = menu.child(choice.row(palette, cx, move |settings| settings.view = mode));
     }
-    menu = menu.child(title("Answers in words", palette));
+    menu = menu.child(title(t("Answers in words"), palette));
     for (index, (depth, _, name)) in AnswerDepth::OPTIONS.into_iter().enumerate() {
         let text = match depth {
-            AnswerDepth::Auto => "Quick or deep, as the request needs.",
-            AnswerDepth::Quick => "The quick model, for a fast reply.",
-            AnswerDepth::Deep => "The deep model, for careful thought.",
+            AnswerDepth::Auto => t("Quick or deep, as the request needs."),
+            AnswerDepth::Quick => t("The quick model, for a fast reply."),
+            AnswerDepth::Deep => t("The deep model, for careful thought."),
         };
         let choice = Choice {
             id: ("sid-depth", index),
-            name,
+            name: t(name),
             was: "",
             text,
             picked: settings.depth == depth,
@@ -203,30 +204,34 @@ fn autonomy(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
     let locked = browser.sidebar.has_run();
     let reads = Choice {
         id: ("sid-asks", 2),
-        name: "Read only",
+        name: t("Read only"),
         was: "",
-        text: "I read, scroll, open and search pages for you, but never click, type or send anything.",
+        text: t(
+            "I read, scroll, open and search pages for you, but never click, type or send anything.",
+        ),
         picked: read_only,
         locked,
     };
     let asks = Choice {
         id: ("sid-asks", 0),
-        name: "Ask first",
+        name: t("Ask first"),
         was: "",
-        text: "I check with you before I agree, certify, submit or sign up for you, and remember a yes for that site.",
+        text: t(
+            "I check with you before I agree, certify, submit or sign up for you, and remember a yes for that site.",
+        ),
         picked: !read_only && !decides,
         locked,
     };
     let auto = Choice {
         id: ("sid-asks", 1),
-        name: "Auto",
+        name: t("Auto"),
         was: "",
-        text: "I make every decision. What you write is the only limit.",
+        text: t("I make every decision. What you write is the only limit."),
         picked: !read_only && decides,
         locked,
     };
     body()
-        .child(title("When I ask you first", palette))
+        .child(title(t("When I ask you first"), palette))
         .child(reads.row(palette, cx, |settings| {
             settings.read_only = true;
             settings.decides = false;
@@ -267,7 +272,7 @@ fn caption(text: &'static str, palette: Palette) -> Div {
 }
 
 fn held(palette: Palette) -> Div {
-    caption(HELD, palette).px(px(8.)).pt(px(4.))
+    caption(t(HELD), palette).px(px(8.)).pt(px(4.))
 }
 
 /// One answer of a menu: a mark, what it is called (and what it was called before, small), and

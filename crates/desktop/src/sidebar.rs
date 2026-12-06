@@ -8,6 +8,7 @@ mod selection;
 mod sources;
 mod tools;
 mod view;
+pub(crate) mod words;
 
 use browser_core::TabId;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
@@ -92,6 +93,8 @@ pub(crate) struct Sidebar {
     composer: composer::Composer,
     /// Whether there is a key to call a model with, as last looked.
     has_key: bool,
+    /// The words of the conversation, which can be selected by dragging across them.
+    words: words::Words,
 }
 
 impl Sidebar {
@@ -102,7 +105,9 @@ impl Sidebar {
             open: false,
             reveal: Default::default(),
             // Up to eight lines, as many as the composer shows before it scrolls.
-            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", IDLE).multiline(8)),
+            input: cx.new(|cx| {
+                AddressBar::with_placeholder(cx, "", crate::locale::t(IDLE)).multiline(8)
+            }),
             run: None,
             selection: None,
             transcript: Vec::new(),
@@ -118,6 +123,7 @@ impl Sidebar {
             scroll: ScrollHandle::new(),
             composer: composer::Composer::new(cx),
             has_key: false,
+            words: words::Words::new(cx),
         }
     }
 
@@ -130,7 +136,7 @@ impl Sidebar {
     ) {
         self.has_key = has_key;
         self.composer.picker.listed(listed_models, cx);
-        let placeholder = if self.run.is_some() { BUSY } else { IDLE };
+        let placeholder = crate::locale::t(if self.run.is_some() { BUSY } else { IDLE });
         self.input
             .update(cx, |input, cx| input.set_placeholder(placeholder, cx));
     }
@@ -181,6 +187,7 @@ impl Sidebar {
     }
 
     fn new_chat(&mut self) {
+        self.words.clear();
         if !self.transcript.is_empty() {
             self.history.push((
                 std::mem::take(&mut self.transcript),
@@ -194,6 +201,7 @@ impl Sidebar {
     }
 
     fn restore_chat(&mut self, index: usize) {
+        self.words.clear();
         if !self.has_run() && index < self.history.len() {
             let (transcript, chat) = self.history.remove(index);
             self.new_chat();
@@ -251,7 +259,7 @@ impl BrowserWindow {
         }
         if self.full_run.is_some() {
             self.sidebar.append(Entry::Activity(
-                "Open Full Agent to reply to or stop its active mission.".into(),
+                crate::locale::t("Open Full Agent to reply to or stop its active mission.").into(),
             ));
             cx.notify();
             return;
@@ -261,7 +269,7 @@ impl BrowserWindow {
         {
             if question.needs_decision() {
                 self.sidebar.append(Entry::Activity(
-                    "Use the approval buttons to answer Sid’s request.".into(),
+                    crate::locale::t("Use the approval buttons to answer Sid’s request.").into(),
                 ));
                 cx.notify();
                 return;
@@ -327,14 +335,18 @@ impl BrowserWindow {
             Ok(run) => {
                 self.sidebar.append(Entry::User(text));
                 if let Some(context) = context {
-                    self.sidebar.append(Entry::Activity(format!(
-                        "Reading {} tab{} given as reference",
-                        context.count,
-                        if context.count == 1 { "" } else { "s" }
+                    self.sidebar.append(Entry::Activity(crate::locale::phrase(
+                        if context.count == 1 {
+                            "Reading {} tab given as reference"
+                        } else {
+                            "Reading {} tabs given as reference"
+                        },
+                        &[&context.count],
                     )));
                 }
-                self.sidebar
-                    .append(Entry::Activity("Looking at the current tab".into()));
+                self.sidebar.append(Entry::Activity(
+                    crate::locale::t("Looking at the current tab").into(),
+                ));
                 self.sidebar.runs += 1;
                 self.sidebar.run = Some(run);
                 true
@@ -391,7 +403,7 @@ impl BrowserWindow {
             return false;
         };
         if run.send(command).is_err() {
-            self.stop_agent("Sid’s connection to the task closed.", cx);
+            self.stop_agent(crate::locale::t("Sid’s connection to the task closed."), cx);
             return false;
         }
         cx.notify();

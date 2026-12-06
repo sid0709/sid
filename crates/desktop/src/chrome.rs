@@ -104,12 +104,15 @@ pub(crate) fn shadow(y: f32, blur: f32, color: u32) -> BoxShadow {
     }
 }
 
+/// A strip of the chrome, `width` wide, that moves the window when it is dragged.
 pub(crate) fn drag_region(width: f32) -> Div {
-    div()
-        .w(px(width))
-        .h_full()
-        .flex_none()
-        .window_control_area(gpui::WindowControlArea::Drag)
+    drag_handle().w(px(width)).h_full().flex_none()
+}
+
+/// An empty part of the chrome that moves the window when it is dragged, as a title bar does; see
+/// `window::drag`.
+pub(crate) fn drag_handle() -> Div {
+    crate::window::drag::handle()
 }
 
 pub(crate) fn window_inset(window: &gpui::Window) -> f32 {

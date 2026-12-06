@@ -13,13 +13,13 @@
 | [Reading list / read later](#lib-reading_list) | ✅ | ✅ | ✅ | — | ✅ | — | ✅ | ❔ |
 | [Collect pages/clips into collections or boards](#lib-collections) | — | — | — | — | — | — | — | ❔ |
 | [History page grouped by day, searchable](#lib-history) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Ask or search history in natural language](#lib-history_ai) | — | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
+| [Ask or search history in natural language](#lib-history_ai) | 🟡 | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [Clear browsing data by range and type](#lib-clear_data) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Progress, pause/resume/cancel/retry, show in folder](#lib-downloads) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Warns about or blocks dangerous downloads](#lib-download_safety) | ✅ | — | ✅ | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Drag a finished download into other apps](#lib-download_drag) | — | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Choose download folder or ask each time](#lib-download_location) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **73** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
+| **Score** | **77** | **65** | **88** | **81** | **85** | **81** | **88** | **77** |
 
 ## Details
 
@@ -136,7 +136,7 @@
 
 `lib.history_ai`
 
-- **Sid** — No: No natural-language history search
+- **Sid** 🟡 Partial: The History page has an "Ask Sid about your history" card. Its question goes to the agent panel through the Lasso path with the history entries that match the question's words best plus the 25 latest, as lines of day, title and address in the person's time zone. The model sees titles, addresses and days, never page contents, so it finds pages by name and time, not by what they say (2026-12-06, compiled, not run) ([`crates/browser-core/src/history_digest.rs`](../../../crates/browser-core/src/history_digest.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
 - **sid-browser** — No: No AI natural-language history search. The agent cannot read history (`crates/harness/src/person/skills/browser-tabs/SKILL.md`)
 - **Chrome** 🟡 Partial: Describe a page in everyday language to Ask Gemini to find a visited page (personal account with history sync; not available in Incognito or with work accounts) ([support.google.com](<https://support.google.com/chrome/answer/16716225>))
 - **Edge** 🟡 Partial: Find past pages by describing them to Copilot, Journeys (English locales). A separate on-device AI history search was canceled in June ([piunikaweb.com](<https://piunikaweb.com/2026/06/29/microsoft-edge-ai-history-search-cancelled/>))
@@ -151,7 +151,7 @@
 
 `lib.clear_data`
 
-- **Sid** 🟡 Partial: Choose items and time range in Settings > Privacy. Cookies, cache etc. only for all time ([`crates/desktop/src/pages/operations/clear.rs:8`](../../../crates/desktop/src/pages/operations/clear.rs#L8))
+- **Sid** 🟡 Partial: Choose items and a time range (last hour, 24 hours, 7 days, 4 weeks or all time) in Settings > Privacy > Clear browsing data. History, downloads and cookies go by the range: the engine walks Chromium's cookie manager and deletes the cookies created in that range, and All time keeps the DevTools path. The HTTP cache, site permissions and saved sign-ins stay All-time only, because CEF cannot remove the cache by date, and the range note says so (2026-12-06, compiled, not run) ([`crates/desktop/src/pages/operations/clear.rs`](../../../crates/desktop/src/pages/operations/clear.rs), [`crates/engine-cef/src/cookies.rs`](../../../crates/engine-cef/src/cookies.rs), [`crates/browser-core/src/cookies.rs`](../../../crates/browser-core/src/cookies.rs))
 - **sid-browser** ✅ Yes: Settings > Privacy: choose time range; history, downloads, cookies, cache, passwords, autofill, permissions, conversations (`apps/views/ui/shell/settings/privacy.js:139`)
 - **Chrome** ✅ Yes: ⌘⇧⌫: selectively delete by time range and item (history, cookies, cache) †
 - **Edge** ✅ Yes: ⌘⇧⌫ select time range and items. From 146, passwords are excluded from this screen ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

@@ -4,7 +4,7 @@
 
 ## Sid
 
-140 of 194 non-platform features supported, score 77.
+148 of 194 non-platform features supported, score 81.
 
 - **Name:** Sid
 - **Vendor:** Personal development project (Sid)
@@ -42,7 +42,7 @@
 - Link handling: on macOS a page's popup (sign-in, payment) now becomes a tab right after its opener and keeps `window.opener`; on Windows and Linux it still opens as a new tab with the opener severed (2026-12-04, compiled, not run). ⌘, middle, ⇧⌘ and ⇧ clicks on links are handled as of 2026-12-04, but not run.
 - Gaps in everyday basics: hard reload, ⌘1–9, the back/forward list and the menus' ⌘P, ⌥⌘U, ⇧⌘D, ⇧⌘B and ⇧Esc shortcuts work as of 2026-12-04 (compiled, not run). Search suggestions are off by default, and there is no macOS Edit or Window menu.
 - Data safety: the session is written as tabs change (at most every 2 seconds), and a page whose renderer ends shows a Reload screen (as of 2026-12-04, not run). Visit history keeps 10,000 pages, and the sample tabs and bookmarks come only with `SID_DEMO=1` (2026-12-04, compiled, not run).
-- Downloads, security and distribution: downloads can be paused, resumed, canceled and retried, and programs and plain-HTTP files wait for Keep or Discard (2026-12-04, compiled, not run); no Safe Browsing or background auto-update (Settings > About installs an update only when asked). The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
+- Downloads, security and distribution: downloads can be paused, resumed, canceled and retried, and programs and plain-HTTP files wait for Keep or Discard (2026-12-04, compiled, not run); a dangerous site warning from two free lists but no Google Safe Browsing (2026-12-06, compiled, not run), and no background auto-update (Settings > About installs an update only when asked). The macOS bundle is ad-hoc signed (not notarized), and H.264/DRM playback is very likely unsupported.
 - Passwords and extensions: a save/update bar and strong password generation as of 2026-12-04 (compiled, not run); no TOTP, and no trace of passkey settings. Extensions are installed and managed in a separate Chrome runtime window, and whether they work in normal tabs is unverified.
 - AI constraints: OpenRouter/OpenAI key required (no local models), 1 task per window that stops if the active tab changes, no parallel or scheduled tasks, and Google integration requires the user to supply OAuth client environment variables and is read-only.
 - Unfinished UI: wired up or hidden as of 2026-12-04 (compiled, not run): sid:// pages without a panel say so, settings search lists only real features, and the Full Agent's microphone, Today and demo show only in the demo.

@@ -8,6 +8,7 @@ use crate::{
     chrome::shadow,
     icons::{embedded, icon},
     lively::Palette,
+    locale::t,
     window::BrowserWindow,
 };
 
@@ -172,7 +173,7 @@ fn ask(palette: StartPalette, color: u32, cx: &Context<BrowserWindow>) -> impl I
         .hover(move |style| style.bg(rgba(palette.hover)))
         .on_click(cx.listener(|view, _, window, cx| view.ask_from_start(window, cx)))
         .child(crate::icons::mark(14.))
-        .child("Ask the agent")
+        .child(t("Ask the agent"))
 }
 
 #[derive(Clone, Copy)]

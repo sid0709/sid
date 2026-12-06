@@ -58,9 +58,17 @@ pub(super) fn render(
             ))
         }))
         .child(
-            tile(usize::MAX, "Add", None, width, palette, color).on_click(cx.listener(
-                |view, _, window, cx| view.begin_input(Popup::AddShortcut, "", window, cx),
-            )),
+            tile(
+                usize::MAX,
+                crate::locale::t("Add"),
+                None,
+                width,
+                palette,
+                color,
+            )
+            .on_click(cx.listener(|view, _, window, cx| {
+                view.begin_input(Popup::AddShortcut, "", window, cx)
+            })),
         )
 }
 

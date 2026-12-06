@@ -2,7 +2,10 @@ use crate::address_bar::*;
 use browser_core::BrowserShortcut;
 use gpui::{Action, App, KeyBinding, Menu, MenuItem, actions};
 
-use crate::locale::t;
+use crate::{
+    locale::t,
+    sidebar::words::{CopyWords, SelectAllWords},
+};
 
 actions!(
     browser,
@@ -78,6 +81,9 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-c"), Copy, address),
         KeyBinding::new(&format!("{primary}-x"), Cut, address),
         KeyBinding::new(&format!("{primary}-v"), Paste, address),
+        // The words of the Agent panel's conversation, once a press has been on them.
+        KeyBinding::new(&format!("{primary}-c"), CopyWords, Some("SidWords")),
+        KeyBinding::new(&format!("{primary}-a"), SelectAllWords, Some("SidWords")),
         KeyBinding::new("enter", Submit, address),
         KeyBinding::new("tab", SiteSearchShortcut, address),
         KeyBinding::new("down", NextSuggestion, address),

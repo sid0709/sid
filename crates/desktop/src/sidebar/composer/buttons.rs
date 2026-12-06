@@ -4,6 +4,7 @@ use gpui::{Context, Div, FontWeight, Stateful, div, img, prelude::*, px, rgb};
 use crate::{
     icons::icon,
     lively::{ACCENT, MEDIUM, Palette},
+    locale::{phrase, t},
     window::BrowserWindow,
 };
 
@@ -28,8 +29,8 @@ pub(super) fn stop_button(palette: Palette, cx: &Context<BrowserWindow>) -> Stat
                 .rounded(px(2.5))
                 .bg(rgb(palette.surface)),
         )
-        .tooltip(tip("Stop Sid", palette))
-        .on_click(cx.listener(|browser, _, _, cx| browser.stop_agent("Stopped.", cx)))
+        .tooltip(tip(t("Stop Sid"), palette))
+        .on_click(cx.listener(|browser, _, _, cx| browser.stop_agent(t("Stopped."), cx)))
 }
 
 /// Send: Sid's blue on its own shadow when there is a task to send; flat grey until then, so it
@@ -41,9 +42,9 @@ pub(super) fn send_button(
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let help = if working {
-        "Send to Sid while it works"
+        t("Send to Sid while it works")
     } else {
-        "Send"
+        t("Send")
     };
     div()
         .id("sid-send")
@@ -112,7 +113,7 @@ pub(super) fn tab_chip(
         tab.title.clone()
     };
     let label = if working {
-        format!("Working in {site}")
+        phrase("Working in {}", &[&site])
     } else {
         site
     };

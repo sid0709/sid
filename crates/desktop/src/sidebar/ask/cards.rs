@@ -1,11 +1,10 @@
 use gpui::{Context, Div, ElementId, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
 
-use memory_vault::asks;
-
 use crate::{
     address_bar::Submit,
     icons::icon,
     lively::{ACCENT, Palette},
+    locale::{phrase, t},
     window::BrowserWindow,
 };
 
@@ -136,6 +135,49 @@ fn mark(name: &'static str, (width, height): (f32, f32), size: f32, left: f32, c
         .child(icon(name, size, color).ml(px(left)))
 }
 
+/// What the vault says of a kept answer, which names its title. The vault writes it in English:
+/// the sentences it writes are told again in the language of the screens.
+fn kept_words(said: &str) -> String {
+    let titled = |head: &str| {
+        said.strip_prefix(head)
+            .and_then(|rest| rest.strip_suffix('.'))
+    };
+    if let Some(title) = titled("Kept privately in your vault as ") {
+        phrase("Kept privately in your vault as {}.", &[&title])
+    } else if let Some(title) = titled("Kept in your vault as ") {
+        phrase("Kept in your vault as {}.", &[&title])
+    } else if said == "Sent to the run. It could not be kept in your vault." {
+        t("Sent to the run. It could not be kept in your vault.").to_owned()
+    } else {
+        said.to_owned()
+    }
+}
+
+/// What the vault says of a Yes or No it kept as an answer, which names its question.
+fn saved_words(saved: &str) -> String {
+    let answer = saved
+        .strip_prefix("Saved to your answers: ")
+        .and_then(|rest| rest.rsplit_once(" — "));
+    match answer {
+        Some((title, "Yes")) => phrase("Saved to your answers: {} — {}", &[&title, &t("Yes")]),
+        Some((title, "No")) => phrase("Saved to your answers: {} — {}", &[&title, &t("No")]),
+        _ => saved.to_owned(),
+    }
+}
+
+/// What the person is told of the answers a run offers to keep.
+fn offer_words(count: usize) -> String {
+    let answers = if count == 1 {
+        t("1 answer").to_owned()
+    } else {
+        phrase("{} answers", &[&count])
+    };
+    phrase(
+        "I can keep {} from this run for next time. Nothing is saved unless you say so.",
+        &[&answers],
+    )
+}
+
 /// What was kept, behind a mint check.
 fn kept(text: impl Into<SharedString>, palette: Palette) -> Div {
     div()
@@ -165,7 +207,7 @@ impl Ask {
     ) -> Div {
         let open = matches!(self.state, State::Open);
         let about = if self.question.about.is_empty() {
-            "A question for you"
+            t("A question for you")
         } else {
             &self.question.about
         };
@@ -192,7 +234,7 @@ impl Ask {
                     .font_weight(FontWeight::SEMIBOLD),
             )
             .when(self.waited && open, |head| {
-                head.child(words("The run waits", 12., 15., palette.muted).flex_none())
+                head.child(words(t("The run waits"), 12., 15., palette.muted).flex_none())
             });
         let card = card(palette, open)
             .gap(px(10.))
@@ -200,9 +242,9 @@ impl Ask {
             .child(prose(self.question.text.clone(), palette.ink));
         match &self.state {
             State::Open => self.render_open(card, palette, vault, running, inner, cx),
-            State::Answered(said) => card.child(kept(said.clone(), palette)),
+            State::Answered(said) => card.child(kept(kept_words(said), palette)),
             State::Skipped => card.child(words(
-                "Skipped: the field is left for you on the page.",
+                t("Skipped: the field is left for you on the page."),
                 12.,
                 15.,
                 palette.tertiary(),
@@ -278,7 +320,7 @@ impl Ask {
             .child(self.field.clone());
         let send = pill(
             ("sid-ask-send", id),
-            "Send",
+            t("Send"),
             true,
             34.,
             None,
@@ -309,8 +351,8 @@ impl Ask {
             .gap(px(8.))
             .cursor_pointer()
             .child(tick)
-            .child(words("Keep private", 12.5, 16., palette.ink))
-            .tooltip(tip(KEEP_PRIVATE_HELP, palette))
+            .child(words(t("Keep private"), 12.5, 16., palette.ink))
+            .tooltip(tip(t(KEEP_PRIVATE_HELP), palette))
             .on_click(cx.listener(move |browser, _, _, cx| browser.keep_privately(id, cx)));
         card =
             card.child(div().flex().gap(px(6.)).child(field).child(send))
@@ -321,21 +363,22 @@ impl Ask {
                         .gap(px(8.))
                         .child(keep)
                         .child(div().flex_1())
-                        .child(link(("sid-ask-skip", id), "Skip", palette).on_click(
+                        .child(link(("sid-ask-skip", id), t("Skip"), palette).on_click(
                             cx.listener(move |browser, _, _, cx| browser.skip_ask(id, cx)),
                         )),
                 );
         if vault {
             let footer = if running {
-                "Your answer is kept in your vault, so you are not asked again."
+                t("Your answer is kept in your vault, so you are not asked again.")
             } else {
-                "Your answer is kept in your vault, and the task goes on with it."
+                t("Your answer is kept in your vault, and the task goes on with it.")
             };
             card = card.child(words(footer, 12., 15., palette.muted));
         }
         if !self.note.is_empty() {
-            card = card
-                .child(words(self.note, 12., 15., palette.amber).font_weight(FontWeight::SEMIBOLD));
+            card = card.child(
+                words(t(self.note), 12., 15., palette.amber).font_weight(FontWeight::SEMIBOLD),
+            );
         }
         card
     }
@@ -373,7 +416,7 @@ impl Offer {
                             .child(
                                 pill(
                                     SharedString::from(format!("sid-offer-{id}-save-{at}")),
-                                    "Save",
+                                    t("Save"),
                                     true,
                                     30.,
                                     None,
@@ -389,7 +432,7 @@ impl Offer {
                             .child(
                                 link(
                                     SharedString::from(format!("sid-offer-{id}-skip-{at}")),
-                                    "Skip",
+                                    t("Skip"),
                                     palette,
                                 )
                                 .on_click(cx.listener(
@@ -399,13 +442,15 @@ impl Offer {
                                 )),
                             ),
                     ),
-                    Keeping::Saved => row.child(kept("Saved to your answers", palette)),
-                    Keeping::Skipped => row.child(words("Skipped", 11., 14., palette.tertiary())),
+                    Keeping::Saved => row.child(kept(t("Saved to your answers"), palette)),
+                    Keeping::Skipped => {
+                        row.child(words(t("Skipped"), 11., 14., palette.tertiary()))
+                    }
                 }
             });
         card(palette, open)
             .gap(px(8.))
-            .child(prose(asks::offer(self.answers.len()), palette.ink))
+            .child(prose(offer_words(self.answers.len()), palette.ink))
             .child(div().flex().flex_col().gap(px(10.)).children(rows))
     }
 }
@@ -426,13 +471,13 @@ impl Fact {
             .child(prose(self.question.clone(), palette.ink));
         if self.pressed {
             return card.when(!self.saved.is_empty(), |card| {
-                card.child(words(self.saved.clone(), 12., 15., palette.muted))
+                card.child(words(saved_words(&self.saved), 12., 15., palette.muted))
             });
         }
         let answers = [(true, "Yes"), (false, "No")].map(|(yes, label)| {
             pill(
                 SharedString::from(format!("sid-fact-{id}-{label}")),
-                label,
+                t(label),
                 false,
                 36.,
                 None,
@@ -449,7 +494,7 @@ impl Fact {
         card = card.child(div().flex().gap(px(8.)).children(answers));
         if vault {
             card = card.child(words(
-                "Your answer is kept in your answers for next time.",
+                t("Your answer is kept in your answers for next time."),
                 12.,
                 15.,
                 palette.muted,

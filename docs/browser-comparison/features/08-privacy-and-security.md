@@ -8,16 +8,16 @@
 |---|---|---|---|---|---|---|---|---|
 | [Built-in ad blocking](#priv-adblock) | ✅ | ✅ | 🟡 | 🟡 | 🧩 | 🧩 | ✅ | ✅ |
 | [Blocks trackers by default or by built-in setting](#priv-trackers) | ✅ | ✅ | — | ✅ | ✅ | ✅ | ✅ | ❔ |
-| [Third-party cookies blocked or partitioned by default](#priv-cookies3p) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
+| [Third-party cookies blocked or partitioned by default](#priv-cookies3p) | ✅ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
 | [Anti-fingerprinting protection](#priv-fingerprint) | — | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ | ❔ |
 | [HTTPS-first / HTTPS-only](#priv-https_first) | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ❔ |
-| [Safe browsing / phishing protection](#priv-safe_browsing) | — | 🖼️ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
+| [Safe browsing / phishing protection](#priv-safe_browsing) | 🟡 | 🖼️ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | [DNS over HTTPS setting](#priv-secure_dns) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 | [Delete data on exit](#priv-clear_on_exit) | ✅ | — | 🟡 | ✅ | 🟡 | ✅ | ✅ | ❔ |
 | [Per-site permissions and global defaults](#priv-permissions) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Pop-up blocker](#priv-popups) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Report of blocked trackers etc.](#priv-report) | 🟡 | 🟡 | — | 🟡 | ✅ | ✅ | 🟡 | ❔ |
-| [One-click safety / privacy check](#priv-safety_check) | — | — | ✅ | 🟡 | — | — | ❔ | ❔ |
+| [Report of blocked trackers etc.](#priv-report) | ✅ | 🟡 | — | 🟡 | ✅ | ✅ | 🟡 | ❔ |
+| [One-click safety / privacy check](#priv-safety_check) | ✅ | — | ✅ | 🟡 | — | — | ❔ | ❔ |
 | [Built-in VPN (free or paid)](#priv-vpn) | — | — | — | 🟡 | — | 🟡 | 🟡 | ❔ |
 | [Tor private window](#priv-tor) | — | — | — | — | — | — | ✅ | ❔ |
 | [Hides IP from trackers/sites](#priv-ip_protect) | — | — | — | 🟡 | ✅ | 🟡 | 🟡 | ❔ |
@@ -26,9 +26,9 @@
 | [Masked email aliases](#priv-email_alias) | — | — | 🧩 | 🧩 | 🟡 | ✅ | ✅ | ❔ |
 | [Process sandbox and site isolation](#priv-sandbox) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Telemetry off or user-controllable](#priv-telemetry) | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
-| [Auto-hide or auto-reject cookie banners](#priv-cookie_banner) | — | — | 🧩 | 🧩 | 🧩 | 🧩 | ✅ | ❔ |
+| [Auto-hide or auto-reject cookie banners](#priv-cookie_banner) | ✅ | — | 🧩 | 🧩 | 🧩 | 🧩 | ✅ | ❔ |
 | [Lock private tabs / profile / passwords with Touch ID etc.](#priv-lock) | ✅ | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
-| **Score** | **59** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
+| **Score** | **75** | **55** | **52** | **61** | **64** | **75** | **77** | **34** |
 
 ## Details
 
@@ -70,7 +70,7 @@
 
 `priv.cookies3p`
 
-- **Sid** 🟡 Partial: Chromium settings as is by default (allowed in normal windows). Block plus exceptions in settings; blocked in private and guest ([`crates/desktop/src/pages/settings/privacy.rs:20`](../../../crates/desktop/src/pages/settings/privacy.rs#L20))
+- **Sid** ✅ Yes: Block third-party cookies is on from the start: a new profile blocks them in every window, and a profile that already stored a choice keeps it. Settings > Privacy keeps the switch and the per-site exceptions; private and guest windows always block (2026-12-06, compiled, not run) ([`crates/browser-core/src/preferences.rs`](../../../crates/browser-core/src/preferences.rs), [`crates/desktop/src/pages/settings/privacy.rs`](../../../crates/desktop/src/pages/settings/privacy.rs))
 - **sid-browser** 🟡 Partial: Third-party cookie blocking + exceptions selectable in Settings > Privacy. Allowed by default (`crates/core/src/pages/privacy.rs:88`, `apps/views/ui/shell/settings/privacy.js:151`)
 - **Chrome** 🟡 Partial: Allowed by default in normal windows, blocked by default only in Incognito. 'Block third-party cookies' can be selected in settings †
 - **Edge** 🟡 Partial: Not a full block by default (tracking prevention restricts known trackers). Block third-party cookies in settings ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -115,7 +115,7 @@
 
 `priv.safe_browsing`
 
-- **Sid** — No: No setting or malicious site list. CEF does not provide Chrome Safe Browsing ([`crates/desktop/src/pages/settings/privacy.rs`](../../../crates/desktop/src/pages/settings/privacy.rs))
+- **Sid** 🟡 Partial: CEF does not provide Chrome Safe Browsing, so Sid downloads two free lists once a day, URLhaus (malware) and OpenPhish (phishing), into a hashed list on this computer, and the check runs there. A main-frame navigation to a listed address stops at a `sid://warning` page with Back to safety and, per profile and in memory only, Visit this site anyway. Subresources, `sid:`, `about:`, `file:`, loopback and private hosts are never stopped, and nothing is stopped while no list is loaded. Settings > Privacy > Warn about dangerous sites (on by default, always on in private and guest windows) has a status line. Coverage is small, and the Google Safe Browsing provider, which needs an API key, is not built. The feeds were never fetched here, abuse.ch may now ask for an Auth-Key for URLhaus, and the feeds' terms of use were not checked (2026-12-06, compiled, not run) ([`crates/browser-core/src/threats.rs`](../../../crates/browser-core/src/threats.rs), [`crates/engine-cef/src/threats.rs`](../../../crates/engine-cef/src/threats.rs), [`crates/desktop/src/pages/warning.rs`](../../../crates/desktop/src/pages/warning.rs))
 - **sid-browser** 🖼️ UI only: Dangerous site warning UI exists but there is no service URL to receive the threat list (`crates/core/src/threats.rs:59`)
 - **Chrome** ✅ Yes: Safe Browsing Standard/Enhanced protection, Gemini Nano on-device scam detection ([google.com](<https://www.google.com/chrome/ai-innovations/>))
 - **Edge** ✅ Yes: SmartScreen + AI Scareware blocker. Notifications from blocked scam sites are automatically unsubscribed ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -190,7 +190,7 @@
 
 `priv.report`
 
-- **Sid** 🟡 Partial: The Shields card shows only the blocked count for the current page and its ratio to requests. No cumulative or per-period report ([`crates/desktop/src/chrome/popup/toolbar/shields.rs:136`](../../../crates/desktop/src/chrome/popup/toolbar/shields.rs#L136))
+- **Sid** ✅ Yes: The blocker keeps each profile's requests, requests stopped and stopped hosts by day (90 days, 40 hosts a day) in `Shields/report-<id>.json`, adding the tally of the profile's pages every 30 seconds; private and guest pages add nothing. Settings > Privacy > blocking shows today, 7 and 30 days, a 14-day bar chart, the most stopped hosts and Clear Report. The Shields card still shows the current page's count (2026-12-06, compiled, not run) ([`crates/browser-core/src/shield_report.rs`](../../../crates/browser-core/src/shield_report.rs), [`crates/engine-cef/src/shields/tally.rs`](../../../crates/engine-cef/src/shields/tally.rs), [`crates/desktop/src/pages/settings/shields.rs`](../../../crates/desktop/src/pages/settings/shields.rs))
 - **sid-browser** 🟡 Partial: Only per-page blocked/request counts in the address bar Shields panel. No period aggregate report (`apps/macos/Sources/App/Privacy/Shields.swift:37@ff2938f8`)
 - **Chrome** — No: No blocked tracker report (only the privacy guide) †
 - **Edge** 🟡 Partial: Check blocked trackers on the tracking prevention screen in settings †
@@ -205,7 +205,7 @@
 
 `priv.safety_check`
 
-- **Sid** — No: No safety check
+- **Sid** ✅ Yes: A safety check heads Settings > Privacy: ad and tracker blocking, third-party cookies, HTTPS, saved sign-ins with a weak, reused or breached password (the existing local judgement) and sites given the camera, microphone or location for good. Each row shows a tick, or the button that fixes it or leads to it, and is read from the profile's settings on the spot (2026-12-06, compiled, not run) ([`crates/desktop/src/pages/settings/safety_check.rs`](../../../crates/desktop/src/pages/settings/safety_check.rs))
 - **sid-browser** — No: No Chrome-style safety check. Only password check (reused, weak)
 - **Chrome** ✅ Yes: Safety Check runs automatically: breached passwords, risky extensions, revoking permissions of unused sites †
 - **Edge** 🟡 Partial: Password health check and browser security guidance. The performance detector is being retired (announced in 158) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -340,7 +340,7 @@
 
 `priv.cookie_banner`
 
-- **Sid** — No: No automatic cookie banner handling (the blocklists do not include a cookie notice list) ([`crates/engine-cef/src/shields/lists.rs:24`](../../../crates/engine-cef/src/shields/lists.rs#L24))
+- **Sid** ✅ Yes: The ad blocker also subscribes uBlock Origin's "Cookie notices" list beside its other lists, and hides the elements and stops the requests that list names. A list file that is missing is fetched at once, so an updated app does not wait a day. The engine ignores scriptlets, so a banner that locks scrolling may stay locked once hidden: Shields off for the site is the way out. The list was not fetched here (2026-12-06, compiled, not run) ([`crates/engine-cef/src/shields/lists.rs`](../../../crates/engine-cef/src/shields/lists.rs))
 - **sid-browser** — No: No automatic cookie banner handling (no cookie list among filter lists) (`crates/core/src/shields.rs:27`)
 - **Chrome** 🧩 Extension: No automatic cookie banner rejection (extension required) †
 - **Edge** 🧩 Extension: No feature for automatically rejecting cookie banners confirmed (extension required) †

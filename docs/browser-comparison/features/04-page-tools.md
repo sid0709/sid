@@ -14,13 +14,13 @@
 | [Reader mode](#page-reader) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
 | [Built-in full-page translation](#page-translate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Translate selected text](#page-translate_selection) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
-| [Read page aloud (TTS)](#page-read_aloud) | — | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | 🟡 | ❔ |
+| [Read page aloud (TTS)](#page-read_aloud) | ✅ | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | 🟡 | ❔ |
 | [Capture visible area / region / full page from the browser](#page-screenshot) | ✅ | 🟡 | 🟡 | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Built-in PDF viewer](#page-pdf_view) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Annotate / fill / sign PDF](#page-pdf_edit) | ❔ | ❔ | ✅ | ✅ | 🟡 | ✅ | ❔ | ❔ |
 | [Print and save as PDF](#page-print) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Save page to disk](#page-save) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Force dark appearance on web content](#page-force_dark) | — | — | 🟡 | 🟡 | 🟡 | 🧩 | 🟡 | ✅ |
+| [Force dark appearance on web content](#page-force_dark) | ✅ | — | 🟡 | 🟡 | 🟡 | 🧩 | 🟡 | ✅ |
 | [Copy link to highlighted text](#page-text_fragment) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ | ✅ | ✅ |
 | [Link / image / selection / media / field context menus](#page-context_menu) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Visual search on an image or region](#page-visual_search) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ❔ | ✅ |
@@ -31,7 +31,7 @@
 | [Highlight / annotate pages or take notes in browser](#page-annotate) | — | — | 🧩 | 🧩 | ✅ | 🟡 | — | ❔ |
 | [Hide chosen page elements (distraction control / element picker)](#page-hide_elements) | ✅ | 🟡 | 🧩 | 🟡 | ✅ | 🧩 | ✅ | ❔ |
 | [Block or limit autoplaying video/audio](#page-autoplay) | ✅ | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ |
-| **Score** | **76** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
+| **Score** | **84** | **70** | **86** | **90** | **90** | **80** | **78** | **64** |
 
 ## Details
 
@@ -163,7 +163,7 @@
 
 `page.read_aloud`
 
-- **Sid** — No: No TTS read-aloud feature
+- **Sid** ✅ Yes: Page menu > Read Aloud runs a script in the page that reads the selection, else the article Readability finds, else the page's text, in short pieces through the page's `speechSynthesis` in the page's language, with a bar to pause or stop (Esc stops too, and asking again stops). Whether CEF has voices is unverified and needs a run; the script alerts when `speechSynthesis` is missing (2026-12-06, compiled, not run) ([`crates/desktop/src/window/context_page/read_aloud.js`](../../../crates/desktop/src/window/context_page/read_aloud.js), [`crates/desktop/src/chrome/popup/native/page.rs`](../../../crates/desktop/src/chrome/popup/native/page.rs))
 - **sid-browser** 🟡 Partial: Only a right-click Speech menu for selected text. No whole-page read-aloud (`apps/macos/Sources/App/Browser/UI/PageMenu.swift:116@ff2938f8`)
 - **Chrome** 🟡 Partial: Read aloud within reading mode (voice, speed, highlighting). No read-aloud button for the regular page view †
 - **Edge** ✅ Yes: ⌘⇧U Read aloud: natural voices and speed, PDF support (speed and stability improved in 145) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -253,7 +253,7 @@
 
 `page.force_dark`
 
-- **Sid** — No: No setting to force dark mode on web pages
+- **Sid** ✅ Yes: Settings > Appearance > Dark mode for web pages (`web.force_dark`, saved with the profile): the engine sends DevTools' `Emulation.setAutoDarkModeOverride` to each page when it applies the profile's user agent and time zone, and clears it when the switch is turned off. Whether CEF applies the override is unverified and needs a run (2026-12-06, compiled, not run) ([`crates/browser-core/src/preferences.rs`](../../../crates/browser-core/src/preferences.rs), [`crates/engine-cef/src/runtime/preferences.rs`](../../../crates/engine-cef/src/runtime/preferences.rs), [`crates/engine-cef/src/automation.rs`](../../../crates/engine-cef/src/automation.rs))
 - **sid-browser** — No: No forced dark mode on web pages
 - **Chrome** 🟡 Partial: Only the experimental 'Auto Dark Mode for Web Contents' flag in chrome://flags †
 - **Edge** 🟡 Partial: Dark mode in Web Remix appearance settings (gradual rollout) or forced dark via flags ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/web-remix-in-microsoft-edge>))

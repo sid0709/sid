@@ -16,7 +16,7 @@ use gpui::{
 
 use crate::{
     chrome::{
-        COLLAPSED_WIDTH, RAIL_PAD, TABS_WIDTH, drag_region,
+        COLLAPSED_WIDTH, RAIL_PAD, TABS_WIDTH, drag_handle, drag_region,
         popup::{self, Popup},
         window_inset, workspace_style,
     },
@@ -116,12 +116,7 @@ fn header(
         .when(browser.kind.is_private(), |row| {
             row.child(crate::chrome::private_badge(browser.kind, palette))
         })
-        .child(
-            div()
-                .h_full()
-                .flex_1()
-                .window_control_area(gpui::WindowControlArea::Drag),
-        )
+        .child(drag_handle().h_full().flex_1())
         .child(
             div()
                 .flex_none()
@@ -268,6 +263,8 @@ fn list_over_footer(list: impl IntoElement, footer: impl IntoElement) -> Div {
         .flex_col()
         .justify_between()
         .child(list)
+        // The room between them is a place to take the window by.
+        .child(drag_handle().flex_1().min_h_0())
         .child(footer)
 }
 
@@ -319,23 +316,31 @@ fn workspace_header(browser: &BrowserWindow, palette: Palette, cx: &Context<Brow
         .items_center()
         .gap(px(10.))
         .flex_none()
-        .child(workspace_badge(workspace, 26.))
         .child(
-            div()
-                .font_weight(FontWeight::BOLD)
-                .text_size(px(15.))
-                .child(name),
+            // The workspace and what is left of the row are a place to take the window by.
+            drag_handle()
+                .h_full()
+                .flex_1()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .child(workspace_badge(workspace, 26.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::BOLD)
+                        .text_size(px(15.))
+                        .child(name),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(palette.muted))
+                        .child(SharedString::from(format!(
+                            "{count} {}",
+                            if count == 1 { "tab" } else { "tabs" }
+                        ))),
+                ),
         )
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(rgb(palette.muted))
-                .child(SharedString::from(format!(
-                    "{count} {}",
-                    if count == 1 { "tab" } else { "tabs" }
-                ))),
-        )
-        .child(div().flex_1())
         .child(chrome_button("more", 28., palette, true).on_click(
             cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Workspaces, window, cx)),
         ))

@@ -8,7 +8,11 @@ use gpui::{AppContext as _, Context, Entity};
 use memory_vault::asks::{self, Answered, Reply};
 use sid_harness::{learn::Proposal, run::Question};
 
-use crate::{address_bar::AddressBar, window::BrowserWindow};
+use crate::{
+    address_bar::AddressBar,
+    locale::{phrase, t},
+    window::BrowserWindow,
+};
 
 use super::{Command, Entry, Sidebar};
 
@@ -80,9 +84,9 @@ impl Sidebar {
             return false;
         }
         let placeholder = if question.options.is_empty() {
-            "Your answer"
+            t("Your answer")
         } else {
-            "Or type your answer"
+            t("Or type your answer")
         };
         let field = cx.new(|cx| AddressBar::with_placeholder(cx, "", placeholder));
         field.update(cx, |field, cx| field.set_masked(question.private, cx));
@@ -214,6 +218,11 @@ impl BrowserWindow {
             ask.note = "";
             ask.state = State::Answered(kept);
         }
+        // What the vault says of an answer given privately names its title: Sid's words are the rest.
+        let said = match said.strip_suffix(": given privately") {
+            Some(title) if private => phrase("{}: given privately", &[&title]),
+            _ => said,
+        };
         self.sidebar.append(Entry::User(said));
         if self.sidebar.run.is_none() {
             self.go_on(follow_up, cx);
@@ -334,7 +343,7 @@ impl BrowserWindow {
     fn sidebar_is_free(&mut self, cx: &mut Context<Self>) -> bool {
         if self.full_run.is_some() {
             self.sidebar.append(Entry::Activity(
-                "Open Full Agent to reply to or stop its active mission.".into(),
+                t("Open Full Agent to reply to or stop its active mission.").into(),
             ));
             cx.notify();
             return false;

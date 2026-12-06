@@ -53,7 +53,7 @@ fn task(folder: &Path) -> String {
         .unwrap_or("");
     let mut task: String = first.trim().chars().take(140).collect();
     if task.is_empty() {
-        task = "Untitled run".into();
+        task = crate::locale::t("Untitled run").into();
     }
     task
 }
@@ -111,14 +111,17 @@ pub(super) fn list(runs: &Path) -> String {
         .map(|name| {
             let folder = runs.join(name);
             let count = trace(&folder).map_or(0, |trace| steps(&trace).len());
-            let detail = format!(
-                "{} · {count} step{}",
-                started(name),
-                if count == 1 { "" } else { "s" }
+            let detail = phrase(
+                if count == 1 {
+                    "{} · {} step"
+                } else {
+                    "{} · {} steps"
+                },
+                &[&started(name), &count],
             );
             row_link(
                 &task(&folder),
-                &detail,
+                detail,
                 &format!("sid://settings/system/runs?run={name}"),
             )
         })
@@ -152,8 +155,8 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
             .find_map(|kind| thumbnail(&trace.join(format!("{number}.{kind}"))))
             .map(|data| {
                 format!(
-                    r#"<img class="run-shot" style="max-width:100%;border-radius:8px" alt="Screen at step {}" src="{data}">"#,
-                    esc(&number)
+                    r#"<img class="run-shot" style="max-width:100%;border-radius:8px" alt="{}" src="{data}">"#,
+                    phrase("Screen at step {}", &[&number]).html()
                 )
             })
             .unwrap_or_default();
@@ -163,14 +166,15 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
             text.push_str(&esc(&actions.join("; ")));
         }
         body.push_str(&format!(
-            r#"<div class="row" style="display:block"><strong>Step {} · {}</strong><p>{text}</p>{screen}</div>"#,
-            esc(number.trim_start_matches('0')),
-            esc(status),
+            r#"<div class="row" style="display:block"><strong>{}</strong><p>{text}</p>{screen}</div>"#,
+            phrase("Step {} · {}", &[&number.trim_start_matches('0'), &status]).html(),
         ));
     }
     if let Some(data) = thumbnail(&trace.join("closing.jpg")) {
         body.push_str(&format!(
-            r#"<div class="row" style="display:block"><strong>Where the run ended</strong><img class="run-shot" style="max-width:100%;border-radius:8px" alt="Last screen" src="{data}"></div>"#
+            r#"<div class="row" style="display:block"><strong>{}</strong><img class="run-shot" style="max-width:100%;border-radius:8px" alt="{}" src="{data}"></div>"#,
+            Text::Words("Where the run ended").html(),
+            Text::Words("Last screen").html(),
         ));
     }
     card(&body)

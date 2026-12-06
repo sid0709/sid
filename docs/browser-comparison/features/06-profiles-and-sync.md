@@ -163,7 +163,7 @@
 
 `sync.profile_transfer`
 
-- **Sid** 🟡 Partial: Encrypted backup file/WebDAV covers only the 4 data types. Settings, cookies and vault are excluded ([`crates/browser-core/src/profile/transfer.rs:7`](../../../crates/browser-core/src/profile/transfer.rs#L7))
+- **Sid** 🟡 Partial: An exported encrypted copy (format 2: AES-256-GCM and PBKDF2; a newer format is refused) carries the library (bookmarks, history, reading list and shortcuts) and also the profile's settings, meaning preferences, site rules, search engine, start page, toolbar and downloads, and its keyboard shortcuts. Import asks Merge or Replace, and Replace confirms with the counts. Cookies, saved passwords, cards, addresses and the Vault are left out, and the screen says why. WebDAV syncs keep the older format, which holds the library only (2026-12-06, compiled, not run) ([`crates/browser-core/src/profile/transfer/settings.rs`](../../../crates/browser-core/src/profile/transfer/settings.rs), [`crates/desktop/src/profile_transfer.rs`](../../../crates/desktop/src/profile_transfer.rs))
 - **sid-browser** — No: No full profile backup or migration feature
 - **Chrome** — No: No tool to back up or migrate a whole profile (sync or manual folder copy) †
 - **Edge** — No: No profile backup or migration tool (substituted by sync) †

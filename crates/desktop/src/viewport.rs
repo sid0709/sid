@@ -6,7 +6,7 @@ use std::{cell::Cell, rc::Rc};
 use engine_cef::{OverlayRect, Viewport};
 use gpui::{Context, Div, FontWeight, IntoElement, Window, canvas, div, prelude::*, px, rgb};
 
-use crate::{icons::icon, lively::Palette, window::BrowserWindow};
+use crate::{icons::icon, lively::Palette, locale::t, window::BrowserWindow};
 
 #[cfg(target_os = "linux")]
 mod offscreen;
@@ -170,13 +170,15 @@ fn crash_page(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWin
                 .text_size(px(18.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(palette.ink))
-                .child("This page stopped working"),
+                .child(t("This page stopped working")),
         )
         .child(
             div()
                 .text_size(px(13.))
                 .text_color(rgb(palette.muted))
-                .child("Its process ended unexpectedly. Other tabs are not affected."),
+                .child(t(
+                    "Its process ended unexpectedly. Other tabs are not affected.",
+                )),
         )
         .child(
             div()
@@ -194,7 +196,7 @@ fn crash_page(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWin
                 .text_color(rgb(palette.ink))
                 .cursor_pointer()
                 .child(icon("reload", 14., palette.ink))
-                .child("Reload")
+                .child(t("Reload"))
                 .on_click(cx.listener(move |view, _, window, cx| {
                     if let Some(id) = id {
                         view.reload_crashed(id, window, cx);

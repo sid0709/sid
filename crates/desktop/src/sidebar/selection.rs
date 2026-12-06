@@ -21,7 +21,7 @@ impl BrowserWindow {
     ) {
         self.close_popup(window, cx);
         self.ask_lasso_selection(
-            "Rewrite the selection".into(),
+            crate::locale::t("Rewrite the selection").into(),
             REWRITE_PROMPT.into(),
             false,
             text,
@@ -100,15 +100,16 @@ impl BrowserWindow {
         self.ask_about_page(window, cx);
         if self.sidebar.has_run() || self.full_run.is_some() {
             self.sidebar.append(Entry::Activity(
-                "Finish or stop the active run before using a shortcut.".into(),
+                crate::locale::t("Finish or stop the active run before using a shortcut.").into(),
             ));
             cx.notify();
             return;
         }
         self.sidebar.history_open = false;
         self.sidebar.append(Entry::User(title));
-        self.sidebar
-            .append(Entry::Activity("Reading your selection".into()));
+        self.sidebar.append(Entry::Activity(
+            crate::locale::t("Reading your selection").into(),
+        ));
         let hub = cx.global::<AgentHub>().clone();
         let chat = self.sidebar.chat.clone();
         let preferences = &self.profile.preferences;

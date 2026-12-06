@@ -1,6 +1,9 @@
 //! Korean for Sid's menus and bars, in the words Korean browsers use (Chrome, Edge, Whale).
 
+mod panel;
+mod script;
 mod settings;
+mod start;
 
 /// The Korean for an English menu or bar word.
 pub(super) fn word(english: &str) -> Option<&'static str> {
@@ -245,7 +248,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "This file came over an insecure connection (HTTP), so it could have been changed on the way." => {
             "이 파일은 안전하지 않은 연결(HTTP)로 받았기 때문에 전송 중에 변경되었을 수 있습니다."
         }
-        _ => return settings::word(english),
+        _ => {
+            return settings::word(english)
+                .or_else(|| panel::word(english))
+                .or_else(|| start::word(english))
+                .or_else(|| script::word(english));
+        }
     })
 }
 

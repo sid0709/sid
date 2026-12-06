@@ -17,7 +17,7 @@
 | [User picks the model](#ai-model_choice) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
 | [Bring your own API key / provider](#ai-byok) | ✅ | ✅ | — | — | — | 🟡 | ✅ | ✅ |
 | [On-device or local model support](#ai-local) | ✅ | — | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
-| [Rewrite / compose inside text fields](#ai-writing) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | ✅ | 🟡 |
+| [Rewrite / compose inside text fields](#ai-writing) | ✅ | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | ✅ | 🟡 |
 | [Generate images](#ai-image_gen) | ✅ | ✅ | ✅ | ✅ | 🟡 | — | — | ✅ |
 | [Voice input or voice conversation](#ai-voice) | — | — | ✅ | ✅ | 🟡 | — | 🟡 | ✅ |
 | [Remembers facts / preferences across chats](#ai-memory) | ✅ | ✅ | 🟡 | ✅ | 🟡 | 🟡 | ✅ | ✅ |
@@ -28,14 +28,14 @@
 | [Scheduled or recurring agent tasks](#ai-schedules) | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | — | ✅ |
 | [Record a flow and replay it](#ai-record_replay) | — | 🟡 | 🟡 | — | — | — | — | 🟡 |
 | [Select text or circle a region and ask about it](#ai-region_ask) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
-| [Ask about pages visited earlier](#ai-history_recall) | — | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
+| [Ask about pages visited earlier](#ai-history_recall) | 🟡 | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [Agent fills forms from user's stored info/files](#ai-form_fill) | ✅ | ✅ | 🟡 | 🟡 | — | 🟡 | ❔ | ✅ |
 | [Passwords/secrets used by agent without sending them to the model](#ai-secret_handling) | ✅ | ✅ | 🟡 | 🟡 | — | — | ❔ | ✅ |
 | [Task history with steps / screenshots](#ai-run_history) | ✅ | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
 | [Answers cite the page text or sources used](#ai-citations) | ✅ | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
-| [Start page built around tasks / agent](#ai-start_page) | 🟡 | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
+| [Start page built around tasks / agent](#ai-start_page) | ✅ | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
 | [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **78** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| **Score** | **83** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 
@@ -212,7 +212,7 @@
 
 `ai.writing`
 
-- **Sid** 🟡 Partial: No dedicated writing UI. Substituted by asking the agent to write and type ([`crates/desktop/src/chrome/popup/native/page.rs:136`](../../../crates/desktop/src/chrome/popup/native/page.rs#L136))
+- **Sid** ✅ Yes: Right-click on words selected in a text field > Rewrite Selection with Sid sends them through the Lasso path with a rewrite prompt. The answer shows in the agent panel and is copied, so pasting replaces the selection; it is not typed into the field (2026-12-06, compiled, not run) ([`crates/desktop/src/sidebar/selection.rs`](../../../crates/desktop/src/sidebar/selection.rs), [`crates/desktop/src/chrome/popup/native/page.rs`](../../../crates/desktop/src/chrome/popup/native/page.rs))
 - **sid-browser** 🟡 Partial: No rewrite menu for input fields. Drafts are written with the agent and skills (draft-preview, gmail) (`crates/harness/src/person/skills/draft-preview`)
 - **Chrome** 🟡 Partial: Right-click input field 'Help me write' (experimental, English and US at launch, 2026 changes unconfirmed) + drafting in the Gemini panel ([support.google.com](<https://support.google.com/chrome/answer/14582048>))
 - **Edge** 🟡 Partial: Writing assistant: drafting, rewriting, and tone adjustment while typing (the May announcement was US only). Preview for business use ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
@@ -377,7 +377,7 @@
 
 `ai.history_recall`
 
-- **Sid** — No: No querying based on browsing history
+- **Sid** 🟡 Partial: The History page's "Ask Sid about your history" card (see Ask or search history in natural language) also answers about pages visited earlier, from their titles, addresses and days. It cannot answer from what the pages said: that needs an index of their text, which is a decision about what Sid stores about a person's reading (2026-12-06, compiled, not run) ([`crates/browser-core/src/history_digest.rs`](../../../crates/browser-core/src/history_digest.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
 - **sid-browser** — No: Cannot ask about previously visited pages (the agent cannot read history). Diary is a task record (`crates/harness/src/person/skills/browser-tabs/SKILL.md`, `crates/core/src/diary.rs:1`)
 - **Chrome** 🟡 Partial: Ask Ask Gemini something like 'the ○○ I saw last time' to find it in history (not possible in Live conversations) ([support.google.com](<https://support.google.com/chrome/answer/16716225>))
 - **Edge** 🟡 Partial: Copilot finds pages viewed a few days ago. The Korean introduction page marks Journeys as 'coming soon' ([explore.microsoft.com](<https://explore.microsoft.com/ko-kr/edge/copilot>))
@@ -452,7 +452,7 @@
 
 `ai.start_page`
 
-- **Sid** 🟡 Partial: Full Agent screen (missions, activity) from the toolbar Agent button. Not the default new tab ([`crates/desktop/src/window.rs:431`](../../../crates/desktop/src/window.rs#L431))
+- **Sid** ✅ Yes: An option, off by default: Settings > Start page > Ask the agent (also in the start page's own options) adds an Ask button under the start page's search box, which sends the typed text to the agent panel, or opens the panel when nothing is typed. Not in private windows or with AI off. The Full Agent screen (missions, activity) is still opened from the toolbar Agent button (2026-12-06, compiled, not run) ([`crates/desktop/src/viewport/start_page.rs`](../../../crates/desktop/src/viewport/start_page.rs), [`crates/desktop/src/window/suggestions.rs`](../../../crates/desktop/src/window/suggestions.rs))
 - **sid-browser** 🟡 Partial: The new tab start page is search-centered. ⇧⌘K Sid mode is the AI-centered screen (missions, Today) (`apps/macos/Sources/App/App/SidBrowserApp.swift:211@ff2938f8`, `apps/views/ui/pages/sid/index.html`)
 - **Chrome** 🟡 Partial: AI Mode search box on the new tab (tabs, PDFs, and images via +, Canvas). Not a task-centered home ([blog.google](<https://blog.google/products-and-platforms/products/search/ai-mode-chrome/>))
 - **Edge** ✅ Yes: Copilot new tab: unified box for search, chat, and navigation, plus suggested actions ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))

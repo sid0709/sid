@@ -28,6 +28,7 @@ pub(crate) mod navigation_lists;
 mod page_capture;
 mod page_popups;
 mod popup;
+pub(crate) mod drag;
 mod rail_peek;
 mod save_page;
 
@@ -124,6 +125,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) rail: RailMotion,
     /// Whether the collapsed sidebar is opened over the page, and where the pointer is.
     pub(crate) peek: rail_peek::RailPeek,
+    /// The window moves by its handles only, for as long as it lives.
+    _drag: drag::Adopted,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
     pub(crate) start_spin: usize,
@@ -198,8 +201,9 @@ impl BrowserWindow {
         engine.set_web_preferences(&profile.preferences.web);
         engine.set_download_preferences(&profile.preferences.downloads);
         let mut browser = Self {
-            home_search: cx
-                .new(|cx| AddressBar::with_placeholder(cx, "", "Search or enter an address")),
+            home_search: cx.new(|cx| {
+                AddressBar::with_placeholder(cx, "", crate::locale::t("Search or enter an address"))
+            }),
             popup_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "")),
             bookmark_url: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Address")),
             find_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Find in page")),
@@ -232,6 +236,7 @@ impl BrowserWindow {
             link_preview: None,
             rail: RailMotion::default(),
             peek: Default::default(),
+            _drag: drag::adopt(window),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),
             start_spin: 0,

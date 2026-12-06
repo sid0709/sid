@@ -99,12 +99,7 @@ pub(crate) fn render(
     let nav = navigation(browser, hidden_tabs, leading, inset, palette, cx);
     let trailing = trailing::render(browser, compact_agent, horizontal, palette, cx);
     // As the window's top row, the toolbar's empty parts move the window, as a title bar does.
-    let drag = || {
-        div()
-            .h(px(HEIGHT))
-            .flex_1()
-            .window_control_area(gpui::WindowControlArea::Drag)
-    };
+    let drag = || chrome::drag_handle().h(px(HEIGHT)).flex_1();
     div()
         .id("page-bar")
         .w_full()
@@ -122,7 +117,7 @@ pub(crate) fn render(
                 .flex_1()
                 .min_w(px(navigation_width))
                 .child(nav)
-                .when(leading, |lead| lead.child(drag())),
+                .child(drag()),
         )
         .child({
             let address = address::render(browser, address_width, palette, window, cx);
@@ -145,7 +140,7 @@ pub(crate) fn render(
                 .justify_end()
                 .flex_1()
                 .min_w(px(trailing_width))
-                .when(leading, |end| end.child(drag()))
+                .child(drag())
                 .child(trailing),
         )
 }

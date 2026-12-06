@@ -91,7 +91,7 @@ impl ViewportState {
                                         div()
                                             .id(("split-address", id.value()))
                                             .cursor_pointer()
-                                            .child("Enter an address")
+                                            .child(crate::locale::t("Enter an address"))
                                             .on_click(cx.listener(move |view, _, window, cx| {
                                                 view.activate(id, window, cx);
                                                 view.focus_address(window, cx);
