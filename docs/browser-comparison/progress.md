@@ -64,7 +64,8 @@ Not closed by this pass, by what each needs (the reasons are in the checklist's 
 
 - A certificate or key: `b:sign-mac`, `f:ai-connected_apps`.
 - A license: `f:perf-proprietary_codecs`.
-- A server: `f:priv-email_alias`, `b:crash`, `f:sync-account`, `f:sync-send_tab`, `f:sync-e2ee`, `f:cust-own_addons`, `f:priv-ip_protect`, `f:priv-vpn`.
+- A server: `f:priv-email_alias`, `b:crash`, `f:sync-account`, `f:sync-send_tab`, `f:sync-e2ee`, `f:priv-ip_protect`.
+- Not required, as the owner said on 2026-12-06 (marked skip in the checklist): `f:cust-own_addons` (an add-on store) and `f:priv-vpn`.
 - Another machine: `b:win-linux-run`, `b:mobile`, `f:sys-dock`, `f:sys-keychain`, `f:sys-background`, `f:sys-share`.
 - A change of structure first, meaning tabs in CEF's Chrome runtime style, a native drag source or GPUI accessibility: `b:ext-arch`, `f:cust-ext_pin`, `f:cust-ext_manage`, `f:cust-cws`, `f:fill-third_party`, `f:lib-download_drag`, `f:a11y-screen_reader`.
 - What CEF cannot do: `f:priv-fingerprint`, `f:a11y-live_caption`.

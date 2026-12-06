@@ -109,6 +109,34 @@ def archive_macos(bundle, archive):
     subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", str(bundle), str(archive)], check=True)
 
 
+def archive_dmg(bundle, archive):
+    # A disk image you open and drag onto Applications. The link is created only after
+    # the image is mounted: hdiutil -srcfolder would follow it and copy /Applications.
+    usage = subprocess.run(["du", "-sk", str(bundle)], check=True, stdout=subprocess.PIPE, text=True)
+    kilobytes = int(usage.stdout.split()[0])
+    megabytes = kilobytes // 1024 + kilobytes // 10240 + 64
+    with tempfile.TemporaryDirectory() as temp:
+        folder = Path(temp)
+        writable = folder / "writable.dmg"
+        mount = folder / "mount"
+        mount.mkdir()
+        subprocess.run(["hdiutil", "create", "-size", f"{megabytes}m", "-fs", "HFS+",
+            "-volname", "Sid", str(writable)], check=True)
+        subprocess.run(["hdiutil", "attach", str(writable), "-nobrowse", "-noautoopen",
+            "-mountpoint", str(mount)], check=True)
+        try:
+            subprocess.run(["ditto", str(bundle), str(mount / bundle.name)], check=True)
+            (mount / "Applications").symlink_to("/Applications")
+        finally:
+            subprocess.run(["sync"], check=False)
+            detached = subprocess.run(["hdiutil", "detach", str(mount)])
+            if detached.returncode != 0:
+                subprocess.run(["hdiutil", "detach", "-force", str(mount)], check=True)
+        archive.unlink(missing_ok=True)
+        subprocess.run(["hdiutil", "convert", str(writable), "-format", "UDZO", "-o", str(archive)], check=True)
+    subprocess.run(["hdiutil", "verify", str(archive)], check=True)
+
+
 def archive_zip(folder, archive):
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
         for path in sorted(folder.rglob("*")):
@@ -165,7 +193,9 @@ def main():
             "--cef-sdk", str(sdk), "--output", str(bundle), "--version", version], check=True)
         subprocess.run(["codesign", "--verify", "--deep", str(bundle)], check=True)
         archive_macos(bundle, dist / f"SID-macos-{artifact_arch}.zip")
+        archive_dmg(bundle, dist / f"SID-macos-{artifact_arch}.dmg")
         print(bundle)
+        print(dist / f"SID-macos-{artifact_arch}.dmg")
     elif system == "Linux":
         subprocess.run(["cargo", "build", "--locked", "--release", "-p", "desktop", "--bin", "sid"], cwd=ROOT, check=True)
         folder = package_linux(target_dir, sdk_for(target_dir, "linux", architecture), version)
