@@ -14,8 +14,8 @@ diff --git libcef/browser/chrome/chrome_content_browser_client_cef.cc libcef/bro
      };
      command_line->CopySwitchesFrom(*browser_cmd, kSwitchNames);
 +
-+    // Sid: a disguised profile's identity, for each of its renderers from
-+    // their first instruction (docs/privacy-plan.md, phase 6). The app keeps it
++    // Sid: a protected profile's identity, for each of its renderers from
++    // their first instruction (docs/engine-patches.md). The app keeps it
 +    // in the profile's preferences, with the language of its pages
 +    // (`--lang`: ICU's locale and the browser's own words in them). A profile
 +    // without one is left as it is.

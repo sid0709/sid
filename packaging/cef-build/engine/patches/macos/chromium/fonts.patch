@@ -13,8 +13,8 @@ diff --git third_party/blink/renderer/platform/fonts/mac/font_cache_mac.mm third
    }
    if (!matched_font)
      return nullptr;
-+  // Sid: a disguised profile sees only macOS's own fonts
-+  // (docs/privacy-plan.md, phase 6).
++  // Sid: a protected profile sees only macOS's own fonts
++  // (docs/engine-patches.md).
 +  if (!sid::FontAllowed(matched_font.get())) {
 +    return nullptr;
 +  }

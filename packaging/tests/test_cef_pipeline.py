@@ -99,7 +99,10 @@ class PipelineTests(unittest.TestCase):
         executable(tools / "autoninja", AUTONINJA.format(python=sys.executable, marker=str(self.marker)))
         for name in ("gclient", "gn"):
             executable(tools / name, SIMPLE.format(python=sys.executable, log=str(self.calls)).replace("sys.argv[1:]", f"['{name}'] + sys.argv[1:]"))
-        self.options = cef.Options(work_dir=self.work, install_root=self.install, caffeinate=False, retries=0, yes=True)
+        # An engine folder with nothing in it: these tests are about CEF's own stages. (The real folder, packaging/cef-build/engine, holds
+        # Sid's patches since stream P; test_cef_engine.py runs the stages with an engine folder of its own.)
+        self.options = cef.Options(work_dir=self.work, install_root=self.install, caffeinate=False, retries=0, yes=True,
+                                   engine_dir=root / "no-engine")
 
         def fake_fetch(ctx, say=print):
             ctx.automate.write_text(AUTOMATE)

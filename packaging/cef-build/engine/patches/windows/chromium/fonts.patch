@@ -25,8 +25,8 @@ diff --git third_party/blink/renderer/platform/fonts/win/font_cache_skia_win.cc 
      }
    }
  
-+  // Sid: a disguised profile sees only the fonts Windows brings
-+  // (docs/privacy-plan.md, phase 6; docs/cross-platform-plan.md, C5).
++  // Sid: a protected profile sees only the fonts Windows brings
++  // (docs/engine-patches.md).
 +  if (!sid::TypefaceAllowed(typeface.get())) {
 +    return nullptr;
 +  }

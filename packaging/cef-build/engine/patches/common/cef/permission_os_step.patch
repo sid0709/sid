@@ -29,7 +29,7 @@ diff --git libcef/browser/permission_prompt.cc libcef/browser/permission_prompt.
 +// first, and a client that answered Accept ran
 +// `PermissionRequest::PermissionGranted` on a callback that was gone:
 +// `CHECK(!holder_.is_null())` aborted the browser (Sid 2.6.1, Google Meet,
-+// three times on 2026-11-21; sid0709/sid-browser#147).
++// three times on 2026-11-21; the reference browser's #147).
 +//
 +// This does what Chrome's prompt does, with no view of its own:
 +// - kOsPrompt: the system is asked for each permission it can still be asked

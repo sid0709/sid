@@ -13,7 +13,7 @@ diff --git third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator
        skia_image_->readPixels(info, pixel, info.minRowBytes(), 0, 0);
      }
  
-+    // Sid: a disguised profile's canvas noise (docs/privacy-plan.md, phase 6).
++    // Sid: a protected profile's canvas noise (docs/engine-patches.md).
 +    skia_image_ = sid::NoisyImage(std::move(skia_image_));
      if (skia_image_->peekPixels(&src_data_)) {
        static_bitmap_image_loaded_ = true;
@@ -33,7 +33,7 @@ diff --git third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_con
            snapshot->PaintImageForCurrentFrame().GetSkImageInfo().bounds();
        DCHECK(!bounds.intersect(SkIRect::MakeXYWH(sx, sy, sw, sh)));
      }
-+    // Sid: a disguised profile's canvas noise (docs/privacy-plan.md, phase 6).
++    // Sid: a protected profile's canvas noise (docs/engine-patches.md).
 +    sid::NoisePixmap(image_data_pixmap, sx, sy);
    }
  
@@ -53,7 +53,7 @@ diff --git third_party/blink/renderer/platform/graphics/image_data_buffer.cc thi
        return;
      MSAN_CHECK_MEM_IS_INITIALIZED(pixmap_.addr(), pixmap_.computeByteSize());
    }
-+  // Sid: a disguised profile's canvas noise (docs/privacy-plan.md, phase 6).
++  // Sid: a protected profile's canvas noise (docs/engine-patches.md).
 +  sid::NoiseExport(retained_image_, pixmap_);
    is_valid_ = true;
  }

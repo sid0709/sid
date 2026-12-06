@@ -13,8 +13,8 @@ diff --git third_party/blink/renderer/modules/speech/speech_synthesis.cc third_p
  
  void SpeechSynthesis::OnSetVoiceList(
      Vector<mojom::blink::SpeechSynthesisVoicePtr> mojom_voices) {
-+  // Sid: a disguised profile has Google Chrome's voices too
-+  // (docs/privacy-plan.md, phase 6).
++  // Sid: a protected profile has Google Chrome's voices too
++  // (docs/engine-patches.md).
 +  for (const sid::Voice& voice : sid::ChromeVoices()) {
 +    mojom_voices.push_back(mojom::blink::SpeechSynthesisVoice::New(
 +        String::FromUtf8(voice.name), String::FromUtf8(voice.name),

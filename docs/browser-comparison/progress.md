@@ -72,6 +72,7 @@ Not closed by this pass, by what each needs (the reasons are in the checklist's 
 - A run of the app, which these sessions do not do: `b:never-run` and `f:ai-voice`, `f:fill-passkeys`, `f:dev-webdriver`, `f:sys-notifications`, `f:perf-energy`, `f:page-pip`, `f:sys-media_keys`, `f:dev-builtin_pages`, `f:page-pdf_edit`, `f:ai-parallel`, `f:dev-responsive`, `f:sys-capture_hide`.
 - A decision: `f:plat-opensource` (copyright holder, and whether to publish), `f:ai-schedules` (who approves a run with nobody there), `f:ai-record_replay`, `f:cust-gestures` (macOS fires the context menu when the right button goes down, so a page cannot tell a gesture from a menu), `f:priv-tor` (a Tor window without Tor Browser's protections would mislead).
 - Built on 2026-12-06 by stream G1, compiled and unit-tested, not run: `f:perf-limits`, `f:lib-collections`, `f:page-annotate`, `f:page-web_apps` (see [progress/G1.md](progress/G1.md) for what each does and what only a run can settle).
+- Built on 2026-12-06 by stream G2, compiled and unit-tested, not run: `f:ai-schedules`, `f:ai-record_replay`, `f:cust-gestures`, `f:priv-tor` (see [progress/G2.md](progress/G2.md): what each does, the decisions taken for the owner, and the checks only a run can settle).
 
 ## Documentation fixes
 

@@ -13,8 +13,8 @@ diff --git third_party/blink/renderer/modules/webaudio/offline_audio_destination
  
      for (unsigned channel_index = 0; channel_index < number_of_channels;
           ++channel_index) {
-+      // Sid: a disguised profile's audio noise (docs/privacy-plan.md,
-+      // phase 6).
++      // Sid: a protected profile's audio noise
++      // (docs/engine-patches.md).
 +      sid::NoiseAudio(render_bus_->Channel(channel_index),
 +                        frames_available_to_copy, frames_processed_,
 +                        channel_index);
@@ -36,7 +36,7 @@ diff --git third_party/blink/renderer/modules/webaudio/realtime_analyser.cc thir
        const double db_mag = audio_utilities::LinearToDecibels(linear_value);
        destination[i] = static_cast<float>(db_mag);
      }
-+    // Sid: a disguised profile's audio noise (docs/privacy-plan.md, phase 6).
++    // Sid: a protected profile's audio noise (docs/engine-patches.md).
 +    sid::NoiseFrequencyData(destination.first(len));
    }
  }

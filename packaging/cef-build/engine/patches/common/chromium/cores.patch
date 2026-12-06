@@ -11,7 +11,7 @@ diff --git third_party/blink/renderer/core/frame/navigator_concurrent_hardware.c
  
  unsigned NavigatorConcurrentHardware::hardwareConcurrency() const {
 -  return static_cast<unsigned>(base::SysInfo::NumberOfProcessors());
-+  // Sid: a disguised profile's cores (docs/privacy-plan.md, phase 6).
++  // Sid: a protected profile's cores (docs/engine-patches.md).
 +  return sid::Cores(
 +      static_cast<unsigned>(base::SysInfo::NumberOfProcessors()));
  }

@@ -102,7 +102,7 @@ impl Schedules {
     }
 }
 
-fn entry<'a>(cx: &'a mut App, profile: u64) -> &'a mut Entry {
+fn entry(cx: &mut App, profile: u64) -> &mut Entry {
     let folder = super::profile_folder(profile, cx);
     cx.global_mut::<Schedules>().entry(profile, folder)
 }

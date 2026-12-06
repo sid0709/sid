@@ -6,7 +6,7 @@ diff --git components/embedder_support/user_agent_utils.cc components/embedder_s
    brand = version_info::GetProductName();
  #endif
 +  // Sid: the engine names itself as Google Chrome does, with the same
-+  // brands in the same order (docs/privacy-plan.md, phase 6).
++  // brands in the same order (docs/engine-patches.md).
 +  brand = "Google Chrome";
  
    std::string brand_version =

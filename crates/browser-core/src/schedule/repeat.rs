@@ -363,11 +363,11 @@ mod tests {
     fn an_occurrence_that_is_at_most_ten_minutes_late_runs() {
         let task = daily("a", 8, 30, at(2026, 12, 6, 0, 0));
         let fired = BTreeMap::new();
-        assert!(due(&[task.clone()], &fired, at(2026, 12, 6, 8, 29)).is_empty());
-        let found = due(&[task.clone()], &fired, at(2026, 12, 6, 8, 30));
+        assert!(due(std::slice::from_ref(&task), &fired, at(2026, 12, 6, 8, 29)).is_empty());
+        let found = due(std::slice::from_ref(&task), &fired, at(2026, 12, 6, 8, 30));
         assert_eq!(found[0].run, Some(at(2026, 12, 6, 8, 30)));
         assert_eq!(found[0].missed, 0);
-        let found = due(&[task.clone()], &fired, at(2026, 12, 6, 8, 40));
+        let found = due(std::slice::from_ref(&task), &fired, at(2026, 12, 6, 8, 40));
         assert_eq!(found[0].run, Some(at(2026, 12, 6, 8, 30)));
         // Eleven minutes late is missed, and never run afterwards.
         let found = due(&[task], &fired, at(2026, 12, 6, 8, 41));
@@ -381,7 +381,7 @@ mod tests {
         let task = daily("a", 8, 30, at(2026, 12, 1, 0, 0));
         let mut fired = BTreeMap::new();
         fired.insert("a".to_owned(), at(2026, 12, 6, 8, 30));
-        assert!(due(&[task.clone()], &fired, at(2026, 12, 6, 8, 35)).is_empty());
+        assert!(due(std::slice::from_ref(&task), &fired, at(2026, 12, 6, 8, 35)).is_empty());
         // Tomorrow's does.
         let found = due(&[task], &fired, at(2026, 12, 7, 8, 31));
         assert_eq!(found[0].run, Some(at(2026, 12, 7, 8, 30)));
@@ -404,7 +404,14 @@ mod tests {
     fn a_task_saved_after_its_time_does_not_run_the_morning_that_went() {
         // Saved at noon with a time of eight: "since" is the save.
         let task = daily("a", 8, 0, at(2026, 12, 6, 12, 0));
-        assert!(due(&[task.clone()], &BTreeMap::new(), at(2026, 12, 6, 12, 1)).is_empty());
+        assert!(
+            due(
+                std::slice::from_ref(&task),
+                &BTreeMap::new(),
+                at(2026, 12, 6, 12, 1)
+            )
+            .is_empty()
+        );
         let found = due(&[task], &BTreeMap::new(), at(2026, 12, 7, 8, 0));
         assert_eq!(found[0].run, Some(at(2026, 12, 7, 8, 0)));
     }

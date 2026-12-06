@@ -20,7 +20,7 @@ diff --git libcef/browser/browser_info_manager.cc libcef/browser/browser_info_ma
 +  // CefBrowser is ever made for it, so nothing ever answered its renderer's
 +  // GetNewBrowserInfo: the renderer's main thread waited out the whole
 +  // timeout before the page could start to load, and the popup of every
-+  // extension took two seconds to open (docs/engine-hosting-plan.md,
++  // extension took two seconds to open (docs/engine-patches.md,
 +  // 2026-11-16). The type is set when the host makes its WebContents, before
 +  // any renderer exists, and such a page was treated as excluded once the
 +  // timeout had run anyway; it is now told so at once.

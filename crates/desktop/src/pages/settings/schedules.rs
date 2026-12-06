@@ -82,7 +82,7 @@ fn page_at(snap: &PageSnapshot, state: &ScheduleState, now: Moment) -> String {
         .iter()
         .rev()
         .take(RECENT)
-        .map(|record| run_row(record))
+        .map(run_row)
         .collect();
     if !recent.is_empty() {
         html.push_str(&group("Recent scheduled runs", "", &recent));

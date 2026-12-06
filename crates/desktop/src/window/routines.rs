@@ -13,8 +13,8 @@
 use std::time::{Duration, Instant};
 
 use browser_core::{
-    NEW_TAB, NavigationCommand, Routine, RoutineAction, RoutineLine, RoutineStep, TabId,
-    RoutinePause as Pause, web_address,
+    NEW_TAB, NavigationCommand, Routine, RoutineAction, RoutineLine, RoutinePause as Pause,
+    RoutineStep, TabId, web_address,
 };
 use engine_cef::{PageInteraction as Request, PageRequest};
 use gpui::{AsyncWindowContext, Context, Task, Timer, WeakEntity, Window};

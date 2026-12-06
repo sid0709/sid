@@ -13,8 +13,8 @@ diff --git third_party/blink/renderer/core/timezone/timezone_controller.cc third
  
  // static
  void TimeZoneController::Init() {
-+  // Sid: a disguised profile's time zone, before any script
-+  // (docs/privacy-plan.md, phase 6).
++  // Sid: a protected profile's time zone, before any script
++  // (docs/engine-patches.md).
 +  sid::FixTimeZone();
    if (base::CommandLine::ForCurrentProcess()->HasSwitch(
            blink::switches::kTopChromeWebUI) &&
@@ -23,7 +23,7 @@ diff --git third_party/blink/renderer/core/timezone/timezone_controller.cc third
  
  void TimeZoneController::OnTimeZoneChange(const String& timezone_id) {
    DCHECK(IsMainThread());
-+  // Sid: a disguised profile keeps its time zone when the Mac's changes.
++  // Sid: a protected profile keeps its time zone when the Mac's changes.
 +  if (sid::FixTimeZone()) {
 +    return;
 +  }

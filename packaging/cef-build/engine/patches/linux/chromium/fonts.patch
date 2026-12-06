@@ -29,8 +29,8 @@ diff --git third_party/blink/renderer/platform/fonts/skia/font_cache_skia.cc thi
    if (!typeface)
      return nullptr;
 +#if BUILDFLAG(IS_LINUX)
-+  // Sid: a disguised profile sees only the fonts the system brings
-+  // (docs/privacy-plan.md, phase 6; docs/cross-platform-plan.md, C5).
++  // Sid: a protected profile sees only the fonts the system brings
++  // (docs/engine-patches.md).
 +  if (!sid::TypefaceAllowed(typeface.get())) {
 +    return nullptr;
 +  }

@@ -24,7 +24,7 @@ diff --git chrome/browser/extensions/api/messaging/launch_context_posix.cc chrom
 +// are Chrome's own, with the ids a host's manifest allows, so the host a person
 +// installed for Chrome is the one meant: Chrome's folders on Linux are read
 +// after this browser's own, which still come first
-+// (docs/cross-platform-plan.md, C8; the Mac's in macos/).
++// (docs/engine-patches.md).
 +base::FilePath FindManifestForGoogleChrome(const std::string& host_name,
 +                                           bool allow_user_level_hosts) {
 +  const std::string file_name = host_name + ".json";

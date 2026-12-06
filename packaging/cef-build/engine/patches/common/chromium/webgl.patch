@@ -13,7 +13,7 @@ diff --git third_party/blink/renderer/modules/webgl/webgl_rendering_context_base
        return ScriptValue::CreateNull(script_state->GetIsolate());
      case WebGLDebugRendererInfo::kUnmaskedRendererWebgl:
        if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
-+        // Sid: a disguised profile's chip (docs/privacy-plan.md, phase 6).
++        // Sid: a protected profile's chip (docs/engine-patches.md).
          return WebGLAny(script_state,
 -                        String(ContextGL()->GetString(GL_RENDERER)));
 +                        sid::GpuRenderer(
@@ -25,7 +25,7 @@ diff --git third_party/blink/renderer/modules/webgl/webgl_rendering_context_base
      }
      ContextGL()->ReadPixels(x, y, width, height, format, type, data);
    }
-+  // Sid: a disguised profile's canvas noise (docs/privacy-plan.md, phase 6),
++  // Sid: a protected profile's canvas noise (docs/engine-patches.md),
 +  // in RGBA bytes, rows of `width` pixels.
 +  if (format == GL_RGBA && type == GL_UNSIGNED_BYTE && pack_alignment_ <= 4) {
 +    sid::NoiseRgba(

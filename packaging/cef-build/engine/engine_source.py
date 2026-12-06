@@ -242,7 +242,7 @@ def cef_patch_queue(fetcher: Fetcher, version: Version) -> List[QueuedPatch]:
     for node in ast.parse(config.decode()).body:
         if isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "patches" for target in node.targets):
             entries = ast.literal_eval(node.value)
-    if not entries:
+    if entries is None:
         raise SystemExit("Could not read the list of patches from CEF's patch.cfg.")
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         texts = list(pool.map(lambda entry: fetcher.cef(version, f"patch/patches/{entry['name']}.patch"), entries))

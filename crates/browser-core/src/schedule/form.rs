@@ -295,7 +295,7 @@ mod tests {
         };
         assert_eq!(build(&edited, now(), &["abc".into()]).unwrap().id, "abc");
         let first = build(&form(), now(), &[]).unwrap();
-        let second = build(&form(), now(), &[first.id.clone()]).unwrap();
+        let second = build(&form(), now(), std::slice::from_ref(&first.id)).unwrap();
         assert_ne!(first.id, second.id);
         let third = build(&form(), now(), &[first.id.clone(), second.id.clone()]).unwrap();
         assert!(![&first.id, &second.id].contains(&&third.id));

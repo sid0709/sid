@@ -9,7 +9,7 @@
 
 use std::{
     collections::HashSet,
-    sync::mpsc::{Receiver, Sender, TryRecvError},
+    sync::mpsc::{Receiver, Sender},
 };
 
 use browser_core::{
@@ -297,31 +297,26 @@ impl BrowserWindow {
             }
         }
         // What the run asks of the person.
-        loop {
-            match hosted.asks.try_recv() {
-                Ok(request) => {
-                    let id = self.next_approval(&mut hosted);
-                    let approval = Approval {
-                        id: id.clone(),
-                        run: hosted.record.clone(),
-                        schedule: hosted.schedule.clone(),
-                        title: hosted.title.clone(),
-                        what: request.ask.words().into(),
-                        detail: request.detail,
-                        page: request.page,
-                        asked: crate::app::schedules::now(),
-                    };
-                    if crate::app::schedules::ask(cx, profile, approval) {
-                        hosted.waiting.push(Waiting {
-                            id,
-                            slot: Slot::Browser(request.reply),
-                        });
-                    } else {
-                        // Too many wait already: this one is refused, and the run goes on.
-                        let _ = request.reply.send(false);
-                    }
-                }
-                Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
+        while let Ok(request) = hosted.asks.try_recv() {
+            let id = self.next_approval(&mut hosted);
+            let approval = Approval {
+                id: id.clone(),
+                run: hosted.record.clone(),
+                schedule: hosted.schedule.clone(),
+                title: hosted.title.clone(),
+                what: request.ask.words().into(),
+                detail: request.detail,
+                page: request.page,
+                asked: crate::app::schedules::now(),
+            };
+            if crate::app::schedules::ask(cx, profile, approval) {
+                hosted.waiting.push(Waiting {
+                    id,
+                    slot: Slot::Browser(request.reply),
+                });
+            } else {
+                // Too many wait already: this one is refused, and the run goes on.
+                let _ = request.reply.send(false);
             }
         }
         // What the run reports.
