@@ -139,9 +139,9 @@ pub(super) fn panel(
     let count = shown.len();
     let failure = catalog.failure.as_ref().map(|failure| {
         if catalog.models.is_empty() {
-            phrase("Could not load the models: {}", &[failure])
+            phrase("Could not load the models: {}", &[&failure])
         } else {
-            phrase("Showing the last list fetched: {}", &[failure])
+            phrase("Showing the last list fetched: {}", &[&failure])
         }
     });
     // The search, the choice under it and two lines come first, and the border round them.

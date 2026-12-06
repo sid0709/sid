@@ -49,6 +49,8 @@ impl Sidebar {
                         cx.notify();
                     }))
             }))
+            // The room after the tools takes the window by a press, as the panel's header does.
+            .child(crate::chrome::drag_handle().flex_1())
     }
 
     pub(super) fn tool_list(

@@ -25,7 +25,7 @@ use sid_harness::{
 };
 
 use super::{Event, input, search};
-use crate::vault::Kit;
+use crate::{locale::t, vault::Kit};
 
 enum ObservationError {
     Retry(String),
@@ -247,7 +247,7 @@ impl TabBrowser {
                     };
                 let position = self.evaluate(PageRequest::Measure(world))?;
                 if position["url"].as_str() != Some(base.url.as_str()) {
-                    return Err("The page navigated during the survey.".into());
+                    return Err(t("The page navigated during the survey.").into());
                 }
                 screens.push(SurveyScreen {
                     screenshot,
@@ -310,19 +310,19 @@ impl TabBrowser {
                         *previous_loader == loader && *url == observation.url
                     })
             {
-                return Err("Waiting for Chromium to commit the navigation.".into());
+                return Err(t("Waiting for Chromium to commit the navigation.").into());
             }
             if web_address(&observation.url).is_none() {
-                return Err("Sid needs a regular web page to continue.".into());
+                return Err(t("Sid needs a regular web page to continue.").into());
             }
             if observation.url == NEW_TAB
                 || observation.load.as_ref().is_some_and(|load| !load.drawn)
             {
-                return Err("The page is still loading.".into());
+                return Err(t("The page is still loading.").into());
             }
             let viewport = observation.viewport;
             if !viewport.has_size() {
-                return Err("Chromium reported an empty viewport.".into());
+                return Err(t("Chromium reported an empty viewport.").into());
             }
             if let Ok(screenshot) = self.capture(viewport) {
                 observation.screenshot = screenshot;
@@ -339,7 +339,7 @@ impl TabBrowser {
                 || after["viewport"]["width"].as_u64() != Some(u64::from(viewport.width))
                 || after["viewport"]["height"].as_u64() != Some(u64::from(viewport.height))
             {
-                return Err("The page changed during observation.".into());
+                return Err(t("The page changed during observation.").into());
             }
             Ok(observation)
         })();

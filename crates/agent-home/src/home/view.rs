@@ -43,8 +43,10 @@ impl Render for AgentHome {
         let side = side_width(width);
         let hero_width = (if compact {
             width - 28.
-        } else {
+        } else if self.showing_demo() {
             width - side * 2. - 88.
+        } else {
+            width - side - 68.
         })
         .max(80.);
         self.layout(hero_width, compact);
@@ -208,7 +210,6 @@ fn segmented_control(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) 
 fn memory_pane(home: &AgentHome, theme: SfTheme) -> Div {
     use super::resources::{resource_kind, resource_status};
     let demo = home.showing_demo();
-    let activity = home.current_activity();
     let entries = MEMORIES
         .iter()
         .map(|memory| (memory.label, memory.desc, memory.src))
@@ -247,22 +248,22 @@ fn memory_pane(home: &AgentHome, theme: SfTheme) -> Div {
                 .min_h_0()
                 .overflow_y_scroll()
                 .when(
-                    !demo && activity.is_none_or(|activity| activity.history().is_empty()),
+                    !demo && !home.resources.iter().any(|resource| resource.visible()),
                     |list| {
                         list.child(
                             div()
                                 .px(px(20.))
                                 .py(px(8.))
                                 .text_color(theme.ink3)
-                                .child("Resources appear here as Sid uses them."),
+                                .child("Vault notes, skills and connected tools appear here."),
                         )
                     },
                 )
                 .children(
-                    activity
-                        .into_iter()
-                        .flat_map(|activity| activity.latest())
-                        .map(|event| {
+                    home.resources
+                        .iter()
+                        .filter(|resource| resource.visible())
+                        .map(|resource| {
                             div()
                                 .px(px(20.))
                                 .py(px(8.))
@@ -272,13 +273,22 @@ fn memory_pane(home: &AgentHome, theme: SfTheme) -> Div {
                                 .child(
                                     div()
                                         .font_weight(FontWeight::SEMIBOLD)
-                                        .child(event.title.clone()),
+                                        .child(resource.info.title.clone()),
                                 )
                                 .child(div().text_size(px(11.)).text_color(theme.ink3).child(
                                     format!(
                                         "{} · {}",
-                                        resource_kind(event.kind),
-                                        resource_status(event.status)
+                                        resource_kind(resource.info.key.kind),
+                                        resource.latest.as_ref().map_or(
+                                            "Available",
+                                            |(_, event)| {
+                                                if event.purpose.is_some() {
+                                                    "Used"
+                                                } else {
+                                                    resource_status(event.status)
+                                                }
+                                            }
+                                        )
                                     ),
                                 ))
                         }),
@@ -310,6 +320,7 @@ fn neural(home: &AgentHome, theme: SfTheme) -> impl IntoElement {
         ambient: home.ambient.clone(),
         nodes: home.nodes.clone(),
         flows: home.flows.clone(),
+        resource_links: home.resource_links.clone(),
         hero_cx: home.hero_cx,
         hero_cy: home.hero_cy,
         rects: home.rects.clone(),

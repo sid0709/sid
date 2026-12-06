@@ -1,18 +1,60 @@
 use std::sync::mpsc::TryRecvError;
 
-use agent_home::{LiveQuestion, LiveQuestionKind, LiveRequest};
+use agent_home::{LiveQuestion, LiveQuestionKind, LiveRequest, ResourceInfo};
 use browser_core::NEW_TAB;
 use gpui::{Context, Window};
 use memory_vault::asks::{self, Answered, Reply};
+use sid_harness::resource::{MemoryUse, ResourceKey, ResourceKind};
 
 use crate::{
     agent_settings::AgentHub,
-    sidebar::agent::{Command, DraftNote, Event, Run},
+    sidebar::agent::{self, Command, DraftNote, Event, Run},
 };
 
 use super::BrowserWindow;
 
 impl BrowserWindow {
+    pub(super) fn refresh_agent_resources(&mut self, cx: &mut Context<Self>) {
+        self.refresh_agent_memories(cx);
+        if let Some(home) = &self.agent {
+            let catalog = agent::resource_catalog(&self.profile.preferences, self.private_store());
+            home.update(cx, |home, cx| home.set_resource_catalog(false, catalog, cx));
+        }
+    }
+
+    pub(super) fn refresh_agent_memories(&mut self, cx: &mut Context<Self>) {
+        let Some(home) = self.agent.clone() else {
+            return;
+        };
+        let mut catalog = Vec::new();
+        if let Some(vault) = self.profile_vault(cx) {
+            catalog.extend(
+                vault
+                    .read(cx)
+                    .store()
+                    .entries()
+                    .iter()
+                    .filter(|entry| !entry.private)
+                    .map(|entry| {
+                        let (id, description) = if entry.is_file() {
+                            (format!("file:{}", entry.id), "File in Memory Vault")
+                        } else {
+                            (MemoryUse::field_id(&entry.id), "Note in Memory Vault")
+                        };
+                        ResourceInfo {
+                            key: ResourceKey {
+                                kind: ResourceKind::Memory,
+                                id,
+                            },
+                            title: entry.path.clone(),
+                            description: description.into(),
+                        }
+                    }),
+            );
+        }
+        home.update(cx, |home, cx| home.set_resource_catalog(true, catalog, cx));
+    }
+
     pub(super) fn handle_full_agent(
         &mut self,
         request: &LiveRequest,

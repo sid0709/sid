@@ -463,7 +463,9 @@ fn model_help(model: Option<&CatalogModel>) -> String {
         .unwrap_or_default();
     format!(
         "{}{price}",
-        t("The model that drives the page. The checks between its batches use the runner's decision model.")
+        t(
+            "The model that drives the page. The checks between its batches use the runner's decision model."
+        )
     )
 }
 

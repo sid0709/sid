@@ -160,7 +160,7 @@ impl Run {
                 };
                 let _ = window.events.send(Event::Finished(result));
             })
-            .map_err(|err| format!("Could not start the agent: {err}"))?;
+            .map_err(|err| crate::locale::phrase("Could not start the agent: {}", &[&err]))?;
         Ok(Self {
             tab,
             started: Instant::now(),
@@ -304,6 +304,38 @@ impl Drop for Run {
     fn drop(&mut self) {
         self.cancelled.store(true, Ordering::Release);
     }
+}
+
+/// The same enabled skills and connection metadata that a mission is offered.
+pub(crate) fn resource_catalog(
+    preferences: &BrowserPreferences,
+    store: Option<crate::private_data::Store>,
+) -> Vec<agent_home::ResourceInfo> {
+    use sid_harness::resource::{ResourceKey, ResourceKind};
+
+    let tools = tools::Tools::catalog(store).map_or_else(|_| Vec::new(), |(_, catalog)| catalog);
+    let tools = tools.into_iter().map(|tool| agent_home::ResourceInfo {
+        key: ResourceKey {
+            kind: tool.kind,
+            id: tool.id,
+        },
+        title: tool.title,
+        description: tool
+            .description
+            .split(" Input schema:")
+            .next()
+            .unwrap_or_default()
+            .to_owned(),
+    });
+    let skills = options::enabled_skills(preferences).map(|skill| agent_home::ResourceInfo {
+        title: sid_harness::skill::title(&skill.name),
+        key: ResourceKey {
+            kind: ResourceKind::Skill,
+            id: skill.name,
+        },
+        description: skill.description,
+    });
+    tools.chain(skills).collect()
 }
 
 /// What a run is begun with: the key, the person's choices and what their profile lets Sid use.

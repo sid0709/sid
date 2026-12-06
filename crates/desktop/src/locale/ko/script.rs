@@ -327,6 +327,28 @@ mod tests {
         for logic in ["text", "image", "file", "audio", "video", "on", "off"] {
             assert!(word(logic).is_none(), "{logic:?} is compared, not shown");
         }
+        // Nor is a string listed that a script is seen comparing or looking up somewhere.
+        for (english, _) in WORDS {
+            for script in SCRIPTS {
+                for quote in ['\'', '"', '`'] {
+                    for before in [
+                        "=== ",
+                        "!== ",
+                        "== ",
+                        "!= ",
+                        ".includes(",
+                        ".has(",
+                        ".get(",
+                        ".startsWith(",
+                        ".endsWith(",
+                        "case ",
+                    ] {
+                        let used = format!("{before}{quote}{english}{quote}");
+                        assert!(!script.contains(&used), "a script compares {used}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

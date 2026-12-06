@@ -147,6 +147,7 @@ pub(crate) struct NeuralSnapshot {
     pub ambient: Vec<AmbientDot>,
     pub nodes: Vec<NodeRuntime>,
     pub flows: Vec<FlowParticle>,
+    pub resource_links: Vec<(NodeId, NodeId)>,
     pub hero_cx: f32,
     pub hero_cy: f32,
     pub rects: SharedRects,
@@ -292,8 +293,32 @@ pub(crate) fn stage_neural_canvas(snap: NeuralSnapshot) -> impl IntoElement {
                 }
             }
 
+            for &(memory, related) in &snap.resource_links {
+                let Some(memory) = snap.nodes.iter().find(|node| node.id == memory) else {
+                    continue;
+                };
+                let Some(related) = snap.nodes.iter().find(|node| node.id == related) else {
+                    continue;
+                };
+                let hot = snap.hover_id == Some(memory.id)
+                    || snap.hover_id == Some(related.id)
+                    || (is_hot(memory) && is_hot(related));
+                paint_curve(
+                    window,
+                    (hox + memory.x, hoy + memory.y),
+                    (hox + related.x, hoy + related.y),
+                    hot,
+                    0.25,
+                    false,
+                );
+            }
+
             // Dashed memory ring connecting consecutive memory nodes
-            let mem_nodes: Vec<&NodeRuntime> = snap.nodes.iter().filter(|n| !n.is_skill).collect();
+            let mem_nodes: Vec<&NodeRuntime> = snap
+                .nodes
+                .iter()
+                .filter(|n| !n.is_skill && n.id.demo().is_some())
+                .collect();
             for pair in mem_nodes.windows(2) {
                 paint_curve(
                     window,

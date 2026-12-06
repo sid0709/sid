@@ -75,9 +75,10 @@ pub(super) fn draw(
         return Err("Stopped.".into());
     }
     let path = save(&drawn, folder)?;
+    let saved = crate::locale::phrase("The picture is saved as {}.", &[&path.display()]);
     let answer = match drawn.words.as_str() {
-        "" => format!("The picture is saved as {}.", path.display()),
-        words => format!("{words}\n\nThe picture is saved as {}.", path.display()),
+        "" => saved,
+        words => format!("{words}\n\n{saved}"),
     };
     let picture = shown(&drawn.bytes).map(|image| Picture { image, path });
     Ok(Drawing { answer, picture })
@@ -123,7 +124,7 @@ fn read_images(answer: &Value) -> Result<Drawn, String> {
         extension,
         words: first["revised_prompt"]
             .as_str()
-            .map(|prompt| format!("Drawn from: {}", prompt.trim()))
+            .map(|prompt| crate::locale::phrase("Drawn from: {}", &[&prompt.trim()]))
             .unwrap_or_default(),
     })
 }

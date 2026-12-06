@@ -68,6 +68,7 @@ impl BrowserWindow {
         };
         let vault = watch.vault.clone();
         let taken = std::mem::take(&mut watch.taken);
+        self.refresh_agent_memories(cx);
         let others = self.other_vaults(cx);
         let state = vaults::view(vault.read(cx).store(), &self.profile_name(cx), &others);
         self.internal_pages

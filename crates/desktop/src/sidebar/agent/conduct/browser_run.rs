@@ -18,6 +18,8 @@ use sid_harness::{
     trace,
 };
 
+use crate::locale::phrase;
+
 use super::super::{
     browser::TabBrowser,
     search::{self, DRAFT_WAIT},
@@ -75,10 +77,9 @@ impl Journey {
             let mut held = grants::load(path);
             if let Some(given) = held.remember(&url, &from, kind, &today, goal) {
                 match grants::save(path, &held) {
-                    Ok(()) => said.push(format!(
+                    Ok(()) => said.push(phrase(
                         "Remembered: {} on {} is allowed from now on.",
-                        allowed_phrase(kind),
-                        given.site
+                        &[&allowed_phrase(kind), &given.site],
                     )),
                     Err(why) => eprintln!("Sid: the permission could not be kept: {why}"),
                 }
@@ -175,7 +176,7 @@ pub(super) fn browse(
         && let Err(error) = browser.open(url)
     {
         check(cancelled)?;
-        return outcome.broke(format!("Could not open {url}: {}", error.message));
+        return outcome.broke(phrase("Could not open {}: {}", &[&url, &error.message]));
     }
     journey.chat = Some((outcome.chat.clone(), outcome.run.to_owned()));
     journey.start_url = task.start_url.clone();

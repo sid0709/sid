@@ -121,6 +121,8 @@ fn greeting_for(hour: u8, name: Option<&str>) -> String {
 /// The date under the clock: `SAT · DEC 5`, and in Korean `12월 5일 토요일`.
 fn date_label(now: OffsetDateTime) -> String {
     if is_korean() {
+        // The month's number, the day and the weekday; the English template only names the
+        // Korean one.
         let weekday = match now.weekday() {
             Weekday::Monday => t("Monday"),
             Weekday::Tuesday => t("Tuesday"),

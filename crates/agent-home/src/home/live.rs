@@ -83,7 +83,7 @@ struct LiveMission {
 impl EventEmitter<LiveRequest> for AgentHome {}
 
 impl AgentHome {
-    pub(super) fn live_mission_id(&self) -> Option<usize> {
+    pub(crate) fn live_mission_id(&self) -> Option<usize> {
         self.live
             .as_ref()?
             .active
@@ -134,7 +134,6 @@ impl AgentHome {
         let conversation = live.history.iter().cloned().collect::<Vec<_>>().join("\n");
         self.remember_live("Person", &text);
         self.cues.clear();
-        self.nodes.clear();
         self.pulses.clear();
         self.hovered_node = None;
         self.pinned_tip_until = 0.0;
@@ -166,7 +165,6 @@ impl AgentHome {
             true,
             true,
         );
-        self.resource_mission = Some(mission);
         if let Some(live) = &mut self.live {
             live.active = Some(LiveMission {
                 id: mission,

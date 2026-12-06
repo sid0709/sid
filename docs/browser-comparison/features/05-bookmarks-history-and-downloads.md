@@ -76,7 +76,7 @@
 
 `lib.bm_import_export`
 
-- **Sid** ✅ Yes: Import from Chrome, Edge, Safari, Firefox and Netscape HTML files keeps the other browser's folders, folders inside folders included, in a folder named after it, without bookmarks already saved; sid://settings/bookmarks > Export bookmarks saves the Netscape HTML file other browsers import, nesting kept (2026-12-04, compiled, not run) ([`crates/desktop/src/profile_picker/import/sources.rs`](../../../crates/desktop/src/profile_picker/import/sources.rs), [`crates/desktop/src/profile_picker/import/sources/html.rs`](../../../crates/desktop/src/profile_picker/import/sources/html.rs))
+- **Sid** ✅ Yes: Import from Chrome, Edge, Brave, Vivaldi, Chromium, Opera, Arc, Dia, Safari, Firefox and Netscape HTML files (Arc's pinned tabs and Favorites come from its sidebar file; 2026-12-06, compiled, not run, the Arc and Dia paths from public descriptions) keeps the other browser's folders, folders inside folders included, in a folder named after it, without bookmarks already saved; sid://settings/bookmarks > Export bookmarks saves the Netscape HTML file other browsers import, nesting kept (2026-12-04, compiled, not run) ([`crates/desktop/src/profile_picker/import/sources.rs`](../../../crates/desktop/src/profile_picker/import/sources.rs), [`crates/desktop/src/profile_picker/import/sources/html.rs`](../../../crates/desktop/src/profile_picker/import/sources/html.rs))
 - **sid-browser** 🟡 Partial: Only Chrome/Safari import. No HTML file import or export (`crates/core/src/import/chrome.rs`)
 - **Chrome** ✅ Yes: Bookmark manager ⋮ > Import/Export HTML †
 - **Edge** ✅ Yes: HTML import/export †

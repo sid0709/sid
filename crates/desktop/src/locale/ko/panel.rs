@@ -1,5 +1,301 @@
+//! Korean for the agent panel: its field, buttons, menus, cards and the lines it says of a run.
+
 pub(super) fn word(english: &str) -> Option<&'static str> {
     Some(match english {
+        // The panel: its field, its empty page and its menu of chats.
+        "Sid" => "Sid",
+        "Ask Sid to do something on this page" => "이 페이지에서 Sid에게 할 일을 요청하세요",
+        "Tell Sid something while it works" => "Sid가 작업하는 동안 전달할 말을 입력하세요",
+        "What should I do in this tab?" => "이 탭에서 무엇을 할까요?",
+        "Watch Sid work on the page and stop it anytime." => {
+            "Sid가 페이지에서 작업하는 모습을 지켜보다가 언제든 중지할 수 있습니다."
+        }
+        "Find the best-reviewed option on this page and explain why." => {
+            "이 페이지에서 평가가 가장 좋은 옵션을 찾고 그 이유를 설명해 주세요."
+        }
+        "Fill in this form with placeholder details and stop before submitting." => {
+            "이 양식을 임의의 정보로 채우고, 제출하기 전에 멈춰 주세요."
+        }
+        "Summarize the key facts on this page." => "이 페이지의 핵심 내용을 요약해 주세요.",
+        "No previous chats" => "이전 대화가 없습니다",
+        "Continue" => "계속",
+        // What it asks before it does something.
+        "Allow this call" => "이번 호출 허용",
+        "Allow for this task" => "이번 작업에 허용",
+        "Don’t allow" => "허용 안 함",
+        // The field's buttons and what they say.
+        "Return sends. Shift+Return starts a new line." => {
+            "Return으로 전송하고 Shift+Return으로 줄을 바꿉니다."
+        }
+        "Send" => "보내기",
+        "Send to Sid while it works" => "작업 중인 Sid에게 보내기",
+        "Stop Sid" => "Sid 중지",
+        "Working in {}" => "{} 작업 중",
+        "The model that drives the page. The checks between its batches use the runner's decision model." => {
+            "페이지를 조작하는 모델입니다. 작업 묶음 사이의 확인에는 실행기의 판단 모델을 사용합니다."
+        }
+        " It costs {} per 1M tokens." => " 비용은 1M 토큰당 {}입니다.",
+        // How the agent sees the page, and how much it asks first.
+        "How I see the page" => "페이지를 보는 방식",
+        "Screen" => "화면",
+        "Page" => "페이지",
+        "Both" => "둘 다",
+        "Image" => "이미지",
+        "DOM" => "DOM",
+        "Hybrid" => "하이브리드",
+        "A screenshot at every step." => "단계마다 스크린샷을 사용합니다.",
+        "The page's own controls, names and states, and no picture at all." => {
+            "페이지의 컨트롤, 이름, 상태만 사용하고 이미지는 전혀 사용하지 않습니다."
+        }
+        "The page's controls and a picture at\nevery look." => {
+            "페이지의 컨트롤과, 살펴볼 때마다 이미지를 함께 사용합니다."
+        }
+        "This model does not read images, and the agent sends it a screenshot every step. Switch to Page, which sends none." => {
+            "이 모델은 이미지를 읽지 못하는데 에이전트는 단계마다 스크린샷을 보냅니다. 스크린샷을 보내지 않는 ‘페이지’로 바꿔 주세요."
+        }
+        "Answers in words" => "텍스트 답변",
+        "Quick" => "빠름",
+        "Deep" => "심층",
+        "Quick or deep, as the request needs." => {
+            "요청에 따라 빠른 모델 또는 심층 모델을 사용합니다."
+        }
+        "The quick model, for a fast reply." => "빠른 응답을 위한 빠른 모델입니다.",
+        "The deep model, for careful thought." => "신중하게 생각하는 심층 모델입니다.",
+        "When I ask you first" => "먼저 묻는 기준",
+        "Read" => "읽기",
+        "Read only" => "읽기 전용",
+        "Ask" => "묻기",
+        "Ask first" => "먼저 묻기",
+        "Auto" => "자동",
+        "Read only: the agent reads, scrolls, opens and searches pages, but never clicks, types or sends anything." => {
+            "읽기 전용: 에이전트는 페이지를 읽고 스크롤하고 열고 검색하지만, 클릭하거나 입력하거나 무언가를 보내지는 않습니다."
+        }
+        "Ask first: the agent asks before it agrees, certifies, submits or signs up for you, and remembers a yes for that site." => {
+            "먼저 묻기: 에이전트가 대신 동의하거나 인증하거나 제출하거나 가입하기 전에 먼저 묻고, 허락한 내용은 해당 사이트에서 기억합니다."
+        }
+        "Auto: you hand the agent every decision; what you write is the only limit." => {
+            "자동: 모든 결정을 에이전트에게 맡기며, 사용자가 쓴 내용만이 유일한 제한입니다."
+        }
+        "I read, scroll, open and search pages for you, but never click, type or send anything." => {
+            "페이지를 읽고 스크롤하고 열고 검색하지만, 클릭하거나 입력하거나 무언가를 보내지는 않습니다."
+        }
+        "I check with you before I agree, certify, submit or sign up for you, and remember a yes for that site." => {
+            "대신 동의하거나 인증하거나 제출하거나 가입하기 전에 먼저 확인하고, 허락하신 내용은 해당 사이트에서 기억합니다."
+        }
+        "I make every decision. What you write is the only limit." => {
+            "모든 결정을 제가 내립니다. 사용자가 쓴 내용만이 유일한 제한입니다."
+        }
+        "Held while a run is on: it applies to the next one." => {
+            "실행 중에는 바꿀 수 없으며, 다음 실행부터 적용됩니다."
+        }
+        // The list of models, and what is known of the one chosen.
+        "Search {} models" => "모델 {}개 검색",
+        "Could not load the models: {}" => "모델을 불러오지 못했습니다: {}",
+        "Showing the last list fetched: {}" => "마지막으로 가져온 목록을 표시합니다: {}",
+        "Only models that read images" => "이미지를 읽는 모델만",
+        "The agent sends a screenshot every step, so the driving model has to read images." => {
+            "에이전트가 단계마다 스크린샷을 보내므로, 조작을 맡는 모델은 이미지를 읽을 수 있어야 합니다."
+        }
+        "Fetch the list from OpenRouter again" => "OpenRouter에서 목록을 다시 가져오기",
+        "{} shown" => "{}개 표시",
+        "Use “{}” as the model id" => "모델 ID로 “{}” 사용",
+        "This model does not read images, and the agent sends it a screenshot every step." => {
+            "이 모델은 이미지를 읽지 못하는데 에이전트는 단계마다 스크린샷을 보냅니다."
+        }
+        "Not in OpenRouter's list as loaded, so nothing is known about it. It is passed to OpenRouter as typed." => {
+            "불러온 OpenRouter 목록에 없어서 알려진 정보가 없습니다. 입력한 그대로 OpenRouter에 전달됩니다."
+        }
+        "Reads" => "입력 형식",
+        "Writes" => "출력 형식",
+        "Context" => "컨텍스트",
+        "Max output" => "최대 출력",
+        "Reasoning" => "추론",
+        "Tools" => "도구",
+        "JSON output" => "JSON 출력",
+        "Price" => "가격",
+        "yes" => "예",
+        "no" => "아니요",
+        "unknown" => "알 수 없음",
+        "free" => "무료",
+        "varies" => "변동",
+        "{} tokens" => "{} 토큰",
+        "Above {} prompt tokens" => "프롬프트 {} 토큰 초과",
+        "Input" => "입력",
+        "Output" => "출력",
+        "Cache read" => "캐시 읽기",
+        "Cache write" => "캐시 쓰기",
+        "Cache write (1 h)" => "캐시 쓰기(1시간)",
+        "Audio input" => "오디오 입력",
+        "Audio cache" => "오디오 캐시",
+        "Audio output" => "오디오 출력",
+        "Image input" => "이미지 입력",
+        "Image output" => "이미지 출력",
+        "Web search" => "웹 검색",
+        "Request" => "요청",
+        // The card of a question for a detail of the person's.
+        "Your answer" => "답변을 입력하세요",
+        "Or type your answer" => "또는 답변을 직접 입력하세요",
+        "A question for you" => "질문이 있습니다",
+        "The run waits" => "실행 대기 중",
+        "Skipped: the field is left for you on the page." => {
+            "건너뜀: 페이지의 입력란은 직접 채우도록 남겨 두었습니다."
+        }
+        "Keep private" => "비공개로 보관",
+        "Kept in your vault as a private detail: the agent types it without ever reading it." => {
+            "비공개 정보로 보관함에 저장합니다. 에이전트는 내용을 읽지 않고 그대로 입력합니다."
+        }
+        "Skip" => "건너뛰기",
+        "Your answer is kept in your vault, so you are not asked again." => {
+            "답변은 보관함에 저장되므로 다시 묻지 않습니다."
+        }
+        "Your answer is kept in your vault, and the task goes on with it." => {
+            "답변은 보관함에 저장되며, 작업은 이 답변으로 계속됩니다."
+        }
+        "It could not be kept privately. Untick Keep private, or fill it in on the page yourself." => {
+            "비공개로 보관할 수 없습니다. ‘비공개로 보관’ 선택을 해제하거나, 페이지에서 직접 입력하세요."
+        }
+        "Kept privately in your vault as {}." => "보관함에 ‘{}’ 항목으로 비공개 저장했습니다.",
+        "Kept in your vault as {}." => "보관함에 ‘{}’ 항목으로 저장했습니다.",
+        "Sent to the run. It could not be kept in your vault." => {
+            "실행에 전달했습니다. 보관함에는 저장하지 못했습니다."
+        }
+        "{}: given privately" => "{}: 비공개로 제공",
+        // The answers a run offers to keep, and the yes or no it stopped on.
+        "1 answer" => "답변 1개",
+        "{} answers" => "답변 {}개",
+        "I can keep {} from this run for next time. Nothing is saved unless you say so." => {
+            "이번 실행에서 나온 {}를 다음에 쓸 수 있도록 보관할 수 있습니다. 직접 허락하시기 전에는 아무것도 저장되지 않습니다."
+        }
+        "Saved to your answers" => "내 답변에 저장했습니다",
+        "Skipped" => "건너뜀",
+        "Yes" => "예",
+        "No" => "아니요",
+        "Your answer is kept in your answers for next time." => {
+            "답변은 다음을 위해 내 답변에 저장됩니다."
+        }
+        "Saved to your answers: {} — {}" => "내 답변에 저장했습니다: {} — {}",
+        // The answer a web search drafted while the run checks it.
+        "Writing the answer…" => "답변을 작성하는 중…",
+        "Checking it on the page…" => "페이지에서 확인하는 중…",
+        "Checked on the page" => "페이지에서 확인함",
+        "Not confirmed on the page: the answer below is the page's." => {
+            "페이지에서 확인되지 않음: 아래 답변은 페이지의 내용입니다."
+        }
+        "Not confirmed on the page." => "페이지에서 확인되지 않았습니다.",
+        // What stands in the chat when there is no model key.
+        "Your model key is in" => "모델 키가 등록되었습니다",
+        "Add a model key to start" => "시작하려면 모델 키를 추가하세요",
+        "Sid runs on your OpenRouter or OpenAI key." => {
+            "Sid는 사용자의 OpenRouter 또는 OpenAI 키로 작동합니다."
+        }
+        "Waiting:" => "대기 중:",
+        "Where keys come from" => "키는 어디서 받나요",
+        "Start the task" => "작업 시작",
+        "Add a key…" => "키 추가…",
+        // What the chat says of a run.
+        "Looking at the current tab" => "현재 탭을 보는 중",
+        "Reading {} tab given as reference" => "참고용으로 받은 탭 {}개를 읽는 중",
+        "Reading {} tabs given as reference" => "참고용으로 받은 탭 {}개를 읽는 중",
+        "Open Full Agent to reply to or stop its active mission." => {
+            "진행 중인 미션에 답하거나 미션을 중지하려면 Full Agent를 여세요."
+        }
+        "Use the approval buttons to answer Sid’s request." => {
+            "Sid의 요청에는 승인 버튼으로 답해 주세요."
+        }
+        "Sid’s connection to the task closed." => "Sid와 작업의 연결이 끊어졌습니다.",
+        "Stopped." => "중지했습니다.",
+        "Stopped because the active tab changed." => "활성 탭이 바뀌어서 중지했습니다.",
+        "Opened" => "열림",
+        "Running" => "실행 중",
+        "Succeeded" => "성공",
+        "Failed" => "실패",
+        "Rewrite the selection" => "선택한 내용 다시 쓰기",
+        "Finish or stop the active run before using a shortcut." => {
+            "바로가기를 쓰기 전에 진행 중인 실행을 끝내거나 중지하세요."
+        }
+        "Reading your selection" => "선택한 내용을 읽는 중",
+        "Done." => "완료했습니다.",
+        "Sid could not continue." => "Sid가 계속할 수 없습니다.",
+        "Could not start the agent: {}" => "에이전트를 시작할 수 없습니다: {}",
+        "Could not save the task: {}" => "작업을 저장할 수 없습니다: {}",
+        "The draft could not be checked: {}" => "초안을 확인할 수 없습니다: {}",
+        "The page of the draft could not be opened: {}" => "초안의 페이지를 열 수 없습니다: {}",
+        "Could not open {}: {}" => "{}을(를) 열 수 없습니다: {}",
+        "Choosing how to do this took too long, so I am opening the page." => {
+            "방법을 정하는 데 너무 오래 걸려서 페이지를 엽니다."
+        }
+        "{} earlier turns" => "이전 대화 {}턴",
+        "Summarized the earlier conversation so I keep track of it" => {
+            "이전 대화를 요약해서 흐름을 놓치지 않도록 했습니다"
+        }
+        "Writing a reply" => "답변을 작성하는 중",
+        "Drawing the picture" => "그림을 그리는 중",
+        "The answer could not be written: {}" => "답변을 작성할 수 없습니다: {}",
+        "Sid could not locate the Downloads folder." => "Sid가 다운로드 폴더를 찾을 수 없습니다.",
+        "The picture could not be made: {}" => "그림을 만들 수 없습니다: {}",
+        "The picture is saved as {}." => "그림을 다음 경로에 저장했습니다: {}",
+        "Drawn from: {}" => "그림 설명: {}",
+        "The request could not be understood: the reading stopped" => {
+            "요청을 이해할 수 없습니다: 읽기가 중단되었습니다"
+        }
+        "The request could not be understood: {}" => "요청을 이해할 수 없습니다: {}",
+        "Understood." => "이해했습니다.",
+        "Starting at {}" => "시작 위치: {}",
+        "Done when {}" => "완료 조건: {}",
+        "Opening the page the web search found" => "웹 검색에서 찾은 페이지를 여는 중",
+        "Searched the web: nothing found" => "웹 검색: 결과 없음",
+        "Searched the web: {} pages" => "웹 검색: 페이지 {}개",
+        "Remembered: {} on {} is allowed from now on." => {
+            "기억했습니다. 앞으로 {1}에서 ‘{0}’ 작업을 허용합니다."
+        }
+        "Sending or submitting" => "전송 또는 제출",
+        "Posting" => "게시",
+        "Creating an account" => "계정 만들기",
+        "Agreeing, certifying or signing for you" => "대신 동의, 인증 또는 서명",
+        "Paying" => "결제",
+        "Deleting" => "삭제",
+        // What the run does on the page.
+        "Opening a page" => "페이지를 여는 중",
+        "Going back" => "뒤로 가는 중",
+        "Scrolling" => "스크롤하는 중",
+        "Typing into the page" => "페이지에 입력하는 중",
+        "Using the keyboard" => "키보드를 사용하는 중",
+        "Waiting for the page" => "페이지를 기다리는 중",
+        "Opening search results" => "검색 결과를 여는 중",
+        "Reading the page" => "페이지를 읽는 중",
+        "Choosing an option" => "옵션을 선택하는 중",
+        "Attaching a file" => "파일을 첨부하는 중",
+        "Dragging" => "드래그하는 중",
+        "Moving the pointer" => "포인터를 이동하는 중",
+        "Interacting with the page" => "페이지와 상호작용하는 중",
+        "Waiting for the page to load" => "페이지가 로드되기를 기다리는 중",
+        "Chromium could not open the page ({})." => "Chromium이 페이지를 열 수 없습니다({}).",
+        "Timed out waiting for a readable page. {}" => {
+            "읽을 수 있는 페이지를 기다리다 시간이 초과되었습니다. {}"
+        }
+        "The page navigated during the survey." => "훑어보는 동안 페이지가 이동했습니다.",
+        "Waiting for Chromium to commit the navigation." => {
+            "Chromium이 페이지 이동을 확정하기를 기다리는 중입니다."
+        }
+        "Sid needs a regular web page to continue." => "계속하려면 일반 웹 페이지가 필요합니다.",
+        "The page is still loading." => "페이지를 아직 로드하는 중입니다.",
+        "Chromium reported an empty viewport." => "Chromium이 빈 뷰포트를 보고했습니다.",
+        "The page changed during observation." => "관찰하는 동안 페이지가 바뀌었습니다.",
+        // Said into the panel by code outside it (the windows' own stops, the tabs it is given).
+        "Stopped when leaving the browser." => "브라우저를 떠나서 중지했습니다.",
+        "Stopped: AI features are off for this profile." => {
+            "중지됨: 이 프로필에서는 AI 기능이 꺼져 있습니다."
+        }
+        "None of those tabs has a loaded web page to read." => {
+            "읽을 수 있는 웹 페이지가 로드된 탭이 없습니다."
+        }
+        "The tabs could not be read." => "탭을 읽을 수 없습니다.",
+        "{} tab will be given to the agent with your next request." => {
+            "탭 {}개를 다음 요청과 함께 에이전트에게 전달합니다."
+        }
+        "{} tabs will be given to the agent with your next request." => {
+            "탭 {}개를 다음 요청과 함께 에이전트에게 전달합니다."
+        }
         _ => return None,
     })
 }

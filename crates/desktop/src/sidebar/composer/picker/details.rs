@@ -1,6 +1,11 @@
 use gpui::{Div, FontWeight, SharedString, Window, div, prelude::*, px, rgb};
 
-use crate::{agent_settings::CatalogModel, icons::icon, lively::Palette};
+use crate::{
+    agent_settings::CatalogModel,
+    icons::icon,
+    lively::Palette,
+    locale::{phrase, t},
+};
 
 use super::{BLIND, text_width};
 
@@ -33,19 +38,26 @@ pub(super) fn modalities(inputs: &[String], palette: Palette) -> Div {
 
 /// Everything known about one model: what it reads and writes, its size, and each price.
 pub(super) fn facts(model: &CatalogModel, palette: Palette, window: &Window) -> Div {
-    let yes = |on: bool| if on { "yes" } else { "no" };
+    let yes = |on: bool| if on { t("yes") } else { t("no") };
     let inputs = model.inputs.join(", ");
     let outputs = model.outputs.join(", ");
+    let context = fact_value(&model.context);
+    let max_output = fact_value(&model.max_output);
+    let reasoning = fact_value(&model.reasoning);
     let rows = [
-        ("Reads", inputs.as_str()),
-        ("Writes", outputs.as_str()),
-        ("Context", model.context.as_str()),
-        ("Max output", model.max_output.as_str()),
-        ("Reasoning", model.reasoning.as_str()),
-        ("Tools", yes(model.tools)),
-        ("JSON output", yes(model.json)),
+        (t("Reads"), inputs.as_str()),
+        (t("Writes"), outputs.as_str()),
+        (t("Context"), context.as_str()),
+        (t("Max output"), max_output.as_str()),
+        (t("Reasoning"), reasoning.as_str()),
+        (t("Tools"), yes(model.tools)),
+        (t("JSON output"), yes(model.json)),
     ];
     let priced = |prices: &[(&'static str, String)]| {
+        let prices: Vec<_> = prices
+            .iter()
+            .map(|(label, price)| (t(*label), fact_value(price)))
+            .collect();
         let rows: Vec<_> = prices
             .iter()
             .map(|(label, price)| (*label, price.as_str()))
@@ -61,7 +73,7 @@ pub(super) fn facts(model: &CatalogModel, palette: Palette, window: &Window) -> 
                     .gap(px(6.))
                     .child(icon("warning", 11., palette.amber))
                     .child(
-                        caption(BLIND, palette)
+                        caption(t(BLIND), palette)
                             .flex_1()
                             .min_w_0()
                             .text_color(rgb(palette.amber)),
@@ -74,12 +86,12 @@ pub(super) fn facts(model: &CatalogModel, palette: Palette, window: &Window) -> 
                 .text_size(px(11.))
                 .line_height(px(14.))
                 .font_weight(FontWeight::BOLD)
-                .child("Price"),
+                .child(t("Price")),
         )
         .child(priced(&model.prices));
     for (threshold, prices) in &model.tiers {
         detail = detail
-            .child(caption(threshold.clone(), palette).font_weight(FontWeight::BOLD))
+            .child(caption(threshold_words(threshold), palette).font_weight(FontWeight::BOLD))
             .child(priced(prices));
     }
     detail.when(!model.summary.is_empty(), |detail| {
@@ -87,8 +99,36 @@ pub(super) fn facts(model: &CatalogModel, palette: Palette, window: &Window) -> 
     })
 }
 
+/// A value of the model's facts. The catalog writes its few words in English ("unknown", "yes",
+/// "free", "12K tokens"): they are told again in the language of the screens, and the numbers and
+/// what the provider says stay.
+fn fact_value(text: &str) -> String {
+    match text {
+        "yes" => t("yes").to_owned(),
+        "no" => t("no").to_owned(),
+        "unknown" => t("unknown").to_owned(),
+        "free" => t("free").to_owned(),
+        "varies" => t("varies").to_owned(),
+        _ => match text.strip_suffix(" tokens") {
+            Some(count) => phrase("{} tokens", &[&count]),
+            None => text.to_owned(),
+        },
+    }
+}
+
+/// "Above 272K prompt tokens", where the catalog starts the dearer prices of a model.
+fn threshold_words(text: &str) -> String {
+    match text
+        .strip_prefix("Above ")
+        .and_then(|rest| rest.strip_suffix(" prompt tokens"))
+    {
+        Some(count) => phrase("Above {} prompt tokens", &[&count]),
+        None => text.to_owned(),
+    }
+}
+
 pub(super) fn unlisted(id: &str, palette: Palette) -> Div {
-    detail().child(headline(id, UNLISTED, 4., palette))
+    detail().child(headline(id, t(UNLISTED), 4., palette))
 }
 
 fn detail() -> Div {

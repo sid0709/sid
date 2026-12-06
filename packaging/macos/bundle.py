@@ -59,6 +59,8 @@ def plist(bundle, name, identifier, version):
             "LSHandlerRank": "Alternate",
             "CFBundleURLSchemes": ["http", "https"],
         }]
+    else:
+        info["LSUIElement"] = True  # CEF helpers run without a Dock icon.
     with (bundle / "Contents/Info.plist").open("wb") as output:
         plistlib.dump(info, output)
 

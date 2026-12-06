@@ -22,7 +22,11 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Search or enter an address" => "검색하거나 주소 입력",
         "Ask the agent" => "에이전트에게 묻기",
         "Add" => "추가",
+        // Ready for the window's own address bar and the popup of the Add tile, which other
+        // files draw.
+        "Search or enter address" => "검색하거나 주소 입력",
         "Add a Shortcut" => "바로가기 추가",
+        "Add Address" => "주소 추가",
         // The panel that customizes the start page.
         "Start Page" => "시작 페이지",
         "Time" => "시간",

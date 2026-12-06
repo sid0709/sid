@@ -14,6 +14,8 @@ use sid_harness::{
     thread::Carried,
 };
 
+use crate::locale::phrase;
+
 use super::{Chat, Ending, Journey, RunOptions};
 
 /// How long a run waits for the summary of a long conversation, when it needs it.
@@ -175,9 +177,10 @@ pub(super) fn history_budget(model: &str) -> usize {
 
 /// A new folder for this run, named by the time it began, holding the request as it was typed.
 pub(super) fn run_folder(runs: &Path, goal: &str) -> Result<(PathBuf, String), String> {
-    let failed = |error: std::io::Error| format!("Could not save the task: {error}");
+    let failed = |error: std::io::Error| phrase("Could not save the task: {}", &[&error]);
     let mut bytes = [0u8; 2];
-    getrandom::fill(&mut bytes).map_err(|error| format!("Could not save the task: {error}"))?;
+    getrandom::fill(&mut bytes)
+        .map_err(|error| phrase("Could not save the task: {}", &[&error]))?;
     let now = crate::window::local_now();
     let name = format!(
         "{:04}{:02}{:02}-{:02}{:02}{:02}-{:02x}{:02x}",

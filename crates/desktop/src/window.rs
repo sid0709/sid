@@ -548,6 +548,7 @@ impl BrowserWindow {
             self.agent = Some(agent);
         }
         self.full_agent = true;
+        self.refresh_agent_resources(cx);
         self.engine.focus(false);
         if let Some(agent) = &self.agent {
             agent.update(cx, |home, cx| home.focus_live_prompt(window, cx));

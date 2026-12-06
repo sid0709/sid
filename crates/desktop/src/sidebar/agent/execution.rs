@@ -9,9 +9,11 @@ use sid_harness::{
     lookup::Draft,
     observe::Observation,
     ports::{Browser, ToolPort},
-    run::{Agent, Status, Step},
+    run::{Agent, Status, Step, StepError},
     task::StopReason,
 };
+
+use crate::locale::{phrase, t};
 
 use super::{
     Command, Event, Note,
@@ -221,7 +223,7 @@ fn check_draft(
     first: bool,
     journey: &mut Journey,
 ) -> Result<Option<Step>, String> {
-    let failed = |error| format!("The draft could not be checked: {error}");
+    let failed = |error: StepError| phrase("The draft could not be checked: {}", &[&error]);
     let ended = agent
         .check_draft(id, observation, draft, !first)
         .map_err(failed)?;
@@ -234,9 +236,9 @@ fn check_draft(
             *observation = browser.observe(false).map_err(|error| error.message)?;
         }
         DraftPage::Open => {
-            browser
-                .open(&draft.url)
-                .map_err(|error| format!("The page of the draft could not be opened: {error}"))?;
+            browser.open(&draft.url).map_err(|error| {
+                phrase("The page of the draft could not be opened: {}", &[&error])
+            })?;
             *observation = browser.observe(false).map_err(|error| error.message)?;
         }
         DraftPage::Elsewhere => {}
@@ -317,9 +319,9 @@ fn closing_message(step: &Step) -> String {
             if !step.message.trim().is_empty() {
                 step.message.clone()
             } else if step.status == Status::Done {
-                "Done.".into()
+                t("Done.").into()
             } else {
-                "Sid could not continue.".into()
+                t("Sid could not continue.").into()
             }
         })
 }

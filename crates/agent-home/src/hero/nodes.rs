@@ -4,10 +4,20 @@ fn node_is_hot(home: &AgentHome, n: &NodeRuntime, now_ms: f64) -> bool {
     if n.hot_until_ms > now_ms || home.hovered_node == Some(n.id) {
         return true;
     }
+    if home
+        .hovered_node
+        .is_some_and(|hovered| home.related_resources(hovered).any(|id| id == n.id))
+    {
+        return true;
+    }
     if home.live_running()
         && home
             .resource(n.id)
-            .is_some_and(|event| event.status == sid_harness::resource::ResourceStatus::Started)
+            .and_then(|resource| resource.latest.as_ref())
+            .is_some_and(|(mission, event)| {
+                Some(*mission) == home.live_mission_id()
+                    && event.status == sid_harness::resource::ResourceStatus::Started
+            })
     {
         return true;
     }
@@ -40,7 +50,7 @@ pub(super) fn render_node(
     let demo_skill = SKILLS.iter().find(|skill| Some(skill.id) == id.demo());
     let resource = home.resource(id);
     let icon = demo_skill.map(|skill| skill.icon).or_else(|| {
-        resource.and_then(|item| match item.kind {
+        resource.and_then(|item| match item.info.key.kind {
             sid_harness::resource::ResourceKind::Memory => None,
             sid_harness::resource::ResourceKind::App => Some("mail"),
             _ => Some("browser"),
@@ -92,7 +102,7 @@ pub(super) fn render_node(
         .iter()
         .find(|memory| Some(memory.id) == id.demo())
         .map(|memory| memory.label.to_owned())
-        .or_else(|| resource.map(|event| event.title.clone()));
+        .or_else(|| resource.map(|resource| resource.info.title.clone()));
     div()
         .absolute()
         .inset_0()
