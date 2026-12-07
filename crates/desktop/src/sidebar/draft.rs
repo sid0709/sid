@@ -120,6 +120,16 @@ impl Sidebar {
 }
 
 impl Draft {
+    /// The draft as a line of words, for a chat kept on disk and for the log.
+    pub(super) fn kept_text(&self) -> String {
+        let page = if self.title.is_empty() {
+            self.url.clone()
+        } else {
+            format!("{} {}", self.title, self.url)
+        };
+        format!("{}: {} ({})", self.state.status(), self.answer, page.trim())
+    }
+
     /// The draft as a card: the answer, the page it is from, and how checking it went. The page is
     /// a link only when no run is on, since going to another tab would stop it.
     pub(super) fn card(
