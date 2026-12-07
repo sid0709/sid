@@ -101,29 +101,50 @@
   const MediaElement = globalThis.HTMLMediaElement;
   const elements = () => Array.from(document.querySelectorAll("audio, video"));
   const playing = (element) => !element.paused && !element.ended;
+  // The elements that have played and not finished. A paused one is still media the person can
+  // resume, so it stays; a page that never played anything has none, and the browser shows no
+  // media button for it.
+  const started = new Set();
   let lastPaused = null;
-  let reported = null;
+  // What the browser knows at first: nothing plays and nothing has played.
+  const idle = "false\nfalse\n";
+  let reported = idle;
 
   const update = () => {
     try {
+      for (const element of started) {
+        if (!element.isConnected || element.ended) started.delete(element);
+      }
       const now = elements().some(playing);
-      const title = String(navigator.mediaSession?.metadata?.title || document.title || "");
-      const state = `${now}\n${title}`;
+      const active = now || started.size > 0;
+      const title = active
+        ? String(navigator.mediaSession?.metadata?.title || document.title || "")
+        : "";
+      const state = `${now}\n${active}\n${title}`;
       if (state === reported) return;
       reported = state;
-      report({ kind: "media", playing: now, title });
+      report({ kind: "media", playing: now, active, title });
     } catch (_) {}
   };
 
   const track = (event) => {
     if (typeof MediaElement !== "function" || !(event.target instanceof MediaElement)) return;
     if (event.type === "pause") lastPaused = event.target;
+    if (event.type === "play" || event.type === "playing") started.add(event.target);
+    else if (event.type === "ended" || event.type === "emptied") started.delete(event.target);
     update();
   };
   for (const type of ["play", "playing", "pause", "ended", "emptied"]) {
     document.addEventListener(type, track, true);
   }
   addEventListener("load", update, { once: true });
+  // A link inside a single-page app changes the tab's address without a new page, and the
+  // browser forgets the tab's media then: say again what is playing.
+  globalThis.navigation?.addEventListener?.("navigatesuccess", () => {
+    if (reported === idle) return;
+    reported = null;
+    update();
+  });
 
   const control = (verb) => {
     try {

@@ -198,8 +198,11 @@ impl BrowserWindow {
                         EngineEvent::Address(id, address) => {
                             self.history_text_tasks.remove(id);
                             self.sidebar.note_visit(*id, address);
-                            // A new page reports its own media.
-                            self.media_tabs.remove(id);
+                            // A new page reports its own media; one that changed its address
+                            // inside the page says again what it has.
+                            if self.media_tabs.remove(id).is_some() {
+                                crate::app::media::stop(cx.entity_id(), *id);
+                            }
                             self.forget_https_fallback(*id, Some(address));
                             self.forget_fill_offer(*id, Some(address));
                             Some(*id)
@@ -375,9 +378,21 @@ impl BrowserWindow {
                         .then(|| format!("{}.{}.{tag}", window.as_u64(), tab.value()));
                     notifications::show(&site, &title, &body, group.as_deref());
                 }
-                PageEvent::Media { playing, title } => {
-                    media::report(window, tab, playing, &title);
-                    self.media_tabs.insert(tab, (playing, title));
+                PageEvent::Media {
+                    playing,
+                    active,
+                    title,
+                } => {
+                    // Only a page with media gets the media button: one that is playing, or
+                    // that has paused part way and can be resumed. A page that has played
+                    // nothing, or whose media has ended, is none of the media.
+                    if playing || active {
+                        media::report(window, tab, playing, &title);
+                        self.media_tabs.insert(tab, (playing, title));
+                    } else {
+                        media::stop(window, tab);
+                        self.media_tabs.remove(&tab);
+                    }
                     cx.notify();
                 }
                 PageEvent::Login {
@@ -393,6 +408,11 @@ impl BrowserWindow {
                     self.gesture_event(tab, &phase, far, &points, gpui_window, cx)
                 }
             }
+        }
+        // The media button goes when the last page with media does; its menu goes with it.
+        if self.media_tabs.is_empty() && self.popup == Some(crate::chrome::popup::Popup::Media) {
+            self.dismiss_popup();
+            cx.notify();
         }
         if let Some((tab, command)) =
             media::take_command(window, |tab| self.tabs.iter().any(|item| item.id == tab))
