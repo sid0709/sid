@@ -23,12 +23,19 @@ impl Opener {
     }
 }
 
-/// Whether popups of pages in Chrome style keep their opener, which is only tried when asked for
-/// (`SID_CHROME_POPUPS=1`): that path (a popup's own Views window, `host/macos/chrome.rs`) has
-/// not been run yet, and a popup that goes wrong there takes Sid down.
+/// Whether popups of pages in Chrome style keep their opener: on, unless `SID_CHROME_POPUPS=0`.
+///
+/// Without it `window.open` of such a page returns null, which sign-in flows (OAuth, "Continue
+/// with Google") and Notion's own check read as "your browser is blocking popups". The path (a
+/// popup's own Views window, `host/macos/chrome.rs`) has not been run in the real app yet; the
+/// variable turns it off again should a popup go wrong there.
 pub(super) fn chrome_popups() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("SID_CHROME_POPUPS").is_ok_and(|value| value == "1"))
+    *ON.get_or_init(|| chrome_popups_from(std::env::var("SID_CHROME_POPUPS").ok().as_deref()))
+}
+
+fn chrome_popups_from(value: Option<&str>) -> bool {
+    value != Some("0")
 }
 
 /// Whether a popup to `address` is made as a page of Sid's: a web page, or a blank one that the
@@ -48,7 +55,7 @@ pub(super) fn keeps_opener(address: &str, opener: Opener, chrome_popups: bool) -
 
 #[cfg(test)]
 mod tests {
-    use super::{Opener, keeps_opener};
+    use super::{Opener, chrome_popups_from, keeps_opener};
 
     #[test]
     fn web_and_blank_popups_keep_their_opener() {
@@ -72,9 +79,16 @@ mod tests {
         for address in ["https://chromewebstore.google.com/", "", "about:blank"] {
             assert!(!keeps_opener(address, Opener::Chrome, false), "{address}");
         }
-        // Asked for, the designed path is taken, for web pages only.
+        // The designed path is taken for web pages only.
         assert!(keeps_opener("https://pay.example/", Opener::Chrome, true));
         assert!(!keeps_opener("sid://settings", Opener::Chrome, true));
+    }
+
+    #[test]
+    fn popups_of_chrome_pages_keep_their_opener_unless_turned_off() {
+        assert!(chrome_popups_from(None));
+        assert!(chrome_popups_from(Some("1")));
+        assert!(!chrome_popups_from(Some("0")));
     }
 
     #[test]
