@@ -311,5 +311,5 @@ impl Tabs {
 mod tests;
 
 #[cfg(test)]
-#[path = "tabs/picking_tests.rs"]
+#[path = "tabs/picking_tests/mod.rs"]
 mod picking_tests;
