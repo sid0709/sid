@@ -277,10 +277,15 @@ impl Run {
             Event::OpenResearch(addresses, reply) => {
                 self.close_research(engine);
                 if self.tab_set.is_none() || addresses.len() > sid_harness::model::MAX_READ_PAGES {
-                    let _ = reply.send(Err("Background reading is unavailable for this request.".into()));
+                    let _ = reply.send(Err(
+                        "Background reading is unavailable for this request.".into()
+                    ));
                     return None;
                 }
-                let container = tabs.iter().find(|item| item.id == self.tab).and_then(|item| item.container.clone());
+                let container = tabs
+                    .iter()
+                    .find(|item| item.id == self.tab)
+                    .and_then(|item| item.container.clone());
                 let mut pages = Vec::new();
                 for address in addresses {
                     let tab = tabs.reserve_id();

@@ -1,6 +1,8 @@
 (operation, args) => {
     const clean = (value, limit = 260) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
     const tag = el => el.localName;
+    const linkDestination = el => tag(el) === "a" && el.hasAttribute("href") && !el.hasAttribute("download")
+        && !el.matches("[aria-disabled=true], :disabled") && /^https?:/.test(el.href) ? el.href : "";
     const roles = {
         a: "link", button: "button", textarea: "textbox", select: "combobox", img: "img",
         summary: "button", option: "option", legend: "heading", iframe: "frame",
@@ -129,9 +131,10 @@
         const {target, text, table, replace} = args;
         const editor = active();
         const wanted = target && refs[target.id];
+        const wantedName = wanted?.isConnected ? label(wanted) : "";
         if (!editor || !editable(editor) || secretField(editor) || editor === document.body
             || target && (!wanted?.isConnected || role(wanted) !== target.role
-                || target.name && label(wanted) !== target.name
+                || target.name && wantedName && wantedName !== target.name
                 || !(wanted === editor || wanted.contains(editor)))) {
             return {ok: false, error: "The requested editor does not have focus. Inspect the page before inserting text."};
         }
@@ -197,19 +200,19 @@
         }));
         // Some editors handle paste themselves. Run the browser's editing command only if the
         // event was unhandled, produced no change, and focus still belongs to this editor.
-        if (useDefault && active() === editor && read() === before) {
-            if (plain || replace && !table.length) owner.execCommand("insertText", false, text);
-            else owner.execCommand("insertHTML", false, content.innerHTML);
-        }
-        return new Promise(resolve => {
-            setTimeout(() => {
-                const after = read();
-                const hasText = replace ? after === normalize(text) : !requested || after.includes(requested);
-                const hasTable = !table.length || matchingTables() > oldTables;
-                resolve(hasText && hasTable && (after !== before || table.length)
-                    ? {ok: true}
-                    : {ok: false, error: "The editor did not confirm the full insertion. Inspect the text and table before adding anything again."});
-            }, 100);
+        const settled = () => new Promise(resolve => setTimeout(resolve, 100));
+        return settled().then(async () => {
+            if (useDefault && active() === editor && read() === before) {
+                if (plain || replace && !table.length) owner.execCommand("insertText", false, text);
+                else owner.execCommand("insertHTML", false, content.innerHTML);
+                await settled();
+            }
+            const after = read();
+            const hasText = replace ? after === normalize(text) : !requested || after.includes(requested);
+            const hasTable = !table.length || matchingTables() > oldTables;
+            return hasText && hasTable && (after !== before || table.length)
+                ? {ok: true}
+                : {ok: false, error: "The editor did not confirm the full insertion. Inspect the text and table before adding anything again."};
         });
     }
     if (operation === "scroll") {
@@ -232,7 +235,11 @@
         const [id, reveal] = operation === "target" ? args : [args, false];
         const node = refs[id];
         if (!node?.isConnected) return null;
-        if (operation === "read") return clean(node.innerText ?? node.textContent, 12000);
+        if (operation === "read") {
+            const text = clean(node.innerText ?? node.textContent, 12000);
+            const href = node.nodeType === Node.ELEMENT_NODE ? linkDestination(node) : "";
+            return href ? {text, href} : text;
+        }
         const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
         if (!el) return null;
         const viewportBox = () => {
@@ -273,9 +280,7 @@
                 return {...identity, x, y};
             }
         }
-        const href = tag(el) === "a" && el.hasAttribute("href") && !el.hasAttribute("download")
-            && !el.matches("[aria-disabled=true], :disabled") && /^https?:/.test(el.href) ? el.href : "";
-        return {...identity, covered: true, href};
+        return {...identity, covered: true, href: linkDestination(el)};
     }
     if (operation === "file_control") {
         // The file control the node is or holds: itself, the control of its label, the one file input

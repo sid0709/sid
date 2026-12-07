@@ -93,7 +93,8 @@ impl Tools {
 
 impl ToolPort for Tools {
     fn approved_read(&self, tool: &Tool) -> bool {
-        let (Some(store), Some(Target::Mcp(id, name))) = (&self.store, self.targets.get(&tool.id)) else {
+        let (Some(store), Some(Target::Mcp(id, name))) = (&self.store, self.targets.get(&tool.id))
+        else {
             return false;
         };
         matches!(store.entry(id), Ok(Some(crate::private_data::Record::Mcp(server))) if server.approved_read(name))

@@ -253,7 +253,11 @@ impl TabBrowser {
                 vault: Some(key), ..
             } => self.type_detail(key, &state)?,
             Kind::Type { text, secret, .. } => self.type_text(text, *secret, &state)?,
-            Kind::Paste { text, table, replace } => {
+            Kind::Paste {
+                text,
+                table,
+                replace,
+            } => {
                 if !self.tabs || (*replace && action.target.is_none()) {
                     return Err("This insertion needs an available editor and a target when replacing text.".into());
                 }
@@ -264,11 +268,17 @@ impl TabBrowser {
                     }
                     self.click(world, point, "left", 1, 0)?;
                 }
-                let inserted = self.evaluate(PageRequest::Paste(world, json!({
-                    "target": action.target, "text": text, "table": table, "replace": replace
-                })))?;
+                let inserted = self.evaluate(PageRequest::Paste(
+                    world,
+                    json!({
+                        "target": action.target, "text": text, "table": table, "replace": replace
+                    }),
+                ))?;
                 if inserted["ok"].as_bool() != Some(true) {
-                    return Err(inserted["error"].as_str().unwrap_or("The insertion could not be verified.").to_owned());
+                    return Err(inserted["error"]
+                        .as_str()
+                        .unwrap_or("The insertion could not be verified.")
+                        .to_owned());
                 }
                 return Ok("The browser verified the inserted content in the editor.".into());
             }
@@ -320,11 +330,13 @@ impl TabBrowser {
                     .target
                     .as_ref()
                     .ok_or_else(|| "No target was provided to read.".to_owned())?;
-                let text = self.evaluate(PageRequest::Read(world, target.id))?;
-                return text
-                    .as_str()
-                    .map(str::to_owned)
-                    .ok_or_else(|| "The text is no longer on the page.".into());
+                let read = self.evaluate(PageRequest::Read(world, target.id))?;
+                let text = read.as_str().or_else(|| read["text"].as_str())
+                    .ok_or_else(|| "The text is no longer on the page.".to_owned())?;
+                return Ok(match read["href"].as_str().and_then(web_address) {
+                    Some(url) => format!("{text} — destination {url}"),
+                    None => text.to_owned(),
+                });
             }
             Kind::Choose { option, .. } => {
                 let result = self.evaluate(PageRequest::Choose(world, option.clone()))?;
@@ -343,11 +355,15 @@ impl Browser for TabBrowser {
         loop {
             match self.observe_once(survey) {
                 Ok(mut observation) => {
-                    observation.pages_read = std::mem::take(&mut self.pages_read);
-                    if let Ok(started) = self.started.format(&time::format_description::well_known::Rfc3339)
-                        && let Ok(now) = time::OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339)
+                    if let Ok(started) = self
+                        .started
+                        .format(&time::format_description::well_known::Rfc3339)
+                        && let Ok(now) = time::OffsetDateTime::now_utc()
+                            .format(&time::format_description::well_known::Rfc3339)
                     {
-                        observation.notes.push(format!("Run started at {started}. Current observation at {now}."));
+                        observation.notes.push(format!(
+                            "Run started at {started}. Current observation at {now}."
+                        ));
                     }
                     self.observation = Some((observation.url.clone(), observation.viewport));
                     if self.tabs {
@@ -355,6 +371,7 @@ impl Browser for TabBrowser {
                             serde_json::from_value(self.call(Event::Tabs).map_err(browser_error)?)
                                 .map_err(|error| browser_error(error.to_string()))?;
                     }
+                    observation.pages_read = std::mem::take(&mut self.pages_read);
                     // The page may show what was typed on it: the model is told none of it.
                     self.kit.secrets.scrub(&mut observation);
                     self.event(Event::Observed);
@@ -485,9 +502,10 @@ impl Browser for TabBrowser {
                 result.ms = started.elapsed().as_millis() as u64;
                 fresh_look = !result.ok
                     || action.kind.is_tab()
+                    || action.kind.needs_fresh_look()
                     || matches!(
                         action.kind,
-                        Kind::Navigate { .. } | Kind::Back | Kind::Search { .. } | Kind::ReadPages { .. } | Kind::Paste { .. }
+                        Kind::Navigate { .. } | Kind::Back | Kind::Search { .. }
                     );
             }
             results.push(result);

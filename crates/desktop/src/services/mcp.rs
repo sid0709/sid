@@ -38,7 +38,9 @@ enum Transport {
         program: PathBuf,
         arguments: Vec<String>,
     },
-    Notion { token: String },
+    Notion {
+        token: String,
+    },
 }
 
 impl Drop for Transport {
@@ -62,7 +64,9 @@ impl Server {
             return None;
         }
         let transport = match transport {
-            "notion" if notion::valid_token(token) => Transport::Notion { token: token.to_owned() },
+            "notion" if notion::valid_token(token) => Transport::Notion {
+                token: token.to_owned(),
+            },
             "http" => {
                 let mut endpoint = url::Url::parse(target.trim()).ok()?;
                 let loopback = matches!(
@@ -144,7 +148,8 @@ impl Server {
     }
 
     pub(crate) fn approved_read(&self, tool: &str) -> bool {
-        self.enabled && matches!(&self.transport, Transport::Notion { .. })
+        self.enabled
+            && matches!(&self.transport, Transport::Notion { .. })
             && matches!(tool, "notion_search" | "notion_page" | "notion_query")
     }
 

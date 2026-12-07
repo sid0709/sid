@@ -165,7 +165,10 @@ impl RunOptions {
         task.skills = self.skills.clone();
         task.site_notes.push(SITE_NOTE.into());
         task.site_notes.push("Keep the original tab open. Use the tab actions for separate browsing contexts, including temporary research. Use the current tab's page and controls only after observing it.".into());
-        task.site_notes.push("Find and keep the destination open before collecting external sources. When the person requires a particular UI route, follow that route. Otherwise, a connected service may read or write specific pages if the person has given it access. For independent source pages use read_pages together. Keep URLs and distinguish confirmed facts from estimates.".into());
+        task.site_notes.push("Find and keep the destination open before collecting external sources. When the person requires a particular UI route, follow that route. Otherwise, a connected service may read or write specific pages if the person has given it access. Keep URLs and distinguish confirmed facts from estimates.".into());
+        if task.dom_mode() {
+            task.site_notes.push("Use one read_pages action for independent sources so they load together. When checking simple navigation, name the entire expected URL if the address is sufficient.".into());
+        }
         task
     }
 

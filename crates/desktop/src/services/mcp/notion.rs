@@ -12,7 +12,9 @@ const VERSION: &str = "2026-12-01";
 pub(super) fn valid_token(token: &str) -> bool {
     (token.starts_with("ntn_") || token.starts_with("secret_"))
         && token.len() <= 1024
-        && token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        && token
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 pub(super) fn verify(token: &str) -> Result<(), String> {
@@ -48,8 +50,14 @@ pub(super) fn call(token: &str, tool: &str, args: &Value) -> Result<Value, Strin
     let (method, path, body) = operation(tool, args)?;
     let response = request(token, method, &path, body.as_ref())?;
     let result = if tool == "notion_create_page" {
-        let readback = page_id(&response, "id").and_then(|id|
-            request(token, "GET", &format!("/pages/{id}/markdown?markdown_version=v2"), None));
+        let readback = page_id(&response, "id").and_then(|id| {
+            request(
+                token,
+                "GET",
+                &format!("/pages/{id}/markdown?markdown_version=v2"),
+                None,
+            )
+        });
         match readback {
             Ok(content) => json!({"page":response,"readback":content}),
             Err(error) => json!({"page":response,"readback_error":error}),
@@ -81,7 +89,9 @@ fn operation(tool: &str, args: &Value) -> Result<(&'static str, String, Option<V
             let id = page_id(args, "data_source_id")?;
             let mut body = json!({"page_size":25});
             if let Some(filter) = args.get("filter") {
-                if !filter.is_object() { return Err("The data source filter must be an object.".into()); }
+                if !filter.is_object() {
+                    return Err("The data source filter must be an object.".into());
+                }
                 body["filter"] = filter.clone();
             }
             cursor(args, &mut body)?;
@@ -101,7 +111,9 @@ fn operation(tool: &str, args: &Value) -> Result<(&'static str, String, Option<V
         "notion_insert" => {
             let id = page_id(args, "page_id")?;
             let markdown = required_text(args, "markdown", 48_000)?;
-            let position = args["position"].as_str().filter(|position| matches!(*position, "start" | "end"))
+            let position = args["position"]
+                .as_str()
+                .filter(|position| matches!(*position, "start" | "end"))
                 .ok_or("Choose start or end for the insertion position.")?;
             let body = json!({
                 "markdown_version":"v2","type":"insert_content",
@@ -136,7 +148,10 @@ fn request(token: &str, method: &str, path: &str, body: Option<&Value>) -> Resul
         }
     })?;
     if !response.status().is_success() {
-        return Err(format!("Notion returned HTTP {}.", response.status().as_u16()));
+        return Err(format!(
+            "Notion returned HTTP {}.",
+            response.status().as_u16()
+        ));
     }
     json_body(&mut response, 2 * 1024 * 1024)
 }
@@ -146,15 +161,23 @@ fn page_id<'a>(args: &'a Value, field: &str) -> Result<&'a str, String> {
     let valid = match id.len() {
         32 => id.bytes().all(|byte| byte.is_ascii_hexdigit()),
         36 => id.bytes().enumerate().all(|(index, byte)| {
-            if matches!(index, 8 | 13 | 18 | 23) { byte == b'-' } else { byte.is_ascii_hexdigit() }
+            if matches!(index, 8 | 13 | 18 | 23) {
+                byte == b'-'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
         }),
         _ => false,
     };
-    valid.then_some(id).ok_or_else(|| format!("Provide a Notion ID for {field}."))
+    valid
+        .then_some(id)
+        .ok_or_else(|| format!("Provide a Notion ID for {field}."))
 }
 
 fn required_text<'a>(args: &'a Value, field: &str, max: usize) -> Result<&'a str, String> {
-    args[field].as_str().filter(|text| !text.trim().is_empty() && text.len() <= max)
+    args[field]
+        .as_str()
+        .filter(|text| !text.trim().is_empty() && text.len() <= max)
         .ok_or_else(|| format!("Provide a nonempty {field} of at most {max} bytes."))
 }
 
@@ -178,9 +201,19 @@ mod tests {
         ).unwrap();
         assert_eq!((method, path.as_str()), ("POST", "/pages"));
         assert_eq!(body.unwrap()["parent"]["page_id"], id);
-        let (_, _, body) = operation("notion_insert", &json!({"page_id":id,"markdown":"Summary","position":"start"})).unwrap();
+        let (_, _, body) = operation(
+            "notion_insert",
+            &json!({"page_id":id,"markdown":"Summary","position":"start"}),
+        )
+        .unwrap();
         assert_eq!(body.unwrap()["insert_content"]["position"]["type"], "start");
-        assert!(operation("notion_page", &json!({"page_id":"../users/me","view":"properties"})).is_err());
+        assert!(
+            operation(
+                "notion_page",
+                &json!({"page_id":"../users/me","view":"properties"})
+            )
+            .is_err()
+        );
         assert!(!valid_token("browser-cookie"));
     }
 }
