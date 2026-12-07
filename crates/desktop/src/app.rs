@@ -79,8 +79,8 @@ use std::{collections::HashMap, env, io, path::PathBuf, rc::Weak, sync::mpsc};
 use browser_core::ProfileDirectory;
 use engine_cef::{Runtime, Startup};
 use gpui::{
-    App, AppContext as _, Application, Bounds, Global, TitlebarOptions, WindowBounds, WindowHandle,
-    WindowOptions, px, size,
+    App, AppContext as _, Application, Bounds, DisplayId, Global, TitlebarOptions, WindowBounds,
+    WindowHandle, WindowOptions, px, size,
 };
 
 use crate::{
@@ -261,7 +261,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         })
         .detach();
         let result = if show_picker {
-            open_picker(PickerMode::List, browser_core::Theme::System, cx)
+            open_picker(PickerMode::List, browser_core::Theme::System, None, cx)
         } else {
             launch.open(cx)
         };
@@ -275,9 +275,13 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     receive.try_recv().map_or(Ok(0), Err)
 }
 
+/// Shows the profile picker, in its window if it has one, or in a new one on `display` (the one
+/// of the window that asked for it, so that it is not on another screen than the person's; the
+/// main one when there is none).
 pub(crate) fn open_picker(
     mode: PickerMode,
     theme: browser_core::Theme,
+    display: Option<DisplayId>,
     cx: &mut App,
 ) -> io::Result<()> {
     let picker = cx.global::<Profiles>().picker;
@@ -298,10 +302,11 @@ pub(crate) fn open_picker(
         .open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                    None,
+                    display,
                     size(px(920.), px(710.)),
                     cx,
                 ))),
+                display_id: display,
                 titlebar: Some(TitlebarOptions {
                     title: Some("Sid Profiles".into()),
                     ..Default::default()

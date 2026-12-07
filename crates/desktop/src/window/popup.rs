@@ -29,7 +29,8 @@ impl BrowserWindow {
         self.dismiss_popup();
         self.engine.cancel_page_menu();
         cx.notify();
-        if let Err(error) = app::open_picker(mode, self.profile.theme, cx) {
+        let display = window.display(cx).map(|display| display.id());
+        if let Err(error) = app::open_picker(mode, self.profile.theme, display, cx) {
             drop(window.prompt(
                 PromptLevel::Warning,
                 crate::locale::t("Could not open the profile picker"),
