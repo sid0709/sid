@@ -390,21 +390,30 @@ impl ChromeWindow {
         }
     }
 
-    /// The keyboard back to Sid's window, which the page left.
-    pub(crate) fn focus_host(&self) {
+    /// The keyboard back to Sid's window, which the page left. `view` is the view GPUI draws in
+    /// and takes its keys through (the page container's superview): it is a subview of the
+    /// window's content view, which takes no key, so making the content view the first responder
+    /// left Sid's inputs deaf (the find bar, the address bar after ⌘L; first run, 2026-12-07,
+    /// `first responder=NSView` in the diagnostics log).
+    pub(crate) fn focus_host(&self, view: id) {
         let native = self.native();
         if native.is_null() {
             return;
         }
-        // SAFETY: The window is CEF's, its parent is Sid's; both belong to the AppKit thread.
+        // SAFETY: The window is CEF's, its parent is Sid's and `view` is Sid's live view; all
+        // belong to the AppKit thread.
         unsafe {
             let parent: id = msg_send![native, parentWindow];
             if parent.is_null() {
                 return;
             }
             let _: () = msg_send![parent, makeKeyWindow];
-            let content: id = msg_send![parent, contentView];
-            let _: BOOL = msg_send![parent, makeFirstResponder: content];
+            let target: id = if view.is_null() {
+                msg_send![parent, contentView]
+            } else {
+                view
+            };
+            let _: BOOL = msg_send![parent, makeFirstResponder: target];
         }
     }
 

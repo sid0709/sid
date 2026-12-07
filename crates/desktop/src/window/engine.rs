@@ -73,7 +73,7 @@ impl BrowserWindow {
             };
             match event {
                 EngineEvent::FindResult { tab, count, active } => {
-                    self.find_result(tab, count, active, cx);
+                    self.find_result(tab, count, active, window, cx);
                 }
                 EngineEvent::Permission(tab, prompt) => {
                     self.ask_site_permission(tab, prompt, window, cx)

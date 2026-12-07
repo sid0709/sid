@@ -1,4 +1,4 @@
-use std::{cell::RefCell, collections::HashSet, rc::Rc};
+use std::{cell::RefCell, collections::HashSet};
 
 use cef::*;
 
@@ -6,11 +6,37 @@ use super::{EXTRA, MESSAGE, frontend_frame};
 use crate::devtools::FRONTEND;
 
 pub(crate) fn render_handler() -> RenderProcessHandler {
-    InspectorRenderer::new(Default::default())
+    InspectorRenderer::new()
+}
+
+thread_local! {
+    /// The browsers that are Sid's own Developer Tools front-ends. CEF asks the application for its
+    /// render process handler every time it needs one, and `render_handler` makes a new one each
+    /// time, so what `on_browser_created` learns cannot be kept in the handler: the handler that
+    /// hears of a page's context has never heard of its browser. That left the front-end with no
+    /// shim at all (nothing it said ever reached Sid, and the tools were given up after a minute:
+    /// the first run, 2026-12-07). The render process has one main thread, which every callback
+    /// here runs on.
+    static INSPECTORS: RefCell<HashSet<i32>> = RefCell::default();
+}
+
+/// Notes that browser `id` is a front-end of Sid's own.
+fn mark(id: i32) {
+    INSPECTORS.with_borrow_mut(|marked| marked.insert(id));
+}
+
+/// Forgets browser `id`.
+fn unmark(id: i32) {
+    INSPECTORS.with_borrow_mut(|marked| marked.remove(&id));
+}
+
+/// Whether browser `id` is a front-end of Sid's own, as told to any handler of this process.
+fn is_marked(id: i32) -> bool {
+    INSPECTORS.with_borrow(|marked| marked.contains(&id))
 }
 
 wrap_render_process_handler! {
-    struct InspectorRenderer { inspectors: Rc<RefCell<HashSet<i32>>> }
+    struct InspectorRenderer;
 
     impl RenderProcessHandler {
         fn on_process_message_received(
@@ -24,13 +50,13 @@ wrap_render_process_handler! {
             if let Some(browser) = browser
                 && info.is_some_and(|info| info.bool(Some(&CefString::from(EXTRA))) != 0)
             {
-                self.inspectors.borrow_mut().insert(browser.identifier());
+                mark(browser.identifier());
             }
         }
 
         fn on_browser_destroyed(&self, browser: Option<&mut Browser>) {
             if let Some(browser) = browser {
-                self.inspectors.borrow_mut().remove(&browser.identifier());
+                unmark(browser.identifier());
             }
         }
 
@@ -41,7 +67,7 @@ wrap_render_process_handler! {
             let (Some(frame), Some(context)) = (frame, context) else { return; };
             crate::page_bridge::install(frame, context);
             if !frontend_frame(frame)
-                || !browser.is_some_and(|browser| self.inspectors.borrow().contains(&browser.identifier()))
+                || !browser.is_some_and(|browser| is_marked(browser.identifier()))
             {
                 return;
             }
@@ -101,5 +127,23 @@ wrap_v8_handler! {
             send_to_browser(&frame, &CefString::from(&value.string_value()).to_string());
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{InspectorRenderer, is_marked, mark, unmark};
+
+    #[test]
+    fn what_one_handler_learns_every_handler_knows() {
+        // CEF makes a handler anew each time it asks for one: the second asks about a browser
+        // the first was told of.
+        let _first = InspectorRenderer::new();
+        mark(41);
+        let _second = InspectorRenderer::new();
+        assert!(is_marked(41));
+        assert!(!is_marked(42));
+        unmark(41);
+        assert!(!is_marked(41));
     }
 }

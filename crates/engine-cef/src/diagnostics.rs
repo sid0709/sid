@@ -15,7 +15,7 @@ use std::{
 /// Lines kept in one launch; the rest are counted and dropped.
 const LIMIT: usize = 600;
 /// The longest a line is kept.
-const WIDTH: usize = 240;
+const WIDTH: usize = 520;
 
 struct Log {
     file: Option<File>,

@@ -217,6 +217,7 @@ impl Engine {
     }
 
     pub fn take_events(&mut self) -> Vec<EngineEvent> {
+        crate::extensions::tick_strays();
         self.watch_extension_popup();
         self.sample_sound();
         let mut output = Vec::new();
@@ -293,8 +294,20 @@ impl Engine {
     }
 
     pub fn focus(&self, active: bool) {
+        self.name_stray_target();
         if let Some(page) = self.active.and_then(|id| self.pages.get(&id)) {
             page.focus(active);
+        }
+    }
+
+    /// Names this window as where a page that a window of Chromium's own shows is opened as a tab
+    /// (`extensions/strays.rs`), when it is a window of the regular profile.
+    pub(crate) fn name_stray_target(&self) {
+        if !self.guest
+            && !self.group.private
+            && let Some(id) = self.active
+        {
+            crate::extensions::set_stray_target(&self.sender, id);
         }
     }
 

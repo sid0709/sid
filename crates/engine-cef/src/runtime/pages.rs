@@ -33,6 +33,7 @@ impl Engine {
                 page.set_foreground(true);
             }
             self.active = Some(id);
+            self.name_stray_target();
         }
         Ok(changed)
     }
@@ -177,7 +178,10 @@ impl Engine {
             };
             let target = match self.start_overrides.remove(&id) {
                 Some(address) => address,
+                // A page of an extension (its welcome page, its options) opens in a tab as Chromium
+                // opens it in one.
                 None => navigation_address(address)
+                    .or_else(|| crate::extensions::extension_page_address(address))
                     .ok_or_else(|| io::Error::other("Unsupported starting address"))?,
             };
             let platform = host::PageHost::new(parent, viewport)?;

@@ -41,7 +41,7 @@ The front-end Chromium bundles, `devtools://devtools/bundled/devtools_app.html`,
 
 ## First run (2026-12-07): the tools opened docked and showed nothing
 
-The owner's first run: Inspect docked the front-end at the right, with an empty Elements tree and Styles pane. The cause is not known; `fixes-2026-12-07.md` has what was checked by reading, the log this adds (`diagnostics.log`: requests and answers by method name, the front-end's console errors, the shim's state after 3 and 10 seconds) and the fallback (no answer to the front-end's requests for 8 seconds opens Chromium's own window). Pages are in Chrome style by default, which this stream's notes above did not assume; the page's window is a child window of Sid's, beside the tools' view, and the session is the page's `BrowserHost` as before.
+The owner's first run: Inspect docked the front-end at the right, with an empty Elements tree and Styles pane. A second run's log found the cause: the shim never ran, because the render process handler (made anew on each of CEF's requests) held the set of front-end browsers in itself ([progress/fixes-2026-12-07.md](fixes-2026-12-07.md), "Second run"); it is fixed there and not run. The first diagnosis, which could not tell: `fixes-2026-12-07.md` has what was checked by reading, the log this adds (`diagnostics.log`: requests and answers by method name, the front-end's console errors, the shim's state after 3 and 10 seconds) and the fallback (no answer to the front-end's requests for 8 seconds opens Chromium's own window). Pages are in Chrome style by default, which this stream's notes above did not assume; the page's window is a child window of Sid's, beside the tools' view, and the session is the page's `BrowserHost` as before.
 
 ## Gaps
 

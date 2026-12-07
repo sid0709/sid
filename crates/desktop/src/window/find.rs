@@ -13,6 +13,9 @@ pub(super) struct FindState {
     query: String,
     count: i32,
     active: i32,
+    /// Where the keyboard was when the first result of this search came, written to the
+    /// diagnostics log once: a search that selects a match can move the keyboard to the page.
+    sampled: bool,
 }
 
 impl BrowserWindow {
@@ -108,10 +111,15 @@ impl BrowserWindow {
         tab: TabId,
         count: i32,
         active: i32,
+        window: &Window,
         cx: &mut Context<Self>,
     ) {
         if self.find.tab == Some(tab) && !self.find.query.is_empty() {
             engine_cef::diagnostic("find", &format!("result: {active} of {count}"));
+            if count > 0 && !self.find.sampled {
+                self.find.sampled = true;
+                self.trace_find_keyboard("first match found", window, cx);
+            }
             if count >= 0 {
                 self.find.count = count;
             }

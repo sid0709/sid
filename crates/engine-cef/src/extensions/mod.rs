@@ -20,8 +20,11 @@ pub(crate) use popup::popup_address;
 pub(crate) use popup::unsupported;
 pub(crate) use profile::{installed, set_pinned};
 pub use records::is_extension_id;
-pub(crate) use store::{RESTORE_WORDS, store_words_script};
-pub(crate) use strays::{client as stray_client, close_all as close_strays};
+pub(crate) use store::{RESTORE_WORDS, is_store_address, store_words_script};
+pub(crate) use strays::{
+    client as stray_client, close_all as close_strays, extension_page_address,
+    set_target as set_stray_target, tick as tick_strays,
+};
 
 impl From<records::Record> for crate::Extension {
     fn from(record: records::Record) -> Self {

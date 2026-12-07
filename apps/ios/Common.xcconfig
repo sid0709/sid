@@ -15,7 +15,9 @@ SWIFT_VERSION = 5.0
 GENERATE_INFOPLIST_FILE = YES
 ALWAYS_SEARCH_USER_PATHS = NO
 CODE_SIGN_STYLE = Automatic
-// The Rust library is built for the Mac's own architecture (prepare.sh simulator).
-ARCHS[sdk=iphonesimulator*] = $(NATIVE_ARCH_ACTUAL)
+// prepare.sh builds libsid_mobile.a for one Simulator arch (this Mac's). Keep Debug
+// Simulator builds on that arch only. Do not set ARCHS[sdk=iphonesimulator*] —
+// Xcode 27 then marks every Simulator as "mismatched platform" and Run is blocked.
+ONLY_ACTIVE_ARCH[config=Debug][sdk=iphonesimulator*] = YES
 
 #include? "Local.xcconfig"
