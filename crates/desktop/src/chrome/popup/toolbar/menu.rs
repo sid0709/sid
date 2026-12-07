@@ -1,12 +1,13 @@
 use browser_core::NEW_TAB;
 use gpui::{Context, Div, Stateful, div, prelude::*, px, rgb};
 
-use crate::{icons::icon, lively::Palette, window::BrowserWindow};
+use crate::{icons::icon, lively::Palette, profile_picker::PickerMode, window::BrowserWindow};
 
 use super::{
     Popup,
     page::page_actions,
-    rows::{actionable, footer_button, menu_row, popup_row, section, tile},
+    profile_mark,
+    rows::{actionable, chevron, footer_button, menu_row, popup_row, section, tile},
 };
 
 pub(in crate::chrome::popup) fn browser_menu(
@@ -55,6 +56,14 @@ pub(in crate::chrome::popup) fn browser_menu(
             palette,
             browser_actions(browser, palette, cx),
         ))
+        // A private window has no profile button either.
+        .when(!browser.kind.is_private(), |menu| {
+            menu.child(section(
+                "Profile",
+                palette,
+                profile_actions(browser, palette, cx),
+            ))
+        })
         .child(
             div().flex().justify_between().children(
                 [
@@ -69,6 +78,61 @@ pub(in crate::chrome::popup) fn browser_menu(
                     )
                 }),
             ),
+        )
+}
+
+/// The window's profile, which opens the profile menu with the others to switch to, and the two
+/// things Chrome's menu has for profiles: adding one and managing them.
+fn profile_actions(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    div()
+        .child(
+            actionable(
+                div()
+                    .id("menu-profile")
+                    .h(px(30.))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .px(px(9.))
+                    .rounded(px(10.))
+                    .text_size(px(13.))
+                    .child(profile_mark(16., browser.profile_id, cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(browser.profile_name(cx)),
+                    )
+                    .child(chevron(palette)),
+                palette,
+            )
+            .on_click(
+                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Profile, window, cx)),
+            ),
+        )
+        .child(
+            actionable(
+                menu_row("menu-add-profile", "plus", "Add Profile…", palette),
+                palette,
+            )
+            .on_click(cx.listener(|view, _, window, cx| {
+                view.show_profile_picker(PickerMode::Add, window, cx);
+            })),
+        )
+        .child(
+            actionable(
+                menu_row(
+                    "menu-manage-profiles",
+                    "people",
+                    "Manage Profiles…",
+                    palette,
+                ),
+                palette,
+            )
+            .on_click(cx.listener(|view, _, window, cx| {
+                view.show_profile_picker(PickerMode::List, window, cx);
+            })),
         )
 }
 

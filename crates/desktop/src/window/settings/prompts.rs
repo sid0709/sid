@@ -14,10 +14,21 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.full_agent
-            || !window.is_window_active()
-            || self.tabs.active().is_none_or(|active| active.id != tab)
-        {
+        // The person is in Sid when Sid's window has the keyboard, or when the page does: a page
+        // of Chrome style is a window of its own over Sid's, and the click on a site's own button
+        // for the camera and microphone (Meet's "Use microphone and camera") is made in it, so
+        // Sid's window is not the key window when the request comes.
+        let refusal = if self.full_agent {
+            Some("the agent is working")
+        } else if !(window.is_window_active() || self.engine.page_has_keyboard()) {
+            Some("Sid does not have the keyboard")
+        } else if self.tabs.active().is_none_or(|active| active.id != tab) {
+            Some("the tab is not the one shown")
+        } else {
+            None
+        };
+        if let Some(refusal) = refusal {
+            engine_cef::diagnostic("permission", &format!("refused without asking: {refusal}"));
             self.engine.answer_permission(tab, request.id, false);
             return;
         }
@@ -35,10 +46,21 @@ impl BrowserWindow {
             &[t("Don’t allow"), t("Allow")],
             cx,
         );
+        let PermissionPrompt {
+            id,
+            origin,
+            permissions,
+            ..
+        } = request;
         cx.spawn_in(window, async move |view, cx| {
             let allow = response.await == Ok(1);
-            let _ = view.update_in(cx, |browser, _, _| {
-                browser.engine.answer_permission(tab, request.id, allow);
+            let _ = view.update_in(cx, |browser, _, cx| {
+                browser.engine.answer_permission(tab, id, allow);
+                // What was allowed is kept, so the site's panel lists it and the person can take it
+                // back there. What was turned down is asked again, as it is not a decision for good.
+                if allow {
+                    browser.remember_allowed(&origin, &permissions, cx);
+                }
             });
         })
         .detach();

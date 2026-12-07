@@ -319,6 +319,15 @@ impl Engine {
             .map_or_else(|| "no page".to_owned(), Page::keyboard_state)
     }
 
+    /// Whether the active page's own window has the keyboard. On the Mac a page of Chrome style is
+    /// a window over Sid's, so the person who clicks in the page, a site's own button for the
+    /// camera for one, has made Sid's window lose the key.
+    pub fn page_has_keyboard(&self) -> bool {
+        self.active
+            .and_then(|id| self.pages.get(&id))
+            .is_some_and(Page::has_keyboard)
+    }
+
     pub fn answer_permission(&self, tab: TabId, id: u64, allow: bool) {
         self.permissions
             .answer(id, allow && self.active == Some(tab));

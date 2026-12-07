@@ -49,9 +49,14 @@ pub enum PageEvent {
         #[serde(default)]
         tag: String,
     },
-    /// The page's media started or stopped playing.
+    /// The page's media started, paused or stopped. `playing` is true while something plays;
+    /// `active` is true while the page has media the person can resume (playing, or paused part
+    /// way). A page that has played nothing reports neither, which is how the browser knows to
+    /// show no media button for it.
     Media {
         playing: bool,
+        #[serde(default)]
+        active: bool,
         #[serde(default)]
         title: String,
     },
@@ -112,9 +117,12 @@ impl std::fmt::Debug for PageEvent {
                 .field("site", site)
                 .field("title", title)
                 .finish_non_exhaustive(),
-            Self::Media { playing, .. } => formatter
+            Self::Media {
+                playing, active, ..
+            } => formatter
                 .debug_struct("Media")
                 .field("playing", playing)
+                .field("active", active)
                 .finish_non_exhaustive(),
             Self::Login { origin, .. } => formatter
                 .debug_struct("Login")
@@ -449,15 +457,32 @@ mod tests {
     #[test]
     fn reports_parse_from_the_page_script() {
         let event: PageEvent =
-            serde_json::from_str(r#"{"kind":"media","playing":true,"title":"Song"}"#).unwrap();
+            serde_json::from_str(r#"{"kind":"media","playing":true,"active":true,"title":"Song"}"#)
+                .unwrap();
         assert_eq!(
             event,
             PageEvent::Media {
                 playing: true,
+                active: true,
                 title: "Song".into()
             }
         );
         assert!(serde_json::from_str::<PageEvent>(r#"{"kind":"other"}"#).is_err());
+    }
+
+    #[test]
+    fn a_media_report_without_active_is_not_media_the_person_can_resume() {
+        // A page that only says it is not playing has no media: the browser shows no button.
+        let event: PageEvent =
+            serde_json::from_str(r#"{"kind":"media","playing":false,"title":"A page"}"#).unwrap();
+        assert_eq!(
+            event,
+            PageEvent::Media {
+                playing: false,
+                active: false,
+                title: "A page".into()
+            }
+        );
     }
 
     #[test]
@@ -564,6 +589,7 @@ mod tests {
                 3,
                 PageEvent::Media {
                     playing,
+                    active: true,
                     title: String::new(),
                 },
                 now,

@@ -95,7 +95,7 @@ use crate::{
     app,
     chrome::{
         RailMode, RailMotion, WORKSPACES,
-        popup::Popup,
+        popup::{Popup, SitePage},
         tabs::{HorizontalTabScroll, TabTransitions},
     },
     sidebar::{Sidebar, agent::Run},
@@ -121,6 +121,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) tabs: Tabs,
     pub(crate) profile: Profile,
     pub(crate) popup: Option<Popup>,
+    /// The page of the site's panel that is shown, while that popup is open.
+    pub(crate) site_page: SitePage,
     pub(crate) context_submenu: Option<&'static str>,
     pub(crate) popup_anchor: Option<gpui::Point<gpui::Pixels>>,
     /// Where the proxy's chip was last drawn: its card opens under it.
@@ -276,6 +278,7 @@ impl BrowserWindow {
             kind,
             profile,
             popup: None,
+            site_page: SitePage::default(),
             context_submenu: None,
             popup_anchor: None,
             proxy_chip: Default::default(),
@@ -615,6 +618,7 @@ impl BrowserWindow {
 
     pub(crate) fn dismiss_popup(&mut self) {
         self.popup = None;
+        self.site_page = SitePage::default();
         self.lasso_selection = None;
         self.context_submenu = None;
         self.popup_anchor = None;

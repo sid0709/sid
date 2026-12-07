@@ -44,6 +44,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Allow {} to {}?" => "{}에 다음 권한을 허용할까요? {}",
         "use your microphone" => "마이크 사용",
         "use your camera" => "카메라 사용",
+        "move and zoom your camera" => "카메라 이동 및 확대/축소",
         "know your location" => "위치 확인",
         "show notifications" => "알림 표시",
         "read your clipboard" => "클립보드 읽기",
@@ -151,6 +152,47 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Next tab" => "다음 탭",
         "Scroll to top" => "페이지 맨 위로 이동",
         "Scroll to bottom" => "페이지 맨 아래로 이동",
+        // The panel of a site.
+        "Site Information" => "사이트 정보",
+        "Sid Start Page" => "Sid 시작 페이지",
+        "This is a Sid page" => "Sid 페이지입니다",
+        "This page is not on the web" => "웹에 있는 페이지가 아닙니다",
+        "Connection is secure" => "연결이 안전합니다",
+        "Connection is partly secure" => "연결이 부분적으로 안전합니다",
+        "Connection is not fully secure" => "연결이 완전히 안전하지는 않습니다",
+        "Connection is not secure" => "연결이 안전하지 않습니다",
+        "Reset permissions" => "권한 재설정",
+        "Cookies and site data" => "쿠키 및 사이트 데이터",
+        "Site settings" => "사이트 설정",
+        "Information you send to this site, such as passwords or card numbers, is private." => {
+            "비밀번호나 카드 번호처럼 이 사이트로 보내는 정보는 비공개로 유지됩니다."
+        }
+        "Not secure: loaded without encryption (HTTP)" => {
+            "안전하지 않음: 암호화 없이 불러왔습니다(HTTP)"
+        }
+        "Don’t enter anything private on this site, because others on the network could read it." => {
+            "네트워크의 다른 사람이 읽을 수 있으므로 이 사이트에 개인 정보를 입력하지 마세요."
+        }
+        "Secure connection ({})" => "보안 연결({})",
+        "Partly secure: images or media came without encryption" => {
+            "부분적으로 안전함: 이미지나 미디어를 암호화 없이 가져왔습니다"
+        }
+        "Not fully secure: scripts came without encryption" => {
+            "완전히 안전하지 않음: 스크립트를 암호화 없이 가져왔습니다"
+        }
+        "Certificate issued to {}" => "인증서 발급 대상: {}",
+        "Issued by {}" => "발급 기관: {}",
+        "Expired on {}" => "{}에 만료됨",
+        "Not valid until {}" => "{}부터 유효",
+        "Valid from {} to {}" => "{}부터 {}까지 유효",
+        "an unknown date" => "알 수 없는 날짜",
+        "Third-party cookies are allowed." => "서드 파티 쿠키가 허용되어 있습니다.",
+        "Third-party cookies are allowed on this site." => {
+            "이 사이트에서는 서드 파티 쿠키가 허용되어 있습니다."
+        }
+        "Third-party cookies are blocked on this site." => {
+            "이 사이트에서는 서드 파티 쿠키가 차단되어 있습니다."
+        }
         _ => return None,
     })
 }

@@ -1,4 +1,4 @@
-use crate::TabId;
+use crate::{SitePermission, TabId};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Navigation {
@@ -220,4 +220,7 @@ pub struct PermissionPrompt {
     pub id: u64,
     pub origin: String,
     pub descriptions: Vec<&'static str>,
+    /// The permissions of a site that an answer is kept as, for the kinds of the request that have
+    /// one. A site's list of permissions shows them from then on.
+    pub permissions: Vec<SitePermission>,
 }
