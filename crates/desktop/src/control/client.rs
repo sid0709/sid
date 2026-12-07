@@ -114,7 +114,7 @@ mod tests {
                             Ok(json!({ "method": request.method })),
                         ));
                     }
-                    Event::Connected { .. } => {}
+                    Event::Connected { .. } | Event::Quit => {}
                     Event::Disconnected { .. } => return asked,
                 }
             }

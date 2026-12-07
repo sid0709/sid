@@ -63,7 +63,7 @@ pub use preferences::{
     RuntimePreferences, RuntimeStyle, SecureDns, ShieldPreferences, SitePermission,
     SitePreferences, SiteRule, SiteSearch, StartMotion, TRANSLATION_LANGUAGES, ThemeTint,
     TintColor, ToolbarButtons, USER_AGENTS, UiLanguage, WebPreferences, automatic_download_type,
-    model_id, remote_debugging_port, shield_host, site_origin, translation_language,
+    automation, automation_switches, model_id, remote_debugging_port, shield_host, site_origin, translation_language,
     user_agent_preset, valid_time_zone, valid_user_agent,
 };
 pub use preferences::{

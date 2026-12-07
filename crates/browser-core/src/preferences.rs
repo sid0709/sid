@@ -43,7 +43,7 @@ pub use limits::{
 };
 pub use performance::PerformancePreferences;
 pub use policy::ManagedPolicy;
-pub use runtime::{RuntimePreferences, RuntimeStyle, SecureDns, UiLanguage, remote_debugging_port};
+pub use runtime::{RuntimePreferences, RuntimeStyle, SecureDns, UiLanguage, automation, automation_switches, remote_debugging_port};
 pub use search::{InactiveSearch, SiteSearch};
 pub use shields::{ShieldPreferences, shield_host};
 pub use site::{SitePermission, SitePreferences, SiteRule};

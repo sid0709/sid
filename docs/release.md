@@ -158,6 +158,8 @@ cask "sid" do
   depends_on arch: :arm64
 
   app "SID.app"
+  # `sid` on the PATH for scripts, tests and agents (docs/cli.md): the app's own executable.
+  binary "#{appdir}/SID.app/Contents/MacOS/SID", target: "sid"
 
   zap trash: [
     "~/Library/Application Support/SID",
@@ -168,7 +170,7 @@ cask "sid" do
 end
 ```
 
-Until the app is notarized, `brew install --cask sid` leaves it quarantined like any download, so people need the `xattr` line (or Open Anyway) once.
+Until the app is notarized, `brew install --cask sid` leaves it quarantined like any download, so people need the `xattr` line (or Open Anyway) once. The `binary` line is what puts `sid` on the PATH, so `brew install --cask sid` is enough for [the command-line guide](cli.md); it links the app's executable, so the command is always the version of the app (an update of the app updates it). Check after a release: `brew install --cask <tap>/sid && sid --version`.
 
 ## Windows and Linux signing
 

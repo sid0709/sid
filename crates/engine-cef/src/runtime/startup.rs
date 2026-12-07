@@ -305,6 +305,14 @@ wrap_browser_process_handler! {
             Some(crate::extensions::stray_client())
         }
 
+        // The helper processes (the network service keeps the cookies) get the same switches as
+        // the browser, so an owned Sid never waits for a credential store.
+        fn on_before_child_process_launch(&self, command_line: Option<&mut CommandLine>) {
+            if let Some(command_line) = command_line {
+                append_automation_switches(command_line);
+            }
+        }
+
         // The two preferences Sid's own engine reads for the fingerprint protection of a profile.
         fn on_register_custom_preferences(
             &self, kind: PreferencesType, registrar: Option<&mut PreferenceRegistrar>,
@@ -327,6 +335,22 @@ wrap_browser_process_handler! {
     }
 }
 
+/// The switches of a Sid that a program owns (`sid launch`): none otherwise.
+fn append_automation_switches(command_line: &mut CommandLine) {
+    if !browser_core::automation() {
+        return;
+    }
+    for (switch, value) in browser_core::automation_switches() {
+        let name = CefString::from(*switch);
+        match value {
+            Some(value) => {
+                command_line.append_switch_with_value(Some(&name), Some(&CefString::from(*value)))
+            }
+            None => command_line.append_switch(Some(&name)),
+        }
+    }
+}
+
 wrap_app! {
     struct SidApp { ready: Arc<AtomicBool>, preferences: browser_core::RuntimePreferences, default_network: ProfileNetwork }
     impl App {
@@ -337,6 +361,7 @@ wrap_app! {
             let Some(command_line) = command_line.filter(|_| browser) else {
                 return;
             };
+            append_automation_switches(command_line);
             // Only the command-line setting distinguishes an ephemeral port from disabled.
             if browser_core::remote_debugging_port() == Some(0) {
                 command_line.append_switch_with_value(

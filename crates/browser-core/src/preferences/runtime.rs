@@ -144,6 +144,39 @@ pub fn remote_debugging_port() -> Option<u16> {
     debugging_port(std::env::var("SID_REMOTE_DEBUGGING_PORT").ok().as_deref())
 }
 
+/// Whether this Sid was started by `sid launch` for a program that owns it: the environment
+/// says `SID_AUTOMATION=1` **and** names a data folder of its own (`SID_DATA_DIR`). The second
+/// condition is the safety: the owner's real profile is never opened to programs without the
+/// person's say-so, whatever the first variable says.
+pub fn automation() -> bool {
+    automation_in(
+        std::env::var("SID_AUTOMATION").ok().as_deref(),
+        std::env::var_os("SID_DATA_DIR").as_deref(),
+    )
+}
+
+fn automation_in(flag: Option<&str>, data_dir: Option<&std::ffi::OsStr>) -> bool {
+    flag == Some("1") && data_dir.is_some_and(|folder| !folder.is_empty())
+}
+
+/// Chromium switches an owned (automation) Sid adds so that it never waits for a person: the
+/// operating system's credential store is replaced by a throw-away one. Each is a switch and
+/// its value, if it has one.
+pub fn automation_switches() -> &'static [(&'static str, Option<&'static str>)] {
+    #[cfg(target_os = "macos")]
+    {
+        &[("use-mock-keychain", None)]
+    }
+    #[cfg(target_os = "linux")]
+    {
+        &[("password-store", Some("basic"))]
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        &[]
+    }
+}
+
 fn debugging_port(value: Option<&str>) -> Option<u16> {
     value?
         .trim()
@@ -204,6 +237,18 @@ mod tests {
         assert_eq!(debugging_port(Some("70000")), None);
         assert_eq!(debugging_port(Some("yes")), None);
         assert_eq!(debugging_port(None), None);
+    }
+
+    #[test]
+    fn automation_needs_the_flag_and_a_data_folder_of_its_own() {
+        use std::ffi::OsStr;
+        assert!(automation_in(Some("1"), Some(OsStr::new("/tmp/sid-x"))));
+        // The flag alone would open the person's own profile: it does not count.
+        assert!(!automation_in(Some("1"), None));
+        assert!(!automation_in(Some("1"), Some(OsStr::new(""))));
+        assert!(!automation_in(Some("0"), Some(OsStr::new("/tmp/sid-x"))));
+        assert!(!automation_in(Some("true"), Some(OsStr::new("/tmp/sid-x"))));
+        assert!(!automation_in(None, Some(OsStr::new("/tmp/sid-x"))));
     }
 
     #[test]

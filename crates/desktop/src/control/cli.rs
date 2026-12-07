@@ -18,7 +18,8 @@ use super::session::{Element, FAILED, Failure, Session, Target, USAGE};
 /// The commands; any other first word is an address to open, as before.
 pub(crate) const COMMANDS: &[&str] = &[
     "open", "tab", "tabs", "map", "find", "read", "shot", "click", "fill", "type", "press",
-    "select", "check", "uncheck", "scroll", "wait", "back", "forward", "reload", "mcp",
+    "select", "check", "uncheck", "scroll", "wait", "back", "forward", "reload", "mcp", "launch",
+    "status", "quit",
 ];
 
 /// Options every command takes.
@@ -63,10 +64,13 @@ fn parse(args: &[String]) -> Result<Options, String> {
             "--out" => options.out = Some(value("--out")?.into()),
             "--url" => options.url = Some(value("--url")?),
             "--timeout" => {
+                // Not NaN or infinite: a duration is made of it.
                 options.seconds = Some(
                     value("--timeout")?
-                        .parse()
-                        .map_err(|_| "--timeout takes seconds.".to_owned())?,
+                        .parse::<f32>()
+                        .ok()
+                        .filter(|seconds| seconds.is_finite() && *seconds >= 0.)
+                        .ok_or_else(|| "--timeout takes seconds.".to_owned())?,
                 )
             }
             flag if flag.starts_with("--") => return Err(format!("Sid does not know {flag}.")),
@@ -93,15 +97,40 @@ pub(crate) const HELP: &str =
   sid mcp [--config]                 serve these as MCP tools on standard input and output
 An element is a number from the last map, a name, or a CSS selector with --css.
 Every command takes --json and --tab <tab>. Exit codes: 0 done, 1 failed, 2 usage,
-4 element not found, 5 timeout, 6 Sid not running or not allowing other programs.";
+4 element not found, 5 timeout, 6 Sid not running or not allowing other programs.
+
+A Sid of your own, for tests and agents (nothing of yours in it, nobody asked):
+  sid launch [<address>] [--cdp[=<port>]] [--data-dir <folder>] [--keep] [--timeout <s>] [--json]
+                                     start Sid in a temporary data folder and print how to
+                                     reach it; Ctrl-C quits it and deletes the folder
+  sid launch [options] -- <command>  run the command with SID_DATA_DIR (and SID_CDP_URL) set,
+                                     then quit Sid; the exit code is the command's
+  sid launch --detach [--json]       start it and leave it running
+  sid status [--json]                which Sid answers, and whether sid launch started it
+  sid quit [--timeout <s>]           quit a Sid that sid launch started (SID_DATA_DIR names it)";
 
 /// Runs a command; its exit code.
 pub(crate) fn run(command: &str, args: &[String], data: &Path) -> u8 {
+    // Its flags are its own, and what follows -- is another program's.
+    if command == "launch" {
+        return super::launch::run(args);
+    }
     let options = match parse(args) {
         Ok(options) => options,
         Err(error) => return fail(&Failure::new(USAGE, "usage", error), false),
     };
     let socket = super::server::socket_path(data);
+    if command == "quit" {
+        let wait = Duration::from_secs_f32(options.seconds.unwrap_or(30.).clamp(0.1, 600.));
+        let mut session = Session::new(socket, Some(super::session::session_file(data)), "cli");
+        return match super::launch::quit(data, &mut session, wait) {
+            Ok(answer) => {
+                print(&Answer::Value(answer), &options);
+                0
+            }
+            Err(failure) => fail(&failure, options.json),
+        };
+    }
     if command == "mcp" {
         if options.config {
             println!("{}", mcp_config());
@@ -133,6 +162,7 @@ pub(crate) fn mcp_config() -> String {
 /// What a command answered, for printing.
 enum Answer {
     Value(Value),
+    Status(Value),
     Map(Vec<Element>),
     Tabs(Value),
     Text(Value),
@@ -177,6 +207,7 @@ fn command_result(
                 ));
             }
         },
+        "status" => Answer::Status(session.call("status", json!({}))?),
         "map" => Answer::Map(session.map(options.all, tab)?),
         "find" => Answer::Map(session.find(&options.words.join(" "), tab)?),
         "read" => {
@@ -271,7 +302,7 @@ fn print(answer: &Answer, options: &Options) {
     let mut out = io::stdout().lock();
     if options.json {
         let mut value = match answer {
-            Answer::Value(value) | Answer::Text(value) => value.clone(),
+            Answer::Value(value) | Answer::Text(value) | Answer::Status(value) => value.clone(),
             Answer::Map(map) => json!({ "elements": map }),
             Answer::Tabs(tabs) => json!({ "tabs": tabs }),
             Answer::Picture(path) => json!({ "file": path }),
@@ -313,18 +344,36 @@ fn print(answer: &Answer, options: &Options) {
         Answer::Text(value) => {
             let _ = writeln!(out, "{}", value["text"].as_str().unwrap_or_default());
         }
+        Answer::Status(value) => {
+            let owned = if value["automation"] == true {
+                "started with sid launch"
+            } else {
+                "yours, with your own tabs"
+            };
+            let _ = writeln!(
+                out,
+                "Sid {} (pid {}), {owned}: {} tabs in {} windows.\nData folder: {}",
+                value["sid"].as_str().unwrap_or("?"),
+                value["pid"],
+                value["tabs"],
+                value["windows"],
+                value["data_dir"].as_str().unwrap_or_default(),
+            );
+        }
         Answer::Picture(path) => {
             let _ = writeln!(out, "{}", path.display());
         }
         Answer::Value(value) => {
             if let Some(tab) = value["tab"].as_str() {
                 let _ = writeln!(out, "Tab {tab}");
+            } else if value["quit"] == true {
+                let _ = writeln!(out, "Sid quit.");
             }
         }
     }
 }
 
-fn fail(failure: &Failure, json: bool) -> u8 {
+pub(super) fn fail(failure: &Failure, json: bool) -> u8 {
     if json {
         println!(
             "{}",
@@ -359,6 +408,9 @@ mod tests {
         assert!(parse(&words("--tab")).is_err());
         assert!(parse(&words("--hidden")).is_err());
         assert_eq!(parse(&words("--timeout 2.5")).unwrap().seconds, Some(2.5));
+        assert!(parse(&words("--timeout nan")).is_err());
+        assert!(parse(&words("--timeout inf")).is_err());
+        assert!(parse(&words("--timeout -1")).is_err());
     }
 
     #[test]
@@ -370,5 +422,27 @@ mod tests {
         );
         assert_eq!(run("open", &[], folder.path()), USAGE);
         assert_eq!(run("click", &words("--nonsense"), folder.path()), USAGE);
+    }
+
+    #[test]
+    fn status_and_quit_need_a_sid_and_launch_checks_its_flags_before_it_starts_anything() {
+        let folder = tempfile::tempdir().unwrap();
+        let none = super::super::session::NOT_REACHABLE;
+        assert_eq!(run("status", &[], folder.path()), none);
+        assert_eq!(run("quit", &[], folder.path()), none);
+        assert_eq!(run("status", &words("--nonsense"), folder.path()), USAGE);
+        // Nothing here starts a Sid: each of these is refused while the words are read.
+        assert_eq!(run("launch", &words("--nonsense"), folder.path()), USAGE);
+        assert_eq!(run("launch", &words("--cdp=80"), folder.path()), USAGE);
+        assert_eq!(
+            run("launch", &words("--detach -- true"), folder.path()),
+            USAGE
+        );
+        assert_eq!(run("launch", &words("a.com b.com"), folder.path()), USAGE);
+        assert!(
+            COMMANDS.contains(&"launch")
+                && COMMANDS.contains(&"status")
+                && COMMANDS.contains(&"quit")
+        );
     }
 }

@@ -4,6 +4,8 @@ Other programs on this computer can drive Sid: the `sid` command in a terminal o
 
 Nothing here has been run yet: it is compiled and unit-tested (including a real socket round trip), not tried with the app open.
 
+For tests, CI and agents that want a browser of their own rather than yours, see [cli.md](cli.md): `sid launch` starts a Sid in a temporary data folder that asks nobody, and `sid status` and `sid quit` belong with it.
+
 ## Turning it on
 
 Settings > Command Line > **Let other programs use Sid** (off by default). While it is off Sid does not listen at all, and every command fails with exit code 6.
@@ -61,6 +63,8 @@ Tools, named as sid-browser's: `sid_open`, `sid_tabs`, `sid_tab_use`, `sid_tab_c
 Code: `crates/desktop/src/control/` (protocol, server, client, identity, approvals, session, cli, mcp, tools), `crates/desktop/src/app/control.rs`, `crates/desktop/src/window/control.rs` and `control_bar.rs`.
 
 ## Not built yet
+
+Sid never has to ask anything of a **launched** Sid (`sid launch`, [cli.md](cli.md)): it is started by the program that drives it, in a data folder of its own, with `SID_AUTOMATION=1` and `SID_DATA_DIR` set (the first is ignored without the second). Windows has no launch yet.
 
 From sid-browser: agent runs from the command line (`sid run`, `runs`, `approve`, `reply`), flows and routines, `eval`, `upload`, `hover`, `downloads`, sessions by name, the `sid serve` HTTP API with scoped tokens, the audit log, and starting Sid in the background when it is not running. Windows and Linux builds of this are not compiled here (Windows has no Unix socket code path yet).
 

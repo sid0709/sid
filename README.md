@@ -24,6 +24,18 @@ Each build also writes release archives to `target/dist/<version>/`: `SID-macos-
 
 Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. A first run starts with the start page and an empty library; set `SID_DEMO=1` for that run to get sample tabs and bookmarks instead. Visit history keeps 10,000 pages in `history.jsonl` beside each profile's `browser.json`. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, **R** to reload (with **Shift** to skip the cache), **P** to print, **1**–**8** for a tab by its place and **9** for the last tab, and **comma** for Settings (`sid://settings`). Use **Ctrl+Tab** to cycle tabs. Long press or right-click Back or Forward for the list of pages that way.
 
+### The `sid` command
+
+`sid` drives Sid from scripts, tests, CI and AI agents, in the way Playwright's command drives its browser, except that **Sid is the only browser that runs**: it never starts or downloads Chrome or Chromium. `brew install --cask sid` puts it on your PATH on macOS, and the Linux packages install `/usr/bin/sid`.
+
+```sh
+sid launch -- npm test         # a clean Sid for one command; its exit code is the command's
+sid launch --cdp -- node t.js  # plus DevTools for Playwright's connectOverCDP (SID_CDP_URL)
+sid open example.com && sid read --json   # the Sid you use, once you allowed the program
+```
+
+`docs/cli.md` is the guide: launching a Sid of its own, the JSON and exit-code contract, recipes for Node, Python, Playwright (attach only) and MCP agents, and what is not built yet (headless mode, Windows).
+
 ### Built-in desktop pages
 
 Open the browser menu and select **Settings**, or enter `sid://settings`. Settings are saved for the active profile, except the agent's models and key, which every window shares. **About Sid** in Settings shows build details. `sid://extensions` lists extensions registered in the embedded Chromium profile. History, bookmarks, downloads and graphics information have their own addresses.
