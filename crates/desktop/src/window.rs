@@ -240,6 +240,9 @@ impl BrowserWindow {
         }
         let address = cx.new(|cx| AddressBar::new(cx, visible_address(&tabs)));
         let sidebar = Sidebar::new(cx);
+        // The window moves by its handles, which Sid follows itself; nothing pressed in it is to
+        // take it along, a tab being dragged least of all.
+        drag::pin(window);
         let system_light = crate::appearance::system_is_light(window);
         let internal_pages = crate::pages::Pages::new(
             &mut engine,

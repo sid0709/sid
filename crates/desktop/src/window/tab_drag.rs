@@ -240,6 +240,7 @@ impl BrowserWindow {
     /// The pointer moved far enough on a tab for a drag to begin. Returns how many tabs it carries.
     pub(crate) fn begin_tab_drag(&mut self, grab: TabId, cx: &mut Context<Self>) -> usize {
         let carried = self.tabs.targets(grab);
+        super::drag::note(&format!("{} tab(s) are being dragged", carried.len()));
         let press = self.tab_drag.press.take();
         let started = press.as_ref().map_or(Point::default(), |press| press.at);
         let in_selection = press.is_some_and(|press| press.in_selection);
@@ -436,6 +437,10 @@ impl BrowserWindow {
         let Some(drag) = self.tab_drag.active.take() else {
             return;
         };
+        super::drag::note(&format!(
+            "tabs let go: in the strip {}, dropped at {:?}, taken out {}",
+            !drag.away, drag.drop, drag.away
+        ));
         if !maths::is_drag(drag.started, pointer) {
             // A click that moved a little: what a click on a picked tab does.
             if drag.in_selection {

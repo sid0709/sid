@@ -61,6 +61,8 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A press on a tab never moves the window, and a tab dragged is not a window dragged.
+        super::drag::hold(window);
         let adds = toggles_selection(modifiers);
         if modifiers.shift && adds {
             let order = self.shown_tab_order();

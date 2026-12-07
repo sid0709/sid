@@ -37,8 +37,46 @@ fn press(event: &MouseDownEvent, window: &mut Window, _: &mut App) {
         macos::cancel();
         window.titlebar_double_click();
     } else {
+        note("a handle began moving the window");
         begin(window);
     }
+}
+
+/// Says in the diagnostics log that the window is being moved, or that it was told to stay put,
+/// for the first few times in a run: what moved a window that should not have moved is told by
+/// whether this line is there while a tab is dragged.
+pub(crate) fn note(what: &str) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static LINES: AtomicUsize = AtomicUsize::new(0);
+    if LINES.fetch_add(1, Ordering::Relaxed) < 80 {
+        engine_cef::diagnostic("window", what);
+    }
+}
+
+/// A press on something that is not a handle, a tab above all, is no move of the window: if a
+/// handle began one, it ends here, and the system is told that the window stays where it is.
+pub(crate) fn hold(window: &Window) {
+    #[cfg(target_os = "macos")]
+    {
+        macos::cancel();
+        macos::pin(window);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+}
+
+/// Takes from the system the right to move the window by what is pressed in it. The window moves
+/// by its handles, which Sid follows to the pointer itself (`setFrameOrigin:`, which this does
+/// not stop); a press on a tab, the address bar or a page is never to take the window along,
+/// whatever AppKit makes of the strip across the top of a window with a transparent title bar.
+/// Asking the window's view not to pass a press on (`adopt`) was not enough to keep tabs from
+/// moving the window: the window's own content view lies under it.
+pub(crate) fn pin(window: &Window) {
+    #[cfg(target_os = "macos")]
+    macos::pin(window);
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
 }
 
 /// Starts moving the window with the pointer, for the press being handled.
@@ -140,6 +178,22 @@ mod macos {
         let address = view as usize;
         ADOPTED.lock().ok()?.push(address);
         Some(address)
+    }
+
+    /// Tells the window that the user cannot move it by pressing in it and dragging. It moves by
+    /// `setFrameOrigin:` all the same.
+    pub(super) fn pin(window: &Window) {
+        let Some(view) = view(window) else {
+            return;
+        };
+        // SAFETY: The window's own view, on the main thread; `window` is nil only before the view
+        // is in one.
+        unsafe {
+            let ns_window: id = msg_send![view, window];
+            if !ns_window.is_null() {
+                let _: () = msg_send![ns_window, setMovable: NO];
+            }
+        }
     }
 
     /// The view's window is done: its address may be another view's.
