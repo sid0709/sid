@@ -44,6 +44,10 @@ pub struct AgentSettings {
     /// every model call goes there, with the models these settings name, instead of to
     /// OpenRouter or OpenAI.
     pub local_server: String,
+    /// A plan the person already pays for, run through its own program on this computer: `claude`
+    /// (Claude Code) or `chatgpt` (Codex). Set, the models run on that plan instead of on a
+    /// key; a model server of their own still comes first. Blank, a key is used.
+    pub subscription: String,
 }
 
 impl Default for AgentSettings {
@@ -62,6 +66,7 @@ impl Default for AgentSettings {
             decides: false,
             read_only: false,
             local_server: String::new(),
+            subscription: String::new(),
         }
     }
 }
@@ -114,6 +119,7 @@ impl AgentSettings {
             decides: agent["decide_actions"].as_bool().unwrap_or(false),
             read_only: false,
             local_server: String::new(),
+            subscription: String::new(),
         }))
     }
 }
@@ -141,8 +147,16 @@ mod tests {
         assert_eq!(settings.driving_model(), DEFAULT_AGENT_MODEL);
         settings.depth = AnswerDepth::Deep;
         settings.decides = true;
+        settings.subscription = "claude".into();
         settings.save(&path).unwrap();
         assert_eq!(AgentSettings::load(&path).unwrap(), Some(settings));
+        // Settings kept before plans could be used have none.
+        assert_eq!(
+            serde_json::from_str::<AgentSettings>(r#"{"decides":true}"#)
+                .unwrap()
+                .subscription,
+            ""
+        );
         assert_eq!(model_id("  openai/x "), Some("openai/x"));
         assert_eq!(model_id(" "), None);
     }
@@ -177,6 +191,7 @@ mod tests {
                 decides: true,
                 read_only: false,
                 local_server: String::new(),
+                subscription: String::new(),
             }
         );
         assert_eq!(earlier.permission(), "Auto");

@@ -20,9 +20,21 @@ python3 packaging/build.py
 
 On Linux install your distribution's GPUI dependencies for X11/Wayland, Vulkan, ALSA, fontconfig, and xkbcommon, plus the shared libraries required by CEF. On Windows install the MSVC developer tools and Windows SDK. On macOS install Xcode and its Metal toolchain.
 
-Each build also writes release archives to `target/dist/<version>/`: `SID-macos-<arch>.dmg` (drag Sid onto Applications), `SID-macos-<arch>.zip`, `SID-windows-<arch>.zip` and `SID-linux-<arch>.tar.gz`, plus `SHA256SUMS`. The in-app updater installs the zip; the disk image is for installing by hand. Publish them, with `SHA256SUMS.sig` (the Ed25519 signature `packaging/sign_release.py` makes), as assets of a GitHub release tagged with the version in `Cargo.toml`; `docs/release.md` has the steps. Packaged builds check that release from **Settings > About > Check** and can install it in place. A build made with `SID_UPDATE_PUBLIC_KEY` refuses a release that the matching private key did not sign; one made without it checks no signature, and About says so. Development builds are never replaced. **Check for updates automatically** in About is off by default; when on, it only looks, at most once a day.
+Each build also writes release archives to `target/dist/<version>/`: `SID-macos-<arch>.dmg` (drag Sid onto Applications), `SID-macos-<arch>.zip`, `SID-windows-<arch>.zip` and `SID-linux-<arch>.tar.gz`, plus `SHA256SUMS`. The in-app updater installs the zip; the disk image is for installing by hand. Publish them, with `SHA256SUMS.sig` (the Ed25519 signature `packaging/sign_release.py` makes), as assets of a GitHub release tagged with the version in `Cargo.toml`, in the public `sid0709/sid-releases` repository (this one is private, and the updater reads releases without signing in); `docs/release.md` has the steps. Packaged builds check that release from **Settings > About > Check** and can install it in place. A build made with `SID_UPDATE_PUBLIC_KEY` refuses a release that the matching private key did not sign; one made without it checks no signature, and About says so. Development builds are never replaced. **Check for updates automatically** in About is off by default; when on, it only looks, at most once a day.
 
 Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. A first run starts with the start page and an empty library; set `SID_DEMO=1` for that run to get sample tabs and bookmarks instead. Visit history keeps 10,000 pages in `history.jsonl` beside each profile's `browser.json`. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, **R** to reload (with **Shift** to skip the cache), **P** to print, **1**–**8** for a tab by its place and **9** for the last tab, and **comma** for Settings (`sid://settings`). Use **Ctrl+Tab** to cycle tabs. Long press or right-click Back or Forward for the list of pages that way.
+
+### The `sid` command
+
+`sid` drives Sid from scripts, tests, CI and AI agents, in the way Playwright's command drives its browser, except that **Sid is the only browser that runs**: it never starts or downloads Chrome or Chromium. `brew install --cask sid` puts it on your PATH on macOS, and the Linux packages install `/usr/bin/sid`.
+
+```sh
+sid launch -- npm test         # a clean Sid for one command; its exit code is the command's
+sid launch --cdp -- node t.js  # plus DevTools for Playwright's connectOverCDP (SID_CDP_URL)
+sid open example.com && sid read --json   # the Sid you use, once you allowed the program
+```
+
+`docs/cli.md` is the guide: launching a Sid of its own, the JSON and exit-code contract, recipes for Node, Python, Playwright (attach only) and MCP agents, and what is not built yet (headless mode, Windows).
 
 ### Built-in desktop pages
 
@@ -33,6 +45,8 @@ Sid recognizes desktop Chrome WebUI addresses and aliases. It renders its own pa
 ### Agent settings
 
 Open **Settings > You and the Agent** (`sid://settings/agent`) to paste an OpenRouter or OpenAI key and choose the agent's models. Sid checks a pasted key with its provider once, then keeps it in `.env` in its data directory (`~/Library/Application Support/SID` on macOS, or the directory set by `SID_DATA_DIR`), readable by your user only. `OPENROUTER_API_KEY` and `OPENAI_API_KEY` in the environment come first. When both providers have a key, Sid uses OpenRouter.
+
+To run the agent on a Claude or ChatGPT plan you already pay for, instead of a key, install Claude Code (`claude`) or Codex (`codex`) and sign it in from a terminal (`claude auth login`, `codex login`). Then press **Use this plan** under **Claude or ChatGPT plan** on the same page. Sid starts that program for each model call, with no tools, no settings of yours and no session kept, in a folder of its own, so the sign-in stays with the program: Sid never reads or keeps the plan's token. A model server of your own, when set, still takes every call. On a plan the web search, pictures and the stronger model for a stuck step are off, as they need an OpenRouter or OpenAI key. Each call starts a program, so a step takes a few seconds longer than it does on a key. The plan's own limits apply, and so do Anthropic's and OpenAI's terms for their programs: read them before you rely on this, as Sid does not decide them. Only the Claude Code path has been run against its program; the Codex one is written from OpenAI's documentation.
 
 The model choices are kept in `agent.json` in the same directory and apply to every window. The first launch that keeps them there takes the choices of the last used profile, and the keys and model of an earlier `agent.toml` (from the working directory, the checkout or the data directory); that file is not read again and may be deleted.
 

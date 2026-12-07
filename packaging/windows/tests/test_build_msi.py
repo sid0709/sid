@@ -182,12 +182,14 @@ class FilesWxsTests(unittest.TestCase):
         self.assertIn("$(PayloadDir)\\locales\\en-US.pak", files.values())
 
     def test_odd_names_are_escaped(self):
+        # Windows cannot hold a file name with `<` or `>`, so only the other systems try those.
+        folder_name = "a&b 'c'" if sys.platform == "win32" else "a&b <c>"
         with tempfile.TemporaryDirectory() as temp:
-            folder = make_package(Path(temp), extra=("a&b <c>/it's.bin",))
+            folder = make_package(Path(temp), extra=(f"{folder_name}/it's.bin",))
             text = build_msi.render_files_wxs(build_msi.scan_source(folder))
         root = ET.fromstring(text)
         sources = [item.get("Source") for item in root.iter(f"{NS}File")]
-        self.assertIn("$(PayloadDir)\\a&b <c>\\it's.bin", sources)
+        self.assertIn(f"$(PayloadDir)\\{folder_name}\\it's.bin", sources)
 
     def test_all_ids_are_unique_and_valid(self):
         text, _ = self.render(extra=tuple(f"d{n}/f{n}.bin" for n in range(40)))
@@ -279,13 +281,16 @@ class DryRunTests(unittest.TestCase):
         return code, output.getvalue()
 
     def test_dry_run_prints_every_step_and_writes_nothing(self):
-        with tempfile.TemporaryDirectory() as temp:
-            folder = make_package(Path(temp))
-            out = Path(temp) / "dist"
-            before = sorted(Path(temp).rglob("*"))
+        with tempfile.TemporaryDirectory() as temp_name:
+            # build_msi prints resolved paths; resolve here too, or a Windows runner's short
+            # `RUNNER~1` temp folder is not the `runneradmin` one it prints.
+            temp = Path(temp_name).resolve()
+            folder = make_package(temp)
+            out = temp / "dist"
+            before = sorted(temp.rglob("*"))
             code, text = self.run_main("--dry-run", "--source", str(folder), "--version", "0.3.1", "--arch", "arm64", "--output-dir", str(out))
             self.assertEqual(code, 0)
-            self.assertEqual(sorted(Path(temp).rglob("*")), before)
+            self.assertEqual(sorted(temp.rglob("*")), before)
             self.assertFalse(out.exists())
             self.assertIn("source folder", text)
             self.assertIn("ready", text)

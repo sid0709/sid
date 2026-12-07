@@ -2,7 +2,11 @@
 //! card of the models each job uses, the two decision models, the runs and the agent panel. The
 //! page is drawn whole here and kept up to date in place by `agent.js`.
 
-use crate::{agent_settings::KeyProvider, locale::t, pages::agent::AgentView};
+use crate::{
+    agent_settings::{KeyProvider, PlanStatus},
+    locale::t,
+    pages::agent::{AgentView, plan_detail},
+};
 
 use super::{
     PageSnapshot,
@@ -131,8 +135,9 @@ fn page(view: &AgentView, status: &str) -> String {
         ));
     }
     format!(
-        r#"<div class="agent-settings" data-agent data-machine="{machine}"><div hidden><!--sid-form-token--></div><script type="application/json" id="agent-state">{state}</script><p class="feedback error" data-agent-failure role="status" hidden></p>{key}<div class="card">{rows}</div></div>"#,
+        r#"<div class="agent-settings" data-agent data-machine="{machine}"><div hidden><!--sid-form-token--></div><script type="application/json" id="agent-state">{state}</script><p class="feedback error" data-agent-failure role="status" hidden></p>{key}{plans}<div class="card">{rows}</div></div>"#,
         key = key_card(view, status),
+        plans = plan_card(view),
         rows = rows.concat(),
         machine = t(MACHINE),
     )
@@ -183,6 +188,50 @@ fn key_card(view: &AgentView, status: &str) -> String {
         keep = t("Check and Keep"),
         foot = foot.plain(),
         keys_label = t("Where keys come from"),
+    )
+}
+
+/// The plans: a Claude or ChatGPT plan the person already pays for, used through its own program
+/// on this computer. The page's script keeps each row up to date (`drawPlans`).
+fn plan_card(view: &AgentView) -> String {
+    let chosen = view.subscription.filter(|_| !view.server);
+    let rows: String = view
+        .plans
+        .iter()
+        .map(|(plan, status)| {
+            let using = chosen == Some(*plan);
+            let ready = matches!(status, PlanStatus::Ready(_));
+            format!(
+                r#"<div class="row" data-plan="{key}"><div class="texts"><strong>{title}</strong><span class="detail" data-plan-detail>{detail}</span></div><div class="control"><button type="button" class="button" data-plan-stop {stop_hidden}>{stop}</button><button type="button" class="button primary" data-plan-use {use_hidden} {use_disabled}>{use_label}</button></div></div>"#,
+                key = plan.key(),
+                title = plan.title(),
+                detail = esc(&plan_detail(*plan, status)),
+                stop = esc(t("Stop using this plan")),
+                use_label = esc(t("Use this plan")),
+                stop_hidden = if using { "" } else { "hidden" },
+                use_hidden = if using { "hidden" } else { "" },
+                use_disabled = if ready { "" } else { "disabled" },
+            )
+        })
+        .collect();
+    let again = format!(
+        r#"<button type="button" class="button" data-plan-check>{}</button>"#,
+        esc(t("Check again"))
+    );
+    format!(
+        r#"<div class="card plan-card">{head}{rows}<div class="row"><div class="texts"><span class="detail">{note}</span></div></div><div class="row" data-plan-server {server_hidden}><div class="texts"><span class="detail">{server}</span></div></div></div>"#,
+        head = row(
+            "Claude or ChatGPT plan",
+            "Use a plan you already pay for, through its own program on this computer: Claude Code or Codex. Sid starts that program for each model call, so your sign-in stays with it and Sid never sees it.",
+            &again,
+        ),
+        note = esc(t(
+            "Claude runs the Claude model chosen below, or Sonnet when none is. ChatGPT runs the model Codex is set to, unless an OpenAI model is chosen below. Web search, pictures and the stronger model for a stuck step need an OpenRouter or OpenAI key. Your plan's own limits and terms apply, as when you use its program yourself."
+        )),
+        server = esc(t(
+            "A model server of your own is set, so it takes every call and the plan is not used."
+        )),
+        server_hidden = if view.server { "" } else { "hidden" },
     )
 }
 

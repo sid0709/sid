@@ -166,17 +166,19 @@ fn active(run: &BackgroundRun, palette: Palette, cx: &Context<BrowserWindow>) ->
     } else {
         t("Running")
     };
-    let id = |suffix| format!("background-run-{}-{suffix}", tab.value());
+    let id = |suffix: &str| format!("background-run-{}-{suffix}", tab.value());
     let mut row = card(run.title.clone(), status, run.run.elapsed(), palette)
         .child(div().text_color(rgb(palette.muted)).child(run.step.clone()));
     if let Some(question) = &run.approval {
+        let approval_id = question.id;
         let approval = div()
             .p(px(8.))
             .rounded(px(7.))
             .bg(rgba((palette.amber << 8) | 0x20))
-            .children(browser_core::web_host(&question.address).map(|host| {
-                div().text_color(rgb(palette.muted)).child(host)
-            }))
+            .children(
+                browser_core::web_host(&question.address)
+                    .map(|host| div().text_color(rgb(palette.muted)).child(host)),
+            )
             .child(question.text.clone());
         row = row.child(if paused {
             approval
@@ -187,13 +189,22 @@ fn active(run: &BackgroundRun, palette: Palette, cx: &Context<BrowserWindow>) ->
                     .flex()
                     .gap(px(5.))
                     .child(
-                        action(id("allow"), t("Allow once"), palette).on_click(cx.listener(
-                            move |browser, _, _, cx| browser.answer_parallel_run(tab, true, cx),
-                        )),
+                        action(
+                            id(&format!("allow-{approval_id}")),
+                            t("Allow once"),
+                            palette,
+                        )
+                        .on_click(cx.listener(move |browser, _, _, cx| {
+                            browser.answer_parallel_run(tab, approval_id, true, cx)
+                        })),
                     )
-                    .child(action(id("skip"), t("Skip"), palette).on_click(cx.listener(
-                        move |browser, _, _, cx| browser.answer_parallel_run(tab, false, cx),
-                    ))),
+                    .child(
+                        action(id(&format!("skip-{approval_id}")), t("Skip"), palette).on_click(
+                            cx.listener(move |browser, _, _, cx| {
+                                browser.answer_parallel_run(tab, approval_id, false, cx)
+                            }),
+                        ),
+                    ),
             )
         });
     }

@@ -1,12 +1,11 @@
 use browser_core::NEW_TAB;
 use gpui::{Context, Div, Stateful, div, prelude::*, px, rgb};
 
-use crate::{icons::icon, lively::Palette, profile_picker::PickerMode, window::BrowserWindow};
+use crate::{icons::icon, lively::Palette, window::BrowserWindow};
 
 use super::{
     Popup,
     page::page_actions,
-    profile_mark,
     rows::{actionable, chevron, footer_button, menu_row, popup_row, section, tile},
 };
 
@@ -26,22 +25,22 @@ pub(in crate::chrome::popup) fn browser_menu(
                 .gap(px(8.))
                 .child(
                     actionable(tile("new-tab", "plus-square", "New Tab", palette), palette)
-                        .on_click(
-                            cx.listener(|view, _, window, cx| view.request_new_tab(window, cx)),
-                        ),
+                        .on_click(super::listen(cx, |view, _, window, cx| {
+                            view.request_new_tab(window, cx)
+                        })),
                 )
                 .child(
                     actionable(
                         tile("new-window", "window-plus", "New Window", palette),
                         palette,
                     )
-                    .on_click(cx.listener(|view, _, window, cx| {
+                    .on_click(super::listen(cx, |view, _, window, cx| {
                         view.open_new_window(view.kind.regular(), window, cx)
                     })),
                 )
                 .child(
                     actionable(tile("incognito", "eye-off", "Incognito", palette), palette)
-                        .on_click(cx.listener(|view, _, window, cx| {
+                        .on_click(super::listen(cx, |view, _, window, cx| {
                             view.open_new_window(view.kind.incognito(), window, cx)
                         })),
                 ),
@@ -56,14 +55,6 @@ pub(in crate::chrome::popup) fn browser_menu(
             palette,
             browser_actions(browser, palette, cx),
         ))
-        // A private window has no profile button either.
-        .when(!browser.kind.is_private(), |menu| {
-            menu.child(section(
-                "Profile",
-                palette,
-                profile_actions(browser, palette, cx),
-            ))
-        })
         .child(
             div().flex().justify_between().children(
                 [
@@ -72,67 +63,12 @@ pub(in crate::chrome::popup) fn browser_menu(
                 ]
                 .map(|(id, glyph, label, address)| {
                     actionable(footer_button(id, glyph, label, palette), palette).on_click(
-                        cx.listener(move |view, _, window, cx| {
+                        super::listen(cx, move |view, _, window, cx| {
                             view.open_builtin(address, window, cx)
                         }),
                     )
                 }),
             ),
-        )
-}
-
-/// The window's profile, which opens the profile menu with the others to switch to, and the two
-/// things Chrome's menu has for profiles: adding one and managing them.
-fn profile_actions(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
-    div()
-        .child(
-            actionable(
-                div()
-                    .id("menu-profile")
-                    .h(px(30.))
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .px(px(9.))
-                    .rounded(px(10.))
-                    .text_size(px(13.))
-                    .child(profile_mark(16., browser.profile_id, cx))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child(browser.profile_name(cx)),
-                    )
-                    .child(chevron(palette)),
-                palette,
-            )
-            .on_click(
-                cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Profile, window, cx)),
-            ),
-        )
-        .child(
-            actionable(
-                menu_row("menu-add-profile", "plus", "Add Profile…", palette),
-                palette,
-            )
-            .on_click(cx.listener(|view, _, window, cx| {
-                view.show_profile_picker(PickerMode::Add, window, cx);
-            })),
-        )
-        .child(
-            actionable(
-                menu_row(
-                    "menu-manage-profiles",
-                    "people",
-                    "Manage Profiles…",
-                    palette,
-                ),
-                palette,
-            )
-            .on_click(cx.listener(|view, _, window, cx| {
-                view.show_profile_picker(PickerMode::List, window, cx);
-            })),
         )
 }
 
@@ -143,9 +79,9 @@ fn browser_actions(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
                 menu_row("start-page", "home", "Start Page", palette),
                 palette,
             )
-            .on_click(
-                cx.listener(|view, _, window, cx| view.open_url(NEW_TAB.into(), false, window, cx)),
-            ),
+            .on_click(super::listen(cx, |view, _, window, cx| {
+                view.open_url(NEW_TAB.into(), false, window, cx)
+            })),
         )
         .children(
             [
@@ -180,14 +116,16 @@ fn browser_actions(browser: &BrowserWindow, palette: Palette, cx: &Context<Brows
             cx,
         ))
         .when_some(browser.tabs.active(), |group, tab| {
-            group.child(popup_row(
-                "tab",
-                "copy",
-                "Tab",
-                Popup::Tab(tab.id),
-                palette,
-                cx,
-            ))
+            let id = tab.id;
+            group.child(
+                actionable(menu_row("tab", "copy", "Tab", palette), palette)
+                    .child(chevron(palette))
+                    .on_click(super::listen(cx, move |view, _, window, cx| {
+                        // The menu the tab's right click opens, where the pointer is: on macOS a
+                        // menu of the system's, which no window's edge cuts off.
+                        view.show_context_at_pointer(Popup::Tab(id), window, cx)
+                    })),
+            )
         })
         .child(popup_row(
             "extensions",
@@ -209,7 +147,9 @@ fn builtin_row(
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     actionable(menu_row(id, glyph, label, palette), palette)
-        .on_click(cx.listener(move |view, _, window, cx| view.open_builtin(address, window, cx)))
+        .on_click(super::listen(cx, move |view, _, window, cx| {
+            view.open_builtin(address, window, cx)
+        }))
 }
 
 fn tabs_layout(
@@ -251,7 +191,7 @@ fn tabs_layout(
                                 16.,
                                 if selected { palette.ink } else { palette.muted },
                             ))
-                            .on_click(cx.listener(move |view, _, window, cx| {
+                            .on_click(super::listen(cx, move |view, _, window, cx| {
                                 view.profile.horizontal_tabs = horizontal;
                                 view.profile.hide_tabs = false;
                                 view.save_profile();

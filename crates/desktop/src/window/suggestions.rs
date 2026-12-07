@@ -328,7 +328,7 @@ impl BrowserWindow {
         let width = window.viewport_size().width.to_f64() as f32;
         let top = crate::toolbar::HEIGHT
             + if self.uses_horizontal_tabs(width) {
-                crate::chrome::tabs::HORIZONTAL_HEIGHT
+                crate::chrome::tabs::horizontal_height()
             } else {
                 0.
             };

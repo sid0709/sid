@@ -21,9 +21,13 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Cancelled" => "취소됨",
         "Scheduled · {}" => "예약 작업 · {}",
         "View steps" => "작업 단계 보기",
-        "The page changed while Sid was waiting for approval." => "Sid가 승인을 기다리는 동안 페이지가 변경되었습니다.",
+        "The page changed while Sid was waiting for approval." => {
+            "Sid가 승인을 기다리는 동안 페이지가 변경되었습니다."
+        }
         "This tab already has an agent task." => "이 탭에서 이미 에이전트 작업이 진행 중입니다.",
-        "Stop the agent task before moving this tab." => "이 탭을 이동하려면 에이전트 작업을 먼저 중지하세요.",
+        "Stop the agent task before moving this tab." => {
+            "이 탭을 이동하려면 에이전트 작업을 먼저 중지하세요."
+        }
         _ => return None,
     })
 }

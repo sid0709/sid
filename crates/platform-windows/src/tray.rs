@@ -158,7 +158,9 @@ pub(crate) fn tooltip_units(text: &str) -> Vec<u16> {
 pub(crate) fn premultiplied_bgra(rgba: &[u8]) -> Vec<u8> {
     let scale =
         |channel: u8, alpha: u8| ((u16::from(channel) * u16::from(alpha) + 127) / 255) as u8;
-    rgba.chunks_exact(4)
+    rgba.as_chunks::<4>()
+        .0
+        .iter()
         .flat_map(|pixel| {
             let alpha = pixel[3];
             [

@@ -200,11 +200,17 @@ pub(crate) fn shortcut(event: &KeyEvent, loading: bool, mac: bool) -> Option<Bro
 mod tests {
     use super::*;
 
+    /// A flag as a key event's `modifiers` holds it: `cef` types the flag as `u32` on the Mac and
+    /// Linux and as `i32` on Windows, as the handlers above also allow for.
+    fn bits(flag: Flags) -> u32 {
+        u32::try_from(flag.0).unwrap_or(0)
+    }
+
     #[test]
     fn browser_shortcuts_preserve_web_text_editing_keys() {
         let mut key = KeyEvent {
             windows_key_code: 0x4c,
-            modifiers: Flags::EVENTFLAG_COMMAND_DOWN.0,
+            modifiers: bits(Flags::EVENTFLAG_COMMAND_DOWN),
             type_: KeyEventType::RAWKEYDOWN,
             ..Default::default()
         };
@@ -214,7 +220,7 @@ mod tests {
         ));
         key.windows_key_code = 0x43;
         assert!(shortcut(&key, false, true).is_none());
-        key.modifiers |= Flags::EVENTFLAG_SHIFT_DOWN.0;
+        key.modifiers |= bits(Flags::EVENTFLAG_SHIFT_DOWN);
         assert!(matches!(
             shortcut(&key, false, true),
             Some(BrowserShortcut::CopyAddress)
@@ -226,7 +232,7 @@ mod tests {
     fn press(code: i32, flags: &[Flags]) -> KeyEvent {
         KeyEvent {
             windows_key_code: code,
-            modifiers: flags.iter().fold(0, |all, flag| all | flag.0),
+            modifiers: flags.iter().fold(0, |all, flag| all | bits(*flag)),
             type_: KeyEventType::RAWKEYDOWN,
             ..Default::default()
         }

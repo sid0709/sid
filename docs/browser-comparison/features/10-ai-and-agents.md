@@ -182,7 +182,7 @@
 
 `ai.byok`
 
-- **Sid** ✅ Yes: OpenRouter or OpenAI key required. Without one, the panel shows a key card ([`crates/desktop/src/sidebar/key_card.rs:57`](../../../crates/desktop/src/sidebar/key_card.rs#L57))
+- **Sid** ✅ Yes: OpenRouter or OpenAI key, or a Claude or ChatGPT plan used through the person's own signed-in `claude` or `codex` program (Settings > You and the Agent > Claude or ChatGPT plan; Sid never holds the plan's token). Without one, the panel shows a key card ([`crates/desktop/src/sidebar/key_card.rs:57`](../../../crates/desktop/src/sidebar/key_card.rs#L57), [`crates/desktop/src/agent_settings/subscription.rs`](../../../crates/desktop/src/agent_settings/subscription.rs))
 - **sid-browser** ✅ Yes: OpenRouter key first, otherwise OpenAI key. Stored in the app data .env (required) (`crates/runner/src/main.rs:162`, `apps/views/ui/shell/settings/agent.js:67`)
 - **Chrome** — No: Cannot connect user API keys or third-party models †
 - **Edge** — No: No connection of user API keys †

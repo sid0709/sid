@@ -58,6 +58,8 @@ pub(crate) enum Event {
     Disconnected {
         connection: u64,
     },
+    /// The program that started this Sid (`sid launch`) is gone: Sid quits with it.
+    Quit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

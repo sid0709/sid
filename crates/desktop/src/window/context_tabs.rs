@@ -18,6 +18,12 @@ impl BrowserWindow {
         let blank = address == NEW_TAB;
         let other = self.tabs.open_after(id, address);
         self.tabs.pair(id, other);
+        super::drag::note(&format!(
+            "split view: paired {} with {}: {}",
+            id.value(),
+            other.value(),
+            self.tabs.split_partner(id) == Some(other)
+        ));
         self.selection_changed(window, cx);
         if blank {
             self.focus_address(window, cx);

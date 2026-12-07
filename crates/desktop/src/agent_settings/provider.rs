@@ -1,18 +1,49 @@
 //! The provider a run calls: its key and the clients of its models.
 
-use std::{env, path::Path};
+use std::{env, path::Path, time::Duration};
 
-use sid_harness::openrouter::{OpenRouter, Transport, UreqTransport};
+use sid_harness::{
+    openrouter::{OpenRouter, Transport, UreqTransport},
+    ports::{Error, Model, ModelRequest, ModelResponse},
+};
 use zeroize::Zeroizing;
 
-use super::model_key::{self, Kept, KeyProvider};
+use super::{
+    model_key::{self, Kept, KeyProvider},
+    subscription::{CALL_LIMIT, CliModel, Subscription},
+};
+
+/// A model of the run's provider, whichever that is: a key's, a model server's or a plan's.
+pub(crate) struct Engine(Box<dyn Model + Send + Sync>);
+
+impl Model for Engine {
+    fn complete(&self, request: ModelRequest) -> Result<ModelResponse, Error> {
+        self.0.complete(request)
+    }
+
+    fn complete_streaming(
+        &self,
+        request: ModelRequest,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<ModelResponse, Error> {
+        self.0.complete_streaming(request, on_text)
+    }
+
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+}
 
 #[derive(Clone)]
 pub(crate) struct ProviderConfig {
+    /// The provider whose key the calls carry. A plan carries none, and says OpenAI here, which
+    /// nothing reads while `subscription` is set.
     pub provider: KeyProvider,
     key: Zeroizing<String>,
     /// A model server of the person's own, which takes every call.
     server: Option<String>,
+    /// A plan of the person's, run through its own program in place of a key.
+    subscription: Option<Subscription>,
 }
 
 impl ProviderConfig {
@@ -22,7 +53,8 @@ impl ProviderConfig {
         Self::choose(&kept, |name| env::var(name).ok()).ok_or_else(|| {
             format!(
                 "No model key found. Put OPENROUTER_API_KEY=... (or, without it, \
-                 OPENAI_API_KEY=...) in {} (the app reads that file).",
+                 OPENAI_API_KEY=...) in {} (the app reads that file), or choose your Claude \
+                 or ChatGPT plan in Settings.",
                 env_file.display()
             )
         })
@@ -39,8 +71,24 @@ impl ProviderConfig {
                 provider,
                 key,
                 server: None,
+                subscription: None,
             })
         })
+    }
+
+    /// The agent run on a Claude or ChatGPT plan, through the person's own program of it.
+    pub(crate) fn plan(subscription: Subscription) -> Self {
+        Self {
+            provider: KeyProvider::OpenAi,
+            key: Zeroizing::new(String::new()),
+            server: None,
+            subscription: Some(subscription),
+        }
+    }
+
+    /// The plan the calls run on, when they run on one and not on a key.
+    pub(crate) fn subscription(&self) -> Option<Subscription> {
+        self.subscription
     }
 
     /// A model server of the person's own, spoken to as OpenAI's API is: Ollama, LM Studio,
@@ -64,10 +112,14 @@ impl ProviderConfig {
             provider: KeyProvider::OpenAi,
             key: Zeroizing::new(key),
             server: Some(url.as_str().trim_end_matches('/').to_owned()),
+            subscription: None,
         })
     }
 
     pub(crate) fn endpoint(&self) -> &str {
+        if self.subscription.is_some() {
+            return "";
+        }
         if let Some(server) = &self.server {
             return server;
         }
@@ -77,12 +129,32 @@ impl ProviderConfig {
         }
     }
 
-    /// A client for `model`, which asks it for no reasoning.
-    pub(crate) fn model(&self, model: &str) -> OpenRouter {
-        self.client(model, "none")
+    /// A model for `model`, which asks it for no reasoning: on the key, the server or the plan the
+    /// person set.
+    pub(crate) fn model(&self, model: &str) -> Engine {
+        self.engine(model, "none", None)
     }
 
-    /// A client for `model` that asks for the reasoning effort given; empty sends none.
+    /// A model for `model` that asks for the reasoning effort given (empty sends none) and gives
+    /// a call up after `timeout`, or after the usual time when there is none.
+    pub(crate) fn engine(&self, model: &str, reasoning: &str, timeout: Option<Duration>) -> Engine {
+        if let Some(plan) = self.subscription {
+            return Engine(Box::new(CliModel::new(
+                plan,
+                model,
+                reasoning,
+                timeout.unwrap_or(CALL_LIMIT),
+            )));
+        }
+        let transport: Box<dyn Transport + Send + Sync> = match timeout {
+            Some(limit) => Box::new(UreqTransport::with_timeout(limit)),
+            None => Box::new(UreqTransport::default()),
+        };
+        Engine(Box::new(self.client_with(model, reasoning, transport)))
+    }
+
+    /// A client for `model` that asks for the reasoning effort given; empty sends none. It speaks
+    /// to a key's provider, or to the model server: a plan has none, and uses `engine`.
     pub(crate) fn client(&self, model: &str, reasoning: &str) -> OpenRouter {
         self.client_with(model, reasoning, Box::new(UreqTransport::default()))
     }
@@ -144,5 +216,21 @@ mod tests {
         assert_eq!(local.provider, KeyProvider::OpenAi);
         assert!(ProviderConfig::local("localhost:11434").is_err());
         assert!(ProviderConfig::local("file:///tmp/model").is_err());
+    }
+
+    #[test]
+    fn a_plan_carries_no_key_and_runs_the_models_of_its_own_company() {
+        let plan = ProviderConfig::plan(Subscription::Claude);
+        assert_eq!(plan.subscription(), Some(Subscription::Claude));
+        assert_eq!(plan.endpoint(), "");
+        assert_eq!(
+            plan.model("anthropic/claude-sonnet-5.5").name(),
+            "claude-sonnet-5-5"
+        );
+        // A model of another company is answered by the plan's own standard one.
+        assert_eq!(plan.model("openai/gpt-6-luna").name(), "sonnet");
+        let local = ProviderConfig::local("http://localhost:11434/v1").unwrap();
+        assert_eq!(local.subscription(), None);
+        assert_eq!(local.model("llama3.2").name(), "llama3.2");
     }
 }

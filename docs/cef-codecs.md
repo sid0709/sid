@@ -32,7 +32,7 @@ python3 packaging/cef-build/build.py                # the official profile: PGO 
 python3 packaging/cef-build/build.py --status       # from another terminal: where it is
 ```
 
-Before starting: nothing else should be building or running (the build takes the whole Mac for most of a day, so the owner's own run of the app waits), the Mac must be plugged in, and there must be room. This repository's own `target/debug` is about 47 GB: delete that folder to make room, but not the whole of `target/`, because `.cargo/config.toml` points the `sid-harness` patch at `target/sid-harness-release.*` and every cargo command fails without it. Empty the Trash, and look at `tmutil listlocalsnapshots /` too: local Time Machine snapshots hold space that Finder does not show as free.
+Before starting: nothing else should be building or running (the build takes the whole Mac for most of a day, so the owner's own run of the app waits), the Mac must be plugged in, and there must be room. This repository's own `target/debug` is about 47 GB: delete that folder to make room if you need space. Empty the Trash, and look at `tmutil listlocalsnapshots /` too: local Time Machine snapshots hold space that Finder does not show as free.
 
 Do not install macOS, Xcode or Command Line Tools updates while it runs: Chromium stamps Xcode's build into every compile command, and an update means compiling everything again (the script stops you if Xcode changed since the folder was made; `--adopt-xcode` accepts it). Close other apps. The script wraps itself in `caffeinate`, so the Mac stays awake, and it can be stopped with Ctrl-C and started again: it goes on where it was (`gclient sync` and ninja are incremental).
 

@@ -8,6 +8,8 @@ For Windows x64, run `python3 packaging/webdriver.py win64 --output target/webdr
 
 ## Connect to Sid
 
+For tests, `sid launch --cdp` does the following for you: it starts a Sid in a temporary data folder, picks a free loopback port and prints the DevTools address (`SID_CDP_URL`), see [cli.md](cli.md). The manual way below is for attaching to a Sid you started yourself. In both, a client **attaches**: never use `chromium.launch()` or a driver that starts its own Chrome, because that is not Sid.
+
 Start Sid from a terminal with `SID_REMOTE_DEBUGGING_PORT=0` to let Chromium select an available loopback port. On macOS, for example:
 
 ```sh

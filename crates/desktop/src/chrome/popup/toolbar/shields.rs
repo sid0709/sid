@@ -47,8 +47,11 @@ pub(in crate::chrome::popup) fn shields(
         }
     }
     if !rules.enabled {
-        let turn_on = controls::mac_button("shields-turn-on", "Turn On", tones)
-            .on_click(cx.listener(|view, _, _, cx| view.turn_blocking_on(cx)));
+        let turn_on =
+            controls::mac_button("shields-turn-on", "Turn On", tones)
+                .on_click(super::listen(cx, |view, _, _, cx| {
+                    view.turn_blocking_on(cx)
+                }));
         card = card.child(note(
             "Blocking is off for every site.",
             Some(turn_on.into_any_element()),
@@ -81,7 +84,7 @@ pub(in crate::chrome::popup) fn shields(
             "Shields Settings\u{2026}",
             tones,
         )
-        .on_click(cx.listener(|view, _, window, cx| {
+        .on_click(super::listen(cx, |view, _, window, cx| {
             view.close_popup(window, cx);
             view.open_builtin(
                 "sid://settings/privacy?find=Block+ads+and+trackers",
@@ -121,7 +124,9 @@ fn site_switch(
                 .child(format!("on {site}")),
         );
     let switch = controls::switch("shields-site", on, enabled, tones).when(enabled, |switch| {
-        switch.on_click(cx.listener(move |view, _, _, cx| view.set_site_blocking(&site, !on, cx)))
+        switch.on_click(super::listen(cx, move |view, _, _, cx| {
+            view.set_site_blocking(&site, !on, cx)
+        }))
     });
     div()
         .flex()

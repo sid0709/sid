@@ -54,6 +54,12 @@ pub(super) fn draw(
     folder: &Path,
     cancelled: &AtomicBool,
 ) -> Result<Drawing, String> {
+    if provider.subscription().is_some() {
+        return Err(
+            "A plan draws no pictures. Pictures need an OpenRouter or OpenAI key, or a model server of your own."
+                .into(),
+        );
+    }
     let drawn = if provider.provider == KeyProvider::OpenAi {
         // OpenAI names its models without the vendor OpenRouter puts first.
         let model = model.strip_prefix("openai/").unwrap_or(model);

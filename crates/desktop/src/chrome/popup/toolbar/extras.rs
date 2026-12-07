@@ -17,7 +17,7 @@ fn panel(title: &'static str, palette: Palette, cx: &Context<BrowserWindow>) -> 
             .child(
                 round_button("back-to-browser-menu", 26., palette, true)
                     .child(icon("back", 12., palette.muted))
-                    .on_click(cx.listener(|view, _, window, cx| {
+                    .on_click(super::listen(cx, |view, _, window, cx| {
                         view.toggle_popup(Popup::More, window, cx)
                     })),
             )
@@ -55,11 +55,9 @@ pub(in crate::chrome::popup) fn language_picker(
                         ),
                         palette,
                     )
-                    .on_click(
-                        cx.listener(move |view, _, window, cx| {
-                            view.translate_page(code, window, cx)
-                        }),
-                    )
+                    .on_click(super::listen(cx, move |view, _, window, cx| {
+                        view.translate_page(code, window, cx)
+                    }))
                 }),
         )
 }
@@ -76,7 +74,7 @@ pub(in crate::chrome::popup) fn split_picker(
                 menu_row("split-new-tab", "plus", "New Tab", palette),
                 palette,
             )
-            .on_click(cx.listener(move |view, _, window, cx| {
+            .on_click(super::listen(cx, move |view, _, window, cx| {
                 view.open_split(current, NEW_TAB.into(), window, cx)
             })),
         )
@@ -96,7 +94,7 @@ pub(in crate::chrome::popup) fn split_picker(
                         ),
                         palette,
                     )
-                    .on_click(cx.listener(move |view, _, window, cx| {
+                    .on_click(super::listen(cx, move |view, _, window, cx| {
                         view.tabs.pair(current, id);
                         view.activate(id, window, cx);
                     }))
@@ -135,10 +133,13 @@ pub(in crate::chrome::popup) fn reading_list(
                 )
                 .when(saved, |row| row.opacity(0.48))
                 .when(!saved, |row| {
-                    actionable(row, palette).on_click(cx.listener(move |view, _, window, cx| {
-                        view.add_to_reading_list(id, window, cx);
-                        view.toggle_popup(Popup::ReadingList, window, cx);
-                    }))
+                    actionable(row, palette).on_click(super::listen(
+                        cx,
+                        move |view, _, window, cx| {
+                            view.add_to_reading_list(id, window, cx);
+                            view.toggle_popup(Popup::ReadingList, window, cx);
+                        },
+                    ))
                 }),
             )
         })
@@ -178,7 +179,8 @@ pub(in crate::chrome::popup) fn reading_list(
                                 .min_w_0(),
                                 palette,
                             )
-                            .on_click(cx.listener(
+                            .on_click(super::listen(
+                                cx,
                                 move |view, _, window, cx| {
                                     view.open_url(address.clone(), true, window, cx)
                                 },
@@ -188,7 +190,7 @@ pub(in crate::chrome::popup) fn reading_list(
                             round_button("remove-reading-item", 26., palette, true)
                                 .id(("remove-reading-item", index))
                                 .child(icon("close", 12., palette.muted))
-                                .on_click(cx.listener(move |view, _, _, cx| {
+                                .on_click(super::listen(cx, move |view, _, _, cx| {
                                     view.profile.remove_from_reading_list(&removed);
                                     view.save_profile();
                                     cx.notify();
@@ -220,7 +222,7 @@ pub(in crate::chrome::popup) fn media(
                 12.,
                 palette.ink,
             ))
-            .on_click(cx.listener(move |view, _, _, cx| {
+            .on_click(super::listen(cx, move |view, _, _, cx| {
                 let command = if playing {
                     crate::app::media::MediaCommand::Pause
                 } else {
@@ -236,7 +238,7 @@ pub(in crate::chrome::popup) fn media(
             )
             .child(div().flex_1())
             .child(toggle)
-            .on_click(cx.listener(move |view, _, window, cx| {
+            .on_click(super::listen(cx, move |view, _, window, cx| {
                 view.close_popup(window, cx);
                 view.activate(id, window, cx);
             })),

@@ -6,10 +6,7 @@ use std::collections::HashSet;
 use browser_core::{DEFAULT_AGENT_MODEL, NEW_TAB, TabId, model_id};
 use gpui::{AppContext as _, Context, Window};
 use serde_json::Value;
-use sid_harness::{
-    openrouter::OpenRouter,
-    ports::{Message, Model, ModelRequest, Role},
-};
+use sid_harness::ports::{Message, Model, ModelRequest, Role};
 
 use super::{BrowserWindow, context_tabs::site};
 use crate::agent_settings::AgentHub;
@@ -103,7 +100,7 @@ impl BrowserWindow {
 
 /// Asks the model for groups over the numbered lines, and reads its answer. The numbers are
 /// the indexes of the lines, which are looked up again by the caller.
-fn ask(client: &OpenRouter, lines: &str) -> Result<Vec<(String, Vec<usize>)>, String> {
+fn ask(client: &dyn Model, lines: &str) -> Result<Vec<(String, Vec<usize>)>, String> {
     let response = client
         .complete(ModelRequest {
             messages: vec![

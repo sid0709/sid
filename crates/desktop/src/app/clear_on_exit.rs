@@ -68,7 +68,10 @@ pub(super) fn clear(cx: &App) {
         if let Err(error) = remove(&data.join("history.jsonl")) {
             eprintln!("Sid: could not delete the history of profile {id}: {error}");
         }
-        for name in [crate::history_index::FILE_NAME, "history-text.sqlite3-journal"] {
+        for name in [
+            crate::history_index::FILE_NAME,
+            "history-text.sqlite3-journal",
+        ] {
             if let Err(error) = remove(&data.join(name)) {
                 eprintln!("Sid: could not delete the page text index of profile {id}: {error}");
             }

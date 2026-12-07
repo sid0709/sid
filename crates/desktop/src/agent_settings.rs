@@ -6,6 +6,7 @@ mod catalog;
 mod migration;
 pub(crate) mod model_key;
 mod provider;
+pub(crate) mod subscription;
 
 use std::{
     io,
@@ -24,7 +25,8 @@ use zeroize::Zeroizing;
 
 pub(crate) use catalog::CatalogModel;
 pub(crate) use model_key::KeyProvider;
-pub(crate) use provider::ProviderConfig;
+pub(crate) use provider::{Engine, ProviderConfig};
+pub(crate) use subscription::{Status as PlanStatus, Subscription};
 
 #[derive(Clone)]
 pub(crate) struct AgentHub(Arc<Shared>);
@@ -33,6 +35,7 @@ struct Shared {
     root: PathBuf,
     settings: Mutex<AgentSettings>,
     catalog: Mutex<catalog::Catalog>,
+    plans: Mutex<Plans>,
     key_result: Mutex<Option<KeyResult>>,
     revision: AtomicU64,
     writer: mpsc::Sender<Write>,
@@ -51,6 +54,32 @@ pub(crate) struct KeyResult {
     pub request: String,
     pub ok: bool,
     pub message: String,
+}
+
+/// What the programs of the plans said when they were last asked.
+struct Plans {
+    states: Vec<(Subscription, PlanStatus)>,
+    asked: bool,
+    asking: bool,
+}
+
+impl Plans {
+    fn new() -> Self {
+        Self {
+            states: Subscription::ALL
+                .into_iter()
+                .map(|plan| (plan, PlanStatus::Checking))
+                .collect(),
+            asked: false,
+            asking: false,
+        }
+    }
+
+    fn set(&mut self, plan: Subscription, status: PlanStatus) {
+        if let Some((_, kept)) = self.states.iter_mut().find(|(known, _)| *known == plan) {
+            *kept = status;
+        }
+    }
 }
 
 pub(crate) struct CatalogState {
@@ -115,6 +144,7 @@ impl AgentHub {
             root: root.to_path_buf(),
             settings: Mutex::new(settings),
             catalog: Mutex::new(catalog::Catalog::read(&root.join("openrouter-models.json"))),
+            plans: Mutex::new(Plans::new()),
             key_result: Mutex::new(None),
             revision: AtomicU64::new(1),
             writer,
@@ -182,12 +212,62 @@ impl AgentHub {
         model_key::kept(&self.env_file())
     }
 
+    /// What the agent runs on: a model server of the person's own when one is set, else the plan
+    /// they chose, else a key.
     pub(crate) fn provider(&self) -> Result<ProviderConfig, String> {
-        let server = self.settings().local_server;
-        if !server.trim().is_empty() {
-            return ProviderConfig::local(&server);
+        let settings = self.settings();
+        if !settings.local_server.trim().is_empty() {
+            return ProviderConfig::local(&settings.local_server);
+        }
+        if let Some(plan) = Subscription::from_key(&settings.subscription) {
+            return Ok(ProviderConfig::plan(plan));
         }
         ProviderConfig::find(&self.env_file())
+    }
+
+    /// What each plan's program said when it was last asked.
+    pub(crate) fn plans(&self) -> Vec<(Subscription, PlanStatus)> {
+        lock(&self.0.plans).states.clone()
+    }
+
+    /// Asks the programs of the plans whether they are there and signed in, once per launch, or
+    /// again when forced. The answer comes on a thread of its own, and the windows are told.
+    pub(crate) fn refresh_plans(&self, force: bool) {
+        {
+            let mut plans = lock(&self.0.plans);
+            if plans.asking || (!force && plans.asked) {
+                return;
+            }
+            plans.asking = true;
+            for plan in Subscription::ALL {
+                plans.set(plan, PlanStatus::Checking);
+            }
+        }
+        self.touch();
+        let hub = self.clone();
+        let spawned = thread::Builder::new()
+            .name("sid-plan-status".into())
+            .spawn(move || {
+                for plan in Subscription::ALL {
+                    let status = subscription::probe(plan);
+                    lock(&hub.0.plans).set(plan, status);
+                    hub.touch();
+                }
+                let mut plans = lock(&hub.0.plans);
+                plans.asking = false;
+                plans.asked = true;
+                drop(plans);
+                hub.touch();
+            });
+        if let Err(error) = spawned {
+            let mut plans = lock(&self.0.plans);
+            for plan in Subscription::ALL {
+                plans.set(plan, PlanStatus::Failed(error.to_string()));
+            }
+            plans.asking = false;
+            drop(plans);
+            self.touch();
+        }
     }
 
     pub(crate) fn key_result(&self) -> Option<KeyResult> {
@@ -326,6 +406,52 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(kept.quick, "a/quick");
+    }
+
+    #[test]
+    fn a_chosen_plan_carries_the_agent_unless_a_server_of_their_own_is_set() {
+        let temp = tempfile::tempdir().unwrap();
+        let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+        let carried_by =
+            |hub: &AgentHub| hub.provider().ok().and_then(|found| found.subscription());
+        assert_eq!(carried_by(&hub), None, "no plan is chosen");
+        hub.change(|settings| settings.subscription = "claude".into());
+        assert_eq!(carried_by(&hub), Some(Subscription::Claude));
+        hub.change(|settings| settings.subscription = "grok".into());
+        assert_eq!(carried_by(&hub), None, "a plan Sid does not know is none");
+        hub.change(|settings| {
+            settings.subscription = "chatgpt".into();
+            settings.local_server = "http://localhost:11434/v1".into();
+        });
+        assert_eq!(carried_by(&hub), None, "their own server takes every call");
+        hub.change(|settings| settings.local_server = String::new());
+        model_key::keep(
+            Some("sk-test-key-1234"),
+            KeyProvider::OpenAi,
+            &hub.env_file(),
+        )
+        .unwrap();
+        assert_eq!(
+            carried_by(&hub),
+            Some(Subscription::ChatGpt),
+            "a plan comes before a key"
+        );
+        hub.change(|settings| settings.subscription = String::new());
+        assert_eq!(carried_by(&hub), None);
+        assert!(hub.provider().is_ok(), "the key carries it again");
+    }
+
+    #[test]
+    fn the_plans_are_not_known_until_their_programs_have_been_asked() {
+        let temp = tempfile::tempdir().unwrap();
+        let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+        let plans = hub.plans();
+        assert_eq!(plans.len(), Subscription::ALL.len());
+        assert!(
+            plans
+                .iter()
+                .all(|(_, status)| *status == PlanStatus::Checking)
+        );
     }
 
     #[test]

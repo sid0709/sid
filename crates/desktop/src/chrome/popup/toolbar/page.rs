@@ -35,7 +35,7 @@ pub(super) fn page_actions(
                 .child(hint(if mac { "⌘D" } else { "Ctrl+D" }, palette))
                 .when(!on_page, |row| row.opacity(0.48))
                 .when(on_page, |row| {
-                    actionable(row, palette).on_click(cx.listener(|view, _, window, cx| {
+                    actionable(row, palette).on_click(super::listen(cx, |view, _, window, cx| {
                         view.toggle_bookmark(cx);
                         view.close_popup(window, cx);
                     }))
@@ -55,7 +55,7 @@ pub(super) fn page_actions(
                     ),
                     palette,
                 )
-                .on_click(cx.listener(move |view, _, window, cx| {
+                .on_click(super::listen(cx, move |view, _, window, cx| {
                     view.tabs.toggle_pin(id);
                     view.close_popup(window, cx);
                 })),
@@ -73,13 +73,16 @@ pub(super) fn page_actions(
                 )
                 .when(tab.pinned, |row| row.opacity(0.48))
                 .when(!tab.pinned, |row| {
-                    actionable(row, palette).on_click(cx.listener(move |view, _, window, cx| {
-                        if paired {
-                            view.separate_split(id, window, cx);
-                        } else {
-                            view.toggle_popup(Popup::SplitPicker(id), window, cx);
-                        }
-                    }))
+                    actionable(row, palette).on_click(super::listen(
+                        cx,
+                        move |view, _, window, cx| {
+                            if paired {
+                                view.separate_split(id, window, cx);
+                            } else {
+                                view.toggle_popup(Popup::SplitPicker(id), window, cx);
+                            }
+                        },
+                    ))
                 }),
             )
         })
@@ -87,8 +90,9 @@ pub(super) fn page_actions(
             menu_row("find-page", "document-search", "Find in Page…", palette)
                 .when(!on_page, |row| row.opacity(0.48))
                 .when(on_page, |row| {
-                    actionable(row, palette)
-                        .on_click(cx.listener(|view, _, window, cx| view.show_find(window, cx)))
+                    actionable(row, palette).on_click(super::listen(cx, |view, _, window, cx| {
+                        view.show_find(window, cx)
+                    }))
                 }),
         )
         .children(translation_rows(browser, palette, cx))
@@ -96,7 +100,7 @@ pub(super) fn page_actions(
             menu_row("print", "printer", "Print…", palette)
                 .when(!on_page, |row| row.opacity(0.48))
                 .when(on_page, |row| {
-                    actionable(row, palette).on_click(cx.listener(|view, _, window, cx| {
+                    actionable(row, palette).on_click(super::listen(cx, |view, _, window, cx| {
                         view.close_popup(window, cx);
                         view.command(NavigationCommand::Print);
                     }))
@@ -107,7 +111,7 @@ pub(super) fn page_actions(
                 .child(hint(if mac { "⇧⌘C" } else { "Ctrl+Shift+C" }, palette))
                 .when(!on_page, |row| row.opacity(0.48))
                 .when(on_page, |row| {
-                    actionable(row, palette).on_click(cx.listener(|view, _, window, cx| {
+                    actionable(row, palette).on_click(super::listen(cx, |view, _, window, cx| {
                         view.copy_address(cx);
                         view.close_popup(window, cx);
                     }))
@@ -136,7 +140,7 @@ fn translation_rows(
         )
         .when(!enabled, |row| row.opacity(0.48))
         .when(enabled, |row| {
-            actionable(row, palette).on_click(cx.listener(move |view, _, window, cx| {
+            actionable(row, palette).on_click(super::listen(cx, move |view, _, window, cx| {
                 if translating {
                     view.restore_original_page(window, cx);
                 } else {
@@ -153,7 +157,7 @@ fn translation_rows(
         .child(chevron(palette))
         .when(!enabled, |row| row.opacity(0.48))
         .when(enabled, |row| {
-            actionable(row, palette).on_click(cx.listener(|view, _, window, cx| {
+            actionable(row, palette).on_click(super::listen(cx, |view, _, window, cx| {
                 view.toggle_popup(Popup::TranslateLanguages, window, cx);
             }))
         }),
@@ -178,8 +182,9 @@ fn zoom_row(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
         .child(icon("zoom", 16., palette.muted))
         .child(div().flex_1().min_w_0().truncate().child("Zoom"))
         .child(
-            control("zoom-out", "minus", zoom.is_some_and(|zoom| zoom > 25))
-                .on_click(cx.listener(|view, _, _, cx| view.change_zoom(Some(false), cx))),
+            control("zoom-out", "minus", zoom.is_some_and(|zoom| zoom > 25)).on_click(
+                super::listen(cx, |view, _, _, cx| view.change_zoom(Some(false), cx)),
+            ),
         )
         .child(
             div()
@@ -191,19 +196,24 @@ fn zoom_row(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindo
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(format!("{}%", zoom.unwrap_or(100)))
                 .when(zoom.is_some(), |label| {
-                    actionable(label, palette)
-                        .on_click(cx.listener(|view, _, _, cx| view.change_zoom(None, cx)))
+                    actionable(label, palette).on_click(super::listen(cx, |view, _, _, cx| {
+                        view.change_zoom(None, cx)
+                    }))
                 }),
         )
         .child(
-            control("zoom-in", "plus", zoom.is_some_and(|zoom| zoom < 500))
-                .on_click(cx.listener(|view, _, _, cx| view.change_zoom(Some(true), cx))),
+            control("zoom-in", "plus", zoom.is_some_and(|zoom| zoom < 500)).on_click(
+                super::listen(cx, |view, _, _, cx| view.change_zoom(Some(true), cx)),
+            ),
         )
         .child(div().w(px(1.)).h(px(20.)).flex_none().bg(rgb(palette.line)))
-        .child(control("fullscreen", "expand", true).on_click(cx.listener(
-            |view, _, window, cx| {
-                view.close_popup(window, cx);
-                window.toggle_fullscreen();
-            },
-        )))
+        .child(
+            control("fullscreen", "expand", true).on_click(super::listen(
+                cx,
+                |view, _, window, cx| {
+                    view.close_popup(window, cx);
+                    window.toggle_fullscreen();
+                },
+            )),
+        )
 }

@@ -3,7 +3,7 @@
 //! at its edge. Plain numbers in, plain answers out, so each can be checked without a window.
 
 use browser_core::{DropAt, TabId};
-use gpui::{Bounds, Pixels, Point, px};
+use gpui::{Bounds, Pixels, Point, point, px, size};
 
 /// How far the pointer moves from where it was pressed before the press is a drag and not a click.
 /// A hand on a trackpad moves a little while it clicks.
@@ -12,6 +12,13 @@ pub(crate) const DRAG_DISTANCE: f32 = 5.;
 /// How far from the strip the pointer may be and still be dropping the tab into it. Beyond it a
 /// release takes the tab out of the strip, into a window of its own or into another window.
 pub(crate) const DETACH_DISTANCE: f32 = 40.;
+
+/// The same for the strip across the top, above and under it. The window's toolbar lies right
+/// under that strip, and the reach above counts from the top of the window, so a tab pulled
+/// down by the 40 px of the sidebar's reach had not left the strip until it was far down the
+/// toolbar, and a release there only put it back in its place. Chrome takes a tab out of its strip
+/// after about this much.
+pub(crate) const STRIP_DETACH_DISTANCE: f32 = 18.;
 
 /// How far from another window's strip a tab may be let go and still be dropped into it.
 pub(crate) const OVER_STRIP: f32 = 12.;
@@ -75,9 +82,26 @@ pub(crate) fn is_drag(pressed: Point<Pixels>, now: Point<Pixels>) -> bool {
     dx.hypot(dy) >= DRAG_DISTANCE
 }
 
-/// Whether the pointer is near enough to the strip for a release to drop the tab into it.
-pub(crate) fn in_reach(strip: Bounds<Pixels>, pointer: Point<Pixels>) -> bool {
-    strip.dilate(px(DETACH_DISTANCE)).contains(&pointer)
+/// Whether the pointer is near enough to the strip for a release to drop the tab into it. `across`
+/// is whether the strip is the one across the top of the window, which is let go of sooner above
+/// and under it (`STRIP_DETACH_DISTANCE`).
+pub(crate) fn in_reach(strip: Bounds<Pixels>, pointer: Point<Pixels>, across: bool) -> bool {
+    let (along, over) = (
+        px(DETACH_DISTANCE),
+        px(if across {
+            STRIP_DETACH_DISTANCE
+        } else {
+            DETACH_DISTANCE
+        }),
+    );
+    Bounds::new(
+        point(strip.origin.x - along, strip.origin.y - over),
+        size(
+            strip.size.width + along + along,
+            strip.size.height + over + over,
+        ),
+    )
+    .contains(&pointer)
 }
 
 /// Whether the pointer is over a strip, as far as a tab dropped from another window is concerned.
@@ -234,17 +258,33 @@ mod tests {
     #[test]
     fn a_tab_is_taken_out_of_the_strip_beyond_the_reach() {
         let strip = cell(0., 0., 1000., 44.);
-        assert!(in_reach(strip, at(500., 20.)));
+        assert!(in_reach(strip, at(500., 20.), false));
         // Above the window and under the strip, up to the reach.
-        assert!(in_reach(strip, at(500., -39.)));
-        assert!(in_reach(strip, at(500., 83.)));
-        assert!(!in_reach(strip, at(500., -41.)));
-        assert!(!in_reach(strip, at(500., 85.)));
+        assert!(in_reach(strip, at(500., -39.), false));
+        assert!(in_reach(strip, at(500., 83.), false));
+        assert!(!in_reach(strip, at(500., -41.), false));
+        assert!(!in_reach(strip, at(500., 85.), false));
         // Beside it, as the sidebar's column lies.
         let column = cell(0., 100., 248., 600.);
-        assert!(in_reach(column, at(280., 300.)));
-        assert!(!in_reach(column, at(300., 300.)));
-        assert!(!in_reach(column, at(100., 800.)));
+        assert!(in_reach(column, at(280., 300.), false));
+        assert!(!in_reach(column, at(300., 300.), false));
+        assert!(!in_reach(column, at(100., 800.), false));
+    }
+
+    /// A tab pulled down out of the strip across the top has left it after a short way, well
+    /// before it is far down the toolbar under it; along the strip the reach is the same.
+    #[test]
+    fn a_tab_pulled_down_from_the_strip_across_the_top_leaves_it_sooner() {
+        let strip = cell(0., 0., 1000., 50.);
+        assert!(in_reach(strip, at(500., 25.), true));
+        assert!(in_reach(strip, at(500., 50. + 17.), true));
+        assert!(!in_reach(strip, at(500., 50. + 19.), true));
+        assert!(!in_reach(strip, at(500., -19.), true));
+        // The same pull in a sidebar's column is still the strip's old reach.
+        assert!(in_reach(strip, at(500., 50. + 30.), false));
+        // Along the strip, past its ends, the reach is the usual one.
+        assert!(in_reach(strip, at(1039., 25.), true));
+        assert!(!in_reach(strip, at(1041., 25.), true));
     }
 
     #[test]

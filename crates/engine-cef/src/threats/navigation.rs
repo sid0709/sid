@@ -145,7 +145,9 @@ wrap_task! {
                 return;
             }
             match wait.pending.poll() {
-                Ok(Some(matched)) if wait.reporter.warn(wait.ticket, &wait.address, matched, &wait.visited) => {
+                Ok(Some(matched)) if wait.pending.deliver(|| {
+                    wait.reporter.warn(wait.ticket, &wait.address, matched, &wait.visited)
+                }) => {
                     self.callback.cancel();
                     return;
                 }
@@ -156,5 +158,45 @@ wrap_task! {
             }
             self.callback.cont();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use browser_core::{Tabs, Threat};
+
+    #[test]
+    fn web_risk_navigation_cannot_warn_for_a_replaced_address_or_tab() {
+        let mut tabs = Tabs::default();
+        let address = "https://warning-test.example/path";
+        let tab = tabs.open(address.into());
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let reporter = NavigationReporter::new(tab, sender);
+        let visited = Visited::default();
+        let matched = web_risk::Match {
+            threat: Threat::Malware,
+            expires: UNIX_EPOCH.elapsed().unwrap().as_secs() + 60,
+        };
+        reporter.navigate(address);
+        let stale = reporter.ticket(address).unwrap();
+        reporter.navigate("https://ordinary-test.example/");
+        assert!(!reporter.warn(stale, address, matched, &visited));
+        assert!(receiver.try_recv().is_err());
+
+        reporter.navigate(address);
+        let current = reporter.ticket(address).unwrap();
+        let next = tabs.open(address.into());
+        let (sender, next_receiver) = std::sync::mpsc::channel();
+        reporter.retarget(next, sender);
+        assert!(!reporter.warn(current, address, matched, &visited));
+        assert!(next_receiver.try_recv().is_err());
+
+        reporter.navigate(address);
+        let current = reporter.ticket(address).unwrap();
+        assert!(reporter.warn(current, address, matched, &visited));
+        assert!(
+            matches!(next_receiver.try_recv(), Ok(EngineEvent::Dangerous { tab, .. }) if tab == next)
+        );
     }
 }

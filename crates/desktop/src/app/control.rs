@@ -33,6 +33,9 @@ struct Allowed {
 
 pub(crate) struct ControlHub {
     data: PathBuf,
+    /// A program owns this Sid (`sid launch`): it runs in a data folder of its own, listens
+    /// from the start, asks nobody, and writes no approvals. See `browser_core::automation`.
+    automation: bool,
     allowed: Arc<Mutex<Allowed>>,
     server: Option<Server>,
     sender: mpsc::Sender<Event>,
@@ -53,10 +56,22 @@ impl ControlHub {
     /// Reads the switch and approvals, and listens when the switch is on.
     pub(super) fn install(data: &Path, cx: &mut App) {
         let (sender, events) = mpsc::channel();
-        let approvals = Approvals::load(&data.join("control.json"));
+        let automation = browser_core::automation();
+        let approvals = if automation {
+            Approvals {
+                enabled: true,
+                allowed: Vec::new(),
+            }
+        } else {
+            Approvals::load(&data.join("control.json"))
+        };
         let enabled = approvals.enabled;
+        if automation {
+            watch_launcher(sender.clone());
+        }
         let mut hub = Self {
             data: data.to_path_buf(),
+            automation,
             allowed: Arc::new(Mutex::new(Allowed {
                 approvals,
                 until_quit: HashSet::new(),
@@ -75,9 +90,12 @@ impl ControlHub {
 
     fn listen(&mut self) {
         let allowed = self.allowed.clone();
+        let automation = self.automation;
         let check = Arc::new(move |program: &Program| {
             let allowed = lock(&allowed);
-            allowed.approvals.allows(program) || allowed.until_quit.contains(&program.path)
+            automation
+                || allowed.approvals.allows(program)
+                || allowed.until_quit.contains(&program.path)
         });
         match Server::start(&server::socket_path(&self.data), self.sender.clone(), check) {
             Ok(server) => {
@@ -102,8 +120,12 @@ impl ControlHub {
             .collect()
     }
 
-    /// The names of the programs connected now, once each.
+    /// The names of the programs connected now, once each. An owned Sid names none: the program
+    /// that started it is not a stranger to announce.
     pub(crate) fn connected_programs(&self) -> Vec<String> {
+        if self.automation {
+            return Vec::new();
+        }
         let mut names: Vec<String> = self
             .connected
             .values()
@@ -115,6 +137,10 @@ impl ControlHub {
     }
 
     fn save(&self) -> Result<(), String> {
+        // An owned Sid keeps nothing: its data folder may be thrown away with it.
+        if self.automation {
+            return Ok(());
+        }
         lock(&self.allowed)
             .approvals
             .save(&self.data.join("control.json"))
@@ -225,6 +251,7 @@ pub(super) fn poll(cx: &mut App) {
                 cx.global_mut::<ControlHub>().connected.remove(&connection);
                 changed = true;
             }
+            Event::Quit => super::request_quit(cx),
             Event::Request { request, reply, .. } => {
                 let id = request.id;
                 let answer = move |result: Result<Value, String>| {
@@ -363,6 +390,15 @@ fn find_tab(name: &str, cx: &App) -> Option<(WindowHandle<BrowserWindow>, browse
 fn handle(method: &str, params: Value, reply: Reply, cx: &mut App) {
     match method {
         "tabs" => reply(Ok(list_tabs(cx))),
+        "status" => reply(Ok(status(cx))),
+        "quit" if cx.global::<ControlHub>().automation => {
+            // Answered first: the app is on its way out when the answer is read.
+            reply(Ok(json!({ "quitting": true })));
+            super::request_quit(cx);
+        }
+        "quit" => reply(Err(
+            "Only a Sid started with sid launch can be quit from the command line.".into(),
+        )),
         "open" if params["tab"].is_null() || params["new_tab"] == true => {
             let Some(address) = web_address(&params["url"]) else {
                 return reply(Err("Give a web address (http or https).".into()));
@@ -397,6 +433,41 @@ fn handle(method: &str, params: Value, reply: Reply, cx: &mut App) {
             });
         }
     }
+}
+
+/// What `sid status` shows: which Sid answers, and whether a program owns it.
+fn status(cx: &App) -> Value {
+    let hub = cx.global::<ControlHub>();
+    let tabs = list_tabs(cx);
+    json!({
+        "sid": env!("CARGO_PKG_VERSION"),
+        "pid": std::process::id(),
+        "automation": hub.automation,
+        "data_dir": hub.data.display().to_string(),
+        "windows": regular_windows(cx).len(),
+        "tabs": tabs.as_array().map_or(0, Vec::len),
+        "cdp_port": browser_core::remote_debugging_port().filter(|port| *port > 0),
+    })
+}
+
+/// Quits Sid when the `sid launch` that started it is gone (killed, crashed): an owned Sid
+/// never outlives its owner, unless it was launched with `--detach` (no owner is named then).
+fn watch_launcher(sender: mpsc::Sender<Event>) {
+    let Some(owner) = std::env::var("SID_AUTOMATION_PARENT")
+        .ok()
+        .and_then(|text| text.trim().parse::<i32>().ok())
+        .filter(|pid| *pid > 1)
+    else {
+        return;
+    };
+    let _ = std::thread::Builder::new()
+        .name("sid-launcher-watch".into())
+        .spawn(move || {
+            while crate::control::launch::process_exists(owner) {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            }
+            let _ = sender.send(Event::Quit);
+        });
 }
 
 fn list_tabs(cx: &App) -> Value {

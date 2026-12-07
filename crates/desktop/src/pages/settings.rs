@@ -18,8 +18,8 @@ mod display;
 mod downloads;
 mod extensions;
 mod find;
-mod gestures;
 mod fingerprint;
+mod gestures;
 mod history_days;
 mod icons;
 mod languages;
@@ -40,10 +40,10 @@ mod sections;
 mod shields;
 mod start_page;
 mod system;
-mod tor;
 mod tasks;
 mod text;
 pub(super) mod theme;
+mod tor;
 mod transfer;
 mod vault;
 mod web_apps;
@@ -176,8 +176,8 @@ pub(super) fn page(
     // the page, so inplace.js runs them again when the page is shown in place, and ends them when
     // another page is.
     let mut page_scripts = String::new();
-    for script in [agent_script, vault_script, collections_script, extra_script]
-        .map(crate::locale::script)
+    for script in
+        [agent_script, vault_script, collections_script, extra_script].map(crate::locale::script)
     {
         if !script.is_empty() {
             write!(page_scripts, "<script data-page>{script}</script>").unwrap();

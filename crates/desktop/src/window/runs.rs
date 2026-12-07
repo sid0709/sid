@@ -54,6 +54,7 @@ struct BackgroundRun {
     paused: Arc<AtomicBool>,
     deferred: Option<Event>,
     approval: Option<Approval>,
+    next_approval: u64,
     questions: HashSet<String>,
     step: String,
     failure: Option<String>,
@@ -65,6 +66,7 @@ enum Decision {
 }
 
 struct Approval {
+    id: u64,
     text: String,
     address: String,
     decision: Decision,
@@ -271,6 +273,7 @@ impl BrowserWindow {
                     paused,
                     deferred: None,
                     approval: None,
+                    next_approval: 0,
                     questions: HashSet::new(),
                     step: t("Preparing the task").into(),
                     failure: None,
@@ -387,7 +390,7 @@ impl BrowserWindow {
         }
     }
 
-    fn answer_parallel_run(&mut self, tab: TabId, allow: bool, cx: &mut Context<Self>) {
+    fn answer_parallel_run(&mut self, tab: TabId, id: u64, allow: bool, cx: &mut Context<Self>) {
         let address = self
             .tabs
             .iter()
@@ -399,7 +402,7 @@ impl BrowserWindow {
         if task.paused.load(Ordering::Acquire) {
             return;
         }
-        if let Some(question) = task.approval.take() {
+        if let Some(question) = take_approval(&mut task.approval, id) {
             let allow =
                 allow && approval_is_current(address.as_deref(), &question.address, &task.sites);
             match question.decision {
@@ -417,6 +420,10 @@ impl BrowserWindow {
             cx.notify();
         }
     }
+}
+
+fn take_approval(pending: &mut Option<Approval>, id: u64) -> Option<Approval> {
+    pending.take_if(|approval| approval.id == id)
 }
 
 pub(super) fn approval_is_current(
@@ -515,11 +522,11 @@ impl BackgroundRun {
                         continue;
                     }
                     if question.needs_decision() && !question.tool && self.approval.is_none() {
-                        self.approval = Some(Approval {
-                            text: question.text,
-                            address: address.clone(),
-                            decision: Decision::Question(question.id),
-                        });
+                        self.ask(
+                            question.text,
+                            address.clone(),
+                            Decision::Question(question.id),
+                        );
                     } else {
                         let _ = self.run.send(Command::Skip(question.id));
                     }
@@ -551,12 +558,22 @@ impl BackgroundRun {
         let Ok(request) = self.asks.try_recv() else {
             return false;
         };
-        self.approval = Some(Approval {
-            text: format!("{} · {}", t(request.ask.words()), request.detail),
-            address: request.page,
-            decision: Decision::Browser(request.reply),
-        });
+        self.ask(
+            format!("{} · {}", t(request.ask.words()), request.detail),
+            request.page,
+            Decision::Browser(request.reply),
+        );
         true
+    }
+
+    fn ask(&mut self, text: String, address: String, decision: Decision) {
+        self.next_approval += 1;
+        self.approval = Some(Approval {
+            id: self.next_approval,
+            text,
+            address,
+            decision,
+        });
     }
 }
 
@@ -589,6 +606,19 @@ mod tests {
         assert!(!approval_is_current(None, original, &sites));
         let outside = "https://other.example/forms";
         assert!(!approval_is_current(Some(outside), outside, &sites));
+    }
+
+    #[test]
+    fn a_delayed_click_cannot_consume_the_next_approval() {
+        let mut waiting = Some(Approval {
+            id: 2,
+            text: String::new(),
+            address: "https://example.org/".into(),
+            decision: Decision::Question("new-question".into()),
+        });
+        assert!(take_approval(&mut waiting, 1).is_none());
+        assert!(take_approval(&mut waiting, 2).is_some());
+        assert!(take_approval(&mut waiting, 2).is_none());
     }
 
     #[test]

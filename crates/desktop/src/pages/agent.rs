@@ -9,7 +9,9 @@ use engine_cef::InternalPage;
 use serde_json::{Value, json};
 use zeroize::Zeroizing;
 
-use crate::agent_settings::{AgentHub, KeyProvider, KeyResult, model_key};
+use crate::agent_settings::{
+    AgentHub, KeyProvider, KeyResult, PlanStatus, Subscription, model_key, subscription::Login,
+};
 
 use super::{Pages, State};
 
@@ -44,6 +46,12 @@ pub(super) struct AgentView {
     pub key_result: Option<KeyResult>,
     /// The folder the runs are kept in.
     pub runs: Option<std::path::PathBuf>,
+    /// The plan the person chose to run the agent on, in place of a key.
+    pub subscription: Option<Subscription>,
+    /// What the program of each plan said when it was last asked.
+    pub plans: Vec<(Subscription, PlanStatus)>,
+    /// Whether a model server of their own is set, which takes every call.
+    pub server: bool,
     catalog: CatalogSummary,
 }
 
@@ -63,9 +71,13 @@ impl AgentView {
             .filter_map(|provider| Some((provider, model_key::masked(keys.get(provider)?))))
             .collect();
         let catalog = hub.catalog();
+        let settings = hub.settings();
         Self {
             runs: (!incognito).then(|| hub.runs_folder()),
-            settings: hub.settings(),
+            subscription: Subscription::from_key(&settings.subscription),
+            plans: hub.plans(),
+            server: !settings.local_server.trim().is_empty(),
+            settings,
             running,
             show_panel,
             incognito,
@@ -94,6 +106,12 @@ impl AgentView {
 
     /// Which key the agent runs on, and the other one kept beside it.
     pub(super) fn key_status(&self) -> String {
+        if let Some(plan) = self.subscription.filter(|_| !self.server) {
+            return crate::locale::phrase(
+                "The agent runs on your {} plan. A key is used when you stop using the plan.",
+                &[&plan.title()],
+            );
+        }
         let Some((provider, masked)) = self
             .in_use
             .and_then(|provider| Some((provider, self.masked(provider)?)))
@@ -141,6 +159,7 @@ impl AgentView {
                 "kept": self.kept.iter().map(|(provider, _)| provider.key()).collect::<Vec<_>>(),
                 "inUse": self.in_use.map(KeyProvider::key),
             },
+            "plans": self.plans_json(),
             "keyResult": self.key_result.as_ref().map(|result| json!({
                 "request": result.request,
                 "ok": result.ok,
@@ -153,6 +172,63 @@ impl AgentView {
                 "count": self.catalog.count,
             },
         })
+    }
+}
+
+impl AgentView {
+    /// What the page shows of the plans: which one runs the agent, and what each one's program
+    /// said, in the words the page shows, so that the page's script holds none of its own.
+    fn plans_json(&self) -> Value {
+        let chosen = self.subscription.filter(|_| !self.server);
+        json!({
+            "chosen": chosen.map(Subscription::key),
+            "server": self.server,
+            "items": self.plans.iter().map(|(plan, status)| json!({
+                "key": plan.key(),
+                "title": plan.title(),
+                "status": plan_state(status),
+                "detail": plan_detail(*plan, status),
+            })).collect::<Vec<_>>(),
+        })
+    }
+}
+
+/// How the page's script tells the states of a plan apart.
+fn plan_state(status: &PlanStatus) -> &'static str {
+    match status {
+        PlanStatus::Checking => "checking",
+        PlanStatus::Missing => "missing",
+        PlanStatus::SignedOut => "signedOut",
+        PlanStatus::Ready(_) => "ready",
+        PlanStatus::Failed(_) => "failed",
+    }
+}
+
+/// What a plan's program said, as a sentence for the person.
+pub(super) fn plan_detail(plan: Subscription, status: &PlanStatus) -> String {
+    use crate::locale::phrase;
+    let program = plan.program_title();
+    match status {
+        PlanStatus::Checking => phrase("Looking for {}…", &[&program]),
+        PlanStatus::Missing => phrase(
+            "{} was not found on this computer. Install it, sign in with “{}”, then check again.",
+            &[&program, &plan.sign_in()],
+        ),
+        PlanStatus::SignedOut => phrase(
+            "{} is there, but you are not signed in. Run “{}” in a terminal, then check again.",
+            &[&program, &plan.sign_in()],
+        ),
+        PlanStatus::Ready(Login::Plan(Some(name))) => {
+            phrase("Signed in with {} {}.", &[&plan.title(), name])
+        }
+        PlanStatus::Ready(Login::Plan(None)) => {
+            phrase("Signed in with your {} plan.", &[&plan.title()])
+        }
+        PlanStatus::Ready(Login::Key) => phrase(
+            "{} is signed in with an API key, not a plan: its calls are billed to that key.",
+            &[&program],
+        ),
+        PlanStatus::Failed(why) => phrase("{} could not be checked: {}", &[&program, why]),
     }
 }
 
@@ -202,6 +278,14 @@ fn change(hub: &AgentHub, name: &str, field: &dyn Fn(&str) -> String) -> Option<
                 _ => return None,
             };
             hub.change(|settings| *slot(settings) = value);
+        }
+        "subscription" => {
+            let value = field("value");
+            let plan = match value.trim() {
+                "" => String::new(),
+                chosen => Subscription::from_key(chosen)?.key().to_owned(),
+            };
+            hub.change(|settings| settings.subscription = plan);
         }
         "text" => {
             let value = field("value");
@@ -289,6 +373,12 @@ impl Pages {
                 drop(state);
                 return answer(200, &catalog_json(&hub, &field("version")));
             }
+            "plans" => match field("action").as_str() {
+                "open" => hub.refresh_plans(false),
+                "refresh" => hub.refresh_plans(true),
+                "read" => {}
+                _ => return refused(400, "The plans were not asked for."),
+            },
             "key-keep" => {
                 let provider = KeyProvider::from_key(&field("provider"));
                 let key = key.map(|key| Zeroizing::new(key.trim().to_owned()));
@@ -388,6 +478,83 @@ mod tests {
         assert_eq!(settings.deep, "");
         assert!(apply("model", &[("role", "quick"), ("value", "")]).is_some());
         assert_eq!(hub.settings().quick, "");
+    }
+
+    #[test]
+    fn the_page_chooses_a_plan_only_among_those_it_knows() {
+        let temp = tempfile::tempdir().unwrap();
+        let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+        let apply = |value: &str| change(&hub, "subscription", &fields(&[("value", value)]));
+        assert!(apply("claude").is_some());
+        assert_eq!(hub.settings().subscription, "claude");
+        assert!(apply("grok").is_none());
+        assert_eq!(
+            hub.settings().subscription,
+            "claude",
+            "an unknown plan changes nothing"
+        );
+        assert!(apply(" chatgpt ").is_some());
+        assert_eq!(hub.settings().subscription, "chatgpt");
+        assert!(apply("").is_some());
+        assert_eq!(hub.settings().subscription, "");
+    }
+
+    #[test]
+    fn the_page_tells_what_each_plan_said_and_which_one_carries_the_agent() {
+        let view = AgentView {
+            subscription: Some(Subscription::Claude),
+            plans: vec![
+                (
+                    Subscription::Claude,
+                    PlanStatus::Ready(Login::Plan(Some("Max".into()))),
+                ),
+                (Subscription::ChatGpt, PlanStatus::SignedOut),
+            ],
+            ..AgentView::default()
+        };
+        let plans = view.json()["plans"].clone();
+        assert_eq!(plans["chosen"], "claude");
+        assert_eq!(plans["server"], false);
+        assert_eq!(plans["items"][0]["key"], "claude");
+        assert_eq!(plans["items"][0]["status"], "ready");
+        assert_eq!(plans["items"][0]["detail"], "Signed in with Claude Max.");
+        assert_eq!(plans["items"][1]["status"], "signedOut");
+        assert!(
+            plans["items"][1]["detail"]
+                .as_str()
+                .unwrap()
+                .contains("codex login")
+        );
+        assert_eq!(
+            view.key_status(),
+            "The agent runs on your Claude plan. A key is used when you stop using the plan."
+        );
+        let served = AgentView {
+            server: true,
+            ..view
+        };
+        assert_eq!(
+            served.json()["plans"]["chosen"],
+            Value::Null,
+            "a server of their own takes every call, so no plan carries the agent"
+        );
+        assert!(!served.key_status().contains("plan"));
+    }
+
+    #[test]
+    fn what_a_plan_is_signed_in_with_is_said_plainly() {
+        let said = |status: PlanStatus| plan_detail(Subscription::ChatGpt, &status);
+        assert_eq!(said(PlanStatus::Checking), "Looking for Codex…");
+        assert!(said(PlanStatus::Missing).contains("Codex was not found"));
+        assert_eq!(
+            said(PlanStatus::Ready(Login::Plan(None))),
+            "Signed in with your ChatGPT plan."
+        );
+        assert!(said(PlanStatus::Ready(Login::Key)).contains("billed to that key"));
+        assert_eq!(
+            said(PlanStatus::Failed("it hung".into())),
+            "Codex could not be checked: it hung"
+        );
     }
 
     #[test]

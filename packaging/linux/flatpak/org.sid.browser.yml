@@ -112,13 +112,13 @@ modules:
       # folder; do not combine with the dir source above):
       #
       # - type: archive
-      #   url: https://github.com/sid0709/sid/releases/download/v0.1.0/SID-linux-x86_64.tar.gz
+      #   url: https://github.com/sid0709/sid-releases/releases/download/v0.1.0/SID-linux-x86_64.tar.gz
       #   sha256: <sha256 of that file, from SHA256SUMS>
       #   strip-components: 1
       #   dest: sid-linux
       #   only-arches: [x86_64]
       # - type: archive
-      #   url: https://github.com/sid0709/sid/releases/download/v0.1.0/SID-linux-arm64.tar.gz
+      #   url: https://github.com/sid0709/sid-releases/releases/download/v0.1.0/SID-linux-arm64.tar.gz
       #   sha256: <sha256 of that file, from SHA256SUMS>
       #   strip-components: 1
       #   dest: sid-linux

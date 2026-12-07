@@ -93,12 +93,14 @@ pub(in crate::chrome::popup) fn proxy(
         tones,
     )
     .when(!checking, |pill| {
-        pill.on_click(cx.listener(move |_, _, _, cx| app::proxy::check(id, cx)))
+        pill.on_click(super::listen(cx, move |_, _, _, cx| {
+            app::proxy::check(id, cx)
+        }))
     });
     card.child(controls::divider(tones))
         .child(div().flex().justify_between().child(check).child(
             controls::pill("proxy-edit", "Edit Proxy\u{2026}", false, true, tones).on_click(
-                cx.listener(move |view, _, window, cx| {
+                super::listen(cx, move |view, _, window, cx| {
                     view.show_profile_picker(PickerMode::Rename(id), window, cx);
                 }),
             ),

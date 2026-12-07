@@ -7,6 +7,7 @@ use browser_core::{AgentSettings, AgentViewMode, AnswerDepth, BrowserPreferences
 use memory_vault::RunVault;
 use sid_harness::{
     openrouter::OpenRouter,
+    ports::Decider,
     profile::Profile,
     route::Routing,
     skill::{Skill, built_in},
@@ -14,7 +15,7 @@ use sid_harness::{
     tools::Tool,
 };
 
-use crate::agent_settings::{KeyProvider, ProviderConfig};
+use crate::agent_settings::{Engine, KeyProvider, ProviderConfig, subscription::CliDecider};
 
 use super::{browser::Gate, decisions::Decisions};
 
@@ -229,12 +230,35 @@ impl RunOptions {
         .filter(|name| name != self.driving())
     }
 
-    pub(super) fn client(&self, model: &str) -> OpenRouter {
+    /// A model of the run's provider: a key's, a server of the person's own or a plan.
+    pub(super) fn client(&self, model: &str) -> Engine {
         self.provider.model(model)
     }
 
+    /// A client of OpenRouter or OpenAI, for what only a key serves (the web search's writer).
+    pub(super) fn keyed(&self, model: &str) -> OpenRouter {
+        self.provider.client(model, "none")
+    }
+
+    /// The decision API of a key. A plan has none: `decider` and `router` are its own.
     pub(super) fn decisions(&self) -> Decisions {
         Decisions::new(&self.provider, &self.settings.decider)
+    }
+
+    /// The decision model that checks the screen.
+    pub(super) fn decider(&self) -> Box<dyn Decider + Send + Sync> {
+        match self.provider.subscription() {
+            Some(plan) => Box::new(CliDecider::new(plan, &self.settings.decider)),
+            None => Box::new(self.decisions()),
+        }
+    }
+
+    /// The decision model that routes a request, which it is given a short time to do.
+    pub(super) fn router(&self) -> Box<dyn Decider + Send + Sync> {
+        match self.provider.subscription() {
+            Some(plan) => Box::new(CliDecider::routing(plan, &self.settings.decider)),
+            None => Box::new(self.decisions().routing()),
+        }
     }
 
     fn openrouter(&self) -> bool {

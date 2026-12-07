@@ -64,7 +64,7 @@ impl SseParser {
             }
             let event = RawEvent {
                 name: std::mem::take(&mut self.name),
-                data: self.data.drain(..).collect::<Vec<_>>().join("\n"),
+                data: std::mem::take(&mut self.data).join("\n"),
             };
             return Some(event);
         }

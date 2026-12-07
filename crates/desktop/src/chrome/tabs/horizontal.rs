@@ -12,11 +12,26 @@ use crate::{
 
 use super::{VisualTab, workspace_badge};
 
-pub(crate) const HORIZONTAL_HEIGHT: f32 = 44.;
+/// How tall the strip is where the window's buttons do not decide it.
+const DEFAULT_HEIGHT: f32 = 44.;
+
+/// How tall the strip across the top is. On a Mac the window's buttons sit where the system puts
+/// them, as low in the title bar as they go, and that is a little lower than the middle of a 44 px
+/// strip: the buttons, the workspace's badge and the tabs did not share one line. The strip is
+/// made as tall as it takes for its middle to be the buttons' middle, with its parts centered in
+/// it, so that all of them line up. Elsewhere it has the height it always had.
+pub(crate) fn horizontal_height() -> f32 {
+    height_for(crate::app::window_buttons::center())
+}
+
+fn height_for(buttons_center: Option<f32>) -> f32 {
+    buttons_center.map_or(DEFAULT_HEIGHT, |center| {
+        (2. * center).round().clamp(40., 56.)
+    })
+}
 
 const GAP: f32 = 4.;
 const STRIP_PADDING: f32 = 2.;
-const RAIL_BUTTON: f32 = 28.;
 const WORKSPACE_BADGE: f32 = 20.;
 const NEW_TAB_BUTTON: f32 = 30.;
 const DRAG_WIDTH: f32 = 24.;
@@ -40,8 +55,8 @@ pub(crate) fn horizontal(
         .tab_transitions
         .iter()
         .partition(|slot| slot.tab.pinned);
-    let controls = inset + RAIL_BUTTON + WORKSPACE_BADGE + NEW_TAB_BUTTON + DRAG_WIDTH;
-    let limit = (width - controls - GAP * 5. - TRAILING_INSET).max(0.);
+    let controls = inset + WORKSPACE_BADGE + NEW_TAB_BUTTON + DRAG_WIDTH;
+    let limit = (width - controls - GAP * 4. - TRAILING_INSET).max(0.);
     let slots = pinned.into_iter().chain(pages);
     let (viewport, content, widths) = measure(slots.clone(), limit);
     let mut start = 0.;
@@ -58,19 +73,20 @@ pub(crate) fn horizontal(
         .reveal(selected, viewport, content);
 
     let show_ring = browser.profile.preferences.performance.show_inactive_ring;
-    // Where the tabs scroll, for a tab held at its ends to scroll them: after the window's buttons,
-    // the sidebar's button and the workspace's badge, each with its gap.
-    let scrolls_from = inset + RAIL_BUTTON + WORKSPACE_BADGE + 3. * GAP;
+    // Where the tabs scroll, for a tab held at its ends to scroll them: after the window's buttons
+    // and the workspace's badge, each with its gap. The strip has no button for the sidebar: it
+    // has no sidebar to narrow, and the sidebar's own button lives in the sidebar.
+    let scrolls_from = inset + WORKSPACE_BADGE + 2. * GAP;
     div()
         .relative()
-        .h(px(HORIZONTAL_HEIGHT))
+        .h(px(horizontal_height()))
         .w_full()
         .flex_none()
         .flex()
         .items_center()
         .gap(px(GAP))
         .pr(px(TRAILING_INSET))
-        .child(browser.tab_drag.rects.strip().absolute().size_full())
+        .child(browser.tab_drag.rects.strip_across().absolute().size_full())
         .child(
             browser
                 .tab_drag
@@ -88,10 +104,6 @@ pub(crate) fn horizontal(
             }),
         )
         .child(drag_region(inset))
-        .child(
-            chrome_button("rail", RAIL_BUTTON, palette, true)
-                .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
-        )
         .child(
             div()
                 .id("tab-workspaces")
@@ -217,7 +229,7 @@ impl HorizontalTabScroll {
 mod tests {
     use browser_core::Tabs;
 
-    use super::{MIN_ACTIVE_WIDTH, measure, tab::Fit};
+    use super::{DEFAULT_HEIGHT, MIN_ACTIVE_WIDTH, height_for, measure, tab::Fit};
     use crate::chrome::tabs::TabTransitions;
 
     /// The width `measure` gives each tab of a strip of `count` tabs, the last of them active, in
@@ -235,6 +247,20 @@ mod tests {
             widths.into_iter().map(|(width, _)| width).collect(),
             content,
         )
+    }
+
+    /// The strip's middle is the window buttons' middle, whatever the system makes of them, so the
+    /// buttons, the badge and the tabs, which all center in the strip, share one line.
+    #[test]
+    fn the_strip_is_centered_on_the_window_buttons() {
+        for center in [21., 22., 24., 25., 26., 28.] {
+            let height = height_for(Some(center));
+            assert!((height / 2. - center).abs() <= 0.5, "{center} -> {height}");
+        }
+        // Without buttons to line up with, and with absurd answers, it keeps to sane heights.
+        assert_eq!(height_for(None), DEFAULT_HEIGHT);
+        assert_eq!(height_for(Some(5.)), 40.);
+        assert_eq!(height_for(Some(90.)), 56.);
     }
 
     const ACTIVE: Fit = Fit {

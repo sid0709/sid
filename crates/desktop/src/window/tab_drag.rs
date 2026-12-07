@@ -38,6 +38,8 @@ pub(crate) struct TabRects {
     listed: Rc<RefCell<Vec<TabId>>>,
     /// What scrolls the sidebar's list, when that is what `viewport` is the part of.
     scroller: Rc<RefCell<Option<ScrollHandle>>>,
+    /// The strip drawn is the one across the top of the window.
+    across: Rc<Cell<bool>>,
 }
 
 impl TabRects {
@@ -48,6 +50,7 @@ impl TabRects {
         self.viewport.set(None);
         self.listed.borrow_mut().clear();
         *self.scroller.borrow_mut() = None;
+        self.across.set(false);
     }
 
     /// The part of a strip that scrolls is a list, which this scrolls: top to bottom.
@@ -83,6 +86,18 @@ impl TabRects {
     pub(crate) fn strip(&self) -> Canvas<()> {
         let strip = self.strip.clone();
         canvas(move |bounds, _, _| strip.set(Some(bounds)), |_, _, _, _| {})
+    }
+
+    /// The same for the strip across the top of the window, from which a tab is taken out sooner.
+    pub(crate) fn strip_across(&self) -> Canvas<()> {
+        let (strip, across) = (self.strip.clone(), self.across.clone());
+        canvas(
+            move |bounds, _, _| {
+                strip.set(Some(bounds));
+                across.set(true);
+            },
+            |_, _, _, _| {},
+        )
     }
 
     /// A part of a strip, to be made as big as the part that scrolls: a tab held at its ends
@@ -225,6 +240,7 @@ impl BrowserWindow {
     /// The pointer moved far enough on a tab for a drag to begin. Returns how many tabs it carries.
     pub(crate) fn begin_tab_drag(&mut self, grab: TabId, cx: &mut Context<Self>) -> usize {
         let carried = self.tabs.targets(grab);
+        super::drag::note(&format!("{} tab(s) are being dragged", carried.len()));
         let press = self.tab_drag.press.take();
         let started = press.as_ref().map_or(Point::default(), |press| press.at);
         let in_selection = press.is_some_and(|press| press.in_selection);
@@ -306,7 +322,7 @@ impl BrowserWindow {
         };
         let (drop, away) = match self.tab_drag.rects.strip.get() {
             _ if !maths::is_drag(drag.started, pointer) => (None, false),
-            Some(strip) if maths::in_reach(strip, pointer) => (
+            Some(strip) if maths::in_reach(strip, pointer, self.tab_drag.rects.across.get()) => (
                 // The place the tabs would really land in, with the pinned tabs kept in front.
                 maths::slot(&self.tab_drag.rects.placed(), &drag.carried, pointer)
                     .and_then(|at| self.tabs.landing(&drag.carried, at)),
@@ -346,7 +362,7 @@ impl BrowserWindow {
         }
         let rects = &self.tab_drag.rects;
         if let (Some(viewport), Some(strip)) = (rects.viewport.get(), rects.strip.get())
-            && maths::in_reach(strip, pointer)
+            && maths::in_reach(strip, pointer, rects.across.get())
         {
             // The sidebar's list scrolls down, the strip across the top scrolls along.
             let list = rects.scroller.borrow().clone();
@@ -421,6 +437,10 @@ impl BrowserWindow {
         let Some(drag) = self.tab_drag.active.take() else {
             return;
         };
+        super::drag::note(&format!(
+            "tabs let go: in the strip {}, dropped at {:?}, taken out {}",
+            !drag.away, drag.drop, drag.away
+        ));
         if !maths::is_drag(drag.started, pointer) {
             // A click that moved a little: what a click on a picked tab does.
             if drag.in_selection {

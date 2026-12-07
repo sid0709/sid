@@ -90,7 +90,7 @@ pub(in crate::chrome::popup) fn profile(
                     header.child(
                         round_button("edit-profile", 30., palette, true)
                             .child(icon("pencil", 14., palette.muted))
-                            .on_click(cx.listener(move |view, _, window, cx| {
+                            .on_click(super::listen(cx, move |view, _, window, cx| {
                                 view.show_profile_picker(PickerMode::Rename(id), window, cx);
                             })),
                     )
@@ -99,12 +99,17 @@ pub(in crate::chrome::popup) fn profile(
         .when(browser.account_available(), |panel| {
             let unread = browser.received_tab_count();
             panel.child(
-                actionable(menu_row("sid-account", "people", "Sid Account", palette), palette)
-                    .when(unread > 0, |row| row.child(div().ml_auto().child(unread.to_string())))
-                    .on_click(cx.listener(|view, _, window, cx| {
-                        view.close_popup(window, cx);
-                        view.open_builtin("sid://settings/account", window, cx);
-                    })),
+                actionable(
+                    menu_row("sid-account", "people", "Sid Account", palette),
+                    palette,
+                )
+                .when(unread > 0, |row| {
+                    row.child(div().ml_auto().child(unread.to_string()))
+                })
+                .on_click(super::listen(cx, |view, _, window, cx| {
+                    view.close_popup(window, cx);
+                    view.open_builtin("sid://settings/account", window, cx);
+                })),
             )
         })
         .when(others.clone().next().is_some(), |panel| {
@@ -135,7 +140,7 @@ pub(in crate::chrome::popup) fn profile(
                             .child(div().truncate().child(profile.name.clone())),
                         palette,
                     )
-                    .on_click(cx.listener(move |view, _, window, cx| {
+                    .on_click(super::listen(cx, move |view, _, window, cx| {
                         view.open_profile(Some(id), window, cx);
                     }))
                 }))
@@ -145,7 +150,7 @@ pub(in crate::chrome::popup) fn profile(
                 menu_row("add-profile", "plus", "Add Profile…", palette),
                 palette,
             )
-            .on_click(cx.listener(|view, _, window, cx| {
+            .on_click(super::listen(cx, |view, _, window, cx| {
                 view.show_profile_picker(PickerMode::Add, window, cx);
             })),
         )
@@ -154,7 +159,9 @@ pub(in crate::chrome::popup) fn profile(
                 menu_row("guest-window", "guest", "Open Guest Window", palette),
                 palette,
             )
-            .on_click(cx.listener(|view, _, window, cx| view.open_profile(None, window, cx))),
+            .on_click(super::listen(cx, |view, _, window, cx| {
+                view.open_profile(None, window, cx)
+            })),
         )
         .child(profile_divider(palette))
         .child(
@@ -162,7 +169,7 @@ pub(in crate::chrome::popup) fn profile(
                 menu_row("manage-profiles", "people", "Manage Profiles…", palette),
                 palette,
             )
-            .on_click(cx.listener(|view, _, window, cx| {
+            .on_click(super::listen(cx, |view, _, window, cx| {
                 view.show_profile_picker(PickerMode::List, window, cx);
             })),
         )
@@ -176,7 +183,9 @@ pub(in crate::chrome::popup) fn profile(
                 ),
                 palette,
             )
-            .on_click(cx.listener(|view, _, window, cx| view.show_import(window, cx))),
+            .on_click(super::listen(cx, |view, _, window, cx| {
+                view.show_import(window, cx)
+            })),
         )
 }
 

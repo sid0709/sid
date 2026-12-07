@@ -185,8 +185,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         // What stands in the chat when there is no model key.
         "Your model key is in" => "모델 키가 등록되었습니다",
         "Add a model key to start" => "시작하려면 모델 키를 추가하세요",
-        "Sid runs on your OpenRouter or OpenAI key." => {
-            "Sid는 사용자의 OpenRouter 또는 OpenAI 키로 작동합니다."
+        "Sid runs on your OpenRouter or OpenAI key, or on your Claude or ChatGPT plan." => {
+            "Sid는 사용자의 OpenRouter 또는 OpenAI 키, 또는 Claude나 ChatGPT 요금제로 작동합니다."
         }
         "Waiting:" => "대기 중:",
         "Where keys come from" => "키는 어디서 받나요",

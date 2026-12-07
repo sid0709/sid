@@ -64,7 +64,9 @@ pub(crate) fn other_profile_tabs(
     excluding: gpui::WindowId,
     cx: &App,
 ) -> Vec<super::account::sync::TabWindow> {
-    cx.global::<Profiles>().windows.get(&id)
+    cx.global::<Profiles>()
+        .windows
+        .get(&id)
         .into_iter()
         .flatten()
         .filter(|window| window.window_id() != excluding)

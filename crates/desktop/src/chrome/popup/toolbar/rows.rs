@@ -62,7 +62,9 @@ pub(super) fn popup_row(
 ) -> Stateful<Div> {
     actionable(menu_row(id, glyph, label, palette), palette)
         .child(chevron(palette))
-        .on_click(cx.listener(move |view, _, window, cx| view.toggle_popup(popup, window, cx)))
+        .on_click(super::listen(cx, move |view, _, window, cx| {
+            view.toggle_popup(popup, window, cx)
+        }))
 }
 
 pub(super) fn chevron(palette: Palette) -> impl IntoElement {

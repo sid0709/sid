@@ -42,7 +42,9 @@ impl Icon {
     /// so each pixel's bytes are alpha, red, green, blue.
     pub(crate) fn argb(&self) -> Vec<u8> {
         self.rgba
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|pixel| [pixel[3], pixel[0], pixel[1], pixel[2]])
             .collect()
     }

@@ -55,7 +55,9 @@ pub(super) fn key_card(
                     .text_size(px(12.5))
                     .line_height(px(16.))
                     .text_color(rgb(palette.muted))
-                    .child(t("Sid runs on your OpenRouter or OpenAI key.")),
+                    .child(t(
+                        "Sid runs on your OpenRouter or OpenAI key, or on your Claude or ChatGPT plan.",
+                    )),
             ),
     );
     let waiting = (!task.is_empty()).then(|| {

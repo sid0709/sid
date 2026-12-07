@@ -67,7 +67,7 @@ pub(in crate::chrome::popup) fn extensions(
                         ),
                         palette,
                     )
-                    .on_click(cx.listener(|view, _, window, cx| {
+                    .on_click(super::listen(cx, |view, _, window, cx| {
                         view.open_builtin("sid://settings/extensions", window, cx)
                     })),
                 )
@@ -137,7 +137,7 @@ pub(in crate::chrome::popup) fn extensions(
                             }),
                         palette,
                     )
-                    .on_click(cx.listener(move |view, _, window, cx| {
+                    .on_click(super::listen(cx, move |view, _, window, cx| {
                         view.press_extension(id.clone(), window, cx)
                     })),
                 )
@@ -159,7 +159,8 @@ pub(in crate::chrome::popup) fn extensions(
                                 )),
                             palette,
                         )
-                        .on_click(cx.listener(
+                        .on_click(super::listen(
+                            cx,
                             move |view, _, window, cx| {
                                 view.engine.set_extension_pinned(&pin_id, !pinned);
                                 view.refresh_extensions(true);
@@ -193,7 +194,7 @@ pub(in crate::chrome::popup) fn extensions(
                 ]
                 .map(|(id, glyph, label, page)| {
                     actionable(menu_row(id, glyph, t(label), palette), palette).on_click(
-                        cx.listener(move |view, _, window, cx| {
+                        super::listen(cx, move |view, _, window, cx| {
                             view.open_extensions(page.clone(), window, cx)
                         }),
                     )

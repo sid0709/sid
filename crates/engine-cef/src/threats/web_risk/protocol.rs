@@ -121,6 +121,10 @@ impl Client {
 }
 
 fn agent(route: ProxyRoute, timeout: Duration) -> ureq::Agent {
+    agent_config(route, timeout).into()
+}
+
+fn agent_config(route: ProxyRoute, timeout: Duration) -> ureq::config::Config {
     let mut config = ureq::Agent::config_builder()
         .max_redirects(0)
         .timeout_global(Some(timeout))
@@ -131,7 +135,7 @@ fn agent(route: ProxyRoute, timeout: Duration) -> ureq::Agent {
                 .expect("valid loopback SOCKS proxy"),
         ));
     }
-    config.build().into()
+    config.build()
 }
 
 #[derive(Default)]
