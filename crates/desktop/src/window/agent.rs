@@ -369,7 +369,7 @@ impl BrowserWindow {
         if let Some(run) = self.full_run.take() {
             let elapsed = run.elapsed();
             let tab = run.tab;
-            run.cleanup(&mut self.engine);
+            run.cleanup(&mut self.engine, &mut self.tabs);
             self.engine.release_background(tab);
             let outcome = match &result {
                 Ok(_) => browser_core::RunOutcome::Completed,

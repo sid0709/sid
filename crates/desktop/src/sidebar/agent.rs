@@ -209,7 +209,9 @@ impl Run {
                 .is_some_and(|at| at.elapsed().as_millis() < 650)
     }
 
-    pub(crate) fn cleanup(mut self, engine: &mut Engine) {
+    /// Ends the run's hold on its pages. Tabs the run opened and never typed into are closed; the
+    /// original tab, and any tab with input in it, stay open for the person.
+    pub(crate) fn cleanup(mut self, engine: &mut Engine, tabs: &mut Tabs) {
         self.cancelled.store(true, Ordering::Release);
         self.close_research(engine);
         if let Some(mut mouse) = self.pressed_mouse.take() {
@@ -229,6 +231,23 @@ impl Run {
                 PageRequest::InterceptFiles(false),
                 mpsc::channel().0,
             );
+        }
+        let Some(mut set) = self.tab_set.take() else {
+            return;
+        };
+        let closing = set.drain_temporary();
+        if closing.is_empty() {
+            return;
+        }
+        if tabs.active().is_some_and(|tab| closing.contains(&tab.id)) {
+            tabs.activate_any(set.root());
+        }
+        for id in closing {
+            tabs.detach(id);
+            engine.close(id);
+            if !engine.has_page(id) {
+                engine.set_container(id, None);
+            }
         }
     }
 
@@ -343,6 +362,17 @@ impl Run {
             Event::Page(request, reply) => {
                 if matches!(request, PageRequest::Mouse(_) | PageRequest::Key(_)) {
                     self.last_input = Some(Instant::now());
+                }
+                if matches!(
+                    request,
+                    PageRequest::Mouse(_)
+                        | PageRequest::Key(_)
+                        | PageRequest::Paste(..)
+                        | PageRequest::Type(_)
+                        | PageRequest::Interact(_)
+                ) && let Some(set) = self.tab_set.as_mut()
+                {
+                    set.mark_written(self.tab);
                 }
                 if let PageRequest::Mouse(mouse) = &request {
                     match mouse["type"].as_str() {

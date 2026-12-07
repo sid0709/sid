@@ -299,10 +299,10 @@ impl Sidebar {
         self.scroll.scroll_to_bottom();
     }
 
-    fn cleanup(&mut self, engine: &mut engine_cef::Engine) {
+    fn cleanup(&mut self, engine: &mut engine_cef::Engine, tabs: &mut browser_core::Tabs) {
         self.selection.take();
         if let Some(run) = self.run.take() {
-            run.cleanup(engine);
+            run.cleanup(engine, tabs);
         }
         self.waiting = false;
         self.status = None;
@@ -311,9 +311,14 @@ impl Sidebar {
         self.settle_drafts();
     }
 
-    pub(crate) fn stop(&mut self, engine: &mut engine_cef::Engine, message: &str) {
+    pub(crate) fn stop(
+        &mut self,
+        engine: &mut engine_cef::Engine,
+        tabs: &mut browser_core::Tabs,
+        message: &str,
+    ) {
         if self.has_run() {
-            self.cleanup(engine);
+            self.cleanup(engine, tabs);
             self.append(Entry::Reply(message.into()));
         }
     }
@@ -523,7 +528,7 @@ impl BrowserWindow {
 
     pub(crate) fn stop_agent(&mut self, message: &str, cx: &mut Context<Self>) {
         let elapsed = self.sidebar.run.as_ref().map(Run::elapsed);
-        self.sidebar.stop(&mut self.engine, message);
+        self.sidebar.stop(&mut self.engine, &mut self.tabs, message);
         if let Some(elapsed) = elapsed {
             self.record_agent_run(false, browser_core::RunOutcome::Stopped, elapsed);
         }

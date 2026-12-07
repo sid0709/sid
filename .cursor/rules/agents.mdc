@@ -3,11 +3,14 @@
 ## Scope and module size
 
 - Give each file one responsibility that fits in a sentence.
+- Files over 500 lines must be split, following the File size rule in
+  `policy.mdc` (it applies to all code languages, not only Rust).
 - Review handwritten Rust files around 250 lines and functions around
   50 lines. Split when you can name a distinct responsibility, such as
   IME handling, session persistence, or CEF callback translation.
-- Keep cohesive code together when splitting would make it harder to
-  follow. Treat generated bindings and declarative tables as exceptions.
+- When splitting, go as small as the responsibilities allow. Keep one
+  cohesive unit (such as a type and its impl) in one file, even if small.
+  Generated bindings and declarative tables are exceptions.
 - Keep `main.rs` focused on startup and `lib.rs` focused on the crate API.
   Name modules after the behavior they own.
 

@@ -166,11 +166,17 @@ impl RunManager {
         self.active.iter_mut().find(|task| task.run.tab == tab)
     }
 
-    fn finish(&mut self, at: usize, mut ending: Ending, engine: &mut Engine) {
+    fn finish(
+        &mut self,
+        at: usize,
+        mut ending: Ending,
+        engine: &mut Engine,
+        tabs: &mut browser_core::Tabs,
+    ) {
         let task = self.active.remove(at);
         let tab = task.run.tab;
         let elapsed = task.run.elapsed();
-        task.run.cleanup(engine);
+        task.run.cleanup(engine, tabs);
         engine.release_background(tab);
         ending.limit();
         let result = SavedResult { ending, elapsed };
@@ -186,9 +192,9 @@ impl RunManager {
         self.finished.truncate(MAX_FINISHED);
     }
 
-    pub(super) fn stop(&mut self, engine: &mut Engine) {
+    pub(super) fn stop(&mut self, engine: &mut Engine, tabs: &mut browser_core::Tabs) {
         while !self.active.is_empty() {
-            self.finish(self.active.len() - 1, Ending::Cancelled, engine);
+            self.finish(self.active.len() - 1, Ending::Cancelled, engine, tabs);
         }
     }
 }
@@ -334,7 +340,7 @@ impl BrowserWindow {
             return;
         }
         if self.closing || !self.uses_ai() {
-            self.runs.stop(&mut self.engine);
+            self.runs.stop(&mut self.engine, &mut self.tabs);
             cx.notify();
             return;
         }
@@ -344,7 +350,8 @@ impl BrowserWindow {
             let (ending, update) = task.poll(&mut self.engine, &mut self.tabs);
             changed |= update;
             if let Some(ending) = ending {
-                self.runs.finish(at, ending, &mut self.engine);
+                self.runs
+                    .finish(at, ending, &mut self.engine, &mut self.tabs);
                 changed = true;
             }
         }
@@ -382,7 +389,8 @@ impl BrowserWindow {
 
     fn cancel_parallel_run(&mut self, tab: TabId, cx: &mut Context<Self>) {
         if let Some(at) = self.runs.active.iter().position(|task| task.run.tab == tab) {
-            self.runs.finish(at, Ending::Cancelled, &mut self.engine);
+            self.runs
+                .finish(at, Ending::Cancelled, &mut self.engine, &mut self.tabs);
             cx.notify();
         }
     }

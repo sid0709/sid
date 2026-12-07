@@ -492,7 +492,7 @@ impl BrowserWindow {
             ..
         } = hosted;
         let links = run.visited().to_vec();
-        run.cleanup(&mut self.engine);
+        run.cleanup(&mut self.engine, &mut self.tabs);
         if let Some(profile) = self.profile_id {
             let ids: Vec<_> = waiting.iter().map(|decision| decision.id.clone()).collect();
             let _ = crate::app::schedules::take_decisions(cx, profile, &ids);

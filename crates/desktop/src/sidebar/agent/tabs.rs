@@ -11,6 +11,8 @@ struct RunTab {
     id: TabId,
     number: u32,
     from: Option<u32>,
+    /// Input has gone to this tab, so it may hold content that is not saved yet.
+    written: bool,
 }
 
 pub(super) struct RunTabs {
@@ -25,6 +27,7 @@ impl RunTabs {
                 id: root,
                 number: 1,
                 from: None,
+                written: false,
             }],
             next: 2,
         }
@@ -83,9 +86,37 @@ impl RunTabs {
             id,
             number: self.next,
             from: parent.map(|entry| entry.number),
+            written: false,
         });
         self.next += 1;
         id
+    }
+
+    /// Notes that input went to a tab of the run, so that it is kept when the run ends.
+    pub(super) fn mark_written(&mut self, id: TabId) {
+        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == id) {
+            entry.written = true;
+        }
+    }
+
+    /// Takes out the tabs the run opened and never sent input to, and returns them to close. The
+    /// original tab is the person's, and a tab with input in it stays open for the person to check.
+    pub(super) fn drain_temporary(&mut self) -> Vec<TabId> {
+        let mut closing = Vec::new();
+        let mut index = 0;
+        self.entries.retain(|entry| {
+            let keep = index == 0 || entry.written;
+            index += 1;
+            if !keep {
+                closing.push(entry.id);
+            }
+            keep
+        });
+        closing
+    }
+
+    pub(super) fn root(&self) -> TabId {
+        self.entries[0].id
     }
 
     fn resolve(&self, number: u32) -> Option<TabId> {
@@ -254,5 +285,29 @@ mod tests {
         assert_eq!(tabs.active().map(|tab| tab.id), Some(root));
         assert_eq!(run.resolve(2), None);
         assert_eq!(run.resolve(3), Some(background));
+    }
+
+    #[test]
+    fn ending_a_run_closes_its_unwritten_tabs_and_keeps_the_original_and_any_written_one() {
+        let mut tabs = Tabs::default();
+        let unrelated = tabs.open("https://unrelated.example/".into());
+        let root = tabs.open("https://workspace.example/draft".into());
+        let mut run = RunTabs::new(root);
+
+        let source = run.open(&mut tabs, root, "https://source.example/", true);
+        let draft = run.open(&mut tabs, root, "https://editor.example/new", true);
+        let other = run.open(&mut tabs, root, "https://other.example/", true);
+        run.mark_written(draft);
+        run.mark_written(root);
+
+        assert_eq!(run.root(), root);
+        assert_eq!(run.drain_temporary(), vec![source, other]);
+        assert!(run.contains(root));
+        assert!(run.contains(draft));
+        assert!(!run.contains(source));
+        assert!(!run.contains(other));
+        assert!(tabs.iter().any(|tab| tab.id == unrelated));
+        assert!(tabs.iter().any(|tab| tab.id == draft));
+        assert!(run.drain_temporary().is_empty());
     }
 }

@@ -534,11 +534,11 @@ impl BrowserWindow {
             self.closing = true;
             self.sidebar.cancel_voice();
             self.sidebar
-                .stop(&mut self.engine, "Browser window closed.");
-            self.runs.stop(&mut self.engine);
+                .stop(&mut self.engine, &mut self.tabs, "Browser window closed.");
+            self.runs.stop(&mut self.engine, &mut self.tabs);
             self.stop_scheduled_on_close(cx);
             if let Some(run) = self.full_run.take() {
-                run.cleanup(&mut self.engine);
+                run.cleanup(&mut self.engine, &mut self.tabs);
             }
             // A web app's window is not one the profile restores.
             if !self.kind.is_private()

@@ -390,6 +390,14 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Selected saved entries cleared." => "선택한 저장 항목을 삭제했습니다.",
         "Saved entries updated." => "저장된 항목을 업데이트했습니다.",
         "Connections updated." => "연결을 업데이트했습니다.",
+        // Notion connection, an official integration token.
+        "Connection name" => "연결 이름",
+        "Notion" => "Notion",
+        "Notion integration token" => "Notion 통합 토큰",
+        "Connect Notion" => "Notion 연결",
+        "Use an official integration token and share the pages you want Sid to access with that integration." => {
+            "공식 통합 토큰을 사용하고, Sid가 접근하게 하려는 페이지를 그 통합에 공유하세요."
+        }
         "Check the values and try again." => "입력한 값을 확인한 뒤 다시 시도해 주세요.",
         "Stealth mode is on, but 1 window stays visible to screen capture, because macOS hides a window from capture only once. Open a new window and close the old one, or restart Sid." => {
             "스텔스 모드가 켜져 있지만 창 1개가 화면 캡처에 계속 표시됩니다. macOS는 창을 캡처에서 한 번만 숨길 수 있기 때문입니다. 새 창을 열고 이전 창을 닫거나 Sid를 다시 시작하세요."

@@ -145,7 +145,7 @@ impl BrowserWindow {
                     let done = result.is_ok();
                     let message = result.unwrap_or_else(|error| error);
                     let confirmed = self.sidebar.confirmed.take().filter(|_| done);
-                    self.sidebar.cleanup(&mut self.engine);
+                    self.sidebar.cleanup(&mut self.engine, &mut self.tabs);
                     if confirmed.is_some_and(|index| self.sidebar.confirm_draft(index, &message)) {
                         // The page holds the answer already shown: it is not told again.
                     } else if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == &message)
