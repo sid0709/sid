@@ -139,8 +139,11 @@ jobs:
       # The compile that the Mac could not do: every cfg(windows) path of desktop and engine-cef.
       - run: cargo check --locked -p desktop -p engine-cef --all-targets
       # The unit tests start no browser, but the test programs link libcef: put its folder on PATH.
-      # Allowed to fail on the first runs: read the log, then remove continue-on-error.
+      # Allowed to fail on the first runs: read the log, then remove continue-on-error. They link
+      # GPUI and libcef, which is the slowest part of the job (about as long as the compile check
+      # itself), so a pull request gets the compile check only.
       - name: Unit tests
+        if: github.event_name != 'pull_request'
         continue-on-error: true
         shell: pwsh
         run: |
@@ -165,8 +168,10 @@ jobs:
           sudo apt-get install -y $LINUX_BUILD_PACKAGES $LINUX_RUNTIME_PACKAGES
       - run: cargo check --locked -p desktop -p engine-cef --all-targets
       # GPUI's test support draws nothing on screen, so no display is needed; the test programs link
-      # libcef.so, so its folder goes on LD_LIBRARY_PATH. Allowed to fail on the first runs.
+      # libcef.so, so its folder goes on LD_LIBRARY_PATH. Allowed to fail on the first runs. Not run
+      # for a pull request, which gets the compile check only (see the Windows job).
       - name: Unit tests
+        if: github.event_name != 'pull_request'
         continue-on-error: true
         run: |
           so=$(find "$CEF_PATH" -name libcef.so | head -n 1)
