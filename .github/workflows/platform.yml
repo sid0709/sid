@@ -119,7 +119,11 @@ jobs:
         run: |
           python3 -m pip install pyyaml
           python3 -m unittest discover -s packaging/windows/tests
-          python3 -m unittest discover -s packaging/linux/tests
+          # The Linux packaging tests stand in for its tools with shell scripts and read POSIX paths,
+          # and the Linux packages are only built on Linux, so Windows has nothing to check here.
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            python3 -m unittest discover -s packaging/linux/tests
+          fi
 
   desktop-windows:
     name: desktop and engine (windows)
