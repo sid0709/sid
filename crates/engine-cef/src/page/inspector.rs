@@ -101,9 +101,20 @@ impl Page {
             } else {
                 inspector.show_panel(panel);
             }
+        }
+        self.focus_devtools();
+        Ok(())
+    }
+
+    /// The keyboard to the tools. A page of Chrome style is a window of its own over Sid's and has
+    /// the keyboard after a click in it, so Sid's window takes it back first; then the front-end's
+    /// view takes it from Sid's.
+    fn focus_devtools(&self) {
+        #[cfg(target_os = "macos")]
+        self.platform.focus_chrome();
+        if let Some(inspector) = &self.docked.inspector {
             inspector.focus();
         }
-        Ok(())
     }
 
     /// The front-end's own switch for picking an element out of the page.
@@ -166,9 +177,7 @@ impl Page {
             }
             self.docked.host = Some(view);
             // The tools were asked for: they have the keyboard once they exist.
-            if let Some(inspector) = &self.docked.inspector {
-                inspector.focus();
-            }
+            self.focus_devtools();
         }
         if let (Some(view), Some(inspector)) = (&mut self.docked.host, &self.docked.inspector) {
             let front = inspector.host();
