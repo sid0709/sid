@@ -150,7 +150,22 @@ pub(super) fn mcp(snap: &PageSnapshot) -> String {
     group(
         "MCP servers",
         "Discover tools and run a selected tool with JSON arguments.",
-        &(rows + &join(false) + &join(true)),
+        &(rows + &notion_connection() + &join(false) + &join(true)),
+    )
+}
+
+fn notion_connection() -> String {
+    let fields = hidden("transport", "notion")
+        + &input("name", "Connection name", "Notion", "Notion")
+        + &format!(
+            r#"<input class="field" type="password" name="token" aria-label="{}" placeholder="{}" autocomplete="off" maxlength="1024" required>"#,
+            esc(t("Notion integration token")),
+            esc(t("Notion integration token")),
+        );
+    row(
+        "Connect Notion",
+        "Use an official integration token and share the pages you want Sid to access with that integration.",
+        &form("service-mcp-add", "plugins", &fields, "Connect"),
     )
 }
 

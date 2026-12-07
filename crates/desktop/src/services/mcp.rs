@@ -1,4 +1,5 @@
 mod http;
+mod notion;
 mod stdio;
 
 use std::{
@@ -37,11 +38,12 @@ enum Transport {
         program: PathBuf,
         arguments: Vec<String>,
     },
+    Notion { token: String },
 }
 
 impl Drop for Transport {
     fn drop(&mut self) {
-        if let Self::Http { token, .. } = self {
+        if let Self::Http { token, .. } | Self::Notion { token } = self {
             zeroize::Zeroize::zeroize(token);
         }
     }
@@ -60,6 +62,7 @@ impl Server {
             return None;
         }
         let transport = match transport {
+            "notion" if notion::valid_token(token) => Transport::Notion { token: token.to_owned() },
             "http" => {
                 let mut endpoint = url::Url::parse(target.trim()).ok()?;
                 let loopback = matches!(
@@ -119,6 +122,7 @@ impl Server {
         let transport = match self.transport {
             Transport::Http { .. } => "HTTP",
             Transport::Stdio { .. } => "Local program",
+            Transport::Notion { .. } => "Notion API",
         };
         format!(
             "{transport} · {}",
@@ -127,7 +131,10 @@ impl Server {
     }
 
     pub(crate) fn refresh(&mut self) -> Result<(), String> {
-        let tools = {
+        let tools = if let Transport::Notion { token } = &self.transport {
+            notion::verify(token)?;
+            notion::catalog()
+        } else {
             let mut session = self.session()?;
             tool_catalog(&mut *session)?
         };
@@ -136,11 +143,19 @@ impl Server {
         Ok(())
     }
 
+    pub(crate) fn approved_read(&self, tool: &str) -> bool {
+        self.enabled && matches!(&self.transport, Transport::Notion { .. })
+            && matches!(tool, "notion_search" | "notion_page" | "notion_query")
+    }
+
     pub(crate) fn call(&self, tool: &str, arguments: Value) -> Result<Value, String> {
         if !self.enabled || !self.tools.iter().any(|name| name == tool) || !arguments.is_object() {
             return Err(
                 "Select a tool from an enabled server and provide an object of arguments.".into(),
             );
+        }
+        if let Transport::Notion { token } = &self.transport {
+            return notion::call(token, tool, &arguments);
         }
         let mut connection = self.session()?;
         if !tool_catalog(&mut *connection)?.contains_key(tool) {
@@ -155,6 +170,7 @@ impl Server {
             Transport::Stdio { program, arguments } => {
                 Box::new(stdio::Stdio::launch(program, arguments)?)
             }
+            Transport::Notion { .. } => return Err("This connection uses the Notion API.".into()),
         };
         let response = connection.request(
             "initialize",

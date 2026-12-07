@@ -107,7 +107,7 @@ impl BrowserWindow {
 
     /// Starts a link opened in the background, so that it loads while the page in front stays
     /// there. Without a window handle or a ready engine the tab loads when it is opened.
-    pub(super) fn preload_link(&mut self, id: TabId, address: &str, window: &Window) {
+    pub(crate) fn preload_link(&mut self, id: TabId, address: &str, window: &Window) {
         let Ok(parent) = HasWindowHandle::window_handle(window) else {
             return;
         };

@@ -338,6 +338,10 @@ impl Sidebar {
     pub(crate) fn owns_tab(&self, tab: TabId) -> bool {
         self.run.as_ref().is_some_and(|run| run.owns(tab))
     }
+
+    pub(crate) fn research_owns(&self, tab: TabId) -> bool {
+        self.run.as_ref().is_some_and(|run| run.research_owns(tab))
+    }
 }
 
 impl BrowserWindow {

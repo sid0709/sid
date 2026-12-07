@@ -46,6 +46,7 @@ pub enum PageRequest {
     Cursor(i64, Option<(f64, f64, bool)>),
     Scroll(i64, Value),
     Target(i64, u32, bool),
+    Paste(i64, Value),
     Read(i64, u32),
     Choose(i64, String),
     Mouse(Value),
@@ -197,6 +198,11 @@ impl PageRequest {
                 json!({ "origin": origin, "storageTypes": "all" }),
             ),
             Self::Type(text) => ("Input.insertText", json!({ "text": text })),
+            Self::Paste(world, args) => {
+                let (method, mut params) = evaluate(world, "paste", args);
+                params["awaitPromise"] = json!(true);
+                (method, params)
+            }
             Self::InterceptFiles(on) => (
                 "Page.setInterceptFileChooserDialog",
                 json!({ "enabled": on }),

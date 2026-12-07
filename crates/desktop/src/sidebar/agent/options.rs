@@ -121,6 +121,8 @@ impl RunOptions {
     /// the person never handed the decisions over, whatever Settings says of the chat.
     pub(super) fn task_unattended(&self, goal: &str, unattended: &Unattended) -> Task {
         let mut task = Task::new(goal);
+        task.browser.read_pages = false;
+        task.browser.read_document = false;
         task.mode = Mode::Dom;
         task.set_autonomy(Autonomy::Ask);
         task.persistence.max_steps = unattended.limits.max_steps;
@@ -143,6 +145,8 @@ impl RunOptions {
     pub(super) fn task(&self, goal: &str, tools: Vec<Tool>) -> Task {
         let mut task = Task::new(goal);
         task.tabs = true;
+        task.browser.read_document = false;
+        task.browser.paste = !self.settings.read_only;
         task.tools = tools;
         task.mode = match self.settings.view {
             AgentViewMode::Hybrid => Mode::Hybrid,
@@ -161,6 +165,7 @@ impl RunOptions {
         task.skills = self.skills.clone();
         task.site_notes.push(SITE_NOTE.into());
         task.site_notes.push("Keep the original tab open. Use the tab actions for separate browsing contexts, including temporary research. Use the current tab's page and controls only after observing it.".into());
+        task.site_notes.push("Find and keep the destination open before collecting external sources. When the person requires a particular UI route, follow that route. Otherwise, a connected service may read or write specific pages if the person has given it access. For independent source pages use read_pages together. Keep URLs and distinguish confirmed facts from estimates.".into());
         task
     }
 

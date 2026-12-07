@@ -125,6 +125,93 @@
     }
 
     const refs = globalThis.sidNodes || [];
+    if (operation === "paste") {
+        const {target, text, table, replace} = args;
+        const editor = active();
+        const wanted = target && refs[target.id];
+        if (!editor || !editable(editor) || secretField(editor) || editor === document.body
+            || target && (!wanted?.isConnected || role(wanted) !== target.role
+                || target.name && label(wanted) !== target.name
+                || !(wanted === editor || wanted.contains(editor)))) {
+            return {ok: false, error: "The requested editor does not have focus. Inspect the page before inserting text."};
+        }
+        const plain = !editor.isContentEditable;
+        if (plain && (table.length || tag(editor) === "iframe")) {
+            return {ok: false, error: "The focused editor cannot take this content."};
+        }
+        const owner = editor.ownerDocument;
+        const selection = owner.getSelection();
+        if (!plain && !editor.contains(selection?.anchorNode)) {
+            return {ok: false, error: "The insertion point is outside the requested editor."};
+        }
+        if (replace && (!wanted || !plain && editor.querySelector("p, div, table, [contenteditable]"))) {
+            return {ok: false, error: "Replacing text requires a single field. Use the insertion point to add to a document."};
+        }
+        const surface = plain || replace ? editor : editor.closest('main, [role="main"]') || owner.body;
+        const normalize = input => String(input || "").replace(/\s+/g, " ").trim();
+        const read = () => normalize(plain ? editor.value : surface.innerText);
+        const before = read();
+        if (replace && before === normalize(text) && !table.length) return {ok: true};
+        const matchingTables = () => Array.from(surface.querySelectorAll("table")).filter(grid =>
+            grid.rows.length === table.length && Array.from(grid.rows).every((row, y) =>
+                row.cells.length === table[y].length
+                && Array.from(row.cells).every((cell, x) => normalize(cell.innerText) === normalize(table[y][x])))).length;
+        const oldTables = table.length ? matchingTables() : 0;
+        if (replace) {
+            if (plain) {
+                editor.select();
+            } else {
+                const range = owner.createRange();
+                range.selectNodeContents(editor);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+        }
+        const content = owner.createElement("div");
+        for (const line of text ? text.split(/\r?\n/) : []) {
+            const heading = /^(#{1,6}) (.*)$/.exec(line);
+            const paragraph = owner.createElement(heading ? `h${heading[1].length}` : "p");
+            paragraph.textContent = heading ? heading[2] : line;
+            content.append(paragraph);
+        }
+        if (table.length) {
+            const grid = owner.createElement("table");
+            const body = grid.createTBody();
+            for (const [index, values] of table.entries()) {
+                const row = body.insertRow();
+                for (const value of values) {
+                    const cell = owner.createElement(index === 0 ? "th" : "td");
+                    cell.textContent = value;
+                    row.append(cell);
+                }
+            }
+            content.append(grid);
+        }
+        const requested = normalize(Array.from(content.children).filter(node => tag(node) !== "table")
+            .map(node => node.textContent).join(" "));
+        const clipboard = new DataTransfer();
+        clipboard.setData("text/plain", [text, ...table.map(row => row.join("\t"))].filter(Boolean).join("\n"));
+        if (!plain && !replace) clipboard.setData("text/html", content.innerHTML);
+        const useDefault = editor.dispatchEvent(new ClipboardEvent("paste", {
+            clipboardData: clipboard, bubbles: true, cancelable: true, composed: true,
+        }));
+        // Some editors handle paste themselves. Run the browser's editing command only if the
+        // event was unhandled, produced no change, and focus still belongs to this editor.
+        if (useDefault && active() === editor && read() === before) {
+            if (plain || replace && !table.length) owner.execCommand("insertText", false, text);
+            else owner.execCommand("insertHTML", false, content.innerHTML);
+        }
+        return new Promise(resolve => {
+            setTimeout(() => {
+                const after = read();
+                const hasText = replace ? after === normalize(text) : !requested || after.includes(requested);
+                const hasTable = !table.length || matchingTables() > oldTables;
+                resolve(hasText && hasTable && (after !== before || table.length)
+                    ? {ok: true}
+                    : {ok: false, error: "The editor did not confirm the full insertion. Inspect the text and table before adding anything again."});
+            }, 100);
+        });
+    }
     if (operation === "scroll") {
         const [x, y, absolute, id] = args;
         const el = refs[id];

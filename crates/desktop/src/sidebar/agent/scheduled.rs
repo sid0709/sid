@@ -117,6 +117,7 @@ impl Run {
         let run = Run {
             tab,
             tab_set: None,
+            research: Vec::new(),
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,

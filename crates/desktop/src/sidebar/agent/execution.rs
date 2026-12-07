@@ -111,6 +111,14 @@ pub(super) fn run(
         if step.status == Status::Working && !step.message.trim().is_empty() {
             browser.event(Event::Progress(step.message.clone()));
         }
+        if step.waiting_for_tool
+            && let Some(question) = step.questions.iter().find(|question| question.tool)
+            && agent.resolve_approved_read(id, &question.id, tools, |event| {
+                browser.event(Event::Resources(vec![event.clone()]));
+            }).map_err(|error| error.to_string())?
+        {
+            continue;
+        }
         for question in step.questions.iter().filter(|q| q.answer.is_none()) {
             if question.tool {
                 asked.tool = Some(question.id.clone());

@@ -1,4 +1,5 @@
 mod actions;
+mod research;
 mod unattended;
 mod vault;
 
@@ -51,6 +52,8 @@ pub(super) struct TabBrowser {
     waiting_for_document: bool,
     layout_revision: u64,
     tabs: bool,
+    pages_read: Vec<sid_harness::observe::ReadPage>,
+    started: time::OffsetDateTime,
     pub(super) survey_focus: Vec<f64>,
     /// What the run was handed of the person's vault.
     kit: Kit,
@@ -74,6 +77,8 @@ impl TabBrowser {
             waiting_for_document: false,
             layout_revision: 0,
             tabs: false,
+            pages_read: Vec::new(),
+            started: time::OffsetDateTime::now_utc(),
             survey_focus: Vec::new(),
             kit: Kit::default(),
             holding: false,

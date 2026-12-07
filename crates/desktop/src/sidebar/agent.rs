@@ -74,6 +74,9 @@ pub(crate) enum Event {
     Navigate(NavigationCommand, Sender<PageReply>),
     Tabs(Sender<PageReply>),
     TabAction(Kind, Sender<PageReply>),
+    OpenResearch(Vec<String>, Sender<PageReply>),
+    ResearchPage(usize, PageRequest, Sender<PageReply>),
+    CloseResearch,
     CursorWorld(i64),
     Progress(String),
     /// What the run is held up by, as the header shows it while it lasts; none when the wait is over.
@@ -99,6 +102,7 @@ pub(crate) enum Event {
     Draft(DraftNote),
     TabChanged,
     TabPreload(TabId, String),
+    ResearchPreload(Vec<(TabId, String)>),
     Observed,
 }
 
@@ -125,6 +129,7 @@ pub(crate) enum DraftNote {
 pub(crate) struct Run {
     pub tab: TabId,
     tab_set: Option<tabs::RunTabs>,
+    research: Vec<(TabId, String)>,
     started: Instant,
     cursor_world: Option<i64>,
     pressed_mouse: Option<Value>,
@@ -175,6 +180,7 @@ impl Run {
         Ok(Self {
             tab,
             tab_set: Some(tabs::RunTabs::new(tab)),
+            research: Vec::new(),
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,
@@ -205,6 +211,7 @@ impl Run {
 
     pub(crate) fn cleanup(mut self, engine: &mut Engine) {
         self.cancelled.store(true, Ordering::Release);
+        self.close_research(engine);
         if let Some(mut mouse) = self.pressed_mouse.take() {
             mouse["type"] = json!("mouseReleased");
             mouse["buttons"] = json!(0);
@@ -242,6 +249,19 @@ impl Run {
         self.tab == tab || self.tab_set.as_ref().is_some_and(|set| set.contains(tab))
     }
 
+    pub(crate) fn research_owns(&self, tab: TabId) -> bool {
+        self.research.iter().any(|(id, _)| *id == tab)
+    }
+
+    fn close_research(&mut self, engine: &mut Engine) {
+        for (tab, _) in self.research.drain(..) {
+            engine.close(tab);
+            if !engine.has_page(tab) {
+                engine.set_container(tab, None);
+            }
+        }
+    }
+
     pub(crate) fn visited(&self) -> &[String] {
         &self.visited
     }
@@ -254,6 +274,38 @@ impl Run {
         visible: bool,
     ) -> Option<Event> {
         match event {
+            Event::OpenResearch(addresses, reply) => {
+                self.close_research(engine);
+                if self.tab_set.is_none() || addresses.len() > sid_harness::model::MAX_READ_PAGES {
+                    let _ = reply.send(Err("Background reading is unavailable for this request.".into()));
+                    return None;
+                }
+                let container = tabs.iter().find(|item| item.id == self.tab).and_then(|item| item.container.clone());
+                let mut pages = Vec::new();
+                for address in addresses {
+                    let tab = tabs.reserve_id();
+                    engine.set_container(tab, container.as_deref());
+                    pages.push((tab, address));
+                }
+                self.research.clone_from(&pages);
+                if reply.send(Ok(json!({}))).is_err() {
+                    self.close_research(engine);
+                    return None;
+                }
+                return Some(Event::ResearchPreload(pages));
+            }
+            Event::ResearchPage(index, request, reply) => {
+                if let Some((tab, address)) = self.research.get(index) {
+                    if !engine.has_page(*tab) {
+                        let _ = reply.send(Err("The research page is still opening.".into()));
+                        return Some(Event::ResearchPreload(vec![(*tab, address.clone())]));
+                    }
+                    engine.agent_request(*tab, request, reply);
+                } else {
+                    let _ = reply.send(Err("This research page has already closed.".into()));
+                }
+            }
+            Event::CloseResearch => self.close_research(engine),
             Event::Tabs(reply) => {
                 let list = self
                     .tab_set

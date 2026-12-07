@@ -26,6 +26,10 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.tabs.iter().any(|tab| tab.id == opener) {
+            self.engine.refuse_popup(tab);
+            return;
+        }
         if self.parallel_popup(opener, Some(tab), &address)
             || self.scheduled_popup(opener, Some(tab), &address)
         {

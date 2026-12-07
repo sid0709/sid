@@ -98,6 +98,9 @@ impl BrowserWindow {
                 }
                 EngineEvent::PageMenu(id, menu) => self.page_menu_event(id, menu, window, cx),
                 EngineEvent::OpenTab(source, address) => {
+                    if !self.tabs.iter().any(|tab| tab.id == source) {
+                        continue;
+                    }
                     if self.parallel_popup(source, None, &address)
                         || self.scheduled_popup(source, None, &address)
                     {
@@ -117,6 +120,9 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::OpenLink(source, address, target) => {
+                    if !self.tabs.iter().any(|tab| tab.id == source) {
+                        continue;
+                    }
                     if !self.parallel_popup(source, None, &address)
                         && !self.scheduled_popup(source, None, &address)
                     {
@@ -328,7 +334,9 @@ impl BrowserWindow {
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
                 runs.owns(id)
                     || self.sidebar.owns_tab(id)
+                    || self.sidebar.research_owns(id)
                     || self.full_run.as_ref().is_some_and(|run| run.owns(id))
+                    || self.full_run.as_ref().is_some_and(|run| run.research_owns(id))
                     || self
                         .tabs
                         .iter()

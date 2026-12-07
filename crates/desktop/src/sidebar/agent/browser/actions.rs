@@ -128,6 +128,7 @@ impl TabBrowser {
             return Ok(String::new());
         }
         match &action.kind {
+            Kind::ReadPages { urls } => return self.read_pages(urls),
             Kind::Wait { ms } => {
                 self.wait(Duration::from_millis((*ms).min(10_000)))?;
                 return Ok(String::new());
@@ -252,6 +253,25 @@ impl TabBrowser {
                 vault: Some(key), ..
             } => self.type_detail(key, &state)?,
             Kind::Type { text, secret, .. } => self.type_text(text, *secret, &state)?,
+            Kind::Paste { text, table, replace } => {
+                if !self.tabs || (*replace && action.target.is_none()) {
+                    return Err("This insertion needs an available editor and a target when replacing text.".into());
+                }
+                if let Some(target) = &action.target {
+                    let point = self.point(action, world, (0.0, 0.0))?;
+                    if target.role == "seen" {
+                        return Err("Use an editor identified by the page map.".into());
+                    }
+                    self.click(world, point, "left", 1, 0)?;
+                }
+                let inserted = self.evaluate(PageRequest::Paste(world, json!({
+                    "target": action.target, "text": text, "table": table, "replace": replace
+                })))?;
+                if inserted["ok"].as_bool() != Some(true) {
+                    return Err(inserted["error"].as_str().unwrap_or("The insertion could not be verified.").to_owned());
+                }
+                return Ok("The browser verified the inserted content in the editor.".into());
+            }
             Kind::Upload { x, y, resource, .. } => {
                 return self.upload(action, world, resource, (*x, *y));
             }
@@ -323,6 +343,12 @@ impl Browser for TabBrowser {
         loop {
             match self.observe_once(survey) {
                 Ok(mut observation) => {
+                    observation.pages_read = std::mem::take(&mut self.pages_read);
+                    if let Ok(started) = self.started.format(&time::format_description::well_known::Rfc3339)
+                        && let Ok(now) = time::OffsetDateTime::now_utc().format(&time::format_description::well_known::Rfc3339)
+                    {
+                        observation.notes.push(format!("Run started at {started}. Current observation at {now}."));
+                    }
                     self.observation = Some((observation.url.clone(), observation.viewport));
                     if self.tabs {
                         observation.tabs =
@@ -427,6 +453,8 @@ impl Browser for TabBrowser {
                     Kind::Wait { .. } => t("Waiting for the page"),
                     Kind::Search { .. } => t("Opening search results"),
                     Kind::Read => t("Reading the page"),
+                    Kind::ReadPages { .. } => t("Reading the page"),
+                    Kind::Paste { .. } => t("Typing into the page"),
                     Kind::Choose { .. } => t("Choosing an option"),
                     Kind::Upload { .. } => t("Attaching a file"),
                     Kind::Drag { .. } => t("Dragging"),
@@ -459,7 +487,7 @@ impl Browser for TabBrowser {
                     || action.kind.is_tab()
                     || matches!(
                         action.kind,
-                        Kind::Navigate { .. } | Kind::Back | Kind::Search { .. }
+                        Kind::Navigate { .. } | Kind::Back | Kind::Search { .. } | Kind::ReadPages { .. } | Kind::Paste { .. }
                     );
             }
             results.push(result);
@@ -483,6 +511,7 @@ pub(super) fn changes_page(kind: &Kind) -> bool {
             | Kind::RightClick { .. }
             | Kind::Drag { .. }
             | Kind::Type { .. }
+            | Kind::Paste { .. }
             | Kind::Key { .. }
             | Kind::Upload { .. }
             | Kind::Choose { .. }

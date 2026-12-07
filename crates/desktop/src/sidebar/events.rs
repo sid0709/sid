@@ -33,6 +33,11 @@ impl BrowserWindow {
                 Some(Event::TabPreload(tab, address)) => {
                     self.preload_agent_tab(tab, &address, window, cx);
                 }
+                Some(Event::ResearchPreload(pages)) => {
+                    for (tab, address) in pages {
+                        self.preload_link(tab, &address, window);
+                    }
+                }
                 Some(Event::Progress(message) | Event::Action(message)) => {
                     self.sidebar.append(Entry::Activity(message));
                     updated = true;
