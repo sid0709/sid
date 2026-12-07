@@ -14,10 +14,21 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.full_agent
-            || !window.is_window_active()
-            || self.tabs.active().is_none_or(|active| active.id != tab)
-        {
+        // The person is in Sid when Sid's window has the keyboard, or when the page does: a page
+        // of Chrome style is a window of its own over Sid's, and the click on a site's own button
+        // for the camera and microphone (Meet's "Use microphone and camera") is made in it, so
+        // Sid's window is not the key window when the request comes.
+        let refusal = if self.full_agent {
+            Some("the agent is working")
+        } else if !(window.is_window_active() || self.engine.page_has_keyboard()) {
+            Some("Sid does not have the keyboard")
+        } else if self.tabs.active().is_none_or(|active| active.id != tab) {
+            Some("the tab is not the one shown")
+        } else {
+            None
+        };
+        if let Some(refusal) = refusal {
+            engine_cef::diagnostic("permission", &format!("refused without asking: {refusal}"));
             self.engine.answer_permission(tab, request.id, false);
             return;
         }

@@ -126,15 +126,33 @@ wrap_permission_handler! {
             let context = browser.as_ref().and_then(|browser| browser.host()).and_then(|host| host.request_context());
             let origin = visible_origin(browser, requesting_origin, &self.foreground);
             let requested_kinds = description(requested, &kinds);
-            if frame.is_some_and(|frame| frame.is_main() != 0)
-                && let (Some(origin), Some(label)) = (origin, requested_kinds)
+            let main_frame = frame.is_some_and(|frame| frame.is_main() != 0);
+            if main_frame
+                && let (Some(origin), Some(label)) = (origin.clone(), requested_kinds.clone())
             {
                 match media_setting(context.as_ref(), &origin, requested) {
-                    ContentSettingValues::BLOCK => callback.respond(false),
-                    ContentSettingValues::ALLOW => callback.respond(true),
-                    _ => self.events.permissions().ask(&self.events, origin, label, callback),
+                    ContentSettingValues::BLOCK => {
+                        crate::diagnostic("permission", "media: refused by the site's setting");
+                        callback.respond(false);
+                    }
+                    ContentSettingValues::ALLOW => {
+                        crate::diagnostic("permission", "media: allowed by the site's setting");
+                        callback.respond(true);
+                    }
+                    _ => {
+                        crate::diagnostic("permission", "media: asked in the window");
+                        self.events.permissions().ask(&self.events, origin, label, callback);
+                    }
                 }
             } else {
+                let why = if !main_frame {
+                    "not the page's own frame"
+                } else if origin.is_none() {
+                    "not the page that is shown"
+                } else {
+                    "kinds not known"
+                };
+                crate::diagnostic("permission", &format!("media: refused ({why}), kinds {requested:#x}"));
                 callback.respond(false);
             }
             1
@@ -147,6 +165,8 @@ wrap_permission_handler! {
             use PermissionRequestTypes as Kind;
             let choices = [
                 (Kind::CAMERA_STREAM.get_raw(), "use your camera"),
+                // Asked together with the camera by a call that wants a camera it can steer.
+                (Kind::CAMERA_PAN_TILT_ZOOM.get_raw(), "move and zoom your camera"),
                 (Kind::MIC_STREAM.get_raw(), "use your microphone"),
                 (Kind::GEOLOCATION.get_raw(), "know your location"),
                 (Kind::NOTIFICATIONS.get_raw(), "show notifications"),
@@ -159,9 +179,17 @@ wrap_permission_handler! {
                 (Kind::IDLE_DETECTION.get_raw(), "detect when your device is idle"),
                 (Kind::STORAGE_ACCESS.get_raw(), "access cookies and site data across sites"),
             ];
-            let (Some(origin), Some(description), Some(callback)) = (
-                visible_origin(browser, requesting_origin, &self.foreground), description(requested, &choices), callback,
-            ) else { return 0; };
+            let origin = visible_origin(browser, requesting_origin, &self.foreground);
+            let labels = description(requested, &choices);
+            let (Some(origin), Some(description), Some(callback)) = (origin.clone(), labels.clone(), callback) else {
+                // Left to Chromium, whose own prompt may not show in a page without a toolbar.
+                crate::diagnostic("permission", &format!(
+                    "prompt of kinds {requested:#x} not asked here: page shown={}, kinds known={}",
+                    origin.is_some(), labels.is_some(),
+                ));
+                return 0;
+            };
+            crate::diagnostic("permission", &format!("prompt of kinds {requested:#x} asked in the window"));
             self.events.permissions().ask(&self.events, origin, description, Callback::Prompt(prompt_id, callback.clone()));
             1
         }

@@ -264,6 +264,20 @@ impl Page {
         }
     }
 
+    /// Whether the page's own window has the keyboard: a page of Chrome style on the Mac is a
+    /// window over Sid's, and Sid's is not the key window then. A page drawn inside Sid's window
+    /// never has a window of its own to have it.
+    pub(crate) fn has_keyboard(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            self.platform.has_keyboard()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            false
+        }
+    }
+
     pub(crate) fn focus(&self, active: bool) {
         if let Some(host) = self.host() {
             host.set_focus(i32::from(active));

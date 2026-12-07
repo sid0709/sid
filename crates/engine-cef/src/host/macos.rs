@@ -199,6 +199,12 @@ impl PageHost {
         }
     }
 
+    /// Whether the page's own window is the key window. A page of Chrome style is a window over
+    /// Sid's, which is not the key window while the person works in the page.
+    pub(crate) fn has_keyboard(&self) -> bool {
+        self.chrome.as_ref().is_some_and(|chrome| chrome.is_key())
+    }
+
     /// A container for a page CEF made parked in the window (a popup), with the page's view
     /// moved into it.
     pub(crate) fn adopt(

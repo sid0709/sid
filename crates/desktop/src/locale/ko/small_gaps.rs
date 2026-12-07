@@ -44,6 +44,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Allow {} to {}?" => "{}에 다음 권한을 허용할까요? {}",
         "use your microphone" => "마이크 사용",
         "use your camera" => "카메라 사용",
+        "move and zoom your camera" => "카메라 이동 및 확대/축소",
         "know your location" => "위치 확인",
         "show notifications" => "알림 표시",
         "read your clipboard" => "클립보드 읽기",
