@@ -26,9 +26,12 @@ use ring::digest::{Context, SHA256};
 use semver::Version;
 use serde_json::Value;
 
-pub(crate) const RELEASES_PAGE: &str = "https://github.com/sid0709/sid/releases";
-const LATEST_RELEASE: &str = "https://api.github.com/repos/sid0709/sid/releases/latest";
-const DOWNLOAD_PREFIX: &str = "https://github.com/sid0709/sid/releases/download/";
+// Releases are published to their own public repository, `sid0709/sid-releases`, not to the
+// source repository: that one is private, and an app that asks GitHub without signing in gets a
+// 404 for a private repository's releases, which would read as "no release yet" forever.
+pub(crate) const RELEASES_PAGE: &str = "https://github.com/sid0709/sid-releases/releases";
+const LATEST_RELEASE: &str = "https://api.github.com/repos/sid0709/sid-releases/releases/latest";
+const DOWNLOAD_PREFIX: &str = "https://github.com/sid0709/sid-releases/releases/download/";
 const CHECKSUMS: &str = "SHA256SUMS";
 const PACKAGE_MARKER: &str = ".sid-package";
 const BUNDLE_ID: &str = "org.sid.browser";

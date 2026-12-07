@@ -43,10 +43,16 @@ fn only_takes_assets_from_this_repository() {
     let release = serde_json::json!({ "assets": [
         { "name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS" },
         { "name": "SHA256SUMS", "browser_download_url":
-            "https://github.com/sid0709/sid/releases/download/v9.0.0/SHA256SUMS" },
+            "https://github.com/sid0709/sid-releases/releases/download/v9.0.0/SHA256SUMS" },
     ]});
     let found = asset(&release, "SHA256SUMS").expect("release asset");
     assert!(found.url.starts_with(DOWNLOAD_PREFIX));
+    // The source repository is private and publishes nothing the app may install.
+    let source = serde_json::json!({ "assets": [
+        { "name": "SHA256SUMS", "browser_download_url":
+            "https://github.com/sid0709/sid/releases/download/v9.0.0/SHA256SUMS" },
+    ]});
+    assert!(asset(&source, "SHA256SUMS").is_none());
     let foreign = serde_json::json!({ "assets": [
         { "name": "SHA256SUMS", "browser_download_url": "https://example.com/SHA256SUMS" },
     ]});
@@ -132,7 +138,7 @@ mod release_trust {
         assert!(asset(&release, signature::SIGNATURE_ASSET).is_none());
         let release = serde_json::json!({ "assets": [
             { "name": "SHA256SUMS.sig", "browser_download_url":
-                "https://github.com/sid0709/sid/releases/download/v9.0.0/SHA256SUMS.sig" },
+                "https://github.com/sid0709/sid-releases/releases/download/v9.0.0/SHA256SUMS.sig" },
         ]});
         assert!(asset(&release, signature::SIGNATURE_ASSET).is_some());
     }
@@ -454,7 +460,7 @@ mod routed {
         let path = folder.path().join("archive");
         let error = download_to(
             &agent,
-            "https://github.com/sid0709/sid/releases/download/v9.0.0/archive",
+            "https://github.com/sid0709/sid-releases/releases/download/v9.0.0/archive",
             &path,
         )
         .unwrap_err();

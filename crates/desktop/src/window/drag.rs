@@ -253,10 +253,14 @@ mod macos {
 
     /// The corner a window goes to: as far from the pointer as it was when pressed, and not so
     /// high that its top is under the menu bar, where it could not be reached.
+    ///
+    /// It lies on whole points. The pointer is at half points on a Retina screen, and the page's
+    /// own window, which follows this one and is put on whole points by the engine, would be
+    /// pulled back by half a point at every step: the page would tremble.
     fn origin(x: f64, y: f64, grab: (f64, f64), height: f64, top: Option<f64>) -> (f64, f64) {
         let y = y - grab.1;
         let y = top.map_or(y, |top| y.min(top - height));
-        (x - grab.0, y)
+        ((x - grab.0).round(), y.round())
     }
 
     #[cfg(test)]
@@ -272,16 +276,18 @@ mod macos {
         }
 
         #[test]
+        fn the_window_lies_on_whole_points_whatever_the_pointer_does() {
+            let (x, y) = origin(900.5, 500.25, (400.25, 12.5), 800.0, Some(2000.0));
+            assert_eq!((x, y), (500.0, 488.0));
+            assert_eq!((x.fract(), y.fract()), (0.0, 0.0));
+        }
+
+        #[test]
         fn the_top_stays_under_the_menu_bar() {
             // Room up to 1000, a window 800 high: its corner may not be above 200.
-            assert_eq!(
-                origin(900.0, 1500.0, (400.0, 12.0), 800.0, Some(1000.0)).1,
-                200.0
-            );
-            assert_eq!(
-                origin(900.0, 500.0, (400.0, 12.0), 800.0, Some(1000.0)).1,
-                200.0_f64.min(488.0)
-            );
+            let held = (400.0, 12.0);
+            assert_eq!(origin(900.0, 1500.0, held, 800.0, Some(1000.0)).1, 200.0);
+            assert_eq!(origin(900.0, 100.0, held, 800.0, Some(1000.0)).1, 88.0);
         }
     }
 }

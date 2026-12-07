@@ -214,7 +214,8 @@ jobs:
         run: |
           version=$(python3 -c "import re,sys; t=open('Cargo.toml').read(); print(re.search(r'^\[workspace\.package\].*?^version\s*=\s*\"([^\"]+)\"', t, re.S|re.M).group(1))")
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then tag="${GITHUB_REF_NAME}"; else tag="v${version}"; fi
-          python3 packaging/windows/winget.py --url-base "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${tag}"
+          # Releases are published to the public sid0709/sid-releases, not to this (private) repository.
+          python3 packaging/windows/winget.py --url-base "${GITHUB_SERVER_URL}/sid0709/sid-releases/releases/download/${tag}"
       # Updates are signed (docs/release.md): the same step as ci.yml's package job.
       - name: Sign the release checksums
         if: env.SID_UPDATE_SIGNING_KEY != ''

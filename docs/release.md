@@ -2,6 +2,8 @@
 
 A release is a GitHub release (tag `vX.Y.Z`, not a draft or prerelease) holding the platform archives, `SHA256SUMS` and `SHA256SUMS.sig`. The in-app updater (Settings > About) installs it only when the signature checks out against the release key built into the app.
 
+**Releases live in <https://github.com/sid0709/sid-releases>, not in this repository.** This repository is private, and the app asks GitHub without signing in, so a private repository's releases answer 404 and the app would see "no release" for ever. `sid-releases` is public and holds releases only. The addresses are in `crates/desktop/src/update.rs` (`LATEST_RELEASE`, `DOWNLOAD_PREFIX`, `RELEASES_PAGE`); a Sid built before that change looked at this repository and never finds an update. Every `gh release` command below needs `--repo sid0709/sid-releases`, and the `v` tag is created there, on that repository's `main`, not on a commit of this one (the version in `Cargo.toml` is what ties a release to its source). `ci.yml` builds the archives but does not publish: the job's token cannot write to another repository.
+
 Everything below works today with no Apple Developer ID and no Windows certificate: macOS builds are signed ad hoc, archives are unsigned, and the update signature (Ed25519) is the only trust the updater needs. Each certificate or key that the owner gets later is switched on with an environment variable or a CI secret, and nothing in the code changes (see "The day you have a Developer ID").
 
 ## What the app checks
@@ -41,7 +43,7 @@ Back the PEM up somewhere safe and never commit it. Whoever holds it can publish
      ```
      If the Linux files are GPG-signed, sign the joined `SHA256SUMS` again: `SID_GPG_PRIVATE_KEY=… python3 packaging/sign.py gpg release/SHA256SUMS` (the old `.asc` was made for a different list).
 4. Before publishing, check it the way the app does: `python3 packaging/sign_release.py verify release --public-key <44 characters>`.
-5. `gh release create vX.Y.Z --notes-file notes.md release/*` with notes made from the template below.
+5. `gh release create vX.Y.Z --repo sid0709/sid-releases --title "Sid X.Y.Z" --notes-file notes.md release/*` with notes made from the template below. Then check what the app will see: `gh api repos/sid0709/sid-releases/releases/latest --jq '.tag_name, (.assets[].name)'` must list the tag and every file of step 3 (the app also needs the archive for its own platform, `SID-macos-arm64.zip` for a Mac).
 
 To build and sign by hand, set `SID_UPDATE_PUBLIC_KEY` in the environment of `python3 packaging/build.py`, then run `sign target/dist/<version>`. If the key given to `sign` differs from `SID_UPDATE_PUBLIC_KEY` it stops, because apps built with the one would refuse what the other signed.
 
@@ -141,10 +143,10 @@ cask "sid" do
   version "X.Y.Z"
   sha256 arm: "<sha256 of SID-macos-arm64.dmg from SHA256SUMS>"
 
-  url "https://github.com/<owner>/sid/releases/download/v#{version}/SID-macos-#{arch}.dmg"
+  url "https://github.com/<owner>/sid-releases/releases/download/v#{version}/SID-macos-#{arch}.dmg"
   name "Sid"
   desc "Web browser with an agent"
-  homepage "https://github.com/<owner>/sid"
+  homepage "https://github.com/<owner>/sid-releases"
 
   livecheck do
     url :url
