@@ -1,9 +1,8 @@
 //! What a page reports through the bridge: the events and how they are trimmed.
 
-use browser_core::TabId;
 use serde::Deserialize;
 
-use super::{MAX_BODY, MAX_GESTURE_POINTS, MAX_PASSWORD, MAX_TITLE, MAX_USER};
+use super::{MAX_BODY, MAX_TITLE, MAX_USER};
 
 /// What a page reported through the bridge.
 #[derive(Clone, PartialEq, Eq, Deserialize)]
@@ -119,7 +118,7 @@ impl std::fmt::Debug for PageEvent {
 }
 
 impl PageEvent {
-    fn clip(&mut self) {
+    pub(super) fn clip(&mut self) {
         match self {
             Self::Notification {
                 title, body, tag, ..
@@ -136,7 +135,7 @@ impl PageEvent {
 }
 
 /// The origin of a page on HTTPS, the only pages whose sign-ins are offered for saving.
-fn secure_origin(address: &str) -> Option<String> {
+pub(super) fn secure_origin(address: &str) -> Option<String> {
     url::Url::parse(address)
         .ok()
         .filter(|address| address.scheme() == "https")

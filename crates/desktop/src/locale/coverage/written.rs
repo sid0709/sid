@@ -2,6 +2,8 @@
 
 use super::*;
 
+/// The parts of a Settings page and where their texts are: the arguments that are titles,
+/// details, labels and placeholders, and the argument that is a list of choices.
 const PARTS: &[(&str, &[usize], Option<usize>)] = &[
     ("group", &[0, 1], None),
     ("description", &[0, 1], None),

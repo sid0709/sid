@@ -13,7 +13,7 @@ pub(crate) struct Plan {
 }
 
 impl Plan {
-    fn new(options: &Options, program: PathBuf, folder: &Folder) -> Result<Self, Failure> {
+    pub(super) fn new(options: &Options, program: PathBuf, folder: &Folder) -> Result<Self, Failure> {
         let cdp_port = match options.cdp {
             None => None,
             // A port that something answers on already would give DevTools' answer of another
@@ -49,16 +49,16 @@ impl Plan {
         })
     }
 
-    fn socket(&self) -> PathBuf {
+    pub(super) fn socket(&self) -> PathBuf {
         socket_path(&self.data_dir)
     }
 
-    fn log(&self) -> PathBuf {
+    pub(super) fn log(&self) -> PathBuf {
         self.data_dir.join("sid.log")
     }
 
     /// The environment of the Sid: the owner's variables and nothing it should not inherit.
-    fn command(&self) -> io::Result<Command> {
+    pub(super) fn command(&self) -> io::Result<Command> {
         let log = fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -87,7 +87,7 @@ impl Plan {
 }
 
 /// A free loopback port: bound to find it and let go at once.
-fn free_port() -> io::Result<u16> {
+pub(super) fn free_port() -> io::Result<u16> {
     let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
         .local_addr()?
         .port();

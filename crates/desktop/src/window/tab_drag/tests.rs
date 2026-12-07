@@ -7,7 +7,7 @@ use gpui::{
 use super::*;
 
 /// A view that draws what a test gives it: a list that scrolls needs a view to be drawn in.
-struct Harness(Box<dyn Fn() -> AnyElement>);
+pub(super) struct Harness(Box<dyn Fn() -> AnyElement>);
 
 impl Render for Harness {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

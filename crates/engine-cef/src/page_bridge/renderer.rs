@@ -5,7 +5,7 @@ use cef::*;
 use super::{MAX_PAYLOAD, MESSAGE};
 
 const FUNCTION: &str = "sidPageBridge";
-const SCRIPT: &str = include_str!("page_bridge.js");
+const SCRIPT: &str = include_str!("../page_bridge.js");
 
 /// Gives a web page's main frame the bridge, then runs the script that wraps Notification
 /// and reports media playback. Called as the frame's context is created, before any of the

@@ -17,7 +17,7 @@ use std::{
 use super::ko;
 
 use args::{all_texts, arguments, formatted, labels, texts};
-use tokens::{Tok, Token, tokenize, unescape};
+use tokens::{Tok, Token, tokenize};
 use written::written;
 
 fn sources(folder: &Path, files: &mut Vec<PathBuf>) {

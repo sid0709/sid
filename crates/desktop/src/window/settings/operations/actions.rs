@@ -61,7 +61,6 @@ impl BrowserWindow {
         })
         .detach();
     }
-}
 
     /// Carries out a button of Settings > Command Line about other programs using Sid.
     pub(super) fn run_control_action(

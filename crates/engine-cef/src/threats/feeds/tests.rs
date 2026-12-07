@@ -1,0 +1,201 @@
+use std::{
+    fs,
+    io::{Read as _, Write as _},
+    net::TcpListener,
+    thread,
+};
+
+use browser_core::Threat;
+
+use super::{
+    FEEDS, Feed, FeedError, FeedProblem, Status, SystemTime, agent, due, fetch, read_kept,
+    read_list, refresh,
+};
+
+/// A server on this computer that gives each connection the next answer of `answers`, and
+/// the heads of the requests it got.
+fn serve(answers: Vec<String>) -> (String, thread::JoinHandle<Vec<String>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let thread = thread::spawn(move || {
+        let mut asked = Vec::new();
+        for answer in answers {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut head = [0; 2048];
+            let count = stream.read(&mut head).unwrap();
+            asked.push(String::from_utf8_lossy(&head[..count]).to_lowercase());
+            stream.write_all(answer.as_bytes()).unwrap();
+        }
+        asked
+    });
+    (base, thread)
+}
+
+fn feed(url: String, id: &'static str, threat: Threat) -> Feed {
+    Feed {
+        id,
+        name: id,
+        url: Box::leak(url.into_boxed_str()),
+        threat,
+    }
+}
+
+fn answer(body: &str, etag: Option<&str>) -> String {
+    let tag = etag.map_or_else(String::new, |tag| format!("ETag: {tag}\r\n"));
+    format!(
+        "HTTP/1.1 200 OK\r\n{tag}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+}
+
+fn feed_text(host: &str, count: usize) -> String {
+    let mut text = String::from("# a feed\n");
+    for index in 0..count {
+        text.push_str(&format!("http://{host}{index}.example/file{index}.bin\n"));
+    }
+    text
+}
+
+#[test]
+fn a_feed_is_taken_only_whole_and_new() {
+    let text = feed_text("bad", 60);
+    let (base, asked) = serve(vec![
+        answer(&text, Some("\"1\"")),
+        "HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n".into(),
+        "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nshort".into(),
+        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+        answer(&"<p>Sign in to the network</p>\n".repeat(60), None),
+    ]);
+    let feed = feed(format!("{base}/feed.txt"), "stub", Threat::Malware);
+    let agent = agent();
+    let (body, tag) = fetch(&agent, &feed, None).unwrap().unwrap();
+    assert_eq!((body.len(), tag.as_deref()), (text.len(), Some("\"1\"")));
+    assert_eq!(fetch(&agent, &feed, Some("\"1\"")), Ok(None));
+    assert_eq!(fetch(&agent, &feed, None), Err(FeedError::TooShort));
+    assert_eq!(fetch(&agent, &feed, None), Err(FeedError::Http(404)));
+    assert_eq!(fetch(&agent, &feed, None), Err(FeedError::NoAddresses));
+    let asked = asked.join().unwrap();
+    assert!(!asked[0].contains("if-none-match"));
+    assert!(asked[1].contains("if-none-match: \"1\""), "{}", asked[1]);
+}
+
+#[test]
+fn an_unreachable_server_has_a_status_code() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/feed.txt", listener.local_addr().unwrap());
+    drop(listener);
+    let feed = feed(url, "gone", Threat::Phishing);
+    assert_eq!(fetch(&agent(), &feed, None), Err(FeedError::Unreachable));
+}
+
+#[test]
+fn the_feeds_are_kept_checked_again_and_made_into_a_list() {
+    let folder = tempfile::tempdir().unwrap();
+    let bad = feed_text("bad", 60);
+    let phish = feed_text("phish", 50);
+    let (base, asked) = serve(vec![
+        // First start: both are new.
+        answer(&bad, Some("\"b1\"")),
+        answer(&phish, Some("\"p1\"")),
+        // The next day: neither changed.
+        "HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n".into(),
+        "HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n".into(),
+        // Then one is gone from its server.
+        "HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n".into(),
+        "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+    ]);
+    let feeds = [
+        feed(format!("{base}/bad.txt"), "bad", Threat::Malware),
+        feed(format!("{base}/phish.txt"), "phish", Threat::Phishing),
+    ];
+    let agent = agent();
+
+    assert!(read_list(&feeds, folder.path()).is_none());
+    let first = refresh(&agent, &feeds, folder.path(), false);
+    assert!(first.changed && first.failed.is_empty() && first.updated.is_some());
+    let list = read_list(&feeds, folder.path()).unwrap();
+    assert_eq!(list.len(), 110);
+    assert_eq!(
+        list.lookup("http://bad3.example/file3.bin"),
+        Some(Threat::Malware)
+    );
+    assert_eq!(
+        list.lookup("http://phish49.example/file49.bin"),
+        Some(Threat::Phishing)
+    );
+    assert_eq!(list.lookup("http://bad3.example/other.bin"), None);
+    let kept = read_kept(folder.path());
+    assert_eq!(kept.etags["bad"], "\"b1\"");
+
+    let second = refresh(&agent, &feeds, folder.path(), false);
+    assert!(!second.changed && second.failed.is_empty());
+
+    let third = refresh(&agent, &feeds, folder.path(), false);
+    assert!(!third.changed);
+    assert_eq!(
+        third.failed,
+        [FeedProblem {
+            name: "phish",
+            kind: FeedError::Http(403),
+            has_cached_copy: true,
+        }]
+    );
+    // The copy kept is still there to build from.
+    assert_eq!(read_list(&feeds, folder.path()).unwrap().len(), 110);
+
+    let asked = asked.join().unwrap();
+    assert!(!asked[0].contains("if-none-match"));
+    assert!(asked[2].contains("if-none-match: \"b1\""), "{}", asked[2]);
+    assert!(asked[3].contains("if-none-match: \"p1\""), "{}", asked[3]);
+}
+
+#[test]
+fn a_feed_that_never_came_has_no_cached_copy() {
+    let folder = tempfile::tempdir().unwrap();
+    let feeds = [feed("invalid://localhost/x".into(), "x", Threat::Malware)];
+    let refreshed = refresh(&agent(), &feeds, folder.path(), false);
+    assert_eq!(
+        refreshed.failed,
+        [FeedProblem {
+            name: "x",
+            kind: FeedError::Unreachable,
+            has_cached_copy: false,
+        }]
+    );
+}
+
+#[test]
+fn a_feed_added_by_an_update_is_fetched_without_waiting_a_day() {
+    let folder = tempfile::tempdir().unwrap();
+    let fresh = Status {
+        ready: true,
+        updated: Some(SystemTime::now()),
+        ..Status::default()
+    };
+    assert!(due(&fresh, &FEEDS, folder.path()), "no feed is on disk yet");
+    for feed in &FEEDS {
+        fs::write(folder.path().join(format!("{}.txt", feed.id)), "x").unwrap();
+    }
+    assert!(
+        !due(&fresh, &FEEDS, folder.path()),
+        "all feeds are here and fresh"
+    );
+    assert!(
+        due(&Status::default(), &FEEDS, folder.path()),
+        "no list yet"
+    );
+    let old = Status {
+        ready: true,
+        updated: Some(SystemTime::now() - std::time::Duration::from_secs(90_000)),
+        ..Status::default()
+    };
+    assert!(due(&old, &FEEDS, folder.path()), "a day has passed");
+    let mut ids: Vec<_> = FEEDS.iter().map(|feed| feed.id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), FEEDS.len(), "every feed has a file of its own");
+    assert!(
+        FEEDS.iter().all(|feed| feed.url.starts_with("https://")),
+        "feeds are fetched over HTTPS"
+    );
+}

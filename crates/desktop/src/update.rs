@@ -20,9 +20,10 @@ pub(crate) use install::updates_dir;
 use install::{
     Swap, bundle_string, extract, installed_copy, only_entry, swap_on_exit, verify_root,
 };
+#[cfg(test)]
+use release::{archive_name, asset, get};
 use release::{
-    archive_name, asset, checksum_for, download_to, get, latest_release, package_for, read_bytes,
-    sha256_file,
+    checksum_for, download_to, latest_release, package_for, read_bytes, sha256_file,
 };
 
 use std::{

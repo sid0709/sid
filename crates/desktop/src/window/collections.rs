@@ -18,7 +18,6 @@ use gpui::{ClipboardItem, Context, Window};
 
 use super::BrowserWindow;
 
-
 pub(crate) use self::edit::CollectionEdit;
 
 /// The files a collection can be exported to.

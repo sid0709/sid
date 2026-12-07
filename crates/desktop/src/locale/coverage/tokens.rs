@@ -1,7 +1,5 @@
 //! Reads the tokens of Rust source: its strings, words and marks.
 
-use super::*;
-
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Token {
     Str(String),
@@ -133,7 +131,7 @@ pub(super) fn tokenize(source: &str) -> Vec<Tok> {
 }
 
 /// What a string literal says, from what is written between its quotes.
-pub(super) fn unescape(raw: &str) -> String {
+fn unescape(raw: &str) -> String {
     let chars: Vec<char> = raw.chars().collect();
     let mut out = String::new();
     let mut at = 0;

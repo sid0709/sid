@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use store::File;
 
-use links::{excluded, history, reading_list, visit_records};
+use links::{history, reading_list, visit_records};
 pub(crate) use tabs::capture_window;
 use tabs::{tab_windows, tabs_record};
 

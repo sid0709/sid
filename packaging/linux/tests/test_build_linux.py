@@ -21,7 +21,7 @@ class NameTests(unittest.TestCase):
         self.assertEqual(build.artifact_name("flatpak", "amd64"), "SID-linux-x86_64.flatpak")
 
     def test_the_names_are_the_ones_the_updater_does_not_pick(self):
-        updater = (build.ROOT / "crates" / "desktop" / "src" / "update.rs").read_text(encoding="utf-8")
+        updater = (build.ROOT / "crates" / "desktop" / "src" / "update" / "release.rs").read_text(encoding="utf-8")
         self.assertIn('"SID-linux-{arch}.tar.gz"', updater)
         for target in build.TARGETS:
             self.assertFalse(build.artifact_name(target, "x86_64").endswith(".tar.gz"))

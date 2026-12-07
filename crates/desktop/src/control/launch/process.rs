@@ -24,7 +24,7 @@ fn exited_within(child: &mut Child, patience: Duration) -> bool {
 }
 
 /// Quits Sid: asks it to, then asks the system, then makes it. Returns when it is gone.
-fn stop(child: &mut Child, plan: &Plan, grace: Duration, term: Duration) {
+pub(super) fn stop(child: &mut Child, plan: &Plan, grace: Duration, term: Duration) {
     if matches!(child.try_wait(), Ok(Some(_))) {
         return;
     }
@@ -47,13 +47,13 @@ fn stop(child: &mut Child, plan: &Plan, grace: Duration, term: Duration) {
 }
 
 /// The signal that asked this command to stop, 0 for none.
-static SIGNAL: AtomicI32 = AtomicI32::new(0);
+pub(super) static SIGNAL: AtomicI32 = AtomicI32::new(0);
 
 extern "C" fn on_signal(signal: libc::c_int) {
     SIGNAL.store(signal, Ordering::SeqCst);
 }
 
-fn catch_signals() {
+pub(super) fn catch_signals() {
     for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
         // SAFETY: the handler only stores into an atomic, which is async-signal-safe.
         unsafe {
@@ -74,7 +74,7 @@ fn exit_code(status: ExitStatus) -> i32 {
 
 /// Runs `command` with Sid reachable, to its end; its exit code. A signal that stops this
 /// command goes on to the command.
-fn run_command(
+pub(super) fn run_command(
     command: &[OsString],
     envs: &[(&str, OsString)],
     signal: &dyn Fn() -> i32,

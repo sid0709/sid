@@ -17,7 +17,7 @@ pub(super) async fn command(
 }
 
 /// What the script said the page's text was, and what it was at the time.
-struct Read {
+pub(super) struct Read {
     pub(super) text: String,
     pub(super) version: u64,
 }

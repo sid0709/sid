@@ -9,22 +9,25 @@ use std::{
 use browser_core::TabId;
 use cef::*;
 
-use super::{MAX_PASSWORD, MAX_GESTURE_POINTS, MAX_PENDING, MESSAGE, NOTIFICATION_INTERVAL, STALE, PageEvent};
+use super::event::secure_origin;
+use super::{
+    MAX_GESTURE_POINTS, MAX_PASSWORD, MAX_PENDING, MESSAGE, NOTIFICATION_INTERVAL, PageEvent, STALE,
+};
 
-struct Pending {
+pub(super) struct Pending {
     browser: i32,
-    event: PageEvent,
+    pub(super) event: PageEvent,
     at: Instant,
 }
 
 #[derive(Default)]
-struct Queue {
-    pending: Vec<Pending>,
+pub(super) struct Queue {
+    pub(super) pending: Vec<Pending>,
     last_notification: HashMap<i32, Instant>,
 }
 
 impl Queue {
-    fn push(&mut self, browser: i32, event: PageEvent, now: Instant) {
+    pub(super) fn push(&mut self, browser: i32, event: PageEvent, now: Instant) {
         self.pending
             .retain(|item| now.duration_since(item.at) < STALE);
         self.last_notification
@@ -68,7 +71,7 @@ impl Queue {
         }
     }
 
-    fn take(&mut self, tab_for: impl Fn(i32) -> Option<TabId>) -> Vec<(TabId, PageEvent)> {
+    pub(super) fn take(&mut self, tab_for: impl Fn(i32) -> Option<TabId>) -> Vec<(TabId, PageEvent)> {
         if self.pending.is_empty() {
             return Vec::new();
         }
@@ -159,3 +162,4 @@ fn notifications_allowed(browser: &Browser, address: &str) -> bool {
         Some(&address),
         ContentSettingTypes::NOTIFICATIONS,
     ) == ContentSettingValues::ALLOW
+}

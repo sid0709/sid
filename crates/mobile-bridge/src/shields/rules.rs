@@ -63,7 +63,7 @@ impl MobileShields {
 }
 
 /// Rules for the lists' text of one kind.
-fn convert(texts: &[String], types: RuleTypes) -> Option<Vec<CbRule>> {
+pub(super) fn convert(texts: &[String], types: RuleTypes) -> Option<Vec<CbRule>> {
     let mut set = FilterSet::new(true);
     for text in texts {
         set.add_filter_list(
@@ -79,7 +79,7 @@ fn convert(texts: &[String], types: RuleTypes) -> Option<Vec<CbRule>> {
 
 /// At most `most` rules. The rules that cancel earlier ones (exceptions) come last and are all
 /// kept; the others are cut from the end, so that no exception is left without its rule's place.
-fn fit(rules: Vec<CbRule>, most: usize) -> Vec<CbRule> {
+pub(super) fn fit(rules: Vec<CbRule>, most: usize) -> Vec<CbRule> {
     if rules.len() <= most {
         return rules;
     }

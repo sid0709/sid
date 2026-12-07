@@ -1,7 +1,7 @@
 use super::*;
 
 /// How to reach the Sid that is up, as one object.
-fn ready_json(plan: &Plan, pid: u32, ready: &Ready, folder_goes: bool, detached: bool) -> Value {
+pub(super) fn ready_json(plan: &Plan, pid: u32, ready: &Ready, folder_goes: bool, detached: bool) -> Value {
     let mut env = serde_json::Map::new();
     env.insert(
         "SID_DATA_DIR".into(),
@@ -32,7 +32,7 @@ fn ready_json(plan: &Plan, pid: u32, ready: &Ready, folder_goes: bool, detached:
     })
 }
 
-fn say_ready(plan: &Plan, pid: u32, ready: &Ready, folder_goes: bool, detached: bool) {
+pub(super) fn say_ready(plan: &Plan, pid: u32, ready: &Ready, folder_goes: bool, detached: bool) {
     let mut out = io::stdout().lock();
     let version = ready.status["sid"].as_str().unwrap_or("?");
     let _ = writeln!(out, "Sid {version} is running (pid {pid}).");

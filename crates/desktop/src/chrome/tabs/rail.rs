@@ -38,6 +38,8 @@ pub(crate) use collapsed::collapsed;
 pub(crate) use flyout::flyout;
 
 use content::{body, popup_in_rail};
+#[cfg(test)]
+use content::{Rows, panel_top};
 
 /// A tile of the collapsed sidebar: the width left between its two paddings.
 const TILE: f32 = COLLAPSED_WIDTH - 2. * RAIL_PAD;

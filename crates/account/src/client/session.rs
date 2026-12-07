@@ -52,14 +52,14 @@ impl Account {
             .ok_or(Error::SignedOut)
     }
 
-    fn notify(&self) {
+    pub(super) fn notify(&self) {
         if let Some(listener) = &self.shared.listener {
             let snapshot = lock(&self.shared.state).clone();
             listener(snapshot.as_ref());
         }
     }
 
-    fn end_session(&self) {
+    pub(super) fn end_session(&self) {
         *lock(&self.shared.state) = None;
         self.notify();
     }

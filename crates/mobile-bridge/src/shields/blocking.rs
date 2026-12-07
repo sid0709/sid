@@ -32,7 +32,7 @@ impl MobileShields {
     }
 }
 
-fn style_script(selectors: impl IntoIterator<Item = String>) -> Option<String> {
+pub(super) fn style_script(selectors: impl IntoIterator<Item = String>) -> Option<String> {
     let mut selectors: Vec<String> = selectors.into_iter().collect();
     if selectors.is_empty() {
         return None;

@@ -32,14 +32,14 @@ pub(crate) fn run(args: &[String]) -> u8 {
 }
 
 /// Starts Sid from `program` and sees the launch through; the exit code of the command.
-fn launch(options: &Options, program: PathBuf, signal: &dyn Fn() -> i32) -> Result<i32, Failure> {
+pub(super) fn launch(options: &Options, program: PathBuf, signal: &dyn Fn() -> i32) -> Result<i32, Failure> {
     let folder = Folder::prepare(options)?;
     let plan = Plan::new(options, program, &folder)?;
     see_through(options, folder, &plan, signal, GRACE)
 }
 
 /// The launch itself, and then what becomes of its data folder, however it went.
-fn see_through(
+pub(super) fn see_through(
     options: &Options,
     mut folder: Folder,
     plan: &Plan,
@@ -139,7 +139,7 @@ fn run_launch(
     }
 }
 
-enum Outcome {
+pub(super) enum Outcome {
     /// Sid went by itself, as `sid quit` or its own menu makes it.
     Exited(ExitStatus),
     /// This command was told to stop.

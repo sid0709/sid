@@ -2,6 +2,7 @@
 
 use super::*;
 
+/// The arguments of the call whose `(` is `tokens[open]`, each as its tokens.
 pub(super) fn arguments(tokens: &[Tok], open: usize) -> Vec<&[Tok]> {
     let mut args = Vec::new();
     let (mut depth, mut start) = (0, open + 1);
@@ -127,5 +128,3 @@ pub(super) fn labels(arg: &[Tok]) -> Vec<(usize, String)> {
     }
     found
 }
-
-/// The parts of a Settings page and where their texts are: the arguments that are titles,

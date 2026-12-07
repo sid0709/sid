@@ -14,9 +14,10 @@ use std::{
 use gpui::{App, Global, PromptLevel, WindowHandle};
 use serde_json::{Value, json};
 
+#[allow(unused_imports)]
 pub(crate) use requests::{tab_name, web_address};
 use requests::{front_window, handle};
-use super::Profiles;
+use super::{Profiles, request_quit};
 use crate::{
     control::{
         approvals::Approvals,

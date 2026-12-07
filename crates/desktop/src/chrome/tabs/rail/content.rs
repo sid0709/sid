@@ -184,11 +184,11 @@ pub(super) fn popup_in_rail(
 
 /// What the body holds above the tabs, as far as where the panels that open from it hang goes.
 #[derive(Clone, Copy)]
-struct Rows {
+pub(super) struct Rows {
     /// The workspace row, which there is only with more than one workspace.
-    workspace: bool,
+    pub(super) workspace: bool,
     /// How many lines of favorites there are, the one with the tile that pins another included.
-    favorite_lines: usize,
+    pub(super) favorite_lines: usize,
 }
 
 impl Rows {
@@ -222,7 +222,7 @@ impl Rows {
 /// line under the controls `line` down: Tab groups and Tab search from the controls, the
 /// workspaces from their row, and the tile that pins a favorite from the favorites, each right
 /// under what has the button that opens it.
-fn panel_top(popup: Popup, line: f32, rows: Rows) -> Option<f32> {
+pub(super) fn panel_top(popup: Popup, line: f32, rows: Rows) -> Option<f32> {
     // The body starts under the line, which is a pixel thick.
     let body = line + 1.;
     if popup.hangs_from_top() {

@@ -9,6 +9,7 @@ mod worker;
 
 pub(crate) use commands::{Command, Failure, server_address};
 pub(crate) use send_tabs::InboxTab;
+use worker::Worker;
 
 use std::{
     collections::HashMap,

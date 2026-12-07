@@ -1,14 +1,14 @@
 use super::*;
 
 /// A data folder for one launch.
-struct Folder {
-    path: PathBuf,
+pub(super) struct Folder {
+    pub(super) path: PathBuf,
     /// The temporary folder this launch made; dropping it deletes it.
-    temporary: Option<TempDir>,
+    pub(super) temporary: Option<TempDir>,
 }
 
 impl Folder {
-    fn prepare(options: &Options) -> Result<Self, Failure> {
+    pub(super) fn prepare(options: &Options) -> Result<Self, Failure> {
         let failed = |what: &str, error: io::Error| {
             Failure::new(FAILED, "failed", format!("{what}: {error}"))
         };
@@ -55,13 +55,13 @@ impl Folder {
     }
 
     /// Whether Sid's quitting should delete the folder: a temporary one, not asked to be kept.
-    fn disposable(&self, options: &Options) -> bool {
+    pub(super) fn disposable(&self, options: &Options) -> bool {
         self.temporary.is_some() && !options.keep
     }
 
     /// What becomes of the folder when the launch is over: a temporary one goes, unless it was
     /// asked to stay (or was handed on to a detached Sid).
-    fn finish(mut self, keep: bool) {
+    pub(super) fn finish(mut self, keep: bool) {
         if keep && let Some(temporary) = self.temporary.take() {
             eprintln!(
                 "sid: the data folder stays at {}",

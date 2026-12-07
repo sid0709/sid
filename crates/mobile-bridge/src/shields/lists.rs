@@ -105,4 +105,5 @@ impl MobileShields {
             }
         }
         self.rebuild_engine()
+    }
 }

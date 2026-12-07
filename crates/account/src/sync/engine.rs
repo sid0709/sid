@@ -306,7 +306,7 @@ impl<S: SyncStore> SyncEngine<S> {
 }
 
 /// Splits records into requests that stay under the server's body limit.
-fn chunks(wires: &[WireRecord]) -> Vec<&[WireRecord]> {
+pub(super) fn chunks(wires: &[WireRecord]) -> Vec<&[WireRecord]> {
     let mut out = Vec::new();
     let (mut start, mut size) = (0, 0);
     for (index, wire) in wires.iter().enumerate() {

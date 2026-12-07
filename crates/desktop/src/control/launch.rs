@@ -47,6 +47,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use super::{
+    cli,
     client::Client,
     server::socket_path,
     session::{FAILED, Failure, NOT_REACHABLE, Session, TIMEOUT, USAGE},
@@ -61,11 +62,15 @@ pub(crate) use self::{
 };
 use self::{
     folder::Folder,
-    process::{catch_signals, exit_code, exited_within, run_command, stop},
-    plan::free_port,
-    ready::{Cdp, Ready, await_ready, devtools_websocket, http_get, log_tail},
+    process::{SIGNAL, catch_signals, run_command, stop},
+    ready::{Ready, await_ready, log_tail},
     report::{ready_json, say_ready},
-    run::{Outcome, launch, run_launch, see_through, watch},
+};
+#[cfg(test)]
+use self::{
+    plan::free_port,
+    ready::{devtools_websocket, http_get},
+    run::{launch, see_through},
 };
 
 /// How long `sid launch` waits for Sid to be ready, unless `--timeout` says.
@@ -78,4 +83,3 @@ const STEP: Duration = Duration::from_millis(50);
 const SOCKET_PATH_LIMIT: usize = 100;
 /// Left in a temporary data folder, so that `sid quit` knows it may delete the folder.
 pub(crate) const TEMPORARY_MARK: &str = ".sid-launch-temporary";
-

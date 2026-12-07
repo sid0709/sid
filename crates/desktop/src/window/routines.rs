@@ -34,8 +34,8 @@ use crate::{
     sidebar::agent::input,
 };
 
-pub(crate) use self::replay::routine_prompt;
-use self::{person::*, record::*, replay::*, steps::*};
+pub(crate) use self::replay::*;
+use self::{person::*, record::*, steps::*};
 
 /// How often the recorder asks the page for what it saw.
 const POLL: Duration = Duration::from_millis(140);
@@ -43,7 +43,6 @@ const POLL: Duration = Duration::from_millis(140);
 const FIND_FOR: Duration = Duration::from_secs(10);
 /// How long a page is given to load.
 const LOAD_FOR: Duration = Duration::from_secs(25);
-
 
 /// A recording that is going on.
 pub(super) struct Recording {
