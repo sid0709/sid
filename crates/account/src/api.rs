@@ -124,15 +124,14 @@ impl Api {
             .map_err(|_| Error::Protocol("the answer is not what the protocol says".into()))
     }
 
-    pub fn open_stream(
-        &self,
-        path: &str,
-        token: &str,
-        timeout: Duration,
-    ) -> Result<crate::transport::HttpStream> {
+    pub(crate) fn stream_request(&self, path: &str, token: &str, timeout: Duration) -> HttpRequest {
         let mut request = self.request(Method::Get, path, Some(token), None);
         request.headers[0].1 = "text/event-stream".into();
         request.timeout = timeout;
+        request
+    }
+
+    pub(crate) fn open_stream(&self, request: HttpRequest) -> Result<crate::transport::HttpStream> {
         let stream = self.transport.stream(request)?;
         if (200..300).contains(&stream.status) {
             Ok(stream)

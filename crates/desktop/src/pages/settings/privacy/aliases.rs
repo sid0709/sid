@@ -59,16 +59,16 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
                 ));
             }
             let count = phrase("{} of {} aliases used", &[&list.aliases.len(), &list.limit]);
-            let create = (list.aliases.len() < list.limit)
-                .then(|| {
-                    form(
-                        "alias-create",
-                        "privacy",
-                        &input("value", "Alias label", "", "Optional label"),
-                        "Create alias",
-                    )
-                })
-                .unwrap_or_default();
+            let create = if list.aliases.len() < list.limit {
+                form(
+                    "alias-create",
+                    "privacy",
+                    &input("value", "Alias label", "", "Optional label"),
+                    "Create alias",
+                )
+            } else {
+                String::new()
+            };
             rows.push_str(&row("Create a new email alias", count, &create));
             for alias in &list.aliases {
                 let time = time::OffsetDateTime::from_unix_timestamp(alias.created_at as i64)

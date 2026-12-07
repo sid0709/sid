@@ -56,6 +56,7 @@ final class BrowserStore: ObservableObject {
     private var ruleRevision = 0
     var currentRuleRevision: Int { ruleRevision }
     private let network = NetworkMonitor()
+    private var sceneIsActive = false
 
     private static let sessionKey = "sid.browser.session"
 
@@ -117,7 +118,9 @@ final class BrowserStore: ObservableObject {
     func refresh() {
         let next = browser.state()
         if let active = next.active { ensurePage(for: active) }
+        let privacyChanged = next.privateMode != state.privateMode
         if next != state { state = next }
+        if privacyChanged && sceneIsActive { refreshAccountForeground() }
         let session = browser.session()
         if session != savedSession {
             savedSession = session
@@ -416,6 +419,15 @@ final class BrowserStore: ObservableObject {
 
     func sceneBecameActive() {
         updater.updateIfDue()
+        sceneIsActive = true
+        refreshAccountForeground()
+    }
+
+    private func refreshAccountForeground() {
+        if state.privateMode {
+            account.pauseForeground()
+            return
+        }
         account.start(library: library, tabs: { [weak self] in
             guard let self, !state.privateMode else { return nil }
             return browser.syncTabs()
@@ -436,6 +448,7 @@ final class BrowserStore: ObservableObject {
     }
 
     func sceneLeftForeground() {
+        sceneIsActive = false
         account.stop()
         capturePreview()
         refresh()

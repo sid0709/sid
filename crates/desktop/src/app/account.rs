@@ -60,6 +60,7 @@ struct State {
     account: Option<Arc<Account>>,
     recovery: Option<Zeroizing<String>>,
     next_sync: Option<Instant>,
+    consent_revision: u64,
     inbox_due: bool,
     mailbox: send_tabs::Mailbox,
 }
@@ -155,6 +156,7 @@ impl AccountService {
         {
             return None;
         }
+        let consent_revision = state.consent_revision;
         state.view.syncing = true;
         state.view.revision = state.view.revision.wrapping_add(1);
         drop(state);
@@ -165,9 +167,15 @@ impl AccountService {
         };
         self.0
             .commands
-            .try_send(Message::Sync(Box::new(input()), reply))
+            .try_send(Message::Sync(Box::new(input()), consent_revision, reply))
             .ok()?;
         Some(ticket)
+    }
+
+    pub(crate) fn sync_consent_changed(&self) {
+        let mut state = lock(&self.0.state);
+        state.consent_revision = state.consent_revision.wrapping_add(1);
+        state.next_sync = None;
     }
 
     pub(crate) fn nudge_sync(&self) {
@@ -211,6 +219,7 @@ enum Message {
     Request(Command),
     Sync(
         Box<sync::Input>,
+        u64,
         futures::channel::oneshot::Sender<account::Result<sync::Output>>,
     ),
     Applied(sync::Applied),
@@ -287,8 +296,11 @@ impl Worker {
                     let result = self.perform(command);
                     self.finish(result);
                 }
-                Ok(Message::Sync(input, reply)) => {
-                    let result = self.sync(*input);
+                Ok(Message::Sync(input, consent_revision, reply)) => {
+                    if !self.sync_consent_is_current(consent_revision) {
+                        continue;
+                    }
+                    let result = self.sync(*input, consent_revision);
                     self.publish_sync(&result, &mut backoff);
                     let _ = reply.send(result);
                 }
@@ -470,7 +482,11 @@ impl Worker {
         Ok(())
     }
 
-    fn sync(&self, input: sync::Input) -> account::Result<sync::Output> {
+    fn sync_consent_is_current(&self, revision: u64) -> bool {
+        lock(&self.state).consent_revision == revision
+    }
+
+    fn sync(&self, input: sync::Input, consent_revision: u64) -> account::Result<sync::Output> {
         let folder = self
             .folder
             .as_deref()
@@ -479,7 +495,9 @@ impl Worker {
         if account.device_id()? != input.device {
             return Err(Error::SignedOut);
         }
-        sync::run(&account, folder, input)
+        sync::run(&account, folder, input, || {
+            self.sync_consent_is_current(consent_revision)
+        })
     }
 
     fn publish_sync(
@@ -492,8 +510,8 @@ impl Worker {
             Ok(output) => {
                 state.view.other_tabs = output.other_tabs();
                 state.view.extensions_to_install = output.suggested_extensions();
-                if output.error.is_none() {
-                    state.view.last_sync = Some(output.last_sync);
+                if let Some(last_sync) = output.last_sync {
+                    state.view.last_sync = Some(last_sync);
                 }
                 output.error.as_ref()
             }
@@ -503,7 +521,10 @@ impl Worker {
             backoff.failed().max(Duration::from_secs(5))
         } else {
             backoff.succeeded();
-            Duration::from_secs(60)
+            match result {
+                Ok(output) if output.last_sync.is_none() => Duration::ZERO,
+                _ => Duration::from_secs(60),
+            }
         };
         state.next_sync = Some(Instant::now() + delay);
         state.view.sync_error = error.map(Failure::for_sync);

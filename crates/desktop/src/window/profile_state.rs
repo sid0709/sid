@@ -5,10 +5,17 @@ use super::BrowserWindow;
 impl BrowserWindow {
     pub(crate) fn save_profile(&mut self) {
         let before = self.disk.as_ref().map(crate::app::ProfileWindow::revision);
+        let consent_changed = self.profile_baseline.as_ref().is_some_and(|(_, previous)| {
+            previous.preferences.account.sync != self.profile.preferences.account.sync
+        });
         self.commit_profile_changes();
         let changed = before != self.disk.as_ref().map(crate::app::ProfileWindow::revision);
         if changed && let Some(account) = &self.account {
-            account.nudge_sync();
+            if consent_changed {
+                account.sync_consent_changed();
+            } else {
+                account.nudge_sync();
+            }
         }
     }
 

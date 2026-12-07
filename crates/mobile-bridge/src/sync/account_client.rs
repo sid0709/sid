@@ -34,6 +34,13 @@ pub struct MobileAccountRequest {
 }
 
 #[derive(uniffi::Record)]
+pub struct MobileAccountEventRequest {
+    pub url: String,
+    pub authorization: String,
+    pub timeout_seconds: u32,
+}
+
+#[derive(uniffi::Record)]
 pub struct MobileAccountResponse {
     pub status: u16,
     pub headers: HashMap<String, String>,
@@ -191,6 +198,24 @@ impl MobileAccount {
     /// Revokes the current session and removes its local credentials. Call off the UI thread.
     pub fn sign_out(&self) -> Result<(), SyncError> {
         self.operate(|device| device.sync.account().logout())
+    }
+
+    /// Gets the authorized foreground event request. Refresh can rotate credentials, so this
+    /// method can block. The app keeps its header only for the duration of the network call.
+    pub fn event_request(&self, refresh: bool) -> Result<MobileAccountEventRequest, SyncError> {
+        self.operate(|device| {
+            let request = device.sync.account().events_request(refresh)?;
+            let authorization = request
+                .headers
+                .into_iter()
+                .find_map(|(name, value)| (name == "Authorization").then_some(value))
+                .ok_or(Error::SignedOut)?;
+            Ok(MobileAccountEventRequest {
+                url: request.url,
+                authorization,
+                timeout_seconds: request.timeout.as_secs().try_into().unwrap_or(u32::MAX),
+            })
+        })
     }
 
     /// Updates devices and polls received tabs. If `share_tabs` is true, the supplied regular

@@ -43,16 +43,27 @@ final class AccountController: ObservableObject {
         (Bundle.main.bundleIdentifier ?? "org.sid.browser") + ".account-refresh"
     }
 
+    private let http: AccountHTTP
     private let account: MobileAccount
+    private var eventTask: Task<Void, Never>?
+    private var eventGeneration = 0
+    private var foreground: Foreground?
     private var timer: Task<Void, Never>?
     private var loaded = false
     private var refreshing = false
     private var lastNotification: Date?
     private var announced: Set<String> = []
 
+    private struct Foreground {
+        let library: MobileLibrary
+        let tabs: @MainActor () -> [MobileOpenTab]?
+        let libraryChanged: @MainActor () -> Void
+    }
+
     init(sync: MobileSync) {
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "Sid (iPad)" : "Sid (iPhone)"
-        account = MobileAccount(transport: AccountHTTP(), secrets: AccountKeychain(), deviceName: device, platform: "ios")
+        http = AccountHTTP()
+        account = MobileAccount(transport: http, secrets: AccountKeychain(), deviceName: device, platform: "ios")
         sync.setAccount(account: account)
         view = account.view()
         shareTabs = UserDefaults.standard.bool(forKey: "sid.account.syncTabs")
@@ -69,23 +80,79 @@ final class AccountController: ObservableObject {
         libraryChanged: @escaping @MainActor () -> Void
     ) {
         guard syncEnabled() else { return }
-        timer?.cancel()
+        pauseForeground()
+        foreground = Foreground(library: library, tabs: tabs, libraryChanged: libraryChanged)
         timer = Task { [weak self] in
             while !Task.isCancelled {
-                if let self, let openTabs = tabs() {
+                if let self, self.foreground?.tabs() != nil {
                     await self.resume()
-                    await self.refresh(tabs: openTabs)
-                    if await self.refreshLibrary(library) { libraryChanged() }
+                    await self.foregroundRefresh()
+                    self.startEventsIfSignedIn()
                 }
                 try? await Task.sleep(for: .seconds(30))
             }
         }
     }
 
-    func stop() {
+    func pauseForeground() {
         timer?.cancel()
         timer = nil
+        stopEvents()
+        foreground = nil
+    }
+
+    func stop() {
+        pauseForeground()
         scheduleBackground()
+    }
+
+    private func stopEvents() {
+        eventGeneration += 1
+        eventTask?.cancel()
+        eventTask = nil
+    }
+
+    private func startEventsIfSignedIn() {
+        guard eventTask == nil, foreground?.tabs() != nil, view.email != nil else { return }
+        eventGeneration += 1
+        let generation = eventGeneration
+        eventTask = Task { [weak self] in
+            defer {
+                if let self, self.eventGeneration == generation { self.eventTask = nil }
+            }
+            var delay = 2
+            var refreshToken = false
+            while !Task.isCancelled {
+                guard let self, self.foreground?.tabs() != nil, self.view.email != nil else { return }
+                let now = Date.now
+                let account = self.account
+                let refresh = refreshToken
+                do {
+                    let request = try await Task.detached { try account.eventRequest(refresh: refresh) }.value
+                    try Task.checkCancellation()
+                    guard self.foreground?.tabs() != nil else { return }
+                    try await self.http.events(request) { [weak self] in await self?.foregroundRefresh() }
+                    refreshToken = false
+                } catch AccountHTTP.EventError.authorization {
+                    refreshToken = !refresh
+                } catch SyncError.NotSignedIn {
+                    self.view = account.view()
+                    return
+                } catch {
+                    refreshToken = false
+                }
+                if Date.now.timeIntervalSince(now) >= 20 { delay = 2 }
+                try? await Task.sleep(for: .seconds(delay))
+                delay = min(delay * 2, 60)
+            }
+        }
+    }
+
+    private func foregroundRefresh() async {
+        guard !Task.isCancelled, let foreground, let tabs = foreground.tabs() else { return }
+        await refresh(tabs: tabs)
+        guard !Task.isCancelled, foreground.tabs() != nil else { return }
+        if await refreshLibrary(foreground.library) { foreground.libraryChanged() }
     }
 
     func resume() async {
@@ -122,6 +189,7 @@ final class AccountController: ObservableObject {
             UserDefaults.standard.set(false, forKey: "sid.account.syncTabs")
             recoveryKey = key
             view = account.view()
+            startEventsIfSignedIn()
             await refresh(tabs: [], inboxOnly: true)
         } catch {
             failure = Self.message(error)
@@ -133,6 +201,7 @@ final class AccountController: ObservableObject {
         busy = true
         defer { busy = false }
         let account = self.account
+        stopEvents()
         do {
             try await Task.detached { try account.signOut() }.value
             inbox = []
@@ -142,6 +211,7 @@ final class AccountController: ObservableObject {
         } catch {
             failure = Self.message(error)
             view = account.view()
+            startEventsIfSignedIn()
         }
     }
 

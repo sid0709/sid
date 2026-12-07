@@ -124,7 +124,7 @@ impl AccountKey {
     }
 
     /// Encrypts a host's local sync checkpoint. The scope identifies the device and local
-    /// library; it is authenticated and never included in the output.
+    /// library. It is authenticated and never included in the output.
     pub fn seal_sync_checkpoint(&self, scope: &str, bytes: &[u8]) -> Result<Vec<u8>> {
         let key = hkdf32(&*self.0, b"sid local sync checkpoint v1");
         seal(&key, scope.as_bytes(), bytes)

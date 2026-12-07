@@ -14,7 +14,7 @@ type Entries = Vec<(String, Record)>;
 
 pub(crate) enum VaultSyncEdit {
     Remove(String),
-    Save(Option<String>, Record),
+    Save(Option<String>, Box<Record>),
 }
 
 impl Store {

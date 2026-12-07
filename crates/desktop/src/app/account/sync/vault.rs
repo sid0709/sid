@@ -56,10 +56,11 @@ impl Observed {
                     let untouched = base.is_some_and(|base| base.data == encoded.data);
                     if let Some((winner, incoming)) = remote.get(current) {
                         found.insert(current.to_owned());
-                        if untouched && needs_update(&record, incoming, winner, &encoded, &latest) {
-                            if let Some(record) = decode_marked(collection, winner, &latest) {
-                                changes.push(VaultSyncEdit::Save(Some(local_id), record));
-                            }
+                        if untouched
+                            && needs_update(&record, incoming, winner, &encoded, &latest)
+                            && let Some(record) = decode_marked(collection, winner, &latest)
+                        {
+                            changes.push(VaultSyncEdit::Save(Some(local_id), Box::new(record)));
                         }
                     } else if untouched {
                         changes.push(VaultSyncEdit::Remove(local_id));
@@ -75,7 +76,7 @@ impl Observed {
                     if !found.contains(id)
                         && let Some(record) = decode_marked(collection, winner, &latest)
                     {
-                        changes.push(VaultSyncEdit::Save(None, record));
+                        changes.push(VaultSyncEdit::Save(None, Box::new(record)));
                     }
                 }
                 changes

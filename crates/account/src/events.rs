@@ -193,18 +193,20 @@ struct PollWire {
 }
 
 impl Account {
+    /// A short-lived bearer request for a platform HTTP client that owns the event stream.
+    /// The caller must not redirect or keep the authorization header.
+    pub fn events_request(&self, refresh: bool) -> Result<crate::transport::HttpRequest> {
+        let token = zeroize::Zeroizing::new(self.access_token(refresh)?);
+        Ok(self
+            .api()
+            .stream_request("/v1/events", &token, STREAM_LIFETIME))
+    }
+
     /// Opens the event stream. Blocks until the headers arrive; the events are read from the returned stream.
     pub fn open_events(&self) -> Result<EventStream> {
-        let token = self.access_token(false)?;
-        match self
-            .api()
-            .open_stream("/v1/events", &token, STREAM_LIFETIME)
-        {
+        match self.api().open_stream(self.events_request(false)?) {
             Err(Error::Api { status: 401, .. }) => {
-                let token = self.access_token(true)?;
-                let stream = self
-                    .api()
-                    .open_stream("/v1/events", &token, STREAM_LIFETIME)?;
+                let stream = self.api().open_stream(self.events_request(true)?)?;
                 Ok(EventStream::new(stream.reader))
             }
             other => Ok(EventStream::new(other?.reader)),

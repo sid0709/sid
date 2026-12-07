@@ -45,6 +45,41 @@ final class AccountHTTP: NSObject, MobileAccountTransport, URLSessionTaskDelegat
         return response
     }
 
+    enum EventError: Error {
+        case authorization
+        case unavailable
+    }
+
+    func events(_ request: MobileAccountEventRequest, nudge: @MainActor @Sendable () async -> Void) async throws {
+        guard let url = URL(string: request.url) else { throw EventError.unavailable }
+        var call = URLRequest(
+            url: url, cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: Double(request.timeoutSeconds)
+        )
+        call.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        call.setValue(request.authorization, forHTTPHeaderField: "Authorization")
+        call.httpShouldHandleCookies = false
+        let client = sessionLock.withLock { session }
+        let (bytes, response) = try await client.bytes(for: call)
+        guard let response = response as? HTTPURLResponse else { throw EventError.unavailable }
+        if response.statusCode == 401 { throw EventError.authorization }
+        guard (200..<300).contains(response.statusCode),
+              response.mimeType?.lowercased() == "text/event-stream" else { throw EventError.unavailable }
+        var line: [UInt8] = []
+        var event = AccountEventFrame()
+        for try await byte in bytes {
+            try Task.checkCancellation()
+            if byte == 10 {
+                let changed = event.accept(String(decoding: line, as: UTF8.self))
+                line.removeAll(keepingCapacity: true)
+                if changed { await nudge() }
+            } else {
+                guard line.count < 64 * 1024 else { throw EventError.unavailable }
+                line.append(byte)
+            }
+        }
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -53,6 +88,23 @@ final class AccountHTTP: NSObject, MobileAccountTransport, URLSessionTaskDelegat
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
         completionHandler(nil)
+    }
+}
+
+struct AccountEventFrame {
+    private var name: String?
+
+    mutating func accept(_ line: String) -> Bool {
+        let line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+        if line.isEmpty {
+            let event = name
+            name = nil
+            return event == "ready" || event == "resync" || event == "sync" || event == "inbox"
+        }
+        if line.hasPrefix("event:") {
+            name = line.dropFirst(6).trimmingCharacters(in: .whitespaces)
+        }
+        return false
     }
 }
 

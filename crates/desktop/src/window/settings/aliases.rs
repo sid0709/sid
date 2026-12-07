@@ -220,13 +220,13 @@ impl BrowserWindow {
                 }
                 browser.refresh_aliases();
                 if let Err(error) = result {
-                    let _ = window.prompt(
+                    drop(window.prompt(
                         PromptLevel::Warning,
                         t("Email aliases"),
                         Some(t(error)),
                         &[t("OK")],
                         cx,
-                    );
+                    ));
                 }
             });
         })

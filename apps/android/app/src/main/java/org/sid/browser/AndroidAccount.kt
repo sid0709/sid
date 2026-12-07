@@ -215,7 +215,7 @@ internal class AndroidAccount private constructor(private val context: Context) 
     private fun updateView() {
         val view = bridge.view()
         if (view.email == null) {
-            clearAccountOptions()
+            if (_state.value.email != null || preferences.all.isNotEmpty()) clearAccountOptions()
         } else {
             _state.value = _state.value.copy(email = view.email, server = view.server)
         }

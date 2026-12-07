@@ -17,7 +17,7 @@ struct SIDApp: App {
         .backgroundTask(.appRefresh(AccountController.backgroundIdentifier)) {
             await store.refreshAccountInBackground()
         }
-        .onChange(of: phase) { _, new in
+        .onChange(of: phase, initial: true) { _, new in
             switch new {
             case .active: store.sceneBecameActive()
             case .background: store.sceneLeftForeground()

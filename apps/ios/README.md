@@ -96,7 +96,7 @@ xcrun simctl list devices available            # pick an iPhone simulator
 xcodebuild test -project apps/ios/SID.xcodeproj -scheme SID -destination 'platform=iOS Simulator,name=<a device from the list>' CODE_SIGNING_ALLOWED=NO
 ```
 
-or Product > Test (Cmd-U) in Xcode. `SIDTests` is hosted by the app, so the app starts in the Simulator while they run. They cover the order of address-bar suggestions (the Android cases), the load-error mapping, the long-press hit test, both word tables with their plurals (every key in both languages, same placeholders, Korean really Korean), and a smoke test of the generated bindings and the Rust library (tabs and private tabs, address rules, bookmarks and history across a restart, HTTPS-first, error page escaping, download names, the blocker, sync off). `xcodebuild build-for-testing` compiles them; they have not been run. The rules behind the bridge are tested in Rust: `cargo test -p mobile-bridge`.
+or Product > Test (Cmd-U) in Xcode. `SIDTests` is hosted by the app, so the app starts in the Simulator while they run. They cover the order of address-bar suggestions (the Android cases), the load-error mapping, the long-press hit test, both word tables with their plurals (every key in both languages, same placeholders, Korean really Korean), and a smoke test of the generated bindings and the Rust library (tabs and private tabs, address rules, bookmarks and history across a restart, HTTPS-first, error page escaping, download names, the blocker, and the signed-out sync entry points). `xcodebuild build-for-testing` compiles them; they have not been run. The rules behind the bridge are tested in Rust: `cargo test -p mobile-bridge`.
 
 ## Words
 
@@ -114,7 +114,11 @@ WebKit blocks only with rules compiled ahead. At start the app compiles the cont
 
 ## Sync
 
-"Tabs from your other devices" and "Send to device" exist as screens but are hidden: `syncEnabled()` is false until the `sync` Cargo feature of `mobile-bridge` is on and a provider is handed to `MobileSync.setProvider`. Nothing here talks to a server.
+Open **Settings > Sid Account** in a regular tab and enter the HTTPS address of your Sid server. You can register, sign in, recover the account with its recovery key, and sign out. Save the recovery key when registration shows it. The account key and tokens are stored in the device's Keychain.
+
+Open tabs, bookmarks, visit history and the reading list each have an opt-in switch. Other devices' tabs appear in the page menu. **Send to device** is available from that menu, the share sheet, and a link's long-press menu. Received tabs are listed under Sid Account. Opening or dismissing one acknowledges it. Local notifications require the separate switch and iOS permission.
+
+While a regular tab is in front, a server-sent event prompts a refresh. The app also polls every 30 seconds and asks iOS for periodic background refreshes. iOS chooses when those background jobs run. The foreground stream stops in private mode and when the app goes to the background. APNs wake-ups require server and release configuration and are not part of this build. Mobile sync covers the four collections above.
 
 ## Known limits
 

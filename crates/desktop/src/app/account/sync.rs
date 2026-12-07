@@ -45,7 +45,7 @@ pub(crate) struct Input {
 
 pub(crate) struct Output {
     pub(crate) device: String,
-    pub(crate) last_sync: u64,
+    pub(crate) last_sync: Option<u64>,
     pub(crate) error: Option<Error>,
     base: Profile,
     incoming: BTreeMap<Collection, Vec<PlainRecord>>,
@@ -154,7 +154,12 @@ pub(super) fn last_success(folder: &Path, account: &Account) -> account::Result<
         .map(|saved| saved.seconds))
 }
 
-pub(super) fn run(account: &Account, folder: &Path, input: Input) -> account::Result<Output> {
+pub(super) fn run(
+    account: &Account,
+    folder: &Path,
+    input: Input,
+    has_consent: impl Fn() -> bool,
+) -> account::Result<Output> {
     let state = account.session_state().ok_or(Error::SignedOut)?;
     let file = File::for_account(folder, account)?;
     let mut store = file.load(&state.device_id)?;
@@ -240,6 +245,9 @@ pub(super) fn run(account: &Account, folder: &Path, input: Input) -> account::Re
     let mut incoming = BTreeMap::new();
     let mut error = None;
     for collection in enabled {
+        if !has_consent() {
+            break;
+        }
         let result = engine.sync_collection(collection).and_then(|report| {
             if !report.rejected.is_empty() || report.undecryptable > 0 || report.unsupported > 0 {
                 return Err(Error::Protocol("some records could not be synced".into()));
@@ -264,14 +272,17 @@ pub(super) fn run(account: &Account, folder: &Path, input: Input) -> account::Re
             }
         }
     }
-    let last_sync = ms_now() / 1000;
-    if error.is_none() {
+    let last_sync = if error.is_none() && has_consent() {
+        let last_sync = ms_now() / 1000;
         let file = File::for_data(folder, account, "sync-status")?;
         file.save(&LastSuccess {
             device: state.device_id.clone(),
             seconds: last_sync,
         })?;
-    }
+        Some(last_sync)
+    } else {
+        None
+    };
     Ok(Output {
         device: state.device_id.clone(),
         last_sync,

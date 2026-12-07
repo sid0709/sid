@@ -42,6 +42,7 @@ import kotlinx.coroutines.withContext
 import org.sid.browser.BrowserStore
 import org.sid.browser.R
 import uniffi.sid_mobile.MobileRemoteTab
+import uniffi.sid_mobile.SyncException
 import uniffi.sid_mobile.displayHost
 import uniffi.sid_mobile.isWebPage
 
@@ -101,6 +102,11 @@ private fun readRemoteTabs(store: BrowserStore): RemoteTabsState =
 internal fun RemoteTabsScreen(store: BrowserStore, onBack: () -> Unit, onOpen: (String) -> Unit) {
     var reloads by remember { mutableIntStateOf(0) }
     val loaded by produceState<RemoteTabsState>(RemoteTabsState.Loading, store, reloads) {
+        try {
+            store.syncAccountNow()
+        } catch (_: SyncException) {
+            // An unavailable service can still leave a list from the previous sync.
+        }
         value = withContext(Dispatchers.IO) { readRemoteTabs(store) }
     }
     Scaffold(
