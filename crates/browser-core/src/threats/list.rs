@@ -3,13 +3,13 @@
 use super::*;
 
 /// A line of a feed longer than this is not an address.
-const LINE_LIMIT: usize = 4_096;
+pub(super) const LINE_LIMIT: usize = 4_096;
 
 /// The addresses of the feeds, as hashes: eight bytes each, sorted. A feed of tens of thousands
 /// of addresses takes a few hundred kilobytes, and a lookup is a handful of binary searches.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct ThreatList {
-    entries: Vec<u64>,
+    pub(super) entries: Vec<u64>,
 }
 
 impl fmt::Debug for ThreatList {
@@ -72,7 +72,7 @@ impl ThreatList {
 }
 
 /// The hashes of a feed's addresses, with the kind in the lowest bit.
-fn feed_entries(text: &str, threat: Threat) -> impl Iterator<Item = u64> + '_ {
+pub(super) fn feed_entries(text: &str, threat: Threat) -> impl Iterator<Item = u64> + '_ {
     text.trim_start_matches('\u{feff}')
         .lines()
         .filter_map(move |line| {

@@ -10,16 +10,16 @@ use std::{borrow::Cow, fmt, net::Ipv4Addr};
 
 use url::{Host, Url};
 
-mod expressions;
+mod address;
 mod list;
+mod lookup;
 mod model;
-mod parts;
 mod warning;
 #[cfg(test)]
 mod tests;
 
-pub use expressions::*;
+pub use address::*;
 pub use list::*;
+pub use lookup::*;
 pub use model::*;
-pub use parts::*;
 pub use warning::*;

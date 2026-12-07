@@ -5,6 +5,8 @@ use super::*;
 /// The longest query of the page that warns about an address.
 pub(crate) const WARNING_QUERY_LIMIT: usize = 8_192;
 
+/// The address of the page that warns about `address`. It carries the address itself, so that
+/// the page can be reloaded and restored with the session, and so that the person can go on to
 /// it; an address too long to carry is named by its host alone.
 pub fn warning_address(address: &str, threat: Threat) -> String {
     warning_address_from(address, threat, ThreatSource::PublicFeeds)

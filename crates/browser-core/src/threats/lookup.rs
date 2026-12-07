@@ -8,7 +8,8 @@ const HOST_SUFFIXES: usize = 5;
 /// The most paths formed from the folders of an address: the root and three folders down.
 const PATH_PREFIXES: usize = 4;
 
-fn entry_expression(parts: &Parts) -> String {
+/// What a feed's address is listed as: its host and path, and its query when it has one.
+pub(super) fn entry_expression(parts: &Parts) -> String {
     match &parts.query {
         Some(query) => format!("{}{}?{query}", parts.host, parts.path),
         None => format!("{}{}", parts.host, parts.path),
@@ -16,7 +17,7 @@ fn entry_expression(parts: &Parts) -> String {
 }
 
 /// Every expression the address could be listed under: up to five hosts times up to six paths.
-fn expressions(parts: &Parts) -> Vec<String> {
+pub(super) fn expressions(parts: &Parts) -> Vec<String> {
     let hosts = host_candidates(&parts.host, parts.ip);
     let paths = path_candidates(&parts.path, parts.query.as_deref());
     let mut out = Vec::with_capacity(hosts.len() * paths.len());
@@ -126,7 +127,7 @@ fn path_candidates(path: &str, query: Option<&str>) -> Vec<String> {
 
 /// A 64-bit hash of an expression: FNV-1a, finished with MurmurHash3's mixing so that every bit
 /// of the result depends on every byte. It is not kept anywhere, only compared, within one run.
-fn hash(expression: &str) -> u64 {
+pub(super) fn hash(expression: &str) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in expression.bytes() {
         hash ^= u64::from(byte);
@@ -138,5 +139,3 @@ fn hash(expression: &str) -> u64 {
     hash = hash.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
     hash ^ (hash >> 33)
 }
-
-/// The address of the page that warns about `address`. It carries the address itself, so that

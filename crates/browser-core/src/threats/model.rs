@@ -1,7 +1,5 @@
 //! What a dangerous address is known for.
 
-use super::*;
-
 /// What a dangerous address is known for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Threat {
@@ -37,7 +35,7 @@ impl Threat {
     }
 
     /// The lowest bit of a hash in the list: which kind of entry it is.
-    fn bit(self) -> u64 {
+    pub(super) fn bit(self) -> u64 {
         match self {
             Self::Phishing => 0,
             Self::Malware => 1,

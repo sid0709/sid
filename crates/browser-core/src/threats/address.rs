@@ -4,20 +4,20 @@ use super::*;
 
 /// The longest path or query a lookup reads; what follows is ignored, so that a page cannot
 /// make the check slow with an address of megabytes.
-const PART_LIMIT: usize = 4_096;
+pub(super) const PART_LIMIT: usize = 4_096;
 
 /// An address as the lists see it: no scheme, port or credentials.
-struct Parts {
+pub(super) struct Parts {
     /// Lower case, with no dots at its ends or twice in a row; an IPv4 address in four numbers.
-    host: String,
-    ip: bool,
+    pub(super) host: String,
+    pub(super) ip: bool,
     /// Beginning with `/`, unescaped and escaped again, with no run of slashes.
-    path: String,
-    query: Option<String>,
+    pub(super) path: String,
+    pub(super) query: Option<String>,
 }
 
 /// The lists' form of a web address, or None for any other.
-fn parts(address: &str) -> Option<Parts> {
+pub(super) fn parts(address: &str) -> Option<Parts> {
     let cleaned: String = address
         .chars()
         .filter(|c| !matches!(c, '\t' | '\r' | '\n'))
@@ -63,7 +63,7 @@ pub fn canonical_host(address: &str) -> Option<String> {
 /// Whether the address is this computer's or its network's, where nothing is looked up: a
 /// name with no dot, `localhost` and the names networks keep for themselves, and the loopback,
 /// private, link-local and shared addresses.
-fn is_local(parts: &Parts) -> bool {
+pub(super) fn is_local(parts: &Parts) -> bool {
     if parts.ip {
         return parts.host.parse::<Ipv4Addr>().is_ok_and(|ip| {
             let [first, second, ..] = ip.octets();
@@ -85,7 +85,7 @@ fn is_local(parts: &Parts) -> bool {
 /// Unescapes percent-escapes until none is left, as Safe Browsing does, and escapes what a
 /// list could not hold: control characters, space, `#`, `%` and what is not ASCII. Slashes
 /// that follow each other are one in a path.
-fn unescape(text: &str, path: bool) -> String {
+pub(super) fn unescape(text: &str, path: bool) -> String {
     let mut bytes: Vec<u8> = text.bytes().take(PART_LIMIT).collect();
     // Every pass that changes the text shortens it; the passes are counted all the same, for
     // an address made of nothing but escapes of escapes.
@@ -116,7 +116,7 @@ fn unescape(text: &str, path: bool) -> String {
 }
 
 /// `bytes` with each valid `%XX` replaced, or None when there was none.
-fn unescape_once(bytes: &[u8]) -> Option<Vec<u8>> {
+pub(super) fn unescape_once(bytes: &[u8]) -> Option<Vec<u8>> {
     let digit = |byte: u8| char::from(byte).to_digit(16);
     let mut out = Vec::with_capacity(bytes.len());
     let mut changed = false;
