@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="library_folder_pages">
+        <item quantity="one">%1$d bookmark</item>
+        <item quantity="other">%1$d bookmarks</item>
+    </plurals>
+    <!-- Arguments: the folder's name, then the number of bookmarks in it. -->
+    <plurals name="library_folder_delete_message">
+        <item quantity="one">The folder “%1$s” and its %2$d bookmark will be deleted.</item>
+        <item quantity="other">The folder “%1$s” and its %2$d bookmarks will be deleted.</item>
+    </plurals>
+    <!-- Arguments: how many were added, then how many the file has (the quantity). -->
+    <plurals name="library_import_done">
+        <item quantity="one">Added %1$d of %2$d bookmark</item>
+        <item quantity="other">Added %1$d of %2$d bookmarks</item>
+    </plurals>
+    <plurals name="library_import_nothing_new">
+        <item quantity="one">The %1$d bookmark in the file was already saved.</item>
+        <item quantity="other">All %1$d bookmarks in the file were already saved.</item>
+    </plurals>
+    <plurals name="library_downloads_clear_message">
+        <item quantity="one">%1$d finished download and its file will be deleted.</item>
+        <item quantity="other">%1$d finished downloads and their files will be deleted.</item>
+    </plurals>
+</resources>

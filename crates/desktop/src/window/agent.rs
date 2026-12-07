@@ -1,18 +1,60 @@
 use std::sync::mpsc::TryRecvError;
 
-use agent_home::{LiveQuestion, LiveQuestionKind, LiveRequest};
+use agent_home::{LiveQuestion, LiveQuestionKind, LiveRequest, ResourceInfo};
 use browser_core::NEW_TAB;
 use gpui::{Context, Window};
 use memory_vault::asks::{self, Answered, Reply};
+use sid_harness::resource::{MemoryUse, ResourceKey, ResourceKind};
 
 use crate::{
     agent_settings::AgentHub,
-    sidebar::agent::{Command, DraftNote, Event, Run},
+    sidebar::agent::{self, Command, DraftNote, Event, Run},
 };
 
 use super::BrowserWindow;
 
 impl BrowserWindow {
+    pub(super) fn refresh_agent_resources(&mut self, cx: &mut Context<Self>) {
+        self.refresh_agent_memories(cx);
+        if let Some(home) = &self.agent {
+            let catalog = agent::resource_catalog(&self.profile.preferences, self.private_store());
+            home.update(cx, |home, cx| home.set_resource_catalog(false, catalog, cx));
+        }
+    }
+
+    pub(super) fn refresh_agent_memories(&mut self, cx: &mut Context<Self>) {
+        let Some(home) = self.agent.clone() else {
+            return;
+        };
+        let mut catalog = Vec::new();
+        if let Some(vault) = self.profile_vault(cx) {
+            catalog.extend(
+                vault
+                    .read(cx)
+                    .store()
+                    .entries()
+                    .iter()
+                    .filter(|entry| !entry.private)
+                    .map(|entry| {
+                        let (id, description) = if entry.is_file() {
+                            (format!("file:{}", entry.id), "File in Memory Vault")
+                        } else {
+                            (MemoryUse::field_id(&entry.id), "Note in Memory Vault")
+                        };
+                        ResourceInfo {
+                            key: ResourceKey {
+                                kind: ResourceKind::Memory,
+                                id,
+                            },
+                            title: entry.path.clone(),
+                            description: description.into(),
+                        }
+                    }),
+            );
+        }
+        home.update(cx, |home, cx| home.set_resource_catalog(true, catalog, cx));
+    }
+
     pub(super) fn handle_full_agent(
         &mut self,
         request: &LiveRequest,
@@ -27,11 +69,19 @@ impl BrowserWindow {
                 if self.full_run.is_some() {
                     return;
                 }
+                if !self.run_slot_available() {
+                    if let Some(home) = &self.agent {
+                        let note =
+                            crate::locale::t("All background run slots are in use.").to_owned();
+                        home.update(cx, |home, cx| home.live_note(note, cx));
+                    }
+                    return;
+                }
                 // Start in a blank tab so an unrelated open page is not shared with the model.
                 let existing = self
                     .tabs
                     .active()
-                    .filter(|tab| tab.address == NEW_TAB)
+                    .filter(|tab| tab.address == NEW_TAB && !self.background_run_owns(tab.id))
                     .map(|tab| tab.id);
                 let tab = existing.unwrap_or_else(|| self.tabs.open(NEW_TAB.into()));
                 let kit = self.vault_kit(cx);
@@ -312,7 +362,9 @@ impl BrowserWindow {
     ) {
         if let Some(run) = self.full_run.take() {
             let elapsed = run.elapsed();
+            let tab = run.tab;
             run.cleanup(&mut self.engine);
+            self.engine.release_background(tab);
             let outcome = match &result {
                 Ok(_) => browser_core::RunOutcome::Completed,
                 Err(reason) if reason == "Stopped." => browser_core::RunOutcome::Stopped,
@@ -320,7 +372,6 @@ impl BrowserWindow {
             };
             self.record_agent_run(true, outcome, elapsed);
         }
-        self.engine.hide_background();
         if let Some(home) = &self.agent {
             home.update(cx, |home, cx| {
                 home.live_finished(result, cx);

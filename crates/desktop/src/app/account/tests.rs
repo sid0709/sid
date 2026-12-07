@@ -1,0 +1,121 @@
+use super::*;
+use account::{
+    HttpRequest, HttpResponse, KdfParams, SessionState,
+    transport::{HttpStream, Method},
+};
+
+#[derive(Default)]
+struct MemoryCredentials(Mutex<Option<SessionState>>);
+
+impl credentials::Credentials for MemoryCredentials {
+    fn load(&self) -> account::Result<Option<SessionState>> {
+        Ok(lock(&self.0).clone())
+    }
+
+    fn keep(&self, state: Option<&SessionState>) -> account::Result<()> {
+        *lock(&self.0) = state.cloned();
+        Ok(())
+    }
+}
+
+struct FakeServer(Mutex<Vec<(Method, String)>>);
+
+impl Transport for FakeServer {
+    fn execute(&self, request: HttpRequest) -> account::Result<HttpResponse> {
+        let answer = match (request.method, request.url.as_str()) {
+            (Method::Delete, "https://sync.example/v1/sessions") => (204, ""),
+            (Method::Get, "https://sync.example/v1/devices") => (200, r#"{"devices":[]}"#),
+            (_, _) => return Err(Error::Network("unexpected request".into())),
+        };
+        lock(&self.0).push((request.method, request.url));
+        Ok(HttpResponse {
+            status: answer.0,
+            headers: vec![],
+            body: answer.1.as_bytes().to_vec(),
+        })
+    }
+
+    fn stream(&self, _: HttpRequest) -> account::Result<HttpStream> {
+        Err(Error::Network("no event stream".into()))
+    }
+}
+
+#[test]
+fn endpoints_use_https_or_loopback_without_credentials() {
+    assert_eq!(
+        server_address(" https://SYNC.Example/api/ "),
+        Some("https://sync.example/api".into())
+    );
+    assert!(server_address("http://[::1]:8080").is_some());
+    assert!(server_address("http://localhost:8080").is_some());
+    for invalid in [
+        "http://sync.example",
+        "ftp://localhost",
+        "https://a.example?x=1",
+        "https://bob:pass@example.org",
+        "http://localhost.example",
+        "https://example.org#fragment",
+        "https://example.org\\localhost",
+    ] {
+        assert!(server_address(invalid).is_none(), "{invalid}");
+    }
+}
+
+#[test]
+fn a_worker_resumes_and_signs_out_a_profile_with_a_fake_server() {
+    let credentials = Arc::new(MemoryCredentials::default());
+    *lock(&credentials.0) = Some(sample_session());
+    let server = Arc::new(FakeServer(Mutex::default()));
+    let service = AccountService::start(
+        credentials.clone(),
+        "Sid".into(),
+        Some(server.clone()),
+        None,
+    )
+    .unwrap();
+    wait_for(|| service.revision() >= 1);
+    assert_eq!(service.view().email.as_deref(), Some("user@example.org"));
+    assert!(service.signed_in_account().is_some());
+    assert!(service.send(Command::SignOut));
+    wait_for(|| {
+        let view = service.view();
+        !view.loading && view.email.is_none()
+    });
+    assert!(service.view().email.is_none());
+    assert!(lock(&credentials.0).is_none());
+    assert_eq!(lock(&server.0).len(), 2);
+}
+
+fn wait_for(done: impl Fn() -> bool) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    while !done() {
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn sample_session() -> SessionState {
+    SessionState {
+        server: "https://sync.example".into(),
+        account_id: "account".into(),
+        device_id: "device".into(),
+        device_name: "Sid".into(),
+        platform: "macos".into(),
+        email: "user@example.org".into(),
+        kdf: KdfParams::standard(),
+        account_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into(),
+        device_secret: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into(),
+        access_token: "unit-test-access".into(),
+        access_expires_at: u64::MAX,
+        refresh_token: "unit-test-refresh".into(),
+        refresh_expires_at: u64::MAX,
+    }
+}
+
+pub(super) fn sample_account() -> Account {
+    Account::resume(
+        AccountConfig::new("https://sync.example", "Sid", "macos"),
+        sample_session(),
+    )
+    .unwrap()
+}

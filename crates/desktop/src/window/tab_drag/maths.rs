@@ -1,0 +1,288 @@
+//! The arithmetic of dragging a tab: where a drop lands, when a press has become a drag, how far
+//! from the strip a tab has to be taken to leave it, and how fast a strip scrolls under a tab held
+//! at its edge. Plain numbers in, plain answers out, so each can be checked without a window.
+
+use browser_core::{DropAt, TabId};
+use gpui::{Bounds, Pixels, Point, px};
+
+/// How far the pointer moves from where it was pressed before the press is a drag and not a click.
+/// A hand on a trackpad moves a little while it clicks.
+pub(crate) const DRAG_DISTANCE: f32 = 5.;
+
+/// How far from the strip the pointer may be and still be dropping the tab into it. Beyond it a
+/// release takes the tab out of the strip, into a window of its own or into another window.
+pub(crate) const DETACH_DISTANCE: f32 = 40.;
+
+/// How far from another window's strip a tab may be let go and still be dropped into it.
+pub(crate) const OVER_STRIP: f32 = 12.;
+
+/// The edge of a strip that scrolls a tab held there into view, how fast it scrolls at the
+/// outer end of it, and how much faster still beyond the strip.
+const SCROLL_EDGE: f32 = 36.;
+const SCROLL_SPEED: f32 = 14.;
+const SCROLL_BEYOND: f32 = 1.5;
+
+/// How the neighbours of a tab lie: beside it, as in the strip across the top and in the grid of
+/// pinned tabs, or above and under it, as in the sidebar's list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Axis {
+    Across,
+    Down,
+}
+
+/// A tab as the last frame drew it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Placed {
+    pub id: TabId,
+    pub bounds: Bounds<Pixels>,
+    pub axis: Axis,
+}
+
+fn distance(bounds: Bounds<Pixels>, pointer: Point<Pixels>) -> f32 {
+    let along = |low: Pixels, high: Pixels, at: Pixels| {
+        f32::from((low - at).max(px(0.))).max(f32::from((at - high).max(px(0.))))
+    };
+    along(bounds.left(), bounds.right(), pointer.x).hypot(along(
+        bounds.top(),
+        bounds.bottom(),
+        pointer.y,
+    ))
+}
+
+/// Where a drop at the pointer lands: right before or right after the tab it is nearest, by which
+/// half of that tab it is in. The tabs that are carried are not candidates, as they leave their
+/// places. None when there is no tab left to name the place.
+pub(crate) fn slot(placed: &[Placed], carried: &[TabId], pointer: Point<Pixels>) -> Option<DropAt> {
+    let nearest = placed
+        .iter()
+        .filter(|tab| !carried.contains(&tab.id))
+        .min_by(|a, b| distance(a.bounds, pointer).total_cmp(&distance(b.bounds, pointer)))?;
+    let middle = nearest.bounds.center();
+    let first_half = match nearest.axis {
+        Axis::Across => pointer.x < middle.x,
+        Axis::Down => pointer.y < middle.y,
+    };
+    Some(if first_half {
+        DropAt::Before(nearest.id)
+    } else {
+        DropAt::After(nearest.id)
+    })
+}
+
+/// Whether the pointer has moved far enough from the press to be dragging.
+pub(crate) fn is_drag(pressed: Point<Pixels>, now: Point<Pixels>) -> bool {
+    let (dx, dy) = (f32::from(now.x - pressed.x), f32::from(now.y - pressed.y));
+    dx.hypot(dy) >= DRAG_DISTANCE
+}
+
+/// Whether the pointer is near enough to the strip for a release to drop the tab into it.
+pub(crate) fn in_reach(strip: Bounds<Pixels>, pointer: Point<Pixels>) -> bool {
+    strip.dilate(px(DETACH_DISTANCE)).contains(&pointer)
+}
+
+/// Whether the pointer is over a strip, as far as a tab dropped from another window is concerned.
+pub(crate) fn over_strip(strip: Bounds<Pixels>, pointer: Point<Pixels>) -> bool {
+    strip.dilate(px(OVER_STRIP)).contains(&pointer)
+}
+
+/// How far to scroll a strip, in pixels for one step, when the pointer is `pointer` along it and the
+/// strip lies from `start` to `end`: nothing away from the ends; towards the start (a negative
+/// answer) near its start, towards the end near its end, faster the closer the pointer is to the
+/// end and beyond it.
+pub(crate) fn scroll_step(pointer: f32, start: f32, end: f32) -> f32 {
+    let edge = SCROLL_EDGE.min((end - start) / 2.).max(1.);
+    let depth = |into: f32| (into / edge).clamp(0., SCROLL_BEYOND) * SCROLL_SPEED;
+    if pointer < start + edge {
+        -depth(start + edge - pointer)
+    } else if pointer > end - edge {
+        depth(pointer - (end - edge))
+    } else {
+        0.
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Bounds, point, size};
+
+    use super::*;
+
+    fn id(value: usize) -> TabId {
+        let mut tabs = browser_core::Tabs::default();
+        let mut last = tabs.open(String::new());
+        for _ in 0..value {
+            last = tabs.open(String::new());
+        }
+        last
+    }
+
+    fn at(x: f32, y: f32) -> Point<Pixels> {
+        point(px(x), px(y))
+    }
+
+    fn cell(x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
+        Bounds::new(at(x, y), size(px(width), px(height)))
+    }
+
+    /// Four tabs in a strip, 100 px wide with 4 px between, from x = 2.
+    fn strip() -> Vec<Placed> {
+        (0..4)
+            .map(|index| Placed {
+                id: id(index),
+                bounds: cell(2. + 104. * index as f32, 5., 100., 34.),
+                axis: Axis::Across,
+            })
+            .collect()
+    }
+
+    /// Four rows in the sidebar, 34 px tall with 2 px between, from y = 100.
+    fn rows() -> Vec<Placed> {
+        (0..4)
+            .map(|index| Placed {
+                id: id(index),
+                bounds: cell(8., 100. + 36. * index as f32, 230., 34.),
+                axis: Axis::Down,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_drop_in_a_strip_lands_by_the_half_of_the_tab_it_is_over() {
+        let tabs = strip();
+        let (a, b, c, d) = (tabs[0].id, tabs[1].id, tabs[2].id, tabs[3].id);
+        assert_eq!(slot(&tabs, &[], at(10., 20.)), Some(DropAt::Before(a)));
+        assert_eq!(slot(&tabs, &[], at(90., 20.)), Some(DropAt::After(a)));
+        assert_eq!(slot(&tabs, &[], at(120., 20.)), Some(DropAt::Before(b)));
+        assert_eq!(slot(&tabs, &[], at(300., 20.)), Some(DropAt::After(c)));
+        // Past either end of the strip, and above or under it.
+        assert_eq!(slot(&tabs, &[], at(-30., 20.)), Some(DropAt::Before(a)));
+        assert_eq!(slot(&tabs, &[], at(900., 20.)), Some(DropAt::After(d)));
+        assert_eq!(slot(&tabs, &[], at(250., -20.)), Some(DropAt::Before(c)));
+        assert_eq!(slot(&tabs, &[], at(250., 90.)), Some(DropAt::Before(c)));
+    }
+
+    #[test]
+    fn the_gap_between_two_tabs_belongs_to_the_nearer_one() {
+        let tabs = strip();
+        let (a, b) = (tabs[0].id, tabs[1].id);
+        // The gap is x = 102 to 106.
+        assert_eq!(slot(&tabs, &[], at(103., 20.)), Some(DropAt::After(a)));
+        assert_eq!(slot(&tabs, &[], at(105., 20.)), Some(DropAt::Before(b)));
+    }
+
+    #[test]
+    fn a_drop_in_a_list_lands_by_the_upper_or_lower_half_of_the_row() {
+        let tabs = rows();
+        let (a, b, d) = (tabs[0].id, tabs[1].id, tabs[3].id);
+        assert_eq!(slot(&tabs, &[], at(100., 105.)), Some(DropAt::Before(a)));
+        assert_eq!(slot(&tabs, &[], at(100., 130.)), Some(DropAt::After(a)));
+        assert_eq!(slot(&tabs, &[], at(100., 138.)), Some(DropAt::Before(b)));
+        assert_eq!(slot(&tabs, &[], at(100., 400.)), Some(DropAt::After(d)));
+        assert_eq!(slot(&tabs, &[], at(100., 20.)), Some(DropAt::Before(a)));
+    }
+
+    #[test]
+    fn tabs_that_are_carried_name_no_place() {
+        let tabs = strip();
+        let (a, b, c, d) = (tabs[0].id, tabs[1].id, tabs[2].id, tabs[3].id);
+        // Over a tab that is carried, the nearest tab that stays names the place.
+        assert_eq!(slot(&tabs, &[b], at(150., 20.)), Some(DropAt::After(a)));
+        assert_eq!(slot(&tabs, &[b, c], at(250., 20.)), Some(DropAt::Before(d)));
+        // With every tab carried there is no place.
+        assert_eq!(slot(&tabs, &[a, b, c, d], at(150., 20.)), None);
+        assert_eq!(slot(&[], &[], at(150., 20.)), None);
+    }
+
+    #[test]
+    fn a_grid_of_pinned_tabs_is_dropped_into_along_its_rows() {
+        // Two lines of tiles, 4 to a line, each 50 px wide and tall, 8 px apart.
+        let tiles: Vec<Placed> = (0..8)
+            .map(|index| Placed {
+                id: id(index),
+                bounds: cell(
+                    8. + 58. * (index % 4) as f32,
+                    10. + 58. * (index / 4) as f32,
+                    50.,
+                    50.,
+                ),
+                axis: Axis::Across,
+            })
+            .collect();
+        // The left half of the second tile of the second line.
+        assert_eq!(
+            slot(&tiles, &[], at(70., 90.)),
+            Some(DropAt::Before(tiles[5].id))
+        );
+        assert_eq!(
+            slot(&tiles, &[], at(105., 40.)),
+            Some(DropAt::After(tiles[1].id))
+        );
+    }
+
+    #[test]
+    fn a_press_is_a_drag_once_the_pointer_has_moved_far_enough() {
+        let pressed = at(100., 20.);
+        assert!(!is_drag(pressed, at(100., 20.)));
+        assert!(!is_drag(pressed, at(103., 22.)));
+        assert!(!is_drag(pressed, at(104., 20.)));
+        assert!(is_drag(pressed, at(105., 20.)));
+        assert!(is_drag(pressed, at(100., 14.)));
+        assert!(is_drag(pressed, at(103., 24.)));
+        assert!(is_drag(pressed, at(500., 400.)));
+    }
+
+    #[test]
+    fn a_tab_is_taken_out_of_the_strip_beyond_the_reach() {
+        let strip = cell(0., 0., 1000., 44.);
+        assert!(in_reach(strip, at(500., 20.)));
+        // Above the window and under the strip, up to the reach.
+        assert!(in_reach(strip, at(500., -39.)));
+        assert!(in_reach(strip, at(500., 83.)));
+        assert!(!in_reach(strip, at(500., -41.)));
+        assert!(!in_reach(strip, at(500., 85.)));
+        // Beside it, as the sidebar's column lies.
+        let column = cell(0., 100., 248., 600.);
+        assert!(in_reach(column, at(280., 300.)));
+        assert!(!in_reach(column, at(300., 300.)));
+        assert!(!in_reach(column, at(100., 800.)));
+    }
+
+    #[test]
+    fn tabs_from_another_window_are_dropped_only_close_to_the_strip() {
+        let strip = cell(0., 0., 1000., 44.);
+        assert!(over_strip(strip, at(500., 20.)));
+        assert!(over_strip(strip, at(500., 55.)));
+        assert!(!over_strip(strip, at(500., 60.)));
+        assert!(!over_strip(strip, at(500., 300.)));
+    }
+
+    #[test]
+    fn a_strip_scrolls_towards_the_end_a_tab_is_held_at() {
+        // A strip from 100 to 900.
+        assert_eq!(scroll_step(500., 100., 900.), 0.);
+        assert_eq!(scroll_step(136., 100., 900.), 0.);
+        assert!(scroll_step(120., 100., 900.) < 0.);
+        assert!(scroll_step(880., 100., 900.) > 0.);
+        // Faster the nearer the end, and faster still beyond it, up to a limit.
+        assert!(scroll_step(105., 100., 900.) < scroll_step(120., 100., 900.));
+        assert!(scroll_step(895., 100., 900.) > scroll_step(870., 100., 900.));
+        assert!(scroll_step(40., 100., 900.) < scroll_step(100., 100., 900.));
+        assert_eq!(scroll_step(-500., 100., 900.), scroll_step(0., 100., 900.));
+        assert_eq!(
+            scroll_step(5000., 100., 900.),
+            scroll_step(1000., 100., 900.)
+        );
+        // A strip too short for two edges still has a middle that stays.
+        assert_eq!(scroll_step(50., 0., 100.), 0.);
+        assert!(scroll_step(5., 0., 100.) < 0.);
+    }
+
+    #[test]
+    fn the_middle_of_a_tab_is_over_that_tab() {
+        let tabs = strip();
+        assert_eq!(
+            slot(&tabs, &[], tabs[2].bounds.center()),
+            Some(DropAt::After(tabs[2].id))
+        );
+    }
+}

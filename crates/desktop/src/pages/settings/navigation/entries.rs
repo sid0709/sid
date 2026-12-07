@@ -31,6 +31,13 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "profiles people multiple switch add person import chrome edge safari bookmarks history manage window sync merge webdav export encrypted file reading list shortcuts"
             ),
             entry!(
+                "account",
+                "Sid Account",
+                "person",
+                "Connect your devices and choose what to sync.",
+                "account sync devices login sign in sign out recovery end to end encryption bookmark history tabs password settings"
+            ),
+            entry!(
                 "memory",
                 "Memory Vault",
                 "brain",
@@ -131,6 +138,13 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "The start page, and what a new tab shows.",
                 "start page greeting shortcuts agent rows new tab popup command bar search box opens startup"
             ),
+            entry!(
+                "webapps",
+                "Web Apps",
+                "globe",
+                "Sites that open in a window of their own, with a shortcut on this computer.",
+                "web apps app pwa install site as app standalone window launcher shortcut desktop dock start menu"
+            ),
         ],
     ),
     (
@@ -141,7 +155,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Privacy and Security",
                 "hand",
                 "Shields, browsing data, cookies and security.",
-                "clear browsing data history cookies cache site data autofill form data addresses payment methods incognito shields block ads trackers adblock ad blocker easylist easyprivacy stealth screen recording screenshot capture sharing hide"
+                "clear browsing data history cookies cache site data autofill form data addresses payment methods incognito shields block ads trackers adblock ad blocker easylist easyprivacy stealth screen recording screenshot capture sharing hide safe browsing dangerous sites phishing malware deceptive warning urlhaus openphish"
             ),
             entry!(
                 "content",
@@ -149,6 +163,13 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "sliders",
                 "What sites may do, and the devices they may use.",
                 "site settings permissions camera microphone location notifications clipboard apps links protocols javascript images pop-ups popups pdf sound mute zoom autoplay block video audio"
+            ),
+            entry!(
+                "tor",
+                "Tor Window",
+                "shield",
+                "A private window whose traffic goes through Tor. It is not Tor Browser.",
+                "tor onion anonymous anonymity private window proxy socks network download expert bundle fingerprint"
             ),
         ],
     ),
@@ -160,7 +181,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Performance",
                 "gauge",
                 "Memory, energy, and how fast pages open.",
-                "performance memory saver sleep unused inactive tabs moderate balanced maximum always keep these sites active exceptions dotted circle ring energy saver battery power unplugged speed preload pages preloading extended standard prefetch tab hover preview card appearance"
+                "performance memory saver sleep unused inactive tabs moderate balanced maximum always keep these sites active exceptions dotted circle ring energy saver battery power unplugged speed preload pages preloading extended standard prefetch tab hover preview card appearance resource limits network throttling slow 3g 4g custom processor cpu slowdown script memory heap limit javascript sleep after minutes"
             ),
             entry!(
                 "downloads",
@@ -175,6 +196,13 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "translate",
                 "Sid's languages, translation and spell check.",
                 "translate use google translate offer language always never sites site spell check spelling customize spell check dictionary learned words sid's language menus interface 한국어 accept answers in my languages korean chinese japanese spanish french english"
+            ),
+            entry!(
+                "gestures",
+                "Mouse Gestures",
+                "hand",
+                "Hold the right mouse button and drag to go back, forward, or open and close tabs.",
+                "mouse gestures right button drag back forward new tab close tab reload swipe stroke"
             ),
             entry!(
                 "accessibility",
@@ -234,5 +262,19 @@ pub(super) const LIBRARY: &[Entry] = &[
         "bookmark",
         "Pages saved in this profile.",
         "saved favorite sites bookmarks bar folders"
+    ),
+    entry!(
+        "collections",
+        "Collections",
+        "doc",
+        "Pages, text and pictures kept together, each with a note.",
+        "collections clips clipping boards saved notes text pictures images export markdown html csv"
+    ),
+    entry!(
+        "annotations",
+        "Highlights",
+        "textformat",
+        "Text you highlighted on pages, with your notes.",
+        "highlights highlighter annotations notes marker color yellow green blue pink export markdown"
     ),
 ];

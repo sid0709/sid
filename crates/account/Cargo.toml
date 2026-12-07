@@ -1,0 +1,34 @@
+[package]
+name = "account"
+description = "Sid accounts, end-to-end encrypted sync and send-tab: the client library for sid-server. Pure Rust: no CEF, no GPUI, no UniFFI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["ureq"]
+# A blocking HTTP transport over ureq (rustls with ring, no system TLS). The desktop and the mobile apps may build
+# without it and hand the library their own `Transport`.
+ureq = ["dep:ureq"]
+
+[dependencies]
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+base64 = "0.22"
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+getrandom = "0.4"
+hkdf = "0.13"
+hmac = "0.13"
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+subtle = "2"
+thiserror = "2"
+ureq = { version = "3.5", optional = true }
+x25519-dalek = { version = "3", features = ["static_secrets"] }
+zeroize = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

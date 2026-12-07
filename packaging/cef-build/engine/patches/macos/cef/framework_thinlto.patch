@@ -1,0 +1,16 @@
+diff --git BUILD.gn BUILD.gn
+--- BUILD.gn
++++ BUILD.gn
+@@ -1948,6 +1948,12 @@ if (is_mac) {
+       deps += [ ":cef_framework_angle_binaries" ]
+     }
+ 
++    # Sid: Chrome's Mac framework opts into link-step ThinLTO
++    # (`thinlto_optimize_max`). The default keeps `--lto-O0`, so an official
++    # build still does no optimization in the link. Speedometer runs in this
++    # framework.
++    configs -= [ "//build/config/compiler:thinlto_optimize_default" ]
++    configs += [ "//build/config/compiler:thinlto_optimize_max" ]
+     configs += [
+       ":libcef_autogen_config",
+       ":libcef_includes_config",

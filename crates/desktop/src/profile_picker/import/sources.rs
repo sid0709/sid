@@ -1,3 +1,4 @@
+mod arc;
 mod html;
 
 use std::{
@@ -16,31 +17,47 @@ pub(super) enum Format {
     Safari,
     /// Bookmarks and history both live in the profile's places.sqlite.
     Firefox,
+    /// Arc's pinned tabs and Favorites, from `StorableSidebar.json`; it holds no history.
+    Arc,
 }
 
 #[derive(Clone)]
-pub(super) struct Source {
-    pub(super) name: String,
+pub(crate) struct Source {
+    pub(crate) name: String,
     format: Format,
-    pub(super) bookmarks: Option<PathBuf>,
+    pub(crate) bookmarks: Option<PathBuf>,
     pub(super) history: Option<PathBuf>,
 }
 
-pub(super) struct Imported {
-    pub(super) name: String,
+pub(crate) struct Imported {
+    pub(crate) name: String,
     /// The bookmarks with their folders.
-    pub(super) bookmarks: Vec<Bookmark>,
+    pub(crate) bookmarks: Vec<Bookmark>,
     pub(super) history: Vec<Link>,
-    pub(super) errors: Vec<String>,
+    pub(crate) errors: Vec<String>,
 }
 
-pub(super) fn discover() -> Vec<Source> {
+pub(crate) fn discover() -> Vec<Source> {
     let mut sources = Vec::new();
     #[cfg(target_os = "macos")]
     if let Some(home) = dirs::home_dir() {
         let library = home.join("Library/Application Support");
         sources.extend(chromium(library.join("Google/Chrome"), "Chrome"));
         sources.extend(chromium(library.join("Microsoft Edge"), "Edge"));
+        for (dir, name) in [
+            ("BraveSoftware/Brave-Browser", "Brave"),
+            ("Arc/User Data", "Arc"),
+            ("Dia/User Data", "Dia"),
+            ("Vivaldi", "Vivaldi"),
+            ("Chromium", "Chromium"),
+        ] {
+            sources.extend(chromium(library.join(dir), name));
+        }
+        sources.extend(chromium_root(
+            library.join("com.operasoftware.Opera"),
+            "Opera",
+        ));
+        sources.extend(arc_sidebar(library.join("Arc")));
         sources.extend(source(
             "Safari".into(),
             Format::Safari,
@@ -52,16 +69,50 @@ pub(super) fn discover() -> Vec<Source> {
     if let Some(local) = dirs::data_local_dir() {
         sources.extend(chromium(local.join("Google/Chrome/User Data"), "Chrome"));
         sources.extend(chromium(local.join("Microsoft/Edge/User Data"), "Edge"));
+        for (dir, name) in [
+            ("BraveSoftware/Brave-Browser/User Data", "Brave"),
+            ("Dia/User Data", "Dia"),
+            ("Vivaldi/User Data", "Vivaldi"),
+            ("Chromium/User Data", "Chromium"),
+        ] {
+            sources.extend(chromium(local.join(dir), name));
+        }
+        // Arc for Windows is a Store package: its data folder's name ends in a publisher hash.
+        for package in fs::read_dir(local.join("Packages"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if package
+                .file_name()
+                .to_string_lossy()
+                .starts_with("TheBrowserCompany.Arc_")
+            {
+                let arc = package.path().join("LocalCache/Local/Arc");
+                sources.extend(chromium(arc.join("User Data"), "Arc"));
+                sources.extend(arc_sidebar(arc));
+            }
+        }
     }
     #[cfg(target_os = "windows")]
     if let Some(roaming) = dirs::config_dir() {
         sources.extend(firefox(roaming.join("Mozilla/Firefox/Profiles")));
+        sources.extend(chromium_root(
+            roaming.join("Opera Software/Opera Stable"),
+            "Opera",
+        ));
     }
     #[cfg(target_os = "linux")]
     if let Some(config) = dirs::config_dir() {
         sources.extend(chromium(config.join("google-chrome"), "Chrome"));
         sources.extend(chromium(config.join("chromium"), "Chromium"));
         sources.extend(chromium(config.join("microsoft-edge"), "Edge"));
+        sources.extend(chromium(
+            config.join("BraveSoftware/Brave-Browser"),
+            "Brave",
+        ));
+        sources.extend(chromium(config.join("vivaldi"), "Vivaldi"));
+        sources.extend(chromium_root(config.join("opera"), "Opera"));
     }
     #[cfg(target_os = "linux")]
     if let Some(home) = dirs::home_dir() {
@@ -121,11 +172,28 @@ fn chromium(root: PathBuf, name: &str) -> Vec<Source> {
     sources
 }
 
+/// A Chromium browser with one profile, kept in the data folder itself (Opera).
+fn chromium_root(root: PathBuf, name: &str) -> Vec<Source> {
+    source(name.to_owned(), Format::Chromium, root)
+        .into_iter()
+        .collect()
+}
+
+/// Arc's pinned tabs and Favorites, from the sidebar file in its data folder. Its history is read
+/// with the Chromium profiles.
+fn arc_sidebar(root: PathBuf) -> Vec<Source> {
+    source("Arc · Pinned tabs and Favorites".into(), Format::Arc, root)
+        .into_iter()
+        .collect()
+}
+
 fn source(name: String, format: Format, root: PathBuf) -> Option<Source> {
     let (bookmark_name, history_name) = match format {
         Format::Chromium => ("Bookmarks", "History"),
         Format::Safari => ("Bookmarks.plist", "History.db"),
         Format::Firefox => ("places.sqlite", "places.sqlite"),
+        // The data folder has no history file, so none is offered.
+        Format::Arc => ("StorableSidebar.json", "History"),
     };
     let bookmarks = root.join(bookmark_name);
     let history = root.join(history_name);
@@ -140,7 +208,7 @@ fn source(name: String, format: Format, root: PathBuf) -> Option<Source> {
 }
 
 impl Source {
-    pub(super) fn from_file(path: PathBuf) -> Self {
+    pub(crate) fn from_file(path: PathBuf) -> Self {
         let safari = path
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("plist"));
@@ -153,6 +221,17 @@ impl Source {
                 format: Format::Firefox,
                 bookmarks: Some(path.clone()),
                 history: Some(path),
+            };
+        }
+        if path
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("StorableSidebar.json"))
+        {
+            return Self {
+                name: "Arc".into(),
+                format: Format::Arc,
+                bookmarks: Some(path),
+                history: None,
             };
         }
         let (format, name) = if safari {
@@ -170,7 +249,7 @@ impl Source {
         }
     }
 
-    pub(super) fn read(self, bookmarks: bool, history: bool) -> Imported {
+    pub(crate) fn read(self, bookmarks: bool, history: bool) -> Imported {
         let mut errors = Vec::new();
         let bookmarks = self
             .bookmarks
@@ -206,6 +285,7 @@ fn read_bookmarks(path: &Path, format: Format) -> io::Result<Vec<Bookmark>> {
         return html::read(path);
     }
     match format {
+        Format::Arc => arc::read(path),
         Format::Firefox => {
             let copy = snapshot(path)?;
             firefox_bookmarks(&copy.1).map_err(io::Error::other)
@@ -335,6 +415,8 @@ fn read_history(path: &Path, format: Format) -> io::Result<Vec<Link>> {
         Format::Chromium => "SELECT COALESCE(title, ''), url FROM urls ORDER BY last_visit_time DESC LIMIT 1000",
         Format::Safari => "SELECT COALESCE(v.title, ''), i.url FROM history_visits v JOIN history_items i ON v.history_item = i.id ORDER BY v.visit_time DESC LIMIT 1000",
         Format::Firefox => "SELECT COALESCE(title, ''), url FROM moz_places WHERE last_visit_date IS NOT NULL AND hidden = 0 ORDER BY last_visit_date DESC LIMIT 1000",
+        // Arc's sidebar file holds no history; its visits are in its Chromium profile.
+        Format::Arc => return Ok(Vec::new()),
     })
     .map_err(io::Error::other)
 }

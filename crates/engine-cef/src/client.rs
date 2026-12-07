@@ -1,3 +1,4 @@
+mod command;
 mod context_menu;
 pub(crate) mod drops;
 mod events;
@@ -7,12 +8,20 @@ mod navigation;
 pub(crate) mod permissions;
 mod popup;
 
+pub(crate) use context_menu::is_extension_command;
 pub(crate) use events::Events;
-pub(crate) use navigation::{open_from_tab, render_terminated};
+pub(crate) use navigation::{leaves_app, open_from_tab, render_terminated};
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
-mod keyboard;
+pub(crate) mod keyboard;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub use keyboard::set_custom_shortcuts;
+
+/// Linux pages take their keys through the offscreen host, which has no table of the person's own
+/// keys, so they are accepted and ignored there. This keeps the call in `desktop` free of `cfg`.
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+pub fn set_custom_shortcuts(_custom: Vec<(browser_core::KeyChord, browser_core::BrowserShortcut)>) {
+}
 
 use std::sync::{
     Arc,
@@ -64,6 +73,11 @@ wrap_client! {
         drops: drops::Drops,
     }
     impl Client {
+        // Called for pages of Chrome style only.
+        fn command_handler(&self) -> Option<CommandHandler> {
+            Some(command::new(self.events.clone()))
+        }
+
         fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
             Some(context_menu::new(self.events.clone()))
         }
@@ -130,7 +144,8 @@ wrap_client! {
         ) -> i32 {
             match (browser, frame, message) {
                 (Some(browser), Some(frame), Some(message)) if source == ProcessId::RENDERER => {
-                    i32::from(crate::page_bridge::receive(browser, frame, message))
+                    i32::from(crate::history_text::receive(browser, frame, message)
+                        || crate::page_bridge::receive(browser, frame, message))
                 }
                 _ => 0,
             }
@@ -193,7 +208,17 @@ wrap_load_handler! {
                 .load(Ordering::Relaxed)
                 .then(|| crate::shields::cosmetic_script(&address))
                 .flatten();
-            for script in cosmetic.into_iter().chain(self.styles.script_for(&address)) {
+            // The Web Store's install button says Sid's name, in an ordinary page only.
+            let store = self
+                .events
+                .store_words()
+                .then(|| crate::extensions::store_words_script(&address))
+                .flatten();
+            for script in cosmetic
+                .into_iter()
+                .chain(self.styles.script_for(&address))
+                .chain(store.map(str::to_owned))
+            {
                 frame.execute_java_script(
                     Some(&CefString::from(script.as_str())),
                     Some(&CefString::from(address.as_str())),
@@ -253,10 +278,17 @@ wrap_life_span_handler! {
             let mut browser = browser;
             let requested = url.map(ToString::to_string).unwrap_or_default();
             let allowed = gesture != 0 || popups_allowed(browser.as_deref_mut(), frame);
+            // The style of the page that asks decides what its popup can be: a page in Chrome
+            // style that is given the window of one in Alloy style takes Sid down (`popup.rs`).
+            // A page whose style cannot be read is taken for one in Chrome style.
+            let opener_style = browser
+                .as_deref()
+                .and_then(|browser| browser.host())
+                .map_or(popup::Opener::Chrome, |host| popup::Opener::of(host.runtime_style()));
             // A web page, or a blank one a sign-in script fills in, is made as a page of
             // Sid's so that it keeps its opener.
             if allowed
-                && popup::keeps_opener(&requested)
+                && popup::keeps_opener(&requested, opener_style, popup::chrome_popups())
                 && let (Some(opener), Some(info), Some(client)) = (browser, info, client)
                 && let Some((made_info, made_client)) = self.events.popups().open(
                     &self.events,
@@ -264,9 +296,14 @@ wrap_life_span_handler! {
                     (opener.identifier(), popup_id),
                     requested.clone(),
                     disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB,
+                    opener_style == popup::Opener::Chrome,
                 )
             {
-                *info = made_info;
+                // A page in Chrome style gets no window of ours: CEF makes its popup in the
+                // opener's style.
+                if let Some(made_info) = made_info {
+                    *info = made_info;
+                }
                 *client = Some(made_client);
                 return 0;
             }

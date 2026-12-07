@@ -23,12 +23,18 @@ pub(crate) struct PageSnapshot {
     /// index of the rows.
     pub(super) agent: Option<super::agent::AgentView>,
     pub(super) default_browser: Option<bool>,
+    pub(super) account: Option<crate::app::account::View>,
+    pub(super) web_risk: Option<engine_cef::threats::WebRisk>,
     pub(super) exclude_from_capture: bool,
     pub(super) background_apps: bool,
     /// The language of Sid's menus and bars, as chosen.
     pub(super) ui_language: browser_core::UiLanguage,
     /// Whether media waits for a gesture, from the next launch.
     pub(super) block_autoplay: bool,
+    /// The cap on the memory of page scripts in megabytes, from the next launch; zero is none.
+    pub(super) js_heap_limit_mb: u32,
+    /// How Chromium makes pages, from the next launch: Chrome style runs extensions.
+    pub(super) runtime_style: browser_core::RuntimeStyle,
     pub(super) reduce_motion: bool,
     /// The enterprise policy in force, shown on the Policy page and locking the settings it sets.
     pub(super) policy: crate::app::policy::PolicySource,
@@ -48,16 +54,32 @@ pub(crate) struct PageSnapshot {
     pub(super) start_shortcuts: bool,
     pub(super) agent_open: bool,
     pub(super) shields: crate::app::shields::View,
+    /// What the profile's blocker stopped, by day; empty in a private window.
+    pub(super) shield_report: browser_core::ShieldReport,
     pub(super) profile_name: String,
     pub(super) profile_path: String,
     pub(super) profiles: Vec<browser_core::ProfileIdentity>,
     pub(super) profile_id: Option<u64>,
     pub(super) history: Vec<Visit>,
+    pub(super) history_index_bytes: u64,
     pub(super) bookmarks: Vec<(String, String)>,
     /// The bookmarks as they are kept, folders inside folders, for the bookmark manager.
     pub(super) bookmark_tree: Vec<browser_core::Bookmark>,
     pub(super) control: super::ControlView,
+    /// What Settings > About says of updates: a newer release that was found, the last check,
+    /// and the earlier copy an update kept.
+    pub(super) update: crate::update::Notice,
+    pub(super) crash_reports: crate::app::crash_reports::View,
+    pub(super) aliases: crate::window::AliasView,
+    pub(super) ip_protection: crate::app::ip_protection::View,
     pub(super) tabs: Vec<(String, String)>,
+    /// What Chromium's task manager lists, as it was read last, for `sid://tasks`; and when.
+    pub(super) tasks: Vec<engine_cef::BrowserTask>,
+    pub(super) tasks_at: Option<std::time::Instant>,
+    /// What was highlighted on pages, for the Highlights page; none in a private window.
+    pub(super) annotations: browser_core::Annotations,
+    /// The sites the profile opens as apps.
+    pub(super) web_apps: Vec<browser_core::WebApp>,
 }
 
 impl PageSnapshot {
@@ -91,10 +113,14 @@ pub(super) fn snapshot(
         google_pending: false,
         agent: None,
         default_browser: None,
+        account: None,
+        web_risk: None,
         exclude_from_capture: false,
         background_apps: false,
         ui_language: browser_core::UiLanguage::System,
         block_autoplay: false,
+        js_heap_limit_mb: 0,
+        runtime_style: browser_core::RuntimeStyle::Chrome,
         reduce_motion: false,
         policy: Default::default(),
         private_rows: Vec::new(),
@@ -112,15 +138,25 @@ pub(super) fn snapshot(
         start_shortcuts: profile.start_shortcuts,
         agent_open,
         shields: Default::default(),
+        shield_report: Default::default(),
         profile_name: name.into(),
         profile_path: path.into(),
         profiles: Vec::new(),
         profile_id: None,
         history: visits(&profile.history),
+        history_index_bytes: 0,
         bookmarks: bookmark_pairs(&profile.bookmarks),
         bookmark_tree: profile.bookmarks.clone(),
         control: Default::default(),
+        update: Default::default(),
+        crash_reports: Default::default(),
+        aliases: Default::default(),
+        ip_protection: Default::default(),
         tabs: Vec::new(),
+        tasks: Vec::new(),
+        tasks_at: None,
+        annotations: profile.annotations.clone(),
+        web_apps: profile.web_apps.clone(),
     }
 }
 

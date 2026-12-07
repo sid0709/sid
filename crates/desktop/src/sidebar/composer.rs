@@ -4,6 +4,7 @@
 mod buttons;
 mod menus;
 mod picker;
+mod voice;
 
 pub(crate) use menus::overlay;
 pub(crate) use picker::Picker;
@@ -23,6 +24,7 @@ use crate::{
     chrome::popup::Popup,
     icons::icon,
     lively::{MEDIUM, Palette},
+    locale::{phrase, t},
     window::BrowserWindow,
 };
 
@@ -39,6 +41,7 @@ const READS: &str = "Read only: the agent reads, scrolls, opens and searches pag
 pub(super) struct Composer {
     anchors: Anchors,
     pub(super) picker: Picker,
+    voice: voice::Voice,
 }
 
 impl Composer {
@@ -46,7 +49,12 @@ impl Composer {
         Self {
             anchors: Anchors::default(),
             picker: Picker::new(cx),
+            voice: voice::Voice::default(),
         }
+    }
+
+    pub(super) fn cancel_voice(&mut self) {
+        self.voice.cancel();
     }
 }
 
@@ -114,6 +122,7 @@ impl Sidebar {
             .find(|listed| listed.id == model)
             .cloned();
         let locked = self.has_run();
+        let voice = voice::can_dictate(browser);
         let name = short_name(&model).to_owned();
         let asking = settings.permission();
         let row = Row {
@@ -121,9 +130,9 @@ impl Sidebar {
             locked,
             compact: row_width(
                 text_width(window, &name, 12., MEDIUM),
-                text_width(window, asking, 12., MEDIUM),
+                text_width(window, t(asking), 12., MEDIUM),
                 locked,
-            ) > width - COMPOSER_INSET,
+            ) + if voice { 32. } else { 0. } > width - COMPOSER_INSET,
         };
         let focused = self.input.read(cx).focus_handle(cx).is_focused(window);
         self.input
@@ -146,6 +155,9 @@ impl Sidebar {
             .child(div().flex_1())
             .child(self.autonomy_pill(row, (settings.read_only, settings.decides), cx))
             .when(locked, |controls| controls.child(stop_button(palette, cx)))
+            .when(voice, |controls| {
+                controls.child(self.composer.voice.button(palette, cx))
+            })
             .child(send_button(palette, can_send, working, cx));
         let halo = gpui::BoxShadow {
             color: palette.faded(palette.accent_ink(), 0.18).into(),
@@ -200,12 +212,13 @@ impl Sidebar {
                         .line_height(px(17.))
                         .text_color(rgb(palette.ink))
                         .tooltip(tip(
-                            "Return sends. Shift+Return starts a new line.",
+                            t("Return sends. Shift+Return starts a new line."),
                             palette,
                         ))
                         .child(self.input.clone()),
                 )
-                .child(controls),
+                .child(controls)
+                .children(self.composer.voice.status(palette)),
         )
     }
 
@@ -237,7 +250,7 @@ impl Sidebar {
             })
             .child(self.composer.anchors.mark(Popup::SidOptions))
             .child(icon("sliders", 15., color))
-            .tooltip(tip(warning.unwrap_or("How I see the page"), palette))
+            .tooltip(tip(warning.unwrap_or(t("How I see the page")), palette))
             .on_click(cx.listener(|browser, _, window, cx| {
                 browser.toggle_composer_menu(Popup::SidOptions, window, cx)
             }))
@@ -307,11 +320,11 @@ impl Sidebar {
             ("shield-check-fill", palette.mint(), ASKS)
         };
         let label = match (read_only, decides, row.compact) {
-            (true, _, true) => "Read",
-            (true, _, false) => "Read only",
-            (false, true, _) => "Auto",
-            (false, false, true) => "Ask",
-            (false, false, false) => "Ask first",
+            (true, _, true) => t("Read"),
+            (true, _, false) => t("Read only"),
+            (false, true, _) => t("Auto"),
+            (false, false, true) => t("Ask"),
+            (false, false, false) => t("Ask first"),
         };
         let (tone, ink, line) = if row.locked {
             (palette.tertiary(), palette.tertiary(), palette.line)
@@ -346,7 +359,7 @@ impl Sidebar {
                         browser.toggle_composer_menu(Popup::SidAutonomy, window, cx)
                     }))
             })
-            .tooltip(tip(help, palette))
+            .tooltip(tip(t(help), palette))
     }
 }
 
@@ -451,16 +464,20 @@ fn site_name(address: &str) -> Option<String> {
 
 /// A warning when the driving model cannot read images and the agent will send it screenshots.
 fn model_warning(model: Option<&CatalogModel>, view: AgentViewMode) -> Option<&'static str> {
-    (model.is_some_and(|model| !model.sees_images()) && view != AgentViewMode::Dom).then_some(BLIND)
+    (model.is_some_and(|model| !model.sees_images()) && view != AgentViewMode::Dom)
+        .then(|| t(BLIND))
 }
 
 /// What the model button says when pointed at, with the driving model's price.
 fn model_help(model: Option<&CatalogModel>) -> String {
     let price = model
-        .map(|model| format!(" It costs {} per 1M tokens.", model.short_price))
+        .map(|model| phrase(" It costs {} per 1M tokens.", &[&model.short_price]))
         .unwrap_or_default();
     format!(
-        "The model that drives the page. The checks between its batches use the runner's decision model.{price}"
+        "{}{price}",
+        t(
+            "The model that drives the page. The checks between its batches use the runner's decision model."
+        )
     )
 }
 

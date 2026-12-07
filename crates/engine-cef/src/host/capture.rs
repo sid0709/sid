@@ -26,7 +26,8 @@ impl CapturePolicy {
 
     pub(crate) fn apply_cef(&mut self, window: &cef::Window, exclude: bool) -> io::Result<()> {
         use cef::ImplWindow as _;
-        let hwnd = window.window_handle() as windows_sys::Win32::Foundation::HWND;
+        // CEF's `HWND` is a struct around the raw pointer.
+        let hwnd: windows_sys::Win32::Foundation::HWND = window.window_handle().0.cast();
         if hwnd.is_null() {
             return Err(io::Error::other(
                 "The extensions window has no Win32 handle.",

@@ -6,13 +6,18 @@ use cocoa::{
     base::{BOOL, YES, id, nil},
     foundation::{NSPoint, NSRect, NSSize, NSString},
 };
-use gpui::Window;
+use gpui::{App, Window};
 use objc::{class, msg_send, sel, sel_impl};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 /// Shows the picker below the top edge of the window's content view, where the toolbar is.
-pub(super) fn show(window: &Window, address: &str) -> io::Result<()> {
-    let handle = HasWindowHandle::window_handle(window)
+pub(super) fn show(
+    window: &mut Window,
+    _title: &str,
+    address: &str,
+    _cx: &mut App,
+) -> io::Result<()> {
+    let handle = HasWindowHandle::window_handle(&*window)
         .map_err(|error| io::Error::other(error.to_string()))?;
     let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
         return Err(io::Error::other("The window has no AppKit view."));

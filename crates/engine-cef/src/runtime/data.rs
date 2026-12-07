@@ -1,9 +1,11 @@
 use std::{
+    cell::Cell,
     path::PathBuf,
-    sync::mpsc::{self, Receiver},
+    rc::Rc,
+    sync::mpsc::{self, Receiver, Sender},
 };
 
-use cef::{CefString, ImplBrowserHost};
+use cef::*;
 
 use super::Engine;
 use crate::{DownloadAction, DownloadQuestion, PageReply, PageRequest};
@@ -30,6 +32,11 @@ impl Engine {
 
     pub fn download_toolbar_visible(&self) -> bool {
         self.downloads.toolbar_visible()
+    }
+
+    /// The downloads under way, added up, for a taskbar button's progress bar.
+    pub fn download_progress(&self) -> crate::DownloadProgress {
+        self.downloads.progress()
     }
 
     pub fn take_completed_downloads(&self) -> (bool, Vec<PathBuf>) {
@@ -76,6 +83,68 @@ impl Engine {
         self.downloads.finished_path(id)
     }
 
+    /// Returns a regular finished file recorded by this context and requested by the Downloads page.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    pub fn download_drag_path(&self, id: u32) -> Option<PathBuf> {
+        let page = self.pages.get(&self.active?)?;
+        if crate::scheme::internal_address(&page.address()) != "sid://settings/downloads/history" {
+            return None;
+        }
+        finished_drag_path(self.download_path(id)?)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn begin_download_drag(&self, id: u32) -> bool {
+        self.download_drag_path(id).is_some_and(|path| {
+            self.active
+                .and_then(|id| self.pages.get(&id))
+                .is_some_and(|page| page.begin_download_drag(&path))
+        })
+    }
+
+    /// Deletes the cookies created since `since`, in seconds since 1970, from this profile and
+    /// from each of its containers. The receiver is answered with how many were deleted once
+    /// Chromium has been through them all; DevTools cannot clear by time, so this goes through
+    /// the cookie manager instead of `clear_web_data`.
+    pub fn clear_cookies_since(&self, since: u64) -> Receiver<PageReply> {
+        let mut contexts = Vec::new();
+        match self.group.acquire() {
+            Ok(context) => contexts.push(context),
+            Err(error) => {
+                let (sender, receiver) = mpsc::channel();
+                let _ = sender.send(Err(format!(
+                    "The profile's cookies are not reachable. {error}"
+                )));
+                return receiver;
+            }
+        }
+        contexts.extend(
+            self.group
+                .configured_containers()
+                .into_iter()
+                .map(|(_, context)| context),
+        );
+        crate::cookies::clear_since(&contexts, since)
+    }
+
+    /// Clears the selected profile's HTTP caches without going through any renderer or tab.
+    pub fn clear_http_cache(&self) -> Receiver<PageReply> {
+        let (answer, receiver) = mpsc::channel();
+        let contexts = match self.group.cache_contexts() {
+            Ok(contexts) => contexts,
+            Err(_) => {
+                let _ = answer.send(Err("The profile's cache is not reachable.".into()));
+                return receiver;
+            }
+        };
+        let pending = Rc::new(Cell::new(contexts.len()));
+        for context in contexts {
+            let mut callback = CacheCleared::new(pending.clone(), answer.clone());
+            context.clear_http_cache(Some(&mut callback));
+        }
+        receiver
+    }
+
     pub fn clear_web_data(&mut self, request: PageRequest) -> Receiver<PageReply> {
         let (sender, receiver) = mpsc::channel();
         if let Some(page) = self.active.and_then(|id| self.pages.get_mut(&id)) {
@@ -86,5 +155,48 @@ impl Engine {
             ));
         }
         receiver
+    }
+}
+
+wrap_completion_callback! {
+    struct CacheCleared { pending: Rc<Cell<usize>>, answer: Sender<PageReply> }
+    impl CompletionCallback {
+        fn on_complete(&self) {
+            // CEF calls each completion on its UI thread.
+            let remaining = self.pending.get() - 1;
+            self.pending.set(remaining);
+            if remaining == 0 {
+                let _ = self.answer.send(Ok(serde_json::Value::Null));
+            }
+        }
+    }
+}
+
+#[cfg(any(test, target_os = "macos", target_os = "windows"))]
+fn finished_drag_path(path: PathBuf) -> Option<PathBuf> {
+    // Reject folders, stale downloads, and files that have been replaced by links.
+    (path.is_absolute() && path.symlink_metadata().is_ok_and(|entry| entry.is_file()))
+        .then_some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drag_uses_only_an_existing_regular_download() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("file.txt");
+        assert!(finished_drag_path(path.clone()).is_none());
+        assert!(finished_drag_path(dir.path().to_owned()).is_none());
+        assert!(finished_drag_path(PathBuf::from("relative.txt")).is_none());
+        std::fs::write(&path, "file").unwrap();
+        assert_eq!(finished_drag_path(path.clone()), Some(path.clone()));
+        #[cfg(unix)]
+        {
+            let link = dir.path().join("link.txt");
+            std::os::unix::fs::symlink(path, &link).unwrap();
+            assert!(finished_drag_path(link).is_none());
+        }
     }
 }

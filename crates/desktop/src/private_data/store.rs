@@ -1,3 +1,7 @@
+mod sync;
+
+pub(crate) use sync::VaultSyncEdit;
+
 use std::{
     path::{Path, PathBuf},
     time::Duration,

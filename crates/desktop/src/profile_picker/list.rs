@@ -109,9 +109,9 @@ impl ProfilePicker {
                             .cursor_pointer()
                             .hover(move |button| button.bg(palette.faded(crate::chrome::accent(palette), 0.16)))
                             .child(icon("guest", 14., crate::chrome::accent(palette)))
-                            .child("Guest mode")
+                            .child(crate::locale::t("Guest mode"))
                             .tooltip(crate::sidebar::composer::tip(
-                                "A window with nothing of any profile in it: no sign-ins, history or bookmarks, and nothing is kept",
+                                crate::locale::t("A window with nothing of any profile in it: no sign-ins, history or bookmarks, and nothing is kept"),
                                 palette,
                             ))
                             .on_click(cx.listener(|picker, _, window, cx| picker.open(None, window, cx))),

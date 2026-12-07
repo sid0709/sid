@@ -20,8 +20,10 @@ struct List {
 }
 
 /// Brave's defaults, EasyList (ads) and EasyPrivacy (trackers), with uBlock Origin's list
-/// of exceptions that keep sites working. Downloaded, never shipped in the app.
-const LISTS: [List; 3] = [
+/// of exceptions that keep sites working, and its list of cookie notices, whose rules hide
+/// the banners that ask for consent and stop the scripts that show them. Downloaded, never
+/// shipped in the app.
+const LISTS: [List; 4] = [
     List {
         id: "easylist",
         name: "EasyList",
@@ -36,6 +38,11 @@ const LISTS: [List; 3] = [
         id: "unbreak",
         name: "uBlock Origin Unbreak",
         url: "https://ublockorigin.github.io/uAssets/filters/unbreak.txt",
+    },
+    List {
+        id: "cookie-notices",
+        name: "uBlock Origin Cookie notices",
+        url: "https://ublockorigin.github.io/uAssets/filters/annoyances-cookies.txt",
     },
 ];
 
@@ -83,21 +90,30 @@ pub fn status() -> Status {
 pub fn load(folder: &Path) {
     let kept = read_kept(folder);
     let ready = load_engine(folder) || build(folder);
+    super::tracker_hosts::load(folder);
     let mut status = lock();
     status.updated = kept.updated.map(time);
     status.ready |= ready;
 }
 
-/// Updates the lists when there is no engine yet, or a day has passed. Blocks.
+/// Updates the lists when there is no engine yet, a day has passed, or a list is missing.
+/// Blocks.
 pub fn update_if_due(folder: &Path) {
-    let status = status();
-    if !status.ready
+    if due(&status(), folder) {
+        update(folder, false);
+    }
+}
+
+/// Whether to fetch now: no engine yet, a day since the last check, or a list this version
+/// knows that is not on disk yet (one that an update of Sid added), which should not wait a day.
+fn due(status: &Status, folder: &Path) -> bool {
+    !status.ready
         || status
             .updated
             .is_none_or(|at| at.elapsed().is_ok_and(|age| age > UPDATE_EVERY))
-    {
-        update(folder, false);
-    }
+        || LISTS
+            .iter()
+            .any(|list| !folder.join(format!("{}.txt", list.id)).exists())
 }
 
 /// Downloads the lists that changed (the server says when nothing did) and puts a new
@@ -143,6 +159,9 @@ pub fn update(folder: &Path, force: bool) {
     }
     let ready = status().ready;
     let built = (changed || !ready) && build(folder);
+    if changed {
+        super::tracker_hosts::load(folder);
+    }
     if failed.len() < LISTS.len() {
         kept.updated = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -266,7 +285,29 @@ mod tests {
         thread,
     };
 
-    use super::{build, fetch, load_engine};
+    use std::time::SystemTime;
+
+    use super::{LISTS, Status, build, due, fetch, load_engine};
+
+    #[test]
+    fn a_list_added_by_an_update_is_fetched_without_waiting_a_day() {
+        let folder = tempfile::tempdir().unwrap();
+        let fresh = Status {
+            ready: true,
+            updated: Some(SystemTime::now()),
+            ..Status::default()
+        };
+        assert!(due(&fresh, folder.path()), "no list is on disk yet");
+        for list in &LISTS {
+            fs::write(folder.path().join(format!("{}.txt", list.id)), "x").unwrap();
+        }
+        assert!(!due(&fresh, folder.path()), "all lists are here and fresh");
+        assert!(due(&Status::default(), folder.path()), "no engine yet");
+        let mut ids: Vec<_> = LISTS.iter().map(|list| list.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), LISTS.len(), "every list has a file of its own");
+    }
 
     #[test]
     fn a_list_is_taken_only_whole_and_new() {

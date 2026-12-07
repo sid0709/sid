@@ -1,9 +1,14 @@
 //! In-process CEF DevTools transport. No port or additional browser process is opened.
 
+mod annotate;
 mod interaction;
+mod limits;
 mod translation;
 
+pub use annotate::AnnotateRequest;
 pub use interaction::PageInteraction;
+pub use limits::LimitRequest;
+pub(crate) use limits::commands as limit_commands;
 pub use translation::TranslationRequest;
 
 use std::{
@@ -24,6 +29,10 @@ pub enum PageRequest {
     World(String),
     Translation(TranslationRequest),
     Interact(PageInteraction),
+    /// A limit the profile puts on the page: a slower network or processor.
+    Limit(LimitRequest),
+    /// A command to the script that paints the page's highlights.
+    Annotate(AnnotateRequest),
     Screenshot,
     LassoPicture {
         x: f64,
@@ -42,7 +51,6 @@ pub enum PageRequest {
     Mouse(Value),
     Key(Value),
     Type(String),
-    ClearCache,
     ClearCookies,
     ClearOrigin(String),
     IsIdle,
@@ -83,6 +91,8 @@ pub enum PageRequest {
     UserAgent(String),
     /// The time zone the page's scripts see; empty, the computer's.
     TimeZone(String),
+    /// Draws the page dark when it has no dark style of its own; false takes that back.
+    ForceDark(bool),
 }
 
 /// A file control, as DevTools names it.
@@ -98,6 +108,8 @@ impl PageRequest {
         match self {
             Self::Translation(request) => request.protocol(),
             Self::Interact(request) => request.protocol(),
+            Self::Limit(request) => request.protocol(),
+            Self::Annotate(request) => request.protocol(),
             Self::Frame => ("Page.getFrameTree", json!({})),
             Self::UserAgent(agent) => (
                 "Emulation.setUserAgentOverride",
@@ -107,6 +119,12 @@ impl PageRequest {
                 "Emulation.setTimezoneOverride",
                 json!({ "timezoneId": zone }),
             ),
+            // Without `enabled`, DevTools clears the override and the page is as it was.
+            Self::ForceDark(true) => (
+                "Emulation.setAutoDarkModeOverride",
+                json!({ "enabled": true }),
+            ),
+            Self::ForceDark(false) => ("Emulation.setAutoDarkModeOverride", json!({})),
             Self::NavigationHistory => ("Page.getNavigationHistory", json!({})),
             Self::LayoutMetrics => ("Page.getLayoutMetrics", json!({})),
             Self::Archive => ("Page.captureSnapshot", json!({ "format": "mhtml" })),
@@ -173,7 +191,6 @@ impl PageRequest {
                 json!({"expression": "[...document.querySelectorAll('audio, video')].some(media => !media.paused && !media.ended && !media.muted) || navigator.mediaSession?.playbackState === 'playing'", "returnByValue": true, "silent": true}),
             ),
             Self::CollectGarbage => ("HeapProfiler.collectGarbage", json!({})),
-            Self::ClearCache => ("Network.clearBrowserCache", json!({})),
             Self::ClearCookies => ("Network.clearBrowserCookies", json!({})),
             Self::ClearOrigin(origin) => (
                 "Storage.clearDataForOrigin",

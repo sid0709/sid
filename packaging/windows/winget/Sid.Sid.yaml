@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.10.0.schema.json
+# A template: packaging/windows/winget.py fills in the double-brace names and writes the four manifests.
+# PackageIdentifier Sid.Sid is a proposal; the owner confirms it (it is permanent once published).
+PackageIdentifier: {{PackageIdentifier}}
+PackageVersion: {{PackageVersion}}
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.10.0

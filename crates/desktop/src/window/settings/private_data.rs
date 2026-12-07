@@ -32,6 +32,22 @@ impl BrowserWindow {
                     Ok(rows) => {
                         browser.internal_pages.update_private_rows(rows);
                         if !refresh {
+                            if let Some(account) = &browser.account
+                                && (browser
+                                    .profile
+                                    .preferences
+                                    .account
+                                    .sync
+                                    .contains("passwords")
+                                    || browser
+                                        .profile
+                                        .preferences
+                                        .account
+                                        .sync
+                                        .contains("autofill"))
+                            {
+                                account.nudge_sync();
+                            }
                             browser.internal_pages.status(
                                 if clearing {
                                     "Selected saved entries cleared."

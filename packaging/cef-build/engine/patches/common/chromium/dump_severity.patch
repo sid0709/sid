@@ -1,0 +1,23 @@
+diff --git base/check.cc base/check.cc
+--- base/check.cc
++++ base/check.cc
+@@ -56,14 +56,12 @@ constexpr char kCheckFailureMessageSeparator[] =
+     ;
+ 
+ LogSeverity GetDumpSeverity() {
+-#if defined(OFFICIAL_BUILD)
++  // Sid: dump and go on in every build, as an official build does. A build
++  // that is not official crashes on every DUMP_WILL_BE_* and on every check
++  // whose NotFatalUntil milestone is ahead, to find invariant violations in
++  // fuzzing and test runs. The engine is a build people use, with a window
++  // Chromium's own tests never make and profiles other builds have written.
+   return DCHECK_IS_ON() ? LOGGING_DCHECK : LOGGING_ERROR;
+-#else
+-  // Crash outside official builds (outside user-facing builds) to detect
+-  // invariant violations early in release-build testing like fuzzing, etc.
+-  // These should eventually be migrated to fatal CHECKs.
+-  return LOGGING_FATAL;
+-#endif
+ }
+ 
+ LogSeverity GetNotFatalUntilSeverity(base::NotFatalUntil fatal_milestone) {

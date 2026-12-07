@@ -112,9 +112,9 @@ pub(super) fn start(
 /// The search as the chat tells it, with the first pages it found.
 fn searched(pages: Vec<(String, String)>) -> super::Note {
     let text = if pages.is_empty() {
-        "Searched the web: nothing found".into()
+        crate::locale::t("Searched the web: nothing found").into()
     } else {
-        format!("Searched the web: {} pages", pages.len())
+        crate::locale::phrase("Searched the web: {} pages", &[&pages.len()])
     };
     let detail = pages
         .iter()

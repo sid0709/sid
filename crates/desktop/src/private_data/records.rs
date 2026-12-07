@@ -33,6 +33,9 @@ pub(crate) struct Login {
     /// The verification-code setup key the site gave, as a base32 key or `otpauth://` address.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub totp: Option<String>,
+    /// A different, more recent password for this same origin and username also synced.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub older_sync_version: bool,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -60,6 +63,7 @@ pub(crate) struct Summary {
     pub address: Option<Address>,
     /// For a saved sign-in: why its password is weak or reused, judged on this computer.
     pub warning: Option<String>,
+    pub older_sync_version: bool,
     /// A saved sign-in that makes verification codes.
     pub code: bool,
 }
@@ -110,6 +114,7 @@ impl Record {
             enabled,
             address,
             warning: None,
+            older_sync_version: matches!(self, Self::Login(login) if login.older_sync_version),
             code: matches!(self, Self::Login(login) if login.totp.is_some()),
         }
     }

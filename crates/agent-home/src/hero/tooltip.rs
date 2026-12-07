@@ -25,8 +25,20 @@ pub(crate) fn render_tooltip(
     x = x.max(8.0);
     y = y.max(76.0);
 
-    if let Some(event) = home.resource(id) {
-        use crate::home::resources::{resource_kind, resource_status};
+    if let Some(resource) = home.resource(id) {
+        use crate::home::resources::{memory_purpose, resource_kind, resource_status};
+        let info = &resource.info;
+        let latest = resource.latest.as_ref();
+        let purpose = latest.and_then(|(_, event)| event.purpose);
+        let status = latest.map_or("Available", |(_, event)| resource_status(event));
+        let mission =
+            latest.and_then(|(id, _)| home.missions.iter().find(|mission| mission.id == *id));
+        let related: Vec<_> = home
+            .related_resources(id)
+            .filter_map(|node| home.resource(node))
+            .take(3)
+            .map(|resource| resource.info.title.as_str())
+            .collect();
         return Some(
             div()
                 .absolute()
@@ -47,19 +59,55 @@ pub(crate) fn render_tooltip(
                     div()
                         .text_size(px(11.0))
                         .text_color(theme.ink3)
-                        .child(resource_kind(event.kind)),
+                        .child(resource_kind(info.key.kind)),
                 )
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(event.title.clone()),
+                        .child(info.title.clone()),
                 )
+                .when(!info.description.is_empty(), |tip| {
+                    tip.child(
+                        div()
+                            .text_size(px(11.0))
+                            .text_color(theme.ink2)
+                            .line_clamp(3)
+                            .child(info.description.clone()),
+                    )
+                })
                 .child(
                     div()
                         .text_size(px(11.0))
                         .text_color(theme.ink3)
-                        .child(resource_status(event.status)),
-                ),
+                        .child(status),
+                )
+                .when_some(purpose, |tip, purpose| {
+                    tip.child(meta_pair(
+                        "Purpose",
+                        memory_purpose(purpose).into(),
+                        theme.ink,
+                        false,
+                        theme,
+                    ))
+                })
+                .when_some(mission, |tip, mission| {
+                    tip.child(meta_pair(
+                        "Mission",
+                        mission.title.clone(),
+                        theme.ink,
+                        false,
+                        theme,
+                    ))
+                })
+                .when(!related.is_empty(), |tip| {
+                    tip.child(meta_pair(
+                        "Used with",
+                        related.join(", "),
+                        theme.acc,
+                        true,
+                        theme,
+                    ))
+                }),
         );
     }
 

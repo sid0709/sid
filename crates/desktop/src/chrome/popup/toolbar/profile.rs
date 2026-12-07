@@ -96,6 +96,17 @@ pub(in crate::chrome::popup) fn profile(
                     )
                 }),
         )
+        .when(browser.account_available(), |panel| {
+            let unread = browser.received_tab_count();
+            panel.child(
+                actionable(menu_row("sid-account", "people", "Sid Account", palette), palette)
+                    .when(unread > 0, |row| row.child(div().ml_auto().child(unread.to_string())))
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        view.close_popup(window, cx);
+                        view.open_builtin("sid://settings/account", window, cx);
+                    })),
+            )
+        })
         .when(others.clone().next().is_some(), |panel| {
             panel
                 .child(profile_divider(palette))

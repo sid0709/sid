@@ -6,14 +6,17 @@ mod execution;
 pub(crate) mod input;
 mod options;
 mod pictures;
+mod scheduled;
 mod search;
 mod talk;
 #[cfg(test)]
 mod tests;
 mod tools;
 
+pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
 pub(crate) use pictures::Picture;
+pub(crate) use scheduled::Started;
 pub(crate) use talk::Picked;
 
 use std::{
@@ -160,7 +163,7 @@ impl Run {
                 };
                 let _ = window.events.send(Event::Finished(result));
             })
-            .map_err(|err| format!("Could not start the agent: {err}"))?;
+            .map_err(|err| crate::locale::phrase("Could not start the agent: {}", &[&err]))?;
         Ok(Self {
             tab,
             started: Instant::now(),
@@ -242,7 +245,10 @@ impl Run {
                 if let Some(reason) = self.load_failure.take() {
                     let _ = reply.send(Ok(json!({ "loadFailure": reason })));
                 } else if !self.navigating
-                    && tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
+                    && tabs
+                        .iter()
+                        .find(|tab| tab.id == self.tab)
+                        .is_some_and(|tab| tab.address == NEW_TAB)
                 {
                     let _ = reply.send(Ok(json!({ "startPage": true })));
                 } else {
@@ -271,7 +277,10 @@ impl Run {
             }
             Event::Navigate(command, reply) => {
                 if matches!(command, NavigationCommand::Back)
-                    && tabs.active().is_none_or(|tab| !tab.navigation.can_go_back)
+                    && tabs
+                        .iter()
+                        .find(|tab| tab.id == self.tab)
+                        .is_none_or(|tab| !tab.navigation.can_go_back)
                 {
                     let _ = reply.send(Err("The tab has no page to go back to.".into()));
                     return None;
@@ -304,6 +313,38 @@ impl Drop for Run {
     fn drop(&mut self) {
         self.cancelled.store(true, Ordering::Release);
     }
+}
+
+/// The same enabled skills and connection metadata that a mission is offered.
+pub(crate) fn resource_catalog(
+    preferences: &BrowserPreferences,
+    store: Option<crate::private_data::Store>,
+) -> Vec<agent_home::ResourceInfo> {
+    use sid_harness::resource::{ResourceKey, ResourceKind};
+
+    let tools = tools::Tools::catalog(store).map_or_else(|_| Vec::new(), |(_, catalog)| catalog);
+    let tools = tools.into_iter().map(|tool| agent_home::ResourceInfo {
+        key: ResourceKey {
+            kind: tool.kind,
+            id: tool.id,
+        },
+        title: tool.title,
+        description: tool
+            .description
+            .split(" Input schema:")
+            .next()
+            .unwrap_or_default()
+            .to_owned(),
+    });
+    let skills = options::enabled_skills(preferences).map(|skill| agent_home::ResourceInfo {
+        title: sid_harness::skill::title(&skill.name),
+        key: ResourceKey {
+            kind: ResourceKind::Skill,
+            id: skill.name,
+        },
+        description: skill.description,
+    });
+    tools.chain(skills).collect()
 }
 
 /// What a run is begun with: the key, the person's choices and what their profile lets Sid use.

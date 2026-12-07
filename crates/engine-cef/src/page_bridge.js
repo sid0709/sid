@@ -149,6 +149,105 @@
     configurable: false,
   });
 
+  // Mouse gestures: the right button held while the pointer moves. The browser switches them on
+  // for a page (`__sidGestures`), reads the path here, and holds the page's menu until the button
+  // is up. Only the person's own mouse counts: a script's events are not trusted.
+  if (window.top === window) {
+    let path = null;
+    let far = false;
+    let silence = 0;
+    let trail = null;
+    const config = () => {
+      const value = globalThis.__sidGestures;
+      return value && value.on === true ? value : null;
+    };
+    const clear = () => {
+      if (trail) trail.host.remove();
+      trail = null;
+    };
+    const draw = () => {
+      if (!trail) {
+        const host = document.createElement("div");
+        host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
+        const shadow = host.attachShadow({ mode: "closed" });
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("width", "100%");
+        svg.setAttribute("height", "100%");
+        svg.style.cssText = "position:fixed;inset:0;pointer-events:none";
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        line.setAttribute("fill", "none");
+        line.setAttribute("stroke", "#3d6cf5");
+        line.setAttribute("stroke-width", "4");
+        line.setAttribute("stroke-linecap", "round");
+        line.setAttribute("stroke-linejoin", "round");
+        line.setAttribute("opacity", "0.85");
+        svg.append(line);
+        shadow.append(svg);
+        document.documentElement.append(host);
+        trail = { host, line };
+      }
+      trail.line.setAttribute("points", path.map((point) => point.join(",")).join(" "));
+    };
+    const sample = (points) => {
+      const step = Math.max(1, Math.ceil(points.length / 80));
+      const kept = points.filter((_, index) => index % step === 0);
+      if (kept[kept.length - 1] !== points[points.length - 1]) kept.push(points[points.length - 1]);
+      return kept;
+    };
+    const cancel = () => {
+      if (!path) return;
+      path = null;
+      clear();
+      report({ kind: "gesture", phase: "cancel" });
+    };
+    addEventListener("mousedown", (event) => {
+      if (event.button !== 2 || !event.isTrusted || !config()) return;
+      path = [[Math.round(event.clientX), Math.round(event.clientY)]];
+      far = false;
+      report({ kind: "gesture", phase: "down" });
+    }, true);
+    addEventListener("mousemove", (event) => {
+      if (!path || !event.isTrusted) return;
+      if ((event.buttons & 2) === 0) {
+        cancel();
+        return;
+      }
+      const x = Math.round(event.clientX);
+      const y = Math.round(event.clientY);
+      const last = path[path.length - 1];
+      if (Math.hypot(x - last[0], y - last[1]) < 3 || path.length >= 400) return;
+      path.push([x, y]);
+      if (!far) {
+        const reach = Number(config()?.threshold) || 24;
+        far = Math.hypot(x - path[0][0], y - path[0][1]) >= reach;
+      }
+      if (far) draw();
+    }, true);
+    addEventListener("mouseup", (event) => {
+      if (!path || event.button !== 2 || !event.isTrusted) return;
+      const taken = path;
+      path = null;
+      clear();
+      if (far) {
+        // Where the menu comes with the button coming up, it is kept from opening here; where it
+        // came with the press, the browser lets the one it held go.
+        silence = performance.now();
+        event.stopImmediatePropagation();
+      }
+      report({ kind: "gesture", phase: "up", far, points: sample(taken) });
+    }, true);
+    addEventListener("contextmenu", (event) => {
+      if (event.isTrusted && silence && performance.now() - silence < 700) {
+        silence = 0;
+        event.preventDefault();
+      }
+    }, true);
+    addEventListener("keydown", (event) => {
+      if (path && event.key === "Escape") cancel();
+    }, true);
+    addEventListener("blur", cancel, true);
+  }
+
   // Sign-ins, on HTTPS pages only: the user name and password the page sends, for the browser
   // to offer to save, and a new password's field taking the keyboard, for it to offer a strong
   // password. The browser takes the page's origin from the frame, not from here.
@@ -157,6 +256,8 @@
     const isPassword = (field) => field instanceof Input && field.type === "password";
     const textual = (field) => field instanceof Input && ["text", "email", "tel"].includes(field.type);
     const token = (field) => String(field.autocomplete || "").toLowerCase();
+    const isEmail = (field) => field instanceof Input && (field.type === "email" ||
+      (field.type === "text" && token(field).split(/\s+/).includes("email")));
     const around = (field) =>
       field.form ? Array.from(field.form.elements) : Array.from(document.querySelectorAll("input")).slice(0, 512);
     const isNew = (field) => {
@@ -177,7 +278,7 @@
         const chosen =
           passwords.find((each) => token(each).includes("new-password")) ||
           (passwords.length === 3 ? passwords[1] : passwords[passwords.length - 1]);
-        const named = fields.find((each) => textual(each) && each.value && /username|email/.test(token(each)));
+        const named = fields.find((each) => textual(each) && each.value && (/username|email/.test(token(each)) || isEmail(each)));
         const before = fields.slice(0, fields.indexOf(passwords[0])).filter((each) => textual(each) && each.value);
         const user = String((named || before[before.length - 1])?.value ?? "").slice(0, 256);
         const password = String(chosen.value).slice(0, 512);
@@ -224,6 +325,7 @@
       }
       if (/(^|\s)cc-/.test(auto) || /card.?num|cc.?num|cvc|cvv|card.?holder|expir/.test(hint)) return "card";
       if (isPassword(field)) return isNew(field) ? null : "login";
+      if (isEmail(field) && !field.disabled && !field.readOnly) return "email";
       const nearPassword = () => around(field).some(isPassword);
       if (textual(field) && (/username/.test(auto) || (/email|user|login/.test(`${auto} ${hint}`) && nearPassword()))) {
         return "login";

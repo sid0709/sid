@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.10.0.schema.json
+# A template: packaging/windows/winget.py fills in the double-brace names and writes the four manifests.
+PackageIdentifier: {{PackageIdentifier}}
+PackageVersion: {{PackageVersion}}
+PackageLocale: ko-KR
+Publisher: Sid
+PackageName: Sid
+License: 독점 소프트웨어
+Copyright: Copyright (c) 2026 Sid Authors
+ShortDescription: Chromium 기반 웹 브라우저
+Description: >-
+  Sid는 탭을 지원하는 웹 브라우저입니다. 웹 페이지는 Chromium이 표시하고, 탭, 프로필, 북마크,
+  방문 기록, 설정은 Sid의 Rust 코어가 관리합니다. 여러 프로필을 사용하고, 시크릿 창을 열고,
+  광고와 추적기를 차단할 수 있으며, 보고 있는 페이지와 함께 작동하는 도우미 사이드 패널이 있습니다.
+Tags:
+- 브라우저
+- 웹
+- 인터넷
+- 크로미움
+ManifestType: locale
+ManifestVersion: 1.10.0

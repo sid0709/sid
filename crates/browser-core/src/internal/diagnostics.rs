@@ -121,6 +121,12 @@ pub(super) const PAGES: &[BuiltinPage] = &[
         "Tab strip",
         "Tab-strip implementation details."
     ),
+    page!(
+        Diagnostics,
+        "tasks",
+        "Task manager",
+        "What each tab and part of Sid is using, updated every second."
+    ),
     page!(Internal, "tracing", "Tracing", "Low-level trace recording."),
     page!(
         Internal,

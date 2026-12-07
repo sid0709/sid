@@ -10,14 +10,24 @@ use std::{
 };
 
 /// Whether a window's pages are asked for over HTTPS, and the sites the person chose to load
-/// over HTTP anyway (by host, until Sid quits).
+/// over HTTP anyway (by host, until Sid quits). It carries too whether the window's pages are
+/// looked at for dangerous sites, which the same preferences set.
 #[derive(Default)]
 pub(crate) struct HttpsPolicy {
     pub(crate) only: AtomicBool,
+    pub(crate) warns: crate::threats::Warns,
+    pub(crate) web_risk: Option<crate::threats::WebRisk>,
     allowed: Mutex<HashSet<String>>,
 }
 
 impl HttpsPolicy {
+    pub(crate) fn new(web_risk: Option<crate::threats::WebRisk>) -> Self {
+        Self {
+            web_risk,
+            ..Self::default()
+        }
+    }
+
     /// The HTTPS address to ask for in place of `raw`, when HTTPS is asked for and the site
     /// was not let through over HTTP.
     pub(crate) fn upgrade(&self, raw: &str) -> Option<url::Url> {

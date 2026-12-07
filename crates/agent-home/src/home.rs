@@ -8,6 +8,7 @@ pub(crate) mod resources;
 mod view;
 
 pub use live::{LiveQuestion, LiveQuestionKind, LiveRequest};
+pub use resources::ResourceInfo;
 pub(crate) use resources::{resource_kind, resource_status};
 
 use std::{
@@ -58,7 +59,8 @@ pub struct AgentHome {
     pub(crate) listening: bool,
     pub(crate) busy: bool,
     pub(crate) hovered_node: Option<NodeId>,
-    resource_mission: Option<usize>,
+    pub(crate) resources: Vec<resources::LiveResource>,
+    pub(crate) resource_links: Vec<(NodeId, NodeId)>,
     has_live_plan: bool,
     pinned_tip_until: f64,
     pending_question: Option<PendingQuestion>,
@@ -149,7 +151,8 @@ impl AgentHome {
             listening: false,
             busy: false,
             hovered_node: None,
-            resource_mission: None,
+            resources: Vec::new(),
+            resource_links: Vec::new(),
             has_live_plan: false,
             pinned_tip_until: 0.0,
             pending_question: None,

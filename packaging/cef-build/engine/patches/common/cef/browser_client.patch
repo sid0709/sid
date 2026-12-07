@@ -1,0 +1,39 @@
+diff --git libcef/browser/chrome/chrome_content_browser_client_cef.cc libcef/browser/chrome/chrome_content_browser_client_cef.cc
+--- libcef/browser/chrome/chrome_content_browser_client_cef.cc
++++ libcef/browser/chrome/chrome_content_browser_client_cef.cc
+@@ -35,6 +35,7 @@
+ #include "chrome/common/chrome_paths.h"
+ #include "chrome/common/chrome_switches.h"
+ #include "components/performance_manager/embedder/performance_manager_registry.h"
++#include "components/prefs/pref_service.h"
+ #include "content/public/browser/client_certificate_delegate.h"
+ #include "content/public/browser/navigation_throttle.h"
+ #include "content/public/browser/render_process_host.h"
+@@ -296,6 +297,27 @@ void ChromeContentBrowserClientCef::AppendExtraCommandLineSwitches(
+         switches::kUncaughtExceptionStackSize,
+     };
+     command_line->CopySwitchesFrom(*browser_cmd, kSwitchNames);
++
++    // Sid: a protected profile's identity, for each of its renderers from
++    // their first instruction (docs/engine-patches.md). The app keeps it
++    // in the profile's preferences, with the language of its pages
++    // (`--lang`: ICU's locale and the browser's own words in them). A profile
++    // without one is left as it is.
++    if (content::RenderProcessHost* host =
++            content::RenderProcessHost::FromID(child_process_id)) {
++      const PrefService* prefs =
++          Profile::FromBrowserContext(host->GetBrowserContext())->GetPrefs();
++      if (prefs->FindPreference("sid.identity") &&
++          !prefs->GetString("sid.identity").empty()) {
++        command_line->AppendSwitchASCII("sid-identity",
++                                        prefs->GetString("sid.identity"));
++        if (prefs->FindPreference("sid.lang") &&
++            !prefs->GetString("sid.lang").empty()) {
++          command_line->AppendSwitchASCII("lang",
++                                          prefs->GetString("sid.lang"));
++        }
++      }
++    }
+   }
+ 
+   CefRefPtr<CefApp> app = CefAppManager::Get()->GetApplication();

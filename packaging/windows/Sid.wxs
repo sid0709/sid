@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sid for Windows: one per-user Windows Installer package. No administrator rights, no UAC prompt,
+  nothing outside the user's profile.
+
+  This file is the static part. `build_msi.py` writes the other half, `Files.wxs`, from the folder
+  it packages (target/SID-windows): the directories and the ComponentGroup "SidFiles". It builds
+  both with the WiX command line (WiX 5 is the one the notes and CI pin: see
+  packaging/windows/NOTES.md):
+
+      wix build -arch x64 -ext WixToolset.Util.wixext -d PayloadDir=... -d ProductVersion=... \
+          -d FullVersion=... -d ProductCode=... -d IconFile=... -o SID-windows-x86_64.msi \
+          Sid.wxs Files.wxs
+
+  Preprocessor variables from the command line:
+    PayloadDir      the folder that holds SID.exe, SID.dll, the CEF runtime and .sid-package
+    ProductVersion  a.b.c (MSI ignores a fourth field; a < 256, b < 256, c < 65536)
+    FullVersion     the version as the release names it (0.2.0-rc.1), kept as a property
+    ProductCode     a GUID derived from the version and the architecture (build_msi.py), so that
+                    the winget manifest can name it before the MSI exists
+    IconFile        Sid.ico for Add/Remove Programs (build_msi.py builds it from assets/icon)
+
+  Why the files are not harvested with the Files element: that element came with WiX 5, and it
+  cannot make a per-user package pass validation. ICE38 wants a registry key under HKCU as the
+  key path of every component that installs into the user's profile, and ICE64 wants every
+  folder created there removed on uninstall; the WiX maintainers list "Files for per-user
+  installs" as an open request (issue 9152, WiX online meeting 299, 2025-09-17). build_msi.py
+  writes one component per folder instead, each with an HKCU key path and a RemoveFolder. It
+  lists the folder itself, so dotfiles such as .sid-package are in the package for certain.
+
+  Why no advertised shortcut: an advertised shortcut makes Windows Installer check the package's
+  components every time it is used and repair them from the original files. Sid replaces its own
+  folder when it updates itself (Settings > About), so the files on disk are newer than the ones
+  the package knows; a repair would put the old version back. The shortcut below points at
+  SID.exe directly, the package offers no Repair or Change, and a major upgrade removes the old
+  product completely before it installs the new one.
+
+  The registry values must equal what the app writes at runtime
+  (crates/platform-windows/src/default_browser.rs). The package never makes Sid the default
+  browser: Windows only lets the person do that, in Settings > Apps > Default apps.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="Sid"
+           Manufacturer="Sid"
+           Version="$(ProductVersion)"
+           ProductCode="$(ProductCode)"
+           UpgradeCode="03FAC52F-CD09-4FBD-8168-828CDD679DC0"
+           Scope="perUser">
+
+    <!-- The old product is removed completely first. A same-version package (a pre-release and
+         its final build share a.b.c) replaces the other instead of installing beside it. -->
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Sid is already installed."
+                  AllowSameVersionUpgrades="yes"
+                  Schedule="afterInstallValidate" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- Windows 10 version 1809 (build 17763) or later. -->
+    <Launch Condition="Installed OR (VersionNT &gt;= 1000 AND WindowsBuild &gt;= 17763)"
+            Message="Sid needs Windows 10 version 1809 or later." />
+
+    <!-- Add/Remove Programs. Sid updates itself, so a Repair would only bring an old copy back,
+         and there is nothing to change. -->
+    <Icon Id="SidIcon.ico" SourceFile="$(IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="SidIcon.ico" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/sid0709/sid" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/sid0709/sid" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <!-- The version as the release names it; ProductVersion above has no pre-release suffix. -->
+    <Property Id="SidFullVersion" Value="$(FullVersion)" />
+
+    <!-- Where the folder was installed, read back at uninstall (see UninstallCleanup). The name
+         is not all capitals on purpose, so that it is a private property: RemoveFolderEx deletes
+         everything under it, and a command line must not be able to point it somewhere else. -->
+    <Property Id="SidInstallDir">
+      <RegistrySearch Id="SidInstallDirSearch" Root="HKCU" Key="Software\Sid\Installer"
+                      Name="InstallDir" Type="raw" />
+    </Property>
+
+    <!-- Close a running Sid before files are replaced or removed. If it does not quit within
+         ten seconds the install goes on; Windows Installer then handles files in use. -->
+    <util:CloseApplication Id="CloseSid" Target="SID.exe" CloseMessage="yes"
+                           RebootPrompt="no" Timeout="10" />
+
+    <!-- %LOCALAPPDATA%\Programs\Sid. The ids are not all capitals on purpose: the person cannot
+         choose another folder, so the uninstall below can delete the whole folder safely. -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="SidProgramsFolder" Name="Programs">
+        <Directory Id="InstallFolder" Name="Sid" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="Sid" Level="1" AllowAdvertise="no">
+      <ComponentGroupRef Id="SidFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DefaultBrowserRegistration" />
+      <ComponentRef Id="UninstallCleanup" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <!-- Every component of this package has an HKCU registry value as its key path, which ICE38
+         asks of a per-user package, and a key of its own under Software\Sid\Installer, so that
+         no two key paths are alike. (UninstallCleanup keeps the install folder there too.)
+
+         The Start Menu entry. The AppUserModelID is the one the app sets for itself at start
+         (SetCurrentProcessExplicitAppUserModelID), so that a pinned taskbar button, the jump
+         list and this shortcut are one thing. Not advertised: see the top of this file. -->
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+      <Shortcut Id="SidStartMenuShortcut" Name="Sid" Description="Sid browser"
+                Target="[#SidExe]" WorkingDirectory="InstallFolder">
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="Sid.Browser" />
+      </Shortcut>
+      <RegistryValue Root="HKCU" Key="Software\Sid\Installer\Components\StartMenuShortcut"
+                     Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Fragment>
+
+  <Fragment>
+    <!-- Sid as a browser Windows can list under Settings > Apps > Default apps. -->
+    <Component Id="DefaultBrowserRegistration" Directory="InstallFolder">
+      <RegistryValue Root="HKCU" Key="Software\Sid\Installer\Components\DefaultBrowserRegistration"
+                     Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+
+      <!-- The ProgID that the http and https associations and the file types point at. -->
+      <RegistryValue Root="HKCU" Key="Software\Classes\SidHTML"
+                     Type="string" Value="Sid HTML Document" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\SidHTML" Name="FriendlyTypeName"
+                     Type="string" Value="Sid HTML Document" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\SidHTML" Name="AppUserModelId"
+                     Type="string" Value="Sid.Browser" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\SidHTML\DefaultIcon"
+                     Type="string" Value="&quot;[#SidExe]&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\SidHTML\shell\open\command"
+                     Type="string" Value="&quot;[#SidExe]&quot; &quot;%1&quot;" />
+
+      <!-- The client entry and its capabilities. -->
+      <RegistryValue Root="HKCU" Key="Software\Clients\StartMenuInternet\Sid"
+                     Type="string" Value="Sid" />
+      <RegistryValue Root="HKCU" Key="Software\Clients\StartMenuInternet\Sid\DefaultIcon"
+                     Type="string" Value="&quot;[#SidExe]&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Clients\StartMenuInternet\Sid\shell\open\command"
+                     Type="string" Value="&quot;[#SidExe]&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Clients\StartMenuInternet\Sid\Capabilities"
+                     Name="ApplicationName" Type="string" Value="Sid" />
+      <RegistryValue Root="HKCU" Key="Software\Clients\StartMenuInternet\Sid\Capabilities"
+                     Name="ApplicationDescription" Type="string" Value="Sid browser" />
+      <RegistryValue Root="HKCU" Key="Software\Clients\StartMenuInternet\Sid\Capabilities"
+                     Name="ApplicationIcon" Type="string" Value="[#SidExe],0" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\Clients\StartMenuInternet\Sid\Capabilities\URLAssociations"
+                     Name="http" Type="string" Value="SidHTML" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\Clients\StartMenuInternet\Sid\Capabilities\URLAssociations"
+                     Name="https" Type="string" Value="SidHTML" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\Clients\StartMenuInternet\Sid\Capabilities\FileAssociations"
+                     Name=".htm" Type="string" Value="SidHTML" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\Clients\StartMenuInternet\Sid\Capabilities\FileAssociations"
+                     Name=".html" Type="string" Value="SidHTML" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\Clients\StartMenuInternet\Sid\Capabilities\FileAssociations"
+                     Name=".shtml" Type="string" Value="SidHTML" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\Clients\StartMenuInternet\Sid\Capabilities\FileAssociations"
+                     Name=".xht" Type="string" Value="SidHTML" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\Clients\StartMenuInternet\Sid\Capabilities\FileAssociations"
+                     Name=".xhtml" Type="string" Value="SidHTML" />
+      <RegistryValue Root="HKCU"
+                     Key="Software\Clients\StartMenuInternet\Sid\Capabilities\StartMenu"
+                     Name="StartMenuInternet" Type="string" Value="Sid" />
+
+      <!-- What Settings > Default apps reads to find the capabilities above. -->
+      <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="Sid"
+                     Type="string"
+                     Value="Software\Clients\StartMenuInternet\Sid\Capabilities" />
+
+      <!-- Sid in the "Open with" list of web page files. The value is empty, as Windows writes it. -->
+      <RegistryValue Root="HKCU" Key="Software\Classes\.htm\OpenWithProgids" Name="SidHTML"
+                     Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.html\OpenWithProgids" Name="SidHTML"
+                     Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.shtml\OpenWithProgids" Name="SidHTML"
+                     Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.xht\OpenWithProgids" Name="SidHTML"
+                     Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.xhtml\OpenWithProgids" Name="SidHTML"
+                     Type="string" Value="" />
+
+      <!-- The app writes the same keys when the person chooses "Make Sid the default browser", so
+           they are removed whole, not value by value, to leave nothing behind. -->
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\SidHTML" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Clients\StartMenuInternet\Sid"
+                         Action="removeOnUninstall" />
+    </Component>
+  </Fragment>
+
+  <Fragment>
+    <!-- Uninstall. Windows Installer removes the files it installed. Sid replaces its whole
+         folder when it updates itself, so files that a newer version brought are unknown to the
+         package; RemoveFolderEx (Util extension) deletes the install folder with everything in
+         it. SidInstallDir is read back from the registry value this component writes, because
+         RemoveFolderEx needs a property that is set before CostInitialize. The data folder
+         (%LOCALAPPDATA%\SID: profiles, history, passwords) is somewhere else and is never
+         touched; neither is anything in %LOCALAPPDATA%\Programs but Sid. -->
+    <Component Id="UninstallCleanup" Directory="InstallFolder">
+      <RegistryValue Root="HKCU" Key="Software\Sid\Installer" Name="InstallDir"
+                     Type="string" Value="[LocalAppDataFolder]Programs\Sid" KeyPath="yes" />
+      <!-- The condition is a second lock: only a folder called ...\Programs\Sid is ever removed,
+           whatever the registry value says. The value is written without a trailing backslash. -->
+      <util:RemoveFolderEx On="uninstall" Property="SidInstallDir"
+                           Condition='SidInstallDir ~&gt;&gt; "\Programs\Sid"' />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="InstallFolder" On="uninstall" />
+      <RemoveFolder Id="RemoveProgramsFolder" Directory="SidProgramsFolder" On="uninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Sid\Installer" Action="removeOnUninstall" />
+    </Component>
+  </Fragment>
+</Wix>

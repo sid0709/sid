@@ -98,15 +98,22 @@ impl AgentView {
             .in_use
             .and_then(|provider| Some((provider, self.masked(provider)?)))
         else {
-            return "Not set. The agent runs on your own OpenRouter key, or an OpenAI key: paste one below."
-                .into();
+            return crate::locale::t(
+                "Not set. The agent runs on your own OpenRouter key, or an OpenAI key: paste one below.",
+            )
+            .into();
         };
-        let mut said = format!("The agent runs on your {} key, {masked}.", provider.title());
+        let mut said = crate::locale::phrase(
+            "The agent runs on your {} key, {}.",
+            &[&provider.title(), &masked],
+        );
         if provider == KeyProvider::OpenRouter
             && let Some(other) = self.masked(KeyProvider::OpenAi)
         {
-            said.push_str(&format!(
-                " Your OpenAI key, {other}, is kept too, and is used if OpenRouter's is removed."
+            said.push(' ');
+            said.push_str(&crate::locale::phrase(
+                "Your OpenAI key, {}, is kept too, and is used if OpenRouter's is removed.",
+                &[&other],
             ));
         }
         said
@@ -324,8 +331,8 @@ impl Pages {
     }
 }
 
-fn refused(status: i32, why: &str) -> InternalPage {
-    answer(status, &json!({ "error": why }))
+fn refused(status: i32, why: &'static str) -> InternalPage {
+    answer(status, &json!({ "error": crate::locale::t(why) }))
 }
 
 fn answer(status: i32, value: &Value) -> InternalPage {

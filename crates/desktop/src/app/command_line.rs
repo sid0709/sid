@@ -21,6 +21,10 @@ pub(crate) const NEW_PRIVATE_WINDOW: &str = "--new-private-window";
 pub(super) struct Launch {
     window: Option<NewWindow>,
     addresses: Vec<String>,
+    /// A site to open as an app (`--app=<address>`), and the profile it belongs to
+    /// (`--app-profile=<id>`, the last used one without it). What a launcher of an app says.
+    app: Option<String>,
+    app_profile: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +43,12 @@ impl Launch {
                 NEW_WINDOW => {
                     launch.window.get_or_insert(NewWindow::Regular);
                 }
+                flag if flag.starts_with("--app=") => {
+                    launch.app = browser_core::web_apps::app_address(&flag["--app=".len()..]);
+                }
+                flag if flag.starts_with("--app-profile=") => {
+                    launch.app_profile = flag["--app-profile=".len()..].parse().ok();
+                }
                 flag if flag.starts_with('-') => {}
                 address => launch.addresses.push(resolve_address(address)),
             }
@@ -48,12 +58,26 @@ impl Launch {
 
     /// Whether the launch names nothing to open, so startup may offer the profile picker.
     pub(super) fn is_empty(&self) -> bool {
-        self.window.is_none() && self.addresses.is_empty()
+        self.window.is_none() && self.addresses.is_empty() && self.app.is_none()
     }
 
     /// Opens the launch in the last-used profile. While that profile has no window, a
     /// regular launch restores its session as startup does.
     pub(super) fn open(self, cx: &mut App) -> io::Result<()> {
+        if self.is_empty() && super::onboarding::show_if_needed(cx) {
+            return Ok(());
+        }
+        // An app's window, and nothing else unless something else was asked for as well.
+        if let Some(address) = &self.app {
+            let profile = self.app_profile.unwrap_or_else(|| directory(cx).last_used);
+            let opened = super::web_apps::launch(profile, address, cx);
+            if self.window.is_none() && self.addresses.is_empty() {
+                return opened;
+            }
+            if let Err(error) = opened {
+                eprintln!("Sid: could not open the app: {error}");
+            }
+        }
         let directory = directory(cx);
         let id = if directory.get(directory.last_used).is_some() {
             directory.last_used
@@ -123,7 +147,7 @@ pub(crate) fn early_action() -> Option<u8> {
     match first.as_str() {
         "--help" | "-h" => {
             println!(
-                "Sid {}\n\nUsage: sid [URL ...]\n       sid {NEW_WINDOW} [URL ...]\n       sid {NEW_PRIVATE_WINDOW} [URL ...]\n       sid --version\n       sid --help\n\nOpen Settings: sid sid://settings",
+                "Sid {}\n\nUsage: sid [URL ...]\n       sid --app=URL\n       sid {NEW_WINDOW} [URL ...]\n       sid {NEW_PRIVATE_WINDOW} [URL ...]\n       sid --version\n       sid --help\n\nOpen Settings: sid sid://settings",
                 env!("CARGO_PKG_VERSION")
             );
             #[cfg(unix)]
@@ -190,5 +214,28 @@ mod tests {
         assert_eq!(launch.addresses, [resolve_address("example.com")]);
         assert!(!launch.is_empty());
         assert!(Launch::parse(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn an_app_is_asked_for_by_its_address_and_the_profile_it_belongs_to() {
+        let launch = Launch::parse(
+            ["--app=https://mail.example.com/inbox", "--app-profile=3"].map(String::from),
+        );
+        assert_eq!(
+            launch.app.as_deref(),
+            Some("https://mail.example.com/inbox")
+        );
+        assert_eq!(launch.app_profile, Some(3));
+        assert!(
+            launch.addresses.is_empty(),
+            "the address is the app's, not a tab's"
+        );
+        assert!(!launch.is_empty());
+        // What is not a web address opens no app, and a profile that is no number is not one.
+        let launch =
+            Launch::parse(["--app=javascript:alert(1)", "--app-profile=x"].map(String::from));
+        assert_eq!(launch.app, None);
+        assert_eq!(launch.app_profile, None);
+        assert!(launch.is_empty());
     }
 }

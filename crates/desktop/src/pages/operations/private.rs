@@ -63,6 +63,7 @@ pub(super) fn change(action: &str, field: Field<'_>) -> Option<Change> {
                 username,
                 password: password.into(),
                 totp,
+                older_sync_version: false,
             })
         }
         RecordKind::Card => Record::Card(Card::new(

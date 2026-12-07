@@ -1,9 +1,14 @@
+mod account;
 mod agent;
 mod agent_settings;
 mod autofill;
 mod downloads;
+mod fingerprint;
+mod history_text;
+mod ip_protection;
 mod languages;
 mod lasso;
+mod limits;
 mod performance;
 mod policy;
 mod runtime;
@@ -19,15 +24,26 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+pub use account::AccountPreferences;
 pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
 pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;
 pub use downloads::{AUTOMATIC_DOWNLOAD_TYPES, automatic_download_type};
+pub use fingerprint::{
+    EngineIdentity, FingerprintLevel, engine_identity, seed_from_bytes, valid_seed,
+};
+pub use history_text::HistoryTextPreferences;
+pub use ip_protection::{IpProtection, IpProtectionMode};
 pub use languages::{TRANSLATION_LANGUAGES, translation_language};
 pub use lasso::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
+pub use limits::{
+    CPU_SLOWDOWNS, CustomNetwork, JS_HEAP_CHOICES_MB, MAX_JS_HEAP_MB, MAX_KBPS, MAX_LATENCY_MS,
+    MIN_JS_HEAP_MB, MIN_KBPS, NetworkConditions, NetworkPreset, ResourceLimits, SLEEP_MINUTES,
+    cpu_slowdown_factor, js_flags,
+};
 pub use performance::PerformancePreferences;
 pub use policy::ManagedPolicy;
-pub use runtime::{RuntimePreferences, SecureDns, UiLanguage, remote_debugging_port};
+pub use runtime::{RuntimePreferences, RuntimeStyle, SecureDns, UiLanguage, remote_debugging_port};
 pub use search::{InactiveSearch, SiteSearch};
 pub use shields::{ShieldPreferences, shield_host};
 pub use site::{SitePermission, SitePreferences, SiteRule};
@@ -66,6 +82,7 @@ impl Default for ToolbarButtons {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BrowserPreferences {
+    pub account: AccountPreferences,
     pub home_url: String,
     pub open_startup_pages: bool,
     pub startup_pages: Vec<String>,
@@ -73,6 +90,8 @@ pub struct BrowserPreferences {
     pub new_tab_search: bool,
     pub start_motion: StartMotion,
     pub two_shortcut_rows: bool,
+    /// The start page has an Ask button that sends what is typed in its box to the agent.
+    pub start_agent: bool,
     pub downloads: DownloadPreferences,
     pub web: WebPreferences,
     pub site_searches: Vec<SiteSearch>,
@@ -84,6 +103,10 @@ pub struct BrowserPreferences {
     pub private_search_engine: Option<crate::SearchEngine>,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
+    /// Sid looks for a newer release in the background, at most once a day and through the
+    /// profile's proxy, and says in Settings > About that one exists. It never downloads or
+    /// installs one by itself. Off until the person turns it on.
+    pub auto_check_updates: bool,
     pub default_browser_dismissed: bool,
     pub autofill: AutofillPreferences,
     pub lasso: LassoPreferences,
@@ -93,9 +116,12 @@ pub struct BrowserPreferences {
     /// Every AI feature is off for the profile: no agent panel, Full Agent, Lasso, AI tab
     /// grouping or Ask in the address bar, and no call to a model.
     pub ai_off: bool,
+    pub history_text: HistoryTextPreferences,
     /// Cookies, site data, caches and visit history go when Sid quits.
     pub clear_on_exit: bool,
     pub toolbar: ToolbarButtons,
+    /// Hold the right button and drag: back, forward, a new tab, close the tab. Off until turned on.
+    pub gestures: crate::GesturePreferences,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -165,12 +191,26 @@ pub struct WebPreferences {
     pub translation_target: String,
     pub do_not_track: bool,
     pub https_only: bool,
+    /// A page the dangerous-site lists name (phishing, malware) is not opened before the person
+    /// has been warned. On unless the profile chose otherwise.
+    pub safe_browsing: bool,
     /// A ring around the element that has the keyboard, on every page.
     pub focus_highlight: bool,
+    /// Pages with no dark style of their own are drawn dark (Chromium's automatic dark mode).
+    pub force_dark: bool,
     /// The browser the profile's pages are told they run in. Empty, Sid's own.
     pub user_agent: String,
     /// The time zone pages see, as an IANA name. Empty, the computer's.
     pub time_zone: String,
+    /// How far Sid's own engine blurs what pages can measure about this computer (canvas, WebGL
+    /// and audio read-backs, cores, fonts, the screen). Off until the person chooses; stock CEF
+    /// ignores it.
+    pub fingerprint: FingerprintLevel,
+    /// The profile's own 64 random bits for the blurring, as 16 lowercase hex digits; made when
+    /// the level first leaves Off and kept so that the same profile gives the same results every
+    /// run. Never shared between profiles: a transfer neither exports nor imports it, and
+    /// private windows do not use it.
+    pub fingerprint_seed: String,
     /// Private windows hide their tabs and pages while Sid is in the background, until the
     /// person unlocks them.
     pub lock_private: bool,
@@ -197,11 +237,17 @@ impl Default for WebPreferences {
             translation_target: "ko".into(),
             do_not_track: false,
             https_only: false,
+            safe_browsing: true,
             focus_highlight: false,
+            force_dark: false,
             user_agent: String::new(),
             time_zone: String::new(),
+            fingerprint: FingerprintLevel::Off,
+            fingerprint_seed: String::new(),
             lock_private: false,
-            block_third_party_cookies: false,
+            // Safari, Firefox and Brave block them from the start; the sites that need one are
+            // let through in the privacy page's exceptions. Profiles that already chose keep it.
+            block_third_party_cookies: true,
             preload_pages: true,
             extended_preload: false,
         }
@@ -213,12 +259,12 @@ pub const USER_AGENTS: [(&str, &str, &str); 5] = [
     (
         "chrome-windows",
         "Chrome on Windows",
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
     ),
     (
         "chrome-mac",
         "Chrome on a Mac",
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
     ),
     (
         "safari-mac",
@@ -236,6 +282,36 @@ pub const USER_AGENTS: [(&str, &str, &str); 5] = [
         "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1",
     ),
 ];
+
+/// Matches a preset even if its reduced Chrome version has a different major number.
+pub fn user_agent_preset(agent: &str) -> Option<&'static str> {
+    let chrome = reduced_chrome(agent);
+    USER_AGENTS
+        .iter()
+        .find(|(_, _, known)| {
+            *known == agent || chrome.is_some() && chrome == reduced_chrome(known)
+        })
+        .map(|(key, _, _)| *key)
+}
+
+fn reduced_chrome(agent: &str) -> Option<(&str, &str)> {
+    let (prefix, version) = agent.split_once(" Chrome/")?;
+    let (major, suffix) = version.split_once('.')?;
+    (!major.is_empty()
+        && major.bytes().all(|byte| byte.is_ascii_digit())
+        && suffix.starts_with("0.0.0 "))
+    .then_some((prefix, suffix))
+}
+
+/// Only the exact presets previously shipped by Sid are upgraded on profile load.
+pub(crate) fn update_legacy_user_agent(agent: &mut String) {
+    if agent.contains(" Chrome/156.0.0.0 ")
+        && let Some(key) = user_agent_preset(agent)
+        && let Some((_, _, current)) = USER_AGENTS.iter().find(|(known, _, _)| *known == key)
+    {
+        *agent = (*current).to_owned();
+    }
+}
 
 /// A user agent a header can carry: printable ASCII, not too long.
 pub fn valid_user_agent(value: &str) -> bool {
@@ -271,6 +347,44 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_chrome_preset_ignores_only_the_major_version() {
+        let (key, _, preset) = USER_AGENTS[0];
+        assert_eq!(user_agent_preset(preset), Some(key));
+        assert_eq!(
+            user_agent_preset(&preset.replace("/158.", "/160.")),
+            Some(key)
+        );
+        assert_eq!(
+            user_agent_preset(&preset.replace("/158.0.", "/158.1.")),
+            None
+        );
+        assert_eq!(user_agent_preset(&format!("{preset} Custom")), None);
+        assert_eq!(user_agent_preset(USER_AGENTS[2].2), Some(USER_AGENTS[2].0));
+    }
+
+    #[test]
+    fn loading_a_profile_updates_legacy_presets_but_keeps_custom_agents() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("profile.json");
+        let preset = USER_AGENTS[1].2;
+        let older = preset.replace("/158.", "/156.");
+        for (stored, loaded) in [
+            (older.clone(), preset.to_owned()),
+            (format!("{older} Custom"), format!("{older} Custom")),
+            (
+                preset.replace("/158.", "/155."),
+                preset.replace("/158.", "/155."),
+            ),
+        ] {
+            let mut profile = crate::Profile::default();
+            profile.preferences.web.user_agent = stored;
+            profile.save(&path).unwrap();
+            let profile = crate::Profile::load(&path).unwrap().unwrap();
+            assert_eq!(profile.preferences.web.user_agent, loaded);
+        }
+    }
+
+    #[test]
     fn identities_are_checked_before_they_reach_a_header() {
         assert!(
             USER_AGENTS
@@ -289,5 +403,22 @@ mod tests {
         let toolbar = preferences.toolbar;
         assert!(toolbar.forward && toolbar.extensions && toolbar.shields && toolbar.agent);
         assert!(!toolbar.bookmarks && !toolbar.history && !toolbar.reading_list && !toolbar.share);
+    }
+
+    #[test]
+    fn third_party_cookies_are_blocked_from_the_start_unless_a_profile_chose_otherwise() {
+        assert!(WebPreferences::default().block_third_party_cookies);
+        let kept: WebPreferences =
+            serde_json::from_str(r#"{"block_third_party_cookies":false}"#).unwrap();
+        assert!(!kept.block_third_party_cookies);
+    }
+
+    #[test]
+    fn the_background_update_check_is_off_for_a_profile_that_never_chose_it() {
+        let older: BrowserPreferences = serde_json::from_str("{}").unwrap();
+        assert!(!older.auto_check_updates);
+        let chosen: BrowserPreferences =
+            serde_json::from_str(r#"{"auto_check_updates":true}"#).unwrap();
+        assert!(chosen.auto_check_updates);
     }
 }

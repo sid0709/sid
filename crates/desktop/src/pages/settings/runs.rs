@@ -53,7 +53,7 @@ fn task(folder: &Path) -> String {
         .unwrap_or("");
     let mut task: String = first.trim().chars().take(140).collect();
     if task.is_empty() {
-        task = "Untitled run".into();
+        task = crate::locale::t("Untitled run").into();
     }
     task
 }
@@ -111,14 +111,27 @@ pub(super) fn list(runs: &Path) -> String {
         .map(|name| {
             let folder = runs.join(name);
             let count = trace(&folder).map_or(0, |trace| steps(&trace).len());
-            let detail = format!(
-                "{} · {count} step{}",
-                started(name),
-                if count == 1 { "" } else { "s" }
+            let detail = phrase(
+                if count == 1 {
+                    "{} · {} step"
+                } else {
+                    "{} · {} steps"
+                },
+                &[&started(name), &count],
+            );
+            let detail = crate::window::runs::SavedResult::read(&folder).map_or_else(
+                || detail.plain().to_owned(),
+                |run| {
+                    format!(
+                        "{} · {}",
+                        crate::locale::t(run.ending.label()),
+                        detail.plain()
+                    )
+                },
             );
             row_link(
-                &task(&folder),
-                &detail,
+                task(&folder),
+                data(&detail),
                 &format!("sid://settings/system/runs?run={name}"),
             )
         })
@@ -131,10 +144,18 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
         return card(&row("No such run", "", ""));
     }
     let folder = runs.join(name);
+    let mut body = row(task(&folder), started(name), "");
+    body.push_str(&scheduled_header(&folder));
+    if let Some(result) = crate::window::runs::SavedResult::read(&folder) {
+        body.push_str(&format!(
+            r#"<div class="row" style="display:block"><strong>{}</strong><p>{}</p></div>"#,
+            esc(crate::locale::t(result.ending.label())),
+            esc(result.ending.summary()),
+        ));
+    }
     let Some(trace) = trace(&folder) else {
-        return card(&row(&task(&folder), "This run kept no steps.", ""));
+        return card(&(body + &row("This run kept no steps.", "", "")));
     };
-    let mut body = row(&task(&folder), &started(name), "");
     for (number, step) in steps(&trace).into_iter().take(STEPS) {
         let status = step["status"].as_str().unwrap_or("");
         let said = step["message"]
@@ -152,8 +173,8 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
             .find_map(|kind| thumbnail(&trace.join(format!("{number}.{kind}"))))
             .map(|data| {
                 format!(
-                    r#"<img class="run-shot" style="max-width:100%;border-radius:8px" alt="Screen at step {}" src="{data}">"#,
-                    esc(&number)
+                    r#"<img class="run-shot" style="max-width:100%;border-radius:8px" alt="{}" src="{data}">"#,
+                    phrase("Screen at step {}", &[&number]).html()
                 )
             })
             .unwrap_or_default();
@@ -163,17 +184,57 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
             text.push_str(&esc(&actions.join("; ")));
         }
         body.push_str(&format!(
-            r#"<div class="row" style="display:block"><strong>Step {} · {}</strong><p>{text}</p>{screen}</div>"#,
-            esc(number.trim_start_matches('0')),
-            esc(status),
+            r#"<div class="row" style="display:block"><strong>{}</strong><p>{text}</p>{screen}</div>"#,
+            phrase("Step {} · {}", &[&number.trim_start_matches('0'), &status]).html(),
         ));
     }
     if let Some(data) = thumbnail(&trace.join("closing.jpg")) {
         body.push_str(&format!(
-            r#"<div class="row" style="display:block"><strong>Where the run ended</strong><img class="run-shot" style="max-width:100%;border-radius:8px" alt="Last screen" src="{data}"></div>"#
+            r#"<div class="row" style="display:block"><strong>{}</strong><img class="run-shot" style="max-width:100%;border-radius:8px" alt="{}" src="{data}"></div>"#,
+            Text::Words("Where the run ended").html(),
+            Text::Words("Last screen").html(),
         ));
     }
     card(&body)
+}
+
+/// What a scheduled task's run found, kept in its folder when it ended: what it answered, and the
+/// pages it visited. Nothing for a run that is not one.
+fn scheduled_header(folder: &Path) -> String {
+    let Some(note) = fs::read(folder.join("schedule.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+    else {
+        return String::new();
+    };
+    let summary = note["summary"].as_str().unwrap_or("");
+    let mut html = format!(
+        r#"<div class="row" style="display:block"><strong>{}</strong><p>{}</p>"#,
+        Text::Words("Result of the scheduled task").html(),
+        esc(&crate::locale::message(summary.to_owned())),
+    );
+    let links: Vec<&str> = note["links"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|link| link.starts_with("https://") || link.starts_with("http://"))
+        .collect();
+    if !links.is_empty() {
+        html.push_str(&format!(
+            "<strong>{}</strong><p>",
+            Text::Words("Pages it visited").html()
+        ));
+        for link in links {
+            html.push_str(&format!(
+                r#"<a href="{0}" target="_blank" rel="noopener">{0}</a><br>"#,
+                esc(link)
+            ));
+        }
+        html.push_str("</p>");
+    }
+    html.push_str("</div>");
+    html
 }
 
 /// An action as the trace keeps it, in a few words.

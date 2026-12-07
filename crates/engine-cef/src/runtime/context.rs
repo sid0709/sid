@@ -27,7 +27,7 @@ pub(super) struct ContextGroup {
     pub(super) downloads: Downloads,
     pub(super) network: ProfileNetwork,
     /// Kept in memory, over the Default profile's settings.
-    private: bool,
+    pub(super) private: bool,
     /// Chromium has set the context up.
     initialized: Arc<AtomicBool>,
     /// The profile's settings are in place: pages may load.
@@ -168,6 +168,24 @@ impl ContextGroup {
             .collect()
     }
 
+    /// The profile and every container that has storage, including ones unopened this session.
+    pub(super) fn cache_contexts(&self) -> io::Result<Vec<RequestContext>> {
+        let mut contexts = vec![self.acquire()?];
+        for name in browser_core::CONTAINERS {
+            let group = if let Some(group) = self.existing_container(name) {
+                group
+            } else if let Some(base) = &self.containers_path
+                && base.join(name).try_exists()?
+            {
+                self.container(name)?
+            } else {
+                continue;
+            };
+            contexts.push(group.acquire()?);
+        }
+        Ok(contexts)
+    }
+
     pub(super) fn initialized(&self) -> bool {
         self.initialized.load(Ordering::Acquire)
     }
@@ -206,7 +224,7 @@ impl ContextGroup {
         next: &WebPreferences,
     ) -> Vec<&'static str> {
         self.prediction.set(Some(preferences::prediction(next)));
-        let proxied = self.network.route() != ProxyRoute::Direct;
+        let proxied = self.network.route().for_private(self.private) != ProxyRoute::Direct;
         preferences::apply_web_preferences(context, previous, next, proxied, self.private)
     }
 

@@ -1,0 +1,96 @@
+//! Clearing the cookies made inside a time range. DevTools clears all cookies or none, but the
+//! cookie manager lists each one with the time it was created and deletes the ones a visitor
+//! names, which is what a range needs. The rule for which cookies are in a range is
+//! `browser_core::cookie_created_since`; this only walks Chromium's cookies and applies it.
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+    mpsc::{self, Receiver, Sender},
+};
+
+use cef::*;
+use serde_json::json;
+
+use crate::PageReply;
+
+/// Counts the cookies deleted, and answers once the last visitor holding it is let go: Chromium
+/// lets go of a visitor when it has been through every cookie, or at once when there are none.
+/// Chromium may let go on a thread other than the one that made the visitor, so it is atomic.
+struct Tally {
+    deleted: AtomicUsize,
+    /// Chromium would not list the cookies of one of the stores.
+    unreadable: AtomicBool,
+    stores: Vec<CookieManager>,
+    answer: Sender<PageReply>,
+}
+
+impl Drop for Tally {
+    fn drop(&mut self) {
+        // The cookie store writes to disk every so often, and a crash before it does brings the
+        // deleted cookies back.
+        for store in &self.stores {
+            store.flush_store(None);
+        }
+        let _ = self
+            .answer
+            .send(if self.unreadable.load(Ordering::Acquire) {
+                Err("Chromium would not let Sid look through the cookies.".into())
+            } else {
+                Ok(json!({ "deleted": self.deleted.load(Ordering::Acquire) }))
+            });
+    }
+}
+
+wrap_cookie_visitor! {
+    struct RangeVisitor { since: u64, tally: Arc<Tally> }
+
+    impl CookieVisitor {
+        fn visit(
+            &self,
+            cookie: Option<&Cookie>,
+            _count: i32,
+            _total: i32,
+            delete_cookie: Option<&mut i32>,
+        ) -> i32 {
+            if let (Some(cookie), Some(delete)) = (cookie, delete_cookie)
+                && browser_core::cookie_created_since(cookie.creation.val, self.since)
+            {
+                *delete = 1;
+                self.tally.deleted.fetch_add(1, Ordering::AcqRel);
+            }
+            // Goes on to the next cookie: stopping here would leave the rest unlooked at.
+            1
+        }
+    }
+}
+
+/// Deletes the cookies created since `since` (seconds since 1970) in each of `contexts`. The
+/// receiver is answered with how many were deleted once Chromium has been through them all.
+pub(crate) fn clear_since(contexts: &[RequestContext], since: u64) -> Receiver<PageReply> {
+    let (answer, receiver) = mpsc::channel();
+    let stores: Vec<_> = contexts
+        .iter()
+        .filter_map(|context| context.cookie_manager(None))
+        .collect();
+    if stores.len() != contexts.len() {
+        let _ = answer.send(Err("Chromium has no cookie store for this profile.".into()));
+        return receiver;
+    }
+    let tally = Arc::new(Tally {
+        deleted: AtomicUsize::new(0),
+        unreadable: AtomicBool::new(false),
+        stores: stores.clone(),
+        answer,
+    });
+    for store in &stores {
+        let mut visitor = RangeVisitor::new(since, tally.clone());
+        if store.visit_all_cookies(Some(&mut visitor)) == 0 {
+            tally.unreadable.store(true, Ordering::Release);
+        }
+    }
+    // Each visitor holds the tally while Chromium goes through the cookies. The last holder to
+    // let go makes the answer: this reference only if Chromium is already done with them all.
+    drop(tally);
+    receiver
+}

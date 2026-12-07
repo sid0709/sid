@@ -23,32 +23,47 @@ pub enum ProxyRoute {
     Pending,
     /// Through the profile's relay on this loopback port.
     Relay(u16),
+    /// Through Sid's authenticated protection relay. Off-the-record contexts ignore this route.
+    Protection(u16),
 }
 
 impl ProxyRoute {
+    pub fn for_private(self, private: bool) -> Self {
+        match self {
+            Self::Protection(_) if private => Self::Direct,
+            _ => self,
+        }
+    }
+
     /// The loopback port Chromium is pointed at. A route that is not up yet points at a
     /// port where nothing listens, so that a request fails rather than go out from here.
     fn port(self) -> Option<u16> {
         match self {
             Self::Direct => None,
             Self::Pending => Some(1),
-            Self::Relay(port) => Some(port),
+            Self::Relay(port) | Self::Protection(port) => Some(port),
         }
     }
 }
 
-/// What a profile's browsing contexts share: its route, and whether its tabs block ads.
+/// What a profile's browsing contexts share: its route, whether its tabs block ads, and what the
+/// blocker has stopped since the app last asked.
 #[derive(Clone)]
 pub(crate) struct ProfileNetwork {
     route: Arc<Mutex<ProxyRoute>>,
+    pub(crate) web_risk: crate::threats::WebRisk,
     pub(crate) blocks_ads: Arc<AtomicBool>,
+    pub(crate) tally: Arc<crate::shields::ShieldTally>,
 }
 
 impl Default for ProfileNetwork {
     fn default() -> Self {
+        let route = Arc::default();
         Self {
-            route: Arc::default(),
+            web_risk: crate::threats::WebRisk::new(Arc::clone(&route)),
+            route,
             blocks_ads: Arc::new(AtomicBool::new(true)),
+            tally: Arc::default(),
         }
     }
 }
@@ -71,9 +86,15 @@ impl ProfileNetwork {
 /// Default profile's settings, so without a proxy of its own it names the system's rather
 /// than inherit that profile's. False when Chromium refused a proxy: nothing may load then.
 pub(super) fn apply(context: &RequestContext, route: ProxyRoute, private: bool) -> bool {
+    let route = route.for_private(private);
     if let Some(port) = route.port() {
         let server = format!("socks5://127.0.0.1:{port}");
-        let proxy = set_proxy(context, "fixed_servers", Some(&server));
+        let proxy = set_proxy(
+            context,
+            "fixed_servers",
+            Some(&server),
+            matches!(route, ProxyRoute::Protection(_)),
+        );
         // WebRTC would otherwise reach other computers around the proxy.
         let webrtc = set_text(context, WEBRTC, "disable_non_proxied_udp");
         write_preference(context, PREDICTION, &|value| {
@@ -81,7 +102,7 @@ pub(super) fn apply(context: &RequestContext, route: ProxyRoute, private: bool) 
         });
         proxy && webrtc
     } else if private {
-        set_proxy(context, "system", None);
+        set_proxy(context, "system", None, false);
         set_text(context, WEBRTC, "default");
         true
     } else {
@@ -100,6 +121,8 @@ pub(super) fn change(
     private: bool,
     prediction: Option<i32>,
 ) -> bool {
+    let before = before.for_private(private);
+    let route = route.for_private(private);
     let applied = apply(context, route, private);
     if route == ProxyRoute::Direct
         && let Some(prediction) = prediction
@@ -115,7 +138,12 @@ pub(super) fn change(
     applied
 }
 
-fn set_proxy(context: &RequestContext, mode: &str, server: Option<&str>) -> bool {
+fn set_proxy(
+    context: &RequestContext,
+    mode: &str,
+    server: Option<&str>,
+    include_loopback: bool,
+) -> bool {
     let Some(proxy) = dictionary_value_create() else {
         return false;
     };
@@ -124,6 +152,13 @@ fn set_proxy(context: &RequestContext, mode: &str, server: Option<&str>) -> bool
         proxy.set_string(
             Some(&CefString::from("server")),
             Some(&CefString::from(server)),
+        );
+    }
+    if include_loopback {
+        // Chromium otherwise exempts loopback destinations from explicit proxies.
+        proxy.set_string(
+            Some(&CefString::from("bypass_list")),
+            Some(&CefString::from("<-loopback>")),
         );
     }
     write_preference(context, PROXY, &|value| {
@@ -142,5 +177,26 @@ wrap_completion_callback! {
     struct Closed {}
     impl CompletionCallback {
         fn on_complete(&self) {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ProxyRoute;
+
+    #[test]
+    fn the_account_relay_never_runs_in_private_contexts() {
+        assert_eq!(
+            ProxyRoute::Protection(1234).for_private(false),
+            ProxyRoute::Protection(1234)
+        );
+        assert_eq!(
+            ProxyRoute::Protection(1234).for_private(true),
+            ProxyRoute::Direct
+        );
+        assert_eq!(
+            ProxyRoute::Relay(1234).for_private(true),
+            ProxyRoute::Relay(1234)
+        );
     }
 }

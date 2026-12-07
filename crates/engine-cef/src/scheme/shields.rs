@@ -8,7 +8,8 @@ use std::sync::{
 
 use cef::*;
 
-use super::{https::HttpsPolicy, text};
+use super::{SchemeRoutes, https::HttpsPolicy, text};
+use crate::threats::NavigationReporter;
 
 /// What a page asked for since it began, and how much of it the blocker stopped.
 #[derive(Default)]
@@ -45,6 +46,9 @@ pub(crate) struct PageRules {
     /// The page's profile blocks ads and trackers.
     pub(crate) blocks_ads: Arc<AtomicBool>,
     pub(crate) counts: Arc<PageCounts>,
+    /// What the profile's blocker has stopped since the app last asked; a private page is given
+    /// one that is never read.
+    pub(crate) tally: Arc<crate::shields::ShieldTally>,
 }
 
 impl PageRules {
@@ -55,8 +59,14 @@ impl PageRules {
     }
 }
 
-pub(super) fn handler(rules: PageRules, initiator: Option<String>) -> ResourceRequestHandler {
-    Requests::new(rules, initiator)
+type ThreatNavigation = (NavigationReporter, Arc<SchemeRoutes>);
+
+pub(super) fn handler(
+    rules: PageRules,
+    initiator: Option<String>,
+    navigation: Option<ThreatNavigation>,
+) -> ResourceRequestHandler {
+    Requests::new(rules, initiator, navigation)
 }
 
 /// The blocker for the requests no page made, a service worker's for instance.
@@ -65,12 +75,12 @@ pub(crate) fn worker_handler() -> ResourceRequestHandler {
 }
 
 wrap_resource_request_handler! {
-    struct Requests { rules: PageRules, initiator: Option<String> }
+    struct Requests { rules: PageRules, initiator: Option<String>, navigation: Option<ThreatNavigation> }
 
     impl ResourceRequestHandler {
         fn on_before_resource_load(
             &self, browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
-            request: Option<&mut Request>, _callback: Option<&mut Callback>,
+            request: Option<&mut Request>, callback: Option<&mut Callback>,
         ) -> ReturnValue {
             let Some(request) = request else {
                 return ReturnValue::CONTINUE;
@@ -88,14 +98,22 @@ wrap_resource_request_handler! {
             if is_page(kind) {
                 // A new page: its counts start again.
                 self.rules.counts.restart();
-                let upgrade = self.rules.https.upgrade(&text(request.url()));
+                let address = text(request.url());
+                let upgrade = self.rules.https.upgrade(&address);
                 if let Some(address) = &upgrade {
                     request.set_url(Some(&CefString::from(address.as_str())));
                 }
                 self.rules.record_upgrade(upgrade);
+                if kind == ResourceType::MAIN_FRAME
+                    && let (Some((navigation, routes)), Some(provider), Some(callback)) =
+                        (&self.navigation, &self.rules.https.web_risk, callback)
+                {
+                    return navigation.check(provider, &self.rules.https.warns, routes.visited(), callback, address);
+                }
                 return ReturnValue::CONTINUE;
             }
             self.rules.counts.requests.fetch_add(1, Ordering::Relaxed);
+            self.rules.tally.request();
             let Some(browser) = browser else {
                 return ReturnValue::CONTINUE;
             };
@@ -110,6 +128,7 @@ wrap_resource_request_handler! {
                 .unwrap_or_default();
             if stops(request, kind, &page) {
                 self.rules.counts.blocked.fetch_add(1, Ordering::Relaxed);
+                self.rules.tally.stopped(&text(request.url()));
                 return ReturnValue::CANCEL;
             }
             ReturnValue::CONTINUE

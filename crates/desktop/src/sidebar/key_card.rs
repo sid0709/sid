@@ -7,6 +7,7 @@ use super::composer::symbol;
 use crate::{
     icons::icon,
     lively::{ACCENT, Palette},
+    locale::t,
     window::BrowserWindow,
 };
 
@@ -44,9 +45,9 @@ pub(super) fn key_card(
                     .line_height(px(17.))
                     .font_weight(FontWeight::BOLD)
                     .child(if ready {
-                        "Your model key is in"
+                        t("Your model key is in")
                     } else {
-                        "Add a model key to start"
+                        t("Add a model key to start")
                     }),
             )
             .child(
@@ -54,7 +55,7 @@ pub(super) fn key_card(
                     .text_size(px(12.5))
                     .line_height(px(16.))
                     .text_color(rgb(palette.muted))
-                    .child("Sid runs on your OpenRouter or OpenAI key."),
+                    .child(t("Sid runs on your OpenRouter or OpenAI key.")),
             ),
     );
     let waiting = (!task.is_empty()).then(|| {
@@ -72,7 +73,7 @@ pub(super) fn key_card(
                     .flex_none()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(palette.muted))
-                    .child("Waiting:"),
+                    .child(t("Waiting:")),
             )
             .child(div().min_w_0().truncate().child(super::first_line(task)))
     });
@@ -86,20 +87,26 @@ pub(super) fn key_card(
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .active(|style| style.opacity(0.6))
-        .child(div().underline().child("Where keys come from"))
+        .child(div().underline().child(t("Where keys come from")))
         .child(symbol("arrow-up-right-bold", 11., 9., palette.ink))
         .on_click(
             cx.listener(|view, _, window, cx| view.open_url(KEYS_PAGE.into(), true, window, cx)),
         );
     let button = if ready && !task.is_empty() {
         let task = task.to_owned();
-        pill(("sid-start-task", index), "Start the task", !busy, palette).when(!busy, |button| {
+        pill(
+            ("sid-start-task", index),
+            t("Start the task"),
+            !busy,
+            palette,
+        )
+        .when(!busy, |button| {
             button.on_click(cx.listener(move |view, _, window, cx| {
                 view.start_waiting_task(task.clone(), window, cx)
             }))
         })
     } else {
-        pill(("sid-add-key", index), "Add a key…", true, palette)
+        pill(("sid-add-key", index), t("Add a key…"), true, palette)
             .on_click(cx.listener(|view, _, window, cx| view.open_agent_settings(window, cx)))
     };
     div()

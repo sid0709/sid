@@ -1,14 +1,22 @@
+mod account;
 mod agent;
 mod browsing;
 mod clear;
+mod fingerprint;
 mod lasso;
+mod limits;
 mod performance;
 mod private;
+mod gestures;
+mod routines;
+mod scheduled;
 mod search;
 mod services;
 mod site;
 mod transfer;
 
+pub(crate) use routines::RoutineAction;
+pub(crate) use scheduled::{ScheduleAction, date_text, time_text};
 pub(crate) use transfer::Transfer;
 mod web;
 
@@ -29,11 +37,19 @@ pub(crate) enum ControlAction {
 }
 
 pub(crate) enum Operation {
+    Account(crate::app::account::Command),
+    AccountShowRecovery,
+    AccountSyncNow,
+    AccountReceivedTab(String, bool),
+    AccountOpenDeviceTabs(String),
+    AccountSyncChoice(::account::Collection, bool),
     ChooseDownloads,
     RevealDownloads,
     ClearHistory(Option<u64>),
+    ClearHistoryText,
     ClearDownloads(Option<u64>),
-    ClearCookies,
+    /// The cookies made since the time, in seconds since 1970; all of them when there is none.
+    ClearCookies(Option<u64>),
     ClearCache,
     ClearSite(String),
     RevealProfile,
@@ -45,6 +61,7 @@ pub(crate) enum Operation {
     OpenDefaultApps,
     OpenIncognito,
     OpenCertificateManager,
+    SetWebRisk(Option<zeroize::Zeroizing<String>>),
     OpenNetworkSettings,
     OpenSystemPane(&'static str),
     SetBackgroundApps(bool),
@@ -62,8 +79,15 @@ pub(crate) enum Operation {
     SetSecureDns(browser_core::SecureDns),
     SetEnergySaver(engine_cef::EnergySaver),
     CheckForUpdates,
+    /// Restart into the copy an earlier update kept beside this one.
+    GoBackVersion,
     AddDictionaryWord(String),
     UpdateShields,
+    ClearShieldReport,
+    CrashReport(crate::app::crash_reports::Action),
+    EmailAlias(crate::services::alias::Action),
+    IpProtection(crate::app::ip_protection::Action),
+    AskHistory(String),
     SetShieldsEnabled(bool),
     BlockShieldSite(String),
     OpenExtensions(engine_cef::ExtensionsPage),
@@ -75,6 +99,14 @@ pub(crate) enum Operation {
     SetUiLanguage(browser_core::UiLanguage),
     RevealLicenses,
     SetBlockAutoplay(bool),
+    /// Ends a process of the task manager page's list.
+    EndTask(i64),
+    /// The cap on the memory of page scripts, in megabytes, from the next launch; zero is none.
+    SetJsHeapLimit(u32),
+    /// Chrome style (on) or Alloy style (off) for the pages made from the next launch.
+    SetRuntimeStyle(bool),
+    /// Pins an extension to the toolbar, or takes it off.
+    PinExtension(String, bool),
     SetReduceMotion(bool),
     /// Gives a command new keys, or its default with none.
     SetShortcut(String, String),
@@ -84,8 +116,20 @@ pub(crate) enum Operation {
     Password(crate::window::PasswordAction),
     /// A change to the bookmark folders.
     Bookmarks(crate::window::BookmarkEdit),
+    /// A change to the collections, or a file or text made of them.
+    Collections(crate::window::CollectionEdit),
+    /// A change to the highlights, or a file or text made of them, or a page to go to.
+    Annotations(crate::window::AnnotationEdit),
+    /// A change to the profile's web apps.
+    WebApps(crate::window::WebAppEdit),
     /// Other programs using Sid.
     Control(ControlAction),
+    /// A scheduled task to run now, or an action of a run that waits for a yes.
+    Schedule(ScheduleAction),
+    /// Replay a recorded routine, or turn it into a prompt.
+    Routine(RoutineAction),
+    /// Open a Tor window, install Tor, or start it again.
+    Tor(crate::app::tor::Action),
 }
 
 impl State {
@@ -93,7 +137,45 @@ impl State {
         let field = |name: &str| form.get(name).map_or("", |value| value.as_ref());
         let value = field("value");
         let command = match (action, value) {
+            (name, value) if name.starts_with("ip-protection-") && !self.snapshot.guest => {
+                let Some(action) = crate::app::ip_protection::Action::parse(name, value) else {
+                    return false;
+                };
+                Operation::IpProtection(action)
+            }
+            (name, value) if name.starts_with("alias-") && !self.snapshot.guest => {
+                let Some(action) = crate::services::alias::Action::parse(name, value) else {
+                    return false;
+                };
+                Operation::EmailAlias(action)
+            }
+            ("crash-report-send", "send") if !self.snapshot.guest => {
+                Operation::CrashReport(crate::app::crash_reports::Action::Send)
+            }
+            ("crash-report-consent", value) if !self.snapshot.guest => {
+                let Some(consent) = crate::app::crash_reports::Consent::parse(value) else {
+                    return false;
+                };
+                Operation::CrashReport(crate::app::crash_reports::Action::Consent(consent))
+            }
+            ("crash-report-delete", value) if !self.snapshot.guest && value.len() <= 128 => {
+                Operation::CrashReport(crate::app::crash_reports::Action::Delete(value.to_owned()))
+            }
+            ("crash-report-configure", _) if !self.snapshot.guest => {
+                Operation::CrashReport(crate::app::crash_reports::Action::Configure {
+                    address: field("address").to_owned(),
+                    key: zeroize::Zeroizing::new(field("key").trim().to_owned()),
+                })
+            }
             ("open-incognito", "open") => Operation::OpenIncognito,
+            ("web-risk-enable", _) if !self.snapshot.guest => {
+                let key = field("web-risk-key").trim();
+                if !crate::private_data::valid_web_risk_key(key) {
+                    return false;
+                }
+                Operation::SetWebRisk(Some(zeroize::Zeroizing::new(key.to_owned())))
+            }
+            ("web-risk-disable", "off") if !self.snapshot.guest => Operation::SetWebRisk(None),
             ("manage-certificates", "open") if !self.snapshot.guest => {
                 Operation::OpenCertificateManager
             }
@@ -117,6 +199,49 @@ impl State {
                 };
                 self.snapshot.block_autoplay = enabled;
                 Operation::SetBlockAutoplay(enabled)
+            }
+            ("end-task", id) if !self.snapshot.guest => {
+                // Only a process the page listed, and Chromium lets be ended.
+                let Some(id) = id.parse::<i64>().ok().filter(|id| {
+                    self.snapshot
+                        .tasks
+                        .iter()
+                        .any(|task| task.id == *id && task.can_end)
+                }) else {
+                    return false;
+                };
+                Operation::EndTask(id)
+            }
+            ("js-heap-limit", value) if !self.snapshot.guest => {
+                let Some(megabytes) = limits::js_heap_limit(value) else {
+                    return false;
+                };
+                self.snapshot.js_heap_limit_mb = megabytes;
+                Operation::SetJsHeapLimit(megabytes)
+            }
+            ("runtime-style", value) if !self.snapshot.guest => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                self.snapshot.runtime_style = if enabled {
+                    browser_core::RuntimeStyle::Chrome
+                } else {
+                    browser_core::RuntimeStyle::Alloy
+                };
+                Operation::SetRuntimeStyle(enabled)
+            }
+            ("pin-extension", value) if !self.snapshot.guest => {
+                // `<id>:on` pins, `<id>:off` takes it off the toolbar.
+                let Some((id, pin)) = value.split_once(':') else {
+                    return false;
+                };
+                if !engine_cef::is_extension_id(id) {
+                    return false;
+                }
+                let Some(pin) = toggle(pin) else {
+                    return false;
+                };
+                Operation::PinExtension(id.to_owned(), pin)
             }
             ("shortcut-set", _) => {
                 let name = field("name");
@@ -179,6 +304,24 @@ impl State {
                     return false;
                 };
                 Operation::Bookmarks(edit)
+            }
+            (action, _) if action.starts_with("webapp-") && !self.snapshot.guest => {
+                let Some(edit) = crate::window::WebAppEdit::parse(action, &field) else {
+                    return false;
+                };
+                Operation::WebApps(edit)
+            }
+            (action, _) if action.starts_with("annotation-") && !self.snapshot.guest => {
+                let Some(edit) = crate::window::AnnotationEdit::parse(action, &field) else {
+                    return false;
+                };
+                Operation::Annotations(edit)
+            }
+            (action, _) if action.starts_with("collection-") && !self.snapshot.guest => {
+                let Some(edit) = crate::window::CollectionEdit::parse(action, &field) else {
+                    return false;
+                };
+                Operation::Collections(edit)
             }
             ("passwords-export", "export") if !self.snapshot.guest => {
                 Operation::Password(crate::window::PasswordAction::Export)
@@ -255,6 +398,31 @@ impl State {
             {
                 Operation::ViewNote(id.into())
             }
+            ("schedule-run" | "schedule-allow" | "schedule-skip" | "schedule-stop", value)
+                if !self.snapshot.guest =>
+            {
+                let Some(operation) = scheduled::action(action, value) else {
+                    return false;
+                };
+                Operation::Schedule(operation)
+            }
+            ("routine-replay" | "routine-prompt" | "routine-stop", value)
+                if !self.snapshot.guest =>
+            {
+                let Some(operation) = routines::action(action, value) else {
+                    return false;
+                };
+                Operation::Routine(operation)
+            }
+            ("tor-open", "open") if !self.snapshot.guest => {
+                Operation::Tor(crate::app::tor::Action::Open)
+            }
+            ("tor-install", "install") if !self.snapshot.guest => {
+                Operation::Tor(crate::app::tor::Action::Install)
+            }
+            ("tor-retry", "retry") if !self.snapshot.guest => {
+                Operation::Tor(crate::app::tor::Action::Retry)
+            }
             ("cli-install", "install") => Operation::InstallCommand,
             ("secure-dns", key) if !self.snapshot.guest && self.snapshot.secure_dns.is_some() => {
                 let Some((mode, _, _)) = browser_core::SecureDns::OPTIONS
@@ -278,6 +446,7 @@ impl State {
                 Operation::SetEnergySaver(mode)
             }
             ("check-updates", "check") => Operation::CheckForUpdates,
+            ("go-back-version", "go") => Operation::GoBackVersion,
             ("open-extensions", target) if !self.snapshot.guest => {
                 let page = match target {
                     "manager" => engine_cef::ExtensionsPage::Manager,
@@ -295,6 +464,14 @@ impl State {
             ("shields-update", "update") => {
                 self.snapshot.shields.status.updating = true;
                 Operation::UpdateShields
+            }
+            ("history-ask", question) if !question.trim().is_empty() => {
+                Operation::AskHistory(question.trim().chars().take(300).collect())
+            }
+            ("history-text-clear", "confirm") if !self.snapshot.guest => Operation::ClearHistoryText,
+            ("shields-report-clear", "confirm") => {
+                self.snapshot.shield_report = Default::default();
+                Operation::ClearShieldReport
             }
             ("shields-enabled", value) => {
                 let Some(enabled) = toggle(value) else {
@@ -378,6 +555,10 @@ impl State {
             }
             _ => {
                 return self.snapshot.change_performance(action, &field)
+                    || self.snapshot.change_limits(action, &field)
+                    || self.snapshot.change_schedule(action, &field)
+                    || self.snapshot.change_routine(action, &field)
+                    || self.snapshot.change_gestures(action, &field)
                     || self.snapshot.change_lasso(action, &field)
                     || self.snapshot.change_autofill(action, value)
                     || self.snapshot.change_ai(action, value)

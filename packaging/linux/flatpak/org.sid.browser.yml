@@ -1,0 +1,156 @@
+# Flatpak manifest for Sid: a repackaging of the prebuilt folder `python3 packaging/build.py` writes on
+# Linux (target/SID-linux). Build it with
+#
+#   python3 packaging/linux/build_linux.py flatpak      (writes target/dist/<version>/SID-linux-<arch>.flatpak)
+#
+# or by hand from this folder: flatpak-builder --user --install-deps-from=flathub --force-clean \
+#   --repo=repo build org.sid.browser.yml
+#
+# Written 2026-12-06 on a Mac. Nothing here has run: the permissions, zypak and the runtime branch were
+# read against the sources named below, and the owner's CI is the first real build. Read
+# packaging/linux/NOTES.md for what is and is not known.
+#
+# Sources used: docs.flatpak.org (sandbox permissions, desktop integration), github.com/refi64/zypak
+# (README: zypak-wrapper, ZYPAK_CEF_LIBRARY_PATH, Flatpak 1.8.2), and the Flathub manifests of two
+# Chromium-based browsers (com.brave.Browser, org.chromium.Chromium.BaseApp) for the permission names.
+
+app-id: org.sid.browser
+# org.freedesktop.Platform 25.08 is supported until about August 2027; the Chromium BaseApp on Flathub
+# already has a 26.08 branch, so moving to it is a two-line change (here and in the SDK's version) once
+# the first build works. Older branches (24.08) are end of life.
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+# /app/bin/sid is sid-launcher.sh, which starts the real executable through zypak.
+command: sid
+
+# Not used on purpose: base: org.chromium.Chromium.BaseApp. It adds libsecret, Kerberos and Chromium's
+# own launcher helpers (flextop, cobalt). Sid talks to the Secret Service itself over D-Bus and starts
+# through its own small launcher, so none of that is needed; add the BaseApp (with the same
+# base-version as the runtime) if Kerberos/SPNEGO sign-in or Chromium's flag files are wanted later.
+
+finish-args:
+  # zypak's spawn strategy needs Flatpak 1.8.2 or newer (expose-pids and SpawnStarted).
+  - --require-version=1.8.2
+
+  # --- Permissions Sid asks for, and why ---------------------------------------------------------
+  # Web pages, updates of nothing else: the browser's reason to exist.
+  - --share=network
+  # X11 shared memory (MIT-SHM) when running under X11, and Chromium's shared memory with its helpers.
+  - --share=ipc
+  # Wayland first, and X11 only when there is no Wayland (fallback-x11 does not open X11 on Wayland).
+  - --socket=wayland
+  - --socket=fallback-x11
+  # The GPU: GPUI draws through Vulkan and Chromium's GPU process uses it. Direct rendering only: not
+  # --device=all.
+  - --device=dri
+  # Sound from web pages (PipeWire's PulseAudio server works with this too).
+  - --socket=pulseaudio
+  # Passwords and private keys are kept in the desktop's Secret Service (GNOME Keyring, KWallet's
+  # secret service), the same place the other platforms use their system store for.
+  - --talk-name=org.freedesktop.secrets
+  # The notification-area icon and "keep running in the background". Only the watcher is reachable. The
+  # tray item must register under the app's unique D-Bus connection name (RegisterStatusNotifierItem with an
+  # object path, which the watcher resolves to the sender), not under org.kde.StatusNotifierItem-<pid>-<n>:
+  # the PID is the same in every sandbox, and owning org.kde.* names would need a broad grant.
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # Web notifications (the freedesktop notification service).
+  - --talk-name=org.freedesktop.Notifications
+  # "Show in folder" for downloads.
+  - --talk-name=org.freedesktop.FileManager1
+  # Where downloads go. Nothing else of the user's files is visible: file pickers, saving elsewhere and
+  # uploads go through the file chooser portal, which hands over only what the person picks.
+  - --filesystem=xdg-download
+
+  # --- Permissions Sid does NOT ask for -----------------------------------------------------------
+  # --filesystem=home or host: the sandbox is the point; use the portal file chooser.
+  # --device=all: it would give web pages the camera, but also every other device node. A camera in
+  #   web pages therefore does not work yet; whoever wants it can run
+  #   `flatpak override --user --device=all org.sid.browser`. A narrower way (the camera portal) is up to
+  #   Chromium and is not enabled here.
+  # --socket=x11: only fallback-x11 above. --socket=cups, --socket=pcsc, --allow=bluetooth and the system
+  #   buses (NetworkManager, UPower, Avahi, bluez): printing, security keys, Bluetooth and network
+  #   discovery are left out until someone needs them.
+  # --talk-name=org.freedesktop.Flatpak: zypak uses the Flatpak portal, which needs no permission.
+  # --own-name=org.mpris.MediaPlayer2.*: media keys and "now playing". The name Chromium (CEF) registers
+  #   is not known yet (check `busctl --user list` in a run), so it cannot be justified; add
+  #   --own-name=org.mpris.MediaPlayer2.<name>.* once it is.
+  # --persist=.pki (imported certificates), --env for GTK or dconf: not needed by Sid today.
+
+modules:
+  # zypak: makes Chromium's sandbox work inside a Flatpak. Same source and pin as the com.brave.Browser
+  # manifest (tag v2025.09). `zypak-wrapper` lands in /app/bin.
+  - name: zypak
+    sources:
+      - type: git
+        url: https://github.com/refi64/zypak
+        tag: v2025.09
+        commit: 693a71c5ffa80ec9c9ce2ae03b1ccc493c698e53
+        x-checker-data:
+          type: git
+          tag-pattern: ^v([\d.]+)$
+
+  - name: sid
+    buildsystem: simple
+    build-commands:
+      # The application folder, exactly as the tarball has it. chrome-sandbox is not installed: a setuid
+      # helper cannot exist in a Flatpak (the files are owned by the user and the sandbox forbids the
+      # bit), and zypak replaces it.
+      - mkdir -p /app/sid
+      - cp -a sid-linux/. /app/sid/
+      - rm -f /app/sid/chrome-sandbox
+      - install -Dm755 sid-launcher.sh /app/bin/sid
+      - install -Dm644 org.sid.browser.desktop /app/share/applications/org.sid.browser.desktop
+      - install -Dm644 org.sid.browser.metainfo.xml /app/share/metainfo/org.sid.browser.metainfo.xml
+      - "for size in 16 32 64 128 256 512; do install -Dm644 AppIcon-$size.png /app/share/icons/hicolor/${size}x${size}/apps/org.sid.browser.png; done"
+    sources:
+      # Local build: the folder build.py wrote. The path is relative to this file.
+      - type: dir
+        path: ../../../target/SID-linux
+        dest: sid-linux
+      # For Flathub or a release build, use the published tarball instead (it has a top-level SID-linux
+      # folder; do not combine with the dir source above):
+      #
+      # - type: archive
+      #   url: https://github.com/sid0709/sid/releases/download/v0.1.0/SID-linux-x86_64.tar.gz
+      #   sha256: <sha256 of that file, from SHA256SUMS>
+      #   strip-components: 1
+      #   dest: sid-linux
+      #   only-arches: [x86_64]
+      # - type: archive
+      #   url: https://github.com/sid0709/sid/releases/download/v0.1.0/SID-linux-arm64.tar.gz
+      #   sha256: <sha256 of that file, from SHA256SUMS>
+      #   strip-components: 1
+      #   dest: sid-linux
+      #   only-arches: [aarch64]
+      - type: file
+        path: sid-launcher.sh
+      - type: file
+        path: ../org.sid.browser.desktop
+      - type: file
+        path: ../org.sid.browser.metainfo.xml
+      - type: file
+        path: ../../../assets/icon/AppIcon-16.png
+      - type: file
+        path: ../../../assets/icon/AppIcon-32.png
+      - type: file
+        path: ../../../assets/icon/AppIcon-64.png
+      - type: file
+        path: ../../../assets/icon/AppIcon-128.png
+      - type: file
+        path: ../../../assets/icon/AppIcon-256.png
+      - type: file
+        path: ../../../assets/icon/AppIcon-512.png
+
+# What works and what does not under Flatpak (the first run will say which of these is wrong):
+#  - Chromium's sandbox: through zypak, as above. This needs the app to be installed; it does not work from
+#    `flatpak-builder --run`. If zypak fails, Sid must not be started with --no-sandbox: report the error.
+#  - Default browser: `xdg-settings` and `xdg-mime` cannot change the host's settings from inside the
+#    sandbox. The app says so (platform-linux reports a sandboxed install) and the person chooses Sid in the
+#    desktop's own Default Applications settings; the exported org.sid.browser.desktop is listed there.
+#  - Updates: the in-app updater cannot replace /app (read-only); Flatpak updates the app.
+#  - Links from other apps open in Sid through xdg-open and the portal once Sid is the default.
+#  - GPU: --device=dri is enough for Mesa; proprietary NVIDIA drivers need the matching
+#    org.freedesktop.Platform.GL.nvidia extension, which Flatpak installs by itself.
+#  - Single instance: the control socket and the hand-off between launches live in the data folder
+#    (~/.var/app/org.sid.browser/data/sid), which is private to the app.

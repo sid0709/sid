@@ -1,0 +1,46 @@
+//! Chrome extensions in Sid's pages. Chromium's own extension system runs them once the pages are
+//! of Chrome style (`docs/chrome-runtime.md`); this module is what Sid adds around it: the list of
+//! what is installed, the toolbar's pins, and the Web Store's install button in Sid's name.
+
+mod native_messaging;
+mod permissions;
+mod popup;
+mod profile;
+mod records;
+mod store;
+mod strays;
+
+pub(crate) use native_messaging::mirror_for as mirror_native_hosts;
+pub use permissions::texts as permission_texts;
+#[cfg(target_os = "macos")]
+pub(crate) use popup::ExtensionPopup;
+#[cfg(target_os = "macos")]
+pub(crate) use popup::popup_address;
+#[cfg(not(target_os = "macos"))]
+pub(crate) use popup::unsupported;
+pub(crate) use profile::{installed, set_pinned};
+pub use records::is_extension_id;
+pub(crate) use store::{RESTORE_WORDS, store_words_script};
+pub(crate) use strays::{client as stray_client, close_all as close_strays};
+
+impl From<records::Record> for crate::Extension {
+    fn from(record: records::Record) -> Self {
+        Self {
+            id: record.id,
+            name: record.name,
+            version: record.version,
+            description: record.description,
+            enabled: record.enabled,
+            pinned: record.pinned,
+            pin_position: record.pin_position,
+            incognito: record.incognito,
+            unpacked: record.unpacked,
+            permissions: record.permissions,
+            all_sites: record.all_sites,
+            sites: record.sites,
+            has_action: record.has_action,
+            popup: record.popup,
+            icon: record.icon,
+        }
+    }
+}

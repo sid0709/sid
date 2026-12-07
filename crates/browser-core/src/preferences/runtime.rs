@@ -17,6 +17,60 @@ pub struct RuntimePreferences {
     pub block_autoplay: bool,
     /// Sid's panels and tabs appear without sliding, as with the system's Reduce motion.
     pub reduce_motion: bool,
+    /// How Chromium makes the pages, read at launch. Chrome style runs extensions.
+    pub runtime_style: RuntimeStyle,
+    /// The most memory, in megabytes, a page's scripts may use, read at launch; zero is
+    /// Chromium's own. Every renderer shares the browser's command line, so the cap is for every
+    /// profile and window, and a page that needs more stops working.
+    pub js_heap_limit_mb: u32,
+}
+
+/// How Chromium makes a page. Chrome style has Chrome's extension system and its own pages;
+/// Alloy style is what Sid used before extensions, and the only one Linux can host.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RuntimeStyle {
+    #[default]
+    Chrome,
+    Alloy,
+}
+
+impl RuntimeStyle {
+    /// Whether this system can host a page of Chrome style: a Views window over the page on
+    /// macOS, a native child window on Windows. Linux pages are painted by Sid from a windowless
+    /// browser, which is always Alloy.
+    pub const HOSTS_CHROME: bool = cfg!(any(target_os = "macos", target_os = "windows"));
+
+    /// Each choice: its value in a form and in the environment.
+    pub const OPTIONS: [(Self, &'static str); 2] =
+        [(Self::Chrome, "chrome"), (Self::Alloy, "alloy")];
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        let key = key.trim();
+        Self::OPTIONS
+            .into_iter()
+            .find(|(_, word)| word.eq_ignore_ascii_case(key))
+            .map(|(style, _)| style)
+    }
+
+    pub fn key(self) -> &'static str {
+        Self::OPTIONS
+            .into_iter()
+            .find(|(style, _)| *style == self)
+            .map_or("chrome", |(_, word)| word)
+    }
+
+    /// The style that runs: the word of `SID_RUNTIME_STYLE` when it names one, else this choice;
+    /// Alloy where Chrome style cannot be hosted.
+    pub fn effective(self, environment: Option<&str>, hosts_chrome: bool) -> Self {
+        let style = environment.and_then(Self::from_key).unwrap_or(self);
+        if hosts_chrome { style } else { Self::Alloy }
+    }
+
+    /// The environment's word for the style, `SID_RUNTIME_STYLE`, which wins over the setting.
+    pub fn environment() -> Option<String> {
+        std::env::var("SID_RUNTIME_STYLE").ok()
+    }
 }
 
 /// The language of Sid's own screens.
@@ -76,20 +130,26 @@ impl Default for RuntimePreferences {
             ui_language: UiLanguage::System,
             block_autoplay: false,
             reduce_motion: false,
+            runtime_style: RuntimeStyle::Chrome,
+            js_heap_limit_mb: 0,
         }
     }
 }
 
 /// The loopback port of Chromium's DevTools protocol for other programs (Puppeteer,
 /// Playwright, `chrome://inspect`), when Sid is started with `SID_REMOTE_DEBUGGING_PORT` set
-/// to a port from 1024 to 65535. Off otherwise: any program on this computer could drive the
-/// browser through it.
+/// to 0 (an ephemeral port) or a port from 1024 to 65535. Off otherwise: any local program
+/// could drive the browser through it.
 pub fn remote_debugging_port() -> Option<u16> {
     debugging_port(std::env::var("SID_REMOTE_DEBUGGING_PORT").ok().as_deref())
 }
 
 fn debugging_port(value: Option<&str>) -> Option<u16> {
-    value?.trim().parse().ok().filter(|port| *port >= 1024)
+    value?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|port| *port == 0 || *port >= 1024)
 }
 
 impl RuntimePreferences {
@@ -137,6 +197,7 @@ mod tests {
 
     #[test]
     fn remote_debugging_takes_only_a_port_of_its_own() {
+        assert_eq!(debugging_port(Some("0")), Some(0));
         assert_eq!(debugging_port(Some("9222")), Some(9222));
         assert_eq!(debugging_port(Some(" 9333 ")), Some(9333));
         assert_eq!(debugging_port(Some("80")), None);
@@ -157,5 +218,72 @@ mod tests {
         assert_eq!(UiLanguage::from_key("ko"), Some(UiLanguage::Korean));
         assert_eq!(UiLanguage::Korean.key(), "ko");
         assert_eq!(UiLanguage::from_key("fr"), None);
+    }
+
+    #[test]
+    fn pages_are_made_in_chrome_style_unless_told_otherwise() {
+        assert_eq!(
+            RuntimePreferences::default().runtime_style,
+            RuntimeStyle::Chrome
+        );
+        assert_eq!(RuntimeStyle::from_key(" Alloy "), Some(RuntimeStyle::Alloy));
+        assert_eq!(RuntimeStyle::from_key("CHROME"), Some(RuntimeStyle::Chrome));
+        assert_eq!(RuntimeStyle::from_key("views"), None);
+        for (style, word) in RuntimeStyle::OPTIONS {
+            assert_eq!(style.key(), word);
+            assert_eq!(RuntimeStyle::from_key(word), Some(style));
+        }
+    }
+
+    #[test]
+    fn the_environment_wins_and_a_system_that_cannot_host_chrome_gets_alloy() {
+        let chosen = RuntimeStyle::Chrome;
+        assert_eq!(chosen.effective(None, true), RuntimeStyle::Chrome);
+        assert_eq!(chosen.effective(Some("alloy"), true), RuntimeStyle::Alloy);
+        assert_eq!(
+            RuntimeStyle::Alloy.effective(Some("chrome"), true),
+            RuntimeStyle::Chrome
+        );
+        // A word that names no style is ignored.
+        assert_eq!(
+            RuntimeStyle::Alloy.effective(Some("views"), true),
+            RuntimeStyle::Alloy
+        );
+        assert_eq!(chosen.effective(Some("chrome"), false), RuntimeStyle::Alloy);
+        assert_eq!(
+            RuntimeStyle::HOSTS_CHROME,
+            cfg!(any(target_os = "macos", target_os = "windows"))
+        );
+    }
+
+    #[test]
+    fn the_style_is_saved_and_an_older_file_without_it_means_chrome() {
+        let alloy = RuntimePreferences {
+            runtime_style: RuntimeStyle::Alloy,
+            ..RuntimePreferences::default()
+        };
+        let text = serde_json::to_string(&alloy).unwrap();
+        assert!(text.contains("\"runtime_style\":\"alloy\""));
+        let back: RuntimePreferences = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.runtime_style, RuntimeStyle::Alloy);
+        let older: RuntimePreferences =
+            serde_json::from_str("{\"graphics_acceleration\":false}").unwrap();
+        assert_eq!(older.runtime_style, RuntimeStyle::Chrome);
+        assert!(!older.graphics_acceleration);
+    }
+
+    #[test]
+    fn the_script_memory_cap_is_off_until_chosen_and_is_saved() {
+        assert_eq!(RuntimePreferences::default().js_heap_limit_mb, 0);
+        let older: RuntimePreferences =
+            serde_json::from_str("{\"graphics_acceleration\":false}").unwrap();
+        assert_eq!(older.js_heap_limit_mb, 0);
+        let capped = RuntimePreferences {
+            js_heap_limit_mb: 1024,
+            ..RuntimePreferences::default()
+        };
+        let text = serde_json::to_string(&capped).unwrap();
+        let back: RuntimePreferences = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.js_heap_limit_mb, 1024);
     }
 }

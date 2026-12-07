@@ -28,6 +28,21 @@ pub(crate) fn release_point(event: &MouseUpEvent, window: &Window) -> Option<Poi
     Some(window.bounds().origin + event.position)
 }
 
+/// Where the pointer is on the screen now, or None when the platform does not tell.
+#[cfg(target_os = "macos")]
+pub(crate) fn pointer_now(_window: &Window) -> Option<Point<Pixels>> {
+    macos::pointer()
+}
+
+/// Where the pointer is on the screen now, or None when the platform does not tell.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn pointer_now(window: &Window) -> Option<Point<Pixels>> {
+    if on_wayland() {
+        return None;
+    }
+    Some(window.bounds().origin + window.mouse_position())
+}
+
 /// Where a window is on the screen, or None when the platform does not tell.
 #[cfg(target_os = "macos")]
 pub(crate) fn window_frame(window: &Window) -> Option<Bounds<Pixels>> {
@@ -38,6 +53,22 @@ pub(crate) fn window_frame(window: &Window) -> Option<Bounds<Pixels>> {
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn window_frame(window: &Window) -> Option<Bounds<Pixels>> {
     (!on_wayland()).then(|| window.bounds())
+}
+
+/// Where the pointer is now, measured from the window's top left corner, or None when the platform
+/// does not tell. It is asked of the system and not worked out from the window's mouse events: a
+/// page has a view of its own, and while the page has the keyboard that view is sent the mouse's
+/// moves, so the window hears of none of them.
+#[cfg(target_os = "macos")]
+pub(crate) fn pointer_in_window(window: &Window) -> Option<Point<Pixels>> {
+    macos::pointer_in_window(window)
+}
+
+/// Where the pointer is now, measured from the window's top left corner, or None when the platform
+/// does not tell.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn pointer_in_window(_window: &Window) -> Option<Point<Pixels>> {
+    None
 }
 
 #[cfg(target_os = "linux")]
@@ -71,6 +102,15 @@ mod macos {
         let location: NSPoint = unsafe { msg_send![class!(NSEvent), mouseLocation] };
         let y = primary_height() - location.y;
         Some(point(px(location.x as f32), px(y as f32)))
+    }
+
+    pub(super) fn pointer_in_window(window: &Window) -> Option<Point<Pixels>> {
+        let pointer = pointer()?;
+        let frame = frame(window)?;
+        Some(point(
+            pointer.x - frame.origin.x,
+            pointer.y - frame.origin.y,
+        ))
     }
 
     pub(super) fn frame(window: &Window) -> Option<Bounds<Pixels>> {

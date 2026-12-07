@@ -1,50 +1,24 @@
-use std::{
-    io::Write,
-    process::{Command, Stdio},
-};
+//! The vault's private notes in the desktop's keyring (the Secret Service on D-Bus), through
+//! `platform_linux`. Items carry the `service` and `account` attributes `secret-tool` used.
+#![cfg_attr(not(target_os = "linux"), allow(dead_code))]
+
+use platform_linux::secret_service;
 
 use super::SERVICE;
 
-fn attributes(account: &str) -> [&str; 4] {
-    ["service", SERVICE, "account", account]
-}
-
-/// The Secret Service gives no way to ask without reading.
+/// Only the search is made: the note is not read, and a locked keyring stays locked.
 pub(super) fn has(account: &str) -> bool {
-    read(account).is_some()
+    secret_service::exists(SERVICE, account).unwrap_or(false)
 }
 
 pub(super) fn read(account: &str) -> Option<Vec<u8>> {
-    let output = Command::new("secret-tool")
-        .arg("lookup")
-        .args(attributes(account))
-        .output()
-        .ok()?;
-    // `secret-tool` ends the value with a newline only when it writes to a terminal.
-    output.status.success().then_some(output.stdout)
+    secret_service::load(SERVICE, account).ok().flatten()
 }
 
 pub(super) fn save(account: &str, value: &[u8]) -> bool {
-    let Ok(mut child) = Command::new("secret-tool")
-        .args(["store", "--label=Sid memory vault"])
-        .args(attributes(account))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    let written = child
-        .stdin
-        .take()
-        .is_some_and(|mut input| input.write_all(value).is_ok());
-    child.wait().is_ok_and(|status| status.success()) && written
+    secret_service::store(SERVICE, account, "Sid memory vault", value).is_ok()
 }
 
 pub(super) fn delete(account: &str) {
-    let _ = Command::new("secret-tool")
-        .arg("clear")
-        .args(attributes(account))
-        .status();
+    let _ = secret_service::delete(SERVICE, account);
 }

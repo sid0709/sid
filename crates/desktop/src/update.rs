@@ -1,10 +1,18 @@
 //! Self-update for packaged builds. A newer GitHub release is downloaded for this platform,
-//! checked against the release's SHA256SUMS, unpacked, and swapped in once Sid has quit.
+//! checked against the release's SHA256SUMS, unpacked, and swapped in once Sid has quit. The
+//! checksums must carry a signature from the release key built into the app (`signature`), and
+//! the copy an update replaces is kept beside the new one so Sid can go back to it (`rollback`).
 //! Development builds carry no package marker, so they are never replaced.
 
 mod helper;
+mod record;
+mod rollback;
+mod signature;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use record::{Notice, Record};
+pub(crate) use rollback::{previous_copy, roll_back_on_exit};
 
 use std::{
     env, fs,
@@ -26,6 +34,13 @@ const PACKAGE_MARKER: &str = ".sid-package";
 const BUNDLE_ID: &str = "org.sid.browser";
 const MAX_TEXT_BYTES: u64 = 1_000_000;
 const MAX_ARCHIVE_BYTES: u64 = 1 << 30;
+/// How many redirects a request for a release's file follows: GitHub answers the address of a
+/// release asset with one, to the storage the file is served from.
+const REDIRECTS: u32 = 5;
+/// How long the small files of a release (its checksums and their signature) may take to arrive.
+const SMALL_FILE_TIME: Duration = Duration::from_secs(30);
+/// How long a release's archive may take to arrive.
+const ARCHIVE_TIME: Duration = Duration::from_secs(900);
 
 /// A newer release. `package` is set only when this running copy can be replaced in place.
 pub(crate) struct Available {
@@ -39,6 +54,17 @@ impl Available {
     }
 }
 
+/// This build's version.
+pub(crate) fn current_version() -> Option<Version> {
+    Version::parse(env!("CARGO_PKG_VERSION")).ok()
+}
+
+/// Whether this build checks release signatures, which it does when it was made with the release
+/// key. Without it an update is checked against its published checksums only.
+pub(crate) fn signatures_checked() -> bool {
+    signature::embedded_key().is_some()
+}
+
 /// A verified copy, unpacked and ready to replace the installed one.
 pub(crate) struct Staged {
     root: PathBuf,
@@ -49,6 +75,8 @@ pub(crate) struct Staged {
 struct Package {
     archive: Asset,
     checksums: Asset,
+    /// `SHA256SUMS.sig`, when the release has one.
+    signature: Option<Asset>,
     installed: PathBuf,
     executable: PathBuf,
 }
@@ -58,12 +86,13 @@ struct Asset {
     url: String,
 }
 
-/// Looks for a published release newer than this build. `Ok(None)` means this build is current
-/// or no release has been published yet.
-pub(crate) fn check() -> Result<Option<Available>, String> {
-    let current = Version::parse(env!("CARGO_PKG_VERSION"))
-        .map_err(|_| "Could not read this build’s version.")?;
-    let Some(release) = latest_release()? else {
+/// Looks for a published release newer than this build, over `agent`: a check goes out the way
+/// the profile's pages do (`AppRoute::agent`), whether a person asked for it in About or a
+/// profile's background check did. `Ok(None)` means this build is current or no release has been
+/// published yet.
+pub(crate) fn check_with(agent: &ureq::Agent) -> Result<Option<Available>, String> {
+    let current = current_version().ok_or("Could not read this build’s version.")?;
+    let Some(release) = latest_release(agent)? else {
         return Ok(None);
     };
     let tag = release["tag_name"]
@@ -80,22 +109,24 @@ pub(crate) fn check() -> Result<Option<Available>, String> {
     }))
 }
 
-/// Downloads this platform's archive, checks it against the release checksums, and unpacks it.
-pub(crate) fn download(update: &Available) -> Result<Staged, String> {
+/// Downloads this platform's archive over `agent`, which goes out the way the profile's pages do,
+/// checks the release checksums against the release key and the archive against the checksums,
+/// and unpacks it.
+pub(crate) fn download(update: &Available, agent: &ureq::Agent) -> Result<Staged, String> {
     let package = update
         .package
         .as_ref()
         .ok_or("This copy of Sid cannot be updated in place.")?;
+    // The checksums are believed only once the release key has signed them.
+    let sums = signed_checksums(agent, package, signature::embedded_key())?;
+    let expected = checksum_for(&sums, &package.archive.name)?;
     let base = updates_dir()?.join(update.version.to_string());
     if base.exists() {
         fs::remove_dir_all(&base).map_err(|_| "Could not clear an earlier update download.")?;
     }
     fs::create_dir_all(&base).map_err(|_| "Could not create the update folder.")?;
-
-    let sums = read_text(&package.checksums.url)?;
-    let expected = checksum_for(&sums, &package.archive.name)?;
     let archive = base.join(&package.archive.name);
-    download_to(&package.archive.url, &archive)?;
+    download_to(agent, &package.archive.url, &archive)?;
     if sha256_file(&archive)? != expected {
         let _ = fs::remove_file(&archive);
         return Err(
@@ -120,11 +151,69 @@ pub(crate) fn download(update: &Available) -> Result<Staged, String> {
     })
 }
 
+/// The release's `SHA256SUMS`, once its signature has been checked against `key`, which is the
+/// one built into this app. A build without a key takes the checksums as it always did.
+fn signed_checksums(
+    agent: &ureq::Agent,
+    package: &Package,
+    key: Option<&str>,
+) -> Result<String, String> {
+    let sums = read_bytes(
+        agent,
+        &package.checksums.url,
+        MAX_TEXT_BYTES,
+        "Sid release checksums",
+    )?;
+    let signature = package
+        .signature
+        .as_ref()
+        .map(|asset| {
+            read_bytes(
+                agent,
+                &asset.url,
+                signature::MAX_SIGNATURE_BYTES,
+                "Sid release signature",
+            )
+        })
+        .transpose()?;
+    believe(sums, signature.as_deref(), key)
+}
+
+/// `sums` as text, once `signature` has been checked against `key`. Without a key there is
+/// nothing to check against.
+fn believe(sums: Vec<u8>, signature: Option<&[u8]>, key: Option<&str>) -> Result<String, String> {
+    signature::check(key, &sums, signature).map_err(signature::Refusal::message)?;
+    String::from_utf8(sums).map_err(|_| "The Sid release checksums are invalid.".into())
+}
+
 /// Starts a helper that waits for this process to exit, swaps the installed copy, and starts Sid
-/// again. The caller quits Sid after this returns `Ok`.
+/// again. The caller quits Sid after this returns `Ok`. The copy it replaces stays beside the
+/// new one (on every system), so that Settings > About can offer to go back to it.
 pub(crate) fn install_on_exit(staged: &Staged) -> Result<(), String> {
-    let folder = staged
-        .installed
+    swap_on_exit(
+        &staged.installed,
+        &staged.root,
+        &staged.executable,
+        Swap::Install,
+    )
+}
+
+/// What the helper does with the copy it replaces.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Swap {
+    /// A newer copy goes in, and the one it replaces is kept beside it for going back.
+    Install,
+    /// The kept copy goes back in, and the one it replaces is deleted.
+    GoBack,
+}
+
+fn swap_on_exit(
+    installed: &Path,
+    incoming: &Path,
+    executable: &Path,
+    swap: Swap,
+) -> Result<(), String> {
+    let folder = installed
         .parent()
         .ok_or("Sid could not find its install folder.")?;
     probe_writable(folder)?;
@@ -137,38 +226,32 @@ pub(crate) fn install_on_exit(staged: &Staged) -> Result<(), String> {
         let script = updates.join("apply-update.ps1");
         fs::write(&script, helper::WINDOWS).map_err(|_| "Could not write the update helper.")?;
         let mut command = Command::new("powershell.exe");
-        command
-            .args([
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-WindowStyle",
-                "Hidden",
-                "-File",
-            ])
-            .arg(&script)
-            .arg("-ProcessId")
-            .arg(&pid)
-            .arg("-Installed")
-            .arg(&staged.installed)
-            .arg("-Staged")
-            .arg(&staged.root)
-            .arg("-Executable")
-            .arg(&staged.executable)
-            .arg("-Log")
-            .arg(&log);
+        // An update leaves the copy it replaces beside the new one; going back does not.
+        command.args(helper::windows_arguments(
+            &script,
+            &pid,
+            installed,
+            incoming,
+            executable,
+            &log,
+            swap == Swap::Install,
+        ));
         command
     } else {
         let script = updates.join("apply-update.sh");
-        fs::write(&script, helper::POSIX).map_err(|_| "Could not write the update helper.")?;
+        fs::write(&script, helper::posix()).map_err(|_| "Could not write the update helper.")?;
         let mut command = Command::new("/bin/sh");
         command
             .arg(&script)
             .arg(&pid)
-            .arg(&staged.installed)
-            .arg(&staged.root)
-            .arg(&staged.executable)
-            .arg(&log);
+            .arg(installed)
+            .arg(incoming)
+            .arg(executable)
+            .arg(&log)
+            .arg(match swap {
+                Swap::Install => "keep",
+                Swap::GoBack => "drop",
+            });
         command
     };
     command
@@ -200,11 +283,9 @@ fn detach(command: &mut Command) {
 #[cfg(not(any(unix, windows)))]
 fn detach(_command: &mut Command) {}
 
-fn latest_release() -> Result<Option<Value>, String> {
-    let mut response = match agent(Duration::from_secs(12), 0)
-        .get(LATEST_RELEASE)
+fn latest_release(agent: &ureq::Agent) -> Result<Option<Value>, String> {
+    let mut response = match get(agent, LATEST_RELEASE, None)
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "Sid")
         .call()
     {
         Ok(response) => response,
@@ -222,12 +303,20 @@ fn latest_release() -> Result<Option<Value>, String> {
     .map_err(|_| "GitHub returned an invalid release.".into())
 }
 
-fn agent(timeout: Duration, redirects: u32) -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(timeout))
-        .max_redirects(redirects)
-        .build()
-        .into()
+/// A request for `url` as Sid, over `agent`. The agent of a route follows no redirect
+/// (`AppRoute::agent`) and GitHub answers the address of a release's file with one, so up to
+/// `REDIRECTS` are followed for this request alone; `limit` is how long it may take, or the
+/// agent's own time when there is none.
+fn get(
+    agent: &ureq::Agent,
+    url: &str,
+    limit: Option<Duration>,
+) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
+    let mut config = agent.get(url).config().max_redirects(REDIRECTS);
+    if let Some(limit) = limit {
+        config = config.timeout_global(Some(limit));
+    }
+    config.build().header("User-Agent", "Sid")
 }
 
 fn package_for(release: &Value) -> Option<Package> {
@@ -237,6 +326,7 @@ fn package_for(release: &Value) -> Option<Package> {
     Some(Package {
         archive,
         checksums,
+        signature: asset(release, signature::SIGNATURE_ASSET),
         installed,
         executable,
     })
@@ -337,7 +427,7 @@ fn verify_root(root: &Path, version: &Version, executable: &Path) -> Result<(), 
     Ok(())
 }
 
-fn updates_dir() -> Result<PathBuf, String> {
+pub(crate) fn updates_dir() -> Result<PathBuf, String> {
     crate::app::data_dir()
         .map(|data| data.join("updates"))
         .map_err(|_| "Sid could not find its data folder.".into())
@@ -354,27 +444,24 @@ fn probe_writable(folder: &Path) -> Result<(), String> {
         })
 }
 
-fn read_text(url: &str) -> Result<String, String> {
-    let mut response = agent(Duration::from_secs(30), 5)
-        .get(url)
-        .header("User-Agent", "Sid")
+/// A small file of the release, called `what` in the messages, of at most `limit` bytes.
+fn read_bytes(agent: &ureq::Agent, url: &str, limit: u64, what: &str) -> Result<Vec<u8>, String> {
+    let mut response = get(agent, url, Some(SMALL_FILE_TIME))
         .call()
-        .map_err(|_| "Could not download the Sid release checksums.")?;
-    let mut text = String::new();
+        .map_err(|_| format!("Could not download the {what}."))?;
+    let mut bytes = Vec::new();
     response
         .body_mut()
         .with_config()
-        .limit(MAX_TEXT_BYTES)
+        .limit(limit)
         .reader()
-        .read_to_string(&mut text)
-        .map_err(|_| "The Sid release checksums are invalid.")?;
-    Ok(text)
+        .read_to_end(&mut bytes)
+        .map_err(|_| format!("The {what} could not be read."))?;
+    Ok(bytes)
 }
 
-fn download_to(url: &str, path: &Path) -> Result<(), String> {
-    let mut response = agent(Duration::from_secs(900), 5)
-        .get(url)
-        .header("User-Agent", "Sid")
+fn download_to(agent: &ureq::Agent, url: &str, path: &Path) -> Result<(), String> {
+    let mut response = get(agent, url, Some(ARCHIVE_TIME))
         .call()
         .map_err(|_| "Could not download the Sid update.")?;
     let mut file = fs::File::create(path).map_err(|_| "Could not save the Sid update.")?;

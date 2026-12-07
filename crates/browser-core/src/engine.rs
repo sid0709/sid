@@ -54,6 +54,29 @@ pub struct PageMenu {
     pub suggestions: Vec<String>,
     /// The video or audio under the pointer, if any.
     pub media: Option<PageMedia>,
+    /// The entries extensions added to this menu (`chrome.contextMenus`), which Chromium made and
+    /// which only Chromium can run: the engine keeps the menu's callback until one is chosen
+    /// (`Engine::run_page_menu_command`) or the menu is let go (`Engine::cancel_page_menu`).
+    pub extensions: Vec<PageMenuItem>,
+}
+
+/// An entry of a page menu that Chromium made for an extension.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PageMenuItem {
+    /// An entry that runs: `command` is Chromium's number for it, which the engine hands back.
+    Command {
+        command: i32,
+        label: String,
+        enabled: bool,
+        /// A check box or radio button that is on.
+        checked: bool,
+    },
+    Separator,
+    /// Entries under a title (an extension that adds several is shown under its name).
+    Submenu {
+        label: String,
+        items: Vec<PageMenuItem>,
+    },
 }
 
 /// A video or audio element the page menu was opened on, and its state.
@@ -109,6 +132,12 @@ pub enum BrowserShortcut {
     BookmarkAllTabs,
     BookmarksBar,
     TaskManager,
+    /// Developer Tools beside the page: open them, or close them.
+    DevTools,
+    /// Developer Tools on their console.
+    DevToolsConsole,
+    /// Developer Tools' switch for picking an element out of the page.
+    InspectElements,
     /// ⌘1 to ⌘8 select the tab at that place in the strip; ⌘9 the last one (`9`).
     SelectTab(u8),
 }
@@ -139,6 +168,14 @@ pub enum EngineEvent {
         tab: TabId,
         address: String,
     },
+    /// A page the dangerous-site lists name was about to open in a tab, and was stopped;
+    /// `address` is where the tab was headed. The shell shows the warning page instead.
+    Dangerous {
+        tab: TabId,
+        address: String,
+        threat: crate::Threat,
+        source: crate::ThreatSource,
+    },
     /// HTTPS-first asked for a page over HTTPS and that failed; `address` is its HTTP address.
     HttpsUnavailable {
         tab: TabId,
@@ -159,8 +196,8 @@ pub enum EngineEvent {
     OpenLink(TabId, String, LinkTarget),
     /// Whether the page is playing sound from an audio or video output stream.
     Audible(TabId, bool),
-    /// The page's renderer process ended unexpectedly.
-    Crashed(TabId),
+    /// The page needs a new renderer before it can be shown again.
+    RendererTerminated(TabId, RendererExit),
     /// A page opened a popup (`window.open`, a link with a target) that the engine keeps as a
     /// page of its own, so that it can still talk to its opener. `tab` is an id the window
     /// reserved ahead with `Tabs::reserve_id`; the page is taken in when that tab is shown.
@@ -172,9 +209,15 @@ pub enum EngineEvent {
     },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RendererExit {
+    Crash,
+    MemoryEviction,
+}
+
 #[derive(Debug)]
 pub struct PermissionPrompt {
     pub id: u64,
     pub origin: String,
-    pub description: String,
+    pub descriptions: Vec<&'static str>,
 }

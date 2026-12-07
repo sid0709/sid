@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="browser_import_added">
+        <item quantity="one">Added %1$d bookmark</item>
+        <item quantity="other">Added %1$d bookmarks</item>
+    </plurals>
+    <plurals name="browser_tabs_button">
+        <item quantity="one">Show tabs, %1$d tab open</item>
+        <item quantity="other">Show tabs, %1$d tabs open</item>
+    </plurals>
+    <plurals name="menu_shields_blocked">
+        <item quantity="one">%1$d request blocked on this page</item>
+        <item quantity="other">%1$d requests blocked on this page</item>
+    </plurals>
+</resources>

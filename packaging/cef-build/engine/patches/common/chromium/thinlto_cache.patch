@@ -1,0 +1,29 @@
+diff --git build/config/compiler/BUILD.gn build/config/compiler/BUILD.gn
+--- build/config/compiler/BUILD.gn
++++ build/config/compiler/BUILD.gn
+@@ -788,10 +788,21 @@ config("compiler") {
+     ]
+ 
+     if (thin_lto_enable_cache) {
+-      # Limit the size of the ThinLTO cache to the lesser of 10% of
+-      # available disk space, 40GB and 100000 files.
+-      cache_policy =
+-          "cache_size=10%:cache_size_bytes=40g:cache_size_files=100000"
++      if (is_apple) {
++        # Sid: lld for Mac prunes the cache before it hard-links the link's
++        # own entries into `-object_path_lto` for dsymutil, and copies each
++        # entry the pruning took. The cap below, 10% of the cache and the free
++        # disk together, was 6 GB on a Mac with 60 GB free, against 40 GB of
++        # entries in the framework's official link: that link needed twice
++        # their room and ran out of disk. Hold one link's entries instead.
++        cache_policy =
++            "cache_size=100%:cache_size_bytes=48g:cache_size_files=100000"
++      } else {
++        # Limit the size of the ThinLTO cache to the lesser of 10% of
++        # available disk space, 40GB and 100000 files.
++        cache_policy =
++            "cache_size=10%:cache_size_bytes=40g:cache_size_files=100000"
++      }
+       cache_dir = rebase_path("$root_out_dir/thinlto-cache", root_build_dir)
+       if (is_win) {
+         ldflags += [

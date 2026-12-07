@@ -2,7 +2,7 @@ mod inventory;
 
 use browser_core::{InternalUrl, SitePermission, site_origin};
 
-use super::{PageSnapshot, controls::*};
+use super::{PageSnapshot, controls::*, esc};
 
 pub(super) fn site_settings(url: &InternalUrl, snap: &PageSnapshot) -> String {
     let origin = url::form_urlencoded::parse(url.query.as_bytes())
@@ -12,14 +12,14 @@ pub(super) fn site_settings(url: &InternalUrl, snap: &PageSnapshot) -> String {
         return inventory::site(snap, &origin);
     }
     let profile = card(&row(
-        &format!("Choices of the profile {}", snap.profile_name),
+        phrase("Choices of the profile {}", &[&snap.profile_name]),
         "Each profile keeps its own site choices.",
         "",
     ));
     // Sites ask before they use a device and choose which one then; whether Sid may use one at
     // all is the system's to say.
     let system = cfg!(any(target_os = "macos", target_os = "windows"));
-    let device = |title: &str, key: &str| {
+    let device = |title: &'static str, key: &str| {
         let control = if system {
             submit("system-pane", key, "content", "Open System Settings")
         } else {
@@ -124,8 +124,9 @@ fn permission_defaults(snap: &PageSnapshot) -> String {
         let allow = if kind == SitePermission::Sound { "Allow" } else { "Ask" };
         let blocked = snap.site.blocked.contains(&kind);
         let buttons = format!(
-            r#"<form class="segment" aria-label="{label}" method="post" action="{}"><!--sid-form-token-->{}<button name="value" value="on" aria-pressed="{}">{allow}</button><button name="value" value="off" aria-pressed="{blocked}">Don’t allow</button></form>"#,
-            action("site-default", "content"), hidden("kind", key), !blocked,
+            r#"<form class="segment" aria-label="{}" method="post" action="{}"><!--sid-form-token-->{}<button name="value" value="on" aria-pressed="{}">{}</button><button name="value" value="off" aria-pressed="{blocked}">{}</button></form>"#,
+            esc(crate::locale::t(label)), action("site-default", "content"), hidden("kind", key), !blocked,
+            esc(crate::locale::t(allow)), esc(crate::locale::t("Don’t allow")),
         );
         row(label, "", &buttons)
     }).collect()

@@ -1,0 +1,22 @@
+# AppArmor profile for Sid, installed by the deb and rpm packages as /etc/apparmor.d/sid.
+#
+# Why it exists: Chromium (and so Sid) starts its renderer, GPU and utility processes inside
+# unprivileged user namespaces. Ubuntu 23.10 and later (24.04 is the first LTS) restrict that
+# for programs that no profile names (kernel.apparmor_restrict_unprivileged_userns=1), and the
+# browser then stops with "No usable sandbox!". This profile names Sid's real binary and gives it
+# the `userns` permission; apart from that it confines nothing (flags=(unconfined)), the same shape
+# as the profiles Chrome and Chromium's own documentation use. Sid never runs with --no-sandbox.
+#
+# The package scripts install this file only when AppArmor's 4.0 ABI exists on the machine
+# (/etc/apparmor.d/abi/4.0); older systems have no restriction and could not parse the `abi` line.
+#
+# Change it without touching this file: put extra rules in /etc/apparmor.d/local/sid.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile sid /opt/sid/sid flags=(unconfined) {
+  userns,
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/sid>
+}

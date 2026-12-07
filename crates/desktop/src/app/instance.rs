@@ -16,7 +16,7 @@ use std::{
 
 use super::command_line::Launch;
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 pub(super) mod keeper;
 #[cfg(target_os = "windows")]
 mod pipe;

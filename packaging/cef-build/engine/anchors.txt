@@ -1,0 +1,95 @@
+# Functions, types and files of Chromium and CEF that Sid's own C++ (src/, include/) and the hook lines of its patches rely on, as they
+# are in the version `check_patches.py` is run for. One per line: `path :: regex` (a Chromium path, or `cef/...` for CEF's own repository).
+# A regex that no longer matches means the API moved: read the new header, change Sid's code, then change the line here. Paths in other
+# repositories (third_party/skia, icu, ...) cannot be fetched with chromium/src and are skipped.
+#
+# CEF: what finds a page and the thread it runs on
+cef/libcef/browser/browser_host_base.h :: GetBrowserForBrowserId
+cef/libcef/browser/browser_host_base.h :: content::WebContents\* GetWebContents\(\)
+cef/libcef/browser/thread_util.h :: CEF_CURRENTLY_ON_UIT
+cef/libcef/features/BUILD.gn :: ENABLE_CEF
+cef/libcef_dll/libcef.lst :: global: cef_\*;
+cef/BUILD.gn :: source_set\("libcef_static"\)
+cef/BUILD.gn :: libcef\.lst
+#
+# Extension actions (sid_extension_actions.cc)
+chrome/browser/extensions/extension_action_runner.h :: ExtensionAction::ShowAction RunAction\(
+chrome/browser/extensions/extension_action_runner.h :: static ExtensionActionRunner\* GetForWebContents
+chrome/browser/extensions/extension_action_dispatcher.h :: virtual void OnExtensionActionUpdated
+chrome/browser/extensions/extension_action_dispatcher.h :: virtual void OnShuttingDown
+chrome/browser/extensions/extension_action_dispatcher.h :: static ExtensionActionDispatcher\* Get\(
+chrome/browser/extensions/extension_action_dispatcher.h :: void AddObserver\(Observer\* observer\)
+chrome/browser/extensions/extension_action_dispatcher.h :: void RemoveObserver\(Observer\* observer\)
+extensions/browser/extension_action.h :: std::string GetDisplayBadgeText\(
+extensions/browser/extension_action.h :: SkColor GetBadgeBackgroundColor\(
+extensions/browser/extension_action.h :: SkColor GetBadgeTextColor\(
+extensions/browser/extension_action.h :: gfx::Image GetExplicitlySetIcon\(
+extensions/browser/extension_action.h :: GURL GetPopupUrl\(
+extensions/browser/extension_action.h :: bool HasPopup\(
+extensions/browser/extension_action.h :: bool GetIsVisible\(
+extensions/browser/extension_action.h :: std::string GetTitle\(
+extensions/browser/extension_action.h :: ActionInfo::Type action_type\(\)
+extensions/browser/extension_action.h :: kToggleSidePanel
+extensions/common/api/extension_action/action_info.h :: enum class Type
+extensions/common/api/extension_action/action_info.h :: kAction
+extensions/common/api/extension_action/action_info.h :: kBrowser
+extensions/common/api/extension_action/action_info.h :: kPage
+extensions/browser/extension_action_manager.h :: static ExtensionActionManager\* Get\(
+extensions/browser/extension_action_manager.h :: ExtensionAction\* GetExtensionAction\(
+extensions/browser/extension_registry.h :: enabled_extensions\(\)
+chrome/browser/extensions/extension_tab_util.h :: static int GetTabId\(
+ui/gfx/image/image.h :: As1xPNGBytes\(
+ui/gfx/image/image.h :: bool IsEmpty\(
+base/base64.h :: std::string Base64Encode\(span<const uint8_t> input\)
+base/memory/ref_counted_memory.h :: AsSpan\(\)
+base/json/json_writer.h :: std::optional<std::string> WriteJson\(
+base/values.h :: class BASE_EXPORT GSL_OWNER DictValue
+base/values.h :: class BASE_EXPORT GSL_OWNER ListValue
+content/public/browser/web_contents_observer.h :: virtual void WebContentsDestroyed\(
+#
+# The owner of an extension popup (extension_current_window.patch, sid_extension_actions.cc)
+chrome/browser/extensions/chrome_extension_function_details.h :: GetCurrentWindowController
+chrome/browser/extensions/chrome_extension_function_details.cc :: ChromeExtensionFunctionDetails::GetCurrentWindowController
+chrome/browser/extensions/api/tabs/windows_util.cc :: bool GetControllerFromWindowID\(
+extensions/browser/extension_function.h :: GetSenderWebContents
+chrome/browser/extensions/browser_extension_window_controller.h :: static BrowserExtensionWindowController\* From\(
+components/tabs/public/tab_interface.h :: static TabInterface\* MaybeGetFromContents\(
+components/tabs/public/tab_interface.h :: virtual BrowserWindowInterface\* GetBrowserWindowInterface\(\) = 0
+chrome/browser/ui/browser_window/public/browser_window_interface.h :: IsDeleteScheduled
+#
+# Fingerprint (sid_identity.cc and the per-system font filters)
+base/json/json_reader.h :: ReadDict\(
+base/strings/string_number_conversions.h :: HexStringToUInt64\(
+ui/gfx/skia_span_util.h :: SkPixmapToWritableSpan
+ui/gfx/skia_span_util.h :: SkPixmapToSpan
+ui/gfx/skia_span_util.h :: MakeSkDataFromSpanWithCopy
+third_party/blink/renderer/platform/audio/audio_channel.h :: MutableSpan
+third_party/blink/renderer/platform/audio/audio_channel.h :: IsSilent
+third_party/blink/renderer/platform/wtf/text/wtf_string.h :: String FromUTF8|FromUtf8
+ui/gfx/geometry/size.h :: constexpr Size\(int
+ui/gfx/geometry/rect.h :: class .*\bRect \{
+third_party/blink/renderer/platform/platform_export.h :: PLATFORM_EXPORT
+# Not checked here, in other repositories: Skia's SkImages::RasterFromData and ICU's TimeZone::adoptDefault.
+#
+# permission_os_step.patch: the second step of a page's permission element
+chrome/browser/permissions/system/system_permission_settings.h :: OpenSystemSettings
+chrome/browser/permissions/system/system_permission_settings.h :: CanPrompt
+chrome/browser/permissions/system/system_permission_settings.h :: IsDenied
+chrome/browser/permissions/system/system_permission_settings.h :: Request\(
+components/permissions/embedded_permission_prompt_flow_model.h :: kOsSystemSettings
+components/permissions/embedded_permission_prompt_flow_model.h :: kOsPrompt
+components/permissions/permission_prompt.h :: AdvanceOrFinalizeEmbeddedPromptFlow
+components/permissions/permission_prompt.h :: GetEmbeddedPromptFlowModel
+#
+# framework_thinlto.patch, thinlto_cache.patch: Chromium's own build settings they name
+build/config/compiler/BUILD.gn :: config\("thinlto_optimize_max"\)
+build/config/compiler/BUILD.gn :: config\("thinlto_optimize_default"\)
+build/config/compiler/BUILD.gn :: thin_lto_enable_cache
+#
+# Hooks in Blink and Chromium that call into sid_identity.h (the files exist; the patches themselves are applied by the check)
+third_party/blink/renderer/core/timezone/timezone_controller.cc :: TimeZoneController::Init
+third_party/blink/renderer/core/frame/navigator_concurrent_hardware.cc :: hardwareConcurrency
+third_party/blink/renderer/core/frame/screen.cc :: Screen::GetRect
+third_party/blink/renderer/modules/webaudio/realtime_analyser.cc :: GetFloatFrequencyData
+third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.cc :: kUnmaskedRendererWebgl
+base/check.cc :: GetDumpSeverity

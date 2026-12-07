@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use browser_core::{GroupColor, LinkTarget, NavigationCommand, TabId};
 use engine_cef::Viewport;
-use gpui::{Context, Modifiers, Window};
+use gpui::{Context, Modifiers, Pixels, Point, Window};
 use raw_window_handle::HasWindowHandle;
 
 use super::BrowserWindow;
@@ -33,9 +33,15 @@ impl BrowserWindow {
         match target {
             LinkTarget::Window => self.open_urls_in_window(vec![address], false, window, cx),
             LinkTarget::Background | LinkTarget::Foreground => {
-                let id = self.tabs.open_after(source, address.clone());
+                // A tab opened behind leaves the picked tabs picked.
+                let id = self.tabs.keep_selection(|tabs| {
+                    let id = tabs.open_after(source, address.clone());
+                    if target == LinkTarget::Background {
+                        tabs.activate(source);
+                    }
+                    id
+                });
                 if target == LinkTarget::Background {
-                    self.tabs.activate(source);
                     self.preload_link(id, &address, window);
                 }
                 self.selection_changed(window, cx);
@@ -43,25 +49,58 @@ impl BrowserWindow {
         }
     }
 
-    /// A click on a tab. A plain click selects the tab, ⌘ click adds or removes it from the
-    /// selection, and ⇧ click selects the range from the active tab.
-    pub(crate) fn click_tab(
+    /// A press on a tab, as in Chrome. A plain press picks the tab alone and shows it, ⌘ adds the
+    /// tab to the picked ones or takes it out, ⇧ picks the tabs from the anchor to it, and ⇧⌘ adds
+    /// those to the picked ones. A press on one of several picked tabs changes nothing yet, so
+    /// that a drag takes them all along; letting go without a drag ends the picking (`click_tab`).
+    pub(crate) fn press_tab(
         &mut self,
         id: TabId,
+        position: Point<Pixels>,
         modifiers: Modifiers,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if modifiers.shift {
-            self.tabs.extend_selection(id);
-        } else if toggles_selection(modifiers) {
+        let adds = toggles_selection(modifiers);
+        if modifiers.shift && adds {
+            let order = self.shown_tab_order();
+            self.tabs.add_selection_range_in(&order, id);
+        } else if modifiers.shift {
+            let order = self.shown_tab_order();
+            self.tabs.extend_selection_in(&order, id);
+        } else if adds {
             self.tabs.toggle_selection(id);
         } else {
-            self.tabs.clear_selection();
-            self.activate(id, window, cx);
+            let picked = self.tabs.is_selected(id);
+            self.note_press(id, position, picked);
+            if !picked {
+                self.show_only(id, window, cx);
+            }
             return;
         }
-        cx.notify();
+        self.note_press(id, position, false);
+        self.dismiss_popup();
+        self.selection_changed(window, cx);
+        // The keyboard is the window's, so that Escape ends the picking and does not reach the page.
+        self.engine.focus(false);
+        window.focus(&self.page_focus);
+    }
+
+    /// The button let go on a tab it was pressed on, with no drag between. A press that picked or
+    /// showed a tab has done its work; one on a picked tab ends the picking now.
+    pub(crate) fn click_tab(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        if self.end_press(id) != Some(false) {
+            self.show_only(id, window, cx);
+        }
+    }
+
+    /// Picks only this tab and shows it.
+    pub(crate) fn show_only(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tabs.select_only(id) {
+            self.dismiss_popup();
+            self.selection_changed(window, cx);
+            self.focus_page(window);
+        }
     }
 
     /// Starts a link opened in the background, so that it loads while the page in front stays
@@ -98,6 +137,17 @@ impl BrowserWindow {
         self.tabs.rename_group(&group, title);
     }
 
+    /// ⌘W and File > Close Tab, as Chrome has them: every picked tab closes when several are picked,
+    /// else the tab in front.
+    pub(crate) fn close_for_shortcut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids = self.tabs.close_shortcut_targets();
+        match ids.as_slice() {
+            [] => {}
+            [id] => self.close(*id, window, cx),
+            _ => self.close_tabs(&ids, window, cx),
+        }
+    }
+
     /// Closes tabs and releases their pages. Each one goes to the recently closed list.
     pub(crate) fn close_tabs(
         &mut self,
@@ -110,6 +160,64 @@ impl BrowserWindow {
         if self.change_tabs(|tabs| tabs.close_tabs(ids)) > 0 {
             self.release_tabs(ids, window, cx);
         }
+    }
+
+    /// Opens a copy of each of the tabs, each right after its original, as Duplicate does.
+    pub(crate) fn duplicate_tabs(
+        &mut self,
+        ids: &[TabId],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        for id in self.tabs.strip_order() {
+            if ids.contains(&id) {
+                self.tabs.duplicate(id);
+            }
+        }
+        self.close_popup(window, cx);
+        self.selection_changed(window, cx);
+    }
+
+    /// Pins the tabs, or lets them go. They stay picked.
+    pub(crate) fn pin_tabs(
+        &mut self,
+        ids: &[TabId],
+        pinned: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.tabs.pin_tabs(ids, pinned);
+        self.close_popup(window, cx);
+    }
+
+    /// Loads the pages of the tabs again. A tab with no page loaded has nothing to load.
+    pub(crate) fn reload_tabs(
+        &mut self,
+        ids: &[TabId],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        for id in ids {
+            self.engine.command(*id, NavigationCommand::Reload);
+        }
+        self.close_popup(window, cx);
+    }
+
+    /// Asks for the name of a folder that will hold a bookmark for each of the tabs, or for every
+    /// tab of the window when `only` is empty.
+    pub(crate) fn begin_bookmark_tabs(
+        &mut self,
+        only: Vec<TabId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.tab_drag.bookmark_only = only;
+        self.begin_input(
+            crate::chrome::popup::Popup::BookmarkTabs,
+            "Bookmarked Tabs",
+            window,
+            cx,
+        );
     }
 
     /// Drops what the window keeps for tabs that have left the tab strip.
@@ -272,27 +380,22 @@ impl BrowserWindow {
         self.focus_address(window, cx);
     }
 
-    /// Loads a crashed page again.
-    pub(crate) fn reload_crashed(
-        &mut self,
-        id: TabId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.tabs.clear_crashed(id);
+    /// Loads a page again after its renderer exited.
+    pub(crate) fn reload_terminated_renderer(&mut self, id: TabId) {
+        self.tabs.clear_renderer_exit(id);
         self.engine.command(id, NavigationCommand::Reload);
-        self.focus_page(window);
-        cx.notify();
     }
 
-    pub(crate) fn shows_crash_page(&self) -> bool {
-        self.tabs.active().is_some_and(|tab| tab.crashed)
+    pub(crate) fn shows_renderer_exit_page(&self) -> bool {
+        self.tabs
+            .active()
+            .is_some_and(|tab| tab.renderer_exit.is_some())
     }
 
     /// Writes the window's session to disk when its tabs have changed, at most every two seconds.
     pub(super) fn checkpoint_session(&mut self) {
         const EVERY: Duration = Duration::from_secs(2);
-        if self.closing || self.kind.is_private() || self.disk.is_none() {
+        if self.closing || self.kind.is_private() || self.web_app.is_some() || self.disk.is_none() {
             return;
         }
         if self
@@ -311,6 +414,11 @@ impl BrowserWindow {
             && let Some(disk) = &self.disk
         {
             disk.checkpoint(session);
+            if self.profile.preferences.account.sync.contains("tabs")
+                && let Some(account) = &self.account
+            {
+                account.nudge_sync();
+            }
         }
         self.last_checkpoint = Some((Instant::now(), key));
     }
@@ -321,8 +429,8 @@ impl BrowserWindow {
         let performance = &self.profile.preferences.performance;
         // An agent run may be using a background tab, so nothing is discarded while one runs.
         let running = self.sidebar.has_run() || self.full_run.is_some();
-        if performance.discard_after_hours > 0 && !running {
-            let after = Duration::from_secs(u64::from(performance.discard_after_hours) * 3600);
+        // The shorter of the limit in hours and the one in minutes decides.
+        if let Some(after) = performance.discard_after().filter(|_| !running) {
             self.engine.discard_idle_tabs(after, |id, address| {
                 self.tabs
                     .iter()
@@ -342,9 +450,10 @@ impl BrowserWindow {
             return;
         }
         self.last_archive_check = Some(Instant::now());
-        let stale = self
+        let mut stale = self
             .tabs
             .stale_tabs(self.clock.date().to_julian_day(), days);
+        stale.retain(|id| !self.background_run_owns(*id));
         if !stale.is_empty() && self.change_tabs(|tabs| tabs.close_tabs(&stale)) > 0 {
             self.release_tabs(&stale, window, cx);
         }

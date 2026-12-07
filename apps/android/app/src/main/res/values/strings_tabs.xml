@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tab switcher, new tab page, link sheet and prompt dialogs (prefixes tabs_, newtab_, link_, prompt_). -->
+<resources>
+    <!-- Tab switcher -->
+    <string name="tabs_new_tab_title">New tab</string>
+    <string name="tabs_switch_regular">Tabs %1$d</string>
+    <string name="tabs_switch_private">Private %1$d</string>
+    <string name="tabs_close_tab">Close %1$s</string>
+    <string name="tabs_move_to_start">Move to start</string>
+    <string name="tabs_close_all">Close all</string>
+    <string name="tabs_close_all_title">Close all tabs?</string>
+    <string name="tabs_close_all_private_title">Close all private tabs?</string>
+    <string name="tabs_reopen_closed">Reopen closed tab</string>
+    <string name="tabs_empty_regular">No open tabs.</string>
+    <string name="tabs_empty_private_title">No private tabs</string>
+    <string name="tabs_empty_private_message">Private tabs do not save your history, cookies or site data.</string>
+
+    <!-- New tab page -->
+    <string name="newtab_search_hint">Search or type a web address</string>
+    <string name="newtab_site_options">Site options</string>
+    <string name="newtab_bookmarks">Bookmarks</string>
+    <string name="newtab_history">History</string>
+    <string name="newtab_reading_list">Reading list</string>
+    <string name="newtab_downloads">Downloads</string>
+    <string name="newtab_private_title">Private browsing</string>
+    <string name="newtab_private_not_saved">Your history, cookies and site data from private tabs are not saved. They are erased when you close all private tabs.</string>
+    <string name="newtab_private_kept">Downloads and bookmarks you make are kept.</string>
+    <string name="newtab_private_visible">The sites you visit, your network and your internet provider can still see your activity.</string>
+
+    <!-- Link and image sheet -->
+    <string name="link_share_link">Share link</string>
+    <string name="link_download_image">Download image</string>
+    <string name="link_open_image_in_new_tab">Open image in new tab</string>
+    <string name="link_section_link">Link</string>
+    <string name="link_section_image">Image</string>
+
+    <!-- Permission prompt and download warning -->
+    <string name="prompt_permission_title">Permission request</string>
+    <string name="prompt_permission_message">%1$s wants to use your %2$s.</string>
+    <string name="prompt_permission_generic">%1$s wants to use a feature of your device.</string>
+    <string name="prompt_permission_camera">camera</string>
+    <string name="prompt_permission_microphone">microphone</string>
+    <string name="prompt_permission_location">location</string>
+    <string name="prompt_list_two">%1$s and %2$s</string>
+    <string name="prompt_list_three">%1$s, %2$s and %3$s</string>
+    <string name="prompt_permission_remember">Remember for this site</string>
+    <string name="prompt_download_title">Download this file?</string>
+    <string name="prompt_download_from">From %1$s</string>
+    <string name="prompt_download_dangerous">This type of file can harm your device. Only download it if you trust the site.</string>
+    <string name="prompt_download_insecure">This file is sent over an insecure connection, so it could be changed on the way.</string>
+    <string name="prompt_download_confirm">Download</string>
+</resources>

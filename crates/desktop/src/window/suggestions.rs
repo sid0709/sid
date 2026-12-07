@@ -435,6 +435,27 @@ impl BrowserWindow {
         self.submit_agent(window, cx);
     }
 
+    /// The start page's Ask button: what was typed in its box goes to the agent and the box is
+    /// emptied; with nothing typed, the agent panel opens.
+    pub(crate) fn ask_from_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kind.is_private() {
+            return;
+        }
+        let text = self.home_search.read(cx).text().trim().to_owned();
+        if !self.sidebar.open {
+            self.toggle_agent(window, cx);
+        }
+        if text.is_empty() {
+            return;
+        }
+        self.home_search
+            .update(cx, |input, cx| input.set_text("", cx));
+        self.sidebar
+            .input
+            .update(cx, |input, cx| input.set_text(text, cx));
+        self.submit_agent(window, cx);
+    }
+
     /// The Ask button: a question typed in the address bar goes to the agent, otherwise the
     /// agent panel opens as before.
     pub(crate) fn ask_from_toolbar(&mut self, window: &mut Window, cx: &mut Context<Self>) {

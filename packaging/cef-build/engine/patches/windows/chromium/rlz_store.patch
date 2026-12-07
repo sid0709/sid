@@ -1,0 +1,19 @@
+diff --git rlz/win/lib/rlz_value_store_registry.cc rlz/win/lib/rlz_value_store_registry.cc
+--- rlz/win/lib/rlz_value_store_registry.cc
++++ rlz/win/lib/rlz_value_store_registry.cc
+@@ -42,9 +42,12 @@ namespace {
+ //
+ // The server does not care about any of these constants.
+ //
+-const char kLibKeyName[]               = "Software\\Google\\Common\\Rlz";
+-const wchar_t kGoogleKeyName[]         = L"Software\\Google";
+-const wchar_t kGoogleCommonKeyName[]   = L"Software\\Google\\Common";
++// Sid: a separate browser keeps its data under its own key. RLZ stays built
++// (CEF requires it on Windows, for the Widevine storage id), but this store
++// is not Google Chrome's to share.
++const char kLibKeyName[]               = "Software\\SID\\Common\\Rlz";
++const wchar_t kGoogleKeyName[]         = L"Software\\SID";
++const wchar_t kGoogleCommonKeyName[]   = L"Software\\SID\\Common";
+ const char kRlzsSubkeyName[]           = "RLZs";
+ const char kEventsSubkeyName[]         = "Events";
+ const char kStatefulEventsSubkeyName[] = "StatefulEvents";

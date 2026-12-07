@@ -9,7 +9,7 @@
 | [Install Chrome Web Store extensions](#cust-cws) | 🟡 | ✅ | ✅ | ✅ | — | — | ✅ | ✅ |
 | [Own add-on store (Firefox AMO, Safari App Store extensions, Edge Add-ons)](#cust-own_addons) | — | — | ✅ | ✅ | ✅ | ✅ | — | ❔ |
 | [Manage / enable / remove extensions](#cust-ext_manage) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Pin extension buttons to the toolbar](#cust-ext_pin) | — | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Pin extension buttons to the toolbar](#cust-ext_pin) | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Installable or custom themes](#cust-themes) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ❔ |
 | [Light and dark appearance](#cust-dark) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Accent color / per-profile color](#cust-accent) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
@@ -18,8 +18,8 @@
 | [Remap keyboard shortcuts](#cust-shortcuts) | ✅ | 🟡 | 🟡 | ❔ | 🟡 | ✅ | ✅ | ✅ |
 | [Side panel for tools / web apps / bookmarks](#cust-side_panel) | ✅ | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | 🟡 |
 | [Default fonts and font size](#cust-fonts) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
-| [Mouse gestures (beyond swipe back/forward)](#cust-gestures) | — | — | 🧩 | 🟡 | 🟡 | 🧩 | — | ❔ |
-| **Score** | **69** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
+| [Mouse gestures (beyond swipe back/forward)](#cust-gestures) | 🟡 | — | 🧩 | 🟡 | 🟡 | 🧩 | — | ❔ |
+| **Score** | **77** | **77** | **92** | **85** | **65** | **88** | **85** | **69** |
 
 ## Details
 
@@ -31,7 +31,7 @@
 
 `cust.cws`
 
-- **Sid** 🟡 Partial: The extensions menu opens the Web Store in a separate Chrome runtime window. Whether extensions work in normal tabs is unverified ([`crates/engine-cef/src/runtime/extensions.rs:42`](../../../crates/engine-cef/src/runtime/extensions.rs#L42))
+- **Sid** 🟡 Partial: Built, not run: in a Chrome-style tab (the default on macOS and Windows) the Web Store installs as in Chrome, with Chrome's own install prompt; Sid rewords the Store's button to "Add to Sid" ("Sid에 추가" in Korean) with a script that also reads inside shadow roots, and gives the original words back to an agent; not in private windows. Whether the install prompt and the "installed" bubble show without Chrome's toolbar needs a run, and there is no Sid-side CRX installer: a CRX or an unpacked folder goes in through `chrome://extensions`. Linux has no Chrome style (2026-12-06) ([`crates/engine-cef/src/extensions/store.rs`](../../../crates/engine-cef/src/extensions/store.rs), [`crates/engine-cef/src/extensions/store_words.js`](../../../crates/engine-cef/src/extensions/store_words.js), [`docs/chrome-runtime.md`](../../chrome-runtime.md), [`progress/chrome-runtime.md`](../progress/chrome-runtime.md))
 - **sid-browser** ✅ Yes: The web store button changes to "Add to Sid" for installation. Extension popups, toolbar and side panel require the own engine (`apps/macos/Sources/App/Browser/BrowserModel.swift:468@ff2938f8`, `engine/README.md:43`)
 - **Chrome** ✅ Yes: Chrome Web Store supported by default (Manifest V3, V2 ended) †
 - **Edge** ✅ Yes: Install after 'Allow extensions from other stores'. MV2 being gradually disabled from 2026-08 (target year end, enterprise early 2027) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/08/07/moving-the-microsoft-edge-extensions-ecosystem-forward-with-manifest-version-3/>))
@@ -46,7 +46,7 @@
 
 `cust.own_addons`
 
-- **Sid** — No: No add-on store of its own
+- **Sid** — No: No add-on store of its own. Not required: owner decision, 2026-12-06
 - **sid-browser** — No: No extension ecosystem of its own (agent skills and plugins are separate)
 - **Chrome** ✅ Yes: Its own store is the Chrome Web Store †
 - **Edge** ✅ Yes: Microsoft Edge Add-ons store †
@@ -61,7 +61,7 @@
 
 `cust.ext_manage`
 
-- **Sid** 🟡 Partial: Opens chrome://extensions in a separate window; list, details and shortcuts ([`crates/desktop/src/chrome/popup/toolbar/extensions.rs:8`](../../../crates/desktop/src/chrome/popup/toolbar/extensions.rs#L8))
+- **Sid** 🟡 Partial: Built, not run: Settings > Extensions lists every extension of the profile (name in its own language, version, description, on or off, pinned, allowed in private windows, unpacked, what it may do in plain words and which sites it reads) with Details and Pin buttons; Manage, Details and Shortcuts open Chromium's own `chrome://extensions` in a tab, which has every control (switch, remove, errors, Developer mode, Load unpacked, site access, shortcuts). With the Chrome runtime switched off, and always on Linux, pages are as before and Settings says extensions are not running (2026-12-06) ([`crates/engine-cef/src/extensions/records.rs`](../../../crates/engine-cef/src/extensions/records.rs), [`crates/desktop/src/chrome/popup/toolbar/extensions.rs:8`](../../../crates/desktop/src/chrome/popup/toolbar/extensions.rs#L8), [`progress/chrome-runtime.md`](../progress/chrome-runtime.md))
 - **sid-browser** ✅ Yes: sid://extensions (Chromium extension management page) (`apps/macos/Sources/App/Browser/SidPages.swift:54@ff2938f8`)
 - **Chrome** ✅ Yes: chrome://extensions: enable/disable, remove, site access (on click/specific/all) †
 - **Edge** ✅ Yes: edge://extensions. For business use, extension risk scores and allow/block ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/11/17/edge-for-business-ignite-2026-innovations/>))
@@ -76,7 +76,7 @@
 
 `cust.ext_pin`
 
-- **Sid** — No: No pinning of extension buttons to the toolbar ([`crates/desktop/src/chrome/popup/toolbar/extensions.rs`](../../../crates/desktop/src/chrome/popup/toolbar/extensions.rs))
+- **Sid** 🟡 Partial: Built, not run: Sid's toolbar draws a button for each pinned extension (its own icon, its name as a hint, in the order pinned) left of the extensions menu, which lists every extension with a pin toggle; pins are Chromium's own list. A press opens the extension's popup page in a small Chrome-style window under the button, which sizes to its page and closes with Escape, a click elsewhere or the page closing itself. With Sid's own CEF build the buttons also read the engine's action snapshot (badge text and colour, title and tooltip, a per-tab icon, refreshed when a change counter moves), a press on the button of an extension without a popup runs `chrome.action.onClicked` and grants `activeTab` through the engine API: badge, title, icon and onClicked are built, not run, and only with Sid's own CEF build (`docs/engine-patches.md`); on stock CEF the button is as before. The `chrome.contextMenus` items of extensions are also kept in the page's context menu and run by Chromium (built, not run; this needs no engine patch, so it works on stock CEF in Chrome style: [progress/Z.md](../progress/Z.md)). Not built: extension side panels, the "extension added" bubble and the button's own context menu. The popup is a window of its own, so `chrome.tabs.query({currentWindow: true})` finds the popup itself until Sid calls the engine's popup-attach hook, which exists in the patches and is not called yet (2026-12-06) ([`crates/desktop/src/window/extensions/`](../../../crates/desktop/src/window/extensions/), [`crates/desktop/src/toolbar/trailing.rs`](../../../crates/desktop/src/toolbar/trailing.rs), [`crates/engine-cef/src/sid_engine.rs`](../../../crates/engine-cef/src/sid_engine.rs), [`docs/engine-patches.md`](../../engine-patches.md), [`progress/chrome-runtime.md`](../progress/chrome-runtime.md), [`progress/engine-patches.md`](../progress/engine-patches.md))
 - **sid-browser** ✅ Yes: Pin to toolbar from the puzzle button menu, unpin by right-click (`apps/macos/Sources/App/Plugins/ExtensionButtons.swift:8@ff2938f8`)
 - **Chrome** ✅ Yes: Pin from the puzzle menu, drag to reorder †
 - **Edge** ✅ Yes: Pin extensions to the toolbar †
@@ -211,7 +211,7 @@
 
 `cust.gestures`
 
-- **Sid** — No: No mouse gestures
+- **Sid** 🟡 Partial: Built, not run: Settings > Mouse Gestures (off by default) turns on right-button gestures: hold the right button and drag left, right, up or down, or two strokes (16 gestures), each set to back, forward, new tab, close tab, reload, reopen tab, previous or next tab, scroll to top or bottom, or nothing, with a trail drawn in the page. It is done by the page bridge and the window, not by a native event monitor, so while gestures are on a page menu appears when the button is released, not pressed (a page that says nothing of its button gets its menu 0.35 seconds late), and pages the bridge does not reach (internal pages, iframes) have no gestures (20 tests, 2026-12-06) ([`crates/browser-core/src/gestures.rs`](../../../crates/browser-core/src/gestures.rs), [`crates/desktop/src/window/gestures.rs`](../../../crates/desktop/src/window/gestures.rs), [`progress/G2.md`](../progress/G2.md))
 - **sid-browser** — No: Only trackpad swipe between pages. No mouse gestures (Lasso circle drawing is for AI selection)
 - **Chrome** 🧩 Extension: No mouse gestures (extension). Only trackpad swipe back/forward †
 - **Edge** 🟡 Partial: Built-in mouse gestures (Settings > Appearance, right-button drag). Windows-focused; availability on macOS unconfirmed †

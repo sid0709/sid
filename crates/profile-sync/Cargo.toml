@@ -1,0 +1,16 @@
+[package]
+name = "profile-sync"
+description = "Shared record adapters for Sid's local browser profiles"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+account = { path = "../account", default-features = false }
+browser-core.workspace = true
+url.workspace = true
+
+[lints]
+workspace = true

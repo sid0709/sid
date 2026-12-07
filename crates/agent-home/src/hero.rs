@@ -431,7 +431,11 @@ pub(crate) fn render(
                                 .border(px(1.5))
                                 .border_color(theme.acc),
                         )
-                        .child("Skill"),
+                        .child(if home.showing_demo() {
+                            "Skill"
+                        } else {
+                            "Skill, app or tool"
+                        }),
                 )
                 .child(
                     div()

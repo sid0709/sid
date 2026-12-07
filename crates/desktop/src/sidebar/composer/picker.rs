@@ -18,6 +18,7 @@ use crate::{
     agent_settings::{AgentHub, CatalogModel},
     icons::icon,
     lively::{ACCENT, MEDIUM, Palette},
+    locale::{phrase, t},
     window::BrowserWindow,
 };
 
@@ -84,7 +85,7 @@ impl Picker {
 }
 
 fn placeholder(listed: usize) -> String {
-    format!("Search {listed} models")
+    phrase("Search {} models", &[&listed])
 }
 
 /// The models shown for what is typed, and a typed id the list does not have, which is offered
@@ -138,9 +139,9 @@ pub(super) fn panel(
     let count = shown.len();
     let failure = catalog.failure.as_ref().map(|failure| {
         if catalog.models.is_empty() {
-            format!("Could not load the models: {failure}")
+            phrase("Could not load the models: {}", &[&failure])
         } else {
-            format!("Showing the last list fetched: {failure}")
+            phrase("Showing the last list fetched: {}", &[&failure])
         }
     });
     // The search, the choice under it and two lines come first, and the border round them.
@@ -184,8 +185,8 @@ pub(super) fn panel(
                 .gap(px(8.))
                 .cursor_pointer()
                 .child(check(picker.images_only, palette))
-                .child("Only models that read images")
-                .tooltip(tip(IMAGES_HELP, palette))
+                .child(t("Only models that read images"))
+                .tooltip(tip(t(IMAGES_HELP), palette))
                 .on_click(cx.listener(|view, _, _, cx| {
                     let picker = &mut view.sidebar.composer.picker;
                     picker.images_only = !picker.images_only;
@@ -199,7 +200,7 @@ pub(super) fn panel(
                 .flex()
                 .items_center()
                 .text_color(rgb(palette.muted))
-                .child(format!("{count} shown")),
+                .child(phrase("{} shown", &[&count])),
         );
     let browser_entity = cx.weak_entity();
     let list = match typed {
@@ -306,7 +307,7 @@ fn refresh(palette: Palette) -> Stateful<Div> {
         .cursor_pointer()
         .hover(|style| style.bg(rgb(palette.hover())))
         .child(icon("refresh-list", 18., palette.muted))
-        .tooltip(tip(REFRESH_HELP, palette))
+        .tooltip(tip(t(REFRESH_HELP), palette))
         .on_click(|_, _, cx| cx.global::<AgentHub>().refresh_catalog(true))
 }
 
@@ -382,7 +383,7 @@ fn typed_row(id: &str) -> Stateful<Div> {
             div()
                 .min_w_0()
                 .truncate()
-                .child(format!("Use \u{201c}{id}\u{201d} as the model id")),
+                .child(phrase("Use “{}” as the model id", &[&id])),
         )
 }
 

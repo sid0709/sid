@@ -1,0 +1,40 @@
+diff --git third_party/blink/renderer/platform/BUILD.gn third_party/blink/renderer/platform/BUILD.gn
+--- third_party/blink/renderer/platform/BUILD.gn
++++ third_party/blink/renderer/platform/BUILD.gn
+@@ -1792,6 +1792,8 @@ component("platform") {
+   }
+   if (is_linux || is_chromeos) {
+     sources += [
++      "sid/sid_identity_linux.cc",
++      "sid/sid_identity_linux.h",
+       "fonts/linux/font_cache_linux.cc",
+       "fonts/linux/font_unique_name_lookup_linux.cc",
+       "fonts/linux/font_unique_name_lookup_linux.h",
+diff --git third_party/blink/renderer/platform/fonts/skia/font_cache_skia.cc third_party/blink/renderer/platform/fonts/skia/font_cache_skia.cc
+--- third_party/blink/renderer/platform/fonts/skia/font_cache_skia.cc
++++ third_party/blink/renderer/platform/fonts/skia/font_cache_skia.cc
+@@ -65,6 +65,10 @@
+ #error This file should not be used by MacOS.
+ #endif
+ 
++#if BUILDFLAG(IS_LINUX)
++#include "third_party/blink/renderer/platform/sid/sid_identity_linux.h"
++#endif
++
+ namespace blink {
+ 
+ AtomicString ToAtomicString(const SkString& str) {
+@@ -343,6 +347,13 @@ const FontPlatformData* FontCache::CreateFontPlatformData(
+ 
+   if (!typeface)
+     return nullptr;
++#if BUILDFLAG(IS_LINUX)
++  // Sid: a protected profile sees only the fonts the system brings
++  // (docs/engine-patches.md).
++  if (!sid::TypefaceAllowed(typeface.get())) {
++    return nullptr;
++  }
++#endif
+ 
+   bool synthetic_bold =
+       (font_description.Weight() >

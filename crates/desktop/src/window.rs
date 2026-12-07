@@ -10,24 +10,34 @@ mod context_page;
 pub(crate) mod context_tabs;
 mod crash_restore;
 mod default_browser;
+mod devtools;
 mod diary;
 pub(crate) mod downloads;
 mod engine;
-mod extensions;
+pub(crate) mod extensions;
 mod favicons;
 mod find;
+mod history_text;
 mod lasso;
 mod menu;
 mod tab_actions;
+pub(crate) mod tab_drag;
 mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
+mod tasks;
+mod collections;
+mod annotations;
+mod web_app;
+mod app_list;
 
+pub(crate) mod drag;
 mod navigation;
 pub(crate) mod navigation_lists;
 mod page_capture;
 mod page_popups;
 mod popup;
+mod rail_peek;
 mod save_page;
 
 #[cfg(unix)]
@@ -44,6 +54,11 @@ mod private_lock;
 mod profile;
 mod profile_state;
 mod recently_closed;
+mod gestures;
+mod routines;
+pub(crate) mod runs;
+mod scheduled;
+mod tor;
 mod screen;
 mod settings;
 mod shortcuts;
@@ -55,9 +70,14 @@ mod translation;
 mod view;
 
 pub(crate) use bookmark_folders::BookmarkEdit;
+pub(crate) use annotations::AnnotationEdit;
+pub(crate) use app_list::WebAppEdit;
+pub(crate) use collections::{Clipping, CollectionEdit};
 pub(crate) use profile::ProfileWriter;
 pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
+pub(crate) use scheduled::StartError;
 pub(crate) use settings::PasswordAction;
+pub(crate) use settings::AliasView;
 
 use std::{path::PathBuf, time::Duration};
 
@@ -74,7 +94,7 @@ use crate::{
     agent_settings::AgentHub,
     app,
     chrome::{
-        RailMotion, WORKSPACES,
+        RailMode, RailMotion, WORKSPACES,
         popup::Popup,
         tabs::{HorizontalTabScroll, TabTransitions},
     },
@@ -94,6 +114,7 @@ pub(crate) struct BrowserWindow {
     favicons: favicons::Favicons,
     recent_downloads: bool,
     tab_previews: tab_previews::TabPreviews,
+    history_text_tasks: std::collections::HashMap<TabId, gpui::Task<()>>,
     address_new_tab: bool,
     default_browser_status: Option<bool>,
     default_browser_check: bool,
@@ -118,23 +139,41 @@ pub(crate) struct BrowserWindow {
     pub(crate) fill_declined: Vec<(TabId, String)>,
     /// Tabs whose page has media, whether it plays, and its title.
     pub(crate) media_tabs: std::collections::HashMap<TabId, (bool, String)>,
+    /// The profile's extensions as the toolbar shows them.
+    pub(crate) extension_bar: extensions::ExtensionBar,
+    /// The extension whose popup is open under its button.
+    pub(crate) extension_popup: Option<String>,
     /// The tab that shows a link's preview beside the page.
     link_preview: Option<TabId>,
     pub(crate) rail: RailMotion,
+    /// Whether the collapsed sidebar is opened over the page, and where the pointer is.
+    pub(crate) peek: rail_peek::RailPeek,
+    /// The window moves by its handles only, for as long as it lives.
+    _drag: drag::Adopted,
     pub(crate) horizontal_tab_scroll: HorizontalTabScroll,
     pub(crate) tab_transitions: TabTransitions,
+    /// Where the strips drew the tabs, and the drag of tabs that is going on.
+    pub(crate) tab_drag: tab_drag::TabDrag,
     pub(crate) start_spin: usize,
     pub(crate) start_customize: bool,
     pub(crate) clock: time::OffsetDateTime,
     pub(crate) profile_id: Option<u64>,
     pub(crate) kind: app::WindowProfile,
     disk: Option<app::ProfileWindow>,
+    account: Option<app::account::AccountService>,
+    account_revision: u64,
+    account_toast: Option<settings::account_tabs::TabNotice>,
+    aliases: Option<settings::AliasSession>,
     profile_baseline: Option<(u64, Profile)>,
     pub(crate) engine: Engine,
     pub(crate) viewport: ViewportState,
     pub(crate) sidebar: Sidebar,
     pub(crate) agent: Option<Entity<AgentHome>>,
     pub(crate) full_agent: bool,
+    /// Highlights on the page that is open: what was painted, and where to scroll to.
+    pub(crate) annotations: annotations::AnnotationState,
+    /// Set when this window is a web app's: a site in a window of its own, with no tabs or toolbar.
+    pub(crate) web_app: Option<web_app::WebAppMode>,
     pub(crate) full_run: Option<Run>,
     /// What the Full Agent's missions keep of each other, for the next one.
     full_chat: crate::sidebar::agent::Chat,
@@ -156,6 +195,13 @@ pub(crate) struct BrowserWindow {
     last_archive_check: Option<std::time::Instant>,
     /// When the session was last checkpointed, and what it was then.
     last_checkpoint: Option<(std::time::Instant, String)>,
+    /// The scheduled task this window runs, in a tab of its own.
+    runs: runs::RunManager,
+    /// The steps being recorded on a page of this window, and the routine being replayed.
+    recording: Option<routines::Recording>,
+    replaying: Option<routines::Replaying>,
+    /// A page menu held while the right button may be a gesture, and the pages told gestures are on.
+    gestures: gestures::Gestures,
 }
 
 impl BrowserWindow {
@@ -172,6 +218,10 @@ impl BrowserWindow {
             .as_ref()
             .and_then(|disk| disk.path())
             .map(PathBuf::from);
+        let account = session_file.as_deref().and_then(std::path::Path::parent).and_then(|folder| {
+            let device_name = format!("Sid ({})", std::env::consts::OS);
+            app::account::for_profile(folder, &device_name)
+        });
         let profile_baseline = disk.as_ref().map(app::ProfileWindow::snapshot);
         let mut profile = profile_baseline
             .as_ref()
@@ -191,12 +241,19 @@ impl BrowserWindow {
             kind.is_private(),
             system_light,
         );
+        Self::load_web_risk(
+            &engine,
+            session_file.as_deref().and_then(std::path::Path::parent),
+            cx,
+        );
         engine.set_site_preferences(&profile.site_preferences);
         engine.set_web_preferences(&profile.preferences.web);
+        engine.set_limits(&profile.preferences.performance.limits());
         engine.set_download_preferences(&profile.preferences.downloads);
         let mut browser = Self {
-            home_search: cx
-                .new(|cx| AddressBar::with_placeholder(cx, "", "Search or enter an address")),
+            home_search: cx.new(|cx| {
+                AddressBar::with_placeholder(cx, "", crate::locale::t("Search or enter an address"))
+            }),
             popup_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "")),
             bookmark_url: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Address")),
             find_input: cx.new(|cx| AddressBar::with_placeholder(cx, "", "Find in page")),
@@ -206,11 +263,16 @@ impl BrowserWindow {
             favicons: Default::default(),
             recent_downloads: false,
             tab_previews: Default::default(),
+            history_text_tasks: Default::default(),
             address_new_tab: false,
             default_browser_status: None,
             default_browser_check: false,
             profile_baseline,
             disk,
+            account,
+            account_revision: u64::MAX,
+            account_toast: None,
+            aliases: None,
             kind,
             profile,
             popup: None,
@@ -226,10 +288,15 @@ impl BrowserWindow {
             fill_offer: None,
             fill_declined: Vec::new(),
             media_tabs: Default::default(),
+            extension_bar: Default::default(),
+            extension_popup: None,
             link_preview: None,
             rail: RailMotion::default(),
+            peek: Default::default(),
+            _drag: drag::adopt(window),
             horizontal_tab_scroll: HorizontalTabScroll::default(),
             tab_transitions: TabTransitions::default(),
+            tab_drag: Default::default(),
             start_spin: 0,
             start_customize: false,
             clock: local_now(),
@@ -249,11 +316,17 @@ impl BrowserWindow {
             vault: None,
             last_archive_check: None,
             last_checkpoint: None,
+            runs: runs::RunManager::new(cx),
+            recording: None,
+            replaying: None,
+            gestures: Default::default(),
             error: None,
             viewport: ViewportState::default(),
             sidebar,
             agent: None,
             full_agent: false,
+            annotations: Default::default(),
+            web_app: None,
             full_run: None,
             full_chat: Default::default(),
             page_focus: cx.focus_handle(),
@@ -278,6 +351,10 @@ impl BrowserWindow {
                     .reduce_motion;
                 crate::chrome::motion::refresh(reduce);
                 browser.refresh_default_browser(window, cx);
+                if let Some(account) = &browser.account {
+                    account.nudge_sync();
+                    browser.sync_profile(false, window, cx);
+                }
                 // The key file can be changed outside Sid: look again when the person comes back.
                 if !browser.kind.is_private() {
                     cx.global::<AgentHub>().touch();
@@ -363,6 +440,20 @@ impl BrowserWindow {
             }
         })
         .detach();
+        if browser.account.is_some() {
+            cx.spawn_in(window, async move |view, cx| {
+                loop {
+                    Timer::after(Duration::from_secs(2)).await;
+                    if view.update_in(cx, |browser, window, cx| {
+                        if window.is_window_active() {
+                            browser.sync_profile(false, window, cx);
+                        }
+                    }).is_err() {
+                        break;
+                    }
+                }
+            }).detach();
+        }
         browser.publish_internal_pages(cx);
         if browser.profile_vault(cx).is_some() {
             browser.show_vault(cx);
@@ -401,15 +492,20 @@ impl BrowserWindow {
         self.tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
     }
 
-    pub(crate) fn prepare_to_close(&mut self, quitting: bool) {
+    pub(crate) fn prepare_to_close(&mut self, quitting: bool, cx: &mut gpui::App) {
         if !self.closing {
             self.closing = true;
+            self.sidebar.cancel_voice();
             self.sidebar
                 .stop(&mut self.engine, "Browser window closed.");
+            self.runs.stop(&mut self.engine);
+            self.stop_scheduled_on_close(cx);
             if let Some(run) = self.full_run.take() {
                 run.cleanup(&mut self.engine);
             }
+            // A web app's window is not one the profile restores.
             if !self.kind.is_private()
+                && self.web_app.is_none()
                 && let Some(disk) = &self.disk
             {
                 disk.close(self.tabs.snapshot(), quitting);
@@ -423,11 +519,22 @@ impl BrowserWindow {
         self.hide_find();
         self.start_customize = false;
         self.tabs.mark_viewed(self.clock.date().to_julian_day());
+        if let Some(tab) = self.tabs.active()
+            && tab.renderer_exit == Some(browser_core::RendererExit::MemoryEviction)
+        {
+            self.reload_terminated_renderer(tab.id);
+        }
         self.sync_address(cx);
         self.refresh_selected(window, cx);
     }
 
     fn refresh_selected(&self, window: &mut Window, cx: &mut Context<Self>) {
+        // A web app's window is named for the app.
+        if let Some(app) = &self.web_app {
+            window.set_window_title(&app.name);
+            cx.notify();
+            return;
+        }
         if !self.address.read(cx).focus_handle(cx).is_focused(window) {
             self.sync_address(cx);
         }
@@ -443,6 +550,7 @@ impl BrowserWindow {
                 app::WindowProfile::Regular(_) => "Sid",
                 app::WindowProfile::Guest => "Sid Guest",
                 app::WindowProfile::Incognito(_) => "Sid Incognito",
+                app::WindowProfile::Tor => "Sid Tor",
             };
             window.set_window_title(&format!("{title} — {app}"));
         } else {
@@ -466,6 +574,7 @@ impl BrowserWindow {
             .map_or_else(
                 || match self.kind {
                     app::WindowProfile::Incognito(_) => "Incognito".into(),
+                    app::WindowProfile::Tor => "Tor".into(),
                     _ => "Guest".into(),
                 },
                 |profile| profile.name.clone().into(),
@@ -484,8 +593,11 @@ impl BrowserWindow {
     /// included: what the app itself would ask about the person's browsing is then not
     /// asked, as it would not take the proxy.
     pub(crate) fn uses_proxy(&self, cx: &gpui::App) -> bool {
-        self.kind
-            .source_id()
+        // A Tor window goes out through Tor, and the app asks nothing about it on its own.
+        matches!(self.kind, app::WindowProfile::Tor)
+            || self
+                .kind
+                .source_id()
             .and_then(|id| app::directory(cx).get(id))
             .is_some_and(|profile| profile.proxy.is_some())
     }
@@ -493,7 +605,12 @@ impl BrowserWindow {
     /// The way out of the app's own requests about this window's browsing: the one its
     /// pages take.
     pub(crate) fn network_route(&self, cx: &gpui::App) -> app::proxy::AppRoute {
-        app::proxy::route(self.kind.source_id(), cx)
+        // What the app would ask for a Tor window it would ask from this computer, not through
+        // Tor: so it asks nothing.
+        if matches!(self.kind, app::WindowProfile::Tor) {
+            return app::proxy::AppRoute::Closed;
+        }
+        app::proxy::route(self.kind.source_id(), self.kind.is_private(), cx)
     }
 
     pub(crate) fn dismiss_popup(&mut self) {
@@ -539,6 +656,7 @@ impl BrowserWindow {
             self.agent = Some(agent);
         }
         self.full_agent = true;
+        self.refresh_agent_resources(cx);
         self.engine.focus(false);
         if let Some(agent) = &self.agent {
             agent.update(cx, |home, cx| home.focus_live_prompt(window, cx));
@@ -554,14 +672,39 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    /// Takes the sidebar away, or brings it back as it was (wide or collapsed). From tabs across
+    /// the top it brings the sidebar in.
     pub(crate) fn toggle_rail(&mut self, cx: &mut Context<Self>) {
+        // From tabs across the top there is no sidebar to slide in from: it is simply there.
+        let from = (!self.profile.horizontal_tabs).then(|| RailMode::of(&self.profile, false));
         if self.profile.horizontal_tabs {
             self.profile.horizontal_tabs = false;
             self.profile.hide_tabs = false;
         } else {
-            self.rail.begin(!self.profile.hide_tabs);
             self.profile.hide_tabs = !self.profile.hide_tabs;
         }
+        self.after_rail_change(from, cx);
+    }
+
+    /// Narrows the sidebar to its icons, or widens it again: the button at the top of the
+    /// sidebar. With the sidebar hidden or the tabs across the top it has nothing to narrow.
+    pub(crate) fn toggle_rail_collapsed(&mut self, cx: &mut Context<Self>) {
+        if self.profile.horizontal_tabs || self.profile.hide_tabs {
+            return;
+        }
+        let from = RailMode::of(&self.profile, false);
+        self.profile.collapse_tabs = !self.profile.collapse_tabs;
+        self.after_rail_change(Some(from), cx);
+    }
+
+    fn after_rail_change(&mut self, from: Option<RailMode>, cx: &mut Context<Self>) {
+        let to = RailMode::of(&self.profile, false);
+        match from {
+            Some(from) => self.rail.change(from, to),
+            None => self.rail.settle(),
+        }
+        // The flyout was the old sidebar's: it does not carry over to the new one.
+        self.peek = Default::default();
         self.dismiss_popup();
         self.save_profile();
         cx.notify();

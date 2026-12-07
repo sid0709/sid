@@ -12,7 +12,7 @@
 | [Ships an iOS/iPadOS app](#plat-ios) | ✅ | — | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | [Ships an Android app](#plat-android) | ✅ | — | ✅ | ✅ | — | ✅ | ✅ | — |
 | [Updates itself (or via OS) without manual reinstall](#plat-autoupdate) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Browser source (not only engine) published under an open license](#plat-opensource) | ❔ | — | 🟡 | — | — | ✅ | ✅ | — |
+| [Browser source (not only engine) published under an open license](#plat-opensource) | — | — | 🟡 | — | — | ✅ | ✅ | — |
 | [Core browser free to use](#plat-free) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Interface available in Korean](#plat-korean_ui) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ |
 | **Score** | **83** | **39** | **94** | **89** | **56** | **100** | **100** | **44** |
@@ -42,7 +42,7 @@
 
 `plat.windows`
 
-- **Sid** ✅ Yes: Windows host with the CEF bootstrap sandbox (SID.exe). `packaging/build.py` writes `SID-windows-x86_64.zip` and `SHA256SUMS`, which the in-app updater accepts. Some features are macOS-only, and no Windows build has been run for this change ([`crates/engine-cef/src/host/windows.rs:106`](../../../crates/engine-cef/src/host/windows.rs#L106), [`packaging/build.py:53`](../../../packaging/build.py#L53))
+- **Sid** ✅ Yes: Windows host with the CEF bootstrap sandbox (SID.exe). `packaging/build.py` writes `SID-windows-x86_64.zip` and `SHA256SUMS`, which the in-app updater accepts. Written on 2026-12-06: `engine-cef` and `desktop` (with their tests) type-check for `x86_64-pc-windows-msvc` from the Mac after the compile errors that showed up were fixed; a taskbar jump list and download progress, a tray icon, the share panel, Windows Hello, default-browser registration, an MSI and a winget manifest. Never built or run on Windows (built, not run), and some features are macOS-only ([`crates/engine-cef/src/host/windows.rs:106`](../../../crates/engine-cef/src/host/windows.rs#L106), [`packaging/build.py:53`](../../../packaging/build.py#L53), [`docs/windows-linux.md`](../../windows-linux.md), [`progress/windows-linux.md`](../progress/windows-linux.md))
 - **sid-browser** 🟡 Partial: Only apps/views Windows shell code exists. No release or execution verification (`README.md:119`, `apps/views/README.md:3`)
 - **Chrome** ✅ Yes: Official Windows support. 12-01 Stable 158.0.8127.107/.108 ([chromereleases.googleblog.com](<https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html>))
 - **Edge** ✅ Yes: Browser preinstalled on Windows. Stable 158.0.4370.61 (12-03) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -57,7 +57,7 @@
 
 `plat.linux`
 
-- **Sid** ✅ Yes: Offscreen rendering presents BGRA frames in GPUI. `packaging/build.py` now writes `SID-linux-x86_64.tar.gz` with the CEF runtime and `SHA256SUMS`. Keyboard layouts, IME, accessibility and rendering speed are still unvalidated, and no Linux build has been run for this change ([`packaging/build.py:83`](../../../packaging/build.py#L83))
+- **Sid** ✅ Yes: Offscreen rendering presents BGRA frames in GPUI. `packaging/build.py` writes `SID-linux-x86_64.tar.gz` with the CEF runtime and `SHA256SUMS`. Written on 2026-12-06: `engine-cef` and `desktop` (with their tests) type-check for `x86_64-unknown-linux-gnu` from the Mac (a vendored `xattr` fixes GPUI's own build on Linux); a notification-area icon, launcher actions, notifications, a share prompt, Secret Service keys, default-browser registration and AppImage, deb, rpm and Flatpak recipes. Never built or run on Linux (built, not run); keyboard layouts, IME, accessibility and rendering speed are still unvalidated ([`packaging/build.py:83`](../../../packaging/build.py#L83), [`docs/windows-linux.md`](../../windows-linux.md), [`progress/windows-linux.md`](../progress/windows-linux.md))
 - **sid-browser** 🟡 Partial: Only apps/views Linux shell code exists. No release or execution verification (`README.md:119`, `apps/views/README.md:3`)
 - **Chrome** ✅ Yes: Linux Stable 158.0.8127.107 released ([chromereleases.googleblog.com](<https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html>))
 - **Edge** ✅ Yes: deb/rpm packages provided †
@@ -72,7 +72,7 @@
 
 `plat.ios`
 
-- **Sid** ✅ Yes: SwiftUI+WKWebView app for iPhone and iPad (one universal target): tabs, address bar, back/forward, session restore, bookmarks, and visit history with remove and clear. Bookmarks and history come from the shared Rust library file (`library.json`). AI is not on mobile yet ([`apps/ios/SID/LibraryViews.swift`](../../../apps/ios/SID/LibraryViews.swift), [`crates/mobile-bridge/src/library.rs`](../../../crates/mobile-bridge/src/library.rs))
+- **Sid** ✅ Yes: SwiftUI+WKWebView app for iPhone and iPad (one universal target), rewritten on 2026-12-06 on the mobile bridge v2: tabs with private tabs and snapshots, an address bar with suggestions, find, text size and desktop site per site, share, long-press menus, downloads, permission prompts, error pages, HTTPS-first, ad and tracker blocking with `WKContentRuleList`, bookmarks with folders and HTML import and export, history, reading list, Settings, a share extension, English and Korean. It builds and links for the iPhone and Simulator SDKs and its unit tests compile, but nothing was run (built, not run); Sid is listed as a browser only once Apple grants the default-browser entitlement. AI is not on mobile ([`apps/ios/SID/`](../../../apps/ios/SID/), [`crates/mobile-bridge/src/library.rs`](../../../crates/mobile-bridge/src/library.rs), [`progress/mobile-ios.md`](../progress/mobile-ios.md))
 - **sid-browser** — No: No iOS target
 - **Chrome** ✅ Yes: iPhone/iPad app. Gemini in Chrome on iOS also rolling out in APAC from 2026-04 (excluding Japan) ([9to5google.com](<https://9to5google.com/2026/04/20/gemini-chrome-more-countries/>))
 - **Edge** ✅ Yes: iPhone/iPad app. Mobile expansion from 2026-05 including multi-tab reasoning and Journeys (US) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
@@ -102,7 +102,7 @@
 
 `plat.autoupdate`
 
-- **Sid** ✅ Yes: Settings > About checks GitHub for a newer release. Install downloads this platform's archive, checks it against `SHA256SUMS`, and replaces the installed copy when Sid restarts. Only packaged builds are replaced. Checks run only when asked, not in the background, and the install has not yet been run against a published release ([`crates/desktop/src/update.rs:63`](../../../crates/desktop/src/update.rs#L63))
+- **Sid** ✅ Yes: Settings > About checks GitHub for a newer release. Install downloads this platform's archive, checks it against `SHA256SUMS`, and replaces the installed copy when Sid restarts; the copy it replaced is kept beside the new one, and About offers Go back to it (the Windows helper keeps the copy the same way). Only packaged builds are replaced, and the install starts only when asked. A build made with `SID_UPDATE_PUBLIC_KEY` also refuses an update whose `SHA256SUMS.sig`, an Ed25519 signature made by `packaging/sign_release.py`, that key did not make, and About says when a build checks no signatures. No release key exists yet: nothing is signed until someone runs `keygen` and sets the CI secret and variable (`docs/release.md`), so today an update is trusted by its checksum only. An optional background check (Settings > About > Check for updates automatically, off by default, once a day at most, through the profile's proxy and not while its relay is down) only notes that a newer release exists. The check and the install download go through the profile's route and follow GitHub's redirects (tested against a local redirect). Not run: the install against a published release, the signature check, the background check and Go back (2026-12-04 and 2026-12-06, compiled, not run) ([`crates/desktop/src/update.rs`](../../../crates/desktop/src/update.rs), [`crates/desktop/src/update/signature.rs`](../../../crates/desktop/src/update/signature.rs), [`crates/desktop/src/update/rollback.rs`](../../../crates/desktop/src/update/rollback.rs), [`crates/desktop/src/app/updates.rs`](../../../crates/desktop/src/app/updates.rs))
 - **sid-browser** 🟡 Partial: `sid update` CLI replaces the app after checking SHA-256, signature and bundle id. The in-app check is disabled because the service URL is empty (`crates/cli/src/update.rs:5`, `apps/macos/Config/Info.plist:100@ff2938f8`)
 - **Chrome** ✅ Yes: Background auto-update. 2-week release cycle since Chrome 153 (2026-09-08) ([developer.chrome.com](<https://developer.chrome.com/blog/chrome-two-week-start>))
 - **Edge** ✅ Yes: Auto-update, 2-week cycle from 2026-08 (152). For business use, restarts to update when idle ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -117,7 +117,7 @@
 
 `plat.opensource`
 
-- **Sid** ❔ Unknown: Cargo states MIT OR Apache-2.0 and publish=false; no LICENSE file in the repository. Whether it is public is unverified ([`Cargo.toml`](../../../Cargo.toml))
+- **Sid** — No: Not published. The `LICENSE` is a temporary proprietary text (the owner chose it on 2026-12-06 and does not plan to share the source; the holder name is a placeholder), `Cargo.toml` still says MIT OR Apache-2.0 with `publish = false`, and `THIRD_PARTY.md` (771 crates, CEF, Chromium and FFmpeg notices) goes into every archive. Whether to publish the source, and under what, is the owner's decision ([`LICENSE`](../../../LICENSE), [`THIRD_PARTY.md`](../../../THIRD_PARTY.md), [`progress/release.md`](../progress/release.md))
 - **sid-browser** — No: LICENSE is proprietary. Source is not open (`LICENSE:1`)
 - **Chrome** 🟡 Partial: Google Chrome builds are closed source. The underlying Chromium browser is open source under BSD-style licenses †
 - **Edge** — No: The Edge browser is proprietary. Only the underlying Chromium is open source †
@@ -147,7 +147,7 @@
 
 `plat.korean_ui`
 
-- **Sid** 🟡 Partial: Menus, context menus, the bars (sign-in, autofill, HTTPS, link preview, private lock), download questions, the settings navigation and page titles, and the Sid panel's header in Korean (Settings > Languages, or a Korean system); the settings pages' own rows, the agent's messages and the start page are still English (2026-12-04, compiled, not run) ([`crates/desktop/src/locale/ko.rs`](../../../crates/desktop/src/locale/ko.rs))
+- **Sid** 🟡 Partial: Menus, context menus, the bars, download questions, the Settings pages (every Settings text goes through typed helpers and tests fail when a word has no Korean), the history, bookmarks and downloads pages, the Sid panel and the start page show Korean when Sid's language is Korean (Settings > Languages, or a Korean system), about 1,450 entries. Still English: the engine's feed-problem texts, some sentences built with `format!`, a few window prompts and tooltips (the owner's agent is finishing that pass, WP16); built-in skills and stored defaults stay English on purpose. How Korean fits and wraps in the layouts was never seen (2026-12-06, built, not run) ([`crates/desktop/src/locale/ko.rs`](../../../crates/desktop/src/locale/ko.rs), [`crates/desktop/src/locale/coverage.rs`](../../../crates/desktop/src/locale/coverage.rs), [`progress/small-gaps.md`](../progress/small-gaps.md))
 - **sid-browser** 🟡 Partial: App strings in ko.lproj are only 153 machine-translated lines (key menus missing). Shared settings pages are fully in ko (`apps/macos/Sources/App/App/AppLanguages.swift:8@ff2938f8`)
 - **Chrome** ✅ Yes: Korean UI supported. Gemini in Chrome's supported languages also include Korean ([support.google.com](<https://support.google.com/chrome/answer/17140089>))
 - **Edge** ✅ Yes: Korean UI supported †

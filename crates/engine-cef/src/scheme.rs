@@ -31,11 +31,31 @@ pub struct InternalRequest {
     pub extensions: Vec<Extension>,
 }
 
-#[derive(Clone)]
+/// An installed extension, as the profile's preferences describe it.
+#[derive(Clone, Default)]
 pub struct Extension {
     pub id: String,
     pub name: String,
     pub version: String,
+    pub description: String,
+    pub enabled: bool,
+    /// Pinned to the toolbar, and where among the pinned ones (the order of the toolbar).
+    pub pinned: bool,
+    pub pin_position: usize,
+    /// Allowed in private windows.
+    pub incognito: bool,
+    /// Loaded from a folder on this computer rather than installed from the Web Store.
+    pub unpacked: bool,
+    /// What it may do, in plain words.
+    pub permissions: Vec<String>,
+    /// It may read and change every site, or only the `sites`.
+    pub all_sites: bool,
+    pub sites: Vec<String>,
+    /// It has a toolbar button, and the page that button opens, if any.
+    pub has_action: bool,
+    pub popup: Option<String>,
+    /// The file of its icon.
+    pub icon: Option<std::path::PathBuf>,
 }
 
 pub(crate) type PageProvider = Arc<dyn Fn(InternalRequest) -> InternalPage + Send + Sync>;
@@ -59,8 +79,13 @@ pub(crate) struct InternalPages {
     form_token: String,
 }
 
+/// The pages of a storage (a profile's, a private session's, a container's) by browser, and the
+/// dangerous sites the person chose to visit in it.
 #[derive(Default)]
-pub(crate) struct SchemeRoutes(Mutex<HashMap<i32, Arc<InternalPages>>>);
+pub(crate) struct SchemeRoutes(
+    Mutex<HashMap<i32, Arc<InternalPages>>>,
+    crate::threats::Visited,
+);
 
 impl SchemeRoutes {
     pub(crate) fn register(self: &Arc<Self>, context: &RequestContext) -> io::Result<()> {
@@ -88,7 +113,8 @@ impl SchemeRoutes {
         rules: PageRules,
         events: crate::client::Events,
     ) -> RequestHandler {
-        SidRequests::new(self.clone(), rules, events)
+        let navigation = events.navigation_reporter();
+        SidRequests::new(self.clone(), rules, events, navigation)
     }
 
     pub(crate) fn detach(&self, browser: &Browser) {
@@ -97,6 +123,10 @@ impl SchemeRoutes {
 
     fn routes(&self) -> std::sync::MutexGuard<'_, HashMap<i32, Arc<InternalPages>>> {
         self.0.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
+    pub(crate) fn visited(&self) -> &crate::threats::Visited {
+        &self.1
     }
 }
 
@@ -112,15 +142,32 @@ impl InternalPages {
         }))
     }
 
-    fn respond(&self, request: &Request) -> Option<ResourceHandler> {
-        let url = text(request.url());
+    fn respond(
+        &self,
+        request: &Request,
+        visited: &crate::threats::Visited,
+    ) -> Option<ResourceHandler> {
+        let mut url = text(request.url());
         url.strip_prefix("sid://")?;
+        if internal_address(&url) == "sid://warning" {
+            let now = std::time::UNIX_EPOCH
+                .elapsed()
+                .map_or(0, |time| time.as_secs());
+            if !visited.can_render_warning(&url, now) {
+                url = "sid://warning".into();
+            }
+        }
         let method = text(request.method());
         let form = match method.as_str() {
             "GET" => None,
             "POST" => read_form(request, form_limit(&url)).filter(|body| self.valid_form(body)),
             _ => return None,
         };
+        // "Visit this site anyway" on the warning page is answered here: the site it names is
+        // let through in this storage, and the page it was headed to opens.
+        if let Some(page) = crate::threats::proceed(visited, &url, form.as_deref()) {
+            return Some(SidResource::new(Arc::new(page), false, Cell::new(0)));
+        }
         let downloads = if internal_address(&url) == "sid://settings/downloads/history" {
             self.downloads.snapshot()
         } else {
@@ -172,13 +219,16 @@ wrap_scheme_handler_factory! {
                 return None;
             }
             let pages = self.routes.routes().get(&id).cloned()?;
-            pages.respond(request?)
+            pages.respond(request?, self.routes.visited())
         }
     }
 }
 
 wrap_request_handler! {
-    struct SidRequests { routes: Arc<SchemeRoutes>, rules: PageRules, events: crate::client::Events }
+    struct SidRequests {
+        routes: Arc<SchemeRoutes>, rules: PageRules, events: crate::client::Events,
+        navigation: crate::threats::NavigationReporter
+    }
     impl RequestHandler {
         fn on_open_urlfrom_tab(
             &self,
@@ -194,19 +244,22 @@ wrap_request_handler! {
         fn on_render_process_terminated(
             &self,
             _browser: Option<&mut Browser>,
-            _status: TerminationStatus,
+            status: TerminationStatus,
             _error_code: c_int,
             _error_string: Option<&CefString>,
         ) {
-            crate::client::render_terminated(&self.events);
+            crate::client::render_terminated(&self.events, status);
         }
 
         fn resource_request_handler(
-            &self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
-            _request: Option<&mut Request>, _is_navigation: c_int, _is_download: c_int,
+            &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+            _request: Option<&mut Request>, is_navigation: c_int, _is_download: c_int,
             initiator: Option<&CefString>, _disable_default: Option<&mut c_int>,
         ) -> Option<ResourceRequestHandler> {
-            Some(shields::handler(self.rules.clone(), initiator.map(ToString::to_string)))
+            let navigation = (is_navigation != 0 && self.rules.https.web_risk.is_some()
+                && frame.is_some_and(|frame| frame.is_main() != 0))
+                .then(|| (self.navigation.clone(), self.routes.clone()));
+            Some(shields::handler(self.rules.clone(), initiator.map(ToString::to_string), navigation))
         }
 
         fn on_before_browse(
@@ -214,15 +267,46 @@ wrap_request_handler! {
             browser: Option<&mut Browser>,
             frame: Option<&mut Frame>,
             request: Option<&mut Request>,
-            _gesture: c_int,
-            _redirect: c_int,
+            gesture: c_int,
+            redirect: c_int,
         ) -> c_int {
             let main = frame.is_some_and(|frame| frame.is_main() == 1);
             let address = request.as_ref().map(|request| text(request.url()));
+            // A link that leaves a web app is not followed here (see `leaves_app`).
+            let get = request
+                .as_ref()
+                .is_some_and(|request| text(request.method()) == "GET");
+            if address.as_deref().is_some_and(|address| {
+                crate::client::leaves_app(
+                    &self.events,
+                    main,
+                    gesture != 0,
+                    redirect != 0,
+                    get,
+                    address,
+                )
+            }) {
+                return 1;
+            }
+            if main && self.rules.https.web_risk.is_some() {
+                self.navigation.navigate(address.as_deref().unwrap_or_default());
+            }
             if address
                 .as_deref()
                 .is_some_and(|address| crate::policy::stops_navigation(&self.events, main, address))
             {
+                return 1;
+            }
+            // Then the lists of dangerous sites, for the page a tab opens and no other request.
+            if address.as_deref().is_some_and(|address| {
+                crate::threats::stops_navigation(
+                    &self.events,
+                    &self.rules.https.warns,
+                    self.routes.visited(),
+                    main,
+                    address,
+                )
+            }) {
                 return 1;
             }
             if main
@@ -239,7 +323,7 @@ wrap_request_handler! {
     }
 }
 
-fn internal_address(url: &str) -> &str {
+pub(crate) fn internal_address(url: &str) -> &str {
     url.split(['?', '#'])
         .next()
         .unwrap_or(url)
@@ -256,31 +340,7 @@ fn is_extensions(url: &str) -> bool {
 }
 
 pub(crate) fn extension_records(context: &RequestContext) -> Vec<Extension> {
-    let Some(extensions) = context
-        .preference(Some(&CefString::from("extensions.settings")))
-        .and_then(|value| value.dictionary())
-    else {
-        return Vec::new();
-    };
-    let mut keys = CefStringList::new();
-    extensions.keys(Some(&mut keys));
-    let mut records: Vec<_> = keys
-        .into_iter()
-        .filter_map(|id| {
-            let entry = extensions.dictionary(Some(&CefString::from(id.as_str())))?;
-            let manifest = entry.dictionary(Some(&CefString::from("manifest")))?;
-            let name = text(manifest.string(Some(&CefString::from("name"))));
-            let version = text(manifest.string(Some(&CefString::from("version"))));
-            let name = if name.is_empty() || name.starts_with("__MSG_") {
-                id.clone()
-            } else {
-                name
-            };
-            Some(Extension { id, name, version })
-        })
-        .collect();
-    records.sort_unstable_by(|a, b| a.name.cmp(&b.name));
-    records
+    crate::extensions::installed(context)
 }
 
 /// The longest form a page may send. The Memory Vault's carry whole notes, which are at most

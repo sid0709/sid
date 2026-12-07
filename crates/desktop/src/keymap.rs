@@ -2,7 +2,10 @@ use crate::address_bar::*;
 use browser_core::BrowserShortcut;
 use gpui::{Action, App, KeyBinding, Menu, MenuItem, actions};
 
-use crate::locale::t;
+use crate::{
+    locale::t,
+    sidebar::words::{CopyWords, SelectAllWords},
+};
 
 actions!(
     browser,
@@ -40,6 +43,9 @@ actions!(
         HardReload,
         PrintPage,
         ViewSource,
+        ToggleDevTools,
+        ShowConsole,
+        InspectElements,
         BookmarkAllTabs,
         ToggleBookmarksBar,
         ShowTaskManager,
@@ -57,6 +63,9 @@ actions!(
 
 #[cfg(target_os = "macos")]
 actions!(browser, [DockNewWindow, DockNewPrivateWindow]);
+
+// The File menu has it on every system, so the action does too.
+actions!(browser, [NewTorWindow]);
 
 pub(crate) fn install(cx: &mut App) {
     let primary = if cfg!(target_os = "macos") {
@@ -78,6 +87,9 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-c"), Copy, address),
         KeyBinding::new(&format!("{primary}-x"), Cut, address),
         KeyBinding::new(&format!("{primary}-v"), Paste, address),
+        // The words of the Agent panel's conversation, once a press has been on them.
+        KeyBinding::new(&format!("{primary}-c"), CopyWords, Some("SidWords")),
+        KeyBinding::new(&format!("{primary}-a"), SelectAllWords, Some("SidWords")),
         KeyBinding::new("enter", Submit, address),
         KeyBinding::new("tab", SiteSearchShortcut, address),
         KeyBinding::new("down", NextSuggestion, address),
@@ -143,10 +155,18 @@ pub(crate) fn install(cx: &mut App) {
             KeyBinding::new("cmd-]", Forward, None),
             // ⌘U underlines in editors: page source is ⌥⌘U, as in Safari and Chrome.
             KeyBinding::new("alt-cmd-u", ViewSource, Some("Browser")),
+            // Developer Tools, as in Chrome: ⌥⌘I, the console ⌥⌘J, picking an element ⌥⌘C.
+            KeyBinding::new("alt-cmd-i", ToggleDevTools, Some("Browser")),
+            KeyBinding::new("alt-cmd-j", ShowConsole, Some("Browser")),
+            KeyBinding::new("alt-cmd-c", InspectElements, Some("Browser")),
         ]);
     } else {
         cx.bind_keys([
             KeyBinding::new("ctrl-u", ViewSource, Some("Browser")),
+            // Ctrl+Shift+J and C are Sid's own here (autofill, copy the address), so the
+            // console and the picker are in the menu and in the tools themselves.
+            KeyBinding::new("f12", ToggleDevTools, Some("Browser")),
+            KeyBinding::new("ctrl-shift-i", ToggleDevTools, Some("Browser")),
             KeyBinding::new("f5", Refresh, None),
             KeyBinding::new("ctrl-f5", HardReload, None),
             KeyBinding::new("shift-f5", HardReload, None),
@@ -172,6 +192,7 @@ pub(crate) fn install(cx: &mut App) {
         MenuItem::action(t("New Tab"), NewTab),
         MenuItem::action(t("New Window"), NewWindow),
         MenuItem::action(t("New Incognito Window"), Incognito),
+        MenuItem::action(t("New Tor Window"), NewTorWindow),
         MenuItem::action(t("Close Tab"), CloseTab),
         MenuItem::action(t("Close Window"), CloseWindow),
     ];
@@ -195,6 +216,7 @@ pub(crate) fn install(cx: &mut App) {
         }
         cx.set_dock_menu(dock);
     }
+    cx.on_action(|_: &NewTorWindow, cx| crate::app::tor::open_window(cx));
     cx.set_menus(vec![
         Menu {
             name: t("Sid").into(),
@@ -232,6 +254,16 @@ pub(crate) fn install(cx: &mut App) {
                 MenuItem::action(t("Actual Size"), ResetZoom),
                 MenuItem::separator(),
                 MenuItem::action(t("View Page Source"), ViewSource),
+                MenuItem::submenu(Menu {
+                    name: t("Developer").into(),
+                    items: vec![
+                        MenuItem::action(t("Developer Tools"), ToggleDevTools),
+                        MenuItem::action(t("JavaScript Console"), ShowConsole),
+                        MenuItem::action(t("Inspect Elements"), InspectElements),
+                        MenuItem::separator(),
+                        MenuItem::action(t("View Page Source"), ViewSource),
+                    ],
+                }),
                 MenuItem::action(t("Task Manager"), ShowTaskManager),
             ],
         },
@@ -274,6 +306,9 @@ pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
         BrowserShortcut::BookmarkAllTabs => Box::new(BookmarkAllTabs),
         BrowserShortcut::BookmarksBar => Box::new(ToggleBookmarksBar),
         BrowserShortcut::TaskManager => Box::new(ShowTaskManager),
+        BrowserShortcut::DevTools => Box::new(ToggleDevTools),
+        BrowserShortcut::DevToolsConsole => Box::new(ShowConsole),
+        BrowserShortcut::InspectElements => Box::new(InspectElements),
         BrowserShortcut::SelectTab(place) => match place {
             1 => Box::new(SelectTab1),
             2 => Box::new(SelectTab2),

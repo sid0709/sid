@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A globe: a ring, a meridian and an equator. Everything stays inside the 66 dp safe zone of the
+     108 dp adaptive icon (a circle of radius 33 around 54,54); the ring's outer edge is at radius 32. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Ring: two half circles of radius 30 around 54,54. -->
+    <path
+        android:pathData="M24,54 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4" />
+    <!-- Meridian: an ellipse 28 wide and 60 tall. -->
+    <path
+        android:pathData="M54,24 a14,30 0 1,0 0,60 a14,30 0 1,0 0,-60 z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3" />
+    <!-- Equator. -->
+    <path
+        android:pathData="M24,54 H84"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3" />
+    <!-- Two parallels. -->
+    <path
+        android:pathData="M31,38 H77 M31,70 H77"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2" />
+</vector>

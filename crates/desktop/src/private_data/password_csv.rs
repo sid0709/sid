@@ -105,6 +105,7 @@ pub(crate) fn read(text: &str, saved: &[(String, String)]) -> Result<Import, Str
             username: user.to_owned(),
             password: secret.to_owned(),
             totp,
+            older_sync_version: false,
         });
     }
     Ok(import)
@@ -157,6 +158,7 @@ mod tests {
             username: username.into(),
             password: password.into(),
             totp: None,
+            older_sync_version: false,
         }
     }
 

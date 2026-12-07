@@ -4,6 +4,9 @@ use super::State;
 
 impl State {
     pub(super) fn mutate(&mut self, action: &str, form: &str) -> bool {
+        if action.starts_with("account-") {
+            return self.apply_account_operation(action, form);
+        }
         let form: std::collections::HashMap<_, _> =
             url::form_urlencoded::parse(form.as_bytes()).collect();
         let value = form.get("value").map(|value| value.as_ref()).unwrap_or("");
@@ -133,6 +136,12 @@ impl State {
             "clear-history" if value == "confirm" => {
                 snap.history.clear();
                 self.operations.push(super::Operation::ClearHistory(None));
+            }
+            "history-text" if toggle && !snap.guest => {
+                snap.preferences.history_text.enabled = enabled;
+            }
+            "history-text-exclude" if !snap.guest && value.len() <= 8192 => {
+                snap.preferences.history_text.set_exclusions(value);
             }
             "start-color" => {
                 let Ok(color @ 0..=3) = value.parse::<usize>() else {

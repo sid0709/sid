@@ -14,22 +14,42 @@ const ZOOM_STEPS: &[u16] = &[
 impl BrowserWindow {
     /// Shares the active web page through the system's share UI.
     pub(crate) fn share_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let address = self
+        if self.account_available()
+            && self
+                .tabs
+                .active()
+                .is_some_and(|tab| crate::app::account::sync::web_url(&tab.address))
+        {
+            self.show_context(
+                crate::chrome::popup::Popup::Share,
+                window.mouse_position(),
+                window,
+                cx,
+            );
+        } else {
+            self.share_page_with_system(window, cx);
+        }
+    }
+
+    pub(crate) fn share_page_with_system(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (address, title) = self
             .tabs
             .active()
-            .map(|tab| tab.address.clone())
+            .map(|tab| (tab.address.clone(), tab.title.clone()))
             .unwrap_or_default();
         let result = if address.starts_with("http://") || address.starts_with("https://") {
-            app::share::show(window, &address)
+            app::share::show(window, &title, &address, cx)
         } else {
-            Err(io::Error::other("Only web pages can be shared."))
+            Err(io::Error::other(crate::locale::t(
+                "Only web pages can be shared.",
+            )))
         };
         if let Err(error) = result {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not share this page",
+                crate::locale::t("Could not share this page"),
                 Some(&error.to_string()),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
         }
@@ -45,9 +65,9 @@ impl BrowserWindow {
         if let Err(error) = app::new_browser_window(kind, cx) {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not open a browser window",
+                crate::locale::t("Could not open a browser window"),
                 Some(&error.to_string()),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
         }

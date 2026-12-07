@@ -1,12 +1,14 @@
+mod devtools;
 mod split;
 mod start_page;
 
 use std::{cell::Cell, rc::Rc};
 
+use browser_core::{RendererExit, TabId};
 use engine_cef::{OverlayRect, Viewport};
 use gpui::{Context, Div, FontWeight, IntoElement, Window, canvas, div, prelude::*, px, rgb};
 
-use crate::{icons::icon, lively::Palette, window::BrowserWindow};
+use crate::{icons::icon, lively::Palette, locale::t, window::BrowserWindow};
 
 #[cfg(target_os = "linux")]
 mod offscreen;
@@ -39,6 +41,8 @@ pub(crate) struct ViewportState {
     bounds: Rc<Cell<Option<Viewport>>>,
     split_bounds: Rc<Cell<SplitBounds>>,
     overlay: Rc<Cell<Option<OverlayRect>>>,
+    /// Developer Tools docked beside the page: each tab's width for them, and where they are.
+    devtools: devtools::DevToolsLayout,
     #[cfg(target_os = "linux")]
     frames: offscreen::ViewFrames,
     #[cfg(target_os = "linux")]
@@ -68,7 +72,8 @@ impl ViewportState {
         self.overlay.get()
     }
 
-    pub(crate) fn render(
+    /// The page itself, without the tools that may be docked beside it (`render`).
+    fn render_page(
         &self,
         browser: &BrowserWindow,
         page_width: f32,
@@ -106,6 +111,7 @@ impl ViewportState {
             .relative()
             .flex_1()
             .min_h_0()
+            .min_w_0()
             .rounded(px(14.))
             .overflow_hidden()
             .border_1()
@@ -139,11 +145,13 @@ impl ViewportState {
         {
             root = root.child(div().p_5().text_color(rgb(0x96322c)).child(error.clone()));
         }
-        if browser.shows_crash_page() {
-            root = root.child(crash_page(browser, palette, cx));
+        if let Some(tab) = browser.tabs.active()
+            && let Some(reason) = tab.renderer_exit
+        {
+            root = root.child(renderer_exit_page(tab.id, reason, palette, cx));
         }
         #[cfg(target_os = "linux")]
-        let root = if browser.shows_start_page() {
+        let root = if browser.shows_start_page() || browser.shows_renderer_exit_page() {
             root
         } else {
             self.bind_input(root, None, cx)
@@ -152,9 +160,17 @@ impl ViewportState {
     }
 }
 
-/// What a tab shows once its page's process has ended: the tab stays, with a way to load it again.
-fn crash_page(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
-    let id = browser.tabs.active().map(|tab| tab.id);
+/// Lets the user reload the page after the renderer's process has ended.
+fn renderer_exit_page(
+    id: TabId,
+    reason: RendererExit,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> Div {
+    let title = match reason {
+        RendererExit::Crash => t("This page stopped working"),
+        RendererExit::MemoryEviction => t("This tab was unloaded to save memory"),
+    };
     div()
         .absolute()
         .size_full()
@@ -170,17 +186,21 @@ fn crash_page(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWin
                 .text_size(px(18.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(palette.ink))
-                .child("This page stopped working"),
+                .child(title),
         )
+        .when(reason == RendererExit::Crash, |page| {
+            page.child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(rgb(palette.muted))
+                    .child(t(
+                        "Its process ended unexpectedly. Other tabs are not affected.",
+                    )),
+            )
+        })
         .child(
             div()
-                .text_size(px(13.))
-                .text_color(rgb(palette.muted))
-                .child("Its process ended unexpectedly. Other tabs are not affected."),
-        )
-        .child(
-            div()
-                .id("crash-reload")
+                .id(("renderer-reload", id.value()))
                 .mt(px(6.))
                 .h(px(32.))
                 .px(px(14.))
@@ -194,11 +214,13 @@ fn crash_page(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWin
                 .text_color(rgb(palette.ink))
                 .cursor_pointer()
                 .child(icon("reload", 14., palette.ink))
-                .child("Reload")
+                .child(t("Reload"))
                 .on_click(cx.listener(move |view, _, window, cx| {
-                    if let Some(id) = id {
-                        view.reload_crashed(id, window, cx);
+                    view.reload_terminated_renderer(id);
+                    if view.tabs.active().is_some_and(|tab| tab.id == id) {
+                        view.focus_page(window);
                     }
+                    cx.notify();
                 })),
         )
 }

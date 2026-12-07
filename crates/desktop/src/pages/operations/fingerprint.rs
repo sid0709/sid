@@ -1,0 +1,167 @@
+//! The fingerprint protection choice of Settings > Privacy.
+
+use browser_core::{FingerprintLevel, WebPreferences};
+
+use crate::pages::PageSnapshot;
+
+impl PageSnapshot {
+    /// Sets the level of fingerprint protection: `off`, `standard` or `strong`. The first time it
+    /// leaves Off the profile gets a seed of its own (64 random bits), which it keeps when the
+    /// level goes Off and back, so that the same profile gives the same results every run.
+    /// Nothing changes for a value that is not a level, for a private or guest window (its page
+    /// has no such setting, and its seed is made for the run by the engine) or when the computer
+    /// has no random bits to give.
+    pub(super) fn change_fingerprint(&mut self, value: &str) -> bool {
+        !self.guest && set_level(&mut self.preferences.web, value, random_bits)
+    }
+}
+
+/// Puts the level `key` names into `web`, with a seed made from the bits `random` gives when it
+/// is on and the profile has none yet. False, and `web` as it was, when `key` is no level or the
+/// seed that was needed could not be made.
+fn set_level(
+    web: &mut WebPreferences,
+    key: &str,
+    random: impl FnOnce() -> Option<[u8; 8]>,
+) -> bool {
+    let Some(level) = FingerprintLevel::from_key(key) else {
+        return false;
+    };
+    let mut next = web.clone();
+    next.fingerprint = level;
+    if !next.ensure_fingerprint_seed(random) {
+        return false;
+    }
+    *web = next;
+    true
+}
+
+fn random_bits() -> Option<[u8; 8]> {
+    let mut bytes = [0u8; 8];
+    getrandom::fill(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use browser_core::{FingerprintLevel, Profile, WebPreferences, seed_from_bytes, valid_seed};
+
+    use super::{random_bits, set_level};
+    use crate::pages::snapshot::snapshot;
+
+    const SEED: &str = "0123456789abcdef";
+
+    fn window() -> crate::pages::PageSnapshot {
+        snapshot(&Profile::default(), false, "", "", false, true)
+    }
+
+    #[test]
+    fn each_level_is_taken_by_its_key_and_nothing_else_is() {
+        let mut snap = window();
+        assert_eq!(snap.preferences.web.fingerprint, FingerprintLevel::Off);
+        assert!(snap.change_web("fingerprint", "standard"));
+        assert_eq!(snap.preferences.web.fingerprint, FingerprintLevel::Standard);
+        assert!(snap.change_web("fingerprint", "strong"));
+        assert_eq!(snap.preferences.web.fingerprint, FingerprintLevel::Strong);
+        assert!(snap.change_web("fingerprint", "off"));
+        assert_eq!(snap.preferences.web.fingerprint, FingerprintLevel::Off);
+        // A value that is no level is refused and changes nothing, seed included.
+        assert!(snap.change_web("fingerprint", "strong"));
+        let before = snap.preferences.web.clone();
+        for bad in [
+            "",
+            "Strong",
+            "STANDARD",
+            " standard",
+            "on",
+            "1",
+            "2",
+            "tor",
+            "strong\n",
+        ] {
+            assert!(!snap.change_web("fingerprint", bad), "{bad:?}");
+            assert_eq!(snap.preferences.web, before, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn the_seed_is_made_once_when_the_level_first_leaves_off_and_then_kept() {
+        let mut snap = window();
+        assert!(snap.preferences.web.fingerprint_seed.is_empty());
+        // Off first: nothing to protect with, so nothing is made.
+        assert!(snap.change_web("fingerprint", "off"));
+        assert!(snap.preferences.web.fingerprint_seed.is_empty());
+        assert!(snap.change_web("fingerprint", "standard"));
+        let seed = snap.preferences.web.fingerprint_seed.clone();
+        assert!(valid_seed(&seed), "{seed:?}");
+        // Another level, Off and back on: the same seed every time.
+        for key in [
+            "strong", "off", "off", "standard", "strong", "off", "strong",
+        ] {
+            assert!(snap.change_web("fingerprint", key));
+            assert_eq!(snap.preferences.web.fingerprint_seed, seed, "{key}");
+        }
+        // Another profile makes another one.
+        let mut other = window();
+        assert!(other.change_web("fingerprint", "strong"));
+        assert_ne!(other.preferences.web.fingerprint_seed, seed);
+    }
+
+    #[test]
+    fn a_seed_the_profile_has_is_kept_and_one_that_is_not_a_seed_is_replaced() {
+        let mut web = WebPreferences {
+            fingerprint_seed: SEED.into(),
+            ..WebPreferences::default()
+        };
+        let made = Cell::new(0);
+        let make = || {
+            made.set(made.get() + 1);
+            Some([0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10])
+        };
+        assert!(set_level(&mut web, "standard", make));
+        assert_eq!((web.fingerprint_seed.as_str(), made.get()), (SEED, 0));
+        // A hand-edited profile: what is not 16 lowercase hex digits is no seed.
+        for bad in ["", "abc", "0123456789ABCDEF", "not a seed at all"] {
+            web.fingerprint_seed = bad.into();
+            assert!(set_level(&mut web, "strong", make), "{bad:?}");
+            assert_eq!(web.fingerprint_seed, "fedcba9876543210", "{bad:?}");
+        }
+        assert_eq!(made.get(), 4);
+        // Off needs none: a bad seed stays as it is and nothing is made.
+        web.fingerprint_seed = "abc".into();
+        assert!(set_level(&mut web, "off", make));
+        assert_eq!((web.fingerprint_seed.as_str(), made.get()), ("abc", 4));
+    }
+
+    #[test]
+    fn with_no_random_bits_the_level_stays_where_it_was() {
+        let mut web = WebPreferences::default();
+        assert!(!set_level(&mut web, "standard", || None));
+        assert_eq!(web, WebPreferences::default());
+        assert!(!set_level(&mut web, "strong", || None));
+        assert_eq!(web, WebPreferences::default());
+        // Turning it off needs none.
+        web.fingerprint = FingerprintLevel::Strong;
+        assert!(set_level(&mut web, "off", || panic!("no seed is needed")));
+        assert_eq!(web.fingerprint, FingerprintLevel::Off);
+    }
+
+    #[test]
+    fn the_random_seeds_are_seeds_and_differ() {
+        let (one, two) = (random_bits().unwrap(), random_bits().unwrap());
+        assert!(valid_seed(&seed_from_bytes(one)) && valid_seed(&seed_from_bytes(two)));
+        assert_ne!(one, two);
+    }
+
+    #[test]
+    fn a_private_or_guest_window_cannot_set_it() {
+        let mut private = snapshot(&Profile::default(), false, "", "", true, true);
+        let before = private.preferences.web.clone();
+        for key in ["off", "standard", "strong"] {
+            assert!(!private.change_web("fingerprint", key), "{key}");
+        }
+        assert_eq!(private.preferences.web, before);
+    }
+}

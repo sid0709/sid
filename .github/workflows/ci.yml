@@ -1,0 +1,198 @@
+name: CI
+
+# Checks that need neither the CEF SDK nor GPUI's system libraries, so they run on every push:
+# formatting, lints and tests of the shared crates, and a type check of the CEF engine on each
+# desktop OS (`check-only` builds `engine-cef` against CEF's documentation stubs). The engine
+# check is what catches a platform-only compile break such as a `cfg` that hides one OS's code.
+#
+# `desktop` and `agent-home` need the CEF SDK and GPUI's graphics libraries, so they are built only
+# by the packaging job below (macOS on every tag; Windows and Linux are experimental there).
+#
+# The packaging job works with no secret at all (an ad-hoc signed macOS app, unsigned archives) and does more
+# for each one that exists: a Developer ID certificate signs and notarizes the macOS app (docs/release.md),
+# SID_UPDATE_SIGNING_KEY signs the update checksums, SID_GPG_PRIVATE_KEY signs the Linux files, and the
+# repository variable SID_CEF_DIST makes the release use the codec-enabled CEF (docs/cef-codecs.md).
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  lint:
+    name: fmt and clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p browser-core -p mobile-bridge -p memory-vault -p proxy-relay --all-targets -- -D warnings
+
+  test:
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p browser-core -p mobile-bridge -p memory-vault -p proxy-relay
+
+  engine:
+    name: engine-cef check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --locked -p engine-cef --features check-only
+
+  # The packaging scripts (signing, notices, the CEF build driver) have tests of their own that need no
+  # certificate and no CEF: they build command lists and check them, and the CEF build is only dry-run.
+  packaging:
+    name: packaging scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest discover -s packaging/tests
+      - run: python3 packaging/cef-build/build.py --dry-run --cef-version 158.0.7+g8900448+chromium-158.0.8127.108 --work-dir "$RUNNER_TEMP/cef" --install-root "$RUNNER_TEMP/cef-out"
+      - run: python3 packaging/sign.py status
+
+  package:
+    name: package (${{ matrix.os }})
+    # Release archives, only for a version tag or when started by hand. macOS arm64 is the one
+    # platform that has been built end to end; Windows and Linux archives are unverified, so a
+    # failure there does not stop the release.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [lint, test, engine, packaging]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            experimental: false
+          - os: windows-latest
+            experimental: true
+          - os: ubuntu-latest
+            experimental: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Linux graphics libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libxcb1-dev libwayland-dev libvulkan-dev libasound2-dev libfontconfig-dev libssl-dev
+      # THIRD_PARTY.md ships in every archive (packaging/notices.py). It is kept in the repository and made again
+      # here only when Cargo.lock has moved on since; `cargo fetch` first, because the crates of every platform
+      # have to be on disk for `cargo metadata --offline`.
+      - name: Licence notices
+        shell: bash
+        run: |
+          if ! python3 packaging/third_party.py --check; then
+            cargo fetch --locked
+            python3 packaging/third_party.py
+          fi
+      # A Developer ID certificate in a throw-away keychain, only when the secrets exist (docs/release.md says how to
+      # get them). Without them this does nothing and the app is signed ad hoc.
+      - name: Import the Developer ID certificate
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+        run: python3 packaging/macos/ci_keychain.py import
+      # Updates are signed (docs/release.md): the secret holds the private key, and the variable the
+      # public key that the app is built with. One without the other is a mistake worth a warning.
+      - name: Check the release signing setup
+        id: signing
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.SID_UPDATE_SIGNING_KEY }}
+          PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
+          GPG_KEY: ${{ secrets.SID_GPG_PRIVATE_KEY }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$GPG_KEY" ]; then echo "gpg=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$SIGNING_KEY" ] && [ -z "$PUBLIC_KEY" ]; then
+            echo "::warning::SID_UPDATE_SIGNING_KEY is set but the SID_UPDATE_PUBLIC_KEY variable is not, so the app will not check signatures."
+          elif [ -z "$SIGNING_KEY" ] && [ -n "$PUBLIC_KEY" ]; then
+            echo "::warning::SID_UPDATE_PUBLIC_KEY is set but there is no SID_UPDATE_SIGNING_KEY secret, so the release will be unsigned and the app will refuse it."
+          fi
+      - name: Build and package
+        env:
+          SID_UPDATE_PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
+          # The codec-enabled CEF: the address of the release `cef-<version>-codecs` (packaging/build.py --cef-dist).
+          # Empty means CEF's own build, which cannot play H.264 or AAC.
+          SID_CEF_DIST: ${{ vars.SID_CEF_DIST }}
+          # A missing secret reaches the job as an empty variable: a half-set notarization is a warning here, not an error.
+          SID_SIGNING_LENIENT: "1"
+          # Notarization (macOS), by App Store Connect API key or by Apple ID; used only when the certificate was imported.
+          # The API key file is written by the import step (SID_NOTARY_KEY_PATH).
+          SID_NOTARY_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          SID_NOTARY_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          SID_NOTARY_APPLE_ID: ${{ secrets.APPLE_ID }}
+          SID_NOTARY_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          SID_NOTARY_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: python3 packaging/build.py
+      - name: Remove the signing keychain
+        if: always() && runner.os == 'macOS'
+        run: python3 packaging/macos/ci_keychain.py cleanup
+      - name: Sign the release checksums
+        if: steps.signing.outputs.present == 'true'
+        shell: bash
+        env:
+          SID_UPDATE_SIGNING_KEY: ${{ secrets.SID_UPDATE_SIGNING_KEY }}
+          SID_UPDATE_PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
+        run: for dist in target/dist/*/; do python3 packaging/sign_release.py sign "$dist"; done
+      # Linux archives, packages, the AppImage and SHA256SUMS get a detached GPG signature (FILE.asc) too, for people who
+      # check them with gpg; the public key goes next to them. Only where the key exists and the files do.
+      - name: Sign the Linux files with GPG
+        if: steps.signing.outputs.gpg == 'true' && runner.os == 'Linux'
+        shell: bash
+        env:
+          SID_GPG_PRIVATE_KEY: ${{ secrets.SID_GPG_PRIVATE_KEY }}
+          SID_GPG_PASSPHRASE: ${{ secrets.SID_GPG_PASSPHRASE }}
+          SID_GPG_KEY_ID: ${{ vars.SID_GPG_KEY_ID }}
+        run: |
+          for dist in target/dist/*/; do
+            python3 packaging/sign.py gpg-dist "$dist"
+            python3 packaging/sign.py gpg-public --out "${dist}sid-release-gpg-public.asc"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SID-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            target/dist/*/*
+          if-no-files-found: error

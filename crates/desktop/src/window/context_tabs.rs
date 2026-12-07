@@ -103,7 +103,7 @@ impl BrowserWindow {
             && self
                 .tabs
                 .iter()
-                .find(|tab| tab.id == id && tab.address != NEW_TAB)
+                .find(|tab| tab.id == id && tab.address != NEW_TAB && tab.renderer_exit.is_none())
                 .is_some_and(|tab| self.profile.save_to_reading_list(tab.label(), &tab.address));
         if saved {
             self.save_profile();
@@ -178,11 +178,18 @@ impl BrowserWindow {
 
     pub(crate) fn context_error(
         &self,
-        title: &str,
+        title: &'static str,
         detail: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        drop(window.prompt(gpui::PromptLevel::Warning, title, Some(detail), &["OK"], cx));
+        let detail = crate::locale::message(detail.to_owned());
+        drop(window.prompt(
+            gpui::PromptLevel::Warning,
+            crate::locale::t(title),
+            Some(&detail),
+            &[crate::locale::t("OK")],
+            cx,
+        ));
     }
 }

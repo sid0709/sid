@@ -4,7 +4,7 @@ use browser_core::Profile;
 use gpui::{Animation, AnimationExt as _, Context, FontWeight, div, prelude::*, px, rgb, rgba};
 
 use super::StartPalette;
-use crate::{chrome::shadow, window::BrowserWindow};
+use crate::{chrome::shadow, locale::t, window::BrowserWindow};
 
 const COLORS: [u32; 4] = [0xfbaf58, 0x5685fb, 0x58fb9c, 0xfb58fb];
 
@@ -37,7 +37,7 @@ pub(super) fn panel(
             div()
                 .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child("Start Page"),
+                .child(t("Start Page")),
         )
         .child(toggle(
             "Time",
@@ -57,12 +57,18 @@ pub(super) fn panel(
             |profile| &mut profile.start_shortcuts,
             cx,
         ))
+        .child(toggle(
+            "Ask the agent",
+            browser.profile.preferences.start_agent,
+            |profile| &mut profile.preferences.start_agent,
+            cx,
+        ))
         .child(div().h(px(1.)).bg(rgba(palette.line)))
         .child(
             div()
                 .text_size(px(13.))
                 .text_color(rgb(palette.muted))
-                .child("Colorway"),
+                .child(t("Colorway")),
         )
         .child(
             div()
@@ -97,7 +103,7 @@ pub(super) fn panel(
                 .text_color(rgb(palette.muted))
                 .cursor_pointer()
                 .hover(move |s| s.text_color(rgb(palette.ink)))
-                .child("Replay the opening")
+                .child(t("Replay the opening"))
                 .on_click(cx.listener(|view, _, _, cx| {
                     view.start_customize = false;
                     view.start_spin += 1;
@@ -125,7 +131,7 @@ fn toggle(
         .justify_between()
         .cursor_pointer()
         .text_size(px(13.))
-        .child(label)
+        .child(t(label))
         .child(
             div()
                 .w(px(32.))
@@ -144,4 +150,40 @@ fn toggle(
             view.save_profile();
             cx.notify();
         }))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::locale::{t, testing::drawn_in};
+
+    /// The toggles' labels, as the calls of `toggle` write them: `t(label)` shows them, so no
+    /// literal `t("..")` names them.
+    fn toggle_labels() -> Vec<&'static str> {
+        let source = include_str!("customize.rs");
+        let panel = source.split("#[cfg(test)]").next().unwrap_or(source);
+        panel
+            .match_indices("toggle(")
+            .filter_map(|(at, _)| {
+                let rest = panel[at + "toggle(".len()..].trim_start();
+                rest.strip_prefix('"')?
+                    .split_once('"')
+                    .map(|(label, _)| label)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_toggle_label_has_its_korean() {
+        let labels = toggle_labels();
+        assert!(labels.contains(&"Time") && labels.contains(&"Ask the agent"));
+        let (said, missing) = drawn_in(true, || {
+            labels.iter().map(|label| t(label)).collect::<Vec<_>>()
+        });
+        assert!(missing.is_empty(), "no Korean for {missing:?}");
+        assert!(
+            said.iter()
+                .zip(&labels)
+                .all(|(korean, english)| korean != english)
+        );
+    }
 }

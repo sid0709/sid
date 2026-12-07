@@ -10,32 +10,32 @@
 | [Ask about or summarize the current page](#ai-page_qa) | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 | [Use several tabs as context](#ai-multi_tab) | ✅ | 🟡 | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [Autonomously clicks / types / navigates to finish a task](#ai-agent) | ✅ | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
-| [Several agent tasks at once in background tabs](#ai-parallel) | — | ✅ | 🟡 | ❔ | — | — | ❔ | ✅ |
+| [Several agent tasks at once in background tabs](#ai-parallel) | 🟡 | ✅ | 🟡 | ❔ | — | — | ❔ | ✅ |
 | [Asks before sensitive actions; permission controls](#ai-approvals) | ✅ | ✅ | 🟡 | 🟡 | — | 🟡 | 🟡 | ✅ |
 | [User can stop, pause or take over](#ai-takeover) | ✅ | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
 | [Agent can pause to ask the user a question](#ai-ask_user) | ✅ | ✅ | 🟡 | 🟡 | — | — | ✅ | ✅ |
 | [User picks the model](#ai-model_choice) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | ✅ |
 | [Bring your own API key / provider](#ai-byok) | ✅ | ✅ | — | — | — | 🟡 | ✅ | ✅ |
 | [On-device or local model support](#ai-local) | ✅ | — | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ |
-| [Rewrite / compose inside text fields](#ai-writing) | 🟡 | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | ✅ | 🟡 |
+| [Rewrite / compose inside text fields](#ai-writing) | ✅ | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | ✅ | 🟡 |
 | [Generate images](#ai-image_gen) | ✅ | ✅ | ✅ | ✅ | 🟡 | — | — | ✅ |
-| [Voice input or voice conversation](#ai-voice) | — | — | ✅ | ✅ | 🟡 | — | 🟡 | ✅ |
+| [Voice input or voice conversation](#ai-voice) | 🟡 | — | ✅ | ✅ | 🟡 | — | 🟡 | ✅ |
 | [Remembers facts / preferences across chats](#ai-memory) | ✅ | ✅ | 🟡 | ✅ | 🟡 | 🟡 | ✅ | ✅ |
 | [User-managed notes/files the agent can use](#ai-vault) | ✅ | ✅ | 🟡 | — | — | — | — | ✅ |
 | [Reusable skills, shortcuts or workflows](#ai-skills) | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ❔ | ✅ | ✅ |
 | [Connect MCP servers as tools](#ai-mcp) | ✅ | ✅ | — | — | — | ❔ | ❔ | ✅ |
 | [Connectors to Gmail, Calendar etc.](#ai-connected_apps) | 🟡 | ✅ | ✅ | 🟡 | 🟡 | — | — | ✅ |
-| [Scheduled or recurring agent tasks](#ai-schedules) | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | — | ✅ |
-| [Record a flow and replay it](#ai-record_replay) | — | 🟡 | 🟡 | — | — | — | — | 🟡 |
+| [Scheduled or recurring agent tasks](#ai-schedules) | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | — | ✅ |
+| [Record a flow and replay it](#ai-record_replay) | 🟡 | 🟡 | 🟡 | — | — | — | — | 🟡 |
 | [Select text or circle a region and ask about it](#ai-region_ask) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
-| [Ask about pages visited earlier](#ai-history_recall) | — | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
+| [Ask about pages visited earlier](#ai-history_recall) | 🟡 | — | 🟡 | 🟡 | 🟡 | 🟡 | 🟡 | ✅ |
 | [Agent fills forms from user's stored info/files](#ai-form_fill) | ✅ | ✅ | 🟡 | 🟡 | — | 🟡 | ❔ | ✅ |
 | [Passwords/secrets used by agent without sending them to the model](#ai-secret_handling) | ✅ | ✅ | 🟡 | 🟡 | — | — | ❔ | ✅ |
 | [Task history with steps / screenshots](#ai-run_history) | ✅ | ✅ | 🟡 | 🟡 | — | — | 🟡 | ✅ |
 | [Answers cite the page text or sources used](#ai-citations) | ✅ | ✅ | 🟡 | ✅ | ❔ | 🟡 | ✅ | ✅ |
-| [Start page built around tasks / agent](#ai-start_page) | 🟡 | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
+| [Start page built around tasks / agent](#ai-start_page) | ✅ | 🟡 | 🟡 | ✅ | — | 🟡 | — | ✅ |
 | [User can turn AI features off](#ai-off_switch) | ✅ | — | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
-| **Score** | **78** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
+| **Score** | **90** | **78** | **60** | **57** | **31** | **36** | **55** | **95** |
 
 ## Details
 
@@ -107,7 +107,7 @@
 
 `ai.parallel`
 
-- **Sid** — No: One run per window; stops if the active tab changes ([`crates/desktop/src/sidebar/events.rs:14`](../../../crates/desktop/src/sidebar/events.rs#L14))
+- **Sid** 🟡 Partial: Built, not run: a Runs panel starts agent runs that each own a background tab (three at once, finished runs kept), shows each one's state, current step and elapsed time, and can pause, cancel and open its tab; its approval gate is the one scheduled tasks use, and the engine can park a page out of sight (`prepare_background`). Whether a hidden CEF page keeps painting and takes the agent's clicks needs a run (the owner's agent, WP11, partial, not run, 2026-12-06) ([`crates/desktop/src/window/runs.rs`](../../../crates/desktop/src/window/runs.rs), [`crates/desktop/src/sidebar/events.rs:14`](../../../crates/desktop/src/sidebar/events.rs#L14), [`progress/small-gaps.md`](../progress/small-gaps.md))
 - **sid-browser** ✅ Yes: Multiple runs execute concurrently (each in a background tab), `sid batch --parallel 3` (`README.md:58`, `crates/cli/src/main.rs:284`)
 - **Chrome** 🟡 Partial: auto browse proceeds in a per-task tab. Gemini Tasks runs up to 15 concurrently (local Chrome/remote browser) ([support.google.com](<https://support.google.com/gemini/answer/17094507>))
 - **Edge** ❔ Unknown: Cowork works in hidden tabs. Concurrent parallel execution of browser tasks unconfirmed ([learn.microsoft.com](<https://learn.microsoft.com/en-us/copilot/cowork/cowork-local-browser>))
@@ -212,7 +212,7 @@
 
 `ai.writing`
 
-- **Sid** 🟡 Partial: No dedicated writing UI. Substituted by asking the agent to write and type ([`crates/desktop/src/chrome/popup/native/page.rs:136`](../../../crates/desktop/src/chrome/popup/native/page.rs#L136))
+- **Sid** ✅ Yes: Right-click on words selected in a text field > Rewrite Selection with Sid sends them through the Lasso path with a rewrite prompt. The answer shows in the agent panel and is copied, so pasting replaces the selection; it is not typed into the field (2026-12-06, compiled, not run) ([`crates/desktop/src/sidebar/selection.rs`](../../../crates/desktop/src/sidebar/selection.rs), [`crates/desktop/src/chrome/popup/native/page.rs`](../../../crates/desktop/src/chrome/popup/native/page.rs))
 - **sid-browser** 🟡 Partial: No rewrite menu for input fields. Drafts are written with the agent and skills (draft-preview, gmail) (`crates/harness/src/person/skills/draft-preview`)
 - **Chrome** 🟡 Partial: Right-click input field 'Help me write' (experimental, English and US at launch, 2026 changes unconfirmed) + drafting in the Gemini panel ([support.google.com](<https://support.google.com/chrome/answer/14582048>))
 - **Edge** 🟡 Partial: Writing assistant: drafting, rewriting, and tone adjustment while typing (the May announcement was US only). Preview for business use ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
@@ -242,7 +242,7 @@
 
 `ai.voice`
 
-- **Sid** — No: No voice input. The Full Agent's microphone button, which only asked to type outside the demo, now shows only in the demo (2026-12-04) ([`crates/agent-home/src/top_bar/command.rs`](../../../crates/agent-home/src/top_bar/command.rs))
+- **Sid** 🟡 Partial: Built, not run: a microphone button in the agent panel's composer (not in private windows or with AI off) dictates into the box, on macOS through the Speech framework and `AVAudioEngine`, on Windows through WinRT speech recognition, which needs a packaged app's identity; the language follows Sid's language and the button is hidden on Linux. Permission prompts and recognition were never run (the owner's agent, WP9, partial, not run, 2026-12-06). The Full Agent's microphone button still shows only in the demo ([`crates/desktop/src/sidebar/composer/voice.rs`](../../../crates/desktop/src/sidebar/composer/voice.rs), [`crates/desktop/src/speech.rs`](../../../crates/desktop/src/speech.rs), [`crates/platform-windows/src/speech.rs`](../../../crates/platform-windows/src/speech.rs), [`progress/small-gaps.md`](../progress/small-gaps.md))
 - **sid-browser** — No: No voice input or conversation (only macOS dictation as ordinary input)
 - **Chrome** ✅ Yes: Gemini 'Live' voice conversation (18+), microphone input in AI Mode ([support.google.com](<https://support.google.com/chrome/answer/16283624>))
 - **Edge** ✅ Yes: Copilot Voice and Vision: with permission, voice conversation while viewing the screen (markets where Copilot is offered) ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))
@@ -332,7 +332,7 @@
 
 `ai.schedules`
 
-- **Sid** — No: No scheduled or recurring tasks
+- **Sid** 🟡 Partial: Built, not run: Settings > You and the Agent > Scheduled tasks adds a task with a prompt, the sites it may use and a time (once, daily, weekdays or chosen days); a five-second timer starts it without opening a window, in a tab opened behind the one in front. A run is cautious: its own chat, no connected app, MCP tool, vault, file or remembered grant, at most 40 steps, 15 minutes and 600,000 tokens, and it stops when the page leaves the task's sites. Only waiting, scrolling, hovering, reading, going back and plain link clicks run alone; every other click, typing, keys, choosing, dragging and uploading waits for the owner (a notification, then Allow once, Skip or Stop the task). A run more than 10 minutes late is reported as missed and never replayed. Whether a page parked out of sight takes clicks needs a run (68 tests, 2026-12-06) ([`crates/browser-core/src/schedule/`](../../../crates/browser-core/src/schedule/), [`crates/desktop/src/app/schedules.rs`](../../../crates/desktop/src/app/schedules.rs), [`crates/desktop/src/sidebar/agent/scheduled.rs`](../../../crates/desktop/src/sidebar/agent/scheduled.rs), [`progress/G2.md`](../progress/G2.md))
 - **sid-browser** 🟡 Partial: `sid routine add --every/--cron` (CLI only), results notified via macOS/slack/webhook (`crates/cli/src/main.rs:313`, `crates/cli/src/main.rs:314`)
 - **Chrome** 🟡 Partial: Scheduled and event-triggered runs in Gemini 'Tasks' (formerly Spark) use desktop Chrome auto browse. EEA, UK, etc. excluded ([support.google.com](<https://support.google.com/gemini/answer/17094507>))
 - **Edge** 🟡 Partial: Copilot Tasks scheduled and recurring runs (M365 subscription, moving to Cowork). Edge has no scheduling feature of its own ([support.microsoft.com](<https://support.microsoft.com/en-us/microsoft-365-copilot/using-copilot-tasks>))
@@ -347,7 +347,7 @@
 
 `ai.record_replay`
 
-- **Sid** — No: No recording or replay of user actions
+- **Sid** 🟡 Partial: Built, not run: Page menu > Record Steps records clicks, typing, choices, scrolls, waits and keys as a named routine, each control kept by role, name, text and CSS; text typed into a password, card, one-time-code or PIN field is never kept (the step says `secret` and replay asks the person to type it). Replay is in front of the person: it outlines each control and clicks with real mouse input, waits at a payment, sign-in, deletion or send step until the person presses it, and hands the rest to the agent if a step cannot be done. Settings > You and the Agent > Recorded routines replays, renames, deletes, exports (JSON with no secret) and imports routines, and turns one into a prompt. A click that unloads the page before the next look may be recorded as a step of its own; no recording inside iframes (20 tests, 2026-12-06) ([`crates/browser-core/src/routine.rs`](../../../crates/browser-core/src/routine.rs), [`crates/engine-cef/src/automation/record.js`](../../../crates/engine-cef/src/automation/record.js), [`crates/desktop/src/window/routines.rs`](../../../crates/desktop/src/window/routines.rs), [`progress/G2.md`](../progress/G2.md))
 - **sid-browser** 🟡 Partial: `sid flow record/run --repair`, create a flow from a run. CLI only (`crates/cli/src/main.rs:311`)
 - **Chrome** 🟡 Partial: No AI recording feature. Record and replay flows in the DevTools Recorder panel (for developers) †
 - **Edge** — No: Skills recorder (record once, get a Cowork skill) is at the announced 'preview by year end' stage ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/11/17/edge-for-business-ignite-2026-innovations/>))
@@ -377,7 +377,7 @@
 
 `ai.history_recall`
 
-- **Sid** — No: No querying based on browsing history
+- **Sid** 🟡 Partial: The History page's "Ask Sid about your history" card (see Ask or search history in natural language) answers about pages visited earlier from their titles, addresses and days. From what the pages said it can answer only when the opt-in local text index is on (Settings > History, off by default, bounded excerpts; the owner's agent, WP15, partial, not run); that index is a decision about what Sid stores about a person's reading (2026-12-06, built, not run) ([`crates/browser-core/src/history_digest.rs`](../../../crates/browser-core/src/history_digest.rs), [`crates/desktop/src/history_index.rs`](../../../crates/desktop/src/history_index.rs), [`crates/desktop/src/pages/settings/library.rs`](../../../crates/desktop/src/pages/settings/library.rs))
 - **sid-browser** — No: Cannot ask about previously visited pages (the agent cannot read history). Diary is a task record (`crates/harness/src/person/skills/browser-tabs/SKILL.md`, `crates/core/src/diary.rs:1`)
 - **Chrome** 🟡 Partial: Ask Ask Gemini something like 'the ○○ I saw last time' to find it in history (not possible in Live conversations) ([support.google.com](<https://support.google.com/chrome/answer/16716225>))
 - **Edge** 🟡 Partial: Copilot finds pages viewed a few days ago. The Korean introduction page marks Journeys as 'coming soon' ([explore.microsoft.com](<https://explore.microsoft.com/ko-kr/edge/copilot>))
@@ -452,7 +452,7 @@
 
 `ai.start_page`
 
-- **Sid** 🟡 Partial: Full Agent screen (missions, activity) from the toolbar Agent button. Not the default new tab ([`crates/desktop/src/window.rs:431`](../../../crates/desktop/src/window.rs#L431))
+- **Sid** ✅ Yes: An option, off by default: Settings > Start page > Ask the agent (also in the start page's own options) adds an Ask button under the start page's search box, which sends the typed text to the agent panel, or opens the panel when nothing is typed. Not in private windows or with AI off. The Full Agent screen (missions, activity) is still opened from the toolbar Agent button (2026-12-06, compiled, not run) ([`crates/desktop/src/viewport/start_page.rs`](../../../crates/desktop/src/viewport/start_page.rs), [`crates/desktop/src/window/suggestions.rs`](../../../crates/desktop/src/window/suggestions.rs))
 - **sid-browser** 🟡 Partial: The new tab start page is search-centered. ⇧⌘K Sid mode is the AI-centered screen (missions, Today) (`apps/macos/Sources/App/App/SidBrowserApp.swift:211@ff2938f8`, `apps/views/ui/pages/sid/index.html`)
 - **Chrome** 🟡 Partial: AI Mode search box on the new tab (tabs, PDFs, and images via +, Canvas). Not a task-centered home ([blog.google](<https://blog.google/products-and-platforms/products/search/ai-mode-chrome/>))
 - **Edge** ✅ Yes: Copilot new tab: unified box for search, chat, and navigation, plus suggested actions ([blogs.windows.com](<https://blogs.windows.com/msedgedev/2026/05/13/new-updates-to-edge-across-desktop-and-mobile/>))

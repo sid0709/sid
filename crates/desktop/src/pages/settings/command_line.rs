@@ -44,15 +44,15 @@ fn other_programs(snap: &PageSnapshot) -> String {
     }
     if !control.connected.is_empty() {
         rows.push_str(&row(
-            &format!("Using Sid now: {}", control.connected.join(", ")),
+            phrase("Using Sid now: {}", &[&control.connected.join(", ")]),
             "Stop ends their connections; a program allowed until Sid quits is asked again.",
             &submit("control-stop", "stop", "command-line", "Stop"),
         ));
     }
     for (name, path, since) in &control.programs {
         rows.push_str(&row(
-            &format!("{name} may always use Sid"),
-            &format!("{path} · since {since}"),
+            phrase("{} may always use Sid", &[name]),
+            phrase("{} · since {}", &[path, since]),
             &submit("control-revoke", path, "command-line", "Remove"),
         ));
     }
@@ -72,6 +72,6 @@ fn other_programs(snap: &PageSnapshot) -> String {
     group("Other programs using Sid", "", &rows)
 }
 
-fn example(title: &str, command: &str) -> String {
+fn example(title: &'static str, command: &str) -> String {
     row(title, "", &format!("<code>{}</code>", esc(command)))
 }

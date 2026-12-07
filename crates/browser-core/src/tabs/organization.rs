@@ -133,7 +133,7 @@ impl Tabs {
             last_viewed_day: None,
             container: saved.container.clone(),
             audible: false,
-            crashed: false,
+            renderer_exit: None,
         }
     }
 
@@ -232,8 +232,7 @@ impl Tabs {
         tab.workspace = workspace;
         tab.group = None;
         self.remove_split(id);
-        self.selected.retain(|_, selected| *selected != id);
-        self.selection.retain(|selected| *selected != id);
+        self.forget_picked(id);
         self.ensure_active();
         true
     }
@@ -278,10 +277,10 @@ impl Tabs {
         &self.window_name
     }
 
-    /// Forgets that the tab's page crashed, once it is being loaded again.
-    pub fn clear_crashed(&mut self, id: TabId) {
+    /// Forgets the renderer's termination once a reload has been requested.
+    pub fn clear_renderer_exit(&mut self, id: TabId) {
         if let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) {
-            tab.crashed = false;
+            tab.renderer_exit = None;
         }
     }
 
@@ -312,6 +311,7 @@ impl Tabs {
         let selected = self.active().map(|tab| tab.id);
         let group = group.map(|base| self.unique_group_title(&base));
         let mut first = None;
+        let picked = (!foreground).then(|| (self.selection.clone(), self.anchor));
         for address in addresses {
             let id = self.open(address);
             first.get_or_insert(id);
@@ -319,6 +319,12 @@ impl Tabs {
         }
         if let Some(id) = selected.filter(|_| !foreground).or(first) {
             self.activate(id);
+        }
+        // Tabs opened behind leave the tabs that were picked picked.
+        if let Some((selection, anchor)) = picked {
+            self.selection = selection;
+            self.anchor = anchor;
+            self.tidy_selection();
         }
     }
 }
@@ -345,12 +351,13 @@ impl Tabs {
         self.remove_split(id);
         let was_active = self.active().is_some_and(|tab| tab.id == id);
         let tab = self.pages.remove(index);
-        self.selected.retain(|_, selected| *selected != id);
-        self.selection.retain(|selected| *selected != id);
+        // With several tabs picked, the first of those left takes the place of the one closed.
+        self.forget_picked(id);
         if was_active && partner.is_some_and(|other| self.activate(other)) {
             return Some(tab);
         }
         if was_active
+            && self.active().is_none()
             && let Some(fallback) = self.pages[index..]
                 .iter()
                 .chain(self.pages[..index].iter().rev())

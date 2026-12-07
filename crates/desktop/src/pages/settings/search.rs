@@ -1,6 +1,7 @@
 use browser_core::{SearchEngine, SiteSearch};
 
-use super::{PageSnapshot, controls::*};
+use super::{PageSnapshot, controls::*, esc};
+use crate::locale::t;
 
 pub(super) fn search(snap: &PageSnapshot) -> String {
     let preferences = &snap.preferences;
@@ -17,7 +18,7 @@ pub(super) fn search(snap: &PageSnapshot) -> String {
         ("Bookmarks", "@bookmarks", "sid://settings/bookmarks"),
         ("History", "@history", "sid://settings/history"),
     ] {
-        rows.push_str(&row_link(name, keyword, href));
+        rows.push_str(&row_link(name, data(keyword), href));
     }
     for search in searches.iter() {
         rows.push_str(&search_row(search, current == search.keyword));
@@ -86,11 +87,11 @@ pub(super) fn search(snap: &PageSnapshot) -> String {
 /// The engine that private windows search with. Following the address bar's own is the default.
 fn private_engine(engine: Option<SearchEngine>) -> String {
     let label = "Search engine in private windows";
-    let mut options = vec![("same", "Same as the address bar")];
+    let mut options = vec![("same", Text::Words("Same as the address bar"))];
     options.extend(
         SearchEngine::ALL
             .into_iter()
-            .map(|engine| (engine.key(), engine.name())),
+            .map(|engine| (engine.key(), data(engine.name()))),
     );
     let selected = engine.map_or("same", SearchEngine::key);
     card(&row(
@@ -103,7 +104,7 @@ fn private_engine(engine: Option<SearchEngine>) -> String {
 fn default_engine(engine: SearchEngine, searches: &[SiteSearch], current: &str) -> String {
     let mut options: Vec<_> = SearchEngine::ALL
         .into_iter()
-        .map(|engine| (engine.key().to_owned(), engine.name()))
+        .map(|engine| (engine.key().to_owned(), data(engine.name())))
         .collect();
     options.extend(
         searches
@@ -114,11 +115,11 @@ fn default_engine(engine: SearchEngine, searches: &[SiteSearch], current: &str) 
                         .into_iter()
                         .any(|engine| search.template == format!("{}?q=%s", engine.endpoint()))
             })
-            .map(|search| (format!("site:{}", search.keyword), search.name.as_str())),
+            .map(|search| (format!("site:{}", search.keyword), data(&search.name))),
     );
     let options: Vec<_> = options
         .iter()
-        .map(|(key, label)| (key.as_str(), *label))
+        .map(|(key, label)| (key.as_str(), label.clone()))
         .collect();
     let custom = format!("site:{current}");
     let selected = if options.iter().any(|(key, _)| *key == custom) {
@@ -135,12 +136,11 @@ fn default_engine(engine: SearchEngine, searches: &[SiteSearch], current: &str) 
 }
 
 fn search_row(search: &SiteSearch, default: bool) -> String {
-    let detail = format!(
-        "{}{} — {}",
-        if default { "Default · " } else { "" },
-        search.keyword,
-        search.template
-    );
+    let detail = if default {
+        phrase("Default · {} — {}", &[&search.keyword, &search.template])
+    } else {
+        Text::Data(format!("{} — {}", search.keyword, search.template).into())
+    };
     let make_default = if default {
         String::new()
     } else {
@@ -153,7 +153,7 @@ fn search_row(search: &SiteSearch, default: bool) -> String {
     };
     row(
         &search.name,
-        &detail,
+        detail,
         &format!(
             r#"<div class="form-controls">{make_default}{}{}</div>"#,
             editor(Some(search)),
@@ -175,12 +175,15 @@ fn editor(search: Option<&SiteSearch>) -> String {
     } else {
         ("Add…", "Add a site search", None)
     };
-    let field = |name, label, value, placeholder, hint| {
-        format!(
-            r#"<label>{label}{}</label><small>{hint}</small>"#,
-            input(name, label, value, placeholder)
-        )
-    };
+    let field =
+        |name, label: &'static str, value, placeholder: &'static str, hint: &'static str| {
+            format!(
+                r#"<label>{}{}</label><small>{}</small>"#,
+                esc(t(label)),
+                input(name, label, value, placeholder),
+                esc(t(hint)),
+            )
+        };
     let name = search.map_or("", |entry| entry.name.as_str());
     let keyword = search.map_or("", |entry| entry.keyword.as_str());
     let template = search.map_or("", |entry| entry.template.as_str());
@@ -213,7 +216,7 @@ fn editor(search: Option<&SiteSearch>) -> String {
         r#"<form method="post" action="{action}" data-search-edit><!--sid-form-token-->{}<div class="sheet-fields">{fields}</div><div class="sheet-actions">{}<button class="button primary" type="submit">{}</button></div></form>"#,
         hidden("original", keyword),
         cancel_button(),
-        if search.is_some() { "Save" } else { "Add" },
+        esc(t(if search.is_some() { "Save" } else { "Add" })),
     );
     sheet(button, title, "", &content, glyph)
 }

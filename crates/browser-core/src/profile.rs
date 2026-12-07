@@ -1,6 +1,7 @@
 mod bookmark_html;
 pub mod bookmark_tree;
 mod changes;
+pub mod collections;
 mod history;
 mod import;
 mod reading;
@@ -8,9 +9,10 @@ mod theme;
 mod transfer;
 
 pub use bookmark_html::bookmarks_html;
+pub use collections::{Clip, ClipKind};
 pub use history::{HISTORY_LIMIT, HistoryFile};
 pub use theme::Theme;
-pub use transfer::ProfileTransfer;
+pub use transfer::{ImportMode, ProfileSettings, ProfileTransfer, TransferCounts};
 
 use std::{
     io,
@@ -38,6 +40,10 @@ pub struct Link {
     pub url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visited_at: Option<u64>,
+    /// What a collection clipped from the page, when this is an item of one: a text, a picture,
+    /// a note. A plain bookmark has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip: Option<Clip>,
 }
 
 impl Link {
@@ -46,6 +52,7 @@ impl Link {
             title: title.into(),
             url: url.into(),
             visited_at: None,
+            clip: None,
         }
     }
 }
@@ -85,6 +92,14 @@ pub struct Profile {
     pub horizontal_tabs: bool,
     pub show_full_urls: bool,
     pub hide_tabs: bool,
+    /// The sidebar of vertical tabs shows only its icons, and opens over the page while the
+    /// pointer is on it. It is the sidebar's narrow state, apart from `hide_tabs`, which takes
+    /// the sidebar away.
+    pub collapse_tabs: bool,
+    /// While the sidebar is collapsed, resting the pointer on it opens the wide sidebar over the
+    /// page (Chrome's "auto expanding tabs"). Off, it opens only from its own button. On by
+    /// default, so a profile saved before there was a choice keeps the behavior it has.
+    pub auto_expand_tabs: bool,
     pub theme: Theme,
     pub accent: Option<u32>,
     pub show_home_button: bool,
@@ -106,6 +121,12 @@ pub struct Profile {
     /// Tabs and groups closed recently, oldest first, for the Recently Closed list.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recently_closed: Vec<ClosedRecord>,
+    /// Highlights and notes on pages. A private window has none and keeps none.
+    #[serde(default, skip_serializing_if = "crate::Annotations::is_empty")]
+    pub annotations: crate::Annotations,
+    /// Sites the person opens as apps: a window of their own, with no tabs or address bar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub web_apps: Vec<crate::WebApp>,
 }
 
 impl Default for Profile {
@@ -120,6 +141,8 @@ impl Default for Profile {
             horizontal_tabs: false,
             show_full_urls: false,
             hide_tabs: false,
+            collapse_tabs: false,
+            auto_expand_tabs: true,
             theme: Theme::default(),
             accent: None,
             show_home_button: false,
@@ -137,6 +160,8 @@ impl Default for Profile {
             diary: Vec::new(),
             saved_groups: Vec::new(),
             recently_closed: Vec::new(),
+            annotations: crate::Annotations::default(),
+            web_apps: Vec::new(),
         }
     }
 }
@@ -151,6 +176,8 @@ impl Profile {
             horizontal_tabs: self.horizontal_tabs,
             show_full_urls: self.show_full_urls,
             hide_tabs: self.hide_tabs,
+            collapse_tabs: self.collapse_tabs,
+            auto_expand_tabs: self.auto_expand_tabs,
             show_home_button: self.show_home_button,
             show_download_button: self.show_download_button,
             bookmark_bar: self.bookmark_bar,
@@ -170,6 +197,12 @@ impl Profile {
         profile.preferences.downloads = self.preferences.downloads.clone();
         profile.preferences.start_motion = self.preferences.start_motion;
         profile.preferences.two_shortcut_rows = self.preferences.two_shortcut_rows;
+        // A limit on the network or the processor is a test of the profile's pages: a private
+        // window is held to it too, or the test would not hold.
+        let performance = &self.preferences.performance;
+        profile.preferences.performance.network = performance.network;
+        profile.preferences.performance.custom_network = performance.custom_network;
+        profile.preferences.performance.cpu_slowdown = performance.cpu_slowdown;
         profile.site_preferences.cookie_exceptions.clear();
         for rule in profile.site_preferences.rules.values_mut() {
             rule.permissions.retain(|_, allowed| !*allowed);
@@ -182,7 +215,11 @@ impl Profile {
         self.theme = Theme::Dark;
         self.restore_session = false;
         self.preferences.search_suggestions = false;
+        self.preferences.history_text = Default::default();
         self.preferences.web.block_third_party_cookies = true;
+        // A private window never wears the profile's own fingerprint seed, which would link its
+        // pages to the profile; the engine makes it a fresh one for the run.
+        self.preferences.web.fingerprint_seed.clear();
     }
 
     pub fn load(path: &Path) -> io::Result<Option<Self>> {
@@ -194,6 +231,7 @@ impl Profile {
         if let Some(history) = history::read(&history::path_for(path))? {
             profile.history = history;
         }
+        crate::preferences::update_legacy_user_agent(&mut profile.preferences.web.user_agent);
         Ok(Some(profile))
     }
 
@@ -331,6 +369,52 @@ mod tests {
             serde_json::from_value(serde_json::to_value(profile).unwrap()).unwrap();
         assert!(stored.show_full_urls);
         assert!(stored.horizontal_tabs);
+    }
+
+    #[test]
+    fn the_sidebar_starts_wide_and_remembers_being_collapsed() {
+        // A profile saved before the sidebar could collapse has no such field: it is wide.
+        let mut profile: Profile = serde_json::from_str(r#"{"hide_tabs":true}"#).unwrap();
+        assert!(!profile.collapse_tabs);
+        assert!(profile.hide_tabs, "hiding the sidebar is its own choice");
+        profile.collapse_tabs = true;
+        let stored: Profile =
+            serde_json::from_value(serde_json::to_value(&profile).unwrap()).unwrap();
+        assert!(stored.collapse_tabs);
+        // A private window starts as the profile left the sidebar.
+        assert!(profile.incognito().collapse_tabs);
+        // A window commits the change it made, and not one it did not.
+        let before = Profile::default();
+        let mut edited = before.clone();
+        edited.collapse_tabs = true;
+        let mut disk = before.clone();
+        assert!(disk.apply_changes(&before, &edited));
+        assert!(disk.collapse_tabs);
+        let mut untouched = before.clone();
+        assert!(!untouched.apply_changes(&before, &before));
+        assert!(!untouched.collapse_tabs);
+    }
+
+    #[test]
+    fn a_collapsed_sidebar_opens_on_hover_unless_that_was_turned_off() {
+        // A profile saved before the choice existed keeps what it had: the sidebar opens.
+        let mut profile: Profile = serde_json::from_str(r#"{"collapse_tabs":true}"#).unwrap();
+        assert!(profile.auto_expand_tabs);
+        profile.auto_expand_tabs = false;
+        let stored: Profile =
+            serde_json::from_value(serde_json::to_value(&profile).unwrap()).unwrap();
+        assert!(!stored.auto_expand_tabs, "the choice is remembered");
+        assert!(!profile.incognito().auto_expand_tabs);
+        // A window commits the change it made, and not one it did not.
+        let before = Profile::default();
+        let mut edited = before.clone();
+        edited.auto_expand_tabs = false;
+        let mut disk = before.clone();
+        assert!(disk.apply_changes(&before, &edited));
+        assert!(!disk.auto_expand_tabs);
+        let mut untouched = before.clone();
+        assert!(!untouched.apply_changes(&before, &before));
+        assert!(untouched.auto_expand_tabs);
     }
 
     #[test]

@@ -1,0 +1,23 @@
+#!/bin/sh
+# AppRun: what runs when the AppImage is started. packaging/linux/build_linux.py puts this file at
+# the root of the AppDir and the application folder (sid, libcef.so, the .pak files, locales/ ...)
+# in usr/lib/sid.
+#
+# Sid keeps Chromium's process sandbox. An AppImage is mounted without set-user-ID, so the setuid
+# helper (chrome-sandbox) cannot work here and the user-namespace sandbox is the one in use. On
+# Ubuntu 23.10 and later AppArmor refuses unprivileged user namespaces to programs without a
+# profile, and Sid then stops with "No usable sandbox!": see apparmor/sid-appimage.example and
+# packaging/linux/NOTES.md. Do not add --no-sandbox here.
+#
+# The AppImage runtime sets APPIMAGE to the path of the .AppImage file: that, not the temporary
+# mount this script runs from, is what "make Sid the default browser" must register as the command.
+
+SELF="$(readlink -f "$0")"
+HERE="${SELF%/*}"
+APP="$HERE/usr/lib/sid"
+
+# libcef.so and the other libraries that sit beside the executable.
+LD_LIBRARY_PATH="$APP${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH
+
+exec "$APP/sid" "$@"

@@ -1,14 +1,20 @@
 use gpui::{
-    Context, Div, Focusable as _, FontWeight, IntoElement, Window, div, prelude::*, px, rgb, rgba,
+    Context, Div, Focusable as _, FontWeight, IntoElement, MouseButton, Window, div, prelude::*,
+    px, rgb, rgba,
 };
 
 use crate::{
+    chrome::drag_handle,
     icons::{icon, mark},
     lively::{ACCENT, DARK, LIGHT, Palette},
     window::BrowserWindow,
 };
 
-use super::{Command, Entry, Sidebar, key_card::key_card};
+use super::{
+    Command, Entry, Sidebar,
+    key_card::key_card,
+    words::{CopyWords, SelectAllWords},
+};
 
 /// What of the panel's width a card of the chat leaves to its margins, edges and padding.
 const CARD_INSET: f32 = 72.;
@@ -93,31 +99,40 @@ impl Sidebar {
             .gap(px(8.))
             .pl(px(16.))
             .pr(px(8.))
-            .child(mark(16.))
+            // The panel's name, what it says of its run, and the room after them take the window
+            // by a press, as the title of a window does. Its buttons are not part of that.
             .child(
-                div()
-                    .text_size(px(15.))
-                    .font_weight(FontWeight::BOLD)
-                    .child("Sid"),
+                drag_handle()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(mark(16.))
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::BOLD)
+                            .child("Sid"),
+                    )
+                    .when(self.has_run(), |row| {
+                        let (label, color) = if self.waiting {
+                            (crate::locale::t("Needs your input"), palette.amber)
+                        } else {
+                            (crate::locale::t("Working"), ACCENT)
+                        };
+                        row.child(
+                            div()
+                                .px(px(8.))
+                                .py(px(2.))
+                                .rounded_full()
+                                .bg(rgba((color << 8) | 0x18))
+                                .text_color(rgb(color))
+                                .text_size(px(11.5))
+                                .child(label),
+                        )
+                    }),
             )
-            .when(self.has_run(), |row| {
-                let (label, color) = if self.waiting {
-                    (crate::locale::t("Needs your input"), palette.amber)
-                } else {
-                    (crate::locale::t("Working"), ACCENT)
-                };
-                row.child(
-                    div()
-                        .px(px(8.))
-                        .py(px(2.))
-                        .rounded_full()
-                        .bg(rgba((color << 8) | 0x18))
-                        .text_color(rgb(color))
-                        .text_size(px(11.5))
-                        .child(label),
-                )
-            })
-            .child(div().flex_1())
+            .child(drag_handle().h_full().flex_1())
             .when(!self.has_run(), |row| {
                 row.child(
                     text_button(
@@ -170,17 +185,43 @@ impl Sidebar {
         let vault = browser.keeps_vault();
         // What a card's words and buttons have: the panel's width less its margins and theirs.
         let inner = expanded - CARD_INSET;
-        let flow = div().flex().flex_col().gap(px(10.));
+        self.words.begin();
+        // The words can be selected by dragging across them. Once a press has been on them they
+        // have the keyboard, and a copy takes what is selected.
+        let flow = div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .key_context("SidWords")
+            .track_focus(self.words.focus())
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|browser, event, window, cx| browser.press_words(event, window, cx)),
+            )
+            .on_mouse_move(cx.listener(|browser, event, _, cx| browser.drag_words(event, cx)))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|browser, _, _, _| browser.release_words()),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|browser, _, _, _| browser.release_words()),
+            )
+            .on_action(cx.listener(|browser, _: &CopyWords, _, cx| browser.sidebar.words.copy(cx)))
+            .on_action(cx.listener(|browser, _: &SelectAllWords, _, cx| {
+                browser.sidebar.words.select_all();
+                cx.notify();
+            }));
         if self.transcript.is_empty() {
             return flow.pt(px(26.))
                 .child(div().text_center().text_size(px(18.)).font_weight(FontWeight::BOLD)
-                    .child("What should I do in this tab?"))
+                    .child(crate::locale::t("What should I do in this tab?")))
                 .child(div().text_center().text_color(rgb(palette.muted))
-                    .child("Watch Sid work on the page and stop it anytime."))
+                    .child(crate::locale::t("Watch Sid work on the page and stop it anytime.")))
                 .children([
-                    ("star", "Find the best-reviewed option on this page and explain why."),
-                    ("compose", "Fill in this form with placeholder details and stop before submitting."),
-                    ("document", "Summarize the key facts on this page."),
+                    ("star", crate::locale::t("Find the best-reviewed option on this page and explain why.")),
+                    ("compose", crate::locale::t("Fill in this form with placeholder details and stop before submitting.")),
+                    ("document", crate::locale::t("Summarize the key facts on this page.")),
                 ].into_iter().enumerate().map(|(index, (glyph, goal))|
                     palette.card().id(("sid-suggestion", index)).p(px(10.)).flex().items_center()
                         .gap(px(10.)).cursor_pointer().hover(|style| style.bg(rgb(palette.wash)))
@@ -201,7 +242,7 @@ impl Sidebar {
                     .p(px(10.))
                     .rounded(px(13.))
                     .bg(rgb(palette.wash))
-                    .child(message.clone()),
+                    .child(self.words.text(message.clone())),
                 Entry::Reply(message) => {
                     div()
                         .flex()
@@ -212,7 +253,7 @@ impl Sidebar {
                                 .min_h(px(6.))
                                 .text_size(px(13.5))
                                 .line_height(px(20.))
-                                .child(gpui::SharedString::from(line.to_owned()))
+                                .child(self.words.text(line.to_owned()))
                         }))
                 }
                 Entry::Sources(sources) => div()
@@ -265,9 +306,11 @@ impl Sidebar {
                                 .text_size(px(12.))
                                 .line_height(px(17.))
                                 .text_color(rgb(palette.muted))
-                                .children(detail.lines().map(|line| {
-                                    div().child(gpui::SharedString::from(line.to_owned()))
-                                })),
+                                .children(
+                                    detail
+                                        .lines()
+                                        .map(|line| div().child(self.words.text(line.to_owned()))),
+                                ),
                         )
                     }),
                 Entry::Draft(draft) => draft.card(index, palette, !self.has_run(), cx),
@@ -294,14 +337,18 @@ impl Sidebar {
                     (
                         format!("{id}-yes"),
                         if question.tool {
-                            "Allow this call"
+                            crate::locale::t("Allow this call")
                         } else {
-                            "Allow for this task"
+                            crate::locale::t("Allow for this task")
                         }
                         .to_owned(),
                         Some(true),
                     ),
-                    (format!("{id}-no"), "Don’t allow".to_owned(), Some(false)),
+                    (
+                        format!("{id}-no"),
+                        crate::locale::t("Don’t allow").to_owned(),
+                        Some(false),
+                    ),
                 ];
                 card = card.child(div().flex().gap(px(6.)).children(controls.into_iter().map(
                     |(key, answer, allow)| {
@@ -329,11 +376,14 @@ impl Sidebar {
         }
         if self.waiting && !self.awaiting && self.questions.is_empty() {
             flow = flow.child(
-                text_button("sid-resume".into(), "Continue".into(), palette).on_click(cx.listener(
-                    |browser, _, _, cx| {
-                        browser.send_agent_command(Command::Continue, cx);
-                    },
-                )),
+                text_button(
+                    "sid-resume".into(),
+                    crate::locale::t("Continue").into(),
+                    palette,
+                )
+                .on_click(cx.listener(|browser, _, _, cx| {
+                    browser.send_agent_command(Command::Continue, cx);
+                })),
             );
         }
         flow
@@ -352,7 +402,7 @@ impl Sidebar {
             .p(px(6.))
             .shadow(palette.panel_lift())
             .when(self.history.is_empty(), |menu| {
-                menu.child(div().p(px(7.)).child("No previous chats"))
+                menu.child(div().p(px(7.)).child(crate::locale::t("No previous chats")))
             })
             .children(
                 self.history

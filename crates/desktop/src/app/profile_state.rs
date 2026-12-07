@@ -1,6 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
+    io,
     path::{Path, PathBuf},
     rc::Rc,
 };
@@ -8,6 +9,7 @@ use std::{
 use browser_core::{ClosedRecord, Profile, Session};
 
 use crate::window::ProfileWriter;
+use crate::history_index::HistoryIndex;
 
 /// The marker left beside the session file while windows are open. It is gone after a clean
 /// close, so finding it at the next launch means the last run ended without closing them.
@@ -16,6 +18,7 @@ const RUNNING_FILE: &str = "running";
 pub(super) struct ProfileStore {
     profile: RefCell<Profile>,
     writer: ProfileWriter,
+    history_index: HistoryIndex,
     session: PathBuf,
     running: PathBuf,
     crashed: bool,
@@ -35,6 +38,7 @@ impl ProfileStore {
         Self {
             profile: RefCell::new(profile),
             writer: ProfileWriter::new(session.with_file_name("browser.json")),
+            history_index: HistoryIndex::new(session.parent().unwrap_or(Path::new("."))),
             session,
             running,
             crashed,
@@ -48,6 +52,10 @@ impl ProfileStore {
 
     pub(super) fn session_path(&self) -> &Path {
         &self.session
+    }
+
+    pub(super) fn stop_history_capture(&self) {
+        self.history_index.cancel_pending();
     }
 
     /// Whether the last run ended while windows of this profile were open.
@@ -87,9 +95,32 @@ impl ProfileStore {
 
     pub(super) fn commit(&self, previous: &Profile, edited: &Profile) {
         let mut profile = self.profile.borrow_mut();
+        let old_history = profile.preferences.history_text.clone();
         if profile.apply_changes(previous, edited) {
+            if profile.preferences.history_text != old_history {
+                self.history_index.cancel_pending();
+            }
             self.revision.set(self.revision.get() + 1);
             self.writer.save(&profile);
+        }
+    }
+
+    /// Saves first-run choices before setup is marked complete, even when defaults were kept.
+    pub(super) fn finish_setup(&self, profile: Profile) -> io::Result<()> {
+        self.writer.save_now(profile.clone())?;
+        self.profile.replace(profile);
+        self.revision.set(self.revision.get() + 1);
+        Ok(())
+    }
+
+    /// A web app's window: it has the profile, but it is none of the windows the profile
+    /// restores, so it is not counted among them and keeps no session.
+    pub(super) fn attach_app(self: &Rc<Self>) -> ProfileWindow {
+        let id = self.next_window.get();
+        self.next_window.set(id + 1);
+        ProfileWindow {
+            store: self.clone(),
+            id: Some(id),
         }
     }
 
@@ -114,6 +145,10 @@ pub(crate) struct ProfileWindow {
 }
 
 impl ProfileWindow {
+    pub(crate) fn history_index(&self) -> Option<HistoryIndex> {
+        self.id.map(|_| self.store.history_index.clone())
+    }
+
     pub(crate) fn path(&self) -> Option<&Path> {
         self.id.map(|_| self.store.session.as_path())
     }

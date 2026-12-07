@@ -1,5 +1,8 @@
 mod actions;
+mod unattended;
 mod vault;
+
+pub(crate) use unattended::{Gate, Request};
 
 use std::{
     io::Cursor,
@@ -25,7 +28,7 @@ use sid_harness::{
 };
 
 use super::{Event, input, search};
-use crate::vault::Kit;
+use crate::{locale::t, vault::Kit};
 
 enum ObservationError {
     Retry(String),
@@ -54,6 +57,8 @@ pub(super) struct TabBrowser {
     holding: bool,
     /// The person chose Read only: actions that would change a page are not run.
     read_only: bool,
+    /// A scheduled task's run is held to a gate: what it may do alone, and what waits for the owner.
+    gate: Option<Gate>,
 }
 
 impl TabBrowser {
@@ -71,6 +76,7 @@ impl TabBrowser {
             kit: Kit::default(),
             holding: false,
             read_only: false,
+            gate: None,
         }
     }
 
@@ -85,10 +91,23 @@ impl TabBrowser {
     }
 
     pub(super) fn check(&self) -> Result<(), String> {
-        if self.cancelled.load(Ordering::Acquire) {
-            Err("Stopped.".into())
-        } else {
-            Ok(())
+        self.wait_for_unpause().map(|_| ())
+    }
+
+    fn wait_for_unpause(&self) -> Result<Duration, String> {
+        let started = Instant::now();
+        loop {
+            if self.cancelled.load(Ordering::Acquire) {
+                return Err("Stopped.".into());
+            }
+            if self
+                .gate
+                .as_ref()
+                .is_none_or(|gate| !gate.paused.load(Ordering::Acquire))
+            {
+                return Ok(started.elapsed());
+            }
+            thread::sleep(Duration::from_millis(40));
         }
     }
 
@@ -111,9 +130,9 @@ impl TabBrowser {
         self.events
             .send(send(reply))
             .map_err(|_| "The browser window closed.".to_owned())?;
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut deadline = Instant::now() + Duration::from_secs(10);
         loop {
-            self.check()?;
+            deadline += self.wait_for_unpause()?;
             match result.recv_timeout(Duration::from_millis(40)) {
                 Ok(result) => return result,
                 Err(RecvTimeoutError::Timeout) if Instant::now() < deadline => {}
@@ -247,7 +266,7 @@ impl TabBrowser {
                     };
                 let position = self.evaluate(PageRequest::Measure(world))?;
                 if position["url"].as_str() != Some(base.url.as_str()) {
-                    return Err("The page navigated during the survey.".into());
+                    return Err(t("The page navigated during the survey.").into());
                 }
                 screens.push(SurveyScreen {
                     screenshot,
@@ -310,19 +329,19 @@ impl TabBrowser {
                         *previous_loader == loader && *url == observation.url
                     })
             {
-                return Err("Waiting for Chromium to commit the navigation.".into());
+                return Err(t("Waiting for Chromium to commit the navigation.").into());
             }
             if web_address(&observation.url).is_none() {
-                return Err("Sid needs a regular web page to continue.".into());
+                return Err(t("Sid needs a regular web page to continue.").into());
             }
             if observation.url == NEW_TAB
                 || observation.load.as_ref().is_some_and(|load| !load.drawn)
             {
-                return Err("The page is still loading.".into());
+                return Err(t("The page is still loading.").into());
             }
             let viewport = observation.viewport;
             if !viewport.has_size() {
-                return Err("Chromium reported an empty viewport.".into());
+                return Err(t("Chromium reported an empty viewport.").into());
             }
             if let Ok(screenshot) = self.capture(viewport) {
                 observation.screenshot = screenshot;
@@ -339,7 +358,7 @@ impl TabBrowser {
                 || after["viewport"]["width"].as_u64() != Some(u64::from(viewport.width))
                 || after["viewport"]["height"].as_u64() != Some(u64::from(viewport.height))
             {
-                return Err("The page changed during observation.".into());
+                return Err(t("The page changed during observation.").into());
             }
             Ok(observation)
         })();

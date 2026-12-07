@@ -30,6 +30,8 @@ const MAX_TITLE: usize = 256;
 const MAX_BODY: usize = 1024;
 const MAX_USER: usize = 256;
 const MAX_PASSWORD: usize = 512;
+/// The points of a gesture's path a report keeps.
+const MAX_GESTURE_POINTS: usize = 128;
 
 /// What a page reported through the bridge.
 #[derive(Clone, PartialEq, Eq, Deserialize)]
@@ -76,6 +78,17 @@ pub enum PageEvent {
         origin: String,
         field: FillField,
     },
+    /// The right button went down on the page, came up, or was let go of some other way, while
+    /// mouse gestures are on for the page. `points` is the path it took, in page pixels.
+    Gesture {
+        /// `down`, `up` or `cancel`.
+        phase: String,
+        /// Whether the pointer went as far as a gesture needs.
+        #[serde(default)]
+        far: bool,
+        #[serde(default)]
+        points: Vec<[i32; 2]>,
+    },
 }
 
 /// What kind of form a focused field belongs to.
@@ -83,6 +96,7 @@ pub enum PageEvent {
 #[serde(rename_all = "lowercase")]
 pub enum FillField {
     Login,
+    Email,
     Card,
     Address,
     /// A verification code's field.
@@ -110,6 +124,11 @@ impl std::fmt::Debug for PageEvent {
                 .debug_struct("NewPassword")
                 .field("origin", origin)
                 .finish(),
+            Self::Gesture { phase, far, .. } => formatter
+                .debug_struct("Gesture")
+                .field("phase", phase)
+                .field("far", far)
+                .finish_non_exhaustive(),
             Self::FillField { origin, field } => formatter
                 .debug_struct("FillField")
                 .field("origin", origin)
@@ -131,7 +150,7 @@ impl PageEvent {
             }
             Self::Media { title, .. } => clip(title, MAX_TITLE),
             Self::Login { user, .. } => clip(user, MAX_USER),
-            Self::NewPassword { .. } | Self::FillField { .. } => {}
+            Self::NewPassword { .. } | Self::FillField { .. } | Self::Gesture { .. } => {}
         }
     }
 }
@@ -189,6 +208,8 @@ impl Queue {
             PageEvent::FillField { .. } => self.pending.retain(|item| {
                 item.browser != browser || !matches!(item.event, PageEvent::FillField { .. })
             }),
+            // The button going down and coming up both count, in order.
+            PageEvent::Gesture { .. } => {}
         }
         if self
             .pending
@@ -268,6 +289,12 @@ pub(crate) fn receive(browser: &Browser, frame: &Frame, message: &ProcessMessage
             }
         }
         PageEvent::Media { .. } => {}
+        PageEvent::Gesture { phase, points, .. } => {
+            if !matches!(phase.as_str(), "down" | "up" | "cancel") {
+                return true;
+            }
+            points.truncate(MAX_GESTURE_POINTS);
+        }
     }
     event.clip();
     let id = browser.identifier();
@@ -293,6 +320,45 @@ fn notifications_allowed(browser: &Browser, address: &str) -> bool {
 }
 
 pub(crate) use renderer::install;
+
+/// The renderer process's handler on the systems where Developer Tools are not embedded (Linux;
+/// macOS and Windows use the one in `inspector`, which installs the bridge as well): it only gives
+/// each web page's main frame the bridge. It is compiled everywhere, so that a macOS or Windows
+/// build checks it too.
+mod bridge_renderer {
+    #![cfg_attr(any(target_os = "macos", target_os = "windows"), allow(dead_code))]
+
+    use cef::*;
+
+    pub(crate) fn render_handler() -> RenderProcessHandler {
+        BridgeRenderer::new()
+    }
+
+    wrap_render_process_handler! {
+        struct BridgeRenderer;
+
+        impl RenderProcessHandler {
+            fn on_process_message_received(
+                &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+                source: ProcessId, message: Option<&mut ProcessMessage>,
+            ) -> i32 {
+                crate::history_text::render(frame.as_deref(), source, message.as_deref())
+            }
+
+            fn on_context_created(
+                &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>,
+                context: Option<&mut V8Context>,
+            ) {
+                if let (Some(frame), Some(context)) = (frame, context) {
+                    super::install(frame, context);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub(crate) use bridge_renderer::render_handler;
 
 /// The renderer side: the bridge function and the script that wraps the page's APIs.
 mod renderer {
@@ -392,6 +458,21 @@ mod tests {
             }
         );
         assert!(serde_json::from_str::<PageEvent>(r#"{"kind":"other"}"#).is_err());
+    }
+
+    #[test]
+    fn email_focus_report_names_only_the_field_kind() {
+        let event: PageEvent = serde_json::from_str(
+            r#"{"kind":"fillfield","field":"email","origin":"https://untrusted.example"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            event,
+            PageEvent::FillField {
+                origin: String::new(),
+                field: FillField::Email
+            }
+        );
     }
 
     #[test]

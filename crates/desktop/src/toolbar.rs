@@ -61,8 +61,13 @@ pub(crate) fn render(
     window: &Window,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
+    // Whoever has the window's buttons has the room for them. The sidebar does, unless it is
+    // hidden, or collapsed under a toolbar that runs over it: then this row does. Only with the
+    // sidebar hidden is there a button here to bring it back.
     let hidden_tabs = !horizontal && browser.profile.hide_tabs;
-    let inset = if hidden_tabs {
+    let leading =
+        hidden_tabs || chrome::RailMode::of(&browser.profile, horizontal).toolbar_on_top();
+    let inset = if leading {
         chrome::window_inset(window)
     } else {
         0.
@@ -75,7 +80,7 @@ pub(crate) fn render(
         + u8::from(browser.profile.show_home_button);
     let navigation_width = inset + f32::from(nav_buttons) * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP)
         - MENU_BUTTON_GAP
-        + if hidden_tabs && browser.kind.is_private() {
+        + if leading && browser.kind.is_private() {
             chrome::PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP
         } else {
             0.
@@ -91,8 +96,10 @@ pub(crate) fn render(
     let address_width = (centered - beside)
         .clamp(320., 640.)
         .min((available - beside).max(50.));
-    let nav = navigation(browser, hidden_tabs, inset, palette, cx);
+    let nav = navigation(browser, hidden_tabs, leading, inset, palette, cx);
     let trailing = trailing::render(browser, compact_agent, horizontal, palette, cx);
+    // As the window's top row, the toolbar's empty parts move the window, as a title bar does.
+    let drag = || chrome::drag_handle().h(px(HEIGHT)).flex_1();
     div()
         .id("page-bar")
         .w_full()
@@ -109,7 +116,8 @@ pub(crate) fn render(
                 .items_center()
                 .flex_1()
                 .min_w(px(navigation_width))
-                .child(nav),
+                .child(nav)
+                .child(drag()),
         )
         .child({
             let address = address::render(browser, address_width, palette, window, cx);
@@ -128,9 +136,11 @@ pub(crate) fn render(
         .child(
             div()
                 .flex()
+                .items_center()
                 .justify_end()
                 .flex_1()
                 .min_w(px(trailing_width))
+                .child(drag())
                 .child(trailing),
         )
 }
@@ -138,6 +148,7 @@ pub(crate) fn render(
 fn navigation(
     browser: &BrowserWindow,
     hidden: bool,
+    leading: bool,
     inset: f32,
     palette: Palette,
     cx: &Context<BrowserWindow>,
@@ -151,12 +162,14 @@ fn navigation(
         .flex()
         .items_center()
         .gap(px(2.))
-        .when(hidden, |row| {
+        .when(leading, |row| {
             row.child(chrome::drag_region(inset))
-                .child(
-                    chrome_button("rail", 34., palette, true)
-                        .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
-                )
+                .when(hidden, |row| {
+                    row.child(
+                        chrome_button("rail", 34., palette, true)
+                            .on_click(cx.listener(|view, _, _, cx| view.toggle_rail(cx))),
+                    )
+                })
                 .when(browser.kind.is_private(), |row| {
                     row.child(chrome::private_badge(browser.kind, palette))
                 })

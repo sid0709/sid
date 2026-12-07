@@ -12,11 +12,11 @@
 | [Guest mode](#sync-guest) | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ❔ |
 | [Sync bookmarks, history, tabs, passwords across devices](#sync-account) | 🟡 | 🖼️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Sync end-to-end encrypted by default or by option](#sync-e2ee) | 🟡 | 🖼️ | 🟡 | ❔ | ✅ | ✅ | ✅ | 🟡 |
-| [Send a tab or file to another device](#sync-send_tab) | — | — | ✅ | ✅ | 🟡 | ✅ | ❔ | ❔ |
+| [Send a tab or file to another device](#sync-send_tab) | 🟡 | — | ✅ | ✅ | 🟡 | ✅ | ❔ | ❔ |
 | [Import data from other browsers](#sync-import) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Export bookmarks/passwords/data](#sync-export) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Back up or move a whole profile](#sync-profile_transfer) | 🟡 | — | — | — | 🟡 | ✅ | — | — |
-| **Score** | **75** | **55** | **85** | **75** | **75** | **90** | **80** | **65** |
+| **Score** | **80** | **55** | **85** | **75** | **75** | **90** | **80** | **65** |
 
 ## Details
 
@@ -88,7 +88,7 @@
 
 `sync.account`
 
-- **Sid** 🟡 Partial: No account sync. Manual WebDAV (HTTPS) Merge & sync: only bookmarks, history, reading list and shortcuts ([`crates/desktop/src/profile_transfer/remote.rs:9`](../../../crates/desktop/src/profile_transfer/remote.rs#L9))
+- **Sid** 🟡 Partial: Account sync is built and not run: the `account` library (sign-up with a recovery key, sessions, devices, last-writer-wins records with tombstones, an event stream) and the `sid-server` service were written and tested together (64 library tests, 23 end-to-end tests), and the owner's agent is wiring the desktop side (Settings > Account, a background worker, keys in the OS keychain, adapters for bookmarks, history, passwords, addresses, settings, tabs, extensions and the reading list: WP1 and WP2, partial, still being integrated on 2026-12-06). No server runs anywhere yet. Manual WebDAV (HTTPS) Merge & sync of bookmarks, history, reading list and shortcuts exists ([`crates/account/`](../../../crates/account/), [`crates/desktop/src/app/account.rs`](../../../crates/desktop/src/app/account.rs), [`crates/desktop/src/profile_transfer/remote.rs:9`](../../../crates/desktop/src/profile_transfer/remote.rs#L9), [`progress/sync.md`](../progress/sync.md), [`progress/server-wiring.md`](../progress/server-wiring.md))
 - **sid-browser** 🖼️ UI only: E2EE sync client and UI exist but do not work because the service URL is empty. No server code (`apps/macos/Config/Info.plist:100`, `crates/core/src/sync/service.rs:109`)
 - **Chrome** ✅ Yes: Google Account: bookmarks, history, tabs, passwords, payments, settings, saved tab groups †
 - **Edge** ✅ Yes: Sync of favorites, passwords, history, tabs, and Workspaces. Sign-in with Google (150~) and Apple (157) accounts also added ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -103,7 +103,7 @@
 
 `sync.e2ee`
 
-- **Sid** 🟡 Partial: AES-256-GCM (PBKDF2 600k) encryption before upload, passphrase 12+ characters. Applies to manual sync only ([`crates/desktop/src/profile_transfer.rs:19`](../../../crates/desktop/src/profile_transfer.rs#L19))
+- **Sid** 🟡 Partial: Manual WebDAV sync encrypts before upload with AES-256-GCM (PBKDF2 600k) and a passphrase of 12+ characters ([`crates/desktop/src/profile_transfer.rs:19`](../../../crates/desktop/src/profile_transfer.rs#L19)). Account sync (built, not run) is always end-to-end encrypted with no passphrase to choose: Argon2id (64 MiB, 3 passes) from the password gives the keys, a random account key encrypts every record with XChaCha20-Poly1305 bound to the account, collection, record and time, and the server holds ciphertext only (known-answer tests in the library); a recovery key is shown once and a lost password with a lost recovery key means lost data. The recovery-key screen and the app wiring are WP1 of the owner's agent, partial, not run ([`crates/account/src/crypto/`](../../../crates/account/src/crypto/), [`progress/sync.md`](../progress/sync.md))
 - **sid-browser** 🖼️ UI only: Passphrase-based end-to-end encryption design (encrypted on device). Disabled for lack of a service (`crates/core/src/sync/engine.rs:7`)
 - **Chrome** 🟡 Partial: Turning on a 'sync passphrase' gives E2EE (some features limited). Not the default †
 - **Edge** ❔ Unknown: Could not confirm an E2EE option for full sync (no user sync passphrase) †
@@ -118,7 +118,7 @@
 
 `sync.send_tab`
 
-- **Sid** — No: No send tab to another device
+- **Sid** 🟡 Partial: Built, not run: `Account::send_tab`, `poll_inbox` and `ack_tab` seal a page address in a box for the target device (X25519, HKDF, XChaCha20-Poly1305) that the server cannot read or forge, with a 7-day inbox, event-stream or long-poll delivery; only pages (`http` and `https`) are sent, not files. The menu items, the list of received tabs and the notification are WP3 of the owner's agent (partial, not run, still being integrated on 2026-12-06); the APNs and FCM push senders are stubs and the mobile screens are not built ([`crates/account/src/sendtab.rs`](../../../crates/account/src/sendtab.rs), [`crates/desktop/src/app/account/send_tabs.rs`](../../../crates/desktop/src/app/account/send_tabs.rs), [`progress/sync.md`](../progress/sync.md), [`progress/server-wiring.md`](../progress/server-wiring.md))
 - **sid-browser** — No: No send tab to device. Only sync's Open tabs (not working) (`apps/macos/Sources/App/Sync/SyncSettings.swift:3@ff2938f8`)
 - **Chrome** ✅ Yes: Send to your devices. From 2026-09, also carries over scroll position and in-progress forms (157 adds a right-click shortcut) ([androidauthority.com](<https://www.androidauthority.com/google-chrome-gemini-quizzes-cross-device-tab-sharing-3714859/>))
 - **Edge** ✅ Yes: Send tabs with 'Send tab to devices' (a fix was reported after a 2026-01 v144 bug). Drop, for files and notes, was retired in 152 ([learn.microsoft.com](<https://learn.microsoft.com/en-au/answers/questions/5703169/send-tab-to-devices-not-working>))
@@ -133,7 +133,7 @@
 
 `sync.import`
 
-- **Sid** ✅ Yes: Bookmarks and history (latest 1000) from Chrome, Edge, Safari and Firefox profiles, Netscape HTML bookmark files, and passwords from the CSV export of any browser or password manager (Settings > Autofill > Import passwords). Databases are read from a copy, so the other browser can stay open. No cookies (2026-12-04, compiled, not run) ([`crates/desktop/src/profile_picker/import/sources.rs`](../../../crates/desktop/src/profile_picker/import/sources.rs), [`crates/desktop/src/private_data/password_csv.rs`](../../../crates/desktop/src/private_data/password_csv.rs))
+- **Sid** ✅ Yes: Bookmarks and history (latest 1000) from Chrome, Edge, Safari and Firefox profiles, and from Brave, Arc, Dia, Vivaldi, Chromium and Opera on macOS, Windows and Linux wherever each is installed (Arc for Windows is a Store package). Arc's Favorites and each space's pinned tabs are read from its `StorableSidebar.json`, leniently, and arrive as folders. Also Netscape HTML bookmark files, and passwords from the CSV export of any browser or password manager (Settings > Autofill > Import passwords). Databases are read from a copy, so the other browser can stay open. No cookies. The Arc and Dia locations and Arc's file layout come from public descriptions, not an install, so they are unchecked; the Arc reader was tested on a made-up sample (2026-12-04 and 2026-12-06, compiled, not run) ([`crates/desktop/src/profile_picker/import/sources.rs`](../../../crates/desktop/src/profile_picker/import/sources.rs), [`crates/desktop/src/profile_picker/import/sources/arc.rs`](../../../crates/desktop/src/profile_picker/import/sources/arc.rs), [`crates/desktop/src/private_data/password_csv.rs`](../../../crates/desktop/src/private_data/password_csv.rs))
 - **sid-browser** ✅ Yes: All Chrome profiles (bookmarks, history, cookies, passwords, extensions, tabs, search engines, addresses, cards), parts of Safari (`crates/core/src/import/chrome.rs`, `crates/core/src/import/job.rs`)
 - **Chrome** ✅ Yes: Import bookmarks, passwords, and history from Safari, Firefox, or HTML files in settings †
 - **Edge** ✅ Yes: Import from Chrome, Safari, and Firefox; from 158, Google Account data in settings (Windows) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel>))
@@ -148,7 +148,7 @@
 
 `sync.export`
 
-- **Sid** ✅ Yes: Encrypted file export (bookmarks, history, reading list, shortcuts), bookmarks as an HTML file, and saved passwords as a CSV file after Touch ID or the Mac password (2026-12-04, compiled, not run) ([`crates/desktop/src/window/settings/transfer.rs:7`](../../../crates/desktop/src/window/settings/transfer.rs#L7), [`crates/desktop/src/window/settings/private_data/passwords.rs`](../../../crates/desktop/src/window/settings/private_data/passwords.rs), [`crates/desktop/src/private_data/password_csv.rs`](../../../crates/desktop/src/private_data/password_csv.rs))
+- **Sid** ✅ Yes: Encrypted file export of the library (bookmarks, history, reading list, shortcuts) and, in format 2, also the profile's settings and keyboard shortcuts; cookies, saved passwords, cards, addresses and the Vault are left out of it. Bookmarks as an HTML file, and saved passwords as a CSV file after Touch ID or the Mac password (2026-12-04 and 2026-12-06, compiled, not run) ([`crates/desktop/src/window/settings/transfer.rs:7`](../../../crates/desktop/src/window/settings/transfer.rs#L7), [`crates/browser-core/src/profile/transfer/settings.rs`](../../../crates/browser-core/src/profile/transfer/settings.rs), [`crates/desktop/src/window/settings/private_data/passwords.rs`](../../../crates/desktop/src/window/settings/private_data/passwords.rs), [`crates/desktop/src/private_data/password_csv.rs`](../../../crates/desktop/src/private_data/password_csv.rs))
 - **sid-browser** 🟡 Partial: Only about password CSV export. No bookmark or full data export (`apps/views/ui/shell/passwords.js:42`)
 - **Chrome** ✅ Yes: Bookmarks HTML, passwords CSV, Google Takeout †
 - **Edge** ✅ Yes: Export favorites HTML and passwords CSV †
@@ -163,7 +163,7 @@
 
 `sync.profile_transfer`
 
-- **Sid** 🟡 Partial: Encrypted backup file/WebDAV covers only the 4 data types. Settings, cookies and vault are excluded ([`crates/browser-core/src/profile/transfer.rs:7`](../../../crates/browser-core/src/profile/transfer.rs#L7))
+- **Sid** 🟡 Partial: An exported encrypted copy (format 2: AES-256-GCM and PBKDF2; a newer format is refused) carries the library (bookmarks, history, reading list and shortcuts) and also the profile's settings, meaning preferences, site rules, search engine, start page, toolbar and downloads, and its keyboard shortcuts. Import asks Merge or Replace, and Replace confirms with the counts. Cookies, saved passwords, cards, addresses and the Vault are left out, and the screen says why. WebDAV syncs keep the older format, which holds the library only (2026-12-06, compiled, not run) ([`crates/browser-core/src/profile/transfer/settings.rs`](../../../crates/browser-core/src/profile/transfer/settings.rs), [`crates/desktop/src/profile_transfer.rs`](../../../crates/desktop/src/profile_transfer.rs))
 - **sid-browser** — No: No full profile backup or migration feature
 - **Chrome** — No: No tool to back up or migrate a whole profile (sync or manual folder copy) †
 - **Edge** — No: No profile backup or migration tool (substituted by sync) †

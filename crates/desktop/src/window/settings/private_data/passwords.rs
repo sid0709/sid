@@ -228,7 +228,7 @@ impl BrowserWindow {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Import Passwords".into()),
+            prompt: Some(crate::locale::t("Import Passwords").into()),
         });
         cx.spawn_in(window, async move |view, cx| {
             let Ok(Ok(Some(mut paths))) = chooser.await else {

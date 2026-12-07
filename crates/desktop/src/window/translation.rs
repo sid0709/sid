@@ -61,9 +61,9 @@ impl BrowserWindow {
         if let Some(reason) = self.network_route(cx).refusal() {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not translate the page",
+                crate::locale::t("Could not translate the page"),
                 Some(reason),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
             return;

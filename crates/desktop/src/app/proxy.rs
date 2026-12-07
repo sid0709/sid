@@ -254,6 +254,16 @@ pub(crate) fn set(
     password: &str,
     cx: &mut App,
 ) -> io::Result<()> {
+    if proxy.is_some()
+        && directory(cx)
+            .get(profile)
+            .and_then(|profile| profile.ip_protection.as_ref())
+            .is_some_and(|protection| protection.mode != browser_core::IpProtectionMode::Off)
+    {
+        return Err(io::Error::other(crate::locale::t(
+            "Turn off IP protection before using a profile proxy.",
+        )));
+    }
     let root = cx.global::<ProxyStore>().root.clone();
     let before = proxy_of(profile, cx);
     let changed = before != proxy || (proxy.is_some() && read_password(&root, profile) != password);
@@ -277,6 +287,7 @@ pub(crate) fn set(
 
 /// A profile was removed: its relay stops and its password goes.
 pub(crate) fn forget(profile: u64, cx: &mut App) {
+    super::ip_protection::forget(profile, cx);
     let store = cx.global_mut::<ProxyStore>();
     *store.changes.entry(profile).or_default() += 1;
     if store.relayed.remove(&profile).is_some() {

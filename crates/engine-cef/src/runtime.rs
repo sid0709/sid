@@ -1,4 +1,6 @@
 mod appearance;
+#[cfg(target_os = "macos")]
+mod chrome_pages;
 mod containers;
 mod context;
 mod data;
@@ -6,8 +8,11 @@ mod discard;
 mod dns;
 pub use energy::EnergySaver;
 mod energy;
+mod extension_actions;
 mod extensions;
+mod identity;
 mod network;
+mod page_menu;
 mod page_tools;
 mod pages;
 mod performance;
@@ -17,6 +22,7 @@ mod shutdown;
 mod split;
 mod startup;
 mod transfer;
+mod web_app;
 
 pub use extensions::ExtensionsPage;
 pub use network::ProxyRoute;
@@ -26,7 +32,7 @@ pub use startup::Startup;
 
 use std::{
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     rc::{Rc, Weak},
     sync::{
         Arc,
@@ -53,7 +59,7 @@ pub struct Engine {
     sender: Sender<EngineEvent>,
     active: Option<TabId>,
     secondary: Option<TabId>,
-    background: Option<TabId>,
+    background: HashSet<TabId>,
     group: Rc<context::ContextGroup>,
     context: Option<RequestContext>,
     extensions_window: Option<cef::Window>,
@@ -65,6 +71,10 @@ pub struct Engine {
     internal_pages: Option<Arc<InternalPages>>,
     site_preferences: SitePreferences,
     web_preferences: WebPreferences,
+    /// What the profile holds its pages to: a slower network and processor.
+    limits: browser_core::ResourceLimits,
+    /// The origin this window's pages stay on when the window is a web app's.
+    app_scope: Option<String>,
     https: Arc<crate::scheme::HttpsPolicy>,
     styles: Arc<crate::page_styles::PageStyles>,
     user_agent: Arc<std::sync::RwLock<String>>,
@@ -80,6 +90,15 @@ pub struct Engine {
     last_discard_check: Instant,
     /// Popups the window's pages opened, kept until their tabs take them.
     popups: crate::popups::Popups,
+    /// Pages of Chrome style whose window is made and whose browser is not yet.
+    #[cfg(target_os = "macos")]
+    chrome_pending: HashMap<TabId, chrome_pages::PendingChrome>,
+    /// The address a tab's page opens at when it is made, instead of its tab's: one of Chromium's
+    /// own pages that Sid's address rules would not let through.
+    start_overrides: HashMap<TabId, String>,
+    /// The popup of an extension's button, while one is open.
+    #[cfg(target_os = "macos")]
+    extension_popup: RefCell<Option<crate::extensions::ExtensionPopup>>,
 }
 
 #[derive(Clone)]
@@ -110,6 +129,10 @@ pub enum Storage {
     Incognito(u64),
     /// A private window of no profile, going out as the Default profile does.
     Guest,
+    /// A private window whose pages go out through Tor and nowhere else, on a network of its own: it
+    /// has no way out until Tor can carry traffic (`Runtime::set_tor_route`), and meanwhile no
+    /// page of it loads.
+    Tor,
 }
 
 impl Engine {
@@ -121,7 +144,9 @@ impl Engine {
         if guest {
             web_preferences.block_third_party_cookies = true;
         }
-        let https = Arc::<crate::scheme::HttpsPolicy>::default();
+        let https = Arc::new(crate::scheme::HttpsPolicy::new(
+            (!guest && !group.private).then(|| group.network.web_risk.clone()),
+        ));
         let styles = Arc::<crate::page_styles::PageStyles>::default();
         let user_agent = Arc::<std::sync::RwLock<String>>::default();
         let drops = client::drops::Drops::default();
@@ -131,6 +156,11 @@ impl Engine {
             styles: styles.clone(),
             user_agent: user_agent.clone(),
             blocks_ads: group.network.blocks_ads.clone(),
+            tally: if guest || group.private {
+                Arc::default()
+            } else {
+                group.network.tally.clone()
+            },
             drops: drops.clone(),
         });
         Self {
@@ -139,7 +169,7 @@ impl Engine {
             sender,
             active: None,
             secondary: None,
-            background: None,
+            background: HashSet::new(),
             context: None,
             extensions_window: None,
             #[cfg(target_os = "windows")]
@@ -150,6 +180,8 @@ impl Engine {
             internal_pages: None,
             site_preferences: SitePreferences::default(),
             web_preferences,
+            limits: browser_core::ResourceLimits::NONE,
+            app_scope: None,
             https,
             styles,
             user_agent,
@@ -164,6 +196,11 @@ impl Engine {
             containers: HashMap::new(),
             last_discard_check: Instant::now(),
             popups,
+            #[cfg(target_os = "macos")]
+            chrome_pending: HashMap::new(),
+            start_overrides: HashMap::new(),
+            #[cfg(target_os = "macos")]
+            extension_popup: RefCell::new(None),
         }
     }
 
@@ -180,12 +217,16 @@ impl Engine {
     }
 
     pub fn take_events(&mut self) -> Vec<EngineEvent> {
+        self.watch_extension_popup();
         self.sample_sound();
         let mut output = Vec::new();
         for event in self.events.try_iter() {
             if let EngineEvent::Closed(id) = event {
                 self.permissions.cancel(id);
                 self.popups.forget(id);
+                #[cfg(target_os = "macos")]
+                self.chrome_pending.remove(&id);
+                self.start_overrides.remove(&id);
                 self.containers.remove(&id);
                 if let Some(page) = self.pages.remove(&id)
                     && !page.is_closed()
@@ -198,9 +239,7 @@ impl Engine {
                 if self.secondary == Some(id) {
                     self.secondary = None;
                 }
-                if self.background == Some(id) {
-                    self.background = None;
-                }
+                self.background.remove(&id);
             }
             if let EngineEvent::Address(id, address) = &event
                 && let Some(page) = self.pages.get(id)
@@ -231,6 +270,7 @@ impl Engine {
         reply: Sender<crate::PageReply>,
     ) {
         if let Some(page) = self.pages.get_mut(&id) {
+            page.stop_store_words();
             page.agent_request(request, reply);
         } else {
             let _ = reply.send(Err("The browser page is unavailable.".into()));
@@ -258,20 +298,32 @@ impl Engine {
         }
     }
 
+    /// Where the keyboard is, for the diagnostics log (`diagnostic`): the key window and what is
+    /// first to take a key in it, when the active page is of this system's kind.
+    pub fn keyboard_state(&self) -> String {
+        self.active
+            .and_then(|id| self.pages.get(&id))
+            .map_or_else(|| "no page".to_owned(), Page::keyboard_state)
+    }
+
     pub fn answer_permission(&self, tab: TabId, id: u64, allow: bool) {
         self.permissions
             .answer(id, allow && self.active == Some(tab));
     }
 
     pub fn close(&mut self, id: TabId) {
+        self.background.remove(&id);
         self.permissions.cancel(id);
         self.popups.refuse(id);
+        #[cfg(target_os = "macos")]
+        self.chrome_pending.remove(&id);
         if let Some(page) = self.pages.get_mut(&id) {
             page.close();
         }
     }
 
     pub fn close_all(&mut self) {
+        self.close_extension_popup();
         self.release_window();
         self.retire_extensions();
         self.popups.close_all();

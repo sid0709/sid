@@ -4,12 +4,13 @@ mod mutations;
 mod operations;
 
 pub(crate) use agent::AgentRequest;
-pub(crate) use operations::{ControlAction, Operation, Transfer};
+pub(crate) use operations::{ControlAction, Operation, RoutineAction, ScheduleAction, Transfer};
 mod context_documents;
 mod frame;
 mod response;
 mod settings;
 mod snapshot;
+mod warning;
 
 use snapshot::{PageSnapshot, snapshot};
 
@@ -24,8 +25,8 @@ use crate::agent_settings::AgentHub;
 
 const SID_VERSION: &str = env!("CARGO_PKG_VERSION");
 // Match the Chromium and CEF runtime in third_party/cef/manifest.toml.
-const CHROMIUM_VERSION: &str = "156.0.8078.100";
-const CEF_VERSION: &str = "156.0.31";
+const CHROMIUM_VERSION: &str = "158.0.8127.108";
+const CEF_VERSION: &str = "158.0.7";
 
 /// What Settings > Command Line shows of other programs using Sid.
 #[derive(Clone, Debug, Default)]
@@ -77,6 +78,7 @@ struct State {
     agent_running: bool,
     agent_requests: Vec<AgentRequest>,
     vault_requests: Vec<crate::vault::Asked>,
+    download_drag: Option<(u32, std::time::Instant)>,
 }
 
 #[derive(Clone)]
@@ -117,7 +119,9 @@ impl Pages {
             agent_running: false,
             agent_requests: Vec::new(),
             vault_requests: Vec::new(),
+            download_drag: None,
         })));
+        pages.lock().snapshot.web_risk = engine.web_risk();
         let provider = pages.clone();
         engine.set_internal_pages(move |request| provider.respond(request));
         pages
@@ -145,6 +149,9 @@ impl Pages {
             let default_browser = state.snapshot.default_browser;
             let records = std::mem::take(&mut state.snapshot.private_rows);
             let vault = state.snapshot.vault.take();
+            let tasks = std::mem::take(&mut state.snapshot.tasks);
+            let tasks_at = state.snapshot.tasks_at;
+            let web_risk = state.snapshot.web_risk.take();
             state.snapshot = snapshot(
                 profile,
                 agent_open,
@@ -156,6 +163,9 @@ impl Pages {
             state.snapshot.status = status;
             state.snapshot.private_rows = records;
             state.snapshot.vault = vault;
+            state.snapshot.tasks = tasks;
+            state.snapshot.tasks_at = tasks_at;
+            state.snapshot.web_risk = web_risk;
             state.snapshot.google_pending = google_pending;
             state.snapshot.default_browser = default_browser;
             state.snapshot.graphics = graphics;
@@ -165,6 +175,8 @@ impl Pages {
             state.snapshot.background_apps = runtime.background_apps;
             state.snapshot.ui_language = runtime.ui_language;
             state.snapshot.block_autoplay = runtime.block_autoplay;
+            state.snapshot.js_heap_limit_mb = runtime.js_heap_limit_mb;
+            state.snapshot.runtime_style = runtime.runtime_style;
             state.snapshot.reduce_motion = runtime.reduce_motion;
             state.snapshot.policy = policy;
             state.snapshot.profile_id = profile_info.id;
@@ -182,8 +194,52 @@ impl Pages {
         self.lock().snapshot.shields = shields;
     }
 
+    pub(crate) fn set_history_index_size(&self, bytes: u64) {
+        self.lock().snapshot.history_index_bytes = bytes;
+    }
+
+    /// The rows of Chromium's task manager, for the task manager page.
+    pub(crate) fn set_tasks(&self, tasks: Vec<engine_cef::BrowserTask>) {
+        let mut state = self.lock();
+        state.snapshot.tasks = tasks;
+        state.snapshot.tasks_at = Some(std::time::Instant::now());
+    }
+
+    /// Whether the task manager page's rows are older than `age`, or were never read.
+    pub(crate) fn tasks_older_than(&self, age: std::time::Duration) -> bool {
+        self.lock()
+            .snapshot
+            .tasks_at
+            .is_none_or(|at| at.elapsed() >= age)
+    }
+
+    pub(crate) fn set_shield_report(&self, report: browser_core::ShieldReport) {
+        self.lock().snapshot.shield_report = report;
+    }
+
     pub(crate) fn set_control(&self, control: ControlView) {
         self.lock().snapshot.control = control;
+    }
+
+    pub(crate) fn set_account(&self, account: Option<crate::app::account::View>) {
+        self.lock().snapshot.account = account;
+    }
+
+    /// What About says of updates, as the app knows it now.
+    pub(crate) fn set_update(&self, update: crate::update::Notice) {
+        self.lock().snapshot.update = update;
+    }
+
+    pub(crate) fn set_crash_reports(&self, view: crate::app::crash_reports::View) {
+        self.lock().snapshot.crash_reports = view;
+    }
+
+    pub(crate) fn set_aliases(&self, view: crate::window::AliasView) {
+        self.lock().snapshot.aliases = view;
+    }
+
+    pub(crate) fn set_ip_protection(&self, view: crate::app::ip_protection::View) {
+        self.lock().snapshot.ip_protection = view;
     }
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();
@@ -226,8 +282,15 @@ impl Pages {
         std::mem::take(&mut self.lock().vault_requests)
     }
 
+    pub(crate) fn take_download_drag(&self) -> Option<u32> {
+        let (id, when) = self.lock().download_drag.take()?;
+        (when.elapsed() < std::time::Duration::from_millis(400)).then_some(id)
+    }
+
     pub(crate) fn status(&self, message: impl Into<String>, error: bool) {
-        self.lock().snapshot.status = Some((message.into(), error));
+        // The line of Settings says it in the language of Sid's screens when it is a sentence of
+        // Sid's; what the system said (an error) stays as it came.
+        self.lock().snapshot.status = Some((crate::locale::message(message.into()), error));
     }
 
     pub(crate) fn google_pending(&self, pending: bool) {

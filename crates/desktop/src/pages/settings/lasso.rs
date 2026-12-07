@@ -1,6 +1,7 @@
 use browser_core::{LassoHotkey, LassoMode, LassoPreferences, LassoShortcut};
 
 use super::{PageSnapshot, controls::*, esc};
+use crate::locale::t;
 
 pub(super) fn page(snap: &PageSnapshot) -> String {
     let prefs = &snap.preferences.lasso;
@@ -54,15 +55,24 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         shortcuts(prefs, LassoMode::Area),
         reset,
         format!(
-            r#"<details class="lasso-prompts"><summary>Customize Ask Sid prompts</summary>{}{}</details>"#,
-            prompt("lasso-text-prompt", "Text selection prompt", &prefs.selection_prompt),
-            prompt("lasso-area-prompt", "Lasso selection prompt", &prefs.area_prompt),
+            r#"<details class="lasso-prompts"><summary>{}</summary>{}{}</details>"#,
+            esc(t("Customize Ask Sid prompts")),
+            prompt(
+                "lasso-text-prompt",
+                "Text selection prompt",
+                &prefs.selection_prompt
+            ),
+            prompt(
+                "lasso-area-prompt",
+                "Lasso selection prompt",
+                &prefs.area_prompt
+            ),
         ),
     ]
     .concat()
 }
 
-fn prompt(key: &str, title: &str, value: &str) -> String {
+fn prompt(key: &str, title: &'static str, value: &str) -> String {
     row(
         title,
         "",
@@ -110,22 +120,29 @@ fn editor(mode: LassoMode, shortcut: Option<&LassoShortcut>) -> String {
     });
     let fields = format!(
         r#"<div class="sheet-fields">
-<label>Name <input class="field" name="name" value="{}" maxlength="50" required></label>
-<label>Prompt <textarea class="field" name="value" rows="4" maxlength="1000" required>{}</textarea></label>
-<label class="check-row"><input type="checkbox" name="copy"{checked}> Copy the answer</label>
-<p>Use {{language}} in the prompt to insert your preferred language.</p>
+<label>{} <input class="field" name="name" value="{}" maxlength="50" required></label>
+<label>{} <textarea class="field" name="value" rows="4" maxlength="1000" required>{}</textarea></label>
+<label class="check-row"><input type="checkbox" name="copy"{checked}> {}</label>
+<p>{}</p>
 </div>"#,
+        esc(t("Name")),
         esc(name),
+        esc(t("Prompt")),
         esc(prompt),
+        esc(t("Copy the answer")),
+        esc(t(
+            "Use {language} in the prompt to insert your preferred language."
+        )),
     );
     let body = format!(
-        r#"<form action="{action}" method="post"><!--sid-form-token-->{}{}{fields}<div class="sheet-actions">{}<button class="button primary">Save</button></div></form>"#,
+        r#"<form action="{action}" method="post"><!--sid-form-token-->{}{}{fields}<div class="sheet-actions">{}<button class="button primary">{}</button></div></form>"#,
         hidden("mode", mode.key()),
         hidden(
             "id",
             &shortcut.map(|item| item.id.to_string()).unwrap_or_default()
         ),
         cancel_button(),
+        esc(t("Save")),
     );
     if let Some(shortcut) = shortcut {
         let remove = submit(

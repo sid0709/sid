@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="library_folder_pages">
+        <item quantity="other">북마크 %1$d개</item>
+    </plurals>
+    <!-- 인수: 폴더 이름, 폴더 안의 북마크 수. -->
+    <plurals name="library_folder_delete_message">
+        <item quantity="other">‘%1$s’ 폴더와 북마크 %2$d개가 삭제됩니다.</item>
+    </plurals>
+    <!-- 인수: 추가된 수, 파일에 있는 수(수량 기준). -->
+    <plurals name="library_import_done">
+        <item quantity="other">북마크 %2$d개 중 %1$d개를 추가했습니다</item>
+    </plurals>
+    <plurals name="library_import_nothing_new">
+        <item quantity="other">파일의 북마크 %1$d개가 모두 이미 저장되어 있습니다.</item>
+    </plurals>
+    <plurals name="library_downloads_clear_message">
+        <item quantity="other">완료된 다운로드 %1$d개와 해당 파일이 삭제됩니다.</item>
+    </plurals>
+</resources>

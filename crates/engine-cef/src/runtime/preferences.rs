@@ -15,6 +15,10 @@ use super::{
 use crate::page::Page;
 
 impl Engine {
+    pub fn web_risk(&self) -> Option<crate::threats::WebRisk> {
+        self.https.web_risk.clone()
+    }
+
     pub fn set_site_preferences(&mut self, preferences: &SitePreferences) {
         if let Some(context) = self.configured_context() {
             apply_site_preferences(context, &self.site_preferences, preferences, self.guest);
@@ -34,12 +38,15 @@ impl Engine {
             std::sync::atomic::Ordering::Relaxed,
         );
         let identity_changed = preferences.user_agent != self.web_preferences.user_agent
-            || preferences.time_zone != self.web_preferences.time_zone;
+            || preferences.time_zone != self.web_preferences.time_zone
+            || preferences.force_dark != self.web_preferences.force_dark;
         if let Ok(mut agent) = self.user_agent.write() {
             agent.clone_from(&preferences.user_agent);
         }
         if self.guest {
             preferences.block_third_party_cookies = true;
+            // Private and guest windows are always looked after.
+            preferences.safe_browsing = true;
         }
         if preferences == self.web_preferences {
             return Vec::new();
@@ -58,6 +65,7 @@ impl Engine {
         self.https
             .only
             .store(preferences.https_only, std::sync::atomic::Ordering::Relaxed);
+        self.https.warns.set(preferences.safe_browsing);
         self.web_preferences = preferences;
         for page in self.pages.values() {
             self.apply_zoom(page, &page.address());
@@ -208,6 +216,10 @@ pub(super) fn apply_web_preferences(
             rejected.push("page preloading");
         }
     }
+    // Sid's own engine: the fingerprint protection of the profile (a no-op on stock CEF).
+    if !super::identity::apply(context, previous, next, private) {
+        rejected.push("fingerprint protection");
+    }
     rejected
 }
 
@@ -246,17 +258,23 @@ pub(super) fn set_preference(
 }
 
 impl Engine {
-    /// Whether the profile presents another browser or time zone than its own.
+    /// Whether the profile presents another browser or time zone than its own, or has pages
+    /// drawn dark: what `apply_identity` sends a new page.
     pub(super) fn has_identity(&self) -> bool {
-        !self.web_preferences.user_agent.is_empty() || !self.web_preferences.time_zone.is_empty()
+        !self.web_preferences.user_agent.is_empty()
+            || !self.web_preferences.time_zone.is_empty()
+            || self.web_preferences.force_dark
+            || !self.limits.is_none()
     }
 
-    /// Tells a page the browser and time zone its profile presents. Its requests carry the
-    /// user agent from the request handler too, before this reaches a new page.
+    /// Tells a page the browser and time zone its profile presents, and whether to draw it
+    /// dark. Its requests carry the user agent from the request handler too, before this
+    /// reaches a new page.
     pub(super) fn apply_identity(&mut self, id: browser_core::TabId) {
-        let (agent, zone) = (
+        let (agent, zone, dark) = (
             self.web_preferences.user_agent.clone(),
             self.web_preferences.time_zone.clone(),
+            self.web_preferences.force_dark,
         );
         let Some(page) = self.pages.get_mut(&id) else {
             return;
@@ -265,6 +283,37 @@ impl Engine {
         if !agent.is_empty() {
             page.agent_request(crate::PageRequest::UserAgent(agent), reply.clone());
         }
-        page.agent_request(crate::PageRequest::TimeZone(zone), reply);
+        page.agent_request(crate::PageRequest::TimeZone(zone), reply.clone());
+        page.agent_request(crate::PageRequest::ForceDark(dark), reply);
+        // A page made while the profile is limited is held to it from the start.
+        if !self.limits.is_none() {
+            self.apply_limits(id);
+        }
+    }
+
+    /// Holds the pages of this window to the limits of its profile (a slower network and
+    /// processor), and lets them go when there are none. Pages made later are held to them as
+    /// they are made.
+    pub fn set_limits(&mut self, limits: &browser_core::ResourceLimits) {
+        if *limits == self.limits {
+            return;
+        }
+        self.limits = *limits;
+        let ids: Vec<_> = self.pages.keys().copied().collect();
+        for id in ids {
+            self.apply_limits(id);
+        }
+    }
+
+    /// Sends a page the commands that bring it to the current limits, or back to none.
+    fn apply_limits(&mut self, id: browser_core::TabId) {
+        let commands = crate::automation::limit_commands(&self.limits);
+        let Some(page) = self.pages.get_mut(&id) else {
+            return;
+        };
+        let (reply, _) = std::sync::mpsc::channel();
+        for command in commands {
+            page.agent_request(crate::PageRequest::Limit(command), reply.clone());
+        }
     }
 }

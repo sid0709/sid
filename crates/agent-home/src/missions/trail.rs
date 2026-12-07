@@ -148,7 +148,7 @@ pub(super) fn render_trail(m: &Mission, now_ms: f64, calm: bool, theme: SfTheme)
                             .child(div().text_color(theme.ink3).child(format!(
                                 "{} · {}",
                                 resource_kind(event.kind),
-                                resource_status(event.status),
+                                resource_status(event),
                             )))
                     })),
             )

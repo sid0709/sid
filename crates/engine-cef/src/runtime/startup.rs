@@ -16,6 +16,7 @@ use super::{
     Engine, Runtime, RuntimeState, Storage, context,
     network::{self, ProfileNetwork, ProxyRoute},
 };
+#[cfg(target_os = "macos")]
 use crate::host;
 
 pub enum Startup {
@@ -85,8 +86,13 @@ impl Runtime {
         profile: &Path,
         preferences: browser_core::RuntimePreferences,
     ) -> io::Result<Self> {
+        crate::runtime_style::init(preferences.runtime_style);
         std::fs::create_dir_all(profile)?;
         let root = profile.canonicalize()?;
+        // The log of what Sid saw and did, beside Chromium's own `debug.log`.
+        crate::diagnostics::init(&root);
+        // The programs password managers installed for other browsers, found through the profile.
+        crate::extensions::mirror_native_hosts(&root);
         let profile = root
             .to_str()
             .ok_or_else(|| io::Error::other("CEF needs a Unicode profile path"))?;
@@ -114,7 +120,7 @@ impl Runtime {
             remote_debugging_port: browser_core::remote_debugging_port().map_or(0, i32::from),
             ..Default::default()
         };
-        if let Some(port) = browser_core::remote_debugging_port() {
+        if let Some(port @ 1..) = browser_core::remote_debugging_port() {
             eprintln!(
                 "Sid: remote debugging is on at 127.0.0.1:{port} (SID_REMOTE_DEBUGGING_PORT)"
             );
@@ -149,12 +155,19 @@ impl Runtime {
         if self.is_quitting() {
             return Err(io::Error::other("Sid is shutting down"));
         }
-        let guest = matches!(storage, Storage::Guest | Storage::Incognito(_));
+        let guest = matches!(
+            storage,
+            Storage::Guest | Storage::Incognito(_) | Storage::Tor
+        );
         let group = match storage {
             Storage::Default => self.profile_context(0)?,
             Storage::Profile(id) => self.profile_context(id)?,
             Storage::Incognito(id) => self.incognito_context(id),
             Storage::Guest => self.private_context(0),
+            Storage::Tor => {
+                self.close_tor_network();
+                self.incognito_context(Self::TOR_NETWORK)
+            }
         };
         Ok(Engine::with_context(self.clone(), group, guest))
     }
@@ -204,6 +217,34 @@ impl Runtime {
         group
     }
 
+    /// The network of the Tor windows. It belongs to no profile.
+    const TOR_NETWORK: u64 = u64::MAX;
+
+    /// Makes sure the Tor windows' network exists and, until Tor says otherwise, has no way out: a
+    /// route that points where nothing listens, so that a request fails and never leaves from here.
+    fn close_tor_network(&self) {
+        self.0
+            .networks
+            .borrow_mut()
+            .entry(Self::TOR_NETWORK)
+            .or_insert_with(|| {
+                let network = ProfileNetwork::default();
+                network.set_route(ProxyRoute::Pending);
+                network
+            });
+    }
+
+    /// Opens the way out of the Tor windows through Tor's SOCKS listener on this loopback port
+    /// (`Some`), or closes it (`None`). Connections in use are closed either way. Chromium sends
+    /// the names of sites to the SOCKS proxy and looks up none, and loads no other way.
+    pub fn set_tor_route(&self, port: Option<u16>) {
+        self.close_tor_network();
+        self.set_proxy(
+            Self::TOR_NETWORK,
+            port.map_or(ProxyRoute::Pending, ProxyRoute::Relay),
+        );
+    }
+
     fn network(&self, profile: u64) -> ProfileNetwork {
         self.0
             .networks
@@ -247,11 +288,32 @@ impl Runtime {
             .blocks_ads
             .store(blocks, Ordering::Relaxed);
     }
+
+    /// What the blocker did in a profile's tabs since this was last asked, private windows
+    /// left out.
+    pub fn take_shield_tally(&self, profile: u64) -> crate::shields::TallyDelta {
+        self.network(profile).tally.take()
+    }
 }
 
 wrap_browser_process_handler! {
     struct SidProcess { ready: Arc<AtomicBool>, dns: browser_core::SecureDns, default_network: ProfileNetwork }
     impl BrowserProcessHandler {
+        // A browser Chromium's own UI makes (an extension opening a page): shown as Chromium
+        // made it, and closed when Sid quits.
+        fn default_client(&self) -> Option<Client> {
+            Some(crate::extensions::stray_client())
+        }
+
+        // The two preferences Sid's own engine reads for the fingerprint protection of a profile.
+        fn on_register_custom_preferences(
+            &self, kind: PreferencesType, registrar: Option<&mut PreferenceRegistrar>,
+        ) {
+            if let Some(registrar) = registrar {
+                super::identity::register(kind, registrar);
+            }
+        }
+
         fn on_context_initialized(&self) {
             if self.dns != browser_core::SecureDns::System && let Err(error) = super::dns::apply(self.dns) {
                 eprintln!("Sid: {error}");
@@ -275,14 +337,42 @@ wrap_app! {
             let Some(command_line) = command_line.filter(|_| browser) else {
                 return;
             };
+            // Only the command-line setting distinguishes an ephemeral port from disabled.
+            if browser_core::remote_debugging_port() == Some(0) {
+                command_line.append_switch_with_value(
+                    Some(&CefString::from("remote-debugging-port")),
+                    Some(&CefString::from("0")),
+                );
+            }
             if !self.preferences.graphics_acceleration {
                 command_line.append_switch(Some(&CefString::from("disable-gpu")));
+            }
+            // A run can own a renderer whose view is parked beside the window.
+            for switch in [
+                "disable-renderer-backgrounding",
+                "disable-backgrounding-occluded-windows",
+                "disable-background-timer-throttling",
+            ] {
+                command_line.append_switch(Some(&CefString::from(switch)));
             }
             // Chromium lets media play only after a gesture on the page.
             if self.preferences.block_autoplay {
                 command_line.append_switch_with_value(
                     Some(&CefString::from("autoplay-policy")),
                     Some(&CefString::from("user-gesture-required")),
+                );
+            }
+            // A cap on the memory of the scripts of every page. Chromium copies the switch to
+            // each renderer, which is why it is for every profile and window, and it keeps any
+            // flags that were given already.
+            let js_flags = CefString::from("js-flags");
+            let existing = CefString::from(&command_line.switch_value(Some(&js_flags))).to_string();
+            if let Some(flags) =
+                browser_core::js_flags(&existing, self.preferences.js_heap_limit_mb)
+            {
+                command_line.append_switch_with_value(
+                    Some(&js_flags),
+                    Some(&CefString::from(flags.as_str())),
                 );
             }
         }
@@ -297,9 +387,15 @@ wrap_app! {
             Some(SidProcess::new(self.ready.clone(), self.preferences.secure_dns, self.default_network.clone()))
         }
 
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         fn render_process_handler(&self) -> Option<RenderProcessHandler> {
             Some(crate::inspector::render_handler())
+        }
+
+        // Where Developer Tools are not embedded, the renderer only needs the page bridge.
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        fn render_process_handler(&self) -> Option<RenderProcessHandler> {
+            Some(crate::page_bridge::render_handler())
         }
     }
 }
@@ -316,6 +412,9 @@ mod tests {
         let mut second = runtime.engine(Storage::Incognito(0)).unwrap();
         let other_profile = runtime.engine(Storage::Incognito(7)).unwrap();
         let guest = runtime.engine(Storage::Guest).unwrap();
+        assert!(regular.web_risk().is_some());
+        assert!(first.web_risk().is_none());
+        assert!(guest.web_risk().is_none());
         let other_guest = runtime.engine(Storage::Guest).unwrap();
 
         assert!(Rc::ptr_eq(&first.group, &second.group));

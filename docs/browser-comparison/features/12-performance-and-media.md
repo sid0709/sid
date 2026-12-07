@@ -10,9 +10,9 @@
 | [Preload / prefetch setting](#perf-preload) | ✅ | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ | ❔ |
 | [Per-tab/process resource view](#perf-task_manager) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
 | [Toggle hardware acceleration](#perf-gpu_toggle) | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
-| [User-set RAM/CPU/network limits](#perf-limits) | — | — | — | 🟡 | — | — | — | ❔ |
-| [Plays H.264/AAC and DRM (Widevine/FairPlay) video](#perf-proprietary_codecs) | — | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **58** | **75** | **83** | **92** | **42** | **50** | **67** | **50** |
+| [User-set RAM/CPU/network limits](#perf-limits) | 🟡 | — | — | 🟡 | — | — | — | ❔ |
+| [Plays H.264/AAC and DRM (Widevine/FairPlay) video](#perf-proprietary_codecs) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Score** | **75** | **75** | **83** | **92** | **42** | **50** | **67** | **50** |
 
 ## Details
 
@@ -54,7 +54,7 @@
 
 `perf.task_manager`
 
-- **Sid** ✅ Yes: Tab bar menu Task Manager: per-tab CPU and MB, End ([`crates/desktop/src/chrome/popup/task_manager.rs:11`](../../../crates/desktop/src/chrome/popup/task_manager.rs#L11))
+- **Sid** ✅ Yes: Tab bar menu Task Manager: per-tab CPU and MB, End ([`crates/desktop/src/chrome/popup/task_manager.rs:11`](../../../crates/desktop/src/chrome/popup/task_manager.rs#L11)). Also a page, `sid://tasks`, that reads CEF's task manager about once a second while shown and lists processes by memory with CPU and an End process button (not in private windows; 2026-12-06, built, not run) ([`crates/desktop/src/window/tasks.rs`](../../../crates/desktop/src/window/tasks.rs), [`progress/G1.md`](../progress/G1.md))
 - **sid-browser** ✅ Yes: ⇧Esc Task Manager window (`apps/macos/Sources/App/App/SidBrowserApp.swift:358@ff2938f8`)
 - **Chrome** ✅ Yes: Chrome Task Manager: memory and CPU per tab and extension, end process †
 - **Edge** ✅ Yes: Browser task manager (resources per tab and extension) †
@@ -84,7 +84,7 @@
 
 `perf.limits`
 
-- **Sid** — No: No RAM/CPU/network limit settings
+- **Sid** 🟡 Partial: Built, not run: Settings > Performance > Resource limits sets a network speed (Off, 3G, Slow 4G, Fast 4G, or a custom speed and delay; there is no Offline choice, so a forgotten limit cannot cut the profile off), a processor slowdown (2x, 4x, 6x or 20x) through DevTools' network and CPU emulation on every page of the profile, private windows included, sleeping of inactive tabs after 5, 15, 30 or 60 minutes, and, behind a warning and a restart, a cap on script memory (512 MB to 4 GB, one value for the whole app). Whether the throttling holds after cross-site navigations and in popups needs a run, and cross-process iframes are not slowed (2026-12-06) ([`crates/browser-core/src/preferences/limits.rs`](../../../crates/browser-core/src/preferences/limits.rs), [`crates/engine-cef/src/automation/limits.rs`](../../../crates/engine-cef/src/automation/limits.rs), [`progress/G1.md`](../progress/G1.md))
 - **sid-browser** — No: No CPU, memory or network limit settings
 - **Chrome** — No: No setting for RAM, CPU, or network limits †
 - **Edge** 🟡 Partial: RAM resource controls (policy added in 143, with platform limitations) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -99,7 +99,7 @@
 
 `perf.proprietary_codecs`
 
-- **Sid** — No: Uses the CEF standard minimal distribution: H.264/AAC and DRM presumed unsupported (execution unverified) † ([`third_party/cef/manifest.toml`](../../../third_party/cef/manifest.toml))
+- **Sid** 🟡 Partial: Built, not run, and no codec build exists yet: today's Sid uses CEF's standard minimal distribution and plays neither H.264/AAC nor DRM. Written on 2026-12-06 for the owner to run at the very end: `packaging/cef-build/build.py` (checks the machine, fetches CEF's sources, builds CEF 158 with `proprietary_codecs=true ffmpeg_branding=Chrome` in resumable, memory-aware stages, estimated at 12 to 20 hours, and installs the result in the layout `download-cef` makes), a manual CI workflow, `packaging/build.py --cef-dist` to bundle the result with its notices and a `CODECS.txt`, and `docs/cef-codecs.md`. Settings > About > Media codecs shows what a build supports. DRM (Widevine) stays out by decision; the licence questions (AVC and AAC pools, FFmpeg under the LGPL) are the owner's ([`packaging/cef-build/build.py`](../../../packaging/cef-build/build.py), [`docs/cef-codecs.md`](../../cef-codecs.md), [`progress/release.md`](../progress/release.md))
 - **sid-browser** 🟡 Partial: H.264/AAC included in the own engine build. Widevine DRM playback (Netflix etc.) unverified (`engine/build.sh:417`)
 - **Chrome** ✅ Yes: H.264/AAC and Widevine DRM playback †
 - **Edge** ✅ Yes: H.264/AAC and DRM playback †

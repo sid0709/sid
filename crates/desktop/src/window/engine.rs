@@ -11,11 +11,21 @@ impl BrowserWindow {
             return false;
         }
         self.apply_internal_pages(window, cx);
+        self.watch_account(cx);
+        self.poll_received_tab(window, cx);
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
         self.refresh_shared_profile(cx);
+        self.prune_history_index(false, cx);
         self.close_ai_when_off(window, cx);
         self.watch_shield_counts(cx);
+        self.publish_tasks();
+        self.sync_annotations(window, cx);
+        self.sync_web_app(window, cx);
+        if self.refresh_extensions(false) | self.refresh_extension_actions() {
+            cx.notify();
+        }
+        self.sync_extension_popup(cx);
         #[cfg(target_os = "windows")]
         if let Err(error) = self.engine.update_extensions_capture(
             cx.global::<crate::app::RuntimeSettings>()
@@ -24,6 +34,9 @@ impl BrowserWindow {
         ) {
             eprintln!("Sid: Could not update extensions window capture exclusion: {error}");
         }
+        // The downloads under way, as a progress bar on this window's taskbar button.
+        #[cfg(target_os = "windows")]
+        crate::app::taskbar::update(window, self.engine.download_progress());
         let recent_downloads = self.engine.download_toolbar_visible();
         if recent_downloads != self.recent_downloads {
             self.recent_downloads = recent_downloads;
@@ -31,7 +44,7 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
-        if self.full_run.is_some() || self.sidebar.has_run() {
+        if self.full_run.is_some() || self.sidebar.has_run() || self.runs.has_background() {
             let _ = self.engine.take_completed_downloads();
         } else if window.is_window_active() && !self.full_agent {
             let (show, files) = self.engine.take_completed_downloads();
@@ -54,6 +67,10 @@ impl BrowserWindow {
         self.ask_about_downloads(window, cx);
         self.reserve_popup_ids();
         for event in self.engine.take_events() {
+            // A web app's window sends the links that leave the app to the browser.
+            let Some(event) = self.web_app_event(event, cx) else {
+                continue;
+            };
             match event {
                 EngineEvent::FindResult { tab, count, active } => {
                     self.find_result(tab, count, active, cx);
@@ -79,31 +96,13 @@ impl BrowserWindow {
                         window.focus(&self.page_focus);
                     }
                 }
-                EngineEvent::PageMenu(id, menu) => {
-                    let visible = self.tabs.active().is_some_and(|tab| tab.id == id)
-                        || self.visible_split_partner() == Some(id);
-                    let bounds = visible.then(|| self.viewport.bounds_for(id)).flatten();
-                    if !self.full_agent
-                        && let Some(bounds) = bounds
-                    {
-                        if self.tabs.activate(id) {
-                            self.selection_changed(window, cx);
-                        }
-                        let location = (menu.x as f32, menu.y as f32);
-                        self.page_menu = menu;
-                        self.show_context(
-                            crate::chrome::popup::Popup::Page,
-                            gpui::point(
-                                gpui::px(bounds.x as f32 + location.0),
-                                gpui::px(bounds.y as f32 + location.1),
-                            ),
-                            window,
-                            cx,
-                        );
-                    }
-                }
+                EngineEvent::PageMenu(id, menu) => self.page_menu_event(id, menu, window, cx),
                 EngineEvent::OpenTab(source, address) => {
-                    if (self.sidebar.follows_popup(source)
+                    if self.parallel_popup(source, None, &address)
+                        || self.scheduled_popup(source, None, &address)
+                    {
+                        // A background run's page opened it: handled there.
+                    } else if (self.sidebar.follows_popup(source)
                         || self
                             .full_run
                             .as_ref()
@@ -118,7 +117,11 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::OpenLink(source, address, target) => {
-                    self.open_link(source, address, target, window, cx);
+                    if !self.parallel_popup(source, None, &address)
+                        && !self.scheduled_popup(source, None, &address)
+                    {
+                        self.open_link(source, address, target, window, cx);
+                    }
                 }
                 EngineEvent::PopupOpened {
                     opener,
@@ -138,6 +141,7 @@ impl BrowserWindow {
                 }
                 EngineEvent::LoadFailed(id, reason) => {
                     self.sidebar.report_load_failure(id, &reason);
+                    self.runs.load_failed(id, &reason);
                     if let Some(run) = &mut self.full_run {
                         run.report_load_failure(id, &reason);
                     }
@@ -148,10 +152,26 @@ impl BrowserWindow {
                         NavigationCommand::Load(crate::app::policy::blocked_page(&address)),
                     );
                 }
+                EngineEvent::Dangerous {
+                    tab,
+                    address,
+                    threat,
+                    source,
+                } => {
+                    // The page was stopped before it opened; the tab shows the warning instead.
+                    self.engine.command(
+                        tab,
+                        NavigationCommand::Load(browser_core::warning_address_from(
+                            &address, threat, source,
+                        )),
+                    );
+                }
                 EngineEvent::HttpsUnavailable { tab, address } => {
                     self.offer_http(tab, address, cx);
                 }
                 EngineEvent::Closed(id) => {
+                    self.forget_gestures(id);
+                    self.history_text_tasks.remove(&id);
                     self.favicons.remove(id, window);
                     self.forget_translation(id);
                     self.forget_sign_in_offer(id);
@@ -169,8 +189,14 @@ impl BrowserWindow {
                         EngineEvent::Navigation(id, nav) if !nav.loading => Some(*id),
                         _ => None,
                     };
+                    if let EngineEvent::Navigation(id, nav) = &event
+                        && nav.loading
+                    {
+                        self.history_text_tasks.remove(id);
+                    }
                     let address_changed = match &event {
                         EngineEvent::Address(id, address) => {
+                            self.history_text_tasks.remove(id);
                             self.sidebar.note_visit(*id, address);
                             // A new page reports its own media.
                             self.media_tabs.remove(id);
@@ -200,6 +226,9 @@ impl BrowserWindow {
                         if recorded {
                             self.save_profile();
                         }
+                        if let Some(id) = visited {
+                            self.capture_history_text(id, window, cx);
+                        }
                         self.refresh_selected(window, cx);
                     }
                 }
@@ -209,12 +238,24 @@ impl BrowserWindow {
             return false;
         }
         self.poll_page_bridge(window, cx);
+        self.poll_download_drag(window, cx);
+        self.poll_gestures(window, cx);
         self.check_private_lock(cx);
-        if self.full_agent
+        let hide_primary = self.full_agent
             || self.private_lock.locked()
             || self.shows_start_page()
-            || self.shows_crash_page()
-        {
+            || self.shows_renderer_exit_page();
+        let shown = [
+            self.tabs
+                .active()
+                .filter(|_| !hide_primary)
+                .map(|tab| tab.id),
+            self.visible_split_partner()
+                .filter(|_| !self.private_lock.locked()),
+        ];
+        self.park_scheduled(window, &shown);
+        self.park_parallel_runs(window, &shown);
+        if hide_primary {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
                 self.engine.hide_active();
@@ -244,6 +285,7 @@ impl BrowserWindow {
             }
         }
         self.sync_split(window);
+        self.sync_devtools(window, cx);
         if self.full_agent
             && let (Some(run), Some(tab), Ok(parent)) = (
                 &self.full_run,
@@ -269,22 +311,32 @@ impl BrowserWindow {
             {
                 self.finish_full_agent(Err(error.to_string()), window, cx);
             }
-        } else {
-            self.engine.hide_background();
         }
+        let full = self
+            .full_run
+            .as_ref()
+            .filter(|_| self.full_agent)
+            .map(|run| run.tab);
+        let runs = &self.runs;
+        self.engine
+            .retain_background(|tab| Some(tab) == full || runs.owns(tab));
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
-                self.tabs
-                    .iter()
-                    .find(|tab| tab.id == id)
-                    .is_some_and(|tab| tab.pinned)
+                runs.owns(id)
+                    || self
+                        .tabs
+                        .iter()
+                        .find(|tab| tab.id == id)
+                        .is_some_and(|tab| tab.pinned)
                     || browser_core::site_origin(address)
                         .is_some_and(|origin| performance.keep_active.contains(&origin))
             });
         self.retire_tabs(window, cx);
         self.checkpoint_session();
         self.poll_full_agent(window, cx);
+        self.poll_scheduled(window, cx);
+        self.poll_parallel_runs(cx);
         self.poll_agent(window, cx);
         self.sync_lasso_watch(window, cx);
         #[cfg(target_os = "linux")]
@@ -336,6 +388,9 @@ impl BrowserWindow {
                 PageEvent::NewPassword { origin } => self.offer_strong_password(tab, origin, cx),
                 PageEvent::FillField { origin, field } => {
                     self.suggest_fill(tab, origin, field, gpui_window, cx)
+                }
+                PageEvent::Gesture { phase, far, points } => {
+                    self.gesture_event(tab, &phase, far, &points, gpui_window, cx)
                 }
             }
         }

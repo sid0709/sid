@@ -16,9 +16,9 @@ impl Engine {
                 crate::DownloadState::Pending | crate::DownloadState::Receiving(_)
             )
         });
-        let active = [self.active, self.secondary, self.background];
+        let active = [self.active, self.secondary];
         for (&id, page) in &mut self.pages {
-            if active.contains(&Some(id)) {
+            if active.contains(&Some(id)) || self.background.contains(&id) {
                 continue;
             }
             let address = page.address();

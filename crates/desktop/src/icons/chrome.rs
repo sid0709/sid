@@ -7,6 +7,18 @@ use super::icon;
 
 pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
+        "setup-orbits",
+        include_bytes!("../../assets/onboarding/orbits.svg"),
+    ),
+    (
+        "setup-stars",
+        include_bytes!("../../assets/onboarding/stars.svg"),
+    ),
+    (
+        "setup-transfer",
+        include_bytes!("../../assets/onboarding/transfer.svg"),
+    ),
+    (
         "sid-glow.svg",
         include_bytes!("../../assets/chrome/sid-glow.svg"),
     ),
@@ -223,6 +235,36 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
         (
             1.8,
             r#"<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M9 4.5v15"/>"#,
+        ),
+    ),
+    // The sidebar of vertical tabs: its button points to where the sidebar goes, a chevron
+    // toward the lines to widen it and the other way to narrow it.
+    (
+        "tab-expand",
+        (
+            1.8,
+            r#"<path d="m5 8 4 4-4 4"/><path d="M13 6.5h7M13 12h7M13 17.5h7"/>"#,
+        ),
+    ),
+    (
+        "tab-collapse",
+        (
+            1.8,
+            r#"<path d="M4 6.5h7M4 12h7M4 17.5h7"/><path d="m19 8-4 4 4 4"/>"#,
+        ),
+    ),
+    (
+        "tab-groups",
+        (
+            1.8,
+            r#"<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>"#,
+        ),
+    ),
+    (
+        "tab-search",
+        (
+            1.8,
+            r#"<path d="M3.5 6.5h16M3.5 11.5h6M3.5 17.5h6.5"/><circle cx="15.5" cy="14" r="3.5"/><path d="m18.2 16.7 2.6 2.6"/>"#,
         ),
     ),
     (

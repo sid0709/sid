@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings screens. Every name starts with settings_. -->
+<resources>
+    <string name="settings_title">Settings</string>
+
+    <string name="settings_section_search">Search</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_privacy">Privacy and security</string>
+    <string name="settings_section_shields">Ads and trackers</string>
+    <string name="settings_section_permissions">Site permissions</string>
+    <string name="settings_section_default_browser">Default browser</string>
+    <string name="settings_section_about">About</string>
+
+    <string name="settings_summary_appearance">%1$s, %2$d%%</string>
+    <string name="settings_summary_privacy">HTTPS, cookies and browsing data</string>
+    <string name="settings_summary_default_browser">Open links from other apps in Sid</string>
+
+    <string name="settings_search_engine_heading">Search engine</string>
+    <string name="settings_search_suggestions">Search suggestions</string>
+    <string name="settings_search_suggestions_summary">Send what you type to your search engine to get suggestions as you type. Never used in private tabs.</string>
+
+    <string name="settings_theme_heading">Theme</string>
+    <string name="settings_theme_system">System default</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_text_size_heading">Text size</string>
+    <string name="settings_text_size_value">%1$d%%</string>
+    <string name="settings_text_size_sample">The quick brown fox jumps over the lazy dog.</string>
+    <string name="settings_text_size_summary">Pages open at this size. A site can have its own size from the page menu.</string>
+
+    <string name="settings_https_first">Ask for HTTPS first</string>
+    <string name="settings_https_first_summary">Pages are asked for over HTTPS. A site that does not answer is offered over HTTP, and you decide whether to go on.</string>
+    <string name="settings_block_third_party_cookies">Block third-party cookies</string>
+    <string name="settings_block_third_party_cookies_summary">Sites cannot use cookies from other sites to follow you across the web.</string>
+    <string name="settings_site_permissions_entry_summary">Camera, microphone and location decisions</string>
+    <string name="settings_clear_data_entry">Clear browsing data</string>
+    <string name="settings_clear_data_entry_summary">History, cookies, site data and cached files</string>
+
+    <string name="settings_clear_dialog_title">Clear browsing data</string>
+    <string name="settings_clear_dialog_warning">This cannot be undone.</string>
+    <string name="settings_clear_history">History</string>
+    <string name="settings_clear_site_data">Cookies and site data</string>
+    <string name="settings_clear_cache">Cached images and files</string>
+    <string name="settings_clear_done">Browsing data cleared</string>
+
+    <string name="settings_shields_enabled">Block ads and trackers</string>
+    <string name="settings_shields_enabled_summary">Uses the same filter lists as Sid for desktop. You can turn it off for one site from the page menu.</string>
+    <string name="settings_shields_checked">Last checked: %1$s</string>
+    <string name="settings_shields_never_checked">The lists have not been checked yet</string>
+    <string name="settings_shields_no_lists">No list has been downloaded yet. Blocking starts after the first update.</string>
+    <string name="settings_shields_update_now">Update lists now</string>
+    <string name="settings_shields_updating">Updating lists…</string>
+    <string name="settings_shields_sites_heading">Sites where blocking is off</string>
+    <string name="settings_shields_sites_empty">Blocking is on for every site.</string>
+    <string name="settings_shields_sites_hint">To turn blocking off for one site, use the page menu while you are on that site.</string>
+    <string name="settings_shields_site_remove_description">Turn blocking back on for %1$s</string>
+
+    <string name="settings_permissions_empty">No site has been allowed or blocked yet. When a site asks to use your camera, microphone or location, your answer is kept here if you choose to remember it.</string>
+    <string name="settings_permissions_row">%1$s: %2$s</string>
+    <string name="settings_permission_camera">Camera</string>
+    <string name="settings_permission_microphone">Microphone</string>
+    <string name="settings_permission_location">Location</string>
+    <string name="settings_permission_state_allowed">Allowed</string>
+    <string name="settings_permission_state_blocked">Blocked</string>
+    <string name="settings_permission_state_ask">Ask</string>
+    <string name="settings_permissions_reset">Reset</string>
+    <string name="settings_permissions_reset_description">Reset %1$s for %2$s</string>
+    <string name="settings_permissions_reset_all">Reset all</string>
+    <string name="settings_permissions_reset_all_title">Reset all site permissions?</string>
+    <string name="settings_permissions_reset_all_message">Every site will ask again before it uses your camera, microphone or location.</string>
+
+    <string name="settings_default_explanation">Make Sid your default browser so links in other apps open here. Android asks you to confirm.</string>
+    <string name="settings_default_held">Sid is your default browser</string>
+    <string name="settings_default_request">Set as default browser</string>
+    <string name="settings_default_open_settings">Open default apps settings</string>
+    <string name="settings_default_settings_hint">In the list of default apps, choose Browser app, then Sid.</string>
+
+    <string name="settings_about_version">Version %1$s (%2$d)</string>
+    <string name="settings_about_core">Built on the same Rust core as Sid for desktop</string>
+    <string name="settings_about_licenses">Sid is built with open-source software. The licence notices are in the source code repository.</string>
+</resources>

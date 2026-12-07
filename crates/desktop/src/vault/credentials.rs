@@ -2,11 +2,12 @@
 //! for each note, under an account that names the profile's folder. Every profile has its own, so a
 //! private note of the same name in two profiles never shares one item.
 
-#[cfg(target_os = "linux")]
+// Built by tests on every host, so the Mac type-checks the Linux and Windows modules too.
+#[cfg(any(target_os = "linux", test))]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", test))]
 mod windows;
 
 #[cfg(target_os = "linux")]

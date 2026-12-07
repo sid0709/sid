@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bookmarks, history, reading list and downloads screens. Names start with library_. -->
+<resources>
+    <!-- Bookmarks -->
+    <string name="library_bookmarks_title">Bookmarks</string>
+    <string name="library_bookmarks_search">Search bookmarks</string>
+    <string name="library_bookmarks_empty_title">No bookmarks yet</string>
+    <string name="library_bookmarks_empty_message">Choose Add bookmark in the menu to save a page.</string>
+    <string name="library_folder_empty_title">This folder is empty</string>
+    <string name="library_folder_empty_message">Bookmarks you add or move here will show up in this folder.</string>
+    <string name="library_search_no_results">No matching bookmarks</string>
+    <string name="library_result_detail">%1$s · %2$s</string>
+    <string name="library_options_for">Options for %1$s</string>
+    <string name="library_clear_search">Clear search</string>
+    <string name="library_link_copied">Link copied</string>
+
+    <!-- Folders -->
+    <string name="library_new_folder">New folder</string>
+    <string name="library_folder_name">Folder name</string>
+    <string name="library_create">Create</string>
+    <string name="library_folder_rename_title">Rename folder</string>
+    <string name="library_folder_delete_title">Delete folder?</string>
+    <string name="library_folder_delete_empty">The folder “%1$s” will be deleted.</string>
+    <string name="library_folder_failed">Could not save the folder.</string>
+
+    <!-- Add and edit a bookmark -->
+    <string name="library_add_bookmark">Add bookmark</string>
+    <string name="library_edit_bookmark">Edit bookmark</string>
+    <string name="library_bookmark_title_label">Title</string>
+    <string name="library_bookmark_address_label">Address</string>
+    <string name="library_bookmark_folder_label">Folder</string>
+    <string name="library_top_level">Top level</string>
+    <string name="library_remove_bookmark">Remove bookmark</string>
+    <string name="library_save_failed">Could not save. Check the address and try again.</string>
+
+    <!-- Import and export -->
+    <string name="library_import_bookmarks">Import bookmarks</string>
+    <string name="library_export_bookmarks">Export bookmarks</string>
+    <string name="library_import_source">Imported bookmarks</string>
+    <string name="library_import_failed">Could not read that file.</string>
+    <string name="library_import_not_bookmarks">That file is not a bookmarks file.</string>
+    <string name="library_export_file_name">sid-bookmarks.html</string>
+    <string name="library_export_done">Bookmarks exported</string>
+    <string name="library_export_failed">Could not save the file.</string>
+
+    <!-- History -->
+    <string name="library_history_title">History</string>
+    <string name="library_history_search">Search history</string>
+    <string name="library_history_empty_title">No history yet</string>
+    <string name="library_history_empty_message">Pages you visit show up here. Private tabs are never saved.</string>
+    <string name="library_history_no_results">No matching pages</string>
+    <string name="library_history_earlier">Earlier</string>
+    <string name="library_history_detail">%1$s · %2$s</string>
+    <string name="library_history_clear">Clear history</string>
+    <string name="library_history_clear_message">Visits in the time range you choose are removed from this device.</string>
+    <string name="library_history_clear_hour">Last hour</string>
+    <string name="library_history_clear_today">Today</string>
+    <string name="library_history_clear_all">All time</string>
+    <string name="library_history_cleared">History cleared</string>
+
+    <!-- Reading list -->
+    <string name="library_reading_title">Reading list</string>
+    <string name="library_reading_empty_title">Your reading list is empty</string>
+    <string name="library_reading_empty_message">Open a page, then choose Add to reading list in the menu to read it later.</string>
+    <string name="library_reading_clear">Clear all</string>
+    <string name="library_reading_clear_title">Clear reading list?</string>
+    <string name="library_reading_clear_message">Every saved page will be removed from the list.</string>
+    <string name="library_reading_removed">Removed from reading list</string>
+
+    <!-- Downloads -->
+    <string name="library_downloads_title">Downloads</string>
+    <string name="library_downloads_empty_title">No downloads yet</string>
+    <string name="library_downloads_empty_message">Files you download show up here.</string>
+    <string name="library_download_running_known">%1$s of %2$s</string>
+    <string name="library_download_running_unknown">%1$s downloaded</string>
+    <string name="library_download_done_detail">%1$s · %2$s</string>
+    <string name="library_download_failed">Download failed</string>
+    <string name="library_download_canceled">Download canceled</string>
+    <string name="library_download_cancel">Cancel download</string>
+    <string name="library_download_deleted">Deleted %1$s</string>
+    <string name="library_downloads_clear_finished">Clear finished</string>
+    <string name="library_downloads_clear_title">Clear finished downloads?</string>
+</resources>

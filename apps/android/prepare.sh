@@ -20,6 +20,7 @@ case "$abi" in
     x86_64) target=x86_64-linux-android ;;
     *) echo "Usage: $0 [arm64-v8a|x86_64]" >&2; exit 2 ;;
 esac
-cargo ndk -t "$abi" -p 26 build --locked --release -p mobile-bridge
+# --platform (not -p): cargo-ndk 4 uses -P for the API level and passes -p on to cargo as a package name.
+cargo ndk -t "$abi" --platform 26 build --locked --release -p mobile-bridge
 mkdir -p "$generated/jniLibs/$abi"
 cp "$target_dir/$target/release/libsid_mobile.so" "$generated/jniLibs/$abi/"

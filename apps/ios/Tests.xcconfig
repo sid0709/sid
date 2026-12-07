@@ -1,0 +1,9 @@
+// The unit tests. They run inside the app (a hosted test bundle), so they use the app's code and the Rust library
+// it carries. Common settings are in Common.xcconfig.
+#include "Common.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(SID_BUNDLE_ID).tests
+PRODUCT_NAME = SIDTests
+TEST_HOST = $(BUILT_PRODUCTS_DIR)/SID.app/SID
+BUNDLE_LOADER = $(TEST_HOST)
+OTHER_SWIFT_FLAGS = $(inherited) -I $(SRCROOT)/Generated

@@ -23,6 +23,7 @@ impl Engine {
             && changed
             && let Some(page) = self.pages.get(&id)
         {
+            self.background.remove(&id);
             page.set_foreground(true);
             self.secondary = Some(id);
             return Ok(true);

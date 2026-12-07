@@ -8,6 +8,7 @@
 
 mod check;
 mod relay;
+pub mod sid;
 mod upstream;
 
 pub use check::{Exit, check};

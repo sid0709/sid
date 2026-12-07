@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 다른 기기의 탭, 기기로 보내기. 동기화가 포함된 빌드에서만 표시된다. 모든 이름은 sync_로 시작한다. -->
+<resources>
+    <string name="sync_account">Sid 계정</string>
+    <string name="sync_server">서버 주소</string>
+    <string name="sync_email">이메일</string>
+    <string name="sync_password">비밀번호</string>
+    <string name="sync_new_password">새 비밀번호</string>
+    <string name="sync_sign_in">로그인</string>
+    <string name="sync_sign_out">로그아웃</string>
+    <string name="sync_create_account">계정 만들기</string>
+    <string name="sync_recover_account">계정 복구</string>
+    <string name="sync_account_failed">작업을 완료하지 못했습니다. 연결 및 계정 정보를 확인한 후 다시 시도하세요.</string>
+    <string name="sync_recovery_key">복구 키</string>
+    <string name="sync_recovery_keep">키를 안전한 곳에 보관하세요. 복구 키는 한 번만 표시되며 계정 복구에 사용됩니다.</string>
+    <string name="sync_recovery_saved">저장했습니다</string>
+    <string name="sync_copy_key">키 복사</string>
+    <string name="sync_share_tabs">열린 탭 동기화</string>
+    <string name="sync_share_tabs_detail">일반 탭을 이 Sid 계정의 다른 기기와 공유합니다.</string>
+    <string name="sync_library_bookmarks">북마크 동기화</string>
+    <string name="sync_library_history">방문 기록 동기화</string>
+    <string name="sync_library_reading_list">읽기 목록 동기화</string>
+    <string name="sync_now">지금 동기화</string>
+    <string name="sync_received_notifications">탭을 받으면 알림 표시</string>
+    <string name="sync_received_title">받은 탭</string>
+    <string name="sync_received_empty">이 기기로 받은 탭이 없습니다.</string>
+    <string name="sync_received_notification">Sid 계정에서 받은 탭을 확인하세요.</string>
+    <string name="sync_dismiss_received">닫기</string>
+    <string name="sync_remote_tabs_title">다른 기기의 탭</string>
+    <string name="sync_refresh">새로고침</string>
+    <string name="sync_not_signed_in">Sid에 로그인하면 다른 기기에서 열려 있는 탭을 볼 수 있습니다.</string>
+    <string name="sync_no_tabs">다른 기기에 열려 있는 탭이 없습니다.</string>
+    <string name="sync_device_unknown_name">다른 기기</string>
+
+    <string name="sync_send_title">기기로 보내기</string>
+    <string name="sync_send_not_signed_in">Sid에 로그인하면 다른 기기로 페이지를 보낼 수 있습니다.</string>
+    <string name="sync_send_no_devices">보낼 수 있는 다른 기기가 없습니다. 다른 기기에서 Sid에 로그인하세요.</string>
+    <string name="sync_device_kind_phone">휴대전화</string>
+    <string name="sync_device_kind_tablet">태블릿</string>
+    <string name="sync_device_kind_desktop">컴퓨터</string>
+    <string name="sync_send_done">%1$s(으)로 보냈습니다</string>
+    <string name="sync_send_error_not_signed_in">로그인되어 있지 않습니다.</string>
+    <string name="sync_send_error_unavailable">지금은 보낼 수 없습니다.</string>
+    <string name="sync_send_error_failed">페이지를 보내지 못했습니다. 다시 시도해 주세요.</string>
+</resources>

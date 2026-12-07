@@ -37,6 +37,19 @@ document.addEventListener('change', event => {
   select?.form.requestSubmit();
 });
 
+document.addEventListener('dragstart', event => {
+  const handle = event.target.closest('[data-download-drag]');
+  if (!handle || !event.isTrusted) return;
+  event.preventDefault();
+  const token = handle.closest('.row').querySelector('input[name="sid_form_token"]')?.value;
+  if (!token) return;
+  // The browser process owns the file path. A drag asks about only the recorded download ID.
+  fetch('sid://settings/apply/drag-download', {
+    method: 'POST',
+    body: new URLSearchParams({value: handle.dataset.downloadDrag, sid_form_token: token}),
+  }).catch(() => {});
+});
+
 // A form that is not sent in place is posted as a page load, which starts the page over: keep
 // where it was.
 document.addEventListener('submit', event => {

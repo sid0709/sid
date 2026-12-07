@@ -45,15 +45,17 @@ const COMMON: &[&str] = &[
 pub(crate) fn weakness(password: &str) -> Option<&'static str> {
     let length = password.chars().count();
     if COMMON.contains(&password.to_lowercase().as_str()) {
-        return Some("Weak password: one of the first ones guessed");
+        return Some(crate::locale::t(
+            "Weak password: one of the first ones guessed",
+        ));
     }
     if length < 8 {
-        return Some("Weak password: shorter than 8 characters");
+        return Some(crate::locale::t("Weak password: shorter than 8 characters"));
     }
     let one_kind = password.chars().all(|letter| letter.is_ascii_digit())
         || password.chars().all(|letter| letter.is_ascii_lowercase())
         || password.chars().all(|letter| letter.is_ascii_uppercase());
-    (one_kind && length < 12).then_some("Weak password: one kind of character")
+    (one_kind && length < 12).then(|| crate::locale::t("Weak password: one kind of character"))
 }
 
 /// The warning for each saved sign-in that has one, by its id: weak, or used for another
@@ -67,14 +69,18 @@ pub(crate) fn warnings(logins: &[(String, &str)]) -> HashMap<String, String> {
         .iter()
         .filter_map(|(id, password)| {
             let breached = super::breaches::is_breached(password)
-                .then(|| "Found in a data breach: change it".to_owned());
+                .then(|| crate::locale::t("Found in a data breach: change it").to_owned());
             let warning = breached
                 .or_else(|| weakness(password).map(str::to_owned))
                 .or_else(|| {
                     let others = uses[password] - 1;
                     (others > 0).then(|| match others {
-                        1 => "Reused: another saved sign-in has this password".to_owned(),
-                        count => format!("Reused: {count} other saved sign-ins have this password"),
+                        1 => crate::locale::t("Reused: another saved sign-in has this password")
+                            .to_owned(),
+                        count => crate::locale::phrase(
+                            "Reused: {} other saved sign-ins have this password",
+                            &[&count],
+                        ),
                     })
                 })?;
             Some((id.clone(), warning))

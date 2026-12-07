@@ -1,7 +1,11 @@
 use browser_core::GroupColor;
 use gpui::{Context, Div, Stateful, div, prelude::*, px, rgb};
 
-use crate::{lively::Palette, toolbar::close_button, window::BrowserWindow};
+use crate::{
+    lively::Palette,
+    toolbar::close_button,
+    window::{BrowserWindow, tab_drag::Axis},
+};
 
 use super::super::{
     VisualTab, audio_button, group_tone, tab_close, tab_control, tab_hover, tab_icon, tab_title,
@@ -76,7 +80,8 @@ pub(super) fn render(
         tab,
         selected,
         slot.closing,
-        browser.tabs.is_selected(tab.id),
+        browser.tab_look(tab.id, Axis::Across),
+        12.,
         palette,
         cx,
     )
@@ -84,7 +89,6 @@ pub(super) fn render(
     .flex_none()
     .w(px(width))
     .h(px(34.))
-    .rounded(px(12.))
     .when(selected, |row| {
         row.border_1()
             .border_color(rgb(palette.line))

@@ -57,7 +57,7 @@
 
 `tab.vertical`
 
-- **Sid** ✅ Yes: Vertical tab rail by default, collapsed/expanded with ⌃⌘S ([`crates/engine-cef/src/client/keyboard.rs:32`](../../../crates/engine-cef/src/client/keyboard.rs#L32))
+- **Sid** ✅ Yes: Vertical tab rail by default. The button at the top of the sidebar (or Collapse Tabs in the tab bar's menu) narrows it to a column of icons under a toolbar that runs the whole window, as Chrome's does; resting the pointer on that column opens the wide sidebar over the page (Turn off Auto Expanding Tabs in the same menu stops that), and Esc closes it. Tab groups and Tab search are at the top in every state, and ⌃⌘S hides the sidebar altogether (2026-12-05, compiled, not run) ([`crates/desktop/src/window.rs:577`](../../../crates/desktop/src/window.rs#L577), [`crates/desktop/src/chrome/tabs/rail/flyout.rs:30`](../../../crates/desktop/src/chrome/tabs/rail/flyout.rs#L30), [`crates/engine-cef/src/client/keyboard.rs:32`](../../../crates/engine-cef/src/client/keyboard.rs#L32))
 - **sid-browser** ✅ Yes: Sidebar vertical tabs. Adjustable width, hide with ⌃⌘S, peek by edge hover when hidden (`apps/macos/Sources/App/Browser/UI/Sidebar.swift:7@ff2938f8`)
 - **Chrome** ✅ Yes: Right-click window > 'Show Tabs Vertically'. Rolling out from 2026-04-07, shows full titles and tab groups ([blog.google](<https://blog.google/products-and-platforms/products/chrome/new-chrome-productivity-features/>))
 - **Edge** ✅ Yes: Tab actions menu at top left > turn on vertical tabs. Icons only when collapsed, expands on mouse hover †
@@ -162,7 +162,7 @@
 
 `tab.multiselect`
 
-- **Sid** ✅ Yes: ⌘ click (Ctrl click on Windows and Linux) adds or removes a tab from the selection, and ⇧ click selects the range from the active tab. The tab menu of a picked tab acts on all of them: close, group, ungroup, container and mute ([`crates/browser-core/src/tabs/selection.rs:28`](../../../crates/browser-core/src/tabs/selection.rs#L28), [`crates/desktop/src/chrome/popup/native/tabs.rs:134`](../../../crates/desktop/src/chrome/popup/native/tabs.rs#L134))
+- **Sid** ✅ Yes: Chrome's model, rewritten on 2026-12-06 (built, not run): a plain click picks the tab alone, ⌘ click (Ctrl on Windows and Linux) adds or takes out a tab, ⇧ click picks the range from the anchor, ⇧⌘ click adds a range, Esc ends the picking. Picked tabs are tinted in the strip, the sidebar rows and the pinned tiles, and survive reordering and closing some of them. The menu of a picked tab acts on all of them (new group, ungroup, new window, container, reload, duplicate, pin, mute, bookmark, agent context, close), and ⌘W closes every picked tab. Only visible tabs can be picked ([`crates/browser-core/src/tabs/selection.rs`](../../../crates/browser-core/src/tabs/selection.rs), [`crates/desktop/src/chrome/popup/native/tabs.rs`](../../../crates/desktop/src/chrome/popup/native/tabs.rs), [`progress/tab-drag.md`](../progress/tab-drag.md))
 - **sid-browser** ✅ Yes: Select with ⌘/⇧ click, then batch actions from the right-click menu (`apps/macos/Sources/App/Browser/TabStore.swift:1297@ff2938f8`)
 - **Chrome** ✅ Yes: ⌘/Shift+click to select multiple tabs, then move, group, close, or mute them in bulk †
 - **Edge** ✅ Yes: ⌘/Shift+click to select, then group, move, or close †
@@ -177,7 +177,7 @@
 
 `tab.drag_reorder`
 
-- **Sid** ✅ Yes: Drag to reorder; dropping on a workspace icon at the bottom of the rail moves the tab ([`crates/desktop/src/chrome/tabs.rs:201`](../../../crates/desktop/src/chrome/tabs.rs#L201))
+- **Sid** ✅ Yes: Drag a tab, or every picked tab, to reorder: the window finds the tab nearest the pointer, shows a 3 px line there and drops the tabs at that place, keeping their order. Pinned tabs stay among the pinned, a drop between two tabs of a group joins it, Esc ends the drag, and the strip and the sidebar list scroll while a tab is held at their ends. Works in the strip, the pinned tiles, the sidebar, the collapsed sidebar and its flyout; dropping on a workspace icon moves the tabs there. A whole group cannot be dragged by its header. Rewritten on 2026-12-06, built, not run ([`crates/desktop/src/window/tab_drag.rs`](../../../crates/desktop/src/window/tab_drag.rs), [`crates/browser-core/src/tabs/moving.rs`](../../../crates/browser-core/src/tabs/moving.rs), [`progress/tab-drag.md`](../progress/tab-drag.md))
 - **sid-browser** ✅ Yes: Drag to reorder and move between groups and workspaces, drag ghost and hints (`apps/macos/Sources/App/Browser/UI/TabDrag.swift:861@ff2938f8`)
 - **Chrome** ✅ Yes: Drag to reorder (including moving into and out of groups) †
 - **Edge** ✅ Yes: Drag to reorder †
@@ -192,7 +192,7 @@
 
 `tab.tear_off`
 
-- **Sid** ✅ Yes: A tab released outside its window opens in a new window with its live page, and one released over another window of the same profile moves there. Released on the page of its own window, nothing happens. On macOS the positions come from AppKit, so a window on another display is found. On Wayland a client is not told where its windows are, so a release outside the window always opens a new one ([`crates/desktop/src/window/screen.rs:1`](../../../crates/desktop/src/window/screen.rs#L1), [`crates/desktop/src/window/tab_transfer.rs:76`](../../../crates/desktop/src/window/tab_transfer.rs#L76), [`crates/desktop/src/window/tab_transfer.rs:118`](../../../crates/desktop/src/window/tab_transfer.rs#L118))
+- **Sid** ✅ Yes: Let go more than 40 px from the strip and the tabs (all picked ones) leave it: over another window's strip of the same profile they are inserted at the pointer, in order, with the tab that was in front still in front; anywhere else they open a window of their own with its corner at the pointer. The pages are moved, not reloaded, and an emptied window closes. Private windows keep their tabs. GPUI cannot draw a drag preview outside the window, so only the pointer and a line in the target strip show where the tabs will go; on Wayland a client is not told where its windows are, so a release outside always opens a new window at the middle of the screen. Rewritten on 2026-12-06, built, not run ([`crates/desktop/src/window/tab_transfer.rs`](../../../crates/desktop/src/window/tab_transfer.rs), [`crates/desktop/src/window/screen.rs`](../../../crates/desktop/src/window/screen.rs), [`progress/tab-drag.md`](../progress/tab-drag.md))
 - **sid-browser** ✅ Yes: Dragging out makes a new window follow the pointer. Also a Move Tab to New Window menu (`apps/macos/Sources/App/Browser/UI/TabDrag.swift:286@ff2938f8`)
 - **Chrome** ✅ Yes: Drag a tab out to create a new window, reattach it to another window †
 - **Edge** ✅ Yes: Drag a tab out to move it to a new window or another window †
@@ -282,7 +282,7 @@
 
 `tab.sleep`
 
-- **Sid** ✅ Yes: Performance > Discard inactive tabs after 2, 4 or 6 hours (off by default). The page is freed and loaded again when the tab is opened. Pinned, split and kept-active tabs stay loaded, and nothing is discarded while an agent run is going ([`crates/desktop/src/window/tab_actions.rs:233`](../../../crates/desktop/src/window/tab_actions.rs#L233), [`crates/engine-cef/src/runtime/discard.rs:19`](../../../crates/engine-cef/src/runtime/discard.rs#L19))
+- **Sid** ✅ Yes: Performance > Discard inactive tabs after 2, 4 or 6 hours (off by default), and, since 2026-12-06, Resource limits > Sleep inactive tabs after 5, 15, 30 or 60 minutes (the shorter of the two applies; built, not run). The page is freed and loaded again when the tab is opened. Pinned, split and kept-active tabs stay loaded, and nothing is discarded while an agent run is going ([`crates/desktop/src/window/tab_actions.rs:233`](../../../crates/desktop/src/window/tab_actions.rs#L233), [`crates/engine-cef/src/runtime/discard.rs:19`](../../../crates/engine-cef/src/runtime/discard.rs#L19), [`crates/browser-core/src/preferences/performance.rs`](../../../crates/browser-core/src/preferences/performance.rs))
 - **sid-browser** ✅ Yes: Memory Saver 6/4/2 hours (off by default). Pinned, split, playing, input, downloading and agent tabs excluded (`apps/macos/Sources/App/Browser/TabSleeper.swift:16@ff2938f8`)
 - **Chrome** ✅ Yes: Settings > Performance > Memory Saver: choose intensity, exceptions for always-active sites †
 - **Edge** ✅ Yes: Sleeping tabs: default timer from 2 hours to 15 minutes (152), exception sites and savings display ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))
@@ -372,7 +372,7 @@
 
 `tab.crash_restore`
 
-- **Sid** ✅ Yes: The session is written as tabs change, at most every 2 seconds, and after an abnormal exit (a run that ends without closing its windows) the next launch asks whether to restore the windows and tabs of that session, whatever the startup setting ([`crates/desktop/src/app/profile_state.rs:100`](../../../crates/desktop/src/app/profile_state.rs#L100)). A tab whose renderer ends shows This page stopped working with a Reload button ([`crates/desktop/src/viewport.rs:153`](../../../crates/desktop/src/viewport.rs#L153), [`crates/engine-cef/src/client/navigation.rs:37`](../../../crates/engine-cef/src/client/navigation.rs#L37))
+- **Sid** ✅ Yes: The session is written as tabs change, at most every 2 seconds, and after an abnormal exit (a run that ends without closing its windows) the next launch asks whether to restore the windows and tabs of that session, whatever the startup setting ([`crates/desktop/src/app/profile_state.rs:100`](../../../crates/desktop/src/app/profile_state.rs#L100)). A tab whose renderer ends shows This page stopped working with a Reload button; a tab whose renderer Chromium evicted to save memory is told apart from a crash and loaded again when it is opened (2026-12-06, built, not run) ([`crates/desktop/src/viewport.rs:153`](../../../crates/desktop/src/viewport.rs#L153), [`crates/engine-cef/src/client/navigation.rs:37`](../../../crates/engine-cef/src/client/navigation.rs#L37))
 - **sid-browser** ✅ Yes: Detects abnormal exit with a run flag and offers restore. Tab renderer crash page (`apps/macos/Sources/App/Browser/SessionStore.swift:126@ff2938f8`)
 - **Chrome** ✅ Yes: 'Restore pages' prompt after an abnormal exit, reload from the tab crash screen †
 - **Edge** ✅ Yes: Page restore prompt after an abnormal exit, refresh from the error screen †

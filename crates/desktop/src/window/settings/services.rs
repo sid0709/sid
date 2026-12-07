@@ -103,12 +103,14 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         let confirm = if let Action::CallMcp { tool, .. } = &action {
-            let text = format!("Run {tool} on the selected MCP server?");
+            let text = crate::locale::phrase("Run {} on the selected MCP server?", &[tool]);
             Some(window.prompt(
                 PromptLevel::Warning,
                 &text,
-                Some("This sends the supplied arguments to the server."),
-                &["Cancel", "Run"],
+                Some(crate::locale::t(
+                    "This sends the supplied arguments to the server.",
+                )),
+                &[crate::locale::t("Cancel"), crate::locale::t("Run")],
                 cx,
             ))
         } else {
@@ -164,7 +166,11 @@ impl BrowserWindow {
             PromptLevel::Info,
             &title,
             Some(&text),
-            &["Close", "Copy result", "Use in Agent Panel"],
+            &[
+                crate::locale::t("Close"),
+                crate::locale::t("Copy result"),
+                crate::locale::t("Use in Agent Panel"),
+            ],
             cx,
         );
         cx.spawn_in(window, async move |view, cx| {

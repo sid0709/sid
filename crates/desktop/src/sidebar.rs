@@ -8,6 +8,7 @@ mod selection;
 mod sources;
 mod tools;
 mod view;
+pub(crate) mod words;
 
 use browser_core::TabId;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
@@ -92,6 +93,8 @@ pub(crate) struct Sidebar {
     composer: composer::Composer,
     /// Whether there is a key to call a model with, as last looked.
     has_key: bool,
+    /// The words of the conversation, which can be selected by dragging across them.
+    words: words::Words,
 }
 
 impl Sidebar {
@@ -102,7 +105,9 @@ impl Sidebar {
             open: false,
             reveal: Default::default(),
             // Up to eight lines, as many as the composer shows before it scrolls.
-            input: cx.new(|cx| AddressBar::with_placeholder(cx, "", IDLE).multiline(8)),
+            input: cx.new(|cx| {
+                AddressBar::with_placeholder(cx, "", crate::locale::t(IDLE)).multiline(8)
+            }),
             run: None,
             selection: None,
             transcript: Vec::new(),
@@ -118,6 +123,7 @@ impl Sidebar {
             scroll: ScrollHandle::new(),
             composer: composer::Composer::new(cx),
             has_key: false,
+            words: words::Words::new(cx),
         }
     }
 
@@ -130,7 +136,7 @@ impl Sidebar {
     ) {
         self.has_key = has_key;
         self.composer.picker.listed(listed_models, cx);
-        let placeholder = if self.run.is_some() { BUSY } else { IDLE };
+        let placeholder = crate::locale::t(if self.run.is_some() { BUSY } else { IDLE });
         self.input
             .update(cx, |input, cx| input.set_placeholder(placeholder, cx));
     }
@@ -140,7 +146,14 @@ impl Sidebar {
             self.reveal.set(open, std::time::Instant::now(), 0.26);
             self.open = open;
             self.history_open = false;
+            if !open {
+                self.composer.cancel_voice();
+            }
         }
+    }
+
+    pub(crate) fn cancel_voice(&mut self) {
+        self.composer.cancel_voice();
     }
 
     pub(crate) fn width(&self, window_width: f32) -> f32 {
@@ -181,6 +194,8 @@ impl Sidebar {
     }
 
     fn new_chat(&mut self) {
+        self.words.clear();
+        self.composer.cancel_voice();
         if !self.transcript.is_empty() {
             self.history.push((
                 std::mem::take(&mut self.transcript),
@@ -194,6 +209,7 @@ impl Sidebar {
     }
 
     fn restore_chat(&mut self, index: usize) {
+        self.words.clear();
         if !self.has_run() && index < self.history.len() {
             let (transcript, chat) = self.history.remove(index);
             self.new_chat();
@@ -249,9 +265,10 @@ impl BrowserWindow {
         if text.is_empty() || self.sidebar.selection.is_some() || !self.uses_ai() {
             return;
         }
+        self.sidebar.composer.cancel_voice();
         if self.full_run.is_some() {
             self.sidebar.append(Entry::Activity(
-                "Open Full Agent to reply to or stop its active mission.".into(),
+                crate::locale::t("Open Full Agent to reply to or stop its active mission.").into(),
             ));
             cx.notify();
             return;
@@ -261,7 +278,7 @@ impl BrowserWindow {
         {
             if question.needs_decision() {
                 self.sidebar.append(Entry::Activity(
-                    "Use the approval buttons to answer Sid’s request.".into(),
+                    crate::locale::t("Use the approval buttons to answer Sid’s request.").into(),
                 ));
                 cx.notify();
                 return;
@@ -300,6 +317,19 @@ impl BrowserWindow {
     fn begin_agent_run(&mut self, tab: TabId, text: String, cx: &mut Context<Self>) -> bool {
         self.dismiss_popup();
         self.sidebar.history_open = false;
+        let occupied = self.background_run_owns(tab);
+        if occupied || !self.run_slot_available() {
+            self.sidebar.append(Entry::Activity(
+                crate::locale::t(if occupied {
+                    "This tab already has an agent task."
+                } else {
+                    "All background run slots are in use."
+                })
+                .into(),
+            ));
+            cx.notify();
+            return false;
+        }
         if cx.global::<AgentHub>().provider().is_err() {
             self.sidebar.has_key = false;
             self.sidebar.append(Entry::User(text.clone()));
@@ -327,14 +357,18 @@ impl BrowserWindow {
             Ok(run) => {
                 self.sidebar.append(Entry::User(text));
                 if let Some(context) = context {
-                    self.sidebar.append(Entry::Activity(format!(
-                        "Reading {} tab{} given as reference",
-                        context.count,
-                        if context.count == 1 { "" } else { "s" }
+                    self.sidebar.append(Entry::Activity(crate::locale::phrase(
+                        if context.count == 1 {
+                            "Reading {} tab given as reference"
+                        } else {
+                            "Reading {} tabs given as reference"
+                        },
+                        &[&context.count],
                     )));
                 }
-                self.sidebar
-                    .append(Entry::Activity("Looking at the current tab".into()));
+                self.sidebar.append(Entry::Activity(
+                    crate::locale::t("Looking at the current tab").into(),
+                ));
                 self.sidebar.runs += 1;
                 self.sidebar.run = Some(run);
                 true
@@ -391,7 +425,7 @@ impl BrowserWindow {
             return false;
         };
         if run.send(command).is_err() {
-            self.stop_agent("Sid’s connection to the task closed.", cx);
+            self.stop_agent(crate::locale::t("Sid’s connection to the task closed."), cx);
             return false;
         }
         cx.notify();

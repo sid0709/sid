@@ -6,6 +6,7 @@ use gpui::{Context, Div, SharedString, div, prelude::*, px, rgb};
 
 use crate::{
     lively::{ACCENT, Palette},
+    locale::t,
     window::BrowserWindow,
 };
 
@@ -40,11 +41,11 @@ impl State {
 
     fn status(self) -> &'static str {
         match self {
-            Self::Writing => "Writing the answer…",
-            Self::Checking => "Checking it on the page…",
-            Self::Confirmed => "Checked on the page",
-            Self::Unconfirmed => "Not confirmed on the page: the answer below is the page's.",
-            Self::Stopped => "Not confirmed on the page.",
+            Self::Writing => t("Writing the answer…"),
+            Self::Checking => t("Checking it on the page…"),
+            Self::Confirmed => t("Checked on the page"),
+            Self::Unconfirmed => t("Not confirmed on the page: the answer below is the page's."),
+            Self::Stopped => t("Not confirmed on the page."),
         }
     }
 }

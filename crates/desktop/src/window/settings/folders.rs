@@ -10,7 +10,7 @@ impl BrowserWindow {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Choose download folder".into()),
+            prompt: Some(crate::locale::t("Choose download folder").into()),
         });
         cx.spawn_in(window, async move |view, cx| {
             let Ok(Ok(Some(mut paths))) = chooser.await else {

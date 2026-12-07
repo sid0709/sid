@@ -11,20 +11,27 @@ name = "sid_mobile"
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [features]
+default = ["sync"]
 bindgen = ["uniffi/cli"]
+# Disabling sync hides the features and keeps the same generated interface.
+sync = []
+
+[dependencies]
+account = { path = "../account", default-features = false }
+zeroize = "1"
+adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "content-blocking"] }
+browser-core.workspace = true
+profile-sync.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile = "3"
+uniffi = "=0.32.2"
+url.workspace = true
 
 [[bin]]
 name = "sid-bindgen"
 path = "src/bin/bindgen.rs"
 required-features = ["bindgen"]
-
-[dependencies]
-browser-core.workspace = true
-serde_json.workspace = true
-uniffi = "=0.32.2"
-
-[dev-dependencies]
-tempfile = "3"
 
 [lints]
 workspace = true

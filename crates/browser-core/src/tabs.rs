@@ -1,6 +1,7 @@
 mod archive;
 mod containers;
 mod groups;
+mod moving;
 mod organization;
 mod popups;
 mod selection;
@@ -8,10 +9,14 @@ mod split;
 
 use std::collections::BTreeMap;
 
-use crate::{EngineEvent, NEW_TAB, Navigation, Session, navigation_address, session::TabDetails};
+use crate::{
+    EngineEvent, NEW_TAB, Navigation, RendererExit, Session, navigation_address,
+    session::TabDetails,
+};
 
 pub use containers::{CONTAINERS, container_color};
 pub use groups::{GroupColor, SavedGroup};
+pub use moving::DropAt;
 pub use organization::{ClosedEntry, ClosedRecord, ClosedTab};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -40,8 +45,8 @@ pub struct Tab {
     pub container: Option<String>,
     /// Whether the page is playing sound right now.
     pub audible: bool,
-    /// Whether the page's renderer ended unexpectedly and has not loaded again since.
-    pub crashed: bool,
+    /// Why the page's renderer ended, until the page is loaded again.
+    pub renderer_exit: Option<RendererExit>,
 }
 
 impl Tab {
@@ -66,8 +71,12 @@ pub struct Tabs {
     collapsed_groups: Vec<(usize, String)>,
     splits: Vec<(TabId, TabId)>,
     window_name: String,
-    /// The tabs picked with ⌘ or ⇧ click, in the order they were picked. Not saved.
+    /// The tabs picked with ⌘ or ⇧ click, in the order they were picked. Not saved. It is empty
+    /// or holds at least two tabs, the tab in front among them (see `selection.rs`).
     selection: Vec<TabId>,
+    /// The tab a ⇧ click counts from: the last one clicked plainly or with ⌘. None means the tab
+    /// in front. Not saved.
+    anchor: Option<TabId>,
 }
 
 impl Tabs {
@@ -136,7 +145,7 @@ impl Tabs {
 
     pub fn switch_workspace(&mut self, workspace: usize) {
         self.workspace = workspace;
-        self.selection.clear();
+        self.clear_selection();
         self.ensure_active();
     }
 
@@ -202,14 +211,22 @@ impl Tabs {
             last_viewed_day: None,
             container: None,
             audible: false,
-            crashed: false,
+            renderer_exit: None,
         });
+        // A new tab is shown, which ends the picking unless the change keeps it.
+        self.selection.clear();
+        self.anchor = Some(id);
         self.selected.insert(self.workspace, id);
         id
     }
 
+    /// Shows the tab. Showing another tab than the one in front ends the picking of several.
     pub fn activate(&mut self, id: TabId) -> bool {
         if self.visible().any(|tab| tab.id == id) {
+            if self.active().is_none_or(|tab| tab.id != id) {
+                self.selection.clear();
+                self.anchor = Some(id);
+            }
             self.selected.insert(self.workspace, id);
             true
         } else {
@@ -237,7 +254,7 @@ impl Tabs {
             tab.group = None;
             tab.workspace = workspace;
         }
-        self.selection.retain(|selected| *selected != id);
+        self.tidy_selection();
     }
 
     fn ensure_active(&mut self) {
@@ -262,7 +279,7 @@ impl Tabs {
             | EngineEvent::Navigation(id, _)
             | EngineEvent::Inactive(id, _)
             | EngineEvent::Audible(id, _)
-            | EngineEvent::Crashed(id) => *id,
+            | EngineEvent::RendererTerminated(id, _) => *id,
             _ => return false,
         };
         let Some(tab) = self.pages.iter_mut().find(|tab| tab.id == id) else {
@@ -273,13 +290,16 @@ impl Tabs {
             EngineEvent::Title(_, title) => tab.title = title,
             EngineEvent::Navigation(_, navigation) => {
                 if navigation.loading {
-                    tab.crashed = false;
+                    tab.renderer_exit = None;
                 }
                 tab.navigation = navigation;
             }
             EngineEvent::Inactive(_, inactive) => tab.inactive = inactive,
             EngineEvent::Audible(_, audible) => tab.audible = audible,
-            EngineEvent::Crashed(_) => tab.crashed = true,
+            EngineEvent::RendererTerminated(_, reason) => {
+                tab.renderer_exit = Some(reason);
+                tab.audible = false;
+            }
             _ => return false,
         }
         true
@@ -289,3 +309,7 @@ impl Tabs {
 #[cfg(test)]
 #[path = "tabs/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tabs/picking_tests.rs"]
+mod picking_tests;

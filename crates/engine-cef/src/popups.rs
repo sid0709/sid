@@ -53,11 +53,19 @@ pub(crate) struct Shared {
     pub(crate) styles: Arc<crate::page_styles::PageStyles>,
     pub(crate) user_agent: Arc<std::sync::RwLock<String>>,
     pub(crate) blocks_ads: Arc<AtomicBool>,
+    pub(crate) tally: Arc<crate::shields::ShieldTally>,
     pub(crate) drops: Drops,
 }
 
 struct State {
     shared: Shared,
+    /// The windows of Chrome style that popups were given, by their tabs, until the tabs take
+    /// them.
+    #[cfg(target_os = "macos")]
+    windows: RefCell<HashMap<TabId, crate::host::macos::chrome::ChromeWindow>>,
+    /// What the delegates of popups' views were told, until the popup is taken in.
+    #[cfg(target_os = "macos")]
+    views: RefCell<Vec<std::rc::Rc<crate::host::macos::chrome::Shared>>>,
     ids: RefCell<VecDeque<TabId>>,
     /// Popups asked for whose page CEF has not made yet.
     waiting: RefCell<HashMap<TabId, Parts>>,
@@ -73,6 +81,10 @@ impl Popups {
     pub(crate) fn new(shared: Shared) -> Self {
         Self(Rc::new(State {
             shared,
+            #[cfg(target_os = "macos")]
+            windows: RefCell::default(),
+            #[cfg(target_os = "macos")]
+            views: RefCell::default(),
             ids: RefCell::default(),
             waiting: RefCell::default(),
             made: RefCell::default(),
@@ -108,8 +120,19 @@ impl Popups {
         self.0.made.borrow_mut().remove(&id)
     }
 
+    /// The window of Chrome style a popup was given, once, when its page is taken into its tab.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn take_window(
+        &self,
+        id: TabId,
+    ) -> Option<crate::host::macos::chrome::ChromeWindow> {
+        self.0.windows.borrow_mut().remove(&id)
+    }
+
     /// The tab of a popup was closed or turned down: its page goes, now or once it is made.
     pub(crate) fn refuse(&self, id: TabId) {
+        #[cfg(target_os = "macos")]
+        self.0.windows.borrow_mut().remove(&id);
         if let Some(parts) = self.0.waiting.borrow_mut().get_mut(&id) {
             parts.refused = true;
         }
@@ -121,6 +144,8 @@ impl Popups {
 
     /// The page of a popup closed by itself before its tab took it.
     pub(crate) fn forget(&self, id: TabId) {
+        #[cfg(target_os = "macos")]
+        self.0.windows.borrow_mut().remove(&id);
         self.0.waiting.borrow_mut().remove(&id);
         self.0.made.borrow_mut().remove(&id);
         self.0.requests.borrow_mut().retain(|_, tab| *tab != id);
@@ -128,6 +153,8 @@ impl Popups {
 
     /// The window is closing: every popup not yet in a tab goes.
     pub(crate) fn close_all(&self) {
+        #[cfg(target_os = "macos")]
+        self.0.windows.borrow_mut().clear();
         for parts in self.0.waiting.borrow_mut().values_mut() {
             parts.refused = true;
         }
@@ -151,12 +178,16 @@ impl PopupLink {
         _request: (i32, i32),
         _address: String,
         _background: bool,
-    ) -> Option<(cef::WindowInfo, cef::Client)> {
+        _chrome_opener: bool,
+    ) -> Option<(Option<cef::WindowInfo>, cef::Client)> {
         None
     }
 
     /// Lets CEF make a popup the opener's page asked for as a page of Sid's: where it is
     /// parked and the client its page reports through, and the window is told of its tab.
+    /// A popup of a page in Chrome style (`chrome_opener`) is given no window information: CEF
+    /// makes it a Views window of Chrome style, which the opener's view delegate wraps
+    /// (`host/macos/chrome.rs`); a parked view of Alloy style would not match the opener's style.
     /// None leaves the popup to the caller, which opens it as a tab without its opener.
     #[cfg(target_os = "macos")]
     pub(crate) fn open(
@@ -166,14 +197,20 @@ impl PopupLink {
         request: (i32, i32),
         address: String,
         background: bool,
-    ) -> Option<(cef::WindowInfo, cef::Client)> {
+        chrome_opener: bool,
+    ) -> Option<(Option<cef::WindowInfo>, cef::Client)> {
         let address = if address.is_empty() {
             "about:blank".to_owned()
         } else {
             address
         };
         let state = self.0.upgrade()?;
-        let info = crate::host::macos::parked_window_info(state.parent.get()?)?;
+        let parent = state.parent.get()?;
+        let info = if chrome_opener {
+            None
+        } else {
+            Some(crate::host::macos::parked_window_info(parent)?)
+        };
         let id = state.ids.borrow_mut().pop_front()?;
         let parts = Parts {
             opener: opener.id(),
@@ -195,6 +232,7 @@ impl PopupLink {
                 user_agent: shared.user_agent.clone(),
                 blocks_ads: shared.blocks_ads.clone(),
                 counts: parts.counts.clone(),
+                tally: shared.tally.clone(),
             },
             shared.drops.clone(),
         );
@@ -207,6 +245,56 @@ impl PopupLink {
             background,
         });
         Some((info, client))
+    }
+
+    /// The delegate of a popup's view says what it will be told of the popup's browser.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn note_popup_shared(
+        &self,
+        shared: std::rc::Rc<crate::host::macos::chrome::Shared>,
+    ) {
+        if let Some(state) = self.0.upgrade() {
+            state.views.borrow_mut().push(shared);
+        }
+    }
+
+    /// CEF made a popup's view for a page of Chrome style: it gets a window, hidden, which waits
+    /// with the page for the popup's tab. False when the popup is not one of this window's (or
+    /// was turned down meanwhile), and CEF makes the window itself.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn adopt_view(&self, view: &cef::BrowserView) -> bool {
+        use cef::ImplBrowserView as _;
+
+        let Some(state) = self.0.upgrade() else {
+            return false;
+        };
+        let Some(browser) = view.browser() else {
+            return false;
+        };
+        let id = browser.identifier();
+        let shared = {
+            let mut views = state.views.borrow_mut();
+            views
+                .iter()
+                .position(|shared| shared.browser().is_some_and(|made| made.identifier() == id))
+                .map(|at| views.remove(at))
+        };
+        let tab = state
+            .made
+            .borrow()
+            .iter()
+            .find(|(_, (_, made))| made.identifier() == id)
+            .map(|(tab, _)| *tab);
+        let (Some(shared), Some(tab)) = (shared, tab) else {
+            return false;
+        };
+        match crate::host::macos::chrome::ChromeWindow::adopt(view.clone(), shared) {
+            Ok(window) => {
+                state.windows.borrow_mut().insert(tab, window);
+                true
+            }
+            Err(_) => false,
+        }
     }
 
     /// CEF made a page. When it is a popup's, it waits for its tab, or goes when it was turned
@@ -265,6 +353,7 @@ mod tests {
             styles: Default::default(),
             user_agent: Default::default(),
             blocks_ads: Default::default(),
+            tally: Default::default(),
             drops: Default::default(),
         })
     }
@@ -285,12 +374,12 @@ mod tests {
 
         // No window yet, then no id at hand: the caller opens a plain tab.
         assert!(
-            link.open(&opener, None, (1, 1), String::new(), false)
+            link.open(&opener, None, (1, 1), String::new(), false, false)
                 .is_none()
         );
         popups.set_parent(window());
         assert!(
-            link.open(&opener, None, (1, 1), String::new(), false)
+            link.open(&opener, None, (1, 1), String::new(), false, false)
                 .is_none()
         );
 
@@ -298,7 +387,7 @@ mod tests {
             popups.give_id(tabs.reserve_id());
         }
         assert!(
-            link.open(&opener, None, (1, 2), String::new(), false)
+            link.open(&opener, None, (1, 2), String::new(), false, false)
                 .is_some()
         );
         let Ok(EngineEvent::PopupOpened {
@@ -332,8 +421,15 @@ mod tests {
         let opener = Events::new(opener_id, sender, Default::default(), popups.link());
         let link = opener.popups();
         assert!(
-            link.open(&opener, None, (3, 1), "https://pay.example/".into(), true)
-                .is_some()
+            link.open(
+                &opener,
+                None,
+                (3, 1),
+                "https://pay.example/".into(),
+                true,
+                false
+            )
+            .is_some()
         );
         let tab = popups.0.waiting.borrow().keys().copied().next().unwrap();
         popups.refuse(tab);

@@ -1,0 +1,60 @@
+diff --git third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
+--- third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
++++ third_party/blink/renderer/core/html/canvas/canvas_async_blob_creator.cc
+@@ -16,6 +16,7 @@
+ #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+ #include "third_party/blink/renderer/core/fileapi/blob.h"
+ #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "third_party/blink/renderer/platform/graphics/image_data_buffer.h"
+ #include "third_party/blink/renderer/platform/graphics/skia/skia_utils.h"
+ #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
+@@ -209,6 +210,8 @@ CanvasAsyncBlobCreator::CanvasAsyncBlobCreator(
+       skia_image_->readPixels(info, pixel, info.minRowBytes(), 0, 0);
+     }
+ 
++    // Sid: a protected profile's canvas noise (docs/engine-patches.md).
++    skia_image_ = sid::NoisyImage(std::move(skia_image_));
+     if (skia_image_->peekPixels(&src_data_)) {
+       static_bitmap_image_loaded_ = true;
+ 
+diff --git third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+--- third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
++++ third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
+@@ -84,6 +84,7 @@
+ #include "third_party/blink/renderer/modules/webgpu/gpu.h"
+ #include "third_party/blink/renderer/modules/webgpu/gpu_device.h"
+ #include "third_party/blink/renderer/modules/webgpu/gpu_texture.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "third_party/blink/renderer/platform/bindings/exception_code.h"
+ #include "third_party/blink/renderer/platform/fonts/font.h"
+ #include "third_party/blink/renderer/platform/fonts/font_selection_types.h"
+@@ -935,6 +936,8 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
+           snapshot->PaintImageForCurrentFrame().GetSkImageInfo().bounds();
+       DCHECK(!bounds.intersect(SkIRect::MakeXYWH(sx, sy, sw, sh)));
+     }
++    // Sid: a protected profile's canvas noise (docs/engine-patches.md).
++    sid::NoisePixmap(image_data_pixmap, sx, sy);
+   }
+ 
+   return image_data;
+diff --git third_party/blink/renderer/platform/graphics/image_data_buffer.cc third_party/blink/renderer/platform/graphics/image_data_buffer.cc
+--- third_party/blink/renderer/platform/graphics/image_data_buffer.cc
++++ third_party/blink/renderer/platform/graphics/image_data_buffer.cc
+@@ -35,6 +35,7 @@
+ #include "base/compiler_specific.h"
+ #include "base/logging.h"
+ #include "base/memory/ptr_util.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "third_party/blink/renderer/platform/image-encoders/image_encoder_utils.h"
+ #include "third_party/blink/renderer/platform/wtf/text/base64.h"
+ #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
+@@ -101,6 +102,8 @@ ImageDataBuffer::ImageDataBuffer(scoped_refptr<StaticBitmapImage> image) {
+       return;
+     MSAN_CHECK_MEM_IS_INITIALIZED(pixmap_.addr(), pixmap_.computeByteSize());
+   }
++  // Sid: a protected profile's canvas noise (docs/engine-patches.md).
++  sid::NoiseExport(retained_image_, pixmap_);
+   is_valid_ = true;
+ }
+ 

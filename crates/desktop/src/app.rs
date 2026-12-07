@@ -1,9 +1,11 @@
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) mod capture;
+pub(crate) mod account;
 mod clear_on_exit;
 pub(crate) mod command_line;
 #[cfg(unix)]
 pub(crate) mod control;
+pub(crate) mod crash_reports;
 pub(crate) mod default_browser;
 pub(crate) mod media;
 pub(crate) mod notifications;
@@ -11,25 +13,51 @@ pub(crate) mod policy;
 mod runtime_preferences;
 pub(crate) mod share;
 pub(crate) mod system_pane;
+// The Windows handle of a window, the jump list and the taskbar's download bar: tested on every
+// host, used on Windows.
+#[cfg(any(target_os = "windows", test))]
+pub(crate) mod hwnd;
+#[cfg(any(target_os = "windows", test))]
+mod jump_list;
+#[cfg(any(target_os = "windows", test))]
+pub(crate) mod taskbar;
+// The tray's menu and picture are tested on every host; the icon itself shows on these two.
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+mod tray;
 
 pub(crate) use runtime_preferences::RuntimeSettings;
 
 mod browser;
 mod instance;
+pub(crate) mod ip_protection;
 mod lifecycle;
+mod onboarding;
 mod profile_state;
 pub(crate) mod proxy;
+pub(crate) mod schedules;
+pub(crate) mod tor;
 pub(crate) mod shields;
+mod threats;
+pub(crate) mod updates;
+pub(crate) mod web_apps;
 mod window_buttons;
 
 pub(crate) use lifecycle::request_quit;
 use lifecycle::{install_close_handler, poll_engine};
 
+pub(crate) use browser::other_profile_tabs;
 pub(crate) use browser::{
     WindowProfile, import_profile_data, new_browser_window, open_browser, open_transfer_window,
     open_window_with_tabs, profile_is_open,
 };
 pub(crate) use profile_state::ProfileWindow;
+
+/// The application id of a window on Linux: the desktop file's id, which Wayland calls the
+/// `app_id` and X11 the window class. With it the desktop shows Sid's icon and groups the windows
+/// under Sid's launcher. Other systems have no use for one.
+pub(crate) fn linux_app_id() -> Option<String> {
+    cfg!(target_os = "linux").then(|| platform_linux::APP_ID.to_owned())
+}
 
 /// Opens a window in the last-used profile from the Dock menu, which works with no window open.
 #[cfg(target_os = "macos")]
@@ -69,6 +97,7 @@ struct Profiles {
     windows: HashMap<u64, Vec<WindowHandle<BrowserWindow>>>,
     stores: HashMap<u64, Weak<profile_state::ProfileStore>>,
     picker: Option<WindowHandle<ProfilePicker>>,
+    onboarding: Option<WindowHandle<onboarding::Onboarding>>,
 }
 
 impl Global for Profiles {}
@@ -109,6 +138,12 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
         Startup::Browser(startup) => startup,
         Startup::Subprocess(code) => return Ok(u8::try_from(code).unwrap_or(1)),
     };
+    // The taskbar groups Sid's windows, and keeps its jump list, under this id; it has to be set
+    // before the first window exists.
+    #[cfg(target_os = "windows")]
+    if let Err(error) = platform_windows::app_id::set_process_app_id() {
+        eprintln!("Sid: could not set the Windows application id: {error}");
+    }
     // Read before any thread starts: after that, the local offset cannot be read soundly.
     if let Ok(offset) = time::UtcOffset::current_local_offset() {
         sid_harness::prompt::set_utc_offset(i64::from(offset.whole_seconds()));
@@ -119,6 +154,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
     let Some((_instance, launches)) = instance::claim(&root) else {
         return Ok(0);
     };
+    let crash_reports = crash_reports::CrashStore::begin(&root);
     let directory = ProfileDirectory::load(&root.join("profiles.json"), default_profile_name())?;
     let engine_settings = RuntimeSettings::load(root.join("engine.json"))?;
     let agent = AgentHub::open(&root, directory.last_used)?;
@@ -134,8 +170,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             && let Some(state) = cx.try_global::<Profiles>()
             && !state.runtime.is_quitting()
         {
-            let id = state.directory.last_used;
-            if let Err(error) = open_browser(Some(id), Vec::new(), cx) {
+            if let Err(error) = command_line::Launch::default().open(cx) {
                 eprintln!("SID: could not reopen the browser: {error}");
             }
         }
@@ -177,16 +212,26 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             windows: HashMap::new(),
             stores: HashMap::new(),
             picker: None,
+            onboarding: None,
         });
         proxy::start(cx);
+        ip_protection::start(cx);
         shields::start(cx);
+        threats::start(cx);
+        updates::start(cx);
+        crash_reports::start(crash_reports, cx);
+        schedules::start(cx);
+        tor::start(cx);
         #[cfg(unix)]
         {
             let data = cx.global::<Profiles>().root.clone();
             control::ControlHub::install(&data, cx);
         }
-        #[cfg(target_os = "windows")]
-        instance::keeper::keep_running(cx);
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        {
+            tray::install(cx);
+            instance::keeper::keep_running(cx);
+        }
         cx.spawn(async move |cx| poll_engine(pump, incoming_urls, launches, cx).await)
             .detach();
         cx.on_window_closed(|cx| {
@@ -202,6 +247,12 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
                 .is_some_and(|window| !open.contains(&window.into()))
             {
                 profiles.picker = None;
+            }
+            if profiles
+                .onboarding
+                .is_some_and(|window| !open.contains(&window.into()))
+            {
+                profiles.onboarding = None;
             }
             if open.is_empty() && !cx.global::<RuntimeSettings>().preferences().background_apps {
                 request_quit(cx);
@@ -253,6 +304,7 @@ pub(crate) fn open_picker(
                     ..Default::default()
                 }),
                 window_min_size: Some(size(px(480.), px(430.))),
+                app_id: linux_app_id(),
                 ..Default::default()
             },
             |window, cx| {
@@ -303,6 +355,6 @@ pub(crate) fn install_window_lifecycle(
     let weak = cx.weak_entity();
     install_close_handler(window, cx, move |cx| {
         let quitting = cx.global::<Profiles>().runtime.is_quitting();
-        let _ = weak.update(cx, |browser, _| browser.prepare_to_close(quitting));
+        let _ = weak.update(cx, |browser, cx| browser.prepare_to_close(quitting, cx));
     });
 }

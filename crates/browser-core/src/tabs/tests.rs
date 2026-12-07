@@ -1,6 +1,49 @@
 use super::*;
 
 #[test]
+fn renderer_exit_stays_on_its_tab_until_a_reload() {
+    let mut tabs = Tabs::default();
+    let evicted = tabs.open("https://example.org/".into());
+    let crashed = tabs.open("https://example.com/".into());
+    tabs.apply(EngineEvent::Audible(evicted, true));
+    tabs.apply(EngineEvent::RendererTerminated(
+        evicted,
+        RendererExit::MemoryEviction,
+    ));
+    tabs.apply(EngineEvent::RendererTerminated(
+        crashed,
+        RendererExit::Crash,
+    ));
+    let states = || {
+        tabs.iter()
+            .map(|tab| (tab.renderer_exit, tab.audible))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        states(),
+        [
+            (Some(RendererExit::MemoryEviction), false),
+            (Some(RendererExit::Crash), false)
+        ]
+    );
+
+    tabs.apply(EngineEvent::Navigation(
+        evicted,
+        Navigation {
+            loading: true,
+            ..Navigation::default()
+        },
+    ));
+    assert_eq!(tabs.iter().next().unwrap().renderer_exit, None);
+    assert_eq!(
+        tabs.active().unwrap().renderer_exit,
+        Some(RendererExit::Crash)
+    );
+    tabs.clear_renderer_exit(crashed);
+    assert_eq!(tabs.active().unwrap().renderer_exit, None);
+}
+
+#[test]
 fn closing_background_and_active_tabs_preserves_selection() {
     let mut tabs = Tabs::default();
     let first = tabs.open(NEW_TAB.into());
@@ -117,6 +160,9 @@ fn selection_toggles_and_extends_in_tab_order() {
     assert_eq!(tabs.selection(), vec![first, third]);
     tabs.clear_selection();
 
+    // The tab clicked with ⌘ was shown, and a ⇧ click counts from the tab that was clicked last,
+    // so the range starts from the first tab again once that one is clicked plainly.
+    tabs.select_only(first);
     tabs.extend_selection(third);
     assert_eq!(tabs.selection(), vec![first, second, third]);
     assert_eq!(tabs.targets(second), vec![first, second, third]);

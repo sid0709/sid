@@ -2,7 +2,10 @@ use std::{io, rc::Rc};
 
 use browser_core::{NEW_TAB, Profile, Session, Tabs};
 use engine_cef::Storage;
-use gpui::{App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use gpui::{
+    App, AppContext as _, Bounds, DisplayId, Pixels, Point, Size, TitlebarOptions, WindowBounds,
+    WindowOptions, point, px, size,
+};
 
 use crate::window::{BrowserWindow, demo_data, initial_profile, initial_tabs, local_now};
 
@@ -14,13 +17,15 @@ pub(crate) enum WindowProfile {
     Guest,
     /// A private window of a profile.
     Incognito(u64),
+    /// A private window whose pages go out through Tor and nowhere else (`app::tor`).
+    Tor,
 }
 
 impl WindowProfile {
     pub(crate) fn id(self) -> Option<u64> {
         match self {
             Self::Regular(id) => Some(id),
-            Self::Guest | Self::Incognito(_) => None,
+            Self::Guest | Self::Incognito(_) | Self::Tor => None,
         }
     }
 
@@ -31,7 +36,7 @@ impl WindowProfile {
     pub(crate) fn source_id(self) -> Option<u64> {
         match self {
             Self::Regular(id) | Self::Incognito(id) => Some(id),
-            Self::Guest => None,
+            Self::Guest | Self::Tor => None,
         }
     }
 
@@ -54,6 +59,21 @@ impl WindowProfile {
     }
 }
 
+pub(crate) fn other_profile_tabs(
+    id: u64,
+    excluding: gpui::WindowId,
+    cx: &App,
+) -> Vec<super::account::sync::TabWindow> {
+    cx.global::<Profiles>().windows.get(&id)
+        .into_iter()
+        .flatten()
+        .filter(|window| window.window_id() != excluding)
+        .filter_map(|window| window.read(cx).ok())
+        .filter(|browser| !browser.kind.is_private())
+        .map(|browser| super::account::sync::capture_window(&browser.tabs))
+        .collect()
+}
+
 pub(crate) fn profile_is_open(id: u64, cx: &App) -> bool {
     cx.global::<Profiles>()
         .windows
@@ -64,6 +84,16 @@ pub(crate) fn profile_is_open(id: u64, cx: &App) -> bool {
                 .iter()
                 .any(|window| open.contains(&(*window).into()))
         })
+        // A web app's window is the profile's too, though it is none of its browser windows.
+        || cx
+            .windows()
+            .into_iter()
+            .filter_map(|window| window.downcast::<BrowserWindow>())
+            .any(|window| {
+                window.read(cx).is_ok_and(|browser| {
+                    browser.web_app_id().is_some() && browser.kind.id() == Some(id)
+                })
+            })
         || cx
             .windows()
             .into_iter()
@@ -170,7 +200,7 @@ pub(crate) fn open_window_with_tabs(
     tabs: Tabs,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
-    if matches!(kind, WindowProfile::Incognito(_))
+    if matches!(kind, WindowProfile::Incognito(_) | WindowProfile::Tor)
         && !cx
             .global::<super::RuntimeSettings>()
             .policy()
@@ -186,14 +216,68 @@ pub(crate) fn open_window_with_tabs(
     open_window(kind, tabs, store.as_ref(), cx)
 }
 
+/// A window for tabs moved out of another, with its top left corner at `origin` on the screen when
+/// that is known, and in the middle of the screen when it is not.
 pub(crate) fn open_transfer_window(
     kind: WindowProfile,
     tabs: Tabs,
     engine: engine_cef::Engine,
+    origin: Option<Point<Pixels>>,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
     let store = kind.source_id().map(|id| profile_store(id, cx));
-    show_window(kind, tabs, store.as_ref(), engine, cx)
+    show_window_at(kind, tabs, store.as_ref(), engine, origin, cx)
+}
+
+/// Where a window of `size` opens with its top left corner at `origin` on the screen, kept on the
+/// display that corner is on, or in the middle of the screen without an `origin`. GPUI measures
+/// where a window is from the corner of the display it is on, on macOS; elsewhere from the corner
+/// of the screen.
+pub(super) fn window_place(
+    size: Size<Pixels>,
+    origin: Option<Point<Pixels>>,
+    cx: &App,
+) -> (WindowBounds, Option<DisplayId>) {
+    let centered = || {
+        (
+            WindowBounds::Windowed(Bounds::centered(None, size, cx)),
+            None,
+        )
+    };
+    let Some(origin) = origin else {
+        return centered();
+    };
+    let Some(display) = cx
+        .displays()
+        .into_iter()
+        .find(|display| display.bounds().contains(&origin))
+        .or_else(|| cx.primary_display())
+    else {
+        return (WindowBounds::Windowed(Bounds::new(origin, size)), None);
+    };
+    // Kept on the display, and not under the menu bar, where a window's title bar could not be
+    // reached.
+    let area = display.bounds();
+    let top = area.top() + px(28.);
+    let x = origin
+        .x
+        .max(area.left())
+        .min((area.right() - size.width).max(area.left()));
+    let y = origin
+        .y
+        .max(top)
+        .min((area.bottom() - size.height).max(top));
+    if cfg!(target_os = "macos") {
+        (
+            WindowBounds::Windowed(Bounds::new(
+                point(x - area.origin.x, y - area.origin.y),
+                size,
+            )),
+            Some(display.id()),
+        )
+    } else {
+        (WindowBounds::Windowed(Bounds::new(point(x, y), size)), None)
+    }
 }
 
 fn available_profile(kind: WindowProfile, cx: &App) -> WindowProfile {
@@ -218,7 +302,7 @@ fn select_profile(id: u64, cx: &mut App) -> io::Result<()> {
     Ok(())
 }
 
-fn profile_store(id: u64, cx: &mut App) -> Rc<ProfileStore> {
+pub(super) fn profile_store(id: u64, cx: &mut App) -> Rc<ProfileStore> {
     let data = super::profile_folder(id, cx);
     let state = cx.global_mut::<Profiles>();
     if let Some(store) = state.stores.get(&id).and_then(std::rc::Weak::upgrade) {
@@ -271,39 +355,57 @@ fn open_window(
         WindowProfile::Regular(id) => Storage::Profile(id),
         WindowProfile::Incognito(id) => Storage::Incognito(id),
         WindowProfile::Guest => Storage::Guest,
+        WindowProfile::Tor => Storage::Tor,
     })?;
     show_window(kind, tabs, store, engine, cx)
 }
 
 fn show_window(
     kind: WindowProfile,
-    mut tabs: Tabs,
+    tabs: Tabs,
     store: Option<&Rc<ProfileStore>>,
     engine: engine_cef::Engine,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
+    show_window_at(kind, tabs, store, engine, None, cx)
+}
+
+fn show_window_at(
+    kind: WindowProfile,
+    mut tabs: Tabs,
+    store: Option<&Rc<ProfileStore>>,
+    engine: engine_cef::Engine,
+    origin: Option<Point<Pixels>>,
+    cx: &mut App,
+) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
+    if kind.is_private() {
+        super::crash_reports::mark_private(cx);
+    }
     if tabs.active().is_none() {
         let address = store
             .filter(|_| !kind.is_private())
             .map_or_else(|| NEW_TAB.into(), |store| store.profile().new_tab_address());
         tabs.open(address);
     }
+    let (window_bounds, display_id) = window_place(
+        if kind.is_private() {
+            size(px(1180.), px(780.))
+        } else {
+            size(px(1280.), px(880.))
+        },
+        origin,
+        cx,
+    );
     let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-            None,
-            if kind.is_private() {
-                size(px(1180.), px(780.))
-            } else {
-                size(px(1280.), px(880.))
-            },
-            cx,
-        ))),
+        window_bounds: Some(window_bounds),
+        display_id,
         titlebar: Some(TitlebarOptions {
             title: Some(
                 match kind {
                     WindowProfile::Regular(_) => "Sid",
                     WindowProfile::Incognito(_) => "Start Page — Sid Incognito",
                     WindowProfile::Guest => "Start Page — Sid Guest",
+                    WindowProfile::Tor => "Start Page — Sid Tor",
                 }
                 .into(),
             ),
@@ -311,6 +413,7 @@ fn show_window(
             traffic_light_position: super::window_buttons::position(),
         }),
         window_min_size: Some(size(px(620.), px(420.))),
+        app_id: super::linux_app_id(),
         ..Default::default()
     };
     let disk = store.map(|store| store.attach(!kind.is_private()));
@@ -326,7 +429,10 @@ fn show_window(
             .or_default()
             .push(window);
     }
-    super::proxy::opened(kind.network(), cx);
+    // A Tor window has no profile, and no profile's proxy to start for it.
+    if !matches!(kind, WindowProfile::Tor) {
+        super::proxy::opened(kind.network(), cx);
+    }
     Ok(window)
 }
 

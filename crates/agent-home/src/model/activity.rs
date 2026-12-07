@@ -1,122 +1,82 @@
-use sid_harness::resource::ResourceEvent;
+use sid_harness::resource::{ResourceEvent, ResourceKey};
 
 #[derive(Default)]
 pub(crate) struct MissionActivity {
     events: Vec<ResourceEvent>,
-    nodes: Vec<usize>,
 }
 
 impl MissionActivity {
-    pub(crate) fn record(&mut self, event: ResourceEvent) -> Option<usize> {
+    pub(crate) fn record(&mut self, event: ResourceEvent) -> bool {
+        // A mission can move from an app run to a browser run, each with its own sequence.
         if self
             .events
-            .last()
-            .is_some_and(|last| last.run_id != event.run_id || last.sequence >= event.sequence)
+            .iter()
+            .rfind(|last| last.run_id == event.run_id)
+            .is_some_and(|last| last.sequence >= event.sequence)
         {
-            return None;
+            return false;
         }
-
-        let latest = self.events.len();
-        let node = self.nodes.iter().position(|&index| {
-            let previous = &self.events[index];
-            previous.kind == event.kind && previous.id == event.id
-        });
         self.events.push(event);
-
-        if let Some(node) = node {
-            self.nodes[node] = latest;
-            Some(node)
-        } else {
-            let node = self.nodes.len();
-            self.nodes.push(latest);
-            Some(node)
-        }
+        true
     }
 
     pub(crate) fn history(&self) -> &[ResourceEvent] {
         &self.events
     }
 
-    pub(crate) fn latest(&self) -> impl Iterator<Item = &ResourceEvent> {
-        self.nodes.iter().map(|&index| &self.events[index])
-    }
-
-    pub(crate) fn node(&self, node: usize) -> Option<&ResourceEvent> {
-        self.nodes.get(node).map(|&index| &self.events[index])
+    pub(crate) fn links(&self) -> impl Iterator<Item = (ResourceKey, &ResourceKey)> {
+        self.events.iter().filter_map(|event| {
+            let related = event.related.as_ref()?;
+            self.events
+                .iter()
+                .any(|other| {
+                    other.run_id == event.run_id
+                        && other.kind == related.kind
+                        && other.id == related.id
+                })
+                .then(|| (event.key(), related))
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sid_harness::resource::{ResourceKind, ResourceStatus};
+    use sid_harness::resource::{MemoryPurpose, ResourceKind, ResourceStatus};
 
-    fn event(sequence: usize, kind: ResourceKind, status: ResourceStatus) -> ResourceEvent {
+    fn event(run_id: &str, sequence: usize, kind: ResourceKind, id: &str) -> ResourceEvent {
         ResourceEvent {
-            run_id: "mission".into(),
-            step: sequence as u32 / 2,
+            run_id: run_id.into(),
+            step: 1,
             sequence,
             kind,
-            id: "resource".into(),
-            title: "Resource".into(),
-            status,
+            id: id.into(),
+            title: id.into(),
+            status: ResourceStatus::Opened,
+            purpose: None,
+            related: None,
         }
     }
 
     #[test]
-    fn activity_updates_stable_nodes_and_keeps_each_real_event() {
-        use ResourceKind::{App, Mcp, Memory, Plugin, Skill};
-        use ResourceStatus::{Failed, Opened, Started, Succeeded};
+    fn links_wait_for_the_related_resource_to_run_in_the_same_harness_run() {
+        use ResourceKind::{App, Memory};
 
         let mut activity = MissionActivity::default();
-        let events = [
-            event(0, Memory, Opened),
-            event(1, Skill, Opened),
-            event(2, App, Started),
-            event(3, App, Succeeded),
-            event(4, Mcp, Started),
-            event(5, Mcp, Failed),
-            event(6, Memory, Opened),
-            event(7, Plugin, Started),
-        ];
-        let nodes = events.clone().map(|event| activity.record(event));
-        assert_eq!(
-            nodes,
-            [
-                Some(0),
-                Some(1),
-                Some(2),
-                Some(2),
-                Some(3),
-                Some(3),
-                Some(0),
-                Some(4)
-            ]
-        );
-        assert_eq!(activity.history(), events.as_slice());
-        assert_eq!(
-            activity
-                .latest()
-                .map(|event| event.sequence)
-                .collect::<Vec<_>>(),
-            [6, 1, 3, 5, 7]
-        );
-        assert_eq!(activity.node(2).unwrap().status, Succeeded);
-        assert_eq!(activity.node(3).unwrap().status, Failed);
-    }
+        let calendar = event("apps", 1, App, "calendar");
+        let mut memory = event("apps", 0, Memory, "field:seat");
+        memory.purpose = Some(MemoryPurpose::Choose);
+        memory.related = Some(calendar.key());
 
-    #[test]
-    fn replay_and_other_runs_cannot_replace_current_activity() {
-        let mut activity = MissionActivity::default();
-        let start = event(0, ResourceKind::App, ResourceStatus::Started);
-        let end = event(1, ResourceKind::App, ResourceStatus::Succeeded);
-        assert_eq!(activity.record(start.clone()), Some(0));
-        assert_eq!(activity.record(end.clone()), Some(0));
-        assert_eq!(activity.record(start), None);
-        let mut unrelated = event(2, ResourceKind::App, ResourceStatus::Failed);
-        unrelated.run_id = "other mission".into();
-        assert_eq!(activity.record(unrelated), None);
-        assert_eq!(activity.history().len(), 2);
-        assert_eq!(activity.node(0), Some(&end));
+        assert!(activity.record(memory.clone()));
+        assert!(activity.record(event("browser", 0, App, "calendar")));
+        assert_eq!(activity.links().count(), 0);
+        assert!(activity.record(calendar.clone()));
+        assert!(!activity.record(memory.clone()));
+        assert_eq!(
+            activity.links().collect::<Vec<_>>(),
+            [(memory.key(), &calendar.key())]
+        );
+        assert_eq!(activity.history().len(), 3);
     }
 }

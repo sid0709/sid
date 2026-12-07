@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 모든 화면이 함께 쓰는 낱말. 다른 파일은 자기 접두사를 쓰고, 공유 이름은 이 파일의 것뿐이다. -->
+<resources>
+    <string name="app_name">Sid</string>
+    <string name="common_ok">확인</string>
+    <string name="common_cancel">취소</string>
+    <string name="common_close">닫기</string>
+    <string name="common_delete">삭제</string>
+    <string name="common_save">저장</string>
+    <string name="common_done">완료</string>
+    <string name="common_back">뒤로</string>
+    <string name="common_clear">지우기</string>
+    <string name="common_remove">삭제</string>
+    <string name="common_edit">수정</string>
+    <string name="common_open">열기</string>
+    <string name="common_copy">복사</string>
+    <string name="common_share">공유</string>
+    <string name="common_search">검색</string>
+    <string name="common_more_options">더보기</string>
+    <string name="common_try_again">다시 시도</string>
+    <string name="common_allow">허용</string>
+    <string name="common_block">차단</string>
+    <string name="common_add">추가</string>
+    <string name="common_rename">이름 바꾸기</string>
+    <string name="common_undo">실행 취소</string>
+    <string name="common_new_tab">새 탭</string>
+    <string name="common_new_private_tab">새 시크릿 탭</string>
+    <string name="common_open_in_new_tab">새 탭에서 열기</string>
+    <string name="common_open_in_private_tab">시크릿 탭에서 열기</string>
+    <string name="common_copy_link">링크 복사</string>
+    <string name="common_on">사용</string>
+    <string name="common_off">사용 안함</string>
+    <string name="common_loading">로드 중…</string>
+    <string name="common_untitled">제목 없음</string>
+    <string name="common_no_results">검색 결과 없음</string>
+</resources>

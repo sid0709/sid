@@ -5,7 +5,7 @@ use browser_core::{BookmarkBar, NEW_TAB, NavigationCommand};
 use gpui::{Context, Div, InteractiveElement as _, Window};
 
 use super::BrowserWindow;
-use crate::{chrome::popup::Popup, keymap::*};
+use crate::keymap::*;
 
 impl BrowserWindow {
     pub(super) fn shortcut_handlers(&self, handlers: Div, cx: &Context<Self>) -> Div {
@@ -19,6 +19,17 @@ impl BrowserWindow {
             .on_action(
                 cx.listener(|view, _: &ViewSource, window, cx| view.view_active_source(window, cx)),
             )
+            .on_action(
+                cx.listener(|view, _: &ToggleDevTools, window, cx| {
+                    view.toggle_devtools(window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|view, _: &ShowConsole, window, cx| view.show_console(window, cx)),
+            )
+            .on_action(cx.listener(|view, _: &InspectElements, window, cx| {
+                view.pick_page_element(window, cx)
+            }))
             .on_action(cx.listener(|view, _: &BookmarkAllTabs, window, cx| {
                 view.bookmark_all_tabs(window, cx)
             }))
@@ -75,7 +86,7 @@ impl BrowserWindow {
         if self.kind.is_private() || self.tabs.iter().all(|tab| tab.address == NEW_TAB) {
             return;
         }
-        self.begin_input(Popup::BookmarkTabs, "Bookmarked Tabs", window, cx);
+        self.begin_bookmark_tabs(Vec::new(), window, cx);
     }
 
     /// Shows the bookmarks bar on every page, or hides it.

@@ -7,6 +7,16 @@ use gpui::{Context, Focusable as _, Timer, Window};
 
 use super::BrowserWindow;
 
+/// Mozilla's Readability, reassembled from its fragments in source order.
+pub(super) const READABILITY: &str = concat!(
+    include_str!("context_page/readability/core.js"),
+    include_str!("context_page/readability/document.js"),
+    include_str!("context_page/readability/article.js"),
+    include_str!("context_page/readability/metadata.js"),
+    include_str!("context_page/readability/elements.js"),
+    include_str!("context_page/readability/parse.js"),
+);
+
 impl BrowserWindow {
     pub(crate) fn ask_about_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.uses_ai() {
@@ -35,22 +45,23 @@ impl BrowserWindow {
     pub(crate) fn reading_mode(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
         self.close_popup(window, cx);
         let dark = !self.is_light();
-        // These fragments reassemble Mozilla's original script in source order.
-        let readability = concat!(
-            include_str!("context_page/readability/core.js"),
-            include_str!("context_page/readability/document.js"),
-            include_str!("context_page/readability/article.js"),
-            include_str!("context_page/readability/metadata.js"),
-            include_str!("context_page/readability/elements.js"),
-            include_str!("context_page/readability/parse.js"),
-        );
+        let readability = READABILITY;
         let reader = include_str!("context_page/sid-reader.js");
         self.engine.run_page_script(id, &format!(
             "(() => {{\n{readability}\n{reader}\nconst state = openReader({{dark:{dark},fontSize:18}});\nif (state === 'not-found' || state === 'failed') alert('Reading mode could not find an article on this page.');\n}})()"
         ));
     }
 
-    #[cfg(target_os = "macos")]
+    /// Reads the page, or what is selected in it, aloud with the page's own speech synthesis; a
+    /// second ask while it reads stops it.
+    pub(crate) fn read_aloud(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_popup(window, cx);
+        // Its bar and alerts in the language of Sid's screens.
+        let script = crate::locale::script(include_str!("context_page/read_aloud.js"));
+        self.engine
+            .run_page_script(id, &format!("(() => {{\n{READABILITY}\n{script}\n}})()"));
+    }
+
     pub(crate) fn show_qr(&mut self, address: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(png) = qr::encode(address) else {
             self.context_error(

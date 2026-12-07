@@ -1,29 +1,69 @@
+use std::time::Duration;
+
 use gpui::{AppContext as _, Context, PromptLevel, Window};
 
 use crate::{
-    app::request_quit,
+    app::{proxy::AppRoute, request_quit},
     update::{self, Available},
     window::BrowserWindow,
 };
 
+/// How long the release server may take to answer a request that is not for a whole archive.
+const ANSWER_TIME: Duration = Duration::from_secs(12);
+/// What a person is told to do when the profile's proxy is not up, after the sentence that says
+/// nothing was sent.
+const WAY_OUT: &str = "Open the releases page and download the release there.";
+
+/// The agent a request for an update goes out by: the way this window's pages go out, through
+/// its profile's proxy when it has one, and not at all while that proxy is not connected. `Err`
+/// is the sentence for the status line then, which says what to do instead.
+fn agent_for(route: AppRoute, limit: Duration) -> Result<ureq::Agent, String> {
+    match route.refusal() {
+        Some(refusal) => Err(format!("{refusal} {WAY_OUT}")),
+        None => route.agent(limit),
+    }
+}
+
 impl BrowserWindow {
     pub(super) fn check_release(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let check = cx.background_spawn(async { update::check() });
+        let agent = match agent_for(self.network_route(cx), ANSWER_TIME) {
+            Ok(agent) => agent,
+            Err(refusal) => {
+                self.internal_pages.status(refusal, true);
+                self.refresh_settings_page();
+                return;
+            }
+        };
+        let check = cx.background_spawn(async move { update::check_with(&agent) });
         cx.spawn_in(window, async move |view, cx| {
             let result = check.await;
             let prompt = view
                 .update_in(cx, |browser, window, cx| match result {
                     Ok(Some(update)) => {
-                        let message = format!("Sid {} is available.", update.version);
+                        crate::app::updates::answered(Some(&update.version), cx);
+                        browser
+                            .internal_pages
+                            .set_update(crate::app::updates::notice(cx));
+                        browser.refresh_settings_page();
+                        let message =
+                            crate::locale::phrase("Sid {} is available.", &[&update.version]);
                         let buttons: &[&str] = if update.can_install() {
-                            &["Close", "Install update", "Open releases"]
+                            &[
+                                crate::locale::t("Close"),
+                                crate::locale::t("Install update"),
+                                crate::locale::t("Open releases"),
+                            ]
                         } else {
-                            &["Close", "Open releases"]
+                            &[crate::locale::t("Close"), crate::locale::t("Open releases")]
                         };
                         let answer = window.prompt(PromptLevel::Info, &message, None, buttons, cx);
                         Some((update, answer))
                     }
                     Ok(None) => {
+                        crate::app::updates::answered(None, cx);
+                        browser
+                            .internal_pages
+                            .set_update(crate::app::updates::notice(cx));
                         browser
                             .internal_pages
                             .status("No newer published Sid release was found.", false);
@@ -56,26 +96,74 @@ impl BrowserWindow {
         .detach();
     }
 
+    /// Asks, then restarts into the copy the last update kept beside this one. That copy takes
+    /// this one's place and this one is deleted; settings and data stay where they are.
+    pub(super) fn go_back_release(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(previous) = update::previous_copy() else {
+            self.internal_pages
+                .status("There is no earlier copy of Sid to go back to.", true);
+            self.refresh_settings_page();
+            return;
+        };
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            &crate::locale::phrase("Go back to Sid {}?", &[&previous.version()]),
+            Some(
+                crate::locale::t("Sid restarts into the earlier copy and this version is deleted. Your settings, bookmarks and history stay, though anything a newer version added may be ignored."),
+            ),
+            &[crate::locale::t("Cancel"), crate::locale::t("Go back")],
+            cx,
+        );
+        cx.spawn_in(window, async move |view, cx| {
+            if answer.await != Ok(1) {
+                return;
+            }
+            // Checking the kept copy (macOS verifies its code signature) takes a moment.
+            let result = cx
+                .background_spawn(async move { update::roll_back_on_exit(&previous) })
+                .await;
+            let _ = view.update_in(cx, |browser, _, cx| match result {
+                Ok(()) => request_quit(cx),
+                Err(error) => {
+                    browser.internal_pages.status(error, true);
+                    browser.refresh_settings_page();
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Downloads and verifies the release, then offers to restart into it.
     fn install_release(&self, update: Available, window: &mut Window, cx: &mut Context<Self>) {
         let version = update.version.to_string();
+        // The way out is asked for again: the window's profile may have got a proxy, or lost its
+        // connection, since the check.
+        let agent = match agent_for(self.network_route(cx), ANSWER_TIME) {
+            Ok(agent) => agent,
+            Err(refusal) => {
+                self.internal_pages.status(refusal, true);
+                self.refresh_settings_page();
+                return;
+            }
+        };
         self.internal_pages
             .status(format!("Downloading Sid {version}…"), false);
         self.refresh_settings_page();
-        let download = cx.background_spawn(async move { update::download(&update) });
+        let download = cx.background_spawn(async move { update::download(&update, &agent) });
         cx.spawn_in(window, async move |view, cx| {
             let result = download.await;
             let prompt = view
                 .update_in(cx, |browser, window, cx| match result {
                     Ok(staged) => {
-                        let message = format!("Sid {version} is ready to install.");
+                        let message =
+                            crate::locale::phrase("Sid {} is ready to install.", &[&version]);
                         browser.internal_pages.status(message.clone(), false);
                         browser.refresh_settings_page();
                         let answer = window.prompt(
                             PromptLevel::Info,
                             &message,
                             None,
-                            &["Later", "Restart Sid"],
+                            &[crate::locale::t("Later"), crate::locale::t("Restart Sid")],
                             cx,
                         );
                         Some((staged, answer))
@@ -104,5 +192,33 @@ impl BrowserWindow {
             }
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_closed_route_has_no_agent_and_says_what_to_do_instead() {
+        let refusal = agent_for(AppRoute::Closed, ANSWER_TIME).expect_err("nothing may be sent");
+        assert_eq!(
+            refusal,
+            "The profile’s proxy is not connected, so nothing was sent from this computer. \
+             Open the releases page and download the release there."
+        );
+        // The status line tells it in Korean as one sentence.
+        let (korean, _) =
+            crate::locale::testing::drawn_in(true, || crate::locale::message(refusal.clone()));
+        assert_ne!(korean, refusal);
+        assert!(korean.contains("릴리스 페이지"), "{korean}");
+    }
+
+    #[test]
+    fn a_direct_route_and_a_relay_route_each_have_their_agent() {
+        assert!(agent_for(AppRoute::Direct, ANSWER_TIME).is_ok());
+        let agent = agent_for(AppRoute::Relay(4000), ANSWER_TIME).expect("an agent");
+        let proxy = agent.config().proxy().expect("the relay is the proxy");
+        assert_eq!((proxy.host(), proxy.port()), ("127.0.0.1", 4000));
     }
 }

@@ -5,23 +5,34 @@ mod transitions;
 
 use browser_core::{GroupColor, Tab, TabId, container_color};
 use gpui::{
-    AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, Render,
-    SharedString, Stateful, Window, div, prelude::*, px, rgb,
+    AppContext as _, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton,
+    MouseDownEvent, Render, SharedString, Stateful, Window, div, prelude::*, px, rgb, rgba,
 };
 
 use crate::{
     icons::{icon, site_icon},
     lively::Palette,
     toolbar::close_button,
-    window::BrowserWindow,
+    window::{
+        BrowserWindow,
+        tab_drag::{Axis, Edge, Look},
+    },
 };
 
 use super::{popup::Popup, workspace_style};
 
 pub(crate) use horizontal::{HORIZONTAL_HEIGHT, HorizontalTabScroll, horizontal};
-pub(crate) use rail::vertical;
+pub(crate) use rail::{collapsed, flyout, vertical};
 pub(crate) use transitions::TabTransitions;
 use transitions::VisualTab;
+
+/// How far a row's icon is from its start. With the sidebar's padding it puts the icon in the
+/// middle of the collapsed sidebar, where that sidebar has the tab's tile: a tab's icon does not
+/// move as the sidebar widens.
+const ICON_INSET: f32 = 10.;
+
+/// How tall the tile of a pinned tab is, in the sidebar that has the pinned tabs as big tiles.
+const FAVORITE_ROW: f32 = 44.;
 
 /// The color a tab group or container is drawn in.
 pub(crate) fn group_tone(color: GroupColor) -> u32 {
@@ -65,11 +76,12 @@ fn favorite(
         tab,
         Some(tab.id) == active,
         false,
-        browser.tabs.is_selected(tab.id),
+        browser.tab_look(tab.id, Axis::Across),
+        14.,
         palette,
         cx,
     )
-    .h(px(44.))
+    .h(px(FAVORITE_ROW))
     .flex_1()
     .min_w_0()
     .justify_center()
@@ -93,7 +105,8 @@ fn row(
         tab,
         selected,
         slot.closing,
-        browser.tabs.is_selected(tab.id),
+        browser.tab_look(tab.id, Axis::Down),
+        10.,
         palette,
         cx,
     )
@@ -101,7 +114,7 @@ fn row(
     .h(px(34.))
     .flex_none()
     .when(selected, |row| row.shadow(palette.tab_lift()))
-    .pl(px(10.))
+    .pl(px(ICON_INSET))
     .pr(px(4.))
     .gap(px(8.))
     .child(tab_icon(
@@ -189,6 +202,7 @@ pub(super) fn audio_button(
         .flex_none()
         .cursor_pointer()
         .child(icon("waveform", 14., color))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |view, _, window, cx| {
             cx.stop_propagation();
             view.toggle_tab_mute(id, window, cx);
@@ -225,33 +239,45 @@ fn tab_close(
                 .opacity(0.)
                 .group_hover(group, |style| style.opacity(1.))
         })
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |view, _, window, cx| {
             cx.stop_propagation();
             view.close(id, window, cx);
         }))
 }
 
+/// A tab as a control: what it shows when it is in front or picked, and what a press, a click and a
+/// drag on it do. Each caller adds what it holds. `radius` is how round its corners are.
 fn tab_control(
     tab: &Tab,
     selected: bool,
     closing: bool,
-    picked: bool,
+    look: Look,
+    radius: f32,
     palette: Palette,
     cx: &Context<BrowserWindow>,
 ) -> Stateful<Div> {
     let id = tab.id;
+    let accent = crate::chrome::accent(palette);
     let control = div()
         .id(("browser-tab", id.value()))
         .relative()
         .flex()
         .items_center()
-        .rounded(px(10.))
+        .rounded(px(radius))
         .when(selected, |row| row.bg(rgb(palette.surface)))
-        .when(picked && !selected, |row| row.bg(rgb(palette.outline)));
+        // Tabs picked together are tinted and outlined, the one in front among them.
+        .when(look.picked, |row| {
+            row.child(picked_mark(selected, radius, accent))
+        })
+        .when(look.carried, |row| row.opacity(0.4))
+        .when(!closing, |row| row.child(look.rects.tab(id, look.axis)))
+        .children(look.edge.map(|edge| drop_line(edge, look.axis, accent)));
     if closing {
         return control;
     }
     let label = SharedString::from(tab.label().to_owned());
+    let view = cx.weak_entity();
     control
         .cursor_pointer()
         .when(!selected, |row| {
@@ -260,9 +286,15 @@ fn tab_control(
         .on_hover(
             cx.listener(move |view, hovered, window, cx| view.hover_tab(id, *hovered, window, cx)),
         )
-        .on_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
-            view.click_tab(id, event.modifiers(), window, cx)
-        }))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |view, event: &MouseDownEvent, window, cx| {
+                view.press_tab(id, event.position, event.modifiers, window, cx)
+            }),
+        )
+        .on_click(
+            cx.listener(move |view, _: &ClickEvent, window, cx| view.click_tab(id, window, cx)),
+        )
         .on_mouse_up(
             MouseButton::Middle,
             cx.listener(move |view, _, window, cx| view.close(id, window, cx)),
@@ -274,22 +306,57 @@ fn tab_control(
                 view.show_context(Popup::Tab(id), event.position, window, cx);
             }),
         )
-        .on_drag(DraggedTab(id), move |_, _, _, cx| {
-            cx.set_global(DraggingTab(id));
-            cx.new(|_| TabPreview(label.clone(), palette))
+        .on_drag(DraggedTab(id), move |dragged, _, window, cx| {
+            let begun = view.update(cx, |browser, cx| {
+                (
+                    browser.begin_tab_drag(dragged.0, cx),
+                    browser.page_focus.clone(),
+                )
+            });
+            let count = match begun {
+                Ok((count, focus)) => {
+                    window.focus(&focus);
+                    count
+                }
+                Err(_) => 1,
+            };
+            cx.set_global(DraggingTab(dragged.0));
+            cx.new(|_| TabPreview {
+                label: label.clone(),
+                count,
+                palette,
+            })
         })
-        .drag_over::<DraggedTab>(move |style, _, _, _| style.bg(rgb(palette.outline)))
-        .on_drop(cx.listener(move |view, dragged: &DraggedTab, _, cx| {
-            if view.tabs.move_before(dragged.0, id) {
-                cx.notify();
-            }
-        }))
 }
 
-struct DraggedTab(TabId);
+/// What marks a tab as one of the picked: a tint, which the tab in front has no use for, and an
+/// outline. It lies over the whole tab and takes no press.
+fn picked_mark(selected: bool, radius: f32, accent: u32) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .rounded(px(radius))
+        .border_1()
+        .border_color(rgba(accent << 8 | 0xb0))
+        .when(!selected, |mark| mark.bg(rgba(accent << 8 | 0x2a)))
+}
 
-/// The tab a drag is carrying. The window reads it when the drag is released outside it, to tear
-/// the tab off into a window of its own or into the window under the pointer.
+/// The line that shows where dragged tabs would land, along the edge of the tab they land beside.
+fn drop_line(edge: Edge, axis: Axis, accent: u32) -> Div {
+    let line = div().absolute().rounded_full().bg(rgb(accent));
+    match (axis, edge) {
+        (Axis::Across, Edge::Before) => line.top(px(3.)).bottom(px(3.)).left(px(0.)).w(px(3.)),
+        (Axis::Across, Edge::After) => line.top(px(3.)).bottom(px(3.)).right(px(0.)).w(px(3.)),
+        (Axis::Down, Edge::Before) => line.left(px(6.)).right(px(6.)).top(px(0.)).h(px(3.)),
+        (Axis::Down, Edge::After) => line.left(px(6.)).right(px(6.)).bottom(px(0.)).h(px(3.)),
+    }
+}
+
+/// The tab a drag grabbed. The tabs it carries are the picked ones when this is one of them.
+pub(crate) struct DraggedTab(pub(crate) TabId);
+
+/// The tab a drag is carrying. The window reads it when the drag is released, to put the tabs where
+/// they were dropped, or to take them out of the strip.
 pub(crate) struct DraggingTab(pub(crate) TabId);
 
 impl gpui::Global for DraggingTab {}
@@ -306,18 +373,70 @@ impl DraggingTab {
     }
 }
 
-struct TabPreview(SharedString, Palette);
+/// What follows the pointer while tabs are dragged: the grabbed tab's name, as a stack with the
+/// number of tabs on it when there are several.
+struct TabPreview {
+    label: SharedString,
+    count: usize,
+    palette: Palette,
+}
 
 impl Render for TabPreview {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let palette = self.palette;
+        let accent = crate::chrome::accent(palette);
+        let layer = |offset: f32| {
+            div()
+                .absolute()
+                .top(px(offset))
+                .left(px(offset))
+                .right(px(-offset))
+                .bottom(px(-offset))
+                .rounded(px(10.))
+                .border_1()
+                .border_color(rgb(palette.outline))
+                .bg(rgb(palette.wash))
+        };
         div()
-            .max_w(px(200.))
-            .truncate()
-            .rounded(px(10.))
-            .p(px(8.))
-            .bg(rgb(self.1.surface))
-            .text_color(rgb(self.1.ink))
-            .text_size(px(13.))
-            .child(self.0.clone())
+            .relative()
+            .pb(px(if self.count > 1 { 8. } else { 0. }))
+            .pr(px(if self.count > 1 { 8. } else { 0. }))
+            .when(self.count > 2, |stack| stack.child(layer(8.)))
+            .when(self.count > 1, |stack| stack.child(layer(4.)))
+            .child(
+                div()
+                    .relative()
+                    .max_w(px(200.))
+                    .truncate()
+                    .rounded(px(10.))
+                    .p(px(8.))
+                    .border_1()
+                    .border_color(rgb(palette.outline))
+                    .bg(rgb(palette.surface))
+                    .shadow(palette.tab_lift())
+                    .text_color(rgb(palette.ink))
+                    .text_size(px(13.))
+                    .child(self.label.clone()),
+            )
+            .when(self.count > 1, |stack| {
+                stack.child(
+                    div()
+                        .absolute()
+                        .top(px(-8.))
+                        .right(px(0.))
+                        .min_w(px(20.))
+                        .h(px(20.))
+                        .px(px(6.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(rgb(accent))
+                        .text_color(rgb(0xffffff))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(SharedString::from(self.count.to_string())),
+                )
+            })
     }
 }

@@ -22,10 +22,10 @@ impl Engine {
         parent: WindowHandle<'_>,
         viewport: Viewport,
     ) -> io::Result<bool> {
-        self.hide_background();
         if !self.ensure_page(id, address, parent, viewport)? {
             return Ok(false);
         }
+        self.background.remove(&id);
         let changed = self.active != Some(id);
         if changed {
             self.hide_active();
@@ -42,41 +42,40 @@ impl Engine {
         id: TabId,
         address: &str,
         parent: WindowHandle<'_>,
-        mut viewport: Viewport,
+        viewport: Viewport,
     ) -> io::Result<()> {
-        // Park native views outside the window. Keeping the renderer visible also
-        // lets a windowless CEF page continue layout while GPUI omits its frames.
-        viewport.x = -viewport.width.max(1) - 1;
-        viewport.y = 0;
-        if self.background != Some(id) {
-            self.hide_background();
-        }
-        if self.ensure_page(id, address, parent, viewport)?
-            && self.background != Some(id)
+        // Move a previously visible run page before its old slot is hidden. Its macOS child
+        // can stay ordered in, and windowless CEF still lays out and paints the page.
+        if self.ensure_page(id, address, parent, parked_viewport(viewport))?
             && let Some(page) = self.pages.get(&id)
+            && self.background.insert(id)
         {
+            if self.active == Some(id) {
+                self.active = None;
+                self.permissions.cancel(id);
+            }
+            if self.secondary == Some(id) {
+                self.secondary = None;
+            }
             page.set_background(true);
-            self.background = Some(id);
         }
         Ok(())
     }
 
     /// Starts a link opened in the background so that it loads now. The page is parked outside
     /// the window, as the background run page is, so the current page stays in front. Only a
-    /// page that does not exist yet is started; the background slot and open pages are left alone.
+    /// page that does not exist yet is started; the run pages and open pages are left alone.
     pub fn preload(
         &mut self,
         id: TabId,
         address: &str,
         parent: WindowHandle<'_>,
-        mut viewport: Viewport,
+        viewport: Viewport,
     ) -> io::Result<()> {
         if self.pages.contains_key(&id) {
             return Ok(());
         }
-        viewport.x = -viewport.width.max(1) - 1;
-        viewport.y = 0;
-        if self.ensure_page(id, address, parent, viewport)?
+        if self.ensure_page(id, address, parent, parked_viewport(viewport))?
             && let Some(page) = self.pages.get(&id)
         {
             page.set_background(true);
@@ -84,10 +83,25 @@ impl Engine {
         Ok(())
     }
 
-    pub fn hide_background(&mut self) {
-        if let Some(page) = self.background.take().and_then(|id| self.pages.get(&id)) {
+    pub fn release_background(&mut self, id: TabId) {
+        if self.background.remove(&id)
+            && let Some(page) = self.pages.get(&id)
+        {
             page.set_background(false);
         }
+    }
+
+    pub fn retain_background(&mut self, keep: impl Fn(TabId) -> bool) {
+        let pages = &self.pages;
+        self.background.retain(|id| {
+            if keep(*id) {
+                return true;
+            }
+            if let Some(page) = pages.get(id) {
+                page.set_background(false);
+            }
+            false
+        });
     }
 
     pub fn has_page(&self, id: TabId) -> bool {
@@ -148,6 +162,11 @@ impl Engine {
             return Ok(false);
         }
         self.popups.set_parent(parent.as_raw());
+        // A page of Chrome style whose window is made waits here for its browser.
+        #[cfg(target_os = "macos")]
+        if self.chrome_pending.contains_key(&id) && !self.finish_chrome_page(id)? {
+            return Ok(false);
+        }
         if !self.pages.contains_key(&id) && !self.adopt_popup(id, parent, viewport)? {
             // A popup's page is being made for this tab: it is taken in once it is.
             if self.popups.is_waiting(id) {
@@ -156,8 +175,11 @@ impl Engine {
             let Some((mut context, routes)) = self.page_context(id)? else {
                 return Ok(false);
             };
-            let target = navigation_address(address)
-                .ok_or_else(|| io::Error::other("Unsupported starting address"))?;
+            let target = match self.start_overrides.remove(&id) {
+                Some(address) => address,
+                None => navigation_address(address)
+                    .ok_or_else(|| io::Error::other("Unsupported starting address"))?,
+            };
             let platform = host::PageHost::new(parent, viewport)?;
             let accepts_focus = Arc::new(AtomicBool::new(false));
             let counts: Arc<crate::scheme::PageCounts> = Arc::default();
@@ -167,6 +189,8 @@ impl Engine {
                 self.permissions.clone(),
                 self.popups.link(),
             );
+            events.set_store_words(!self.guest && !self.group.private);
+            events.set_scope(self.app_scope.clone());
             let mut client = client::new(
                 events.clone(),
                 self.internal_pages
@@ -181,6 +205,11 @@ impl Engine {
                     user_agent: self.user_agent.clone(),
                     blocks_ads: self.group.network.blocks_ads.clone(),
                     counts: counts.clone(),
+                    tally: if self.guest || self.group.private {
+                        Arc::default()
+                    } else {
+                        self.group.network.tally.clone()
+                    },
                 },
                 self.drops.clone(),
                 #[cfg(target_os = "linux")]
@@ -199,6 +228,32 @@ impl Engine {
                 windowless_frame_rate: 30,
                 ..Default::default()
             };
+            // Chrome style on a Mac is a window of Views over the page: its browser comes later.
+            // A window that cannot be made to look like part of the tab (its frame stays) is not
+            // tried again: this page and the ones after it are made as before.
+            #[cfg(target_os = "macos")]
+            let mut platform = platform;
+            #[cfg(target_os = "macos")]
+            if crate::runtime_style::chrome() {
+                match platform.start_chrome(
+                    &mut client,
+                    &target,
+                    &settings,
+                    &mut context,
+                    events.popups(),
+                ) {
+                    Ok(()) => {
+                        self.hold_chrome_page(id, target, platform, events, accepts_focus, counts)?;
+                        return Ok(false);
+                    }
+                    Err(error) => {
+                        eprintln!(
+                            "Sid: a page of Chrome style could not be made ({error}); pages are made in Alloy style from now on."
+                        );
+                        crate::runtime_style::refuse_chrome();
+                    }
+                }
+            }
             let browser = browser_host_create_browser_sync(
                 Some(&platform.window_info()),
                 Some(&mut client),
@@ -237,6 +292,12 @@ impl Engine {
         let Some(page_host) = browser.host() else {
             return Ok(false);
         };
+        #[cfg(target_os = "macos")]
+        let platform = match self.popups.take_window(id) {
+            Some(window) => host::PageHost::adopt_chrome(parent, viewport, window)?,
+            None => host::PageHost::adopt(parent, viewport, &page_host)?,
+        };
+        #[cfg(not(target_os = "macos"))]
         let platform = host::PageHost::adopt(parent, viewport, &page_host)?;
         let page = Page::new(
             browser,
@@ -256,5 +317,33 @@ impl Engine {
             self.apply_identity(id);
         }
         Ok(true)
+    }
+}
+
+fn parked_viewport(viewport: Viewport) -> Viewport {
+    Viewport {
+        x: -viewport.width.max(1) - 1,
+        y: 0,
+        ..viewport
+    }
+}
+
+#[cfg(test)]
+mod background_tests {
+    use super::*;
+
+    #[test]
+    fn a_parked_page_keeps_its_viewport_size_and_stays_outside_the_parent() {
+        let visible = Viewport {
+            x: 170,
+            y: 48,
+            width: 780,
+            height: 680,
+            scale: 2.,
+        };
+        let parked = parked_viewport(visible);
+        assert!(parked.x + parked.width < 0);
+        assert_eq!(parked.y, 0);
+        assert_eq!((parked.width, parked.height, parked.scale), (780, 680, 2.));
     }
 }

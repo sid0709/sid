@@ -1,0 +1,398 @@
+name: Platforms
+
+# Windows and Linux. ci.yml checks what needs no CEF SDK (formatting, the shared crates' tests, a type
+# check of the engine against CEF's documentation stubs). This workflow is the real check of everything
+# the owner could not compile on a Mac, and it builds the installers:
+#
+#   crates            platform-windows and platform-linux: tests, clippy, and a cross type check from the
+#                     other systems (both crates are pure Rust, so every host can check both)
+#   desktop-windows   `desktop` and `engine-cef` compiled and their unit tests run, on Windows
+#   desktop-linux     the same, on Ubuntu
+#   package-windows   python3 packaging/build.py, brand_exe.py (icon, version information), build_msi.py,
+#                     winget.py: the zip, the MSI and the winget manifests
+#   package-linux     python3 packaging/build.py, then the AppImage, the .deb and the .rpm
+#   package-flatpak   the Flatpak bundle (allowed to fail until the first run shows what it needs)
+#   smoke-windows     start the packaged app for 20 seconds (allowed to fail for now)
+#   smoke-linux       the same under xvfb (allowed to fail for now)
+#
+# The packages are built for pushes to main, for version tags and by hand, not for pull requests: a
+# release build of Chromium's embedder takes a long time. Everything else runs on every change that
+# touches the paths below.
+#
+# Nothing here needs a secret. Signing is switched on by adding secrets (see "Signing" in
+# docs/windows-linux.md): an unsigned build is the normal result until then.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "packaging/**"
+      - "third_party/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/platform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "packaging/**"
+      - "third_party/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/platform.yml"
+    tags: ["v*"]
+
+concurrency:
+  group: platform-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # cef-dll-sys downloads the CEF SDK (about 100 MB per system) from Spotify's CDN at build time. With
+  # CEF_PATH set to a folder that does not hold an SDK it extracts into <CEF_PATH>/<cef version>/cef_<os>_<arch>
+  # (read from cef-dll-sys 158.1.0's build.rs and download-cef 3.0.1), and packaging/build.py finds the same
+  # folder. Without it the SDK would land inside target/ and be downloaded again whenever the Rust cache
+  # misses. The folder is cached below, keyed on the CEF version that third_party/cef/manifest.toml pins.
+  # A codec-enabled build (docs/cef-codecs.md) is used instead by setting SID_CEF_DIST for packaging.
+  CEF_PATH: ${{ github.workspace }}/.cef
+  # Pinned tools for the Linux packages. The sha256 values were read from the release pages of
+  # nfpm v2.49.0 and appimagetool 1.9.1 on 2026-12-06; a download that does not match fails the job.
+  # To move to a newer release, change the version and read the new sha256 values from the release page.
+  NFPM_VERSION: "2.49.0"
+  NFPM_SHA256_X86_64: "2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7"
+  APPIMAGETOOL_VERSION: "1.9.1"
+  APPIMAGETOOL_SHA256_X86_64: "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+  # The GPUI and CEF libraries a Linux runner needs to compile and to start the app (GPUI's own Linux
+  # build list in Zed's script/linux, plus the compilers and cmake that `freetype-sys` and the CEF wrapper
+  # use; the hosted image has most of them already).
+  LINUX_BUILD_PACKAGES: >-
+    build-essential clang cmake pkg-config libxkbcommon-x11-dev libxkbcommon-dev libxcb1-dev libx11-xcb-dev
+    libwayland-dev libvulkan-dev libasound2-dev libfontconfig-dev libssl-dev libzstd-dev
+  LINUX_RUNTIME_PACKAGES: >-
+    libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libgbm1 libxkbcommon0
+    libasound2t64 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 libgtk-3-0t64
+
+jobs:
+  crates:
+    name: platform crates (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Each system type-checks the crate it cannot run: that is what makes both checkable from a Mac.
+          - os: ubuntu-latest
+            target: x86_64-pc-windows-msvc
+            package: platform-windows
+          - os: windows-latest
+            target: x86_64-unknown-linux-gnu
+            package: platform-linux
+          - os: macos-latest
+            target: x86_64-unknown-linux-gnu
+            package: platform-linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the validators the packaging tests use when they exist
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils appstream shellcheck
+      - run: cargo test --locked -p platform-windows -p platform-linux
+      - run: cargo clippy --locked -p platform-windows -p platform-linux --all-targets -- -D warnings
+      - name: Cross type check (${{ matrix.package }} for ${{ matrix.target }})
+        run: cargo check --locked -p ${{ matrix.package }} --target ${{ matrix.target }}
+      - name: Packaging scripts and their tests
+        shell: bash
+        run: |
+          python3 -m pip install pyyaml
+          python3 -m unittest discover -s packaging/windows/tests
+          python3 -m unittest discover -s packaging/linux/tests
+
+  desktop-windows:
+    name: desktop and engine (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: .cef
+          key: cef-${{ runner.os }}-${{ hashFiles('third_party/cef/manifest.toml') }}
+      # The compile that the Mac could not do: every cfg(windows) path of desktop and engine-cef.
+      - run: cargo check --locked -p desktop -p engine-cef --all-targets
+      # The unit tests start no browser, but the test programs link libcef: put its folder on PATH.
+      # Allowed to fail on the first runs: read the log, then remove continue-on-error.
+      - name: Unit tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem -Path $env:CEF_PATH -Recurse -Filter libcef.dll | Select-Object -First 1
+          if ($dll) { $env:PATH = "$($dll.DirectoryName);$env:PATH" }
+          cargo test --locked -p desktop -p engine-cef --lib
+
+  desktop-linux:
+    name: desktop and engine (linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: .cef
+          key: cef-${{ runner.os }}-${{ hashFiles('third_party/cef/manifest.toml') }}
+      - name: Install the GPUI and CEF libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $LINUX_BUILD_PACKAGES $LINUX_RUNTIME_PACKAGES
+      - run: cargo check --locked -p desktop -p engine-cef --all-targets
+      # GPUI's test support draws nothing on screen, so no display is needed; the test programs link
+      # libcef.so, so its folder goes on LD_LIBRARY_PATH. Allowed to fail on the first runs.
+      - name: Unit tests
+        continue-on-error: true
+        run: |
+          so=$(find "$CEF_PATH" -name libcef.so | head -n 1)
+          if [ -n "$so" ]; then export LD_LIBRARY_PATH="$(dirname "$so"):${LD_LIBRARY_PATH:-}"; fi
+          cargo test --locked -p desktop -p engine-cef --lib
+
+  package-windows:
+    name: package (windows)
+    if: github.event_name != 'pull_request'
+    needs: [desktop-windows]
+    runs-on: windows-latest
+    env:
+      # Authenticode, as packaging/sign.py reads it (`python3 packaging/sign.py status` lists what is set up):
+      # a certificate file as a secret, or Azure Trusted Signing. Empty secrets mean an unsigned build, which
+      # is a success; see "Signing" in docs/windows-linux.md.
+      SID_WINDOWS_CERT_PFX_BASE64: ${{ secrets.SID_WINDOWS_CERT_PFX_BASE64 }}
+      SID_WINDOWS_CERT_PASSWORD: ${{ secrets.SID_WINDOWS_CERT_PASSWORD }}
+      SID_TRUSTED_SIGNING_ENDPOINT: ${{ vars.SID_TRUSTED_SIGNING_ENDPOINT }}
+      SID_TRUSTED_SIGNING_ACCOUNT: ${{ vars.SID_TRUSTED_SIGNING_ACCOUNT }}
+      SID_TRUSTED_SIGNING_PROFILE: ${{ vars.SID_TRUSTED_SIGNING_PROFILE }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      SID_UPDATE_PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: .cef
+          key: cef-${{ runner.os }}-${{ hashFiles('third_party/cef/manifest.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The versions packaging/windows/NOTES.md names.
+      - name: Install WiX
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.Util.wixext/5.0.2
+      - name: Build the app and the zip
+        run: python3 packaging/build.py
+      - name: Give SID.exe its icon and version information, sign, and make the zip again
+        run: python3 packaging/windows/brand_exe.py
+      - name: Build the MSI
+        run: python3 packaging/windows/build_msi.py
+      - name: Write the winget manifests
+        shell: bash
+        run: |
+          version=$(python3 -c "import re,sys; t=open('Cargo.toml').read(); print(re.search(r'^\[workspace\.package\].*?^version\s*=\s*\"([^\"]+)\"', t, re.S|re.M).group(1))")
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then tag="${GITHUB_REF_NAME}"; else tag="v${version}"; fi
+          python3 packaging/windows/winget.py --url-base "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${tag}"
+      # Updates are signed (docs/release.md): the same step as ci.yml's package job.
+      - name: Sign the release checksums
+        if: env.SID_UPDATE_SIGNING_KEY != ''
+        shell: bash
+        env:
+          SID_UPDATE_SIGNING_KEY: ${{ secrets.SID_UPDATE_SIGNING_KEY }}
+        run: for dist in target/dist/*/; do python3 packaging/sign_release.py sign "$dist"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform-windows-x86_64
+          path: |
+            target/dist/*/*
+          if-no-files-found: error
+
+  package-linux:
+    name: package (linux)
+    if: github.event_name != 'pull_request'
+    needs: [desktop-linux]
+    runs-on: ubuntu-latest
+    env:
+      # GPG, as packaging/sign.py reads it: build_linux.py signs each package with it when the key is
+      # there (a detached .asc beside the file); an unsigned build is a success. See "Signing" in
+      # docs/windows-linux.md.
+      SID_GPG_PRIVATE_KEY: ${{ secrets.SID_GPG_PRIVATE_KEY }}
+      SID_GPG_PASSPHRASE: ${{ secrets.SID_GPG_PASSPHRASE }}
+      SID_UPDATE_PUBLIC_KEY: ${{ vars.SID_UPDATE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: .cef
+          key: cef-${{ runner.os }}-${{ hashFiles('third_party/cef/manifest.toml') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the GPUI and CEF libraries, and the validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $LINUX_BUILD_PACKAGES $LINUX_RUNTIME_PACKAGES appstream desktop-file-utils rpm
+      # The downloads are pinned and checked: a file whose sha256 differs is not run.
+      - name: Install nfpm and appimagetool
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o nfpm.tar.gz "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "${NFPM_SHA256_X86_64}  nfpm.tar.gz" | sha256sum -c -
+          tar -xzf nfpm.tar.gz nfpm
+          sudo install -m 755 nfpm /usr/local/bin/nfpm
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
+          echo "${APPIMAGETOOL_SHA256_X86_64}  appimagetool" | sha256sum -c -
+          sudo install -m 755 appimagetool /usr/local/bin/appimagetool
+          nfpm --version
+      - name: Build the app and the tarball
+        run: python3 packaging/build.py
+      - name: Check the metadata the packages carry
+        run: |
+          desktop-file-validate packaging/linux/org.sid.browser.desktop
+          appstreamcli validate --no-net packaging/linux/org.sid.browser.metainfo.xml
+      - name: AppImage, deb and rpm
+        run: |
+          python3 packaging/linux/build_linux.py appimage
+          python3 packaging/linux/build_linux.py deb
+          python3 packaging/linux/build_linux.py rpm
+      - name: Look inside the packages
+        run: |
+          dist=$(ls -d target/dist/*/ | head -n 1)
+          dpkg-deb --info "$dist"SID-linux-x86_64.deb
+          dpkg-deb --contents "$dist"SID-linux-x86_64.deb | grep -E 'chrome-sandbox|/usr/bin/sid|\.desktop|metainfo|apparmor' || true
+          # chrome-sandbox must be the only set-user-ID file, owned by root, when the CEF build has one.
+          if [ -f target/SID-linux/chrome-sandbox ]; then
+            dpkg-deb --contents "$dist"SID-linux-x86_64.deb | grep -E '^-rwsr-xr-x root/root .* \./opt/sid/chrome-sandbox$'
+          fi
+          rpm -qpl "$dist"SID-linux-x86_64.rpm | head -n 40
+          rpm -qp --requires "$dist"SID-linux-x86_64.rpm | head -n 40
+      # The tarball, the packages and SHA256SUMS get a GPG signature (FILE.asc) when the key exists; the
+      # public half is written beside them so that people can check the files.
+      - name: GPG signatures for the release folder
+        if: env.SID_GPG_PRIVATE_KEY != ''
+        run: |
+          for dist in target/dist/*/; do
+            python3 packaging/sign.py gpg-dist "$dist"
+            python3 packaging/sign.py gpg-public --out "${dist}sid-release-key.asc"
+          done
+      - name: Sign the release checksums
+        if: env.SID_UPDATE_SIGNING_KEY != ''
+        env:
+          SID_UPDATE_SIGNING_KEY: ${{ secrets.SID_UPDATE_SIGNING_KEY }}
+        run: for dist in target/dist/*/; do python3 packaging/sign_release.py sign "$dist"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform-linux-x86_64
+          path: |
+            target/dist/*/*
+          if-no-files-found: error
+
+  # The Flatpak needs the Flathub runtimes and zypak, neither of which has been tried: allowed to fail.
+  package-flatpak:
+    name: package (flatpak)
+    if: github.event_name != 'pull_request'
+    needs: [package-linux]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: platform-linux-x86_64
+          path: artifact
+      - name: Unpack the folder the tarball holds, with its file modes
+        run: |
+          mkdir -p target
+          tar -xzf artifact/*/SID-linux-x86_64.tar.gz -C target
+          ls target/SID-linux | head -n 20
+      - name: Install flatpak and flatpak-builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build the bundle
+        run: python3 packaging/linux/build_linux.py flatpak --output-dir target/dist/flatpak
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform-flatpak-x86_64
+          path: target/dist/flatpak/*
+          if-no-files-found: error
+
+  # Does the packaged app start at all? Nothing else answers that without a machine of that system.
+  smoke-linux:
+    name: launch check (linux)
+    if: github.event_name != 'pull_request'
+    needs: [package-linux]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: platform-linux-x86_64
+          path: artifact
+      - name: Install what the app needs to start without a screen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y $LINUX_RUNTIME_PACKAGES xvfb mesa-vulkan-drivers libvulkan1 libxkbcommon-x11-0 libwayland-client0 libfontconfig1
+      - name: Unpack the tarball
+        run: |
+          mkdir -p target
+          tar -xzf artifact/*/SID-linux-x86_64.tar.gz -C target
+      - name: Start Sid for 20 seconds under xvfb
+        run: xvfb-run -a --server-args="-screen 0 1280x800x24" sh packaging/linux/smoke.sh target/SID-linux 20
+
+  smoke-windows:
+    name: launch check (windows)
+    if: github.event_name != 'pull_request'
+    needs: [package-windows]
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: platform-windows-x86_64
+          path: artifact
+      - name: Start SID.exe for 20 seconds
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path artifact -Recurse -Filter SID-windows-x86_64.zip | Select-Object -First 1
+          Expand-Archive -Path $zip.FullName -DestinationPath unpacked
+          $env:SID_DATA_DIR = Join-Path $env:RUNNER_TEMP 'sid-data'
+          New-Item -ItemType Directory -Force -Path $env:SID_DATA_DIR | Out-Null
+          $process = Start-Process -FilePath (Join-Path (Get-Location) 'unpacked\SID-windows\SID.exe') -PassThru
+          Start-Sleep -Seconds 20
+          $failed = $process.HasExited
+          if ($failed) { Write-Host "SID.exe exited early with code $($process.ExitCode)" }
+          $log = Join-Path $env:SID_DATA_DIR 'chromium\debug.log'
+          if (Test-Path $log) { Get-Content $log -Tail 100 } else { Write-Host "no Chromium log at $log" }
+          Get-Process -Name SID -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($failed) { exit 1 }

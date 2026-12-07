@@ -80,16 +80,16 @@ fn shortcuts() -> String {
         .map(|command| {
             let default = command.default_keys(mac);
             let detail = match chosen.get(command.name) {
-                Some(keys) => format!("{keys} (default {default})"),
-                None => default.clone(),
+                Some(keys) => phrase("{} (default {})", &[keys, &default]),
+                None => data(&default),
             };
             let fields = hidden("name", command.name)
                 + &format!(
-                    r#"<input class="field" name="keys" maxlength="40" aria-label="New keys for {label}" placeholder="{placeholder}" autocomplete="off" spellcheck="false">"#,
-                    label = super::esc(command.label),
+                    r#"<input class="field" name="keys" maxlength="40" aria-label="{label}" placeholder="{placeholder}" autocomplete="off" spellcheck="false">"#,
+                    label = phrase("New keys for {}", &[&crate::locale::t(command.label)]).html(),
                     placeholder = super::esc(&default),
                 );
-            row(command.label, &detail, &form("shortcut-set", BACK, &fields, "Set"))
+            row(command.label, detail, &form("shortcut-set", BACK, &fields, "Set"))
         })
         .collect();
     group(

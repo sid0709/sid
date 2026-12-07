@@ -38,6 +38,19 @@ pub enum DownloadState {
     Interrupted,
 }
 
+/// How the downloads under way are doing, for one progress bar on a taskbar button.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DownloadProgress {
+    /// Downloads receiving data, the paused ones included.
+    pub active: u32,
+    /// Of those, the ones the person paused.
+    pub paused: u32,
+    /// Of those, the ones that do not know their size yet.
+    pub unknown: u32,
+    /// The sum of the percentages (0 to 100 each) of the ones that know theirs.
+    pub percent_sum: u32,
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct Downloads(Arc<Mutex<State>>);
 
@@ -144,6 +157,24 @@ impl Downloads {
             return (None, true);
         }
         (target.to_str().map(CefString::from), true)
+    }
+
+    /// The downloads receiving data now, added up.
+    pub(crate) fn progress(&self) -> DownloadProgress {
+        let state = self.lock();
+        let mut total = DownloadProgress::default();
+        for entry in state.entries.values() {
+            let DownloadState::Receiving(percent) = entry.state else {
+                continue;
+            };
+            total.active += 1;
+            total.paused += u32::from(entry.paused);
+            match u32::try_from(percent) {
+                Ok(percent) => total.percent_sum += percent.min(100),
+                Err(_) => total.unknown += 1,
+            }
+        }
+        total
     }
 
     pub(crate) fn toolbar_visible(&self) -> bool {
@@ -324,5 +355,65 @@ wrap_download_handler! {
                 self.downloads.update(browser.map_or(0, |browser| browser.identifier()), item, None);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(id: u32, state: DownloadState, paused: bool) -> Download {
+        Download {
+            id,
+            name: String::new(),
+            path: String::new(),
+            url: String::new(),
+            state,
+            paused,
+            warning: None,
+            started_at: None,
+            finished_at: None,
+        }
+    }
+
+    #[test]
+    fn progress_adds_up_only_the_downloads_receiving_data() {
+        let downloads = Downloads::default();
+        assert_eq!(downloads.progress(), DownloadProgress::default());
+        {
+            let mut state = downloads.lock();
+            for item in [
+                entry(1, DownloadState::Receiving(40), false),
+                entry(2, DownloadState::Receiving(50), true),
+                // The size is not known yet: CEF answers -1.
+                entry(3, DownloadState::Receiving(-1), false),
+                // Waiting, finished or stopped downloads are not under way.
+                entry(4, DownloadState::Pending, false),
+                entry(5, DownloadState::Complete, false),
+                entry(6, DownloadState::Canceled, false),
+                entry(7, DownloadState::Interrupted, false),
+            ] {
+                state.entries.insert(item.id, item);
+            }
+        }
+        assert_eq!(
+            downloads.progress(),
+            DownloadProgress {
+                active: 3,
+                paused: 1,
+                unknown: 1,
+                percent_sum: 90,
+            }
+        );
+    }
+
+    #[test]
+    fn a_percentage_over_a_hundred_counts_as_a_hundred() {
+        let downloads = Downloads::default();
+        downloads
+            .lock()
+            .entries
+            .insert(1, entry(1, DownloadState::Receiving(250), false));
+        assert_eq!(downloads.progress().percent_sum, 100);
     }
 }

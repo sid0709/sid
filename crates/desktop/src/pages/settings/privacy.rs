@@ -1,4 +1,8 @@
 mod clear;
+mod aliases;
+mod web_risk;
+mod crash_reports;
+mod ip_protection;
 
 use super::{PageSnapshot, controls::*};
 
@@ -24,7 +28,7 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
             &row(
                 "Block third-party cookies",
                 "Chromium blocks third-party cookies in private windows.",
-                "On",
+                &super::esc(crate::locale::t("On")),
             ),
         )
     } else {
@@ -94,8 +98,10 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
                 "Upgrade top-level web requests to HTTPS. Localhost remains available for local development.",
                 &switch("https-only", "privacy", "Always use HTTPS", web.https_only),
             ),
+            safe_browsing(snap),
             lock_private(web.lock_private),
             identity(&web.user_agent, &web.time_zone),
+            super::fingerprint::fingerprint(snap),
             if snap.guest {
                 String::new()
             } else {
@@ -131,8 +137,12 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
         .concat(),
     );
     [
+        super::safety_check::page(snap),
         super::shields::page(snap),
         capture(snap),
+        crash_reports::page(snap),
+        aliases::page(snap),
+        ip_protection::page(snap),
         clear,
         cookies,
         privacy,
@@ -150,13 +160,13 @@ fn capture(snap: &PageSnapshot) -> String {
         return String::new();
     };
     let detail = if snap.policy.policy.exclude_from_capture.is_some() {
-        format!("{detail} Set by your organization.")
+        join(&[detail, "Set by your organization."])
     } else {
-        detail.to_string()
+        Text::Words(detail)
     };
     card(&row(
         title,
-        &detail,
+        detail,
         &switch(
             "capture-exclusion",
             "privacy",
@@ -164,6 +174,102 @@ fn capture(snap: &PageSnapshot) -> String {
             snap.exclude_from_capture,
         ),
     ))
+}
+
+/// The warning about phishing and malware sites, and how its lists are. Private and guest
+/// windows always warn.
+fn safe_browsing(snap: &PageSnapshot) -> String {
+    let title = "Warn about dangerous sites";
+    let control = if snap.guest {
+        "On".to_owned()
+    } else {
+        switch(
+            "safe-browsing",
+            "privacy",
+            title,
+            snap.preferences.web.safe_browsing,
+        )
+    };
+    let detail = if snap.guest {
+        "Before a page on a public list of phishing and malware sites opens, Sid warns you. Private and guest windows always do."
+    } else {
+        "Sid checks the public lists on this device. Sid also checks Google Web Risk for this profile if you enable it below."
+    };
+    row(title, detail, &control)
+        + &row(
+            "Dangerous-site lists",
+            safe_browsing_lists(&engine_cef::threats::status()),
+            "",
+        )
+        + &web_risk::card(snap)
+}
+
+/// How the lists are: where they come from, how many addresses, when they were checked.
+fn safe_browsing_lists(status: &engine_cef::threats::Status) -> String {
+    use crate::locale::{is_korean, phrase};
+
+    // The feeds' names, joined the way the language joins two.
+    let sources = engine_cef::threats::sources().join(if is_korean() { " 및 " } else { " and " });
+    let mut detail = if status.ready {
+        phrase(
+            "{0} addresses from {1}, checked once a day.",
+            &[&grouped(status.entries), &sources],
+        )
+    } else if status.updating {
+        phrase("Downloading {}…", &[&sources])
+    } else {
+        phrase(
+            "{} are downloaded when Sid can; until then no page is warned about.",
+            &[&sources],
+        )
+    };
+    if let Some(updated) = status.updated {
+        detail.push(' ');
+        detail.push_str(&phrase(
+            "Last checked {}.",
+            &[&crate::relative::ago(updated)],
+        ));
+    }
+    for problem in &status.problems {
+        detail.push(' ');
+        detail.push_str(&feed_problem(problem));
+    }
+    detail
+}
+
+fn feed_problem(problem: &engine_cef::threats::FeedProblem) -> String {
+    use crate::locale::{phrase, t};
+    use engine_cef::threats::FeedError;
+
+    let reason = match problem.kind {
+        FeedError::Unreachable => t("not reachable").into(),
+        FeedError::Http(code) => phrase("HTTP error {}", &[&code]),
+        FeedError::Incomplete => t("too big or cut short").into(),
+        FeedError::TooShort => t("too short to be a feed").into(),
+        FeedError::NoAddresses => t("no addresses in it").into(),
+        FeedError::CouldNotSave => t("could not save the new copy").into(),
+    };
+    phrase(
+        if problem.has_cached_copy {
+            "Could not update {} ({}). The last copy is used."
+        } else {
+            "Could not update {} ({}). This list is unavailable."
+        },
+        &[&problem.name, &reason],
+    )
+}
+
+/// A number with a comma between its thousands.
+fn grouped(number: usize) -> String {
+    let digits = number.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
 }
 
 /// The lock of private windows, offered where Sid can check who is at the computer.
@@ -183,10 +289,7 @@ fn identity(agent: &str, zone: &str) -> String {
     let chosen = if agent.is_empty() {
         "default"
     } else {
-        browser_core::USER_AGENTS
-            .iter()
-            .find(|(_, _, known)| *known == agent)
-            .map_or("custom", |(key, _, _)| key)
+        browser_core::user_agent_preset(agent).unwrap_or("custom")
     };
     let mut choices = vec![("default", "Sid (as it is)")];
     choices.extend(
@@ -228,4 +331,80 @@ fn identity(agent: &str, zone: &str) -> String {
             "An IANA name such as America/New_York. Empty, this computer's.",
             &time_zone,
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use engine_cef::threats::{FeedError, FeedProblem, Status};
+
+    use super::{grouped, safe_browsing, safe_browsing_lists};
+    use crate::pages::snapshot::snapshot;
+
+    #[test]
+    fn numbers_have_commas_between_thousands() {
+        assert_eq!(grouped(0), "0");
+        assert_eq!(grouped(999), "999");
+        assert_eq!(grouped(1_000), "1,000");
+        assert_eq!(grouped(48_213), "48,213");
+        assert_eq!(grouped(1_234_567), "1,234,567");
+    }
+
+    #[test]
+    fn the_lists_are_described_by_what_they_hold_and_what_went_wrong() {
+        let none = Status::default();
+        assert!(safe_browsing_lists(&none).contains("no page is warned about"));
+        let loading = Status {
+            updating: true,
+            ..Status::default()
+        };
+        assert!(safe_browsing_lists(&loading).starts_with("Downloading URLhaus and OpenPhish"));
+        let ready = Status {
+            ready: true,
+            entries: 12_345,
+            updated: Some(std::time::SystemTime::now()),
+            problems: vec![FeedProblem {
+                name: "OpenPhish",
+                kind: FeedError::Http(403),
+                has_cached_copy: true,
+            }],
+            ..Status::default()
+        };
+        let text = safe_browsing_lists(&ready);
+        assert!(
+            text.starts_with("12,345 addresses from URLhaus and OpenPhish"),
+            "{text}"
+        );
+        assert!(text.contains("Last checked now."), "{text}");
+        assert!(
+            text.ends_with("OpenPhish (HTTP error 403). The last copy is used."),
+            "{text}"
+        );
+        let (text, missing) =
+            crate::locale::testing::drawn_in(true, || safe_browsing_lists(&ready));
+        assert!(missing.is_empty(), "{missing:?}");
+        assert!(
+            text.contains("OpenPhish 목록을 업데이트할 수 없습니다(HTTP 오류 403)"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_warning_has_a_switch_in_a_window_and_none_in_a_private_one() {
+        let profile = browser_core::Profile::default();
+        let window = safe_browsing(&snapshot(&profile, false, "", "", false, true));
+        assert!(window.contains("Warn about dangerous sites"));
+        assert!(window.contains("sid://settings/apply/safe-browsing?back=privacy"));
+        assert!(window.contains("sid://settings/apply/web-risk-enable?back=privacy"));
+        assert!(window.contains(r#"name="web-risk-key" type="password""#));
+        assert!(window.contains(r#"role="switch""#));
+        assert!(
+            window.contains(r#"aria-checked="true""#),
+            "on from the start"
+        );
+        let private = safe_browsing(&snapshot(&profile, false, "", "", true, true));
+        assert!(private.contains("Warn about dangerous sites"));
+        assert!(!private.contains("safe-browsing"));
+        assert!(!private.contains("web-risk-enable"));
+        assert!(private.contains("always do"));
+    }
 }

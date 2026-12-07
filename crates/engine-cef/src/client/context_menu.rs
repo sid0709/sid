@@ -2,10 +2,15 @@ use browser_core::{EngineEvent, PageMedia, PageMenu, navigation_address};
 use cef::{
     Browser, CefString, CefStringList, ContextMenuHandler, ContextMenuParams, Frame,
     ImplContextMenuHandler, ImplContextMenuParams as _, ImplFrame as _, ImplMenuModel as _,
-    MenuModel, WrapContextMenuHandler, rc::Rc as _, wrap_context_menu_handler,
+    MenuModel, RunContextMenuCallback, WrapContextMenuHandler, rc::Rc as _,
+    wrap_context_menu_handler,
 };
 
 use super::Events;
+
+mod items;
+
+pub(crate) use items::is_extension_command;
 
 pub(super) fn new(events: Events) -> ContextMenuHandler {
     Menu::new(events)
@@ -49,9 +54,30 @@ wrap_context_menu_handler! {
                 misspelled,
                 suggestions: suggestions.into_iter().take(5).collect(),
                 media: media(params),
+                // Chromium's own entries go, as they always did (Sid draws its own menu); the
+                // entries extensions added stay in the model and in `extensions`.
+                extensions: items::carry_extension_items(model),
             };
-            model.clear();
             self.events.send(EngineEvent::PageMenu(self.events.id(), menu));
+        }
+
+        // Called when the model still holds something: the extensions' entries. Sid shows them in
+        // its own menu and Chromium waits for the callback, which `Events` keeps for the entry
+        // the person picks (`Engine::run_page_menu_command`) or for the menu's end.
+        fn run_context_menu(
+            &self,
+            _browser: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            _params: Option<&mut ContextMenuParams>,
+            model: Option<&mut MenuModel>,
+            callback: Option<&mut RunContextMenuCallback>,
+        ) -> i32 {
+            let (Some(model), Some(callback)) = (model, callback) else { return 0 };
+            if model.count() == 0 {
+                return 0;
+            }
+            self.events.hold_menu(callback.clone());
+            1
         }
     }
 }

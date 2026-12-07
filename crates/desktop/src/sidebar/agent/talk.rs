@@ -4,8 +4,9 @@
 
 use serde_json::{Value, json};
 use sid_harness::{
-    model::clip_text,
+    model::{clip_text, parse_json},
     ports::{Message, Model, ModelRequest, Role},
+    resource::{MEMORY_USE_INSTRUCTION, MemoryUse},
     task::Resource,
     thread::{Digest, Said},
     vault::{Policy, Vault},
@@ -47,7 +48,12 @@ fn memory_text(vault: &Vault, files: &[Resource]) -> String {
     } else {
         out.push_str("Notes and details of the person, whole:\n");
         for field in shown {
-            out.push_str(&format!("\n### {}\n{}\n", field.label, field.value.trim()));
+            out.push_str(&format!(
+                "\n### {}\n{}\nMemory reference: {}\n",
+                field.label,
+                field.value.trim(),
+                MemoryUse::field_id(&field.key),
+            ));
         }
     }
     let held: Vec<_> = vault
@@ -75,7 +81,12 @@ fn memory_text(vault: &Vault, files: &[Resource]) -> String {
     if !vault.answers.is_empty() {
         out.push_str("\nSaved answers, whole:\n");
         for answer in &vault.answers {
-            out.push_str(&format!("\n### {}\n{}\n", answer.title, answer.text.trim()));
+            out.push_str(&format!(
+                "\n### {}\n{}\nMemory reference: {}\n",
+                answer.title,
+                answer.text.trim(),
+                answer.id,
+            ));
         }
     }
     if !files.is_empty() {
@@ -92,6 +103,14 @@ fn memory_text(vault: &Vault, files: &[Resource]) -> String {
 }
 
 /// The answer to what the person said.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Reply {
+    pub answer: String,
+    #[serde(default)]
+    pub memory_uses: Vec<Value>,
+}
+
 pub(super) fn reply(
     model: &dyn Model,
     request: &str,
@@ -99,7 +118,7 @@ pub(super) fn reply(
     files: &[Resource],
     conversation: &str,
     language: &str,
-) -> Result<String, String> {
+) -> Result<Reply, String> {
     let said = match conversation.trim() {
         "" => request.trim().to_owned(),
         conversation => format!(
@@ -107,12 +126,38 @@ pub(super) fn reply(
             request.trim()
         ),
     };
-    let system = format!(
+    let mut system = format!(
         "{}\n\n{CONVERSATION}\n\nWhat you hold of the person:\n\n{}",
         in_language(SYSTEM, language),
         memory_text(vault, files)
     );
-    complete(model, system, said, Vec::new())
+    let mut schema = Value::Null;
+    if vault.has_readable_memory() {
+        system.push_str("\nReply with an answer and memoryUses. ");
+        system.push_str(MEMORY_USE_INSTRUCTION);
+        schema = json!({
+            "type": "object",
+            "properties": {"answer": {"type": "string"}, "memoryUses": MemoryUse::schema()},
+            "required": ["answer", "memoryUses"],
+            "additionalProperties": false
+        });
+    }
+    let content = complete_with_schema(model, system, said, Vec::new(), schema)?;
+    let reply = if vault.has_readable_memory() {
+        parse_json::<Reply>(&content).unwrap_or(Reply {
+            answer: content,
+            memory_uses: Vec::new(),
+        })
+    } else {
+        Reply {
+            answer: content,
+            memory_uses: Vec::new(),
+        }
+    };
+    if reply.answer.trim().is_empty() {
+        return Err("the model wrote no answer".into());
+    }
+    Ok(reply)
 }
 
 /// Something picked on a page: its words, and a picture of it when it was circled.
@@ -230,6 +275,16 @@ fn complete(
     said: String,
     images: Vec<String>,
 ) -> Result<String, String> {
+    complete_with_schema(model, system, said, images, Value::Null)
+}
+
+fn complete_with_schema(
+    model: &dyn Model,
+    system: String,
+    said: String,
+    images: Vec<String>,
+    schema: Value,
+) -> Result<String, String> {
     let response = model
         .complete(ModelRequest {
             messages: vec![
@@ -246,8 +301,8 @@ fn complete(
                     ..Message::default()
                 },
             ],
-            // In words: an answer is not a shape.
-            ..ModelRequest::default()
+            schema_name: "sid_chat_reply".into(),
+            schema,
         })
         .map_err(|error| error.to_string())?;
     match response.content.trim() {
@@ -277,8 +332,10 @@ mod tests {
 
     use super::*;
 
-    #[derive(Default)]
-    struct Asked(Mutex<Vec<ModelRequest>>);
+    struct Asked {
+        requests: Mutex<Vec<ModelRequest>>,
+        content: &'static str,
+    }
 
     impl Model for Asked {
         fn name(&self) -> &str {
@@ -286,9 +343,9 @@ mod tests {
         }
 
         fn complete(&self, request: ModelRequest) -> Result<ModelResponse, Error> {
-            self.0.lock().unwrap().push(request);
+            self.requests.lock().unwrap().push(request);
             Ok(ModelResponse {
-                content: " Focus. ".into(),
+                content: self.content.into(),
                 ..ModelResponse::default()
             })
         }
@@ -308,18 +365,48 @@ mod tests {
             title: "Why remote".into(),
             text: "Focus.".into(),
         });
-        let model = Asked::default();
+        let model = Asked {
+            requests: Mutex::default(),
+            content: " Focus. ",
+        };
         let answer = reply(&model, " why? ", &vault, &[], "Person: hi", "Korean").unwrap();
-        assert_eq!(answer, "Focus.");
-        let asked = model.0.lock().unwrap();
+        assert_eq!(answer.answer, "Focus.");
+        assert!(answer.memory_uses.is_empty());
+        let asked = model.requests.lock().unwrap();
         let system = &asked[0].messages[0].text;
         assert!(system.contains("Answer in Korean, whatever language they write in"));
         assert!(system.contains("### Phone\n555-0100") && system.contains("- National ID"));
         assert!(!system.contains("123-45") && system.contains("### Why remote\nFocus."));
+        assert!(system.contains("Memory reference: field:n"));
+        assert!(asked[0].schema["properties"]["memoryUses"].is_object());
         assert_eq!(
             asked[0].messages[1].text,
             "The conversation so far:\nPerson: hi\n\nThe person's new message:\nwhy?"
         );
+    }
+
+    #[test]
+    fn chat_keeps_the_answer_separate_from_memory_activity() {
+        use sid_harness::resource::MemoryPurpose;
+
+        let vault = Vault {
+            fields: vec![Field::new("seat", "Seat", "Window", Policy::Fill, false)],
+            ..Vault::default()
+        };
+        let model = Asked {
+            requests: Mutex::default(),
+            content: concat!(
+                "```json\n",
+                r#"{"answer":"You prefer a window seat.","memoryUses":[{"id":"field:seat","purpose":"answer","relatedId":null}]}"#,
+                "\n```"
+            ),
+        };
+        let reply = reply(&model, "Which seat?", &vault, &[], "", "").unwrap();
+        assert_eq!(reply.answer, "You prefer a window seat.");
+        let events = MemoryUse::events(reply.memory_uses, &vault, |_| true, |_| None, "chat", 0, 0);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].title, "Seat");
+        assert_eq!(events[0].purpose, Some(MemoryPurpose::Answer));
     }
 
     #[test]

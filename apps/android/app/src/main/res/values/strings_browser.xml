@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The browser screen: address bar, suggestions, bars, page menu, find in page, error pages, hand-offs. -->
+<resources>
+    <!-- Address bar and suggestions -->
+    <string name="address_clear">Clear address</string>
+    <string name="address_copy_answer">Tap to copy the answer</string>
+    <string name="address_edit">Edit address</string>
+    <string name="address_hint">Search or type a web address</string>
+    <string name="address_kind_bookmark">Bookmark</string>
+    <string name="address_kind_history">History</string>
+    <string name="address_not_secure">Not secure</string>
+    <string name="address_open_typed">Open %1$s</string>
+    <string name="address_search_typed">Search for %1$s</string>
+    <string name="address_secure">Secure connection</string>
+    <string name="address_switch_to_tab">Switch to tab · %1$s</string>
+
+    <!-- Bars and messages -->
+    <string name="browser_back">Back</string>
+    <string name="browser_forward">Forward</string>
+    <string name="browser_reload">Reload page</string>
+    <string name="browser_stop">Stop loading</string>
+    <string name="browser_menu">Menu</string>
+    <string name="browser_many_tabs">99+</string>
+    <string name="browser_copied">Copied</string>
+    <string name="browser_link_label">Link</string>
+    <string name="browser_share_title">Share link</string>
+    <string name="browser_open_with_title">Open with</string>
+    <string name="browser_opened_new_tab">Opened in a new tab</string>
+    <string name="browser_opened_private_tab">Opened in a private tab</string>
+    <string name="browser_private_unavailable">Private tabs need a newer Android System WebView</string>
+    <string name="browser_reading_added">Added to your reading list</string>
+    <string name="browser_reading_exists">Already in your reading list</string>
+    <string name="browser_download_started">Downloading %1$s</string>
+    <string name="browser_download_unsupported">This kind of link cannot be downloaded</string>
+    <string name="browser_download_failed_start">Could not start the download</string>
+    <string name="browser_download_no_app">No app can open this file</string>
+    <string name="browser_download_missing">The file is not there any more</string>
+    <string name="browser_file_unsupported">Sid cannot open files from this device</string>
+    <string name="browser_import_title">Import bookmarks?</string>
+    <string name="browser_import_message">Add the bookmarks in %1$s to Sid?</string>
+    <string name="browser_import_confirm">Import</string>
+    <string name="browser_import_source">Imported bookmarks</string>
+
+    <!-- Page menu -->
+    <string name="menu_add_bookmark">Add bookmark</string>
+    <string name="menu_edit_bookmark">Edit bookmark</string>
+    <string name="menu_add_reading_list">Add to reading list</string>
+    <string name="menu_bookmarks">Bookmarks</string>
+    <string name="menu_history">History</string>
+    <string name="menu_reading_list">Reading list</string>
+    <string name="menu_downloads">Downloads</string>
+    <string name="menu_other_devices">Tabs from your other devices</string>
+    <string name="menu_send_to_device">Send to device</string>
+    <string name="menu_find">Find in page</string>
+    <string name="menu_text_size">Text size</string>
+    <string name="menu_percent">%1$d%%</string>
+    <string name="menu_desktop_site">Desktop site</string>
+    <string name="menu_shields_site">Block ads and trackers on this site</string>
+    <string name="menu_shields_off_global">Blocking is off in Settings</string>
+    <string name="menu_open_with">Open in another app</string>
+    <string name="menu_settings">Settings</string>
+
+    <!-- Find in page -->
+    <string name="find_hint">Find in page</string>
+    <string name="find_count">%1$d of %2$d</string>
+    <string name="find_none">No matches</string>
+    <string name="find_previous">Previous match</string>
+    <string name="find_next">Next match</string>
+    <string name="find_close">Close find in page</string>
+
+    <!-- Error pages -->
+    <string name="error_go_back">Go back</string>
+    <string name="error_offline_title">You\'re offline</string>
+    <string name="error_offline_message">Check your internet connection and try again.</string>
+    <string name="error_not_found_title">This site can\'t be found</string>
+    <string name="error_not_found_message">Check the address for typing errors, then try again.</string>
+    <string name="error_timeout_title">The site took too long to respond</string>
+    <string name="error_timeout_message">The server did not answer in time. Try again later.</string>
+    <string name="error_connection_title">This site can\'t be reached</string>
+    <string name="error_connection_message">The site refused the connection or is not reachable right now.</string>
+    <string name="error_certificate_title">Your connection is not private</string>
+    <string name="error_certificate_message">The site\'s security certificate is not trusted, so Sid stopped the page. Attackers might be trying to steal your information.</string>
+    <string name="error_redirects_title">Too many redirects</string>
+    <string name="error_redirects_message">The page sent you around in circles. Clearing cookies may help.</string>
+    <string name="error_scheme_title">Can\'t open this address</string>
+    <string name="error_scheme_message">Sid cannot open links of this kind.</string>
+    <string name="error_bad_address_title">This is not a valid address</string>
+    <string name="error_bad_address_message">Check the address and try again.</string>
+    <string name="error_other_title">The page could not be loaded</string>
+    <string name="error_other_message">Something went wrong while loading the page.</string>
+    <string name="error_no_https_title">No secure connection</string>
+    <string name="error_no_https_message">This site does not support a secure (HTTPS) connection. If you go on, others on the network may be able to see or change what you do there.</string>
+    <string name="error_no_https_proceed">Continue over HTTP (not secure)</string>
+
+    <!-- Label other apps show for selected text -->
+    <string name="intent_search_with_sid">Search with Sid</string>
+</resources>

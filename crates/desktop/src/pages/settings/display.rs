@@ -73,30 +73,33 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
 }
 
 fn choice(
-    title: &str,
-    detail: &str,
+    title: &'static str,
+    detail: &'static str,
     key: &str,
     current: u16,
-    options: &[(u16, &str)],
+    options: &[(u16, &'static str)],
     unit: &str,
 ) -> String {
     let mut choices: Vec<_> = options
         .iter()
         .map(|(value, label)| {
             let description = if label.is_empty() {
-                format!("{value}{unit}")
+                Text::Data(format!("{value}{unit}").into())
             } else {
-                (*label).to_string()
+                Text::Words(label)
             };
             (value.to_string(), description)
         })
         .collect();
     if !options.iter().any(|(value, _)| *value == current) {
-        choices.push((current.to_string(), format!("{current}{unit}")));
+        choices.push((
+            current.to_string(),
+            Text::Data(format!("{current}{unit}").into()),
+        ));
     }
     let choices: Vec<_> = choices
         .iter()
-        .map(|(value, label)| (value.as_str(), label.as_str()))
+        .map(|(value, label)| (value.as_str(), label.clone()))
         .collect();
     row(
         title,
@@ -154,7 +157,8 @@ fn font_rows(snap: &PageSnapshot) -> String {
             web.font_size
         };
         rows.push_str(&format!(
-            r#"<div class="font-sample" style="font-family:'{family}',{fallback};font-size:{size}px">{size}: The quick brown fox jumps over the lazy dog</div>"#,
+            r#"<div class="font-sample" style="font-family:'{family}',{fallback};font-size:{size}px">{size}: {}</div>"#,
+            super::esc(crate::locale::t("The quick brown fox jumps over the lazy dog")),
         ));
     }
     rows

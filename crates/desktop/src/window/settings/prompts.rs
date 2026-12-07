@@ -1,7 +1,10 @@
 use browser_core::{PermissionPrompt, TabId};
 use gpui::{Context, PromptLevel, Window};
 
-use crate::window::BrowserWindow;
+use crate::{
+    locale::{is_korean, phrase, t},
+    window::BrowserWindow,
+};
 
 impl BrowserWindow {
     pub(in crate::window) fn ask_site_permission(
@@ -18,12 +21,18 @@ impl BrowserWindow {
             self.engine.answer_permission(tab, request.id, false);
             return;
         }
-        let message = format!("Allow {} to {}?", request.origin, request.description);
+        let descriptions = request
+            .descriptions
+            .into_iter()
+            .map(t)
+            .collect::<Vec<_>>()
+            .join(if is_korean() { " 및 " } else { " and " });
+        let message = phrase("Allow {} to {}?", &[&request.origin, &descriptions]);
         let response = window.prompt(
             PromptLevel::Info,
             &message,
             None,
-            &["Don’t allow", "Allow"],
+            &[t("Don’t allow"), t("Allow")],
             cx,
         );
         cx.spawn_in(window, async move |view, cx| {
@@ -43,9 +52,9 @@ impl BrowserWindow {
         }
         let response = window.prompt(
             PromptLevel::Warning,
-            "Quit Sid?",
+            t("Quit Sid?"),
             None,
-            &["Cancel", "Quit"],
+            &[t("Cancel"), t("Quit")],
             cx,
         );
         cx.spawn_in(window, async move |view, cx| {

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AppStream metadata for Sid on Linux. packaging/linux/build_linux.py rewrites the list of
+  releases with the version and date of the build; everything else is used as it is.
+
+  OPEN OWNER DECISIONS (see packaging/linux/NOTES.md):
+  - License: the repository's LICENSE (2026-12-06) is a TEMPORARY proprietary license, so the
+    project license below is LicenseRef-proprietary, not the stale "MIT OR Apache-2.0" that the
+    workspace Cargo.toml still says. Revisit with f:plat-opensource (copyright holder, and whether
+    to publish) before any public release; Flathub and distribution stores read this field.
+  - Homepage and bug tracker: the GitHub repository URL is a placeholder until Sid has a public
+    site. The owner does not plan to share the source, so these links may be private.
+  - Developer name: left out until the copyright holder is decided (Flathub wants one).
+  - Screenshots: left out on purpose. AppStream needs absolute URLs of images that are hosted
+    somewhere, and nothing is hosted yet; the pictures in assets/screenshot are not the right size.
+  - Content rating: an empty oars-1.1 element, which says "no content". A browser can show
+    anything, so a store may ask for more; this is the owner's call.
+-->
+<component type="desktop-application">
+  <id>org.sid.browser</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>Sid</name>
+  <summary>Chromium-based web browser</summary>
+  <summary xml:lang="ko">Chromium 기반 웹 브라우저</summary>
+  <description>
+    <p>Sid is a tabbed web browser. Chromium draws the pages; tabs, profiles, bookmarks, history and settings are handled by Sid's own Rust core.</p>
+    <p xml:lang="ko">Sid는 탭을 지원하는 웹 브라우저입니다. 웹 페이지는 Chromium이 표시하고, 탭, 프로필, 북마크, 방문 기록, 설정은 Sid의 Rust 코어가 관리합니다.</p>
+    <p>Sid can keep several profiles, open private windows, block ads and trackers, and has a side panel with an assistant that works with the page you are viewing.</p>
+    <p xml:lang="ko">여러 프로필을 사용하고, 시크릿 창을 열고, 광고와 추적기를 차단할 수 있으며, 보고 있는 페이지와 함께 작동하는 도우미 사이드 패널이 있습니다.</p>
+  </description>
+  <launchable type="desktop-id">org.sid.browser.desktop</launchable>
+  <provides>
+    <binary>sid</binary>
+  </provides>
+  <url type="homepage">https://github.com/sid0709/sid</url>
+  <url type="bugtracker">https://github.com/sid0709/sid/issues</url>
+  <keywords>
+    <keyword>web</keyword>
+    <keyword>browser</keyword>
+    <keyword>internet</keyword>
+    <keyword>chromium</keyword>
+    <keyword xml:lang="ko">웹</keyword>
+    <keyword xml:lang="ko">브라우저</keyword>
+    <keyword xml:lang="ko">인터넷</keyword>
+  </keywords>
+  <!-- The smallest window Sid opens is 620 by 420 logical pixels (window_min_size in app/browser.rs). -->
+  <requires>
+    <display_length side="shortest" compare="ge">420</display_length>
+    <display_length side="longest" compare="ge">620</display_length>
+  </requires>
+  <recommends>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </recommends>
+  <supports>
+    <control>touch</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-06"/>
+  </releases>
+</component>

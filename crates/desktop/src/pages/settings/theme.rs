@@ -35,6 +35,7 @@ pub(super) fn card_for(snap: &PageSnapshot) -> String {
             let pressed = active.is_some_and(|colors| {
                 colors.map_or(*id == "sid", |colors| *id != "sid" && colors == *points)
             });
+            let name = crate::locale::t(name);
             format!(
                 r#"<button class="theme-swatch" name="value" value="{id}" aria-pressed="{pressed}" aria-label="{name}" title="{name}"><span style="background:{fill}"></span></button>"#,
             )
@@ -70,12 +71,16 @@ fn tint_pad(colors: &[TintColor]) -> String {
     let action = action("theme-tint", "appearance");
     format!(
         r#"<form class="tint-editor" action="{action}" method="post" data-colors="{}"><!--sid-form-token-->
-<input type="hidden" name="value"><div class="tint-pad" aria-label="Theme colors" data-drawn-by-script></div>
-<div class="tint-actions"><button type="button" class="icon-button" data-fewer aria-label="Use one color fewer">{}</button>
-<button type="button" class="icon-button" data-more aria-label="Blend in another color">{}</button><button class="button" data-apply-tint hidden>Apply</button></div></form>"#,
+<input type="hidden" name="value"><div class="tint-pad" aria-label="{}" data-drawn-by-script></div>
+<div class="tint-actions"><button type="button" class="icon-button" data-fewer aria-label="{}">{}</button>
+<button type="button" class="icon-button" data-more aria-label="{}">{}</button><button class="button" data-apply-tint hidden>{}</button></div></form>"#,
         super::esc(&value),
+        Text::Words("Theme colors").html(),
+        Text::Words("Use one color fewer").html(),
         icon("minus", 14),
-        icon("plus", 14)
+        Text::Words("Blend in another color").html(),
+        icon("plus", 14),
+        Text::Words("Apply").html(),
     )
 }
 

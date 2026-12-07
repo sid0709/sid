@@ -26,6 +26,12 @@ pub(crate) fn apply_web(web: &mut WebPreferences) {
     }
 }
 
+pub fn allows_sync() -> bool {
+    ENFORCED
+        .get()
+        .is_none_or(|enforced| enforced.policy.allows_sync())
+}
+
 pub(crate) fn allows_devtools() -> bool {
     ENFORCED
         .get()

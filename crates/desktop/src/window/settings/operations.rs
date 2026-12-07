@@ -15,6 +15,12 @@ impl BrowserWindow {
         let mut clearing = Vec::new();
         for operation in operations {
             match operation {
+                Operation::Account(command) => self.run_account_command(command),
+                Operation::AccountShowRecovery => self.show_recovery_key(window, cx),
+                Operation::AccountSyncNow => self.sync_profile(true, window, cx),
+                Operation::AccountReceivedTab(id, open) => self.act_on_received_tab(&id, open, window, cx),
+                Operation::AccountOpenDeviceTabs(id) => self.open_other_device_tabs(&id, window, cx),
+                Operation::AccountSyncChoice(collection, on) => self.set_account_sync(collection, on),
                 Operation::Transfer(transfer) => self.transfer_profile(transfer, window, cx),
                 Operation::ImportAgentFile { skill } => self.import_agent_file(skill, window, cx),
                 Operation::ViewNote(id) => self.view_saved_note(id, window, cx),
@@ -39,8 +45,27 @@ impl BrowserWindow {
                     self.refresh_settings_page();
                 }
                 Operation::CheckForUpdates => self.check_release(window, cx),
+                Operation::GoBackVersion => self.go_back_release(window, cx),
                 Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
                 Operation::UpdateShields => crate::app::shields::update_now(cx),
+                Operation::EmailAlias(action) => self.run_alias(action, window, cx),
+                Operation::IpProtection(action) => self.run_ip_protection(action, cx),
+                Operation::CrashReport(action) => {
+                    if !self.kind.is_private() {
+                        if let Err(error) = crate::app::crash_reports::operate(action, cx) {
+                            self.internal_pages.status(error, true);
+                        }
+                        self.publish_crash_reports(cx);
+                    }
+                }
+                Operation::AskHistory(question) => self.ask_about_history(question, window, cx),
+                Operation::ClearShieldReport => {
+                    if let Some(profile) = self.profile_id {
+                        crate::app::shields::clear_report(cx, profile);
+                    }
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
                 Operation::SetShieldsEnabled(enabled) => {
                     crate::app::shields::change(cx, |rules| rules.enabled = enabled);
                 }
@@ -110,6 +135,46 @@ impl BrowserWindow {
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
                 }
+                Operation::EndTask(id) => {
+                    engine_cef::Engine::end_browser_task(id);
+                    self.internal_pages
+                        .set_tasks(engine_cef::Engine::browser_tasks());
+                }
+                Operation::Collections(edit) => self.edit_collections(edit, window, cx),
+                Operation::Annotations(edit) => self.edit_annotations(edit, window, cx),
+                Operation::WebApps(edit) => self.edit_web_apps(edit, false, cx),
+                Operation::SetJsHeapLimit(megabytes) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_js_heap_limit(megabytes);
+                    self.internal_pages.status(
+                        "The script memory limit changes when Sid starts again.",
+                        false,
+                    );
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
+                Operation::SetRuntimeStyle(chrome) => {
+                    cx.global_mut::<crate::app::RuntimeSettings>()
+                        .set_runtime_style(if chrome {
+                            browser_core::RuntimeStyle::Chrome
+                        } else {
+                            browser_core::RuntimeStyle::Alloy
+                        });
+                    self.internal_pages
+                        .status("Extensions change when Sid starts again.", false);
+                    self.publish_internal_pages(cx);
+                    self.refresh_settings_page();
+                }
+                Operation::PinExtension(id, pin) => {
+                    let done = self.engine.set_extension_pinned(&id, pin);
+                    if !done {
+                        self.internal_pages
+                            .status("Chromium would not change the toolbar's extensions.", true);
+                    }
+                    self.refresh_extensions(true);
+                    self.refresh_settings_page();
+                    cx.notify();
+                }
                 Operation::SetShortcut(name, keys) => {
                     match crate::shortcuts::set(&name, &keys) {
                         Ok(()) => self
@@ -167,6 +232,31 @@ impl BrowserWindow {
                 Operation::ExportBookmarks => self.export_bookmarks(cx),
                 Operation::Bookmarks(edit) => self.edit_bookmark_folders(edit, cx),
                 Operation::Control(action) => self.run_control_action(action, cx),
+                Operation::Tor(action) => crate::app::tor::act(action, cx),
+                Operation::Routine(action) => {
+                    use crate::pages::RoutineAction;
+                    match action {
+                        RoutineAction::Replay(id) => self.replay_routine(&id, window, cx),
+                        RoutineAction::Prompt(id) => self.routine_as_prompt(&id, window, cx),
+                        RoutineAction::StopReplay => self.stop_replay(cx),
+                    }
+                }
+                Operation::Schedule(action) => {
+                    use crate::pages::ScheduleAction;
+                    if let Some(profile) = self.profile_id {
+                        match action {
+                            ScheduleAction::RunNow(id) => {
+                                crate::app::schedules::request_run(cx, profile, &id);
+                            }
+                            ScheduleAction::Decide(id, allow) => {
+                                crate::app::schedules::decide(cx, profile, &id, allow);
+                            }
+                            ScheduleAction::Stop(run) => {
+                                crate::app::schedules::stop(cx, profile, &run);
+                            }
+                        }
+                    }
+                }
                 Operation::Password(action) => self.run_password_action(action, window, cx),
                 Operation::RevealLicenses => match license_file() {
                     Some(file) => cx.reveal_path(&file),
@@ -196,6 +286,7 @@ impl BrowserWindow {
                 Operation::OpenIncognito => {
                     self.open_new_window(self.kind.incognito(), window, cx);
                 }
+                Operation::SetWebRisk(key) => self.set_web_risk(key, window, cx),
                 Operation::OpenCertificateManager => {
                     let exclude = cx
                         .global::<crate::app::RuntimeSettings>()
@@ -237,23 +328,26 @@ impl BrowserWindow {
                 }
                 Operation::ClearHistory(since) => {
                     self.profile.clear_history(since);
+                    self.clear_history_index(since, false, window, cx);
                     self.save_profile();
                     self.internal_pages
                         .status("Selected browser data cleared.", false);
                     self.publish_internal_pages(cx);
                     self.refresh_settings_page();
                 }
+                Operation::ClearHistoryText => self.clear_history_index(None, true, window, cx),
                 Operation::ClearDownloads(since) => {
                     self.engine.clear_download_history(since);
                     self.internal_pages
                         .status("Selected browser data cleared.", false);
                 }
-                Operation::ClearCookies => {
+                Operation::ClearCookies(None) => {
                     clearing.push(self.engine.clear_web_data(PageRequest::ClearCookies))
                 }
-                Operation::ClearCache => {
-                    clearing.push(self.engine.clear_web_data(PageRequest::ClearCache))
+                Operation::ClearCookies(Some(since)) => {
+                    clearing.push(self.engine.clear_cookies_since(since))
                 }
+                Operation::ClearCache => clearing.push(self.engine.clear_http_cache()),
                 Operation::ClearSite(origin) => {
                     clearing.push(self.engine.clear_web_data(PageRequest::ClearOrigin(origin)))
                 }

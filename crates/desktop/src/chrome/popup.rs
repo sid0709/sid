@@ -28,11 +28,14 @@ pub(crate) enum Popup {
     TranslateLanguages,
     SplitPicker(TabId),
     Page,
+    Share,
     Address,
     StartPage,
     TabBar,
     BookmarkBar,
     TabSearch,
+    /// The groups of tabs: those open here, and those saved to open again.
+    TabGroups,
     SearchSuggestions,
     LassoActions,
     AddBookmark,
@@ -90,6 +93,7 @@ impl Popup {
         )
     }
 
+    /// The panels the sidebar draws itself, in its flyout when it is collapsed.
     pub(crate) fn in_rail(self) -> bool {
         matches!(
             self,
@@ -100,13 +104,22 @@ impl Popup {
                 | Self::AddWorkspace
                 | Self::GroupTab(_)
                 | Self::RenameGroup(_)
+                | Self::TabSearch
+                | Self::TabGroups
         )
+    }
+
+    /// The in-sidebar panels that open from the controls at the top of the sidebar, and so hang
+    /// from them; the others open from the footer and sit above it.
+    pub(crate) fn hangs_from_top(self) -> bool {
+        matches!(self, Self::TabSearch | Self::TabGroups)
     }
 
     pub(crate) fn at_pointer(self) -> bool {
         matches!(
             self,
             Self::Page
+                | Self::Share
                 | Self::LassoActions
                 | Self::Address
                 | Self::StartPage
@@ -136,6 +149,7 @@ pub(crate) fn panel(
             Popup::TranslateLanguages => toolbar::language_picker(palette, cx),
             Popup::SplitPicker(id) => toolbar::split_picker(browser, id, palette, cx),
             Popup::Page
+            | Popup::Share
             | Popup::Address
             | Popup::StartPage
             | Popup::TabBar
@@ -147,6 +161,7 @@ pub(crate) fn panel(
             | Popup::SidAutonomy
             | Popup::SidModel => div(),
             Popup::TabSearch => context::tab_search(browser, palette, cx),
+            Popup::TabGroups => menus::tab_groups(browser, palette, cx),
             Popup::SearchSuggestions => toolbar::suggestions(browser, palette, cx),
             Popup::LassoActions => lasso::panel(browser, palette, cx),
             Popup::NewBookmark(_) => bookmark_editor(browser, "New Bookmark", palette, cx),

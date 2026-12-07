@@ -16,6 +16,8 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
     let (save, source) = (address.clone(), address.clone());
     let (x, y) = (browser.page_menu.x, browser.page_menu.y);
     let mut entries = contextual_entries(browser, id);
+    entries.extend(super::send_tabs::menu(browser, &tab.address, tab.label()));
+    entries.extend(super::collections::entries(browser));
     entries.extend([
         command(id, "Back", NavigationCommand::Back).enabled(tab.navigation.can_go_back),
         command(id, "Forward", NavigationCommand::Forward).enabled(tab.navigation.can_go_forward),
@@ -55,6 +57,10 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.reading_mode(id, window, cx)
         })
         .enabled(web && available),
+        Entry::item("Read Aloud", move |view, window, cx| {
+            view.read_aloud(id, window, cx)
+        })
+        .enabled(web && available),
         Entry::item("Hide Element", move |view, window, cx| {
             view.hide_element_at(id, x, y, window, cx)
         })
@@ -64,14 +70,25 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
             view.show_hidden_elements(id, cx)
         })
         .enabled(web && browser.has_hidden_elements(&address)),
+        record_entry(browser),
         Separator,
         qr_entry(address).enabled(web),
+        super::web_app::open_site_entry(
+            web && browser.web_app.is_none() && !browser.kind.is_private(),
+        ),
         Separator,
         Entry::item(
             format!("Translate to {}", browser.translation_target().1),
             |view, window, cx| view.translate_page(view.translation_target().0, window, cx),
         )
         .enabled(web),
+    ]);
+    // What extensions added to this menu (`chrome.contextMenus`), where Chromium made any.
+    entries.extend(super::extension_items::entries(
+        &browser.page_menu.extensions,
+        id,
+    ));
+    entries.extend([
         Separator,
         Entry::item("View Page Source", move |view, window, cx| {
             view.show_page_source(id, source, window, cx)
@@ -81,18 +98,27 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
         .enabled(available),
         Entry::item("Inspect", move |view, window, cx| {
             view.close_popup(window, cx);
-            if let Err(error) = view.engine.inspect(id, x, y) {
-                view.context_error(
-                    "Could not open Developer Tools",
-                    &error.to_string(),
-                    window,
-                    cx,
-                );
-            }
+            view.inspect_at(id, x, y, window, cx);
         })
+        .shortcut("i", true, !cfg!(target_os = "macos"))
+        .option_on_mac()
         .enabled(available),
     ]);
     entries
+}
+
+/// Starts recording the steps done on the page, or ends the recording.
+fn record_entry(browser: &BrowserWindow) -> Entry {
+    if browser.is_recording() {
+        Entry::item("Stop Recording Steps", |view, window, cx| {
+            view.stop_recording(window, cx)
+        })
+    } else {
+        Entry::item("Record Steps", |view, window, cx| {
+            view.start_recording(window, cx)
+        })
+        .enabled(browser.can_record())
+    }
 }
 
 fn qr_entry(address: String) -> Entry {
@@ -135,8 +161,9 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             })
             .enabled(web_address(link).is_some()),
             copy("Copy Link Address", link.clone()),
-            Separator,
         ]);
+        entries.extend(super::send_tabs::menu(browser, link, ""));
+        entries.push(Separator);
     }
     if let Some(media) = &browser.page_menu.media {
         entries.extend(media_entries(
@@ -189,14 +216,27 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
     };
     if menu.editable {
         let mut entries = spelling(menu, id);
+        if browser.alias_for_focused_email(id) {
+            entries.push(Entry::item(
+                "Create a new email alias",
+                BrowserWindow::create_and_fill_alias,
+            ));
+        }
         entries.extend([
             Entry::item("Autofill…", BrowserWindow::fill_page).enabled(browser.can_fill_page()),
             edit("Cut", EditCommand::Cut, menu.can_cut),
             edit("Copy", EditCommand::Copy, menu.can_copy),
             edit("Paste", EditCommand::Paste, menu.can_paste),
             edit("Select All", EditCommand::SelectAll, menu.can_select_all),
-            Separator,
         ]);
+        if browser.uses_ai() && browser.profile.preferences.lasso.selection && menu.has_selection {
+            let words = menu.selection.clone();
+            entries.push(Entry::item(
+                "Rewrite Selection with Sid",
+                move |view, window, cx| view.rewrite_selection(words.clone(), window, cx),
+            ));
+        }
+        entries.push(Separator);
         return entries;
     }
     if menu.has_selection {
@@ -213,6 +253,7 @@ fn edit_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
         if let Some(link) = highlight {
             entries.push(copy("Copy Link to Highlight", link));
         }
+        entries.extend(super::annotations::entries(browser));
         if browser.profile.preferences.web.page_translation {
             let text = selected.clone();
             entries.push(Entry::item(

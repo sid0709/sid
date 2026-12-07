@@ -5,7 +5,7 @@ use browser_core::InternalUrl;
 use time::OffsetDateTime;
 
 use super::{controls::*, esc};
-use crate::pages::snapshot::Visit;
+use crate::{locale::t, pages::snapshot::Visit};
 
 /// The history page's list: a search field and one card a day.
 pub(super) fn render(url: &InternalUrl, visits: &[Visit]) -> String {
@@ -16,7 +16,7 @@ pub(super) fn render(url: &InternalUrl, visits: &[Visit]) -> String {
         .find(|(key, _)| key == "q")
         .map(|(_, value)| value)
         .unwrap_or_default();
-    let label = "Search history";
+    let label = esc(t("Search history"));
     let filter = format!(
         r#"<input class="field" type="search" placeholder="{label}" aria-label="{label}" value="{}" data-library-filter>"#,
         esc(&query)
@@ -57,7 +57,8 @@ pub(super) fn render(url: &InternalUrl, visits: &[Visit]) -> String {
     }
     let none = if any { " hidden" } else { "" };
     format!(
-        r#"<section class="section">{filter}<div id="results">{days}<div class="card" data-library-empty{none}><p class="row">No matching pages.</p></div></div></section>"#
+        r#"<section class="section">{filter}<div id="results">{days}<div class="card" data-library-empty{none}><p class="row">{}</p></div></div></section>"#,
+        esc(t("No matching pages."))
     )
 }
 
@@ -80,12 +81,30 @@ fn heading(at: Option<u64>, now: OffsetDateTime) -> String {
         .and_then(|seconds| OffsetDateTime::from_unix_timestamp(seconds).ok())
         .map(|then| then.to_offset(now.offset()))
     else {
-        return "Earlier".into();
+        return t("Earlier").into();
     };
     let (day, today) = (then.date(), now.date());
     match today.to_julian_day() - day.to_julian_day() {
-        0 => "Today".into(),
-        1 => "Yesterday".into(),
+        0 => t("Today").into(),
+        1 => t("Yesterday").into(),
+        _ if crate::locale::is_korean() => {
+            // 2026년 12월 5일 토요일, without the year in this one.
+            let weekday = [
+                "월요일",
+                "화요일",
+                "수요일",
+                "목요일",
+                "금요일",
+                "토요일",
+                "일요일",
+            ][usize::from(day.weekday().number_days_from_monday())];
+            let month = u8::from(day.month());
+            if day.year() == today.year() {
+                format!("{month}월 {}일 {weekday}", day.day())
+            } else {
+                format!("{}년 {month}월 {}일 {weekday}", day.year(), day.day())
+            }
+        }
         _ if day.year() == today.year() => {
             format!("{}, {} {}", day.weekday(), day.month(), day.day())
         }

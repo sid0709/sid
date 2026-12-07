@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 북마크, 방문 기록, 읽기 목록, 다운로드 화면. 이름은 library_로 시작한다. -->
+<resources>
+    <!-- 북마크 -->
+    <string name="library_bookmarks_title">북마크</string>
+    <string name="library_bookmarks_search">북마크 검색</string>
+    <string name="library_bookmarks_empty_title">저장된 북마크가 없습니다</string>
+    <string name="library_bookmarks_empty_message">메뉴에서 ‘북마크 추가’를 선택해 페이지를 저장하세요.</string>
+    <string name="library_folder_empty_title">폴더가 비어 있습니다</string>
+    <string name="library_folder_empty_message">이 폴더에 북마크를 추가하거나 옮기면 여기에 표시됩니다.</string>
+    <string name="library_search_no_results">일치하는 북마크가 없습니다</string>
+    <string name="library_result_detail">%1$s · %2$s</string>
+    <string name="library_options_for">%1$s 옵션</string>
+    <string name="library_clear_search">검색어 지우기</string>
+    <string name="library_link_copied">링크를 복사했습니다</string>
+
+    <!-- 폴더 -->
+    <string name="library_new_folder">새 폴더</string>
+    <string name="library_folder_name">폴더 이름</string>
+    <string name="library_create">만들기</string>
+    <string name="library_folder_rename_title">폴더 이름 바꾸기</string>
+    <string name="library_folder_delete_title">폴더를 삭제하시겠습니까?</string>
+    <string name="library_folder_delete_empty">‘%1$s’ 폴더가 삭제됩니다.</string>
+    <string name="library_folder_failed">폴더를 저장하지 못했습니다.</string>
+
+    <!-- 북마크 추가 및 수정 -->
+    <string name="library_add_bookmark">북마크 추가</string>
+    <string name="library_edit_bookmark">북마크 수정</string>
+    <string name="library_bookmark_title_label">제목</string>
+    <string name="library_bookmark_address_label">주소</string>
+    <string name="library_bookmark_folder_label">폴더</string>
+    <string name="library_top_level">최상위 폴더</string>
+    <string name="library_remove_bookmark">북마크 삭제</string>
+    <string name="library_save_failed">저장하지 못했습니다. 주소를 확인하고 다시 시도해 주세요.</string>
+
+    <!-- 가져오기 및 내보내기 -->
+    <string name="library_import_bookmarks">북마크 가져오기</string>
+    <string name="library_export_bookmarks">북마크 내보내기</string>
+    <string name="library_import_source">가져온 북마크</string>
+    <string name="library_import_failed">파일을 읽을 수 없습니다.</string>
+    <string name="library_import_not_bookmarks">북마크 파일이 아닙니다.</string>
+    <string name="library_export_file_name">sid-bookmarks.html</string>
+    <string name="library_export_done">북마크를 내보냈습니다</string>
+    <string name="library_export_failed">파일을 저장하지 못했습니다.</string>
+
+    <!-- 방문 기록 -->
+    <string name="library_history_title">방문 기록</string>
+    <string name="library_history_search">방문 기록 검색</string>
+    <string name="library_history_empty_title">방문 기록이 없습니다</string>
+    <string name="library_history_empty_message">방문한 페이지가 여기에 표시됩니다. 시크릿 탭의 방문은 저장되지 않습니다.</string>
+    <string name="library_history_no_results">일치하는 페이지가 없습니다</string>
+    <string name="library_history_earlier">이전</string>
+    <string name="library_history_detail">%1$s · %2$s</string>
+    <string name="library_history_clear">방문 기록 삭제</string>
+    <string name="library_history_clear_message">선택한 기간의 방문 기록이 이 기기에서 삭제됩니다.</string>
+    <string name="library_history_clear_hour">지난 1시간</string>
+    <string name="library_history_clear_today">오늘</string>
+    <string name="library_history_clear_all">전체 기간</string>
+    <string name="library_history_cleared">방문 기록을 삭제했습니다</string>
+
+    <!-- 읽기 목록 -->
+    <string name="library_reading_title">읽기 목록</string>
+    <string name="library_reading_empty_title">읽기 목록이 비어 있습니다</string>
+    <string name="library_reading_empty_message">페이지를 연 다음 메뉴에서 ‘읽기 목록에 추가’를 선택하면 나중에 읽을 수 있습니다.</string>
+    <string name="library_reading_clear">모두 지우기</string>
+    <string name="library_reading_clear_title">읽기 목록을 모두 지우시겠습니까?</string>
+    <string name="library_reading_clear_message">저장된 모든 페이지가 목록에서 삭제됩니다.</string>
+    <string name="library_reading_removed">읽기 목록에서 삭제했습니다</string>
+
+    <!-- 다운로드 -->
+    <string name="library_downloads_title">다운로드</string>
+    <string name="library_downloads_empty_title">다운로드한 파일이 없습니다</string>
+    <string name="library_downloads_empty_message">다운로드한 파일이 여기에 표시됩니다.</string>
+    <string name="library_download_running_known">%2$s 중 %1$s</string>
+    <string name="library_download_running_unknown">%1$s 다운로드됨</string>
+    <string name="library_download_done_detail">%1$s · %2$s</string>
+    <string name="library_download_failed">다운로드하지 못했습니다</string>
+    <string name="library_download_canceled">다운로드가 취소되었습니다</string>
+    <string name="library_download_cancel">다운로드 취소</string>
+    <string name="library_download_deleted">%1$s 파일을 삭제했습니다</string>
+    <string name="library_downloads_clear_finished">완료 항목 지우기</string>
+    <string name="library_downloads_clear_title">완료된 다운로드를 지우시겠습니까?</string>
+</resources>

@@ -46,7 +46,12 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         .energy_saver
         .filter(|_| !snap.guest)
         .map_or_else(String::new, energy_saver);
-    card(&(details + &sites)) + &memory + &lifecycle + &energy + &preload
+    card(&(details + &sites))
+        + &memory
+        + &lifecycle
+        + &super::limits::page(snap)
+        + &energy
+        + &preload
 }
 
 fn tab_lifecycle(prefs: &browser_core::PerformancePreferences) -> String {
@@ -85,13 +90,14 @@ fn tab_lifecycle(prefs: &browser_core::PerformancePreferences) -> String {
 fn exception(origin: &str) -> String {
     let action = action("edit-active-site", BACK);
     let edit = format!(
-        r#"<form method="post" action="{action}"><!--sid-form-token-->{}{}<div class="sheet-actions">{}<button class="button primary">Save</button></div></form>"#,
+        r#"<form method="post" action="{action}"><!--sid-form-token-->{}{}<div class="sheet-actions">{}<button class="button primary">{}</button></div></form>"#,
         hidden("original", origin),
         input("value", "Site address", origin, "example.com"),
         cancel_button(),
+        super::esc(crate::locale::t("Save")),
     );
     row(
-        origin,
+        data(origin),
         "",
         &format!(
             r#"<div class="form-controls">{}{}</div>"#,

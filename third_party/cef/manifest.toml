@@ -1,5 +1,9 @@
 # Cargo.lock pins the matching cef and cef-dll-sys packages.
-version = "156.0.31"
+# This is the one place the engine's version is written. Everything else is derived from it: CEF's branch,
+# commit and Chromium version (packaging/cef-build/build.py reads them from `index`), and the release
+# `cef-<version>-codecs` that holds the codec-enabled build releases use (docs/cef-codecs.md, docs/cef-update.md).
+version = "158.0.7"
 distribution = "minimal"
 index = "https://cef-builds.spotifycdn.com/index.json"
-# cef-dll-sys resolves each target's archive and validates its hash against this index.
+# cef-dll-sys resolves each target's archive and validates its hash against this index. A custom index
+# (CEF_DOWNLOAD_URL, or `packaging/build.py --cef-dist`) is read the same way and must list this version.

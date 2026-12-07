@@ -14,13 +14,13 @@ python3 packaging/build.py
 
 | OS | Launch |
 |---|---|
-| macOS | Open `target/SID.app`. The builder includes the framework and helper apps and verifies the signature: ad hoc, or with `SID_SIGN_IDENTITY` set to a Developer ID Application identity, signed with the hardened runtime and the helpers' entitlements (`packaging/macos/entitlements.py`). With `SID_NOTARY_PROFILE` also set to a `notarytool` keychain profile, the app is notarized and stapled. |
+| macOS | Open `target/SID.app`, or open `target/dist/<version>/SID-macos-<arch>.dmg` and drag Sid onto Applications. The builder includes the framework and helper apps and verifies the signature: ad hoc, or with `SID_SIGN_IDENTITY` set to a Developer ID Application identity, signed with the hardened runtime and the helpers' entitlements (`packaging/macos/entitlements.py`). With `SID_NOTARY_PROFILE` also set to a `notarytool` keychain profile, the app is notarized and stapled. |
 | Windows | Run `target/SID-windows/SID.exe`. The package uses CEF's Windows executable to provide its Chromium sandbox broker. |
 | Linux | Run `target/SID-linux/sid`. The folder carries the CEF runtime files next to the executable. Use a graphical Wayland or X11 session with Chromium's sandbox available. |
 
 On Linux install your distribution's GPUI dependencies for X11/Wayland, Vulkan, ALSA, fontconfig, and xkbcommon, plus the shared libraries required by CEF. On Windows install the MSVC developer tools and Windows SDK. On macOS install Xcode and its Metal toolchain.
 
-Each build also writes release archives to `target/dist/<version>/`: `SID-macos-<arch>.zip`, `SID-windows-<arch>.zip` and `SID-linux-<arch>.tar.gz`, plus `SHA256SUMS`. Publish them as assets of a GitHub release tagged with the version in `Cargo.toml`. Packaged builds check that release from **Settings > About > Check** and can install it in place. Development builds are never replaced, and nothing is checked in the background.
+Each build also writes release archives to `target/dist/<version>/`: `SID-macos-<arch>.dmg` (drag Sid onto Applications), `SID-macos-<arch>.zip`, `SID-windows-<arch>.zip` and `SID-linux-<arch>.tar.gz`, plus `SHA256SUMS`. The in-app updater installs the zip; the disk image is for installing by hand. Publish them, with `SHA256SUMS.sig` (the Ed25519 signature `packaging/sign_release.py` makes), as assets of a GitHub release tagged with the version in `Cargo.toml`; `docs/release.md` has the steps. Packaged builds check that release from **Settings > About > Check** and can install it in place. A build made with `SID_UPDATE_PUBLIC_KEY` refuses a release that the matching private key did not sign; one made without it checks no signature, and About says so. Development builds are never replaced. **Check for updates automatically** in About is off by default; when on, it only looks, at most once a day.
 
 Set `SID_DATA_DIR` to use a separate desktop profile for testing. The app stores session state and Chromium data under that directory. A first run starts with the start page and an empty library; set `SID_DEMO=1` for that run to get sample tabs and bookmarks instead. Visit history keeps 10,000 pages in `history.jsonl` beside each profile's `browser.json`. Desktop keyboard shortcuts include the platform modifier with **L** for the address bar, **T** for a new tab, **W** to close a tab, **R** to reload (with **Shift** to skip the cache), **P** to print, **1**–**8** for a tab by its place and **9** for the last tab, and **comma** for Settings (`sid://settings`). Use **Ctrl+Tab** to cycle tabs. Long press or right-click Back or Forward for the list of pages that way.
 
@@ -47,9 +47,20 @@ The Agent Panel uses `sid-harness` and sends your prompt and the current page's 
 ## Development
 
 ```sh
-cargo test --locked -p browser-core -p mobile-bridge
+cargo test --locked -p browser-core -p mobile-bridge -p memory-vault -p proxy-relay
 cargo fmt --all -- --check
-cargo clippy --locked -p browser-core -p mobile-bridge --all-targets -- -D warnings
+cargo clippy --locked -p browser-core -p mobile-bridge -p memory-vault -p proxy-relay --all-targets -- -D warnings
+cargo check --locked -p engine-cef --features check-only
 ```
 
-Run the historical feasibility example with `cargo run -p desktop --example render_probe`. See [the architecture](docs/architecture.md) for page ownership and [the feasibility notes](docs/FEASIBILITY.md) for the original probe.
+[CI](.github/workflows/ci.yml) runs these on every push, the engine check on Ubuntu, macOS and Windows (it needs no CEF SDK and catches a compile break that only one system shows), and builds the release archives on a version tag. [`docs/cef-update.md`](docs/cef-update.md) says how the browser engine is kept current.
+
+Performance suites run the packaged Sid app. One command builds that app, then runs cold startup, warm startup, Speedometer 3.1, MotionMark 1.3.1, and JetStream 3.0. Each suite lives in its own folder under `benches/` and records the display refresh rate. Leave the Sid window in front while a page suite is running. Results go to `target/sid-bench/report.json`.
+
+```sh
+cargo run -p sid-bench --release
+cargo run -p sid-bench --release -- startup-cold
+cargo run -p sid-bench --release -- --no-build motionmark
+```
+
+See [the architecture](docs/architecture.md) for page ownership and [the feasibility notes](docs/FEASIBILITY.md) for how the desktop window hosts a page.

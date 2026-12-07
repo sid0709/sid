@@ -11,7 +11,10 @@ impl BrowserWindow {
             return;
         };
         if self.full_agent || self.tabs.active().is_none_or(|tab| tab.id != tab_id) {
-            self.stop_agent("Stopped because the active tab changed.", cx);
+            self.stop_agent(
+                crate::locale::t("Stopped because the active tab changed."),
+                cx,
+            );
             return;
         }
         let mut updated = false;
@@ -20,7 +23,7 @@ impl BrowserWindow {
                 Ok(event) => event,
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    self.stop_agent("Sid’s connection to the task closed.", cx);
+                    self.stop_agent(crate::locale::t("Sid’s connection to the task closed."), cx);
                     break;
                 }
             };
@@ -32,19 +35,23 @@ impl BrowserWindow {
                     updated = true;
                 }
                 Some(Event::Resources(events)) => {
-                    for event in events {
+                    for event in events.into_iter().filter(|event| event.purpose.is_none()) {
                         self.sidebar.append(Entry::Activity(format!(
                             "{} · {}",
                             event.title,
                             match event.status {
-                                sid_harness::resource::ResourceStatus::Opened => "Opened",
-                                sid_harness::resource::ResourceStatus::Started => "Running",
-                                sid_harness::resource::ResourceStatus::Succeeded => "Succeeded",
-                                sid_harness::resource::ResourceStatus::Failed => "Failed",
+                                sid_harness::resource::ResourceStatus::Opened =>
+                                    crate::locale::t("Opened"),
+                                sid_harness::resource::ResourceStatus::Started =>
+                                    crate::locale::t("Running"),
+                                sid_harness::resource::ResourceStatus::Succeeded =>
+                                    crate::locale::t("Succeeded"),
+                                sid_harness::resource::ResourceStatus::Failed =>
+                                    crate::locale::t("Failed"),
                             }
                         )));
+                        updated = true;
                     }
-                    updated = true;
                 }
                 Some(Event::Plan(_)) => {}
                 Some(Event::Question(question)) if ask::asks_detail(&question) => {

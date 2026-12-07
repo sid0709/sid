@@ -8,6 +8,12 @@ pub enum PageInteraction {
         origin: String,
         values: BTreeMap<String, String>,
     },
+    /// Probe the focused email field, or fill the same field when alias creation completes.
+    EmailAlias {
+        world: i64,
+        origin: String,
+        address: Option<String>,
+    },
     WatchLasso {
         world: i64,
         origin: String,
@@ -63,6 +69,21 @@ pub enum PageInteraction {
         x: i32,
         y: i32,
     },
+    /// A script of Sid's own (`RECORD`, `REPLAY`), run in Sid's isolated world with its input. The
+    /// page cannot see the world, so what the script keeps and answers is out of its reach.
+    Script {
+        world: i64,
+        source: &'static str,
+        input: Value,
+    },
+}
+
+impl PageInteraction {
+    /// Records what the person does on a page, as steps (`record.js`).
+    pub const RECORD: &'static str = include_str!("record.js");
+    /// Finds a recorded step's control again, shows it, and waits for the person where a step is
+    /// theirs to do (`replay.js`).
+    pub const REPLAY: &'static str = include_str!("replay.js");
 }
 
 impl PageInteraction {
@@ -76,6 +97,15 @@ impl PageInteraction {
                 origin,
                 values,
             } => (world, include_str!("fill.js"), json!([origin, values])),
+            Self::EmailAlias {
+                world,
+                origin,
+                address,
+            } => (
+                world,
+                include_str!("email_alias.js"),
+                json!([origin, address]),
+            ),
             Self::WatchLasso {
                 world,
                 origin,
@@ -136,6 +166,11 @@ impl PageInteraction {
                 include_str!("pick_element.js"),
                 json!([origin, x, y]),
             ),
+            Self::Script {
+                world,
+                source,
+                input,
+            } => (world, source, input),
         };
         (
             "Runtime.evaluate",

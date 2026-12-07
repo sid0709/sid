@@ -31,11 +31,27 @@ pub(super) async fn poll_engine(
         }
         // CEF may deliver AppKit callbacks while pumping, outside the GPUI borrow.
         pump.run();
+        // An address of Sid's own that a launcher of a web app hands over (macOS) is the app to
+        // open and its profile; the rest are links to open as tabs.
+        let mut apps = Vec::new();
         let addresses: Vec<_> = incoming_urls
             .try_iter()
             .flatten()
-            .filter_map(|address| browser_core::web_address(&address))
+            .filter_map(|address| {
+                if let Some(app) = browser_core::web_apps::from_launch_address(&address) {
+                    apps.push(app);
+                    return None;
+                }
+                browser_core::web_address(&address)
+            })
             .collect();
+        for (address, profile) in apps {
+            let _ = cx.update(|cx| {
+                if let Err(error) = super::web_apps::launch(profile, &address, cx) {
+                    eprintln!("Sid: could not open the app: {error}");
+                }
+            });
+        }
         if !addresses.is_empty() {
             let _ = cx.update(|cx| {
                 let id = directory(cx).last_used;
@@ -54,9 +70,20 @@ pub(super) async fn poll_engine(
         // What other programs asked, when the person lets them use Sid.
         #[cfg(unix)]
         let _ = cx.update(super::control::poll);
+        // What the person chose in the notification-area icon's menu.
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        let _ = cx.update(super::tray::poll);
+        // The taskbar button's jump list follows the last-used profile's closed tabs.
+        #[cfg(target_os = "windows")]
+        let _ = cx.update(super::jump_list::poll);
     }
     // A launch now goes unconfirmed, so it starts on its own once this Sid has quit.
     drop(launches);
+    let _ = cx.update(|cx| {
+        for store in cx.global::<Profiles>().stores.values().filter_map(std::rc::Weak::upgrade) {
+            store.stop_history_capture();
+        }
+    });
     let _ = cx.update(close_windows);
     let _ = cx.update(|cx| cx.global::<AgentHub>().flush());
     let deadline = Instant::now() + Duration::from_secs(4);
@@ -76,8 +103,8 @@ fn close_windows(cx: &mut App) {
     crate::vault::flush_all(cx);
     for handle in cx.windows() {
         if let Some(browser) = handle.downcast::<BrowserWindow>() {
-            let _ = browser.update(cx, |browser, window, _| {
-                browser.prepare_to_close(true);
+            let _ = browser.update(cx, |browser, window, cx| {
+                browser.prepare_to_close(true, cx);
                 window.remove_window();
             });
         } else {

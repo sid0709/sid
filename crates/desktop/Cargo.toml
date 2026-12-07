@@ -15,14 +15,24 @@ name = "sid"
 path = "src/main.rs"
 
 [dependencies]
+account.workspace = true
 agent-home.workspace = true
 browser-core.workspace = true
 dirs = "5"
 engine-cef.workspace = true
 memory-vault.workspace = true
+# Windows and Linux system integration. Both crates are pure Rust and exist on every host (a call
+# that does not apply returns `Unsupported`), so the glue in `desktop` that uses them is
+# type-checked and tested on the Mac as well.
+platform-linux.workspace = true
+platform-windows.workspace = true
+profile-sync.workspace = true
 proxy-relay.workspace = true
+tor-host.workspace = true
 gpui.workspace = true
 base64 = "0.22"
+# A one-shot answer from a thread to the window: Touch ID on the Mac, Windows Hello on Windows.
+futures = "0.3"
 getrandom = "0.4"
 ring = "0.17"
 zeroize = "1"
@@ -49,6 +59,9 @@ qrcode = "0.15"
 # TestAppContext and VisualTestContext: a window that takes simulated mouse events.
 gpui = { workspace = true, features = ["test-support"] }
 
+[build-dependencies]
+cc = "1"
+
 [target.'cfg(unix)'.dependencies]
 # The control socket: which process and user is on its other end.
 libc = "0.2"
@@ -56,7 +69,6 @@ libc = "0.2"
 [target.'cfg(target_os = "macos")'.dependencies]
 block = "0.1.6"
 cocoa = "=0.26.0"
-futures = "0.3"
 objc = "0.2"
 security-framework = "3.7"
 

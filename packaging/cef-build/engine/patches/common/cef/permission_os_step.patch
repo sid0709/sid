@@ -1,0 +1,184 @@
+diff --git libcef/browser/permission_prompt.cc libcef/browser/permission_prompt.cc
+--- libcef/browser/permission_prompt.cc
++++ libcef/browser/permission_prompt.cc
+@@ -8,7 +8,9 @@
+ #include "base/memory/weak_ptr.h"
+ #include "base/notreached.h"
+ #include "cef/libcef/browser/browser_host_base.h"
++#include "chrome/browser/permissions/system/system_permission_settings.h"
+ #include "chrome/browser/ui/permission_bubble/permission_prompt.h"
++#include "components/permissions/embedded_permission_prompt_flow_model.h"
+ #include "components/permissions/permission_request.h"
+ #include "components/permissions/resolvers/permission_prompt_options.h"
+ 
+@@ -170,6 +172,152 @@ class CefPermissionPrompt : public permissions::PermissionPrompt {
+   base::WeakPtrFactory<CefPermissionPrompt> weak_ptr_factory_{this};
+ };
+ 
++// Sid: the second step of a page's permission element (`<usermedia>`,
++// `<geolocation>`), which is the operating system's own permission.
++//
++// The element asks in two steps: the site's permission and then, when the
++// system has not allowed the browser the camera, the microphone or the
++// location yet, the system's. The second step is another prompt for the very
++// requests of the first, whose callbacks the first step's Accept has run
++// already (`PermissionRequestManager::CurrentRequestsDecided` calls
++// `AdvanceOrFinalizeEmbeddedPromptFlow`, which recreates the view, and not
++// `FinalizeCurrentRequests`). Chrome's own prompt, EmbeddedPermissionPrompt,
++// does that step itself. CefPermissionPrompt handed it to the client like the
++// first, and a client that answered Accept ran
++// `PermissionRequest::PermissionGranted` on a callback that was gone:
++// `CHECK(!holder_.is_null())` aborted the browser (Sid 2.6.1, Google Meet,
++// three times on 2026-11-21; the reference browser's #147).
++//
++// This does what Chrome's prompt does, with no view of its own:
++// - kOsPrompt: the system is asked for each permission it can still be asked
++//   for. When every answer is in, the manager is told to go on, and it works
++//   out the next step from them (done, or kOsSystemSettings).
++// - kOsSystemSettings: the system has refused the browser. Chrome shows a
++//   button that opens the system's settings. Here the pane of the first
++//   permission the system refuses opens at once, with no button, and the
++//   requests are ignored, as those of a prompt closed unanswered are: the
++//   person turns the switch on there and presses the page's button again.
++class CefOsPermissionPrompt : public permissions::PermissionPrompt {
++ public:
++  using Variant = permissions::EmbeddedPermissionPromptFlowModel::Variant;
++
++  CefOsPermissionPrompt(Delegate* delegate, Variant variant)
++      : delegate_(delegate), variant_(variant) {
++    DCHECK(delegate_);
++    // Not from here: the manager does not hold this prompt until the factory
++    // that made it returns, and what follows can make it recreate the view.
++    CEF_POST_TASK(CEF_UIT, base::BindOnce(&CefOsPermissionPrompt::Start,
++                                          weak_ptr_factory_.GetWeakPtr()));
++  }
++
++  CefOsPermissionPrompt(const CefOsPermissionPrompt&) = delete;
++  CefOsPermissionPrompt& operator=(const CefOsPermissionPrompt&) = delete;
++
++  // The manager destroys the prompt when it moves on or the page goes away. An
++  // answer of the system that comes after that finds the weak pointer empty.
++  ~CefOsPermissionPrompt() override { CEF_REQUIRE_UIT(); }
++
++  // PermissionPrompt methods:
++  bool UpdateAnchor() override { return true; }
++  TabSwitchingBehavior GetTabSwitchingBehavior() override {
++    return TabSwitchingBehavior::kKeepPromptAlive;
++  }
++  permissions::PermissionPromptDisposition GetPromptDisposition()
++      const override {
++    return variant_ == Variant::kOsPrompt
++               ? permissions::PermissionPromptDisposition::MAC_OS_PROMPT
++               : permissions::PermissionPromptDisposition::CUSTOM_MODAL_DIALOG;
++  }
++  std::optional<gfx::Rect> GetViewBoundsInScreen() const override {
++    return std::nullopt;
++  }
++  std::vector<permissions::ElementAnchoredBubbleVariant> GetPromptVariants()
++      const override {
++    return {};
++  }
++  std::optional<permissions::feature_params::PermissionElementPromptPosition>
++  GetPromptPosition() const override {
++    return std::nullopt;
++  }
++  // Not a prompt the person is asked in: nothing of it is recorded as one.
++  bool IsAskPrompt() const override { return false; }
++
++ private:
++  void Start() {
++    CEF_REQUIRE_UIT();
++
++    if (variant_ == Variant::kOsSystemSettings) {
++      // The system asks only once: after a refusal its settings are the only
++      // place that allows the browser. Chrome shows a button for them; the
++      // pane opens at once here. The element's request needs the person's own
++      // press, so a page cannot make this open on its own.
++      for (const auto& request : delegate_->Requests()) {
++        const ContentSettingsType type = request->GetContentSettingsType();
++        if (system_permission_settings::IsDenied(type)) {
++          system_permission_settings::OpenSystemSettings(
++              delegate_->GetAssociatedWebContents(), type);
++          // This destroys the prompt: nothing here may touch it afterwards.
++          const PromptOptions prompt_options(std::monostate{});
++          delegate_->Ignore(prompt_options);
++          return;
++        }
++      }
++      // None is refused any more (it was allowed since the variant was worked
++      // out): the manager works out the next step again, as Chrome does when
++      // its settings screen finds the permissions no longer denied.
++      delegate_->AdvanceOrFinalizeEmbeddedPromptFlow();
++      return;
++    }
++
++    for (const auto& request : delegate_->Requests()) {
++      const ContentSettingsType type = request->GetContentSettingsType();
++      if (system_permission_settings::CanPrompt(type)) {
++        asked_.push_back(type);
++      }
++    }
++    if (asked_.empty()) {
++      // Answered since the variant was worked out: the manager works out the
++      // next step again.
++      delegate_->AdvanceOrFinalizeEmbeddedPromptFlow();
++      return;
++    }
++
++    // An answer that comes at once ends this prompt, and with it `asked_`.
++    const std::vector<ContentSettingsType> to_ask = asked_;
++    const base::WeakPtr<CefOsPermissionPrompt> self =
++        weak_ptr_factory_.GetWeakPtr();
++    for (const ContentSettingsType type : to_ask) {
++      system_permission_settings::Request(
++          type, base::BindOnce(&CefOsPermissionPrompt::OnAnswered, self));
++      if (!self) {
++        return;
++      }
++    }
++  }
++
++  // The system's answer to one of the requests.
++  void OnAnswered() {
++    CEF_REQUIRE_UIT();
++
++    // The system does not always decide when it is asked (its dialog can stay
++    // open): the manager goes on once every permission asked for is decided.
++    for (const ContentSettingsType type : asked_) {
++      if (system_permission_settings::CanPrompt(type)) {
++        return;
++      }
++    }
++    // This destroys the prompt: nothing here may touch it afterwards.
++    delegate_->AdvanceOrFinalizeEmbeddedPromptFlow();
++  }
++
++  // |delegate_| is the PermissionRequestManager, which owns this object.
++  const raw_ptr<Delegate> delegate_;
++  const Variant variant_;
++  std::vector<ContentSettingsType> asked_;
++
++  base::WeakPtrFactory<CefOsPermissionPrompt> weak_ptr_factory_{this};
++};
++
+ // |notify_delegate| will be false if called from the CefPermissionPrompt
+ // destructor.
+ void ExecuteResult(CefRefPtr<CefBrowserHostBase> browser,
+@@ -283,6 +431,17 @@ std::unique_ptr<permissions::PermissionPrompt> CreatePermissionPromptImpl(
+ 
+     if (auto client = browser->GetClient()) {
+       if (auto handler = client->GetPermissionHandler()) {
++        // Sid: the second step of a permission element's flow is not the
++        // client's to answer; see CefOsPermissionPrompt.
++        if (auto* flow = delegate->GetEmbeddedPromptFlowModel()) {
++          const auto variant = flow->prompt_variant();
++          if (variant == CefOsPermissionPrompt::Variant::kOsPrompt ||
++              variant == CefOsPermissionPrompt::Variant::kOsSystemSettings) {
++            *default_handling = false;
++            return std::make_unique<CefOsPermissionPrompt>(delegate, variant);
++          }
++        }
++
+         auto permission_prompt =
+             std::make_unique<CefPermissionPrompt>(delegate);
+ 

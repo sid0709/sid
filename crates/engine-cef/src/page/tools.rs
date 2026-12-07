@@ -4,6 +4,17 @@ use cef::*;
 use super::Page;
 
 impl Page {
+    pub(crate) fn history_text(
+        &self,
+        address: &str,
+        script: &str,
+    ) -> Option<std::sync::mpsc::Receiver<String>> {
+        if self.closing {
+            return None;
+        }
+        crate::history_text::request(&self.browser, address, script)
+    }
+
     pub(crate) fn set_audio_muted(&self, muted: bool) {
         if let Some(host) = self.host()
             && (host.is_audio_muted() != 0) != muted
@@ -12,18 +23,24 @@ impl Page {
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
-    pub(crate) fn inspect(&self, x: i32, y: i32) -> std::io::Result<()> {
+    /// Chromium's own Developer Tools window, which is what CEF makes when it is asked for the
+    /// tools: the way out when the docked ones do not come up, and the way on a system that does
+    /// not dock them. CEF 156 gives no docking of its own on any system.
+    pub(crate) fn open_devtools_window(&self, point: Option<(i32, i32)>) {
         if let Some(host) = self.host() {
             #[cfg(target_os = "windows")]
-            let mut window =
-                WindowInfo::default().set_as_popup(Default::default(), "Developer Tools");
+            let window = WindowInfo {
+                runtime_style: RuntimeStyle::ALLOY,
+                ..WindowInfo::default().set_as_popup(Default::default(), "Developer Tools")
+            };
             #[cfg(not(target_os = "windows"))]
-            let mut window = WindowInfo::default();
-            window.runtime_style = RuntimeStyle::ALLOY;
-            host.show_dev_tools(Some(&window), None, None, Some(&Point { x, y }));
+            let window = WindowInfo {
+                runtime_style: RuntimeStyle::ALLOY,
+                ..Default::default()
+            };
+            let at = point.map(|(x, y)| Point { x, y });
+            host.show_dev_tools(Some(&window), None, None, at.as_ref());
         }
-        Ok(())
     }
 
     pub(crate) fn download(&self, address: &str) -> bool {
@@ -82,5 +99,41 @@ wrap_string_visitor! {
                 let _ = self.send.send(value.to_string());
             }
         }
+    }
+}
+
+/// Where Sid does not dock Developer Tools beside the page (Linux, whose pages are painted by the
+/// window itself): Chromium's own window opens, and there is nothing to place.
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+impl Page {
+    pub(crate) fn devtools_open(&self) -> bool {
+        self.host().is_some_and(|host| host.has_dev_tools() != 0)
+    }
+
+    pub(crate) fn open_devtools(
+        &mut self,
+        _panel: crate::devtools::DevToolsPanel,
+        point: Option<(i32, i32)>,
+    ) -> std::io::Result<()> {
+        self.resume();
+        self.open_devtools_window(point);
+        Ok(())
+    }
+
+    pub(crate) fn pick_element(&mut self) -> std::io::Result<()> {
+        self.open_devtools(crate::devtools::DevToolsPanel::Elements, None)
+    }
+
+    pub(crate) fn close_devtools(&mut self) {
+        if let Some(host) = self.host() {
+            host.close_dev_tools();
+        }
+    }
+
+    pub(crate) fn place_devtools(
+        &mut self,
+        _bounds: Option<crate::Viewport>,
+    ) -> std::io::Result<()> {
+        Ok(())
     }
 }

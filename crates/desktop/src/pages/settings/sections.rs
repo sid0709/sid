@@ -5,8 +5,14 @@ use super::{
 
 pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> String {
     match id {
-        "agent" => super::ai_features::ai_features(snap) + &agent::agent(snap),
+        "agent" => {
+            super::ai_features::ai_features(snap)
+                + &agent::agent(snap)
+                + &super::schedules::page(snap)
+                + &super::routines::page(snap)
+        }
         "profiles" => super::profiles::page(snap),
+        "account" => super::account::page(snap),
         "memory" => super::vault::page(snap),
         "sign-in" => super::autofill::sign_in(snap),
         "autofill" => super::autofill::autofill(snap),
@@ -20,17 +26,22 @@ pub(super) fn section(id: &str, url: &InternalUrl, snap: &PageSnapshot) -> Strin
         "defaultBrowser" => browsing::default_browser(snap),
         "onStartup" => browsing::startup(snap),
         "start-page" => start_page(snap),
+        "webapps" => super::web_apps::page(snap),
         "privacy" => privacy(snap),
         "history" => super::library::history(url, snap),
         "bookmarks" => super::library::bookmarks(url, snap),
+        "collections" => super::collections::page(snap),
+        "annotations" => super::annotations::page(snap),
         "content" => site_settings(url, snap),
         "performance" => super::performance::page(snap),
         "downloads" => super::downloads::page(snap),
         "languages" => super::languages::page(snap),
+        "tor" => super::tor::page(snap),
+        "gestures" => super::gestures::page(snap),
         "accessibility" => super::accessibility::page(snap),
         "system" => system::system(snap),
         "reset" => system::reset(),
-        "help" => about_sid(),
+        "help" => about_sid(snap),
         _ => String::new(),
     }
 }

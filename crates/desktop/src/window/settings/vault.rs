@@ -68,6 +68,7 @@ impl BrowserWindow {
         };
         let vault = watch.vault.clone();
         let taken = std::mem::take(&mut watch.taken);
+        self.refresh_agent_memories(cx);
         let others = self.other_vaults(cx);
         let state = vaults::view(vault.read(cx).store(), &self.profile_name(cx), &others);
         self.internal_pages
@@ -189,7 +190,7 @@ impl BrowserWindow {
             files: !folders,
             directories: folders,
             multiple: true,
-            prompt: Some("Import".into()),
+            prompt: Some(crate::locale::t("Import").into()),
         });
         cx.spawn_in(window, async move |_, cx| {
             let Ok(Ok(Some(paths))) = picker.await else {

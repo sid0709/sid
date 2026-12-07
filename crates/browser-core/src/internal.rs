@@ -114,7 +114,13 @@ fn parse(input: &str) -> Option<InternalUrl> {
         return None;
     }
     let query = url.query().unwrap_or("");
-    if query.len() > 200
+    // The warning page about a dangerous site carries the address it stands for.
+    let limit = if host == "warning" {
+        crate::threats::WARNING_QUERY_LIMIT
+    } else {
+        200
+    };
+    if query.len() > limit
         || query
             .bytes()
             .any(|byte| byte.is_ascii_whitespace() || byte < 0x20)

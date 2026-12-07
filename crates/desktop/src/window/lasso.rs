@@ -92,18 +92,18 @@ impl BrowserWindow {
                         } else if !area {
                             drop(window.prompt(
                                 PromptLevel::Info,
-                                "Select some text first",
+                                crate::locale::t("Select some text first"),
                                 None,
-                                &["OK"],
+                                &[crate::locale::t("OK")],
                                 cx,
                             ));
                         }
                     }
                     Err(error) => drop(window.prompt(
                         PromptLevel::Info,
-                        "Could not read the selection",
+                        crate::locale::t("Could not read the selection"),
                         Some(&error),
-                        &["OK"],
+                        &[crate::locale::t("OK")],
                         cx,
                     )),
                 }

@@ -1,8 +1,10 @@
-#[cfg(target_os = "linux")]
+// The Linux and Windows modules only call `platform_linux` and `platform_windows`, which exist on
+// every host, so tests build them everywhere: the Mac type-checks them too.
+#[cfg(any(target_os = "linux", test))]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", test))]
 mod windows;
 
 #[cfg(target_os = "linux")]
@@ -20,12 +22,33 @@ use zeroize::Zeroizing;
 
 const SERVICE: &str = "org.sid.browser.private-data";
 const PROXY_SERVICE: &str = "org.sid.browser.proxy";
+const CRASH_SERVICE: &str = "org.sid.browser.crash-reports";
 static CREATION: Mutex<()> = Mutex::new(());
 
 /// A folder's name in the credential store: a fingerprint of its path.
 fn folder_account(path: &Path) -> Result<String, String> {
     let name = path.canonicalize().map_err(|error| error.to_string())?;
     Ok(URL_SAFE_NO_PAD.encode(digest(&SHA256, name.as_os_str().as_encoded_bytes())))
+}
+
+pub(crate) fn crash_key(root: &Path) -> Result<Option<Zeroizing<String>>, String> {
+    let account = folder_account(root)?;
+    system::read(CRASH_SERVICE, &account)?
+        .map(|secret| {
+            String::from_utf8(secret)
+                .map(Zeroizing::new)
+                .map_err(|_| "The crash report key is invalid.".into())
+        })
+        .transpose()
+}
+
+pub(crate) fn set_crash_key(root: &Path, key: &str) -> Result<(), String> {
+    system::save(
+        CRASH_SERVICE,
+        &folder_account(root)?,
+        "Sid crash report key",
+        key.as_bytes(),
+    )
 }
 
 /// The password of a profile's proxy, kept apart from the profile's settings; empty when
@@ -82,4 +105,58 @@ pub(super) fn load(path: &Path, create: bool) -> Result<Zeroizing<[u8; 32]>, Str
         text.as_bytes(),
     )?;
     Ok(key)
+}
+
+const ACCOUNT_SERVICE: &str = "org.sid.browser.account";
+
+pub(crate) fn account_session(folder: &Path) -> account::Result<Option<Zeroizing<Vec<u8>>>> {
+    let profile = folder_account(folder).map_err(account::Error::Store)?;
+    system::read(ACCOUNT_SERVICE, &profile)
+        .map(|secret| secret.map(Zeroizing::new))
+        .map_err(account::Error::Store)
+}
+
+pub(crate) fn set_account_session(folder: &Path, value: Option<&[u8]>) -> account::Result<()> {
+    let profile = folder_account(folder).map_err(account::Error::Store)?;
+    match value {
+        Some(secret) => system::save(ACCOUNT_SERVICE, &profile, "Sid account session", secret),
+        None => system::delete(ACCOUNT_SERVICE, &profile),
+    }
+    .map_err(account::Error::Store)
+}
+
+const WEB_RISK_SERVICE: &str = "org.sid.browser.web-risk";
+
+pub(crate) fn valid_web_risk_key(key: &str) -> bool {
+    (16..=512).contains(&key.len())
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+pub(crate) fn web_risk_key(folder: &Path) -> Result<Option<Zeroizing<String>>, String> {
+    let profile = folder_account(folder)?;
+    let Some(bytes) = system::read(WEB_RISK_SERVICE, &profile)? else {
+        return Ok(None);
+    };
+    let bytes = Zeroizing::new(bytes);
+    let key = std::str::from_utf8(&bytes)
+        .ok()
+        .filter(|key| valid_web_risk_key(key))
+        .ok_or_else(|| "Invalid Google Web Risk key in credential store".to_owned())?;
+    Ok(Some(Zeroizing::new(key.to_owned())))
+}
+
+pub(crate) fn set_web_risk_key(folder: &Path, key: Option<&str>) -> Result<(), String> {
+    let profile = folder_account(folder)?;
+    match key {
+        Some(key) if valid_web_risk_key(key) => system::save(
+            WEB_RISK_SERVICE,
+            &profile,
+            "Sid Google Web Risk API key",
+            key.as_bytes(),
+        ),
+        Some(_) => Err("Invalid Google Web Risk key".into()),
+        None => system::delete(WEB_RISK_SERVICE, &profile),
+    }
 }

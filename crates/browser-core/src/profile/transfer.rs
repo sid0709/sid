@@ -1,9 +1,16 @@
-use std::collections::HashSet;
+mod settings;
+
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
+pub use settings::{ImportMode, ProfileSettings, TransferCounts};
+
 use crate::{Bookmark, HISTORY_LIMIT, Link, NEW_TAB, Profile, web_address};
 
+/// What a profile's archive holds. A sync carries the library alone; a copy a person exports
+/// carries the settings and the keys they gave the browser's commands as well, and an archive
+/// without them is read as one that has none.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProfileTransfer {
@@ -11,6 +18,11 @@ pub struct ProfileTransfer {
     history: Vec<Link>,
     reading_list: Vec<Link>,
     shortcuts: Vec<Link>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    settings: Option<ProfileSettings>,
+    /// Command name → keys. They are the app's, one set for every profile.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    key_shortcuts: BTreeMap<String, String>,
 }
 
 impl ProfileTransfer {
@@ -21,6 +33,7 @@ impl ProfileTransfer {
             history: profile.history.clone(),
             reading_list: profile.reading_list.clone(),
             shortcuts: profile.shortcuts.clone(),
+            ..Self::default()
         });
         transfer
     }
@@ -93,13 +106,30 @@ fn merge_bookmarks(target: &mut Vec<Bookmark>, incoming: &[Bookmark]) {
     }
 }
 
+/// What makes a link the same as another: its address, and for a text or a picture clipped from
+/// the page, which text or picture, so that two clips of one page are two links.
+fn link_key(link: &Link) -> String {
+    match &link.clip {
+        Some(clip) if clip.kind != super::ClipKind::Page => {
+            format!(
+                "{}\n{}\n{}\n{}",
+                link.url,
+                clip.kind.key(),
+                clip.text,
+                clip.image
+            )
+        }
+        _ => link.url.clone(),
+    }
+}
+
 fn merge_links(target: &mut Vec<Link>, source: &[Link], limit: usize) {
-    let mut seen: HashSet<String> = target.iter().map(|link| link.url.clone()).collect();
+    let mut seen: HashSet<String> = target.iter().map(link_key).collect();
     for link in source.iter().filter_map(validate) {
         if target.len() >= limit {
             break;
         }
-        if seen.insert(link.url.clone()) {
+        if seen.insert(link_key(&link)) {
             target.push(link);
         }
     }
@@ -110,9 +140,16 @@ fn validate(link: &Link) -> Option<Link> {
         return None;
     }
     let url = web_address(&link.url)?;
+    // A clip is data of the library like the title: a picture's address must be a web address,
+    // and the text and the note stay within the limits a collection keeps.
+    let clip = match &link.clip {
+        Some(clip) => Some(super::collections::validated(clip)?),
+        None => None,
+    };
     (url != NEW_TAB).then(|| Link {
         title: link.title.clone(),
         url,
         visited_at: link.visited_at,
+        clip,
     })
 }

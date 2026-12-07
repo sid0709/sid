@@ -51,9 +51,7 @@ impl Engine {
         if self.secondary == Some(id) {
             self.secondary = None;
         }
-        if self.background == Some(id) {
-            self.background = None;
-        }
+        self.background.remove(&id);
         if let Some(page) = self.pages.remove(&id) {
             target.pages.insert(target_id, page);
             if let Some(name) = self.containers.remove(&id) {

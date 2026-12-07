@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tabs from other devices and Send to device. Shown only when sync is built in. Every name starts with sync_. -->
+<resources>
+    <string name="sync_account">Sid account</string>
+    <string name="sync_server">Server address</string>
+    <string name="sync_email">Email</string>
+    <string name="sync_password">Password</string>
+    <string name="sync_new_password">New password</string>
+    <string name="sync_sign_in">Sign in</string>
+    <string name="sync_sign_out">Sign out</string>
+    <string name="sync_create_account">Create an account</string>
+    <string name="sync_recover_account">Recover account</string>
+    <string name="sync_account_failed">Sid could not complete this action. Check your connection and account details, then try again.</string>
+    <string name="sync_recovery_key">Recovery key</string>
+    <string name="sync_recovery_keep">Save this key somewhere safe. Sid shows it once and uses it to recover your account.</string>
+    <string name="sync_recovery_saved">I saved it</string>
+    <string name="sync_copy_key">Copy key</string>
+    <string name="sync_share_tabs">Sync open tabs</string>
+    <string name="sync_share_tabs_detail">Share your regular tabs with other devices on this Sid account.</string>
+    <string name="sync_library_bookmarks">Sync bookmarks</string>
+    <string name="sync_library_history">Sync browsing history</string>
+    <string name="sync_library_reading_list">Sync reading list</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_received_notifications">Notify me about received tabs</string>
+    <string name="sync_received_title">Received tabs</string>
+    <string name="sync_received_empty">No tabs have been sent to this device.</string>
+    <string name="sync_received_notification">Open your Sid account to see the tabs you received.</string>
+    <string name="sync_dismiss_received">Dismiss</string>
+    <string name="sync_remote_tabs_title">Tabs from your other devices</string>
+    <string name="sync_refresh">Refresh</string>
+    <string name="sync_not_signed_in">Sign in to Sid to see the tabs open on your other devices.</string>
+    <string name="sync_no_tabs">No tabs are open on your other devices.</string>
+    <string name="sync_device_unknown_name">Other device</string>
+
+    <string name="sync_send_title">Send to device</string>
+    <string name="sync_send_not_signed_in">Sign in to Sid to send pages to your other devices.</string>
+    <string name="sync_send_no_devices">No other devices were found. Sign in to Sid on another device to send pages to it.</string>
+    <string name="sync_device_kind_phone">Phone</string>
+    <string name="sync_device_kind_tablet">Tablet</string>
+    <string name="sync_device_kind_desktop">Computer</string>
+    <string name="sync_send_done">Sent to %1$s</string>
+    <string name="sync_send_error_not_signed_in">You are not signed in.</string>
+    <string name="sync_send_error_unavailable">Sending is not available right now.</string>
+    <string name="sync_send_error_failed">The page could not be sent. Try again.</string>
+</resources>

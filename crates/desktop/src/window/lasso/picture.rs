@@ -51,9 +51,9 @@ impl BrowserWindow {
                 } else {
                     drop(window.prompt(
                         PromptLevel::Info,
-                        "Could not capture the selected area",
+                        crate::locale::t("Could not capture the selected area"),
                         None,
-                        &["OK"],
+                        &[crate::locale::t("OK")],
                         cx,
                     ));
                 }

@@ -50,9 +50,9 @@ impl BrowserWindow {
                     if page.is_current(browser) {
                         drop(window.prompt(
                             PromptLevel::Info,
-                            "Autofill",
-                            Some(&error),
-                            &["OK"],
+                            crate::locale::t("Autofill"),
+                            Some(&crate::locale::message(error.clone())),
+                            &[crate::locale::t("OK")],
                             cx,
                         ));
                     }
@@ -87,8 +87,8 @@ async fn fill(
     if matching.is_empty() {
         return Err("No enabled saved entries match this page.".into());
     }
-    let detail = format!("Choose what to fill on {origin}.");
-    let mut buttons = vec!["Cancel".to_owned()];
+    let detail = crate::locale::phrase("Choose what to fill on {}.", &[&origin]);
+    let mut buttons = vec![crate::locale::t("Cancel").to_owned()];
     buttons.extend(matching.iter().map(label));
     let buttons: Vec<_> = buttons.iter().map(String::as_str).collect();
     let answer = page
@@ -97,7 +97,7 @@ async fn fill(
             page.is_current(browser).then(|| {
                 window.prompt(
                     PromptLevel::Info,
-                    "Fill a saved entry?",
+                    crate::locale::t("Fill a saved entry?"),
                     Some(&detail),
                     &buttons,
                     cx,

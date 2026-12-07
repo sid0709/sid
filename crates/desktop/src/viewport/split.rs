@@ -82,7 +82,12 @@ impl ViewportState {
                             }))
                             .bg(rgb(palette.plate))
                             .child(surface);
-                        if tab.address == NEW_TAB {
+                        if let Some(reason) = tab.renderer_exit {
+                            Some(
+                                pane.child(super::renderer_exit_page(id, reason, palette, cx))
+                                    .into_any_element(),
+                            )
+                        } else if tab.address == NEW_TAB {
                             Some(
                                 pane.items_center()
                                     .justify_center()
@@ -91,7 +96,7 @@ impl ViewportState {
                                         div()
                                             .id(("split-address", id.value()))
                                             .cursor_pointer()
-                                            .child("Enter an address")
+                                            .child(crate::locale::t("Enter an address"))
                                             .on_click(cx.listener(move |view, _, window, cx| {
                                                 view.activate(id, window, cx);
                                                 view.focus_address(window, cx);

@@ -1,0 +1,44 @@
+# nFPM configuration TEMPLATE for Sid's .deb and .rpm (https://nfpm.goreleaser.com).
+#
+# This file is not read by nFPM as it is: packaging/linux/build_linux.py fills the placeholders written
+# with a dollar sign and braces (a Python string.Template; nFPM has no template language of its own) and
+# writes the result to a temporary folder for `nfpm package`. A placeholder that stands alone on a line is a
+# whole section (a list, or nothing when the list is empty). The field names were read against nFPM 2.49's documentation on
+# 2026-12-06 (name, arch, platform, version, release, section, priority, maintainer, description,
+# vendor, homepage, license, depends, recommends, provides, contents with src/dst/type/file_info,
+# scripts with postinstall/preremove/postremove).
+#
+# What the package installs:
+#   /opt/sid/...                       the whole SID-linux folder, file by file; chrome-sandbox is root:root 04755
+#   /usr/bin/sid                       a symlink to /opt/sid/sid
+#   /usr/share/applications/           org.sid.browser.desktop
+#   /usr/share/icons/hicolor/NxN/apps/ org.sid.browser.png
+#   /usr/share/metainfo/               org.sid.browser.metainfo.xml (its <releases> names this build)
+#   /usr/share/sid-browser/apparmor/sid  copied to /etc/apparmor.d/sid by postinst on systems with AppArmor 4
+#
+# Everything is written explicitly (owner, group and mode of each file) so that the package does not
+# depend on who checked the files out or on the umask of the build machine.
+name: sid
+arch: ${arch}
+platform: linux
+version: ${version}
+release: ${release}
+section: web
+priority: optional
+maintainer: ${maintainer}
+description: |
+  Chromium-based web browser
+  Sid is a tabbed web browser. Chromium draws the pages; tabs, profiles,
+  bookmarks, history and settings belong to Sid's own Rust core.
+vendor: Sid
+homepage: ${homepage}
+license: ${license}
+${depends}
+${recommends}
+${provides}
+contents:
+${contents}
+scripts:
+  postinstall: ${postinstall}
+  preremove: ${preremove}
+  postremove: ${postremove}

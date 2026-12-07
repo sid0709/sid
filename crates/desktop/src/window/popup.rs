@@ -19,9 +19,9 @@ impl BrowserWindow {
         if let Err(error) = app::open_picker(mode, self.profile.theme, cx) {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not open the profile picker",
+                crate::locale::t("Could not open the profile picker"),
                 Some(&error.to_string()),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
         }
@@ -44,9 +44,9 @@ impl BrowserWindow {
         if let Err(error) = app::open_browser(id, Vec::new(), cx) {
             drop(window.prompt(
                 PromptLevel::Warning,
-                "Could not open the profile",
+                crate::locale::t("Could not open the profile"),
                 Some(&error.to_string()),
-                &["OK"],
+                &[crate::locale::t("OK")],
                 cx,
             ));
         }
@@ -67,6 +67,15 @@ impl BrowserWindow {
             self.engine.focus(false);
             window.focus(&self.page_focus);
             cx.notify();
+        }
+    }
+
+    /// Opens the search of tabs, or closes it if it is open: the button for it does both.
+    pub(crate) fn toggle_tab_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.popup == Some(Popup::TabSearch) {
+            self.close_popup(window, cx);
+        } else {
+            self.begin_input(Popup::TabSearch, "", window, cx);
         }
     }
 
@@ -94,6 +103,9 @@ impl BrowserWindow {
 
     pub(crate) fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
+        // A page menu that is closed without an extension's entry having run leaves nothing
+        // waiting in Chromium.
+        self.engine.cancel_page_menu();
         self.focus_page(window);
         cx.notify();
     }

@@ -1,0 +1,28 @@
+{
+  "strings": {
+    "ios_account_library": {"en": "Sync browser data", "ko": "브라우저 데이터 동기화"},
+    "ios_account_library_privacy": {"en": "Items you turn on sync with your signed-in devices.", "ko": "켠 항목만 로그인한 기기에 동기화합니다."},
+    "ios_account_title": {"en": "Sid Account", "ko": "Sid 계정"},
+    "ios_account_settings_summary": {"en": "Devices and encrypted sync", "ko": "기기 및 암호화된 동기화"},
+    "ios_account_action": {"en": "Account action", "ko": "계정 작업"},
+    "ios_account_sign_in": {"en": "Sign in", "ko": "로그인"},
+    "ios_account_register": {"en": "Create account", "ko": "계정 만들기"},
+    "ios_account_recover": {"en": "Recover account", "ko": "계정 복구"},
+    "ios_account_sign_out": {"en": "Sign out", "ko": "로그아웃"},
+    "ios_account_server": {"en": "Account server address", "ko": "계정 서버 주소"},
+    "ios_account_email": {"en": "Email address", "ko": "이메일 주소"},
+    "ios_account_password": {"en": "Password", "ko": "비밀번호"},
+    "ios_account_recovery_key": {"en": "Recovery key", "ko": "복구 키"},
+    "ios_account_save_recovery": {"en": "Save this recovery key somewhere safe. You need it if you forget your password.", "ko": "복구 키를 안전한 곳에 보관하세요. 비밀번호를 잊었을 때 필요합니다."},
+    "ios_account_copy_key": {"en": "Copy recovery key", "ko": "복구 키 복사"},
+    "ios_account_saved_key": {"en": "I saved it", "ko": "저장했습니다"},
+    "ios_account_connection": {"en": "Sid uses this server to connect your devices.", "ko": "Sid는 이 서버를 사용해 기기를 연결합니다."},
+    "ios_account_share_tabs": {"en": "Sync open tabs", "ko": "열린 탭 동기화"},
+    "ios_account_tab_privacy": {"en": "Sync shares regular tabs with your signed-in devices. Private tabs stay on this device.", "ko": "일반 탭만 로그인한 기기와 공유합니다. 시크릿 탭은 이 기기에 남습니다."},
+    "ios_account_notify": {"en": "Notify me about received tabs", "ko": "받은 탭 알림 받기"},
+    "ios_account_received": {"en": "Received tabs", "ko": "받은 탭"},
+    "ios_account_no_received": {"en": "No received tabs", "ko": "받은 탭이 없습니다"},
+    "ios_account_dismiss": {"en": "Dismiss", "ko": "닫기"},
+    "ios_account_failed": {"en": "Check your account details and try again.", "ko": "계정 정보를 확인하고 다시 시도하세요."}
+  }
+}

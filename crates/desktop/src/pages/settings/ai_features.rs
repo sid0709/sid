@@ -43,7 +43,19 @@ pub(super) fn ai_features(snap: &PageSnapshot) -> String {
         ("Provider key", key),
     ]
     .into_iter()
-    .map(|(name, value)| row(name, "", &format!(r#"<span class="detail">{value}</span>"#)))
+    .map(|(name, value)| {
+        // "Set" here says a key is kept; on the shortcut button it is the verb.
+        let value = if value == "Set" {
+            Text::Data(crate::locale::t_in("status", value).into())
+        } else {
+            Text::Words(value)
+        };
+        row(
+            name,
+            "",
+            &format!(r#"<span class="detail">{}</span>"#, value.html()),
+        )
+    })
     .collect::<String>();
     group(
         "AI features",

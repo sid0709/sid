@@ -1,7 +1,7 @@
 mod cards;
 mod editor;
 mod form;
-mod import;
+pub(crate) mod import;
 mod list;
 
 use std::io;

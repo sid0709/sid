@@ -1,0 +1,32 @@
+{
+  "strings": {
+    "ios_set_tracking_title": {
+      "en": "Cross-site tracking protection",
+      "ko": "크로스 사이트 추적 방지"
+    },
+    "ios_set_tracking_summary": {
+      "en": "Always on. iOS stops websites from using cookies of other sites to follow you across the web.",
+      "ko": "항상 켜져 있습니다. iOS가 다른 사이트의 쿠키로 웹에서 나를 추적하지 못하게 합니다."
+    },
+    "ios_set_default_explanation": {
+      "en": "Make Sid your default browser so that links in other apps open here.",
+      "ko": "Sid를 기본 브라우저로 설정하면 다른 앱의 링크가 Sid에서 열립니다."
+    },
+    "ios_set_default_steps": {
+      "en": "In Settings, go to Apps, then Default Apps, then Browser App, and choose Sid.",
+      "ko": "설정 > 앱 > 기본 앱 > 브라우저 앱에서 Sid를 선택하세요."
+    },
+    "ios_set_default_entitlement": {
+      "en": "Sid appears in that list only after Apple has approved the default-browser entitlement (com.apple.developer.web-browser) for the team that signs this build. Apple grants it to developers on request.",
+      "ko": "이 빌드에 서명하는 개발자 팀이 Apple의 기본 브라우저 권한(com.apple.developer.web-browser)을 승인받은 뒤에야 Sid가 이 목록에 나타납니다. Apple은 개발자의 요청에 따라 이 권한을 부여합니다."
+    },
+    "ios_set_default_open_settings": {
+      "en": "Open Sid's settings",
+      "ko": "Sid 설정 열기"
+    },
+    "ios_set_default_share_tip": {
+      "en": "Until then, share a page from any app and choose Open in Sid.",
+      "ko": "그때까지는 다른 앱에서 페이지를 공유하고 ‘Sid에서 열기’를 선택하세요."
+    }
+  }
+}

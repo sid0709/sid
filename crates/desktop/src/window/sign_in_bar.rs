@@ -196,6 +196,7 @@ impl BrowserWindow {
                     username: user,
                     password,
                     totp,
+                    older_sync_version: false,
                 }),
             })
         });
@@ -282,6 +283,7 @@ impl BrowserWindow {
                         username: user,
                         password,
                         totp: None,
+                        older_sync_version: false,
                     }),
                 })
             });

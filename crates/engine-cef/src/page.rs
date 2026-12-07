@@ -1,6 +1,7 @@
 mod idle;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod inspector;
+mod menu;
 mod sound;
 mod tools;
 mod transfer;
@@ -22,8 +23,9 @@ pub(crate) struct Page {
     events: crate::client::Events,
     dev_tools: Option<crate::automation::DevTools>,
     protocol_id: std::rc::Rc<std::cell::Cell<i32>>,
-    #[cfg(target_os = "macos")]
-    inspector: Option<crate::inspector::Inspector>,
+    /// The page's Developer Tools, docked beside it where Sid hosts them (see `inspector`).
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    docked: inspector::Docked,
     closing: bool,
     idle: idle::Idle,
     sound: sound::Sound,
@@ -46,8 +48,8 @@ impl Page {
             events,
             dev_tools: None,
             protocol_id: Default::default(),
-            #[cfg(target_os = "macos")]
-            inspector: None,
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            docked: Default::default(),
             closing: false,
             idle: idle::Idle::default(),
             sound: sound::Sound::default(),
@@ -67,9 +69,9 @@ impl Page {
         if self.browser.is_valid() != 0 {
             return false;
         }
-        #[cfg(target_os = "macos")]
-        if let Some(inspector) = &self.inspector {
-            return inspector.is_closed();
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        if self.docked.has_browser() {
+            return false;
         }
         true
     }
@@ -84,6 +86,11 @@ impl Page {
         })
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn begin_download_drag(&self, path: &std::path::Path) -> bool {
+        self.platform.begin_download_drag(path)
+    }
+
     pub(crate) fn agent_request(
         &mut self,
         request: crate::PageRequest,
@@ -91,6 +98,20 @@ impl Page {
     ) {
         self.resume();
         self.devtools(request, reply);
+    }
+
+    /// An agent reads the Web Store as the Store wrote it, not with Sid's name in its button.
+    pub(crate) fn stop_store_words(&self) {
+        if self.events.store_words() {
+            self.events.set_store_words(false);
+            if let Some(frame) = self.main_frame() {
+                frame.execute_java_script(
+                    Some(&CefString::from(crate::extensions::RESTORE_WORDS)),
+                    Some(&CefString::from("")),
+                    0,
+                );
+            }
+        }
     }
 
     fn devtools(
@@ -108,6 +129,14 @@ impl Page {
             }
         }
         let _ = reply.send(Err("The browser page is unavailable.".into()));
+    }
+
+    /// Loads a page of Chromium's own (`chrome://extensions`), which Sid's address rules, applied by
+    /// `command`, would map to a page of Sid's.
+    pub(crate) fn load_address(&self, address: &str) {
+        if let Some(frame) = self.browser.main_frame() {
+            frame.load_url(Some(&CefString::from(address)));
+        }
     }
 
     pub(crate) fn command(&self, command: NavigationCommand) -> bool {
@@ -134,18 +163,13 @@ impl Page {
                     host.print();
                 }
             }
-            NavigationCommand::Find {
-                text,
-                forward,
-                next,
-            } => {
+            NavigationCommand::Find { text, forward, .. } => {
                 if let Some(host) = self.host() {
-                    host.find(
-                        Some(&CefString::from(text.as_str())),
-                        forward.into(),
-                        0,
-                        next.into(),
-                    );
+                    // CEF hands `findNext` on to Chromium as "activate a match". A search that
+                    // starts with it false only counts and marks matches: none is ever the active
+                    // one, so nothing is selected and `active` stays 0. Chromium works out from the
+                    // text whether a search is a new one, so every search asks for its match.
+                    host.find(Some(&CefString::from(text.as_str())), forward.into(), 0, 1);
                 }
             }
             NavigationCommand::StopFinding => {
@@ -169,10 +193,8 @@ impl Page {
     }
 
     pub(crate) fn close(&mut self) {
-        #[cfg(target_os = "macos")]
-        if let Some(inspector) = &mut self.inspector {
-            inspector.close();
-        }
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        self.docked.close();
         if self.browser.is_valid() == 0 {
             return;
         }
@@ -210,12 +232,35 @@ impl Page {
         self.observe_visibility(visible);
         self.accepts_focus.store(false, Ordering::Release);
         self.set_visible(visible);
-        self.focus(false);
+        if let Some(host) = self.host() {
+            host.set_focus(0);
+        }
+        #[cfg(target_os = "macos")]
+        if visible {
+            self.platform.yield_parked_focus();
+        }
     }
 
     fn set_visible(&self, visible: bool) {
         if let Some(host) = self.host() {
             self.platform.set_visible(&host, visible);
+        }
+        // A hidden page's tools go with it; the window places them again when it shows it.
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        if !visible {
+            self.docked.set_visible(false);
+        }
+    }
+
+    /// Where the keyboard is, for the diagnostics log.
+    pub(crate) fn keyboard_state(&self) -> String {
+        #[cfg(target_os = "macos")]
+        {
+            self.platform.keyboard_state()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            String::from("not read on this system")
         }
     }
 
@@ -223,21 +268,22 @@ impl Page {
         if let Some(host) = self.host() {
             host.set_focus(i32::from(active));
             #[cfg(target_os = "macos")]
-            if !active {
+            if active {
+                self.platform.focus_page();
+            } else {
                 self.platform.focus_chrome();
             }
         }
     }
 
     pub(crate) fn resize(&mut self, viewport: Viewport) {
+        #[cfg(target_os = "macos")]
+        if self.host().is_some() {
+            self.platform.resize(viewport);
+        }
+        #[cfg(not(target_os = "macos"))]
         if let Some(host) = self.host() {
-            #[cfg(not(target_os = "macos"))]
             self.platform.resize(&host, viewport);
-            #[cfg(target_os = "macos")]
-            {
-                let resized = self.platform.resize(viewport);
-                self.layout_inspector(&host, resized);
-            }
         }
     }
 
@@ -246,6 +292,7 @@ impl Page {
         if let Some(host) = self.host() {
             self.platform.set_overlay(&host, overlay);
         }
+        self.docked.set_overlay(overlay);
     }
 
     #[cfg(target_os = "linux")]

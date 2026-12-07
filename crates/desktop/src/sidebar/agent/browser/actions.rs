@@ -1,3 +1,5 @@
+use crate::locale::phrase;
+
 use super::*;
 
 impl TabBrowser {
@@ -299,21 +301,23 @@ impl Browser for TabBrowser {
                     return Ok(observation);
                 }
                 Err(ObservationError::LoadFailed(reason)) => {
-                    return Err(browser_error(format!(
-                        "Chromium could not open the page ({reason})."
+                    return Err(browser_error(phrase(
+                        "Chromium could not open the page ({}).",
+                        &[&reason],
                     )));
                 }
                 Err(ObservationError::Retry(error))
                     if started.elapsed() >= Duration::from_secs(20) =>
                 {
-                    return Err(browser_error(format!(
-                        "Timed out waiting for a readable page. {error}"
+                    return Err(browser_error(phrase(
+                        "Timed out waiting for a readable page. {}",
+                        &[&error],
                     )));
                 }
                 Err(ObservationError::Retry(_)) => {}
             }
             if !announced && started.elapsed() >= Duration::from_secs(1) {
-                self.event(Event::Progress("Waiting for the page to load".into()));
+                self.event(Event::Progress(t("Waiting for the page to load").into()));
                 announced = true;
             }
             self.wait(Duration::from_millis(250))
@@ -347,6 +351,16 @@ impl Browser for TabBrowser {
                 results.push(result);
                 continue;
             }
+            // A scheduled task's run does alone only what the policy lets it.
+            match self.gate_action(action) {
+                Ok(None) => {}
+                Ok(Some(error)) => {
+                    result.error = error;
+                    results.push(result);
+                    continue;
+                }
+                Err(error) => return Err(browser_error(error)),
+            }
             if let Some(why) = self.missing_detail(action) {
                 result.error.clone_from(&why);
                 stopped = Some(why);
@@ -371,19 +385,19 @@ impl Browser for TabBrowser {
                 result.error = "A fresh look is needed before any more actions.".into();
             } else {
                 let label = match &action.kind {
-                    Kind::Navigate { .. } => "Opening a page",
-                    Kind::Back => "Going back",
-                    Kind::Scroll { .. } => "Scrolling",
-                    Kind::Type { .. } => "Typing into the page",
-                    Kind::Key { .. } => "Using the keyboard",
-                    Kind::Wait { .. } => "Waiting for the page",
-                    Kind::Search { .. } => "Opening search results",
-                    Kind::Read => "Reading the page",
-                    Kind::Choose { .. } => "Choosing an option",
-                    Kind::Upload { .. } => "Attaching a file",
-                    Kind::Drag { .. } => "Dragging",
-                    Kind::Hover { .. } => "Moving the pointer",
-                    _ => "Interacting with the page",
+                    Kind::Navigate { .. } => t("Opening a page"),
+                    Kind::Back => t("Going back"),
+                    Kind::Scroll { .. } => t("Scrolling"),
+                    Kind::Type { .. } => t("Typing into the page"),
+                    Kind::Key { .. } => t("Using the keyboard"),
+                    Kind::Wait { .. } => t("Waiting for the page"),
+                    Kind::Search { .. } => t("Opening search results"),
+                    Kind::Read => t("Reading the page"),
+                    Kind::Choose { .. } => t("Choosing an option"),
+                    Kind::Upload { .. } => t("Attaching a file"),
+                    Kind::Drag { .. } => t("Dragging"),
+                    Kind::Hover { .. } => t("Moving the pointer"),
+                    _ => t("Interacting with the page"),
                 };
                 self.event(Event::Action(
                     if action.label.is_empty() || matches!(action.kind, Kind::Type { .. }) {

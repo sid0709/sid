@@ -1,0 +1,26 @@
+diff --git third_party/blink/renderer/modules/speech/speech_synthesis.cc third_party/blink/renderer/modules/speech/speech_synthesis.cc
+--- third_party/blink/renderer/modules/speech/speech_synthesis.cc
++++ third_party/blink/renderer/modules/speech/speech_synthesis.cc
+@@ -43,6 +43,7 @@
+ #include "third_party/blink/renderer/modules/speech/speech_synthesis_error_event.h"
+ #include "third_party/blink/renderer/modules/speech/speech_synthesis_event.h"
+ #include "third_party/blink/renderer/modules/speech/speech_synthesis_voice.h"
++#include "third_party/blink/renderer/platform/sid/sid_identity.h"
+ #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+ 
+ namespace blink {
+@@ -84,6 +85,14 @@ SpeechSynthesis::SpeechSynthesis(LocalDOMWindow& window)
+ 
+ void SpeechSynthesis::OnSetVoiceList(
+     Vector<mojom::blink::SpeechSynthesisVoicePtr> mojom_voices) {
++  // Sid: a protected profile has Google Chrome's voices too
++  // (docs/engine-patches.md).
++  for (const sid::Voice& voice : sid::ChromeVoices()) {
++    mojom_voices.push_back(mojom::blink::SpeechSynthesisVoice::New(
++        String::FromUtf8(voice.name), String::FromUtf8(voice.name),
++        String::FromUtf8(voice.lang), /*is_local_service=*/false,
++        /*is_default=*/false));
++  }
+   voice_list_.clear();
+   for (auto& mojom_voice : mojom_voices) {
+     voice_list_.push_back(

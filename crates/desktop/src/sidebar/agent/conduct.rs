@@ -6,8 +6,10 @@
 
 mod browser_run;
 mod history;
+mod unattended;
 
 pub(super) use browser_run::{DraftPage, Journey};
+pub(super) use unattended::{conduct_unattended, prepare_folder};
 
 use browser_run::{Drafting, Leg, browse};
 use history::{COMPACT_WAIT, Outcome, conversation_for_browser, run_folder, summarize};
@@ -28,7 +30,7 @@ use sid_harness::{
     grants,
     intake::{self, Sheet},
     recipes,
-    resource::ResourceKind,
+    resource::{MemoryUse, ResourceKind},
     route::{self, Route},
     task::{Irreversible, Mode, Task},
     thread::{Carried, Via},
@@ -45,7 +47,11 @@ use super::{
     talk,
     tools::Tools,
 };
-use crate::{agent_settings::AgentHub, vault::Kit};
+use crate::{
+    agent_settings::AgentHub,
+    locale::{phrase, t},
+    vault::Kit,
+};
 
 /// What the router is told of the tools of the servers the person added: how many, and how much of
 /// each one's description.
@@ -112,7 +118,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
         Err(error) => {
             note(
                 events,
-                "Choosing how to do this took too long, so I am opening the page.",
+                t("Choosing how to do this took too long, so I am opening the page."),
                 error.to_string(),
             );
             None
@@ -145,13 +151,13 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     {
         told = chat.render();
         let detail = if covered > 0 {
-            format!("{covered} earlier turns")
+            phrase("{} earlier turns", &[&covered])
         } else {
             String::new()
         };
         note(
             events,
-            "Summarized the earlier conversation so I keep track of it",
+            t("Summarized the earlier conversation so I keep track of it"),
             detail,
         );
     }
@@ -179,11 +185,11 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
             return browse(&job, leg, &folder, &outcome, window);
         }
         if route == Some(Route::Talk) {
-            let _ = events.send(Event::Progress("Writing a reply".into()));
+            let _ = events.send(Event::Progress(t("Writing a reply").into()));
             let writer = answering
                 .or_else(|| job.options.planning().map(str::to_owned))
                 .unwrap_or_else(|| job.options.driving().to_owned());
-            let answer = talk::reply(
+            let reply = talk::reply(
                 &job.options.client(&writer),
                 &job.goal,
                 &job.options.profile.vault,
@@ -191,8 +197,23 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
                 &told.full,
                 &job.options.language,
             )
-            .map_err(|why| format!("The answer could not be written: {why}"));
+            .map_err(|why| phrase("The answer could not be written: {}", &[&why]));
             check(cancelled)?;
+            let answer = reply.map(|reply| {
+                let activity = MemoryUse::events(
+                    reply.memory_uses,
+                    &job.options.profile.vault,
+                    |_| true,
+                    |_| None,
+                    &run_id,
+                    0,
+                    0,
+                );
+                if !activity.is_empty() {
+                    let _ = events.send(Event::Resources(activity));
+                }
+                reply.answer
+            });
             return outcome.words("talk", answer);
         }
     }
@@ -200,12 +221,12 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     if route == Some(Route::Image)
         && let Some(model) = job.options.image()
     {
-        let _ = events.send(Event::Progress("Drawing the picture".into()));
+        let _ = events.send(Event::Progress(t("Drawing the picture").into()));
         let drawing = job
             .options
             .download_folder
             .as_deref()
-            .ok_or_else(|| "Sid could not locate the Downloads folder.".to_owned())
+            .ok_or_else(|| t("Sid could not locate the Downloads folder.").to_owned())
             .and_then(|downloads| {
                 pictures::draw(
                     &job.options.provider,
@@ -215,7 +236,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
                     cancelled,
                 )
             })
-            .map_err(|why| format!("The picture could not be made: {why}"));
+            .map_err(|why| phrase("The picture could not be made: {}", &[&why]));
         check(cancelled)?;
         let answer = drawing.map(|drawing| {
             if let Some(picture) = drawing.picture {
@@ -230,7 +251,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     let mut understood = String::new();
     if let Some(reading) = reading {
         let sheet = wait_for(&reading, Duration::MAX, cancelled)?
-            .ok_or_else(|| "The request could not be understood: the reading stopped".to_owned())
+            .ok_or_else(|| t("The request could not be understood: the reading stopped").to_owned())
             .and_then(|sheet| sheet);
         let sheet = match sheet {
             Ok(sheet) => sheet,
@@ -283,7 +304,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     {
         note(
             events,
-            "Opening the page the web search found",
+            t("Opening the page the web search found"),
             start.clone(),
         );
     }
@@ -304,13 +325,13 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
 
 fn allowed_phrase(kind: Irreversible) -> &'static str {
     match kind {
-        Irreversible::Send => "Sending or submitting",
-        Irreversible::Post => "Posting",
-        Irreversible::CreateAccount => "Creating an account",
-        Irreversible::Attest => "Agreeing, certifying or signing for you",
+        Irreversible::Send => t("Sending or submitting"),
+        Irreversible::Post => t("Posting"),
+        Irreversible::CreateAccount => t("Creating an account"),
+        Irreversible::Attest => t("Agreeing, certifying or signing for you"),
         // Never kept: each is its own.
-        Irreversible::Pay => "Paying",
-        Irreversible::Delete => "Deleting",
+        Irreversible::Pay => t("Paying"),
+        Irreversible::Delete => t("Deleting"),
     }
 }
 
@@ -343,7 +364,7 @@ pub(super) fn ask_picked(
     chat.tool(&run, "page.selection", args, digest);
     let answer = picked
         .answer(&provider.model(model), prompt, &told.full, language)
-        .map_err(|why| format!("The answer could not be written: {why}"));
+        .map_err(|why| phrase("The answer could not be written: {}", &[&why]));
     chat.ended(
         &run,
         Ending {
@@ -417,7 +438,7 @@ fn read(
             autonomy,
             &language,
         )
-        .map_err(|error| format!("The request could not be understood: {error}"));
+        .map_err(|error| phrase("The request could not be understood: {}", &[&error]));
         let _ = sent.send(sheet);
     });
     got
@@ -427,13 +448,13 @@ fn read(
 fn tell(events: &Sender<Event>, summary: &str, task: &Task) {
     let mut detail = Vec::new();
     if let Some(url) = task.start_url.as_deref().filter(|url| !url.is_empty()) {
-        detail.push(format!("Starting at {url}"));
+        detail.push(phrase("Starting at {}", &[&url]));
     }
     if !task.done_when.trim().is_empty() {
-        detail.push(format!("Done when {}", task.done_when.trim()));
+        detail.push(phrase("Done when {}", &[&task.done_when.trim()]));
     }
     let text = match summary.trim() {
-        "" => "Understood.",
+        "" => t("Understood."),
         summary => summary,
     };
     note(events, text, detail.join("\n"));

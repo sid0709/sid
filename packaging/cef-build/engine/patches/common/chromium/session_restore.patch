@@ -1,0 +1,50 @@
+diff --git chrome/browser/sessions/session_service.cc chrome/browser/sessions/session_service.cc
+--- chrome/browser/sessions/session_service.cc
++++ chrome/browser/sessions/session_service.cc
+@@ -19,6 +19,7 @@
+ #include "base/metrics/histogram_functions.h"
+ #include "base/values.h"
+ #include "build/build_config.h"
++#include "cef/libcef/features/features.h"
+ #include "chrome/browser/apps/app_service/launch_utils.h"
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/buildflags.h"
+@@ -181,6 +182,18 @@ bool SessionService::IsRelevantWindowType(
+ }
+ 
+ bool SessionService::ShouldRestore(BrowserWindowInterface* browser) {
++  // Sid: an embedder that runs on CEF keeps its own tabs and windows, so the
++  // first Browser it makes must not bring back the last session's windows (its
++  // own tabs, which were saved as popup windows, and extension popups, which
++  // came back as stray Chromium windows). CEF turns the startup creator off, but
++  // every Browser constructor still reaches this check through WindowOpened().
++  // Cookies are kept: they come back with the profile, not with this check.
++  // Drop this when Chromium's per-window opt-out
++  // (BrowserWindowCreateParams::should_trigger_session_restore) is honored on
++  // desktop. A plain if is unreachable code under -Werror once ENABLE_CEF is on.
++#if BUILDFLAG(ENABLE_CEF)
++  return false;
++#else
+ #if BUILDFLAG(IS_CHROMEOS)
+   // Do not restore browser window in the kiosk session.
+   if (chromeos::IsKioskSession()) {
+@@ -240,6 +253,7 @@ bool SessionService::ShouldRestore(BrowserWindowInterface* browser) {
+   }
+   return false;
+ #endif  // BUILDFLAG(IS_CHROMEOS)
++#endif  // BUILDFLAG(ENABLE_CEF)
+ }
+ 
+ bool SessionService::RestoreIfNecessary(const StartupTabs& startup_tabs,
+diff --git chrome/browser/sessions/BUILD.gn chrome/browser/sessions/BUILD.gn
+--- chrome/browser/sessions/BUILD.gn
++++ chrome/browser/sessions/BUILD.gn
+@@ -83,6 +83,8 @@ source_set("impl") {
+   ]
+ 
+   deps = [
++    # Sid: session_service.cc includes CEF's build flags (session_restore.patch).
++    "//cef/libcef/features:buildflags",
+     "//chrome/browser:buildflags",
+     "//chrome/browser/glic",
+     "//chrome/browser/lifetime",

@@ -1,0 +1,28 @@
+pub(super) fn word(english: &str) -> Option<&'static str> {
+    Some(match english {
+        "Start voice input" => "음성 입력 시작",
+        "Stop voice input" => "음성 입력 중지",
+        "Getting the microphone ready…" => "마이크 준비 중…",
+        "Listening…" => "듣는 중…",
+        "Finishing voice input…" => "음성 입력 마무리 중…",
+        "Voice input is unavailable for this language or device." => {
+            "이 언어 또는 기기에서는 음성 입력을 사용할 수 없습니다."
+        }
+        "Microsoft processes the audio from your microphone to turn it into text for this draft." => {
+            "Microsoft가 마이크로 입력된 소리를 처리하여 이 초안에 넣을 텍스트로 변환합니다."
+        }
+        "On-device recognition is unavailable. Apple processes the audio from your microphone for this draft." => {
+            "기기에서 음성을 인식할 수 없습니다. Apple이 마이크로 입력된 소리를 처리하여 이 초안에 넣을 텍스트로 변환합니다."
+        }
+        "Use online voice input?" => "온라인 음성 입력을 사용할까요?",
+        "Start recording" => "녹음 시작",
+        "Could not start voice input. Try again." => {
+            "음성 입력을 시작할 수 없습니다. 다시 시도하세요."
+        }
+        "Allow microphone and speech access in system settings." => {
+            "시스템 설정에서 마이크와 음성 인식 접근을 허용하세요."
+        }
+        "Voice input stopped. Try again." => "음성 입력이 중단되었습니다. 다시 시도하세요.",
+        _ => return None,
+    })
+}

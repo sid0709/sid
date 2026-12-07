@@ -21,6 +21,8 @@
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 .form-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .row .form-controls { justify-content: flex-end; }
+.download-drag { min-width: 0; cursor: grab; }
+.download-drag:active { cursor: grabbing; }
 .row .form-controls .field { width: min(200px, 100%); }
 .row .form-controls [name="zoom"] { width: 65px; }
 .row .form-controls [name="keyword"] { width: 96px; }

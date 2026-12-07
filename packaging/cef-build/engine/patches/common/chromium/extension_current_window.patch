@@ -1,0 +1,55 @@
+diff --git chrome/browser/extensions/chrome_extension_function_details.cc chrome/browser/extensions/chrome_extension_function_details.cc
+--- chrome/browser/extensions/chrome_extension_function_details.cc
++++ chrome/browser/extensions/chrome_extension_function_details.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/extensions/chrome_extension_function_details.h"
+ 
++#include "cef/libcef/browser/sid/sid_hooks.h"
+ #include "chrome/browser/extensions/browser_extension_window_controller.h"
+ #include "chrome/browser/extensions/window_controller.h"
+ #include "chrome/browser/extensions/window_controller_list.h"
+@@ -37,6 +38,16 @@ ChromeExtensionFunctionDetails::~ChromeExtensionFunctionDetails() = default;
+ 
+ WindowController* ChromeExtensionFunctionDetails::GetCurrentWindowController()
+     const {
++  // Sid: an extension's popup page that Sid shows in a window of its own is
++  // not a Chrome popup, which has the window of the tab it was opened from.
++  // Its calls that mean "the current window" (tabs.query with currentWindow,
++  // tabs.update, ...) must answer with the window of the page the popup was
++  // opened for, and not find the popup itself (cef/libcef/browser/sid).
++  if (WindowController* owner =
++          sid::PopupOwnerWindowController(function_->GetSenderWebContents())) {
++    return owner;
++  }
++
+   // If the delegate has an associated window controller, return it.
+   if (function_->dispatcher()) {
+     if (WindowController* window_controller =
+diff --git chrome/browser/extensions/api/tabs/windows_util.cc chrome/browser/extensions/api/tabs/windows_util.cc
+--- chrome/browser/extensions/api/tabs/windows_util.cc
++++ chrome/browser/extensions/api/tabs/windows_util.cc
+@@ -8,6 +8,7 @@
+ #include <vector>
+ 
+ #include "base/strings/string_number_conversions.h"
++#include "cef/libcef/browser/sid/sid_hooks.h"
+ #include "chrome/browser/extensions/api/tabs/tabs_constants.h"
+ #include "chrome/browser/extensions/extension_tab_util.h"
+ #include "chrome/browser/extensions/extension_util.h"
+@@ -40,6 +41,15 @@ bool GetControllerFromWindowID(ExtensionFunction* function,
+ 
+   *out_controller = nullptr;
+   if (window_id == extension_misc::kCurrentWindowId) {
++    // Sid: the window of the page an extension's popup (shown by Sid in a
++    // window of its own) was opened for, as in
++    // ChromeExtensionFunctionDetails::GetCurrentWindowController.
++    if (extensions::WindowController* owner =
++            sid::PopupOwnerWindowController(function->GetSenderWebContents())) {
++      *out_controller = owner;
++      return true;
++    }
++
+     // If there is a window controller associated with this extension, use that.
+     if (extensions::WindowController* window_controller =
+             function->dispatcher()->GetExtensionWindowController()) {

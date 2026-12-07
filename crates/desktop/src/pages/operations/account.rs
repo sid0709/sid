@@ -1,0 +1,66 @@
+use std::collections::HashMap;
+
+use zeroize::Zeroizing;
+
+use crate::app::account::Command;
+
+use super::{Operation, State};
+
+impl State {
+    pub(crate) fn apply_account_operation(&mut self, action: &str, form: &str) -> bool {
+        if self.snapshot.guest || !self.snapshot.policy.policy.allows_sync() {
+            return false;
+        }
+        let fields: HashMap<_, _> = url::form_urlencoded::parse(form.as_bytes())
+            .map(|(key, value)| (key, Zeroizing::new(value.into_owned())))
+            .collect();
+        let field = |name: &str| fields.get(name).map_or("", |value| value.as_str());
+        let command = if action == "account-show-recovery" && field("value") == "show" {
+            Operation::AccountShowRecovery
+        } else if matches!(
+            action,
+            "account-inbox-open" | "account-inbox-dismiss" | "account-open-device-tabs"
+        ) {
+            let id = field("value");
+            if id.is_empty()
+                || id.len() > 128
+                || !id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+            {
+                return false;
+            }
+            if action == "account-open-device-tabs" {
+                Operation::AccountOpenDeviceTabs(id.into())
+            } else {
+                Operation::AccountReceivedTab(id.into(), action == "account-inbox-open")
+            }
+        } else if action == "account-sync-now" && field("value") == "sync" {
+            Operation::AccountSyncNow
+        } else if let Some(key) = action.strip_prefix("account-sync-") {
+            let Some(collection) = ::account::Collection::from_name(key) else {
+                return false;
+            };
+            if !crate::app::account::sync::CHOICES
+                .iter()
+                .any(|(choice, _)| *choice == collection)
+            {
+                return false;
+            }
+            let on = match field("value") {
+                "on" => true,
+                "off" => false,
+                _ => return false,
+            };
+            Operation::AccountSyncChoice(collection, on)
+        } else {
+            let Some(command) = Command::parse(action, |name| field(name).to_owned()) else {
+                return false;
+            };
+            Operation::Account(command)
+        };
+        self.operations.push(command);
+        self.pending = true;
+        true
+    }
+}

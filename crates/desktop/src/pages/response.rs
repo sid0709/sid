@@ -7,7 +7,7 @@ use super::{Operation, PageSnapshot, Pages, State, frame, frame::esc, settings};
 use crate::vault::Asked;
 
 impl Pages {
-    pub(super) fn respond(&self, request: InternalRequest) -> InternalPage {
+    pub(super) fn respond(&self, mut request: InternalRequest) -> InternalPage {
         let Some(routed) = route(&request.url) else {
             return html(
                 404,
@@ -20,6 +20,11 @@ impl Pages {
             Route::Start => redirect("about:blank", 302),
             Route::Redirect(target) => redirect(&target, 302),
             Route::Page(url) => {
+                // The warning about a dangerous site stands on its own, with no Settings around.
+                if url.host == "warning" {
+                    let light = self.lock().snapshot.is_light();
+                    return super::warning::page(&url, &request, light);
+                }
                 if url.host == "settings"
                     && let Some(name) = url.path.strip_prefix("apply/agent/")
                 {
@@ -29,19 +34,35 @@ impl Pages {
                     && let Some(action) = url.path.strip_prefix("apply/")
                 {
                     let mut state = self.lock();
-                    let Some(form) = request.form.as_deref() else {
-                        return html(403, "Settings", "<h1>Open Settings to change this preference</h1><p><a href=\"sid://settings\">Settings</a></p>".into(), state.snapshot.is_light());
+                    let Some(form) = request.form.take().map(zeroize::Zeroizing::new) else {
+                        return html(
+                            403,
+                            crate::locale::t("Settings"),
+                            format!(
+                                "<h1>{}</h1><p><a href=\"sid://settings\">{}</a></p>",
+                                esc(crate::locale::t("Open Settings to change this preference")),
+                                esc(crate::locale::t("Settings"))
+                            ),
+                            state.snapshot.is_light(),
+                        );
                     };
                     // The Memory Vault page draws itself again from what comes back to it, so
                     // its forms leave it where it is.
                     if action == "vault" {
-                        state.ask_vault(form);
+                        state.ask_vault(&form);
+                        return unchanged();
+                    }
+                    if action == "drag-download" {
+                        state.download_drag =
+                            download_drag_id(&form).map(|id| (id, std::time::Instant::now()));
                         return unchanged();
                     }
                     state.snapshot.status = None;
-                    if !state.mutate(action, form) {
-                        state.snapshot.status =
-                            Some(("Check the values and try again.".into(), true));
+                    if !state.mutate(action, &form) {
+                        state.snapshot.status = Some((
+                            crate::locale::t("Check the values and try again.").into(),
+                            true,
+                        ));
                     }
                     return redirect(&back_target(&url.query), 303);
                 }
@@ -91,6 +112,13 @@ impl Pages {
             }
         }
     }
+}
+
+fn download_drag_id(form: &str) -> Option<u32> {
+    let mut ids = url::form_urlencoded::parse(form.as_bytes())
+        .filter_map(|(field, value)| (field == "value").then_some(value));
+    let id = ids.next()?.parse().ok()?;
+    ids.next().is_none().then_some(id)
 }
 
 impl State {
@@ -175,7 +203,12 @@ fn redirect(url: &str, status: i32) -> InternalPage {
     InternalPage {
         status,
         mime: "text/html".into(),
-        body: format!(r#"<!DOCTYPE html><meta charset="utf-8"><title>Sid</title><p><a href="{}">Continue</a></p>"#, esc(url)).into_bytes(),
+        body: format!(
+            r#"<!DOCTYPE html><meta charset="utf-8"><title>Sid</title><p><a href="{}">{}</a></p>"#,
+            esc(url),
+            esc(crate::locale::t("Continue"))
+        )
+        .into_bytes(),
         redirect: Some(url.to_string()),
     }
 }
@@ -190,8 +223,30 @@ fn html(status: i32, title: &str, body: String, light: bool) -> InternalPage {
 }
 
 fn missing_html(raw: &str) -> String {
+    let t = crate::locale::t;
     format!(
-        r#"<h1>Page not available</h1><p class="note"><code>{}</code> is not a Sid address.</p><p><a href="sid://settings">Open Settings</a></p>"#,
-        esc(raw)
+        r#"<h1>{}</h1><p class="note"><code>{}</code> {}</p><p><a href="sid://settings">{}</a></p>"#,
+        esc(t("Page not available")),
+        esc(raw),
+        esc(t("is not a Sid address.")),
+        esc(t("Open Settings")),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::download_drag_id;
+
+    #[test]
+    fn a_download_drag_post_names_one_recorded_id() {
+        assert_eq!(download_drag_id("sid_form_token=0123&value=42"), Some(42));
+        for invalid in [
+            "path=/tmp/file",
+            "value=file%3A%2F%2F%2Ftmp%2Ffile",
+            "value=42&value=43",
+            "value=-1",
+        ] {
+            assert_eq!(download_drag_id(invalid), None, "{invalid}");
+        }
+    }
 }
