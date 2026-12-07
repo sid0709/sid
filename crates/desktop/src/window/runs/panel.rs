@@ -174,6 +174,9 @@ fn active(run: &BackgroundRun, palette: Palette, cx: &Context<BrowserWindow>) ->
             .p(px(8.))
             .rounded(px(7.))
             .bg(rgba((palette.amber << 8) | 0x20))
+            .children(browser_core::web_host(&question.address).map(|host| {
+                div().text_color(rgb(palette.muted)).child(host)
+            }))
             .child(question.text.clone());
         row = row.child(if paused {
             approval

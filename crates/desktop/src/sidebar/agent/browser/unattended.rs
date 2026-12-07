@@ -14,6 +14,7 @@ use std::{
 };
 
 use browser_core::{Ask, Step, Verdict, web_address};
+use serde_json::Value;
 use sid_harness::action::{Action, Commit, Kind};
 
 use super::TabBrowser;
@@ -74,7 +75,18 @@ impl TabBrowser {
             Verdict::Allow => Ok(None),
             Verdict::Refuse(why) => Ok(Some(why.message().to_owned())),
             Verdict::Ask(ask) => match self.ask_owner(&gate, ask, describe(action), page)? {
-                Decision::Allow => Ok(None),
+                Decision::Allow => {
+                    // The URL can stay the same through a reload. Approve the observed
+                    // document, and check its browser-owned loader before using its controls.
+                    self.check()?;
+                    let current = self.frame().is_ok_and(|frame| {
+                        approved_document_is_current(&frame, self.last_document.as_ref())
+                    });
+                    Ok((!current).then(|| {
+                        crate::locale::t("The page changed while Sid was waiting for approval.")
+                            .to_owned()
+                    }))
+                }
                 Decision::Skip => Ok(Some(
                     "not run: the owner did not allow this action in the scheduled task".into(),
                 )),
@@ -113,6 +125,14 @@ impl TabBrowser {
             }
         }
     }
+}
+
+fn approved_document_is_current(frame: &Value, observed: Option<&(String, String)>) -> bool {
+    observed.is_some_and(|(loader, address)| {
+        !loader.is_empty()
+            && frame.pointer("/frameTree/frame/loaderId").and_then(Value::as_str) == Some(loader)
+            && frame.pointer("/frameTree/frame/url").and_then(Value::as_str) == Some(address)
+    })
 }
 
 /// What the policy says of an action on the page at `page`. An address is read the way the browser
@@ -222,6 +242,19 @@ mod tests {
     use sid_harness::action::{Commit, Target};
 
     use super::*;
+
+    #[test]
+    fn approval_is_for_one_document_even_after_a_same_address_reload() {
+        let address = "https://example.org/form";
+        let observed = ("first-loader".into(), address.into());
+        let frame = |loader: &str, url: &str| {
+            serde_json::json!({"frameTree": {"frame": {"loaderId": loader, "url": url}}})
+        };
+        assert!(approved_document_is_current(&frame("first-loader", address), Some(&observed)));
+        assert!(!approved_document_is_current(&frame("second-loader", address), Some(&observed)));
+        assert!(!approved_document_is_current(&frame("first-loader", "https://example.org/other"), Some(&observed)));
+        assert!(!approved_document_is_current(&frame("first-loader", address), None));
+    }
 
     fn click(role: &str, name: &str) -> Action {
         let mut action = Action::new(
