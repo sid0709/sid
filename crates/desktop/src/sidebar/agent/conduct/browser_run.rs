@@ -247,7 +247,7 @@ fn agent(options: &RunOptions, model: &str, folder: &Path) -> Agent {
     };
     let mut agent = Agent::new(config, Box::new(options.client(model)))
         .with_trace_dir(folder)
-        .with_decider(Box::new(options.decisions()));
+        .with_decider(options.decider());
     if let Some(writer) = options.summary().filter(|writer| *writer != model) {
         agent = agent.with_summarizer(Box::new(options.client(writer)));
     }

@@ -102,9 +102,9 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     let reading = intake::needed(&task)
         .then(|| read(&job.options, &task, &told.intake, told.carried.as_ref()));
 
-    let router = job.options.decisions().routing();
+    let router = job.options.router();
     let routing = match route::classify_asking(
-        &router,
+        router.as_ref(),
         &job.goal,
         &offer(&task.tools),
         &told.brief,
@@ -132,7 +132,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
             let sonar = job.options.search()?;
             Some(search::start(
                 sonar,
-                job.options.client(job.options.reader()),
+                job.options.keyed(job.options.reader()),
                 job.options.decisions(),
                 job.goal.clone(),
                 routing.drafts(),
