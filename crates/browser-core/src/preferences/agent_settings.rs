@@ -48,6 +48,10 @@ pub struct AgentSettings {
     /// (Claude Code) or `chatgpt` (Codex). Set, the models run on that plan instead of on a
     /// key; a model server of their own still comes first. Blank, a key is used.
     pub subscription: String,
+    /// How much the driving model thinks before it answers, when the agent runs on a plan: one of the efforts
+    /// the plan's program takes (`low`, `medium`, `high`, ...). Blank, the least. A key's models are asked for no
+    /// reasoning, whatever this says.
+    pub effort: String,
 }
 
 impl Default for AgentSettings {
@@ -67,6 +71,7 @@ impl Default for AgentSettings {
             read_only: false,
             local_server: String::new(),
             subscription: String::new(),
+            effort: String::new(),
         }
     }
 }
@@ -120,6 +125,7 @@ impl AgentSettings {
             read_only: false,
             local_server: String::new(),
             subscription: String::new(),
+            effort: String::new(),
         }))
     }
 }
@@ -192,6 +198,7 @@ mod tests {
                 read_only: false,
                 local_server: String::new(),
                 subscription: String::new(),
+                effort: String::new(),
             }
         );
         assert_eq!(earlier.permission(), "Auto");

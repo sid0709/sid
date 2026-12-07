@@ -5876,9 +5876,7 @@ dependencies = [
 
 [[package]]
 name = "sid-harness"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79bd2f812e663a31aaefe5f11d387a35895fffb1fe6dfab29f9b15fb57ffafa1"
+version = "0.3.1"
 dependencies = [
  "base64 0.23.1",
  "image",

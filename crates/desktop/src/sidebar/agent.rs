@@ -12,6 +12,7 @@ mod talk;
 #[cfg(test)]
 mod tests;
 mod tools;
+mod watch;
 
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
@@ -72,6 +73,8 @@ pub(crate) enum Event {
     Navigate(NavigationCommand, Sender<PageReply>),
     CursorWorld(i64),
     Progress(String),
+    /// What the run is held up by, as the header shows it while it lasts; none when the wait is over.
+    Status(Option<String>),
     Resources(Vec<sid_harness::resource::ResourceEvent>),
     Plan(sid_harness::milestones::Milestones),
     Action(String),

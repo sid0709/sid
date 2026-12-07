@@ -116,9 +116,14 @@ impl Sidebar {
                     )
                     .when(self.has_run(), |row| {
                         let (label, color) = if self.waiting {
-                            (crate::locale::t("Needs your input"), palette.amber)
+                            (
+                                crate::locale::t("Needs your input").to_owned(),
+                                palette.amber,
+                            )
+                        } else if let Some(status) = &self.status {
+                            (status.clone(), palette.amber)
                         } else {
-                            (crate::locale::t("Working"), ACCENT)
+                            (crate::locale::t("Working").to_owned(), ACCENT)
                         };
                         row.child(
                             div()

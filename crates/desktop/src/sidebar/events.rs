@@ -54,6 +54,12 @@ impl BrowserWindow {
                     }
                 }
                 Some(Event::Plan(_)) => {}
+                Some(Event::Status(status)) => {
+                    if self.sidebar.status != status {
+                        self.sidebar.status = status;
+                        updated = true;
+                    }
+                }
                 Some(Event::Question(question)) if ask::asks_detail(&question) => {
                     updated |= self.sidebar.add_ask(question, cx);
                 }

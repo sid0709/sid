@@ -107,6 +107,16 @@ impl AgentView {
     /// Which key the agent runs on, and the other one kept beside it.
     pub(super) fn key_status(&self) -> String {
         if let Some(plan) = self.subscription.filter(|_| !self.server) {
+            // A key kept beside the plan checks the screen, and runs everything when the plan is stopped.
+            if let Some((provider, masked)) = self
+                .in_use
+                .and_then(|provider| Some((provider, self.masked(provider)?)))
+            {
+                return crate::locale::phrase(
+                    "The agent's models run on your {} plan. Your {} key, {}, checks the screen, and runs everything when you stop using the plan.",
+                    &[&plan.title(), &provider.title(), &masked],
+                );
+            }
             return crate::locale::phrase(
                 "The agent runs on your {} plan. A key is used when you stop using the plan.",
                 &[&plan.title()],
@@ -160,6 +170,7 @@ impl AgentView {
                 "inUse": self.in_use.map(KeyProvider::key),
             },
             "plans": self.plans_json(),
+            "plan": self.plan_json(),
             "keyResult": self.key_result.as_ref().map(|result| json!({
                 "request": result.request,
                 "ok": result.ok,
@@ -176,6 +187,42 @@ impl AgentView {
 }
 
 impl AgentView {
+    /// What the page shows of the models while the agent runs on a plan, none otherwise: only that company's models are
+    /// listed, the model the settings name may be of another company (the plan then runs its standard), and the program
+    /// takes efforts of its own. The words are the window's too.
+    fn plan_json(&self) -> Value {
+        let Some(plan) = self.subscription.filter(|_| !self.server) else {
+            return Value::Null;
+        };
+        let driving = self.settings.driving_model();
+        let (shown, note) = if plan.runs(driving) {
+            (driving.to_owned(), String::new())
+        } else {
+            (
+                plan.standard_title()
+                    .unwrap_or(plan.program_title())
+                    .to_owned(),
+                plan.standard_note(),
+            )
+        };
+        json!({
+            "vendor": plan.vendor(),
+            "driving": shown,
+            "note": note,
+            "price": plan.price_note(),
+            "reasoning": plan.efforts().join(", "),
+            "effort": {
+                "label": Subscription::effort_heading(),
+                "help": Subscription::effort_help(),
+                "current": plan.effort_or_least(&self.settings.effort),
+                "items": plan.efforts().iter().map(|effort| json!({
+                    "key": effort,
+                    "label": Subscription::effort_title(effort),
+                })).collect::<Vec<_>>(),
+            },
+        })
+    }
+
     /// What the page shows of the plans: which one runs the agent, and what each one's program
     /// said, in the words the page shows, so that the page's script holds none of its own.
     fn plans_json(&self) -> Value {
@@ -278,6 +325,17 @@ fn change(hub: &AgentHub, name: &str, field: &dyn Fn(&str) -> String) -> Option<
                 _ => return None,
             };
             hub.change(|settings| *slot(settings) = value);
+        }
+        "effort" => {
+            // Only an effort the plan's program takes is kept; with no plan there is none to choose.
+            let plan = hub.plan()?;
+            let value = field("value");
+            let effort = plan
+                .efforts()
+                .iter()
+                .copied()
+                .find(|effort| *effort == value.trim())?;
+            hub.change(|settings| settings.effort = effort.to_owned());
         }
         "subscription" => {
             let value = field("value");
@@ -539,6 +597,106 @@ mod tests {
             "a server of their own takes every call, so no plan carries the agent"
         );
         assert!(!served.key_status().contains("plan"));
+    }
+
+    #[test]
+    fn the_page_keeps_an_effort_only_when_the_plan_takes_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+        let apply = |value: &str| change(&hub, "effort", &fields(&[("value", value)]));
+        // With no plan there is no effort to choose.
+        assert!(apply("high").is_none());
+        hub.change(|settings| settings.subscription = "claude".into());
+        assert!(apply("xhigh").is_some());
+        assert_eq!(hub.settings().effort, "xhigh");
+        assert!(apply(" max ").is_some());
+        assert_eq!(hub.settings().effort, "max");
+        // An effort the program does not take changes nothing.
+        assert!(apply("ludicrous").is_none());
+        assert!(apply("none").is_none());
+        assert_eq!(hub.settings().effort, "max");
+        // A model server of their own takes every call: no plan carries the agent, so there is no effort to choose.
+        hub.change(|settings| settings.local_server = "http://localhost:11434/v1".into());
+        assert!(apply("low").is_none());
+    }
+
+    #[test]
+    fn the_page_tells_what_runs_while_a_plan_carries_the_agent() {
+        let plan_view = |driving: &str, effort: &str| AgentView {
+            subscription: Some(Subscription::Claude),
+            settings: AgentSettings {
+                driving: driving.into(),
+                effort: effort.into(),
+                ..AgentSettings::default()
+            },
+            ..AgentView::default()
+        };
+        // The model the settings name is another company's: the plan runs its standard, and says so.
+        let plan = plan_view("openai/gpt-6-luna", "high").json()["plan"].clone();
+        assert_eq!(plan["vendor"], "anthropic/");
+        assert_eq!(plan["driving"], "Sonnet");
+        assert!(plan["note"].as_str().unwrap().contains("Sonnet"));
+        assert_eq!(plan["reasoning"], "low, medium, high, xhigh, max");
+        assert_eq!(plan["effort"]["current"], "high");
+        let keys: Vec<_> = plan["effort"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["key"].as_str().unwrap())
+            .collect();
+        assert_eq!(keys, ["low", "medium", "high", "xhigh", "max"]);
+        assert_eq!(plan["effort"]["items"][3]["label"], "Extra high");
+        assert!(
+            plan["price"]
+                .as_str()
+                .unwrap()
+                .contains("no price per token")
+        );
+        // A model of the plan's own company is shown as it is, with nothing to say of it.
+        let own = plan_view("anthropic/claude-opus-5.5", "").json()["plan"].clone();
+        assert_eq!(own["driving"], "anthropic/claude-opus-5.5");
+        assert_eq!(own["note"], "");
+        assert_eq!(own["effort"]["current"], "low", "none kept is the least");
+        // An effort the program does not take is shown as the least, which is what it is asked for.
+        assert_eq!(
+            plan_view("openai/gpt-6-luna", "ludicrous").json()["plan"]["effort"]["current"],
+            "low"
+        );
+        // With no plan, or with a server of their own that takes every call, the page shows none of this.
+        assert_eq!(AgentView::default().json()["plan"], Value::Null);
+        let served = AgentView {
+            server: true,
+            ..plan_view("openai/gpt-6-luna", "high")
+        };
+        assert_eq!(served.json()["plan"], Value::Null);
+    }
+
+    #[test]
+    fn a_key_kept_beside_a_plan_is_said_to_check_the_screen() {
+        let temp = tempfile::tempdir().unwrap();
+        let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+        hub.change(|settings| settings.subscription = "claude".into());
+        let said = || AgentView::read(&hub, false, true, false).key_status();
+        // No key kept: the plan alone, as it was.
+        assert_eq!(
+            said(),
+            "The agent runs on your Claude plan. A key is used when you stop using the plan."
+        );
+        model_key::keep(
+            Some("sk-or-v1-abcdefbeef"),
+            KeyProvider::OpenRouter,
+            &hub.env_file(),
+        )
+        .unwrap();
+        let said = said();
+        assert!(
+            said.starts_with("The agent's models run on your Claude plan."),
+            "{said}"
+        );
+        assert!(
+            said.contains("OpenRouter key") && said.contains("checks the screen"),
+            "{said}"
+        );
     }
 
     #[test]

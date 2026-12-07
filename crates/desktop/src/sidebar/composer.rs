@@ -20,7 +20,7 @@ use gpui::{
 };
 
 use crate::{
-    agent_settings::{AgentHub, CatalogModel},
+    agent_settings::{AgentHub, CatalogModel, Subscription},
     chrome::popup::Popup,
     icons::icon,
     lively::{MEDIUM, Palette},
@@ -115,15 +115,17 @@ impl Sidebar {
         let hub = cx.global::<AgentHub>();
         let settings = hub.settings();
         let model = settings.driving_model().to_owned();
+        let plan = hub.plan();
+        // On a plan the model described is the one that runs: a model of another company is not.
         let described = hub
             .catalog()
             .models
             .iter()
-            .find(|listed| listed.id == model)
+            .find(|listed| listed.id == model && plan.is_none_or(|plan| plan.runs(&model)))
             .cloned();
         let locked = self.has_run();
         let voice = voice::can_dictate(browser);
-        let name = short_name(&model).to_owned();
+        let name = picker::driving_label(plan, &model, &settings.effort);
         let asking = settings.permission();
         let row = Row {
             palette,
@@ -152,7 +154,7 @@ impl Sidebar {
             .items_center()
             .gap(px(4.))
             .child(self.options_button(row, browser.popup, warning, cx))
-            .child(self.model_chip(row, name, model_help(described.as_ref()), cx))
+            .child(self.model_chip(row, name, model_help(described.as_ref(), plan), cx))
             .child(div().flex_1())
             .child(self.autonomy_pill(row, (settings.read_only, settings.decides), cx))
             .when(locked, |controls| controls.child(stop_button(palette, cx)))
@@ -469,11 +471,13 @@ fn model_warning(model: Option<&CatalogModel>, view: AgentViewMode) -> Option<&'
         .then(|| t(BLIND))
 }
 
-/// What the model button says when pointed at, with the driving model's price.
-fn model_help(model: Option<&CatalogModel>) -> String {
-    let price = model
-        .map(|model| phrase(" It costs {} per 1M tokens.", &[&model.short_price]))
-        .unwrap_or_default();
+/// What the model button says when pointed at, with the driving model's price: on a plan, that it has none per token.
+fn model_help(model: Option<&CatalogModel>, plan: Option<Subscription>) -> String {
+    let price = match (plan, model) {
+        (Some(plan), _) => format!(" {}", plan.price_note()),
+        (None, Some(model)) => phrase(" It costs {} per 1M tokens.", &[&model.short_price]),
+        (None, None) => String::new(),
+    };
     format!(
         "{}{price}",
         t(

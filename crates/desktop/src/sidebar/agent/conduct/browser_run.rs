@@ -12,6 +12,7 @@ use sid_harness::{
     lookup::{Draft, Online},
     milestones::Milestones,
     observe::without_fragment,
+    ports::Model,
     run::{Agent, Config, Step},
     task::Task,
     thread::{Carried, Via},
@@ -20,9 +21,12 @@ use sid_harness::{
 
 use crate::locale::phrase;
 
+use crate::agent_settings::Engine;
+
 use super::super::{
     browser::TabBrowser,
     search::{self, DRAFT_WAIT},
+    watch::{Watch, Watched},
 };
 use super::history::{Outcome, history_budget};
 use super::{Chat, DraftNote, Event, Job, RunOptions, Window, allowed_phrase, check, run};
@@ -200,7 +204,11 @@ pub(super) fn browse(
             !task.tools.is_empty(),
         )));
     }
-    let agent = agent(&job.options, &model, folder);
+    let watch = Watch {
+        events: window.events.clone(),
+        cancelled: window.cancelled.clone(),
+    };
+    let agent = agent(&job.options, &model, folder, &watch);
     let id = agent.start(task, job.options.profile.clone());
     let result = run(
         &agent,
@@ -234,7 +242,7 @@ pub(super) fn browse(
 }
 
 /// The harness as the reference runner sets it up, with the models chosen in Settings.
-fn agent(options: &RunOptions, model: &str, folder: &Path) -> Agent {
+fn agent(options: &RunOptions, model: &str, folder: &Path, watch: &Watch) -> Agent {
     let config = Config {
         history_tokens: history_budget(model),
         // Nobody is there to answer a scheduled run's question for a detail; and it has a clock.
@@ -245,7 +253,11 @@ fn agent(options: &RunOptions, model: &str, folder: &Path) -> Agent {
             .map(|unattended| Duration::from_secs(unattended.limits.minutes * 60)),
         ..Config::default()
     };
-    let mut agent = Agent::new(config, Box::new(options.client(model)))
+    // The models that plan a step are the ones the run waits on: the panel says how long they take, and a Stop is heard
+    // while they are asked (`watch.rs`).
+    let watched =
+        |engine: Engine| -> Box<dyn Model + Send + Sync> { Box::new(Watched::new(engine, watch)) };
+    let mut agent = Agent::new(config, watched(options.driver(model)))
         .with_trace_dir(folder)
         .with_decider(options.decider());
     if let Some(writer) = options.summary().filter(|writer| *writer != model) {
@@ -255,7 +267,7 @@ fn agent(options: &RunOptions, model: &str, folder: &Path) -> Agent {
         agent = agent.with_planner(Box::new(options.client(planner)));
     }
     if let Some(stronger) = options.escalation().filter(|stronger| stronger != model) {
-        agent = agent.with_escalation(Box::new(options.client(&stronger)));
+        agent = agent.with_escalation(watched(options.client(&stronger)));
     }
     agent
 }

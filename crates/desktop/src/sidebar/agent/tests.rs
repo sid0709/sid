@@ -137,7 +137,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
                 assert_eq!(result.unwrap(), "Preference and calendar checked.");
                 break;
             }
-            Event::Observed | Event::Progress(_) | Event::Plan(_) => {}
+            Event::Observed | Event::Progress(_) | Event::Plan(_) | Event::Status(_) => {}
             Event::Note(_) | Event::Draft(_) => {}
             Event::Action(action) if action == "Waiting for the page" && approval.is_none() => {}
             Event::Action(action) => panic!("unexpected browser action: {action}"),

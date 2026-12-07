@@ -16,14 +16,14 @@ use super::{
     status::{Login, Status},
 };
 
-/// How the harness's reasoning setting is asked of the program. It has no way to ask for none,
-/// so the least is asked, which is the nearest.
+/// How the harness's reasoning setting is asked of the program: any of the efforts it takes (`--effort`). It has no
+/// way to ask for none, so the least is asked, which is the nearest.
 pub(super) fn effort(reasoning: &str) -> &'static str {
-    match reasoning.trim() {
-        "medium" => "medium",
-        "high" => "high",
-        _ => "low",
-    }
+    let asked = reasoning.trim();
+    ["medium", "high", "xhigh", "max"]
+        .into_iter()
+        .find(|effort| *effort == asked)
+        .unwrap_or("low")
 }
 
 pub(super) fn arguments(model: Option<&str>, effort: &str, system_file: &Path) -> Vec<OsString> {
@@ -340,6 +340,9 @@ mod tests {
         assert_eq!(effort(""), "low");
         assert_eq!(effort("medium"), "medium");
         assert_eq!(effort("high"), "high");
+        assert_eq!(effort("xhigh"), "xhigh");
+        assert_eq!(effort(" max "), "max");
+        assert_eq!(effort("maximum"), "low");
     }
 
     #[test]

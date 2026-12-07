@@ -235,33 +235,122 @@ impl RunOptions {
         self.provider.model(model)
     }
 
+    /// The model that drives the page. On a plan it thinks as much as the person chose in Settings (the efforts that
+    /// plan's program takes); a key's models are asked for no reasoning, whatever the setting holds, since the efforts
+    /// of one company's models are not the efforts of another's.
+    pub(super) fn driver(&self, model: &str) -> Engine {
+        match self.provider.subscription() {
+            Some(plan) => {
+                self.provider
+                    .engine(model, plan.effort_or_least(&self.settings.effort), None)
+            }
+            None => self.client(model),
+        }
+    }
+
     /// A client of OpenRouter or OpenAI, for what only a key serves (the web search's writer).
     pub(super) fn keyed(&self, model: &str) -> OpenRouter {
         self.provider.client(model, "none")
     }
 
-    /// The decision API of a key. A plan has none: `decider` and `router` are its own.
+    /// The decision API of a key: the run's own, or on a plan the key the person keeps beside it.
     pub(super) fn decisions(&self) -> Decisions {
-        Decisions::new(&self.provider, &self.settings.decider)
+        Decisions::new(
+            self.provider.keyed().unwrap_or(&self.provider),
+            &self.settings.decider,
+        )
     }
 
-    /// The decision model that checks the screen.
+    /// The decision model that checks the screen. A plan runs the models that drive and answer, and the key kept beside
+    /// it, when there is one, does the checks: a second each and one at every step, where a plan's program is started
+    /// for each call and takes seconds. With no key beside the plan, the plan's program does them.
     pub(super) fn decider(&self) -> Box<dyn Decider + Send + Sync> {
         match self.provider.subscription() {
-            Some(plan) => Box::new(CliDecider::new(plan, &self.settings.decider)),
-            None => Box::new(self.decisions()),
+            Some(plan) if self.provider.keyed().is_none() => {
+                Box::new(CliDecider::new(plan, &self.settings.decider))
+            }
+            _ => Box::new(self.decisions()),
         }
     }
 
     /// The decision model that routes a request, which it is given a short time to do.
     pub(super) fn router(&self) -> Box<dyn Decider + Send + Sync> {
         match self.provider.subscription() {
-            Some(plan) => Box::new(CliDecider::routing(plan, &self.settings.decider)),
-            None => Box::new(self.decisions().routing()),
+            Some(plan) if self.provider.keyed().is_none() => {
+                Box::new(CliDecider::routing(plan, &self.settings.decider))
+            }
+            _ => Box::new(self.decisions().routing()),
         }
     }
 
     fn openrouter(&self) -> bool {
         self.provider.provider == KeyProvider::OpenRouter
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agent_settings::{Subscription, model_key};
+    use sid_harness::ports::Model;
+
+    fn options(provider: ProviderConfig, settings: AgentSettings) -> RunOptions {
+        RunOptions::new(
+            provider,
+            settings,
+            &BrowserPreferences::default(),
+            &RunVault::default(),
+        )
+    }
+
+    fn key_beside() -> Option<ProviderConfig> {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join(".env");
+        model_key::keep(Some("sk-or-v1-abcdefbeef"), KeyProvider::OpenRouter, &file).unwrap();
+        ProviderConfig::find(&file).ok()
+    }
+
+    #[test]
+    fn a_plan_with_a_key_beside_it_has_the_key_check_the_screen_and_route_the_request() {
+        let both = options(
+            ProviderConfig::plan(Subscription::Claude).with_key(key_beside()),
+            AgentSettings::default(),
+        );
+        // TypeSafe's Jev, on the key, a second a check: the plan runs the models that drive and answer.
+        assert_eq!(both.decider().name(), "~typesafe/jev-latest");
+        assert_eq!(both.router().name(), "~typesafe/jev-latest");
+        // With no key beside it, the plan's own program checks, as it did: its quick model.
+        let alone = options(
+            ProviderConfig::plan(Subscription::Claude),
+            AgentSettings::default(),
+        );
+        assert_eq!(alone.decider().name(), "haiku");
+        assert_eq!(alone.router().name(), "haiku");
+    }
+
+    #[test]
+    fn the_driving_model_of_a_plan_is_the_one_it_runs_and_a_keys_is_as_chosen() {
+        let plan = options(
+            ProviderConfig::plan(Subscription::Claude),
+            AgentSettings {
+                effort: "xhigh".into(),
+                ..AgentSettings::default()
+            },
+        );
+        // A model of its own company is run by its own name; another company's is answered by the plan's standard.
+        assert_eq!(
+            plan.driver("anthropic/claude-opus-5.5").name(),
+            "claude-opus-5-5"
+        );
+        assert_eq!(plan.driver("openai/gpt-6-luna").name(), "sonnet");
+        // A key's model is asked for as it is chosen, whatever effort the settings hold.
+        let key = options(
+            key_beside().expect("a key"),
+            AgentSettings {
+                effort: "xhigh".into(),
+                ..AgentSettings::default()
+            },
+        );
+        assert_eq!(key.driver("openai/gpt-6-luna").name(), "openai/gpt-6-luna");
     }
 }

@@ -83,6 +83,9 @@ pub(crate) struct Sidebar {
     confirmed: Option<usize>,
     questions: Vec<Question>,
     waiting: bool,
+    /// What the run is held up by while it does not move (a model slow to answer), shown in the panel's header in
+    /// place of "Working" and gone when the wait is over. Already said in the person's language.
+    status: Option<String>,
     /// The run waits for the answer to its question, with nothing else left to do.
     awaiting: bool,
     /// The runs begun in the panel, counted: the ids of questions repeat from run to run.
@@ -125,6 +128,7 @@ impl Sidebar {
             confirmed: None,
             questions: Vec::new(),
             waiting: false,
+            status: None,
             awaiting: false,
             runs: 0,
             cards: 0,
@@ -301,6 +305,7 @@ impl Sidebar {
             run.cleanup(engine);
         }
         self.waiting = false;
+        self.status = None;
         self.awaiting = false;
         self.questions.clear();
         self.settle_drafts();

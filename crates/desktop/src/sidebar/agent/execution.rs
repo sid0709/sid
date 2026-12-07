@@ -19,6 +19,7 @@ use super::{
     Command, Event, Note,
     browser::TabBrowser,
     conduct::{DraftPage, Journey},
+    watch::run_failure,
 };
 
 /// How long a page the closing actions went to is given to draw before the screen is looked at.
@@ -88,7 +89,7 @@ pub(super) fn run(
             }
             None => agent
                 .step(id, observation)
-                .map_err(|error| error.to_string())?,
+                .map_err(|error| run_failure(&error))?,
         };
         browser.check()?;
         // A scheduled run has a number of tokens to use, summed over its steps.

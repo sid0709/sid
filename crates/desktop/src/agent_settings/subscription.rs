@@ -14,6 +14,8 @@ mod status;
 
 use browser_core::DEFAULT_AGENT_MODEL;
 
+use crate::locale::{phrase, t};
+
 pub(crate) use decide::CliDecider;
 pub(crate) use model::{CALL_LIMIT, CliModel};
 pub(crate) use status::{Login, Status, probe};
@@ -73,11 +75,85 @@ impl Subscription {
     }
 
     /// The prefix OpenRouter puts before this company's model ids, which the settings use.
-    fn vendor(self) -> &'static str {
+    pub(crate) fn vendor(self) -> &'static str {
         match self {
             Self::Claude => "anthropic/",
             Self::ChatGpt => "openai/",
         }
+    }
+
+    /// Whether the program of this plan runs `id`, a model id as OpenRouter lists it: a model of this company's. The
+    /// picker of the driving model lists these and no others while the agent runs on the plan.
+    pub(crate) fn runs(self, id: &str) -> bool {
+        id.trim().starts_with(self.vendor())
+    }
+
+    /// The thinking efforts the program takes, the least first. The settings keep one of them for the driving model.
+    pub(crate) fn efforts(self) -> &'static [&'static str] {
+        match self {
+            Self::Claude => &["low", "medium", "high", "xhigh", "max"],
+            Self::ChatGpt => &["low", "medium", "high"],
+        }
+    }
+
+    /// `kept`, the effort the settings hold, when this program takes it; else the least, which is the quickest.
+    pub(crate) fn effort_or_least(self, kept: &str) -> &'static str {
+        let kept = kept.trim();
+        self.efforts()
+            .iter()
+            .copied()
+            .find(|effort| *effort == kept)
+            .unwrap_or(self.efforts()[0])
+    }
+
+    /// What the plan runs when the settings name none of this company's models, for the person to read.
+    pub(crate) fn standard_title(self) -> Option<&'static str> {
+        match self {
+            Self::Claude => Some("Sonnet"),
+            Self::ChatGpt => None,
+        }
+    }
+
+    /// How an effort is written for the person.
+    pub(crate) fn effort_title(effort: &str) -> &'static str {
+        match effort {
+            "medium" => t("Medium"),
+            "high" => t("High"),
+            "xhigh" => t("Extra high"),
+            "max" => t("Max"),
+            _ => t("Low"),
+        }
+    }
+
+    /// What the control of the efforts is called, and what it does.
+    pub(crate) fn effort_heading() -> &'static str {
+        t("Thinking effort")
+    }
+
+    pub(crate) fn effort_help() -> &'static str {
+        t("How much the model thinks before each step. More is slower and uses more of your plan.")
+    }
+
+    /// What the pickers of a model say while the settings name a model of another company: what runs in its place.
+    pub(crate) fn standard_note(self) -> String {
+        match self.standard_title() {
+            Some(standard) => phrase(
+                "Your {} plan runs {} until you pick one of its models above.",
+                &[&self.title(), &standard],
+            ),
+            None => phrase(
+                "Your {} plan runs the model {} is set to until you pick one of its models above.",
+                &[&self.title(), &self.program_title()],
+            ),
+        }
+    }
+
+    /// What the pickers say in place of a price: a plan has none per token.
+    pub(crate) fn price_note(self) -> String {
+        phrase(
+            "Runs on your {} plan: no price per token.",
+            &[&self.title()],
+        )
     }
 
     /// What the program reads from the environment in place of the plan. It is taken away from
@@ -169,6 +245,25 @@ mod tests {
         );
         assert_eq!(Subscription::from_key(""), None);
         assert_eq!(Subscription::from_key("grok"), None);
+    }
+
+    #[test]
+    fn a_plan_runs_the_models_of_its_own_company_and_takes_its_own_efforts() {
+        assert!(Subscription::Claude.runs("anthropic/claude-sonnet-5.5"));
+        assert!(Subscription::Claude.runs(" anthropic/claude-opus-5.5 "));
+        assert!(!Subscription::Claude.runs("openai/gpt-6-luna"));
+        assert!(!Subscription::Claude.runs("sonnet"));
+        assert!(Subscription::ChatGpt.runs("openai/gpt-6-luna"));
+        assert_eq!(
+            Subscription::Claude.efforts(),
+            ["low", "medium", "high", "xhigh", "max"]
+        );
+        // What the settings hold is used when the program takes it, and the least otherwise.
+        assert_eq!(Subscription::Claude.effort_or_least("xhigh"), "xhigh");
+        assert_eq!(Subscription::Claude.effort_or_least(" max "), "max");
+        assert_eq!(Subscription::Claude.effort_or_least(""), "low");
+        assert_eq!(Subscription::Claude.effort_or_least("none"), "low");
+        assert_eq!(Subscription::ChatGpt.effort_or_least("xhigh"), "low");
     }
 
     #[test]

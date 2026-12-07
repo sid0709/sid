@@ -220,9 +220,21 @@ impl AgentHub {
             return ProviderConfig::local(&settings.local_server);
         }
         if let Some(plan) = Subscription::from_key(&settings.subscription) {
-            return Ok(ProviderConfig::plan(plan));
+            // A key the person keeps is not set aside for it: the plan runs the models, and the key checks the screen.
+            return Ok(
+                ProviderConfig::plan(plan).with_key(ProviderConfig::find(&self.env_file()).ok())
+            );
         }
         ProviderConfig::find(&self.env_file())
+    }
+
+    /// The plan the agent's models run on: the one the person chose, unless a model server of their own takes every call.
+    pub(crate) fn plan(&self) -> Option<Subscription> {
+        let settings = self.settings();
+        if !settings.local_server.trim().is_empty() {
+            return None;
+        }
+        Subscription::from_key(&settings.subscription)
     }
 
     /// What each plan's program said when it was last asked.
@@ -439,6 +451,43 @@ mod tests {
         hub.change(|settings| settings.subscription = String::new());
         assert_eq!(carried_by(&hub), None);
         assert!(hub.provider().is_ok(), "the key carries it again");
+    }
+
+    #[test]
+    fn a_plan_that_carries_the_agent_has_the_key_kept_beside_it_for_the_checks() {
+        let temp = tempfile::tempdir().unwrap();
+        let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+        assert_eq!(hub.plan(), None);
+        hub.change(|settings| settings.subscription = "claude".into());
+        assert_eq!(hub.plan(), Some(Subscription::Claude));
+        model_key::keep(
+            Some("sk-or-v1-abcdefbeef"),
+            KeyProvider::OpenRouter,
+            &hub.env_file(),
+        )
+        .unwrap();
+        let provider = hub.provider().unwrap();
+        assert_eq!(
+            provider.subscription(),
+            Some(Subscription::Claude),
+            "the plan still runs the models"
+        );
+        assert_eq!(
+            provider.keyed().map(|keyed| keyed.provider),
+            Some(KeyProvider::OpenRouter),
+            "the key is there for the checks of the screen"
+        );
+        // A server of their own takes every call: neither a plan nor a key beside it.
+        hub.change(|settings| settings.local_server = "http://localhost:11434/v1".into());
+        assert_eq!(hub.plan(), None);
+        assert!(hub.provider().unwrap().keyed().is_none());
+        hub.change(|settings| settings.local_server = String::new());
+        // Stopped, the key carries the agent and no plan is left.
+        hub.change(|settings| settings.subscription = String::new());
+        assert_eq!(hub.plan(), None);
+        let provider = hub.provider().unwrap();
+        assert_eq!(provider.subscription(), None);
+        assert!(provider.keyed().is_none());
     }
 
     #[test]

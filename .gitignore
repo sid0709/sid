@@ -7,3 +7,4 @@ agent.toml
 /apps/android/.gradle/
 /apps/android/local.properties
 /apps/android/**/build/
+logs/

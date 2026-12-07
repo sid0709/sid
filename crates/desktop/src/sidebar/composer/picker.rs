@@ -3,7 +3,7 @@
 
 mod details;
 
-use details::{caption, facts, modalities, unlisted};
+use details::{caption, facts, modalities, plan_runs, unlisted};
 
 use std::{rc::Rc, time::Duration};
 
@@ -15,7 +15,7 @@ use gpui::{
 
 use crate::{
     address_bar::AddressBar,
-    agent_settings::{AgentHub, CatalogModel},
+    agent_settings::{AgentHub, CatalogModel, Subscription},
     icons::icon,
     lively::{ACCENT, MEDIUM, Palette},
     locale::{phrase, t},
@@ -37,6 +37,8 @@ const AFTER_TYPED: f32 = 30.;
 const SYSTEM_BLUE: u32 = 0x007aff;
 const LIST: f32 = 240.;
 const DETAIL: f32 = 280.;
+/// The row of efforts under the list, on a plan.
+const EFFORT_ROW: f32 = 34.;
 
 pub(crate) struct Picker {
     pub(crate) search: Entity<AddressBar>,
@@ -89,25 +91,49 @@ fn placeholder(listed: usize) -> String {
 }
 
 /// The models shown for what is typed, and a typed id the list does not have, which is offered
-/// as it is (a model added since the list was fetched).
+/// as it is (a model added since the list was fetched). On a plan only the models its program runs
+/// are listed or offered: the program cannot run another company's.
 fn filter(
     models: &[CatalogModel],
     search: &str,
     images_only: bool,
+    plan: Option<Subscription>,
 ) -> (Vec<usize>, Option<String>) {
     let lowered = search.to_lowercase();
     let words: Vec<&str> = lowered.split_whitespace().collect();
+    let runs = |id: &str| plan.is_none_or(|plan| plan.runs(id));
     let shown = models
         .iter()
         .enumerate()
-        .filter(|(_, model)| (!images_only || model.sees_images()) && model.matches(&words))
+        .filter(|(_, model)| {
+            runs(&model.id) && (!images_only || model.sees_images()) && model.matches(&words)
+        })
         .map(|(index, _)| index)
         .collect();
     let typed = search.trim();
     let offered = typed.contains('/')
         && !typed.contains(' ')
+        && runs(typed)
         && !models.iter().any(|model| model.id == typed);
     (shown, offered.then(|| typed.to_owned()))
+}
+
+/// How an effort is written for the person.
+pub(super) fn effort_label(effort: &str) -> &'static str {
+    Subscription::effort_title(effort)
+}
+
+/// What the composer's model chip says: the model, and on a plan the one the plan runs and how hard it thinks.
+pub(super) fn driving_label(plan: Option<Subscription>, model: &str, effort: &str) -> String {
+    let Some(plan) = plan else {
+        return super::short_name(model).to_owned();
+    };
+    let which = if plan.runs(model) {
+        super::short_name(model)
+    } else {
+        plan.standard_title().unwrap_or(plan.program_title())
+    };
+    format!("{which} · {}", effort_label(plan.effort_or_least(effort)))
 }
 
 /// The heights of the list and of the detail under it, in the room they are left.
@@ -130,11 +156,20 @@ pub(super) fn panel(
     let picker = &browser.sidebar.composer.picker;
     let hub = cx.global::<AgentHub>();
     let catalog = hub.catalog();
-    let chosen = hub.settings().driving_model().to_owned();
+    let plan = hub.plan();
+    let settings = hub.settings();
+    let driving = settings.driving_model().to_owned();
+    // On a plan, a model of another company is not the one that runs: the plan's standard is, and no row is chosen.
+    let chosen = if plan.is_some_and(|plan| !plan.runs(&driving)) {
+        String::new()
+    } else {
+        driving
+    };
     let (shown, typed) = filter(
         &catalog.models,
         picker.search.read(cx).text(),
         picker.images_only,
+        plan,
     );
     let count = shown.len();
     let failure = catalog.failure.as_ref().map(|failure| {
@@ -145,7 +180,12 @@ pub(super) fn panel(
         }
     });
     // The search, the choice under it and two lines come first, and the border round them.
-    let above = 44. + 24. + 2. + if failure.is_some() { 19. } else { 0. } + 2.;
+    let above = 44.
+        + 24.
+        + 2.
+        + if failure.is_some() { 19. } else { 0. }
+        + 2.
+        + if plan.is_some() { EFFORT_ROW } else { 0. };
     let (list, detail) = heights(room - above);
     let search = div()
         .h(px(44.))
@@ -234,6 +274,7 @@ pub(super) fn panel(
         }
     };
     let described = catalog.models.iter().find(|model| model.id == chosen);
+    let efforts = plan.map(|plan| effort_row(plan, &settings.effort, palette, cx.weak_entity()));
     div()
         .flex()
         .flex_col()
@@ -252,6 +293,7 @@ pub(super) fn panel(
         .child(line(palette))
         .child(list)
         .child(line(palette))
+        .children(efforts)
         .child(
             div()
                 // The detail of another model starts at its top.
@@ -259,11 +301,64 @@ pub(super) fn panel(
                 .h(px(detail))
                 .flex_none()
                 .overflow_y_scroll()
-                .child(match described {
-                    Some(model) => facts(model, palette, window),
-                    None => unlisted(&chosen, palette),
+                .child(match (described, plan) {
+                    (Some(model), _) => facts(model, plan, palette, window),
+                    (None, Some(plan)) if chosen.is_empty() => plan_runs(plan, palette),
+                    (None, _) => unlisted(&chosen, palette),
                 }),
         )
+}
+
+/// The efforts of the plan's program, one of which the driving model is asked to think at: a press keeps it for the next
+/// run, as a pick of a model does.
+fn effort_row(
+    plan: Subscription,
+    kept: &str,
+    palette: Palette,
+    browser: WeakEntity<BrowserWindow>,
+) -> Div {
+    let current = plan.effort_or_least(kept);
+    div()
+        .h(px(EFFORT_ROW))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .px(px(10.))
+        .text_size(px(11.))
+        .child(
+            div()
+                .id("sid-effort-label")
+                .mr(px(4.))
+                .text_color(rgb(palette.muted))
+                .child(Subscription::effort_heading())
+                .tooltip(tip(Subscription::effort_help(), palette)),
+        )
+        .children(plan.efforts().iter().map(|&effort| {
+            let browser = browser.clone();
+            div()
+                .id(SharedString::from(format!("sid-effort-{effort}")))
+                .h(px(20.))
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .rounded_full()
+                .cursor_pointer()
+                .when(effort == current, |chip| {
+                    chip.bg(palette.tint(0.12))
+                        .text_color(rgb(ACCENT))
+                        .font_weight(MEDIUM)
+                })
+                .when(effort != current, |chip| {
+                    chip.hover(|style| style.bg(rgb(palette.hover())))
+                })
+                .child(effort_label(effort))
+                .on_click(move |_, _, cx| {
+                    cx.global::<AgentHub>()
+                        .change(|settings| settings.effort = effort.to_owned());
+                    let _ = browser.update(cx, |_, cx| cx.notify());
+                })
+        }))
 }
 
 fn pick(

@@ -228,7 +228,10 @@ impl Model for CliModel {
             });
         }
         let mut attempts = 0;
-        let answer = recover::with_retries(
+        // A call that waited long for nothing is not started again as it was: the program that did not answer
+        // in time would not answer the same prompt in time again, and each try waits as long as the last.
+        let answer = recover::with_retries_unless_slow(
+            recover::SLOW_ATTEMPT,
             || {
                 attempts += 1;
                 self.once(&request)
