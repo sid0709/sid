@@ -1,10 +1,12 @@
 mod accessibility;
 mod account;
+pub(super) mod account_tabs;
 mod aliases;
 mod agent;
 mod agent_files;
 mod command_line;
 mod folders;
+mod ip_protection;
 mod operations;
 mod prompts;
 mod services;
@@ -98,6 +100,7 @@ impl BrowserWindow {
             self.internal_pages
                 .set_crash_reports(crate::app::crash_reports::view(cx));
             self.internal_pages.set_aliases(self.alias_view());
+            self.internal_pages.set_ip_protection(self.ip_protection_view(cx));
         }
         // A private window adds nothing to the report and shows none.
         if let Some(profile) = self.profile_id.filter(|_| !self.kind.is_private()) {

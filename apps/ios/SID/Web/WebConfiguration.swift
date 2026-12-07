@@ -73,9 +73,9 @@ enum Presenter {
         controller.present(alert, animated: true)
     }
 
-    static func share(_ items: [Any]) {
+    static func share(_ items: [Any], activities: [UIActivity]? = nil) {
         guard let controller = top else { return }
-        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: activities)
         if let popover = sheet.popoverPresentationController {
             popover.sourceView = controller.view
             popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.maxY - 8, width: 1, height: 1)

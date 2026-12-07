@@ -3,6 +3,7 @@
 mod account;
 mod aliases;
 mod crash_reports;
+mod ip_protection;
 mod devtools;
 mod extension_menu;
 mod fingerprint;
@@ -312,6 +313,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| devtools::word(english))
                 .or_else(|| crash_reports::word(english))
                 .or_else(|| aliases::word(english))
+                .or_else(|| ip_protection::word(english))
                 .or_else(|| account::word(english))
                 .or_else(|| small_gaps::word(english))
                 .or_else(|| voice::word(english))

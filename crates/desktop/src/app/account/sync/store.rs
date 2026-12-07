@@ -11,7 +11,7 @@ use account::{
     sync::{Cursor, LocalChanges, LocalVersion},
 };
 use ring::{aead, digest, hkdf};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use zeroize::Zeroizing;
 
 const LIMIT: usize = 64 * 1024 * 1024;
@@ -40,19 +40,31 @@ struct Entry {
     synced: bool,
 }
 
-pub(super) struct File {
+pub(in crate::app::account) struct File {
     path: PathBuf,
     key: aead::LessSafeKey,
 }
 
 impl File {
     pub(super) fn for_account(folder: &Path, account: &Account) -> Result<Self> {
+        Self::for_data(folder, account, "sync")
+    }
+
+    pub(in crate::app::account) fn for_data(
+        folder: &Path,
+        account: &Account,
+        name: &str,
+    ) -> Result<Self> {
         let session = account.session_state().ok_or(Error::SignedOut)?;
         let account_scope = format!("{}\0{}", session.server, session.account_id);
         let key = Zeroizing::new(b64_decode_fixed::<32>(&session.account_key)?);
         let salt = hkdf::Salt::new(hkdf::HKDF_SHA256, FORMAT);
         let root = salt.extract(key.as_slice());
-        let labels = [account_scope.as_bytes()];
+        let labels = if name == "sync" {
+            vec![account_scope.as_bytes()]
+        } else {
+            vec![account_scope.as_bytes(), b"\0", name.as_bytes()]
+        };
         let key = root
             .expand(&labels, &aead::AES_256_GCM)
             .map_err(|_| Error::Crypto("local sync key"))?;
@@ -64,20 +76,24 @@ impl File {
             .map(|byte| format!("{byte:02x}"))
             .collect();
         Ok(Self {
-            path: folder.join(format!("account-sync-{suffix}.bin")),
+            path: folder.join(format!("account-{name}-{suffix}.bin")),
             key: aead::LessSafeKey::new(key.into()),
         })
     }
 
     pub(super) fn load(&self, device: &str) -> Result<Store> {
+        let saved = self.read::<Store>()?.filter(|store| store.device == device);
+        // A new session cannot upload edits or tabs queued under another device.
+        Ok(saved.unwrap_or_else(|| Store {
+            device: device.into(),
+            ..Store::default()
+        }))
+    }
+
+    pub(in crate::app::account) fn read<T: DeserializeOwned>(&self) -> Result<Option<T>> {
         let file = match fs::File::open(&self.path) {
             Ok(file) => file,
-            Err(error) if error.kind() == ErrorKind::NotFound => {
-                return Ok(Store {
-                    device: device.into(),
-                    ..Store::default()
-                });
-            }
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(storage(error)),
         };
         let mut bytes = Zeroizing::new(Vec::new());
@@ -93,19 +109,10 @@ impl File {
             .key
             .open_in_place(nonce, aead::Aad::from(FORMAT), sealed)
             .map_err(|_| invalid_state())?;
-        let mut store: Store = serde_json::from_slice(plain).map_err(storage)?;
-        if store.device != device {
-            // The old session's open tabs and unsent changes must never be sent as the new
-            // device. The profile will observe its present data again with the new identity.
-            store = Store {
-                device: device.into(),
-                ..Store::default()
-            };
-        }
-        Ok(store)
+        serde_json::from_slice(plain).map(Some).map_err(storage)
     }
 
-    pub(super) fn save(&self, store: &Store) -> Result<()> {
+    pub(in crate::app::account) fn save(&self, store: &impl Serialize) -> Result<()> {
         let mut bytes = Zeroizing::new(serde_json::to_vec(store).map_err(storage)?);
         if bytes.len() > LIMIT - aead::NONCE_LEN - aead::AES_256_GCM.tag_len() {
             return Err(Error::Store("local sync state is full".into()));
@@ -338,4 +345,55 @@ fn invalid_state() -> Error {
 
 fn storage(error: impl std::fmt::Display) -> Error {
     Error::Store(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::account::tests::sample_account;
+    use serde_json::json;
+
+    #[test]
+    fn encrypted_checkpoint_retries_local_edits_and_remote_records_do_not_echo() {
+        let account = sample_account();
+        let folder = tempfile::tempdir().unwrap();
+        let file = File::for_account(folder.path(), &account).unwrap();
+        let mut store = file.load("device").unwrap();
+        let collection = Collection::ReadingList;
+        let id = account
+            .record_ids()
+            .keyed(collection, "https://example.org/private-title");
+        let record = PlainRecord::new(&id, 1, 1, json!({"title": "private-title"}));
+
+        store.observe(collection, vec![record.clone()], 100);
+        file.save(&store).unwrap();
+        let encrypted = fs::read(&file.path).unwrap();
+        assert!(
+            !encrypted
+                .windows("private-title".len())
+                .any(|part| part == b"private-title")
+        );
+        let mut store = file.load("device").unwrap();
+        let pending = store.changes_since(collection, 0, 10).unwrap();
+        assert_eq!(pending.records.len(), 1);
+        assert_eq!(pending.records[0].id, id);
+
+        let remote = PlainRecord::new(&id, 101, 1, json!({"title": "Received"}));
+        store.apply(collection, vec![remote.clone()]).unwrap();
+        store.remember_applied(collection, std::slice::from_ref(&remote));
+        store.observe(collection, vec![remote], 102);
+        assert!(
+            store
+                .changes_since(collection, 0, 10)
+                .unwrap()
+                .records
+                .is_empty()
+        );
+
+        store.observe(collection, Vec::new(), 103);
+        let changes = store.changes_since(collection, 0, 10).unwrap();
+        assert!(changes.records[0].deleted);
+        assert_eq!(changes.records[0].id, id);
+        assert_eq!(changes.records[0].updated_at, 103);
+    }
 }

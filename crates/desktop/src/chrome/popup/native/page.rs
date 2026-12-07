@@ -16,6 +16,7 @@ pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
     let (save, source) = (address.clone(), address.clone());
     let (x, y) = (browser.page_menu.x, browser.page_menu.y);
     let mut entries = contextual_entries(browser, id);
+    entries.extend(super::send_tabs::menu(browser, &tab.address, tab.label()));
     entries.extend(super::collections::entries(browser));
     entries.extend([
         command(id, "Back", NavigationCommand::Back).enabled(tab.navigation.can_go_back),
@@ -160,8 +161,9 @@ fn contextual_entries(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             })
             .enabled(web_address(link).is_some()),
             copy("Copy Link Address", link.clone()),
-            Separator,
         ]);
+        entries.extend(super::send_tabs::menu(browser, link, ""));
+        entries.push(Separator);
     }
     if let Some(media) = &browser.page_menu.media {
         entries.extend(media_entries(

@@ -10,6 +10,8 @@ mod runner;
 
 use std::collections::{HashMap, HashSet};
 
+use serde::{Deserialize, Serialize};
+
 pub use memory::MemoryStore;
 pub use runner::{RunnerHandle, RunnerOptions, SyncRunner};
 
@@ -34,7 +36,7 @@ const ROUNDS: usize = 3;
 
 /// Where a collection stands with the server: the position in the server's numbering, the epoch of the collection
 /// (it rises when the collection is erased on the server), and the local change number up to which edits were pushed.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Cursor {
     pub seq: u64,
     pub epoch: u64,

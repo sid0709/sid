@@ -17,6 +17,9 @@
     <string name="sync_copy_key">Copy key</string>
     <string name="sync_share_tabs">Sync open tabs</string>
     <string name="sync_share_tabs_detail">Share your regular tabs with other devices on this Sid account.</string>
+    <string name="sync_library_bookmarks">Sync bookmarks</string>
+    <string name="sync_library_history">Sync browsing history</string>
+    <string name="sync_library_reading_list">Sync reading list</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_received_notifications">Notify me about received tabs</string>
     <string name="sync_received_title">Received tabs</string>

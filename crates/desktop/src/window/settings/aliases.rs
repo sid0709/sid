@@ -56,6 +56,13 @@ impl BrowserWindow {
         }
     }
 
+    pub(super) fn account_changed_for_aliases(&mut self) {
+        if self.aliases.is_some() && self.signed_in_account().is_none() {
+            self.aliases = None;
+        }
+        self.internal_pages.set_aliases(self.alias_view());
+    }
+
     pub(crate) fn can_make_alias(&self) -> bool {
         !self.kind.is_private()
             && !self.full_agent

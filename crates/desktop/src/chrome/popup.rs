@@ -28,6 +28,7 @@ pub(crate) enum Popup {
     TranslateLanguages,
     SplitPicker(TabId),
     Page,
+    Share,
     Address,
     StartPage,
     TabBar,
@@ -118,6 +119,7 @@ impl Popup {
         matches!(
             self,
             Self::Page
+                | Self::Share
                 | Self::LassoActions
                 | Self::Address
                 | Self::StartPage
@@ -147,6 +149,7 @@ pub(crate) fn panel(
             Popup::TranslateLanguages => toolbar::language_picker(palette, cx),
             Popup::SplitPicker(id) => toolbar::split_picker(browser, id, palette, cx),
             Popup::Page
+            | Popup::Share
             | Popup::Address
             | Popup::StartPage
             | Popup::TabBar

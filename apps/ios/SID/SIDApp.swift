@@ -15,7 +15,7 @@ struct SIDApp: App {
         }
         .commands { BrowserCommands(store: store) }
         .backgroundTask(.appRefresh(AccountController.backgroundIdentifier)) {
-            await store.account.backgroundRefresh()
+            await store.refreshAccountInBackground()
         }
         .onChange(of: phase) { _, new in
             switch new {

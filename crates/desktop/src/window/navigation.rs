@@ -302,7 +302,7 @@ impl BrowserWindow {
 
     pub(super) fn ensure_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.kind.is_private() && self.tabs.iter().next().is_none() {
-            self.prepare_to_close(false);
+            self.prepare_to_close(false, cx);
             window.remove_window();
         } else if self.tabs.active().is_none() {
             self.new_tab(window, cx);

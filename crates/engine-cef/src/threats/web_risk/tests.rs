@@ -5,6 +5,7 @@ fn negative_prefix_cache_does_not_override_an_expired_positive() {
     let entry = SearchResults {
         hits: vec![([1; 32], 100)],
         negative_expires: 200,
+        minimum_wait: 0,
     };
     assert_eq!(cached(&entry, &[1; 32], 99), Some(Some(100)));
     assert_eq!(cached(&entry, &[1; 32], 100), None);

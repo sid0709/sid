@@ -6,6 +6,7 @@ use super::{BackgroundRun, BrowserWindow, FinishedRun, MAX_ACTIVE, elapsed};
 use crate::{
     lively::Palette,
     locale::{phrase, t},
+    window::scheduled::ScheduledRunView,
 };
 
 impl BrowserWindow {
@@ -62,7 +63,7 @@ impl BrowserWindow {
                     )
                     .child(start),
             );
-        let mut panel = div()
+        div()
             .flex()
             .flex_col()
             .gap(px(10.))
@@ -89,54 +90,70 @@ impl BrowserWindow {
             .child(composer)
             .children(self.runs.active.iter().map(|run| active(run, palette, cx)))
             .children(
+                self.scheduled_run_views()
+                    .map(|run| scheduled(run, palette, cx)),
+            )
+            .children(
                 self.runs
                     .finished
                     .iter()
                     .map(|run| finished(run, self, palette, cx)),
-            );
-        if let Some(run) = self.scheduled_run_view() {
-            let status = if run.waiting {
-                t("Waiting for approval")
-            } else {
-                t("Running")
-            };
-            let label = phrase("Scheduled · {}", &[&run.title]);
-            let tab = run.tab;
-            panel = panel.child(
-                card(label, status, run.elapsed, palette)
-                    .child(
-                        div()
-                            .text_color(rgb(palette.muted))
-                            .child(run.step.to_owned()),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(px(5.))
-                            .child(
-                                action(
-                                    format!("scheduled-open-{}", tab.value()),
-                                    t("Open tab"),
-                                    palette,
-                                )
-                                .on_click(cx.listener(
-                                    move |browser, _, window, cx| {
-                                        browser.show_only(tab, window, cx)
-                                    },
-                                )),
-                            )
-                            .child(
-                                action("scheduled-manage-run", t("Scheduled tasks"), palette)
-                                    .on_click(cx.listener(|browser, _, window, cx| {
-                                        browser.open_builtin("sid://settings/agent", window, cx);
-                                    })),
-                            ),
-                    ),
-            );
-        }
-        panel
+            )
     }
+}
+
+fn scheduled(run: ScheduledRunView<'_>, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    let status = if run.paused {
+        t("Paused")
+    } else if run.waiting {
+        t("Waiting for approval")
+    } else {
+        t("Running")
+    };
+    let label = phrase("Scheduled · {}", &[&run.title]);
+    let tab = run.tab;
+    let id = |action| format!("scheduled-run-{}-{action}", tab.value());
+    card(label, status, run.elapsed, palette)
+        .child(
+            div()
+                .text_color(rgb(palette.muted))
+                .child(run.step.to_owned()),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(5.))
+                .child(action(id("open"), t("Open tab"), palette).on_click(
+                    cx.listener(move |browser, _, window, cx| browser.show_only(tab, window, cx)),
+                ))
+                .child(
+                    action(
+                        id("pause"),
+                        if run.paused { t("Resume") } else { t("Pause") },
+                        palette,
+                    )
+                    .on_click(
+                        cx.listener(move |browser, _, _, cx| {
+                            browser.toggle_scheduled_pause(tab, cx)
+                        }),
+                    ),
+                )
+                .child(
+                    action(id("cancel"), t("Cancel"), palette).on_click(cx.listener(
+                        move |browser, _, window, cx| browser.cancel_scheduled_run(tab, window, cx),
+                    )),
+                )
+                .when(run.waiting, |row| {
+                    row.child(
+                        action(id("approval"), t("Scheduled tasks"), palette).on_click(
+                            cx.listener(|browser, _, window, cx| {
+                                browser.open_builtin("sid://settings/agent", window, cx);
+                            }),
+                        ),
+                    )
+                }),
+        )
 }
 
 fn active(run: &BackgroundRun, palette: Palette, cx: &Context<BrowserWindow>) -> Div {

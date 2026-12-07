@@ -1,10 +1,11 @@
 package org.sid.browser
 
-import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.InetAddress
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import okhttp3.CookieJar
+import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -23,7 +24,16 @@ internal class AccountHttp : MobileAccountTransport {
         .retryOnConnectionFailure(false)
         .build()
 
-    private val local = remote.newBuilder().proxy(Proxy.NO_PROXY).build()
+    private val local = remote.newBuilder()
+        .proxy(Proxy.NO_PROXY)
+        .dns { host ->
+            if (isLocalName(host)) {
+                listOf(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), InetAddress.getLoopbackAddress()).distinct()
+            } else {
+                Dns.SYSTEM.lookup(host)
+            }
+        }
+        .build()
 
     override fun request(request: MobileAccountRequest): MobileAccountResponse {
         val url = accountHttpUrl(request.url) ?: throw SyncException.Unavailable()
@@ -45,15 +55,7 @@ internal class AccountHttp : MobileAccountTransport {
             call.execute().use { response ->
                 val headers = response.headers.toMultimap().mapValues { (_, values) -> values.joinToString(", ") }
                 val bytes = response.body?.byteStream()?.use { input ->
-                    val output = ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read == -1) break
-                        if (output.size() + read > MAX_RESPONSE_BYTES) throw IOException("Account response is too large")
-                        output.write(buffer, 0, read)
-                    }
-                    output.toByteArray()
+                    readAtMost(input, MAX_RESPONSE_BYTES) ?: throw IOException("Account response is too large")
                 } ?: ByteArray(0)
                 MobileAccountResponse(response.code.toUShort(), headers, bytes)
             }
@@ -72,4 +74,6 @@ internal fun accountHttpUrl(value: String): HttpUrl? = value.toHttpUrlOrNull()?.
         (url.isHttps || isLoopback(url.host))
 }
 
-private fun isLoopback(host: String): Boolean = host in setOf("localhost", "127.0.0.1", "::1")
+private fun isLocalName(host: String): Boolean = host == "localhost" || host.endsWith(".localhost")
+
+private fun isLoopback(host: String): Boolean = isLocalName(host) || host == "127.0.0.1" || host == "::1"

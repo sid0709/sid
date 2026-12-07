@@ -345,9 +345,18 @@ pub struct TabsRecord {
     #[serde(default)]
     pub platform: String,
     pub tabs: Vec<RemoteTab>,
+    /// Counts of consecutive tabs for each window. Older clients read the same flat tab list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<RemoteTabWindow>,
     /// When the list was taken, Unix milliseconds.
     #[serde(default)]
     pub captured_at: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteTabWindow {
+    pub name: String,
+    pub tab_count: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -382,6 +391,7 @@ impl TabsRecord {
                 .take(MAX_SHARED_TABS)
                 .collect(),
             captured_at,
+            windows: Vec::new(),
         }
     }
 }

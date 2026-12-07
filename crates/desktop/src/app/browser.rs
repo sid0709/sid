@@ -63,15 +63,14 @@ pub(crate) fn other_profile_tabs(
     id: u64,
     excluding: gpui::WindowId,
     cx: &App,
-) -> Vec<account::schema::RemoteTab> {
+) -> Vec<super::account::sync::TabWindow> {
     cx.global::<Profiles>().windows.get(&id)
         .into_iter()
         .flatten()
         .filter(|window| window.window_id() != excluding)
         .filter_map(|window| window.read(cx).ok())
         .filter(|browser| !browser.kind.is_private())
-        .flat_map(|browser| super::account::sync::open_tabs(&browser.tabs))
-        .take(account::schema::MAX_SHARED_TABS)
+        .map(|browser| super::account::sync::capture_window(&browser.tabs))
         .collect()
 }
 

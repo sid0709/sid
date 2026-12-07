@@ -33,6 +33,9 @@ pub(crate) struct Login {
     /// The verification-code setup key the site gave, as a base32 key or `otpauth://` address.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub totp: Option<String>,
+    /// A different, more recent password for this same origin and username also synced.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub older_sync_version: bool,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -109,7 +112,8 @@ impl Record {
             tool_details,
             enabled,
             address,
-            warning: None,
+            warning: matches!(self, Self::Login(login) if login.older_sync_version)
+                .then(|| "Older synced password".to_owned()),
             code: matches!(self, Self::Login(login) if login.totp.is_some()),
         }
     }

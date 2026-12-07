@@ -2,6 +2,7 @@ mod clear;
 mod aliases;
 mod web_risk;
 mod crash_reports;
+mod ip_protection;
 
 use super::{PageSnapshot, controls::*};
 
@@ -141,6 +142,7 @@ pub(super) fn privacy(snap: &PageSnapshot) -> String {
         capture(snap),
         crash_reports::page(snap),
         aliases::page(snap),
+        ip_protection::page(snap),
         clear,
         cookies,
         privacy,

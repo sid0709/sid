@@ -4,6 +4,8 @@ import UIKit
 struct AccountSettingsPage: View {
     @ObservedObject var account: AccountController
     let regularTabs: () -> [MobileOpenTab]
+    let library: MobileLibrary
+    let onLibraryChange: () -> Void
     let open: (String) -> Void
     @State private var mode = AccountController.AuthMode.signIn
     @State private var server = ""
@@ -83,10 +85,34 @@ struct AccountSettingsPage: View {
                 get: { account.notifications },
                 set: { value in Task { await account.setNotifications(value) } }
             ))
-            Button(t("sync_refresh")) { Task { await account.refresh(tabs: regularTabs(), reportError: true) } }
+            Button(t("sync_refresh")) {
+                Task {
+                    await account.refresh(tabs: regularTabs(), reportError: true)
+                    if await account.refreshLibrary(library, reportError: true) { onLibraryChange() }
+                }
+            }
             Button(t("ios_account_sign_out"), role: .destructive) { Task { await account.signOut() } }
         } footer: {
             Text(t("ios_account_tab_privacy"))
+        }
+
+        Section {
+            ForEach(AccountController.LibraryCollection.allCases, id: \.self) { collection in
+                Toggle(collection.title, isOn: Binding(
+                    get: { account.libraryCollections.contains(collection) },
+                    set: { value in
+                        Task {
+                            if await account.setLibraryCollection(collection, enabled: value, library: library) {
+                                onLibraryChange()
+                            }
+                        }
+                    }
+                ))
+            }
+        } header: {
+            Text(t("ios_account_library"))
+        } footer: {
+            Text(t("ios_account_library_privacy"))
         }
 
         Section(t("ios_account_received")) {

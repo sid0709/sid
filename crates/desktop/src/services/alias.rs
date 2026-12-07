@@ -120,11 +120,15 @@ impl Client {
     }
 
     pub(crate) fn create(&self, label: &str) -> Result<Alias, Error> {
-        self.json(
+        let alias: Alias = self.json(
             Method::Post,
             "/v1/aliases",
             Some(&json!({ "label": clean_label(label)? })),
-        )
+        )?;
+        if !valid_id(&alias.id) || !valid_email(&alias.address) {
+            return Err(Error::Server);
+        }
+        Ok(alias)
     }
 
     pub(crate) fn list(&self) -> Result<List, Error> {

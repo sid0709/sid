@@ -18,6 +18,8 @@ impl BrowserWindow {
                 Operation::Account(command) => self.run_account_command(command),
                 Operation::AccountShowRecovery => self.show_recovery_key(window, cx),
                 Operation::AccountSyncNow => self.sync_profile(true, window, cx),
+                Operation::AccountReceivedTab(id, open) => self.act_on_received_tab(&id, open, window, cx),
+                Operation::AccountOpenDeviceTabs(id) => self.open_other_device_tabs(&id, window, cx),
                 Operation::AccountSyncChoice(collection, on) => self.set_account_sync(collection, on),
                 Operation::Transfer(transfer) => self.transfer_profile(transfer, window, cx),
                 Operation::ImportAgentFile { skill } => self.import_agent_file(skill, window, cx),
@@ -47,6 +49,7 @@ impl BrowserWindow {
                 Operation::OpenExtensions(page) => self.open_extensions(page, window, cx),
                 Operation::UpdateShields => crate::app::shields::update_now(cx),
                 Operation::EmailAlias(action) => self.run_alias(action, window, cx),
+                Operation::IpProtection(action) => self.run_ip_protection(action, cx),
                 Operation::CrashReport(action) => {
                     if !self.kind.is_private() {
                         if let Err(error) = crate::app::crash_reports::operate(action, cx) {

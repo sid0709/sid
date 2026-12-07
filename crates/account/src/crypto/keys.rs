@@ -123,6 +123,19 @@ impl AccountKey {
         CollectionKey(hkdf32(&*self.0, &info))
     }
 
+    /// Encrypts a host's local sync checkpoint. The scope identifies the device and local
+    /// library; it is authenticated and never included in the output.
+    pub fn seal_sync_checkpoint(&self, scope: &str, bytes: &[u8]) -> Result<Vec<u8>> {
+        let key = hkdf32(&*self.0, b"sid local sync checkpoint v1");
+        seal(&key, scope.as_bytes(), bytes)
+    }
+
+    /// Opens a checkpoint for the same device and local library.
+    pub fn open_sync_checkpoint(&self, scope: &str, bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+        let key = hkdf32(&*self.0, b"sid local sync checkpoint v1");
+        open(&key, scope.as_bytes(), bytes)
+    }
+
     fn record_id_key(&self) -> Zeroizing<[u8; 32]> {
         hkdf32(&*self.0, b"sid record id v1")
     }

@@ -11,13 +11,15 @@ use std::{
 
 use account::{Account, events::ServerEvent, sendtab::ReceivedTab};
 
+use serde::{Deserialize, Serialize};
+
 use super::{State, lock, sync};
 
 const MAX_AGE: u64 = 7 * 24 * 60 * 60 * 1000;
 const MAX_ITEMS: usize = 120;
 const TOAST_INTERVAL: Duration = Duration::from_secs(60);
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct InboxTab {
     pub(crate) tab: ReceivedTab,
     pub(crate) acted: bool,
@@ -28,6 +30,39 @@ pub(super) struct Mailbox {
     pub(super) tabs: Vec<InboxTab>,
     last_notification: Option<Instant>,
     toast: Option<String>,
+    system_notice: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct SavedInbox {
+    pub(super) device: String,
+    pub(super) tabs: Vec<InboxTab>,
+}
+
+pub(super) fn load(folder: &std::path::Path, account: &Account) -> account::Result<Mailbox> {
+    let file = sync::store::File::for_data(folder, account, "inbox")?;
+    let mut mailbox = Mailbox::default();
+    let device = account.device_id()?;
+    if let Some(saved) = file
+        .read::<SavedInbox>()?
+        .filter(|saved| saved.device == device)
+    {
+        mailbox.tabs = saved.tabs;
+        mailbox.replace_due(Vec::new());
+    }
+    Ok(mailbox)
+}
+
+pub(super) fn save(
+    folder: &std::path::Path,
+    account: &Account,
+    tabs: Vec<InboxTab>,
+) -> account::Result<()> {
+    let file = sync::store::File::for_data(folder, account, "inbox")?;
+    file.save(&SavedInbox {
+        device: account.device_id()?,
+        tabs,
+    })
 }
 
 impl Mailbox {
@@ -60,8 +95,17 @@ impl Mailbox {
         if may_notify && let Some(tab) = &first {
             self.last_notification = Some(Instant::now());
             self.toast = Some(tab.id.clone());
+            self.system_notice = Some(tab.id.clone());
         }
         first.filter(|_| may_notify)
+    }
+
+    pub(super) fn notification(&mut self) -> Option<ReceivedTab> {
+        let id = self.system_notice.take()?;
+        self.tabs
+            .iter()
+            .find(|item| item.tab.id == id && !item.acted)
+            .map(|item| item.tab.clone())
     }
 
     pub(super) fn toast(&mut self) -> Option<ReceivedTab> {
@@ -129,17 +173,6 @@ impl Watch {
 impl Drop for Watch {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
-    }
-}
-
-pub(super) fn show_notification(tab: &ReceivedTab) {
-    if let Some(host) = browser_core::shield_host(&tab.url) {
-        crate::app::notifications::show(
-            &host,
-            crate::locale::t("Tab received from another device"),
-            &tab.title,
-            Some("sid-account-inbox"),
-        );
     }
 }
 

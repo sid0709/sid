@@ -13,7 +13,7 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, OnceLock, Weak,
+        Arc, Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
     },
@@ -26,7 +26,7 @@ use zeroize::Zeroizing;
 const DEVICES_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const COMMAND_LIMIT: usize = 16;
 
-type Services = Mutex<HashMap<PathBuf, Weak<Service>>>;
+type Services = Mutex<HashMap<PathBuf, AccountService>>;
 static SERVICES: OnceLock<Services> = OnceLock::new();
 
 #[derive(Clone)]
@@ -49,7 +49,7 @@ pub(crate) struct View {
     pub(crate) syncing: bool,
     pub(crate) last_sync: Option<u64>,
     pub(crate) sync_error: Option<Failure>,
-    pub(crate) other_tabs: Vec<account::schema::TabsRecord>,
+    pub(crate) other_tabs: Vec<sync::RemoteDevice>,
     pub(crate) extensions_to_install: Vec<String>,
     pub(crate) inbox: Vec<InboxTab>,
 }
@@ -69,17 +69,16 @@ pub(crate) fn for_profile(folder: &Path, device_name: &str) -> Option<AccountSer
         return None;
     }
     let mut services = lock(SERVICES.get_or_init(Services::default));
-    if let Some(service) = services.get(folder).and_then(Weak::upgrade) {
-        return Some(AccountService(service));
+    if let Some(service) = services.get(folder) {
+        return Some(service.clone());
     }
-    services.retain(|_, service| service.strong_count() != 0);
     let service = AccountService::start(
         Arc::new(credentials::System(folder.into())),
         device_name.into(),
         None,
         Some(folder.to_owned()),
     )?;
-    services.insert(folder.into(), Arc::downgrade(&service.0));
+    services.insert(folder.into(), service.clone());
     Some(service)
 }
 
@@ -179,6 +178,19 @@ impl AccountService {
         }
     }
 
+    pub(crate) fn inbox_unread(&self) -> usize {
+        lock(&self.0.state)
+            .mailbox
+            .tabs
+            .iter()
+            .filter(|item| !item.acted)
+            .count()
+    }
+
+    pub(crate) fn take_tab_system_notice(&self) -> Option<account::sendtab::ReceivedTab> {
+        lock(&self.0.state).mailbox.notification()
+    }
+
     pub(crate) fn take_tab_toast(&self) -> Option<account::sendtab::ReceivedTab> {
         lock(&self.0.state).mailbox.toast()
     }
@@ -265,6 +277,9 @@ impl Worker {
                 }
             } else {
                 watch = None;
+                if lock(&self.state).account.is_some() {
+                    self.finish(Err(Error::SignedOut));
+                }
             }
             match receiver.recv_timeout(wait) {
                 Ok(Message::Request(command)) => {
@@ -310,7 +325,18 @@ impl Worker {
     }
 
     fn install(&self, account: Account, key: Option<Zeroizing<String>>) {
+        let mailbox = self
+            .folder
+            .as_deref()
+            .and_then(|folder| send_tabs::load(folder, &account).ok());
+        let last_sync = self
+            .folder
+            .as_deref()
+            .and_then(|folder| sync::last_success(folder, &account).ok().flatten());
         let mut state = lock(&self.state);
+        state.view.last_sync = last_sync;
+        state.mailbox = mailbox.unwrap_or_default();
+        state.view.inbox = state.mailbox.tabs.clone();
         state.view.email = account.email();
         state.view.server = account
             .session_state()
@@ -376,17 +402,6 @@ impl Worker {
         match command {
             Command::Authenticate(credentials) => self.authenticate(credentials),
             Command::RefreshDevices => self.refresh_devices(),
-            Command::SendTab {
-                device,
-                address,
-                title,
-            } => {
-                if !sync::web_url(&address) {
-                    return Err(Error::Invalid("tab address"));
-                }
-                self.account()?
-                    .send_tab(&device, &address, &sync::title(&title))
-            }
             Command::AcknowledgeTab(id) => self.acknowledge_tab(&id),
             Command::SignOut => self.account()?.logout(),
             Command::SignOutEverywhere => self.account()?.sign_out_everywhere(),
@@ -410,19 +425,21 @@ impl Worker {
         let Ok(inbox) = account.poll_inbox() else {
             return;
         };
-        let notification = {
+        let saved = {
             let mut state = lock(&self.state);
             let previous = state.mailbox.tabs.len();
             let changed = !inbox.tabs.is_empty();
-            let notification = state.mailbox.replace_due(inbox.tabs);
+            state.mailbox.replace_due(inbox.tabs);
             if changed || previous != state.mailbox.tabs.len() {
                 state.view.inbox = state.mailbox.tabs.clone();
                 state.view.revision = state.view.revision.wrapping_add(1);
+                Some(state.mailbox.tabs.clone())
+            } else {
+                None
             }
-            notification
         };
-        if let Some(tab) = notification {
-            send_tabs::show_notification(&tab);
+        if let (Some(folder), Some(tabs)) = (self.folder.as_deref(), saved) {
+            let _ = send_tabs::save(folder, &account, tabs);
         }
     }
 
@@ -437,12 +454,19 @@ impl Worker {
                 .map(|item| item.tab.clone())
         };
         let Some(tab) = tab else { return Ok(()) };
-        self.account()?.ack_tab(&tab)?;
-        let mut state = lock(&self.state);
-        if let Some(item) = state.mailbox.tabs.iter_mut().find(|item| item.tab.id == id) {
-            item.acted = true;
+        let account = self.account()?;
+        account.ack_tab(&tab)?;
+        let tabs = {
+            let mut state = lock(&self.state);
+            if let Some(item) = state.mailbox.tabs.iter_mut().find(|item| item.tab.id == id) {
+                item.acted = true;
+            }
+            state.view.inbox = state.mailbox.tabs.clone();
+            state.mailbox.tabs.clone()
+        };
+        if let Some(folder) = self.folder.as_deref() {
+            send_tabs::save(folder, &account, tabs)?;
         }
-        state.view.inbox = state.mailbox.tabs.clone();
         Ok(())
     }
 
@@ -452,6 +476,9 @@ impl Worker {
             .as_deref()
             .ok_or(Error::Invalid("profile folder"))?;
         let account = self.account()?;
+        if account.device_id()? != input.device {
+            return Err(Error::SignedOut);
+        }
         sync::run(&account, folder, input)
     }
 

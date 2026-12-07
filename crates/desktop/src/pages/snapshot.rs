@@ -71,6 +71,7 @@ pub(crate) struct PageSnapshot {
     pub(super) update: crate::update::Notice,
     pub(super) crash_reports: crate::app::crash_reports::View,
     pub(super) aliases: crate::window::AliasView,
+    pub(super) ip_protection: crate::app::ip_protection::View,
     pub(super) tabs: Vec<(String, String)>,
     /// What Chromium's task manager lists, as it was read last, for `sid://tasks`; and when.
     pub(super) tasks: Vec<engine_cef::BrowserTask>,
@@ -150,6 +151,7 @@ pub(super) fn snapshot(
         update: Default::default(),
         crash_reports: Default::default(),
         aliases: Default::default(),
+        ip_protection: Default::default(),
         tabs: Vec::new(),
         tasks: Vec::new(),
         tasks_at: None,

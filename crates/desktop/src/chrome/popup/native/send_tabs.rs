@@ -4,6 +4,20 @@ use crate::{app::account::sync, window::BrowserWindow};
 
 use super::Entry;
 
+pub(super) fn sharing(browser: &BrowserWindow) -> Vec<Entry> {
+    let mut entries = vec![Entry::item(
+        "Share via another app…",
+        |view, window, cx| {
+            view.close_popup(window, cx);
+            view.share_page_with_system(window, cx);
+        },
+    )];
+    if let Some(tab) = browser.tabs.active() {
+        entries.extend(menu(browser, &tab.address, tab.label()));
+    }
+    entries
+}
+
 pub(super) fn menu(browser: &BrowserWindow, address: &str, title: &str) -> Option<Entry> {
     if !browser.account_available() || !sync::web_url(address) {
         return None;

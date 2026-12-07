@@ -40,7 +40,7 @@ struct Plain {
 }
 
 /// A page another device sent.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReceivedTab {
     /// The server's id of the inbox message: pass the tab to [`Account::ack_tab`] once it is shown.
     pub inbox_id: String,

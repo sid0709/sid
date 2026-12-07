@@ -63,6 +63,9 @@ impl ProfileSettings {
         let mut fields = to_fields(profile).unwrap_or_default();
         fields.retain(|name, _| !NOT_SETTINGS.contains(&name.as_str()));
         leave_out_seed(&mut fields);
+        if let Some(Value::Object(preferences)) = fields.get_mut("preferences") {
+            preferences.remove("account");
+        }
         Self(fields)
     }
 
@@ -170,6 +173,8 @@ fn sanitize(next: &mut Profile, current: &Profile) {
     web.fingerprint_seed
         .clone_from(&current.preferences.web.fingerprint_seed);
     let preferences = &mut next.preferences;
+    // The address and collection consents belong to this device's account session.
+    preferences.account.clone_from(&current.preferences.account);
     // A downloads folder of another computer means nothing on this one.
     if preferences
         .downloads
@@ -321,6 +326,35 @@ mod tests {
 
     fn page(title: &str, url: &str) -> Link {
         Link::new(title, url)
+    }
+
+    #[test]
+    fn archive_transfer_never_changes_account_consent() {
+        let mut source = Profile::default();
+        source.preferences.account.server = "https://account.example".into();
+        source.preferences.account.sync.insert("passwords".into());
+        let mut target = Profile::default();
+        target.preferences.account.server = "https://local.example".into();
+        target.preferences.account.sync.insert("bookmarks".into());
+
+        let archive = ProfileSettings::capture(&source);
+        assert!(
+            !serde_json::to_string(&archive)
+                .unwrap()
+                .contains("account.example")
+        );
+        let older = serde_json::json!({ "preferences": { "account": {
+            "server": "https://archive.example", "sync": ["history"]
+        }}});
+        let archive: ProfileSettings = serde_json::from_value(older).unwrap();
+        assert_eq!(
+            archive.replaced(&target).unwrap().preferences.account,
+            target.preferences.account
+        );
+        assert_eq!(
+            archive.merged(&target).unwrap().preferences.account,
+            target.preferences.account
+        );
     }
 
     #[test]

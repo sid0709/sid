@@ -22,10 +22,13 @@ pub(crate) enum AppRoute {
 
 /// The route of a window's requests. `profile` is the profile its pages belong to, private
 /// windows included, as their pages take the same proxy; a guest window has none.
-pub(crate) fn route(profile: Option<u64>, cx: &App) -> AppRoute {
+pub(crate) fn route(profile: Option<u64>, private: bool, cx: &App) -> AppRoute {
     let Some(profile) = profile else {
         return AppRoute::Direct;
     };
+    if !private && let Some(route) = crate::app::ip_protection::route(profile, cx) {
+        return route;
+    }
     let proxied = directory(cx)
         .get(profile)
         .is_some_and(|profile| profile.proxy.is_some());

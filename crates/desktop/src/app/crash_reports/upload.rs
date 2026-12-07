@@ -11,7 +11,11 @@ pub(super) enum Error {
 }
 
 pub(super) fn endpoint(text: &str) -> Option<Url> {
-    let url = Url::parse(text.trim()).ok()?;
+    let text = text.trim();
+    if text.len() > 400 || text.contains('\\') {
+        return None;
+    }
+    let url = Url::parse(text).ok()?;
     (url.host().is_some()
         && (url.scheme() == "https" || (url.scheme() == "http" && loopback(&url)))
         && url.username().is_empty()
@@ -38,10 +42,6 @@ pub(super) fn valid_key(key: &str) -> bool {
 }
 
 pub(super) fn send(url: &Url, key: &str, dump: &[u8]) -> Result<(), Error> {
-    let mut random = [0; 16];
-    getrandom::fill(&mut random).map_err(|_| Error::Refused)?;
-    let boundary = format!("SidCrash-{:032x}", u128::from_ne_bytes(random));
-    let body = multipart(&boundary, dump);
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .proxy(if loopback(url) {
             None
@@ -53,15 +53,30 @@ pub(super) fn send(url: &Url, key: &str, dump: &[u8]) -> Result<(), Error> {
         .timeout_global(Some(Duration::from_secs(60)))
         .build()
         .into();
-    let mut response = agent
-        .post(url.as_str())
+    send_using(url, key, dump, |request| agent.run(request))
+}
+
+fn send_using(
+    url: &Url,
+    key: &str,
+    dump: &[u8],
+    post: impl FnOnce(
+        ureq::http::Request<&[u8]>,
+    ) -> Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+) -> Result<(), Error> {
+    let mut random = [0; 16];
+    getrandom::fill(&mut random).map_err(|_| Error::Refused)?;
+    let boundary = format!("SidCrash-{:032x}", u128::from_ne_bytes(random));
+    let body = zeroize::Zeroizing::new(multipart(&boundary, dump));
+    let request = ureq::http::Request::post(url.as_str())
         .header("X-Sid-Key", key)
         .header(
             "Content-Type",
             &format!("multipart/form-data; boundary={boundary}"),
         )
-        .send(body.as_slice())
-        .map_err(|_| Error::Retry(Duration::ZERO))?;
+        .body(body.as_slice())
+        .map_err(|_| Error::Refused)?;
+    let mut response = post(request).map_err(|_| Error::Retry(Duration::ZERO))?;
     match response.status().as_u16() {
         200 => {
             let id = response
@@ -145,49 +160,38 @@ mod tests {
 
     #[test]
     fn sends_only_to_the_configured_endpoint_and_reads_backoff() {
-        use std::{
-            io::{BufRead as _, BufReader, Read as _, Write as _},
-            net::TcpListener,
-        };
-
-        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let url = endpoint(&format!("http://{}/submit", listener.local_addr().unwrap())).unwrap();
-        let server = std::thread::spawn(move || {
-            for (status, extra, receipt) in [
-                ("429 Too Many Requests", "Retry-After: 45\r\n", ""),
-                ("200 OK", "", "42f41bce03d60926"),
-            ] {
-                let (stream, _) = listener.accept().unwrap();
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(3)))
-                    .unwrap();
-                let mut connection = BufReader::new(stream);
-                let mut header = String::new();
-                while !header.ends_with("\r\n\r\n") {
-                    assert!(connection.read_line(&mut header).unwrap() > 0);
-                }
-                let lower = header.to_ascii_lowercase();
-                assert!(lower.starts_with("post /submit http/1.1\r\n"));
-                assert!(lower.contains("x-sid-key: fake-ingest-test-key\r\n"));
-                let length: usize = lower
-                    .lines()
-                    .find_map(|line| line.strip_prefix("content-length: "))
-                    .unwrap()
-                    .parse()
-                    .unwrap();
-                let mut body = vec![0; length];
-                connection.read_exact(&mut body).unwrap();
-                assert!(body.windows(4).any(|window| window == b"MDMP"));
-                write!(connection.get_mut(), "HTTP/1.1 {status}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{receipt}", receipt.len()).unwrap();
-            }
-        });
+        let url = endpoint("https://ingest.example.test/submit").unwrap();
         let key = "fake-ingest-test-key";
         let dump = b"MDMP synthetic test dump with no app memory";
-        assert_eq!(
-            send(&url, key, dump),
-            Err(Error::Retry(Duration::from_secs(45)))
-        );
-        assert_eq!(send(&url, key, dump), Ok(()));
-        server.join().unwrap();
+        for (status, receipt, expected) in [
+            (429, "", Err(Error::Retry(Duration::from_secs(45)))),
+            (200, "42f41bce03d60926", Ok(())),
+            (200, "not a receipt", Err(Error::Refused)),
+            (302, "", Err(Error::Refused)),
+        ] {
+            let result = send_using(&url, key, dump, |request| {
+                assert_eq!(request.method(), ureq::http::Method::POST);
+                assert_eq!(request.uri().to_string(), url.as_str());
+                assert_eq!(request.headers().get("X-Sid-Key").unwrap(), key);
+                assert!(
+                    request.headers()["Content-Type"]
+                        .to_str()
+                        .unwrap()
+                        .starts_with("multipart/form-data; boundary=SidCrash-")
+                );
+                assert!(
+                    request
+                        .body()
+                        .windows(dump.len())
+                        .any(|window| window == dump)
+                );
+                Ok(ureq::http::Response::builder()
+                    .status(status)
+                    .header("Retry-After", "45")
+                    .body(ureq::Body::builder().data(receipt.as_bytes().to_vec()))
+                    .unwrap())
+            });
+            assert_eq!(result, expected);
+        }
     }
 }

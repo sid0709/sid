@@ -22,7 +22,12 @@ impl BrowserWindow {
         }
         self.account_revision = revision;
         self.internal_pages.set_account(Some(account.view()));
-        self.internal_pages.set_aliases(self.alias_view());
+        self.account_changed_for_aliases();
+        if let Some(profile) = self.profile_id {
+            let account = self.signed_in_account();
+            crate::app::ip_protection::set_account(profile, account.as_ref(), cx);
+            self.refresh_ip_protection(cx);
+        }
         if self
             .tabs
             .active()
@@ -65,22 +70,27 @@ impl BrowserWindow {
         let (Some(account), Some(profile_id)) = (&self.account, self.profile_id) else {
             return;
         };
-        if self.profile.preferences.account.sync.is_empty() || self.signed_in_account().is_none() {
+        if self.profile.preferences.account.sync.is_empty() {
             return;
         }
+        let Some(device) = self
+            .signed_in_account()
+            .and_then(|account| account.device_id().ok())
+        else {
+            return;
+        };
         let current_window = window.window_handle().window_id();
         let Some(mut pending) = account.begin_sync(
             || {
                 let enabled = &self.profile.preferences.account.sync;
-                let tabs = if enabled.contains("tabs") {
-                    sync::open_tabs(&self.tabs)
-                        .chain(crate::app::other_profile_tabs(
-                            profile_id,
-                            current_window,
-                            cx,
-                        ))
-                        .take(::account::schema::MAX_SHARED_TABS)
-                        .collect()
+                let windows = if enabled.contains("tabs") {
+                    let mut windows = vec![sync::capture_window(&self.tabs)];
+                    windows.extend(crate::app::other_profile_tabs(
+                        profile_id,
+                        current_window,
+                        cx,
+                    ));
+                    windows
                 } else {
                     Vec::new()
                 };
@@ -95,8 +105,9 @@ impl BrowserWindow {
                     Vec::new()
                 };
                 sync::Input {
+                    device,
                     profile: self.profile.clone(),
-                    tabs,
+                    windows,
                     extension_ids,
                 }
             },

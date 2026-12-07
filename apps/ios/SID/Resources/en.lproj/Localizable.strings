@@ -98,6 +98,8 @@
 "ios_account_dismiss" = "Dismiss";
 "ios_account_email" = "Email address";
 "ios_account_failed" = "Check your account details and try again.";
+"ios_account_library" = "Sync browser data";
+"ios_account_library_privacy" = "Items you turn on sync with your signed-in devices.";
 "ios_account_no_received" = "No received tabs";
 "ios_account_notify" = "Notify me about received tabs";
 "ios_account_password" = "Password";
@@ -323,6 +325,9 @@
 "sync_device_unknown_name" = "Other device";
 "sync_dismiss_received" = "Dismiss";
 "sync_email" = "Email";
+"sync_library_bookmarks" = "Sync bookmarks";
+"sync_library_history" = "Sync browsing history";
+"sync_library_reading_list" = "Sync reading list";
 "sync_new_password" = "New password";
 "sync_no_tabs" = "No tabs are open on your other devices.";
 "sync_not_signed_in" = "Sign in to Sid to see the tabs open on your other devices.";

@@ -1800,6 +1800,7 @@ dependencies = [
  "platform-linux",
  "platform-windows",
  "plist",
+ "profile-sync",
  "proxy-relay",
  "qrcode",
  "quick-xml 0.38.4",
@@ -3991,6 +3992,7 @@ dependencies = [
  "account",
  "adblock",
  "browser-core",
+ "profile-sync",
  "serde",
  "serde_json",
  "tempfile",
@@ -4836,6 +4838,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "profile-sync"
+version = "0.1.0"
+dependencies = [
+ "account",
+ "browser-core",
+ "url",
 ]
 
 [[package]]

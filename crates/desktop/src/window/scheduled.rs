@@ -3,23 +3,29 @@
 //! follows links by itself. What could change a page waits for the person in Settings, where they
 //! can Allow it once, Skip it or Stop the task; a notification says when one waits.
 //!
-//! A window hosts one scheduled run at a time, only while no Full Agent mission is going and
-//! never in a private window. The run stops when it leaves the task's sites, and when it needs the
-//! person for anything the approvals do not cover (a captcha, a page that will not load).
+//! Scheduled runs share the window's slots with other runs. A run stops when it leaves the task's
+//! sites or when it needs the person for anything the approvals do not cover.
 
 use std::{
     collections::HashSet,
-    sync::mpsc::{Receiver, Sender},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{Receiver, Sender},
+    },
 };
 
 use browser_core::{
     Approval, Moment, NEW_TAB, RunRecord, RunStatus, Schedule, TabId, address_allowed, web_address,
 };
 use engine_cef::Viewport;
-use gpui::{Context, Window};
+use gpui::{App, Context, Window};
 use raw_window_handle::HasWindowHandle;
 
-use super::BrowserWindow;
+use super::{
+    BrowserWindow,
+    runs::{approval_is_current, next_background_event},
+};
 use crate::{
     agent_settings::AgentHub,
     locale::t,
@@ -44,6 +50,7 @@ enum Slot {
 
 struct Waiting {
     id: String,
+    address: String,
     slot: Slot,
 }
 
@@ -55,8 +62,8 @@ pub(super) struct Hosted {
     /// Names the run in the state file: the task and the occurrence.
     record: String,
     folder: String,
-    tab: TabId,
-    run: Run,
+    pub(super) tab: TabId,
+    pub(super) run: Run,
     asks: Receiver<Request>,
     waiting: Vec<Waiting>,
     /// Questions of the harness already seen, so that each is kept once.
@@ -65,6 +72,8 @@ pub(super) struct Hosted {
     counter: u32,
     /// Set when the page could not be parked: the run ends with it.
     failure: Option<String>,
+    paused: Arc<AtomicBool>,
+    deferred: Option<Event>,
 }
 
 pub(super) struct ScheduledRunView<'a> {
@@ -72,6 +81,7 @@ pub(super) struct ScheduledRunView<'a> {
     pub(super) title: &'a str,
     pub(super) step: &'a str,
     pub(super) waiting: bool,
+    pub(super) paused: bool,
     pub(super) elapsed: u64,
 }
 
@@ -84,7 +94,6 @@ impl BrowserWindow {
         !self.closing
             && self.profile_id.is_some()
             && self.uses_ai()
-            && self.runs.scheduled.is_none()
             && self.run_slot_available()
             && !self.private_lock.locked()
     }
@@ -102,10 +111,13 @@ impl BrowserWindow {
             return Err(StartError::Busy);
         }
         let front = self.tabs.active().map(|tab| tab.id);
-        let tab = self.tabs.open(NEW_TAB.into());
-        if let Some(front) = front {
-            self.tabs.activate(front);
-        }
+        let tab = self.tabs.keep_selection(|tabs| {
+            let tab = tabs.open(NEW_TAB.into());
+            if let Some(front) = front {
+                tabs.activate(front);
+            }
+            tab
+        });
         let started = Run::start_unattended(
             tab,
             &task.prompt,
@@ -115,10 +127,13 @@ impl BrowserWindow {
         );
         match started {
             Ok(Started {
-                run, asks, folder, ..
+                run,
+                asks,
+                folder,
+                paused,
             }) => {
                 let record = RunRecord::started(&task.id, &task.title(), occurrence, now);
-                self.runs.scheduled = Some(Hosted {
+                self.runs.scheduled.push(Hosted {
                     schedule: task.id.clone(),
                     title: task.title(),
                     sites: task.sites.clone(),
@@ -132,6 +147,8 @@ impl BrowserWindow {
                     steps: Vec::new(),
                     counter: 0,
                     failure: None,
+                    paused,
+                    deferred: None,
                 });
                 cx.notify();
                 Ok(record)
@@ -152,13 +169,17 @@ impl BrowserWindow {
         popup: Option<TabId>,
         address: &str,
     ) -> bool {
-        let Some(hosted) = &self.runs.scheduled else {
+        let Some(hosted) = self
+            .runs
+            .scheduled
+            .iter()
+            .find(|hosted| hosted.tab == opener)
+        else {
             return false;
         };
-        if hosted.tab != opener {
-            return false;
-        }
-        let followed = hosted.run.follows_popup(opener);
+        let followed = !hosted.paused.load(Ordering::Acquire)
+            && hosted.waiting.is_empty()
+            && hosted.run.follows_popup(opener);
         if let Some(popup) = popup {
             self.engine.refuse_popup(popup);
         }
@@ -172,42 +193,48 @@ impl BrowserWindow {
         true
     }
 
-    /// The tab of the scheduled run, which stays loaded while it works.
-    pub(super) fn scheduled_tab(&self) -> Option<TabId> {
-        self.runs.scheduled.as_ref().map(|hosted| hosted.tab)
-    }
-
-    pub(super) fn scheduled_run_view(&self) -> Option<ScheduledRunView<'_>> {
-        let run = self.runs.scheduled.as_ref()?;
-        Some(ScheduledRunView {
+    pub(super) fn scheduled_run_views(&self) -> impl Iterator<Item = ScheduledRunView<'_>> {
+        self.runs.scheduled.iter().map(|run| ScheduledRunView {
             tab: run.tab,
             title: &run.title,
             step: run.steps.last().map_or("", String::as_str),
             waiting: !run.waiting.is_empty(),
+            paused: run.paused.load(Ordering::Acquire),
             elapsed: run.run.elapsed(),
         })
     }
 
+    pub(super) fn toggle_scheduled_pause(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        if let Some(run) = self.runs.scheduled.iter().find(|run| run.tab == tab) {
+            run.paused.fetch_xor(true, Ordering::AcqRel);
+            cx.notify();
+        }
+    }
+
+    pub(super) fn cancel_scheduled_run(
+        &mut self,
+        tab: TabId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(at) = self.runs.scheduled.iter().position(|run| run.tab == tab) {
+            let run = self.runs.scheduled.remove(at);
+            self.finish_scheduled(
+                run,
+                (RunStatus::Stopped, t("Stopped by you.").to_owned()),
+                window,
+                cx,
+            );
+        }
+    }
+
     /// Parks the run's page out of the window so that it works while another tab is in front.
-    /// True when it is parked, so that the background slot is left as it is.
-    pub(super) fn park_scheduled(&mut self, window: &mut Window) -> bool {
-        let Some(hosted) = &self.runs.scheduled else {
-            return false;
-        };
-        let tab = hosted.tab;
-        let Some(item) = self.tabs.iter().find(|item| item.id == tab) else {
-            return false;
-        };
-        // The person went to the tab to watch: it is shown as any tab is.
-        if self.tabs.active().is_some_and(|active| active.id == tab) {
-            return false;
+    pub(super) fn park_scheduled(&mut self, window: &Window, shown: &[Option<TabId>]) {
+        if self.runs.scheduled.is_empty() {
+            return;
         }
-        if item.address == NEW_TAB && !self.engine.has_page(tab) {
-            return true;
-        }
-        let address = item.address.clone();
         let Ok(parent) = HasWindowHandle::window_handle(window) else {
-            return false;
+            return;
         };
         let viewport = self.viewport.bounds().unwrap_or_else(|| {
             let size = window.viewport_size();
@@ -219,32 +246,54 @@ impl BrowserWindow {
                 scale: window.scale_factor(),
             }
         });
-        if let Err(error) = self
-            .engine
-            .prepare_background(tab, &address, parent, viewport)
-            && let Some(hosted) = &mut self.runs.scheduled
-        {
-            hosted.failure = Some(error.to_string());
+        for hosted in &mut self.runs.scheduled {
+            let tab = hosted.tab;
+            if !shown.contains(&Some(tab))
+                && let Some(item) = self.tabs.iter().find(|item| item.id == tab)
+                && (item.address != NEW_TAB || self.engine.has_page(tab))
+                && let Err(error) =
+                    self.engine
+                        .prepare_background(tab, &item.address, parent, viewport)
+            {
+                hosted.failure = Some(error.to_string());
+            }
         }
-        true
     }
 
     /// Carries the run on: what the person decided, what the run asks, what it reports.
     pub(super) fn poll_scheduled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(mut hosted) = self.runs.scheduled.take() else {
-            return;
-        };
         let Some(profile) = self.profile_id else {
-            self.runs.scheduled = Some(hosted);
             return;
         };
+        // A live run goes back at the end. Visit each original run once.
+        for _ in 0..self.runs.scheduled.len() {
+            let hosted = self.runs.scheduled.remove(0);
+            self.poll_one_scheduled(hosted, profile, window, cx);
+        }
+    }
+
+    fn poll_one_scheduled(
+        &mut self,
+        mut hosted: Hosted,
+        profile: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(reason) = hosted.failure.take() {
             self.finish_scheduled(hosted, (RunStatus::Failed, reason), window, cx);
             return;
         }
-        if self.closing || !self.uses_ai() || !self.tabs.iter().any(|tab| tab.id == hosted.tab) {
+        let tab = self.tabs.iter().find(|tab| tab.id == hosted.tab);
+        if self.closing || !self.uses_ai() || tab.is_none() {
             let reason = t("Stopped by you.").to_owned();
             self.finish_scheduled(hosted, (RunStatus::Stopped, reason), window, cx);
+            return;
+        }
+        let address = tab.map(|tab| tab.address.clone()).unwrap_or_default();
+        let loading = tab.is_some_and(|tab| tab.navigation.loading);
+        if tab.is_some_and(|tab| tab.renderer_exit.is_some()) {
+            let reason = t("The run’s page stopped responding.").to_owned();
+            self.finish_scheduled(hosted, (RunStatus::Failed, reason), window, cx);
             return;
         }
         if crate::app::schedules::take_stop(cx, profile, &hosted.record) {
@@ -253,16 +302,7 @@ impl BrowserWindow {
             return;
         }
         // The page left the task's sites: the run ends there.
-        let outside = self
-            .tabs
-            .iter()
-            .find(|item| item.id == hosted.tab)
-            .filter(|item| {
-                web_address(&item.address).is_some()
-                    && !address_allowed(&hosted.sites, &item.address)
-            })
-            .map(|item| item.address.clone());
-        if let Some(address) = outside {
+        if address != NEW_TAB && !address_allowed(&hosted.sites, &address) {
             let reason = crate::locale::phrase(
                 "The task went to a page outside its sites ({}), so it was stopped.",
                 &[&address],
@@ -276,10 +316,14 @@ impl BrowserWindow {
             .iter()
             .map(|waiting| waiting.id.clone())
             .collect();
-        if !ids.is_empty() {
+        let paused = hosted.paused.load(Ordering::Acquire);
+        if !paused && !ids.is_empty() {
             for (id, allow) in crate::app::schedules::take_decisions(cx, profile, &ids) {
                 if let Some(at) = hosted.waiting.iter().position(|waiting| waiting.id == id) {
                     let waiting = hosted.waiting.remove(at);
+                    let allow = allow
+                        && !loading
+                        && approval_is_current(Some(&address), &waiting.address, &hosted.sites);
                     match waiting.slot {
                         Slot::Browser(reply) => {
                             let _ = reply.send(allow);
@@ -306,12 +350,13 @@ impl BrowserWindow {
                 title: hosted.title.clone(),
                 what: request.ask.words().into(),
                 detail: request.detail,
-                page: request.page,
+                page: request.page.clone(),
                 asked: crate::app::schedules::now(),
             };
             if crate::app::schedules::ask(cx, profile, approval) {
                 hosted.waiting.push(Waiting {
                     id,
+                    address: request.page,
                     slot: Slot::Browser(request.reply),
                 });
             } else {
@@ -320,7 +365,17 @@ impl BrowserWindow {
             }
         }
         // What the run reports.
-        while let Ok(event) = hosted.run.events.try_recv() {
+        for _ in 0..32 {
+            let event =
+                match next_background_event(&hosted.run.events, &mut hosted.deferred, paused) {
+                    Ok(Some(event)) => event,
+                    Ok(None) => break,
+                    Err(_) => {
+                        let reason = t("Sid’s connection to the task closed.").to_owned();
+                        self.finish_scheduled(hosted, (RunStatus::Failed, reason), window, cx);
+                        return;
+                    }
+                };
             let Some(event) = hosted
                 .run
                 .dispatch(event, &mut self.engine, &mut self.tabs, false)
@@ -343,12 +398,13 @@ impl BrowserWindow {
                             title: hosted.title.clone(),
                             what: "Agree to something that cannot be taken back".into(),
                             detail: question.text.clone(),
-                            page: hosted.run.visited().last().cloned().unwrap_or_default(),
+                            page: address.clone(),
                             asked: crate::app::schedules::now(),
                         };
                         if crate::app::schedules::ask(cx, profile, approval) {
                             hosted.waiting.push(Waiting {
                                 id,
+                                address: address.clone(),
                                 slot: Slot::Question(question.id.clone()),
                             });
                         } else {
@@ -390,7 +446,7 @@ impl BrowserWindow {
             let address = item.address.clone();
             hosted.run.note_visit(hosted.tab, &address);
         }
-        self.runs.scheduled = Some(hosted);
+        self.runs.scheduled.push(hosted);
     }
 
     fn next_approval(&self, hosted: &mut Hosted) -> String {
@@ -406,6 +462,25 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let tab = self.retire_scheduled(hosted, ending, cx);
+        self.close_tabs(&[tab], window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn stop_scheduled_on_close(&mut self, cx: &mut App) {
+        for hosted in std::mem::take(&mut self.runs.scheduled) {
+            let ending = (RunStatus::Stopped, t("Stopped by you.").to_owned());
+            let tab = self.retire_scheduled(hosted, ending, cx);
+            let _ = self.tabs.detach(tab);
+        }
+    }
+
+    fn retire_scheduled(
+        &mut self,
+        hosted: Hosted,
+        ending: (RunStatus, String),
+        cx: &mut App,
+    ) -> TabId {
         let (status, summary) = ending;
         let Hosted {
             tab,
@@ -418,6 +493,11 @@ impl BrowserWindow {
         } = hosted;
         let links = run.visited().to_vec();
         run.cleanup(&mut self.engine);
+        if let Some(profile) = self.profile_id {
+            let ids: Vec<_> = waiting.iter().map(|decision| decision.id.clone()).collect();
+            let _ = crate::app::schedules::take_decisions(cx, profile, &ids);
+            let _ = crate::app::schedules::take_stop(cx, profile, &record);
+        }
         // What waited for a yes gets a no, so that no thread keeps waiting.
         for waiting in waiting {
             if let Slot::Browser(reply) = waiting.slot {
@@ -430,8 +510,7 @@ impl BrowserWindow {
                 cx, profile, &record, status, &summary, &steps, &links, &folder,
             );
         }
-        self.close_tabs(&[tab], window, cx);
-        cx.notify();
+        tab
     }
 }
 

@@ -82,6 +82,7 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
         "Container",
         container_entries(browser, vec![id]),
     ));
+    entries.extend(super::send_tabs::menu(browser, &tab.address, tab.label()));
     entries.extend([
         Separator,
         Entry::item("Reload", move |view, window, cx| {

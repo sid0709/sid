@@ -240,6 +240,10 @@ impl Page {
         if let Some(host) = self.host() {
             host.set_focus(0);
         }
+        #[cfg(target_os = "macos")]
+        if visible {
+            self.platform.yield_parked_focus();
+        }
     }
 
     fn set_visible(&self, visible: bool) {

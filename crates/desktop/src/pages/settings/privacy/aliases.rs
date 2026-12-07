@@ -110,3 +110,51 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         &rows,
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        locale::testing::drawn_in,
+        services::alias::{Address, Alias, List},
+    };
+
+    #[test]
+    fn verified_aliases_render_in_both_languages_and_stay_out_of_private_settings() {
+        let mut snap = crate::pages::snapshot(
+            &browser_core::Profile::default(),
+            false,
+            "Work",
+            "/tmp/sid",
+            false,
+            false,
+        );
+        snap.aliases = crate::window::AliasView {
+            endpoint: "https://aliases.example.test".into(),
+            signed_in: true,
+            busy: false,
+            list: Some(List {
+                limit: 20,
+                address: Address {
+                    verified: Some("s***@example.test".into()),
+                    pending: Some("n***@example.test".into()),
+                },
+                aliases: vec![Alias {
+                    id: "test-1".into(),
+                    address: "mask@example.test".into(),
+                    label: "<Shop>".into(),
+                    enabled: true,
+                    created_at: 1_700_000_000,
+                    forwarded: 3,
+                }],
+            }),
+        };
+        let (en, _) = drawn_in(false, || super::page(&snap));
+        assert!(en.contains("Forwarding to s***@example.test"));
+        assert!(en.contains("&lt;Shop&gt;"));
+        let (ko, words) = drawn_in(true, || super::page(&snap));
+        assert!(words.is_empty(), "missing Korean {words:?}");
+        assert!(ko.contains("이메일 별칭"));
+        snap.guest = true;
+        assert!(super::page(&snap).is_empty());
+    }
+}

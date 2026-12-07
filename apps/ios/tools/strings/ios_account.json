@@ -1,5 +1,7 @@
 {
   "strings": {
+    "ios_account_library": {"en": "Sync browser data", "ko": "브라우저 데이터 동기화"},
+    "ios_account_library_privacy": {"en": "Items you turn on sync with your signed-in devices.", "ko": "켠 항목만 로그인한 기기에 동기화합니다."},
     "ios_account_title": {"en": "Sid Account", "ko": "Sid 계정"},
     "ios_account_settings_summary": {"en": "Devices and encrypted sync", "ko": "기기 및 암호화된 동기화"},
     "ios_account_action": {"en": "Account action", "ko": "계정 작업"},

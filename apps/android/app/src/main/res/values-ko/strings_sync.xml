@@ -17,6 +17,9 @@
     <string name="sync_copy_key">키 복사</string>
     <string name="sync_share_tabs">열린 탭 동기화</string>
     <string name="sync_share_tabs_detail">일반 탭을 이 Sid 계정의 다른 기기와 공유합니다.</string>
+    <string name="sync_library_bookmarks">북마크 동기화</string>
+    <string name="sync_library_history">방문 기록 동기화</string>
+    <string name="sync_library_reading_list">읽기 목록 동기화</string>
     <string name="sync_now">지금 동기화</string>
     <string name="sync_received_notifications">탭을 받으면 알림 표시</string>
     <string name="sync_received_title">받은 탭</string>

@@ -3,7 +3,8 @@
 
 mod bookmarks;
 mod settings;
-mod store;
+pub(super) mod store;
+mod vault;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -14,17 +15,21 @@ use std::{
 use account::{
     Account, Collection, Error, PlainRecord, SyncEngine,
     schema::{
-        ExtensionRecord, HistoryRecord, ReadingListRecord, RecordIds, RemoteTab, Schema, TabsRecord,
+        ExtensionRecord, HistoryRecord, ReadingListRecord, RecordIds, RemoteTab, RemoteTabWindow,
+        Schema, TabsRecord,
     },
 };
 use browser_core::{HISTORY_LIMIT, Link, Profile};
-use url::Url;
+pub(crate) use profile_sync::{title, web_url};
+use serde::{Deserialize, Serialize};
 
 use store::File;
 
 pub(crate) const CHOICES: &[(Collection, &str)] = &[
     (Collection::Bookmarks, "Bookmarks"),
     (Collection::History, "History"),
+    (Collection::Passwords, "Passwords"),
+    (Collection::Autofill, "Addresses"),
     (Collection::Tabs, "Open tabs"),
     (Collection::Settings, "Settings"),
     (Collection::Extensions, "Extensions"),
@@ -32,8 +37,9 @@ pub(crate) const CHOICES: &[(Collection, &str)] = &[
 ];
 
 pub(crate) struct Input {
+    pub(crate) device: String,
     pub(crate) profile: Profile,
-    pub(crate) tabs: Vec<RemoteTab>,
+    pub(crate) windows: Vec<TabWindow>,
     pub(crate) extension_ids: Vec<String>,
 }
 
@@ -46,13 +52,27 @@ pub(crate) struct Output {
     local_extension_ids: Vec<String>,
 }
 
+#[derive(Clone)]
+pub(crate) struct RemoteDevice {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) windows: Vec<TabWindow>,
+    captured_at: u64,
+}
+
+#[derive(Clone)]
+pub(crate) struct TabWindow {
+    pub(crate) name: String,
+    pub(crate) tabs: Vec<RemoteTab>,
+}
+
 pub(crate) struct Applied {
     pub(crate) device: String,
     changes: BTreeMap<Collection, Vec<PlainRecord>>,
 }
 
 impl Output {
-    pub(crate) fn other_tabs(&self) -> Vec<TabsRecord> {
+    pub(crate) fn other_tabs(&self) -> Vec<RemoteDevice> {
         let mut devices: Vec<_> = self
             .incoming
             .get(&Collection::Tabs)
@@ -60,14 +80,16 @@ impl Output {
             .flatten()
             .filter(|record| record.id != self.device)
             .filter_map(|record| {
-                let mut tabs = TabsRecord::from_record(record).ok()?;
-                tabs.captured_at = record.updated_at;
-                tabs.tabs.retain(|tab| web_url(&tab.url));
-                tabs.tabs.truncate(account::schema::MAX_SHARED_TABS);
-                Some(tabs)
+                let tabs = TabsRecord::from_record(record).ok()?;
+                Some(RemoteDevice {
+                    id: record.id.clone(),
+                    name: title(&tabs.device_name),
+                    windows: tab_windows(tabs),
+                    captured_at: record.updated_at,
+                })
             })
             .collect();
-        devices.sort_by_key(|tabs| std::cmp::Reverse(tabs.captured_at));
+        devices.sort_by_key(|device| std::cmp::Reverse(device.captured_at));
         devices
     }
 
@@ -117,15 +139,41 @@ impl Output {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+struct LastSuccess {
+    device: String,
+    seconds: u64,
+}
+
+pub(super) fn last_success(folder: &Path, account: &Account) -> account::Result<Option<u64>> {
+    let file = File::for_data(folder, account, "sync-status")?;
+    let device = account.device_id()?;
+    Ok(file
+        .read::<LastSuccess>()?
+        .filter(|saved| saved.device == device)
+        .map(|saved| saved.seconds))
+}
+
 pub(super) fn run(account: &Account, folder: &Path, input: Input) -> account::Result<Output> {
     let state = account.session_state().ok_or(Error::SignedOut)?;
     let file = File::for_account(folder, account)?;
     let mut store = file.load(&state.device_id)?;
+    let vault = crate::private_data::Store::new(folder);
+    let mut vault_records = BTreeMap::new();
     let ids = account.record_ids();
     let now = ms_now();
     let enabled: Vec<_> = CHOICES
         .iter()
         .map(|&(collection, _)| collection)
+        .filter(|collection| match collection {
+            Collection::Passwords => {
+                crate::app::policy::current().password_manager_enabled != Some(false)
+            }
+            Collection::Autofill => {
+                crate::app::policy::current().autofill_address_enabled != Some(false)
+            }
+            _ => true,
+        })
         .filter(|collection| {
             input
                 .profile
@@ -159,6 +207,12 @@ pub(super) fn run(account: &Account, folder: &Path, input: Input) -> account::Re
                 })
                 .collect(),
             Collection::Settings => settings::capture(&input.profile, &ids),
+            Collection::Passwords | Collection::Autofill => {
+                let observed = vault::Observed::read(&vault, collection, &ids)?;
+                let records = observed.records();
+                vault_records.insert(collection, observed);
+                records
+            }
             Collection::Extensions => input
                 .extension_ids
                 .iter()
@@ -173,12 +227,9 @@ pub(super) fn run(account: &Account, folder: &Path, input: Input) -> account::Re
                     .ok()
                 })
                 .collect(),
-            Collection::Tabs => {
-                TabsRecord::of(&state.device_name, &state.platform, input.tabs.clone(), 0)
-                    .to_record(&state.device_id, now)
-                    .into_iter()
-                    .collect()
-            }
+            Collection::Tabs => tabs_record(&state, &input.windows, now)
+                .into_iter()
+                .collect(),
             _ => continue,
         };
         store.observe(collection, captured, now);
@@ -189,14 +240,22 @@ pub(super) fn run(account: &Account, folder: &Path, input: Input) -> account::Re
     let mut incoming = BTreeMap::new();
     let mut error = None;
     for collection in enabled {
-        let result = engine.sync_collection(collection);
+        let result = engine.sync_collection(collection).and_then(|report| {
+            if !report.rejected.is_empty() || report.undecryptable > 0 || report.unsupported > 0 {
+                return Err(Error::Protocol("some records could not be synced".into()));
+            }
+            Ok(report)
+        });
         // The pull may have applied records before a push failed. Preserve them and the
         // acknowledged changes without forcing the same edit to be uploaded again.
+        let records: Vec<_> = engine.store().live(collection).cloned().collect();
+        if let Some(observed) = vault_records.remove(&collection) {
+            observed.apply(&vault, collection, &records, &ids)?;
+            engine.store_mut().remember_applied(collection, &records);
+        } else {
+            incoming.insert(collection, records);
+        }
         file.save(engine.store())?;
-        incoming.insert(
-            collection,
-            engine.store().live(collection).cloned().collect(),
-        );
         if let Err(reason) = result {
             let stop = reason.is_transient() || matches!(reason, Error::SignedOut);
             error.get_or_insert(reason);
@@ -205,9 +264,17 @@ pub(super) fn run(account: &Account, folder: &Path, input: Input) -> account::Re
             }
         }
     }
+    let last_sync = ms_now() / 1000;
+    if error.is_none() {
+        let file = File::for_data(folder, account, "sync-status")?;
+        file.save(&LastSuccess {
+            device: state.device_id.clone(),
+            seconds: last_sync,
+        })?;
+    }
     Ok(Output {
         device: state.device_id.clone(),
-        last_sync: now / 1000,
+        last_sync,
         error,
         base: input.profile,
         incoming,
@@ -227,7 +294,79 @@ pub(super) fn remember(account: &Account, folder: &Path, applied: Applied) -> ac
     file.save(&store)
 }
 
-pub(crate) fn open_tabs(tabs: &browser_core::Tabs) -> impl Iterator<Item = RemoteTab> {
+fn tabs_record(
+    session: &account::SessionState,
+    windows: &[TabWindow],
+    now: u64,
+) -> account::Result<PlainRecord> {
+    let mut tabs = Vec::new();
+    let mut ranges = Vec::new();
+    for window in windows {
+        let remain = account::schema::MAX_SHARED_TABS.saturating_sub(tabs.len());
+        let before = tabs.len();
+        tabs.extend(
+            window
+                .tabs
+                .iter()
+                .filter(|tab| web_url(&tab.url))
+                .take(remain)
+                .cloned(),
+        );
+        if tabs.len() > before {
+            ranges.push(RemoteTabWindow {
+                name: title(&window.name),
+                tab_count: (tabs.len() - before) as u16,
+            });
+        }
+    }
+    let mut record = TabsRecord::of(&session.device_name, &session.platform, tabs, 0);
+    record.windows = ranges;
+    record.to_record(&session.device_id, now)
+}
+
+fn tab_windows(record: TabsRecord) -> Vec<TabWindow> {
+    let mut tabs = record
+        .tabs
+        .into_iter()
+        .take(account::schema::MAX_SHARED_TABS);
+    let mut windows = Vec::new();
+    for window in record
+        .windows
+        .into_iter()
+        .take(account::schema::MAX_SHARED_TABS)
+    {
+        let pages: Vec<_> = tabs
+            .by_ref()
+            .take(window.tab_count.into())
+            .filter(|tab| web_url(&tab.url))
+            .collect();
+        if !pages.is_empty() {
+            windows.push(TabWindow {
+                name: title(&window.name),
+                tabs: pages,
+            });
+        }
+    }
+    let rest: Vec<_> = tabs.filter(|tab| web_url(&tab.url)).collect();
+    if !rest.is_empty() {
+        windows.push(TabWindow {
+            name: String::new(),
+            tabs: rest,
+        });
+    }
+    windows
+}
+
+pub(crate) fn capture_window(tabs: &browser_core::Tabs) -> TabWindow {
+    TabWindow {
+        name: title(tabs.window_name()),
+        tabs: open_tabs(tabs)
+            .take(account::schema::MAX_SHARED_TABS)
+            .collect(),
+    }
+}
+
+fn open_tabs(tabs: &browser_core::Tabs) -> impl Iterator<Item = RemoteTab> {
     tabs.iter()
         .filter(|tab| web_url(&tab.address))
         .map(|tab| RemoteTab {
@@ -237,24 +376,6 @@ pub(crate) fn open_tabs(tabs: &browser_core::Tabs) -> impl Iterator<Item = Remot
             last_used: None,
             group: tab.group.as_deref().map(title),
         })
-}
-
-pub(crate) fn web_url(address: &str) -> bool {
-    address.len() <= 4096
-        && Url::parse(address).is_ok_and(|url| {
-            matches!(url.scheme(), "http" | "https")
-                && url.has_host()
-                && url.username().is_empty()
-                && url.password().is_none()
-        })
-}
-
-pub(crate) fn title(value: &str) -> String {
-    value
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(512)
-        .collect()
 }
 
 fn ms_now() -> u64 {
@@ -351,4 +472,45 @@ fn links(
             Some(link)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::account::tests::sample_account;
+
+    #[test]
+    fn window_ranges_round_trip_and_older_flat_snapshots_still_open() {
+        let account = sample_account();
+        let state = account.session_state().unwrap();
+        let tab = |path: &str| RemoteTab {
+            title: path.into(),
+            url: format!("https://example.org/{path}"),
+            pinned: false,
+            last_used: None,
+            group: None,
+        };
+        let windows = vec![
+            TabWindow {
+                name: "Work".into(),
+                tabs: vec![tab("work"), tab("more")],
+            },
+            TabWindow {
+                name: "Reference".into(),
+                tabs: vec![tab("reference")],
+            },
+        ];
+        let wire = tabs_record(&state, &windows, 1).unwrap();
+        let record = TabsRecord::from_record(&wire).unwrap();
+        let taken = tab_windows(record);
+        assert_eq!(taken[0].name, "Work");
+        assert_eq!(taken[0].tabs, windows[0].tabs);
+        assert_eq!(taken[1].name, "Reference");
+        assert_eq!(taken[1].tabs, windows[1].tabs);
+
+        let older = TabsRecord::of("Phone", "android", vec![tab("from-phone")], 0);
+        let taken = tab_windows(older);
+        assert_eq!(taken.len(), 1);
+        assert_eq!(taken[0].tabs, [tab("from-phone")]);
+    }
 }

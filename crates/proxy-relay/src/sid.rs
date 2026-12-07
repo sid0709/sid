@@ -100,6 +100,11 @@ impl Protection {
                 return Err(io::ErrorKind::NotConnected.into());
             }
         }
+        if is_local(host) {
+            // Local destinations are never disclosed to the Sid relay. In All mode they
+            // are blocked rather than silently routed around protection.
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         let opened = tokio::time::timeout(
             Duration::from_secs(20),
             with_token(&self.token, |token| self.connect(&authority, token)),
@@ -215,6 +220,36 @@ fn fail_open(mode: Mode) -> bool {
     )
 }
 
+fn is_local(host: &str) -> bool {
+    fn ipv4(address: std::net::Ipv4Addr) -> bool {
+        address.is_loopback()
+            || address.is_private()
+            || address.is_link_local()
+            || address.is_unspecified()
+            || address.is_multicast()
+    }
+
+    match host.parse::<IpAddr>() {
+        Ok(IpAddr::V4(address)) => ipv4(address),
+        Ok(IpAddr::V6(address)) => {
+            address.is_loopback()
+                || address.is_unique_local()
+                || address.is_unicast_link_local()
+                || address.is_unspecified()
+                || address.is_multicast()
+                || address.to_ipv4_mapped().is_some_and(ipv4)
+        }
+        Err(_) => {
+            let name = host.trim_end_matches('.').to_ascii_lowercase();
+            !name.contains('.')
+                || name.ends_with(".localhost")
+                || name.ends_with(".local")
+                || name == "home.arpa"
+                || name.ends_with(".home.arpa")
+        }
+    }
+}
+
 fn authority(host: &str, port: u16) -> Option<String> {
     if port == 0 {
         return None;
@@ -321,6 +356,18 @@ mod tests {
         assert_eq!(authority("host.test\r\n", 443), None);
         assert_eq!(authority("example.com/path", 443), None);
         assert_eq!(authority("example.com", 0), None);
+        for local in [
+            "localhost",
+            "localhost.",
+            "a.localhost",
+            "router.local",
+            "10.0.0.1",
+            "::1",
+            "::ffff:127.0.0.1",
+        ] {
+            assert!(is_local(local), "{local}");
+        }
+        assert!(!is_local("tracker.example.com"));
     }
 
     #[test]

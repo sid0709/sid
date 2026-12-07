@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use account::sendtab::ReceivedTab;
-use gpui::{Context, Div, PromptLevel, Window, div, prelude::*, px, rgb};
+use gpui::{AppContext as _, Context, Div, PromptLevel, Window, div, prelude::*, px, rgb};
 
 use crate::{
     app::account::{Command, sync},
@@ -89,6 +89,19 @@ impl BrowserWindow {
     }
 
     pub(in crate::window) fn poll_received_tab(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if let Some(tab) = self
+            .account
+            .as_ref()
+            .and_then(|account| account.take_tab_system_notice())
+            && let Some(host) = browser_core::shield_host(&tab.url)
+        {
+            crate::app::notifications::show(
+                &host,
+                crate::locale::t("Tab received from another device"),
+                &tab.title,
+                None,
+            );
+        }
         if self
             .account_toast
             .as_ref()
@@ -212,16 +225,16 @@ impl BrowserWindow {
             return;
         };
         let addresses: Vec<_> = device
-            .tabs
-            .tabs
+            .windows
             .into_iter()
+            .flat_map(|window| window.tabs)
             .map(|tab| tab.url)
             .filter(|address| sync::web_url(address))
             .collect();
         self.open_bookmark_tabs(addresses, None, window, cx);
     }
 
-    pub(in crate::window) fn received_tab_count(&self) -> usize {
+    pub(crate) fn received_tab_count(&self) -> usize {
         self.account
             .as_ref()
             .map_or(0, |account| account.inbox_unread())

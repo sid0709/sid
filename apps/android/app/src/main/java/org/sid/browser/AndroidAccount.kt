@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.annotation.StringRes
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withContext
 import uniffi.sid_mobile.MobileAccount
 import uniffi.sid_mobile.MobileAccountSecrets
 import uniffi.sid_mobile.MobileInboxTab
+import uniffi.sid_mobile.MobileLibrarySyncChoices
 import uniffi.sid_mobile.MobileOpenTab
 import uniffi.sid_mobile.SyncException
 import uniffi.sid_mobile.isWebPage
@@ -36,7 +38,15 @@ internal data class AccountUiState(
     val sharedTabs: Boolean = false,
     val notifications: Boolean = false,
     val received: List<MobileInboxTab> = emptyList(),
+    val libraryCollections: Set<LibrarySyncCollection> = emptySet(),
+    val libraryRevision: Long = 0,
 )
+
+internal enum class LibrarySyncCollection(val preference: String, @StringRes val title: Int) {
+    Bookmarks("sync-bookmarks", R.string.sync_library_bookmarks),
+    History("sync-history", R.string.sync_library_history),
+    ReadingList("sync-reading-list", R.string.sync_library_reading_list),
+}
 
 /** One regular-profile account shared by the UI and Android's background sync worker. */
 internal class AndroidAccount private constructor(private val context: Context) {
@@ -46,6 +56,9 @@ internal class AndroidAccount private constructor(private val context: Context) 
         AccountUiState(
             sharedTabs = preferences.getBoolean("share-open-tabs", false),
             notifications = preferences.getBoolean("received-notifications", false),
+            libraryCollections = LibrarySyncCollection.entries.filterTo(linkedSetOf()) {
+                preferences.getBoolean(it.preference, false)
+            },
         ),
     )
     val state = _state.asStateFlow()
@@ -108,7 +121,14 @@ internal class AndroidAccount private constructor(private val context: Context) 
     @Synchronized
     fun signOut() {
         requireRegularProfile()
-        bridge.signOut()
+        try {
+            bridge.signOut()
+        } finally {
+            updateView()
+        }
+    }
+
+    private fun clearAccountOptions() {
         preferences.edit().clear().apply()
         _state.value = AccountUiState()
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
@@ -134,15 +154,42 @@ internal class AndroidAccount private constructor(private val context: Context) 
     }
 
     @Synchronized
+    fun syncCollection(collection: LibrarySyncCollection, enabled: Boolean) {
+        requireRegularProfile()
+        preferences.edit().putBoolean(collection.preference, enabled).apply()
+        val current = _state.value.libraryCollections
+        _state.value = _state.value.copy(libraryCollections = if (enabled) current + collection else current - collection)
+    }
+
+    @Synchronized
     fun sync(tabs: List<MobileOpenTab>? = null) {
         if (privateMode) return
         resume()
         if (_state.value.email == null) return
+        try {
+            syncEnabledCollections(tabs)
+        } finally {
+            updateView()
+        }
+    }
+
+    private fun syncEnabledCollections(tabs: List<MobileOpenTab>?) {
         clearSharedTabsIfRequested()
         val publish = tabs != null && _state.value.sharedTabs
         val inbox = bridge.refresh(tabs.orEmpty(), publish).filter { isWebPage(it.address) }
         _state.value = _state.value.copy(received = inbox)
         if (_state.value.notifications && !privateMode) notifyReceived(inbox)
+        val collections = _state.value.libraryCollections
+        if (!privateMode && collections.isNotEmpty()) {
+            val choices = MobileLibrarySyncChoices(
+                bookmarks = LibrarySyncCollection.Bookmarks in collections,
+                history = LibrarySyncCollection.History in collections,
+                readingList = LibrarySyncCollection.ReadingList in collections,
+            )
+            if (bridge.refreshLibrary(BrowserLibrary.get(context), choices)) {
+                _state.value = _state.value.copy(libraryRevision = _state.value.libraryRevision + 1)
+            }
+        }
     }
 
     @Synchronized
@@ -167,7 +214,11 @@ internal class AndroidAccount private constructor(private val context: Context) 
 
     private fun updateView() {
         val view = bridge.view()
-        _state.value = _state.value.copy(email = view.email, server = view.server)
+        if (view.email == null) {
+            clearAccountOptions()
+        } else {
+            _state.value = _state.value.copy(email = view.email, server = view.server)
+        }
     }
 
     private fun clearSharedTabsIfRequested() {

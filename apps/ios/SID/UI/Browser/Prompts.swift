@@ -69,6 +69,11 @@ struct LinkSheet: View {
                         }
                         action("doc.on.doc", t("common_copy_link")) { store.copyLink(link) }
                         action("square.and.arrow.up", t("link_share_link")) { store.shareLink(link) }
+                        if !target.isPrivate && syncEnabled() && isWebPage(address: link) {
+                            action("paperplane", t("menu_send_to_device")) {
+                                store.overlay = .sendTab(title: target.text, address: link)
+                            }
+                        }
                     } header: { Text(t("link_section_link")) }
                 }
                 if let image = target.image {

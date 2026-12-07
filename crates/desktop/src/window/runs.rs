@@ -36,7 +36,7 @@ const RESULT_LIMIT: usize = 64 * 1024;
 const RESULT_FILE: &str = "background-result.json";
 
 pub(super) struct RunManager {
-    pub(super) scheduled: Option<super::scheduled::Hosted>,
+    pub(super) scheduled: Vec<super::scheduled::Hosted>,
     input: Entity<AddressBar>,
     active: Vec<BackgroundRun>,
     finished: VecDeque<FinishedRun>,
@@ -132,7 +132,7 @@ struct FinishedRun {
 impl RunManager {
     pub(super) fn new(cx: &mut Context<BrowserWindow>) -> Self {
         Self {
-            scheduled: None,
+            scheduled: Vec::new(),
             input: cx.new(|cx| {
                 AddressBar::with_placeholder(cx, "", t("Describe a background task")).multiline(5)
             }),
@@ -144,15 +144,18 @@ impl RunManager {
     }
 
     pub(super) fn has_background(&self) -> bool {
-        self.scheduled.is_some() || !self.active.is_empty()
+        !self.scheduled.is_empty() || !self.active.is_empty()
     }
 
     pub(super) fn owns(&self, tab: TabId) -> bool {
         self.active.iter().any(|task| task.run.tab == tab)
+            || self.scheduled.iter().any(|task| task.tab == tab)
     }
 
     pub(super) fn load_failed(&mut self, tab: TabId, reason: &str) {
         if let Some(task) = self.find(tab) {
+            task.run.report_load_failure(tab, reason);
+        } else if let Some(task) = self.scheduled.iter_mut().find(|task| task.tab == tab) {
             task.run.report_load_failure(tab, reason);
         }
     }
@@ -188,8 +191,8 @@ impl RunManager {
     }
 }
 
-fn in_use(background: usize, scheduled: bool, foreground: bool) -> usize {
-    background + usize::from(scheduled) + usize::from(foreground)
+fn in_use(background: usize, scheduled: usize, foreground: bool) -> usize {
+    background + scheduled + usize::from(foreground)
 }
 
 impl BrowserWindow {
@@ -198,13 +201,13 @@ impl BrowserWindow {
     }
 
     pub(crate) fn background_run_owns(&self, tab: TabId) -> bool {
-        self.runs.owns(tab) || self.scheduled_tab() == Some(tab)
+        self.runs.owns(tab)
     }
 
     fn run_slots_in_use(&self) -> usize {
         in_use(
             self.runs.active.len(),
-            self.scheduled_tab().is_some(),
+            self.runs.scheduled.len(),
             self.sidebar.has_run() || self.full_run.is_some(),
         )
     }
@@ -286,7 +289,7 @@ impl BrowserWindow {
         cx.notify();
     }
 
-    pub(super) fn park_parallel_runs(&mut self, window: &Window) {
+    pub(super) fn park_parallel_runs(&mut self, window: &Window, shown: &[Option<TabId>]) {
         if self.runs.active.is_empty() {
             return;
         }
@@ -305,6 +308,9 @@ impl BrowserWindow {
         });
         for task in &mut self.runs.active {
             let id = task.run.tab;
+            if shown.contains(&Some(id)) {
+                continue;
+            }
             if let Some(tab) = self.tabs.iter().find(|tab| tab.id == id)
                 && (tab.address != NEW_TAB || self.engine.has_page(id))
                 && let Err(error) =
@@ -385,7 +391,7 @@ impl BrowserWindow {
         let address = self
             .tabs
             .iter()
-            .find(|item| item.id == tab)
+            .find(|item| item.id == tab && !item.navigation.loading)
             .map(|item| item.address.clone());
         let Some(task) = self.runs.find(tab) else {
             return;
@@ -413,8 +419,38 @@ impl BrowserWindow {
     }
 }
 
-fn approval_is_current(address: Option<&str>, approved_address: &str, sites: &[String]) -> bool {
+pub(super) fn approval_is_current(
+    address: Option<&str>,
+    approved_address: &str,
+    sites: &[String],
+) -> bool {
     address == Some(approved_address) && address_allowed(sites, approved_address)
+}
+
+/// While paused, holds a browser request with its reply channel so it can be dispatched
+/// exactly once after the run resumes.
+pub(super) fn next_background_event(
+    events: &Receiver<Event>,
+    deferred: &mut Option<Event>,
+    paused: bool,
+) -> Result<Option<Event>, TryRecvError> {
+    if paused && deferred.is_some() {
+        return Ok(None);
+    }
+    let event = if let Some(event) = deferred.take() {
+        event
+    } else {
+        match events.try_recv() {
+            Ok(event) => event,
+            Err(TryRecvError::Empty) => return Ok(None),
+            Err(error) => return Err(error),
+        }
+    };
+    if paused && matches!(event, Event::Page(_, _) | Event::Navigate(_, _)) {
+        *deferred = Some(event);
+        return Ok(None);
+    }
+    Ok(Some(event))
 }
 
 impl BackgroundRun {
@@ -447,31 +483,19 @@ impl BackgroundRun {
         self.run.note_visit(tab.id, &address);
         let mut changed = self.receive_approval();
         let paused = self.paused.load(Ordering::Acquire);
-        // A worker blocked in a page request can wait through a pause without losing its reply.
-        if paused && self.deferred.is_some() {
-            return (None, changed);
-        }
         for _ in 0..32 {
-            let event = if let Some(event) = self.deferred.take() {
-                event
-            } else {
-                match self.run.events.try_recv() {
-                    Ok(event) => event,
-                    Err(TryRecvError::Empty) => break,
-                    Err(TryRecvError::Disconnected) => {
-                        return (
-                            Some(Ending::Failed(
-                                t("Sid’s connection to the task closed.").into(),
-                            )),
-                            true,
-                        );
-                    }
+            let event = match next_background_event(&self.run.events, &mut self.deferred, paused) {
+                Ok(Some(event)) => event,
+                Ok(None) => break,
+                Err(_) => {
+                    return (
+                        Some(Ending::Failed(
+                            t("Sid’s connection to the task closed.").into(),
+                        )),
+                        true,
+                    );
                 }
             };
-            if paused && matches!(event, Event::Page(_, _) | Event::Navigate(_, _)) {
-                self.deferred = Some(event);
-                break;
-            }
             // A browser action that could leave the chosen site is refused before navigation.
             if let Event::Navigate(NavigationCommand::Load(destination), reply) = &event
                 && !address_allowed(&self.sites, destination)
@@ -546,9 +570,10 @@ mod tests {
 
     #[test]
     fn scheduled_and_foreground_runs_use_the_same_three_slots() {
-        assert!(in_use(2, false, false) < MAX_ACTIVE);
-        assert_eq!(in_use(2, true, false), MAX_ACTIVE);
-        assert_eq!(in_use(1, true, true), MAX_ACTIVE);
+        assert!(in_use(2, 0, false) < MAX_ACTIVE);
+        assert_eq!(in_use(2, 1, false), MAX_ACTIVE);
+        assert_eq!(in_use(0, 3, false), MAX_ACTIVE);
+        assert_eq!(in_use(1, 1, true), MAX_ACTIVE);
     }
 
     #[test]
@@ -564,6 +589,43 @@ mod tests {
         assert!(!approval_is_current(None, original, &sites));
         let outside = "https://other.example/forms";
         assert!(!approval_is_current(Some(outside), outside, &sites));
+    }
+
+    #[test]
+    fn a_paused_navigation_is_dispatched_only_on_resume() {
+        let (sender, events) = std::sync::mpsc::channel();
+        let (reply, received) = std::sync::mpsc::channel();
+        let address = "https://example.org/";
+        sender
+            .send(Event::Navigate(
+                NavigationCommand::Load(address.into()),
+                reply,
+            ))
+            .unwrap();
+        let mut deferred = None;
+        assert!(
+            next_background_event(&events, &mut deferred, true)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            next_background_event(&events, &mut deferred, true)
+                .unwrap()
+                .is_none()
+        );
+        let Some(Event::Navigate(NavigationCommand::Load(url), reply)) =
+            next_background_event(&events, &mut deferred, false).unwrap()
+        else {
+            panic!("resuming dropped the deferred navigation");
+        };
+        assert_eq!(url, address);
+        reply.send(Ok(serde_json::Value::Null)).unwrap();
+        assert!(received.recv().unwrap().is_ok());
+        assert!(
+            next_background_event(&events, &mut deferred, false)
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

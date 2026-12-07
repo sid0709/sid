@@ -416,16 +416,23 @@ final class BrowserStore: ObservableObject {
 
     func sceneBecameActive() {
         updater.updateIfDue()
-        account.start { [weak self] in
+        account.start(library: library, tabs: { [weak self] in
             guard let self, !state.privateMode else { return nil }
             return browser.syncTabs()
-        }
+        }, libraryChanged: { [weak self] in self?.accountLibraryChanged() })
     }
 
     func refreshAccount() async {
         guard !state.privateMode else { return }
         await account.resume()
         await account.refresh(tabs: browser.syncTabs())
+    }
+
+    func accountLibraryChanged() { libraryVersion += 1 }
+
+    func refreshAccountInBackground() async {
+        guard !state.privateMode else { return }
+        if await account.backgroundRefresh(library: library) { accountLibraryChanged() }
     }
 
     func sceneLeftForeground() {

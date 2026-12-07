@@ -5,12 +5,12 @@ The browser connects to a user-configured Sid service. The server and its deploy
 | ID | Name | Status | Changes | Remaining |
 | --- | --- | --- | --- | --- |
 | WP1 | Desktop account | partial (not run) | Profile-scoped settings, background account commands, OS keychain storage, sync policy, device management, recovery and reauthenticated deletion. Desktop account tests passed. | Exercise registration, recovery and device revocation with the deployed protocol. |
-| WP2 | Profile sync | partial (not run) | Desktop `SyncStore` and record adapters are under integration. | Verify collection coverage, conflicts, tombstones, edit replay and reconnect with two clients. |
-| WP3 | Remote tabs and send-tab | partial (not run) | Account inbox and tab record integration are under development. | Verify sending, receiving, expiry and the UI that opens incoming HTTP(S) addresses. |
-| WP4 | Email aliases | partial (not run) | Scoped client, settings and email field hooks are under integration. | Verify forwarding, verification and automatic filling against the alias service when available. |
-| WP5 | Crash reporting | partial (not run) | Consent, pending dump discovery, upload handling and CEF configuration are under integration. | Verify local recording and packaging, then send a report with explicit consent. |
-| WP6 | IP protection | partial (not run) | Relay mode and scoped connectivity are under integration. | Verify route selection, token renewal and failure modes against a relay instance. |
-| WP7 | Mobile account and sync | blocked | iOS and Android currently depend on the new account and sync integration. | Wire and verify credentials, foreground and background sync, and send-tab on mobile. |
+| WP2 | Profile sync | partial (not run) | Profile-backed sync store, stable record mappings, local settings allowlist and tombstones. Bookmarks, history, open tabs, settings, extension suggestions and reading list are connected. Password and address adapters are under verification. | Verify all collection types, concurrent edits, tombstones, offline replay and reconnect between two clients. |
+| WP3 | Remote tabs and send-tab | partial (not run) | Device tab list with Open all, page, link and tab menus, account badge, received tabs and opt-in open/dismiss actions. Desktop inbox uses account events and validates HTTP(S) before opening. | Verify notification delivery, expiry and acknowledgement with two signed-in devices. |
+| WP4 | Email aliases | partial (not run) | Scoped client and settings, forwarding-address verification, lifecycle controls, and CEF email-field suggestions and context menu. | Verify forwarding and email filling against the alias service. |
+| WP5 | Crash reporting | partial (not run) | Local dump discovery, per-launch consent, pending management, multipart upload and packaging hooks for CEF configuration. | Verify a packaged build writes a local dump, then send one with explicit consent. |
+| WP6 | IP protection | partial (not run) | Regular-profile CEF routing through an authenticated TLS `CONNECT` relay, tracker-only and all-traffic controls, and proxy conflict detection. | Verify route selection, token renewal and failure modes against a relay instance. |
+| WP7 | Mobile account and sync | partial (not run) | Swift and Kotlin consume the shared account, open-tab snapshot and send-tab bridge. iOS compiled and linked. Android uses OkHttp, a Keystore-backed session, foreground and WorkManager fetches, and received-tab notifications. | Compile Android with its SDK and verify both platforms with the account service. Verify mobile library collections after integration. |
 
 ## Manual checks
 

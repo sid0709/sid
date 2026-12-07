@@ -8,6 +8,7 @@ mod bookmarks;
 mod collections;
 mod extension_items;
 mod page;
+mod send_tabs;
 mod tabs;
 mod web_app;
 
@@ -113,6 +114,7 @@ fn entries(
         Popup::BookmarkBar => bookmarks::bar(browser, cx),
         Popup::Address => page::address(browser, window, cx),
         Popup::Page => page::web_page(browser),
+        Popup::Share => send_tabs::sharing(browser),
         Popup::StartPage => page::start_page(),
         Popup::NavigationHistory(tab) => page::navigation_history(browser, tab),
         _ => return None,

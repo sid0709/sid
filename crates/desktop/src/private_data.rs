@@ -17,7 +17,7 @@ pub(crate) use keychain::{crash_key, set_crash_key};
 pub(crate) use password_csv::{read as read_password_csv, write as password_csv};
 pub(crate) use presence::{confirm_card_use, confirm_password_access, confirm_unlock};
 pub(crate) use records::{Address, Login, Record, RecordKind, Summary};
-pub(crate) use store::Store;
+pub(crate) use store::{Store, VaultSyncEdit};
 pub(crate) use strong_password::strong_password;
 pub(crate) use totp::Generator as CodeGenerator;
 

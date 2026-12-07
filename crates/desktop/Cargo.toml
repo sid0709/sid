@@ -26,6 +26,7 @@ memory-vault.workspace = true
 # type-checked and tested on the Mac as well.
 platform-linux.workspace = true
 platform-windows.workspace = true
+profile-sync.workspace = true
 proxy-relay.workspace = true
 tor-host.workspace = true
 gpui.workspace = true

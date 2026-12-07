@@ -147,8 +147,16 @@ impl InternalPages {
         request: &Request,
         visited: &crate::threats::Visited,
     ) -> Option<ResourceHandler> {
-        let url = text(request.url());
+        let mut url = text(request.url());
         url.strip_prefix("sid://")?;
+        if internal_address(&url) == "sid://warning" {
+            let now = std::time::UNIX_EPOCH
+                .elapsed()
+                .map_or(0, |time| time.as_secs());
+            if !visited.can_render_warning(&url, now) {
+                url = "sid://warning".into();
+            }
+        }
         let method = text(request.method());
         let form = match method.as_str() {
             "GET" => None,

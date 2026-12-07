@@ -286,16 +286,23 @@ impl Provider {
         let searching = shared.clone();
         let search_route = route.clone();
         let search_key = key.clone();
+        let first_request = first_request(now());
         thread::Builder::new()
             .name("sid-web-risk-lookup".into())
             .spawn(move || {
-                lookups_worker(Client::new(search_key), &search_route, &searching, requests)
+                lookups_worker(
+                    Client::new(search_key),
+                    &search_route,
+                    &searching,
+                    requests,
+                    first_request,
+                )
             })
             .map_err(|_| Problem::Storage)?;
         let updating = shared.clone();
         let worker = thread::Builder::new()
             .name("sid-web-risk-lists".into())
-            .spawn(move || list_worker(Client::new(key), &route, &updating, folder))
+            .spawn(move || list_worker(Client::new(key), &route, &updating, folder, first_request))
             .map_err(|_| Problem::Storage)?;
         Ok(Self {
             shared,
@@ -351,22 +358,43 @@ fn route_now(route: &Mutex<ProxyRoute>) -> ProxyRoute {
     *route.lock().unwrap_or_else(|err| err.into_inner())
 }
 
-fn list_worker(mut client: Client, route: &Mutex<ProxyRoute>, shared: &Shared, folder: PathBuf) {
+fn first_request(time: u64) -> u64 {
+    time.saturating_add(u64::from(getrandom::u32().unwrap_or(30) % 61))
+}
+
+fn list_worker(
+    mut client: Client,
+    route: &Mutex<ProxyRoute>,
+    shared: &Shared,
+    folder: PathBuf,
+    first_request_at: u64,
+) {
     let paths = ThreatType::ALL.map(|kind| folder.join(kind.file()));
     let mut lists = paths
         .each_ref()
         .map(|path| Arc::new(protocol::read(path).unwrap_or_default()));
     let mut scheduled = lists.each_ref().map(|list| list.recommended_next_diff);
+    let mut update_after = lists.iter().fold(first_request_at, |earliest, list| {
+        earliest.max(list.minimum_next_diff)
+    });
     let mut reset = [false; 2];
     let mut retries = [Backoff::default(), Backoff::default()];
     let mut issues = [None; 2];
+    let mut last_poll = now();
     while shared.active.load(Ordering::Acquire) {
         *shared.lists.write().unwrap_or_else(|err| err.into_inner()) = lists.clone();
         let time = now();
-        for (index, kind) in ThreatType::ALL.into_iter().enumerate() {
-            if scheduled[index] > time || !shared.active.load(Ordering::Acquire) {
+        if time.saturating_sub(last_poll) > 120 {
+            update_after = update_after.max(first_request(time));
+        }
+        let mut order = [0, 1];
+        order.sort_unstable_by_key(|index| scheduled[*index]);
+        for index in order {
+            if scheduled[index].max(update_after) > now() || !shared.active.load(Ordering::Acquire)
+            {
                 continue;
             }
+            let kind = ThreatType::ALL[index];
             let token = if reset[index] {
                 ""
             } else {
@@ -383,6 +411,7 @@ fn list_worker(mut client: Client, route: &Mutex<ProxyRoute>, shared: &Shared, f
                 Ok(updated) => {
                     issues[index] = protocol::write(&paths[index], &updated).err();
                     scheduled[index] = updated.recommended_next_diff;
+                    update_after = updated.minimum_next_diff;
                     reset[index] = false;
                     retries[index] = Backoff::default();
                     lists[index] = Arc::new(updated);
@@ -392,16 +421,19 @@ fn list_worker(mut client: Client, route: &Mutex<ProxyRoute>, shared: &Shared, f
                     issues[index] = Some(problem);
                     reset[index] |= problem == Problem::Checksum;
                     scheduled[index] = retries[index].delay(now());
+                    update_after = scheduled[index];
                 }
             }
             *shared.issue.lock().unwrap_or_else(|err| err.into_inner()) =
                 issues.into_iter().flatten().next();
         }
+        last_poll = now();
         let wait = scheduled
             .into_iter()
             .min()
             .unwrap_or(time)
-            .saturating_sub(now());
+            .max(update_after)
+            .saturating_sub(last_poll);
         if shared.active.load(Ordering::Acquire) {
             thread::park_timeout(Duration::from_secs(wait.clamp(1, 60)));
         }
@@ -427,10 +459,11 @@ fn lookups_worker(
     route: &Mutex<ProxyRoute>,
     shared: &Shared,
     requests: Receiver<Lookup>,
+    search_after: u64,
 ) {
     let mut cache = Cache::new();
     let mut backoff = Backoff::default();
-    let mut retry_after = 0;
+    let mut retry_after = search_after;
     while let Ok(Lookup {
         candidates,
         result,
@@ -458,7 +491,9 @@ fn lookups_worker(
                 match client.search(kind, &key.1) {
                     Ok(entry) => {
                         backoff = Backoff::default();
-                        known = cached(&entry, &hash, now());
+                        let checked_at = now();
+                        retry_after = checked_at.saturating_add(entry.minimum_wait);
+                        known = cached(&entry, &hash, checked_at);
                         if cache.len() >= MAX_CACHE_ENTRIES {
                             cache.retain(|_, entry| {
                                 entry.negative_expires > time

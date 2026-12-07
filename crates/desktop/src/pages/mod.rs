@@ -237,6 +237,10 @@ impl Pages {
     pub(crate) fn set_aliases(&self, view: crate::window::AliasView) {
         self.lock().snapshot.aliases = view;
     }
+
+    pub(crate) fn set_ip_protection(&self, view: crate::app::ip_protection::View) {
+        self.lock().snapshot.ip_protection = view;
+    }
     pub(crate) fn take_update(&self) -> Option<PageUpdate> {
         let mut state = self.lock();
         if !std::mem::take(&mut state.pending) {

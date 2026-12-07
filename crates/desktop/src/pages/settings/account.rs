@@ -35,6 +35,7 @@ pub(super) fn page(snapshot: &PageSnapshot) -> String {
     }
     if let Some(view) = view.filter(|view| view.email.is_some()) {
         page.push_str(&signed_in(view));
+        page.push_str(&received(view));
         page.push_str(&sync_controls(view, &snapshot.preferences.account));
     } else {
         page.push_str(&signed_out(snapshot.preferences.account.server.as_str()));
@@ -176,12 +177,15 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
     for &(collection, label) in crate::app::account::sync::CHOICES {
         let key = format!("account-sync-{}", collection.name());
         let enabled = choices.sync.contains(collection.name());
-        rows.push_str(&row(label, "", &switch(&key, BACK, label, enabled)));
+        let detail = if collection == account::Collection::Passwords {
+            "When enabled, saved passwords and their verification codes sync to your signed-in devices."
+        } else {
+            ""
+        };
+        rows.push_str(&row(label, detail, &switch(&key, BACK, label, enabled)));
     }
     let status = if view.syncing {
         Text::Words("Syncing…")
-    } else if let Some(error) = view.sync_error.as_ref() {
-        failure(error)
     } else if let Some(time) = view.last_sync {
         phrase("Last synced {}", &[&device_time(time)])
     } else {
@@ -193,6 +197,9 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
         submit("account-sync-now", "sync", BACK, "Sync now")
     };
     rows.push_str(&row("Sync status", status, &sync_now));
+    if let Some(error) = view.sync_error.as_ref() {
+        rows.push_str(&row("Last sync error", failure(error), ""));
+    }
     if choices.sync.contains("extensions") {
         for id in &view.extensions_to_install {
             let href = format!("https://chromewebstore.google.com/detail/{id}");
@@ -203,23 +210,61 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
             ));
         }
     }
-    if choices.sync.contains("tabs") {
+    if choices.sync.contains("tabs") && !view.other_tabs.is_empty() {
+        let mut devices = String::new();
         for device in &view.other_tabs {
-            let items: String = device
-                .tabs
-                .iter()
-                .map(|tab| row_link(data(&tab.title), data(&tab.url), &tab.url))
-                .collect();
-            if !items.is_empty() {
-                rows.push_str(&group(data(&device.device_name), "Open tabs", &items));
+            let mut items = row(
+                "Open tabs",
+                "",
+                &submit("account-open-device-tabs", &device.id, BACK, "Open all"),
+            );
+            for (index, window) in device.windows.iter().enumerate() {
+                let mut pages = String::new();
+                for tab in &window.tabs {
+                    let host = browser_core::shield_host(&tab.url).unwrap_or_default();
+                    let url = super::esc(&tab.url);
+                    pages.push_str(&format!(
+                        r#"<a class="row row-link" href="{url}" target="_blank" rel="noopener">{}</a>"#,
+                        description(data(&tab.title), data(&host))
+                    ));
+                }
+                if device.windows.len() > 1 || !window.name.is_empty() {
+                    let label = if window.name.is_empty() {
+                        phrase("Window {}", &[&(index + 1)])
+                    } else {
+                        data(&window.name)
+                    };
+                    items.push_str(&group(label, "", &pages));
+                } else {
+                    items.push_str(&pages);
+                }
             }
+            devices.push_str(&group(data(&device.name), "", &items));
         }
+        rows.push_str(&group("Tabs from other devices", "", &devices));
     }
     group(
         "Encrypted sync",
         "Choose what Sid shares with your signed-in devices. All collections start off.",
         &rows,
     )
+}
+
+fn received(view: &View) -> String {
+    if view.inbox.is_empty() {
+        return String::new();
+    }
+    let mut rows = String::new();
+    for message in &view.inbox {
+        let tab = &message.tab;
+        let host = browser_core::shield_host(&tab.url).unwrap_or_default();
+        let mut actions = submit("account-inbox-open", &tab.id, BACK, "Open");
+        if !message.acted {
+            actions.push_str(&submit("account-inbox-dismiss", &tab.id, BACK, "Dismiss"));
+        }
+        rows.push_str(&row(data(&tab.title), data(&host), &actions));
+    }
+    group("Received tabs", "", &rows)
 }
 
 fn authentication_sheet(

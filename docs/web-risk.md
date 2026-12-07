@@ -6,7 +6,9 @@ Settings → Privacy and security → Warn about dangerous sites accepts a key f
 
 Sid downloads the malware and social-engineering prefix lists, verifies their checksums, and keeps them in the profile's `WebRisk` directory. Sid computes SHA-256 hashes locally. Only a prefix already present in a downloaded list can be submitted for confirmation. Google receives the prefix, the API key in an HTTPS request header, and standard connection metadata. Profile proxies carry these requests when configured. No Web Risk requests are made for private or guest navigations, subresources, or local addresses. Google Cloud [may charge for requests](https://cloud.google.com/web-risk/pricing) to the user's project.
 
-Sid checks confirmed full hashes against Google's expiry times. A local prefix by itself never triggers a warning. The [Web Risk advisory](https://docs.cloud.google.com/web-risk/docs/advisory) appears only on Google warnings, with qualified language and a link for the relevant threat. Google can miss a risky site or flag a safe one. If a check times out, the navigation continues with the existing public-feed protection.
+Sid checks confirmed full hashes against Google's expiry times. A local prefix by itself never triggers a warning. The [Web Risk advisory](https://docs.cloud.google.com/web-risk/docs/advisory) appears only for a current confirmation in the browsing context that asked Google. The warning uses qualified language and links to information about the relevant threat. Google can miss a risky site or flag a safe one. If a check times out, the navigation continues with the existing public-feed protection.
+
+Initial requests are spread over the first minute. Requests also respect Google’s minimum waits and use exponential backoff after failures. A new profile may take a minute before the first download begins. [Request frequency](https://docs.cloud.google.com/web-risk/docs/request-frequency)
 
 ## Manual checks
 

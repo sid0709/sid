@@ -24,8 +24,7 @@ internal class AccountSecrets(context: Context) {
             return@synchronized null
         }
         val data = input.use { stream ->
-            if (stream.channel.size() > MAX_SESSION_BYTES) throw IOException("Account session is too large")
-            stream.readBytes()
+            readAtMost(stream, MAX_SESSION_BYTES) ?: throw IOException("Account session is too large")
         }
         if (data.size < HEADER_BYTES + TAG_BYTES || data[0] != VERSION) {
             throw IOException("Account session has an invalid format")

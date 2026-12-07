@@ -250,6 +250,7 @@ struct BrowserView: View {
         case .downloads: DownloadsScreen()
         case .settings: SettingsScreen(onOpen: { store.openInActive($0) })
         case .remoteTabs: RemoteTabsScreen(onOpen: { store.openTab($0, inPrivate: false) })
+        case .sendTab(let title, let address): SendToDeviceSheet(title: title, address: address)
         }
     }
 

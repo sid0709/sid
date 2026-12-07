@@ -18,7 +18,20 @@ final class AccountController: ObservableObject {
         }
     }
 
+    enum LibraryCollection: String, CaseIterable, Hashable, Sendable {
+        case bookmarks, history, readingList
+
+        var title: String {
+            switch self {
+            case .bookmarks: t("menu_bookmarks")
+            case .history: t("menu_history")
+            case .readingList: t("menu_reading_list")
+            }
+        }
+    }
+
     @Published private(set) var view: MobileAccountView
+    @Published private(set) var libraryCollections: Set<LibraryCollection>
     @Published private(set) var inbox: [MobileInboxTab] = []
     @Published private(set) var busy = false
     @Published private(set) var failure: String?
@@ -43,10 +56,18 @@ final class AccountController: ObservableObject {
         sync.setAccount(account: account)
         view = account.view()
         shareTabs = UserDefaults.standard.bool(forKey: "sid.account.syncTabs")
+        libraryCollections = Set(
+            (UserDefaults.standard.stringArray(forKey: "sid.account.syncLibrary") ?? [])
+                .compactMap(LibraryCollection.init(rawValue:))
+        )
         notifications = UserDefaults.standard.bool(forKey: "sid.account.notifications")
     }
 
-    func start(_ tabs: @escaping @MainActor () -> [MobileOpenTab]?) {
+    func start(
+        library: MobileLibrary,
+        tabs: @escaping @MainActor () -> [MobileOpenTab]?,
+        libraryChanged: @escaping @MainActor () -> Void
+    ) {
         guard syncEnabled() else { return }
         timer?.cancel()
         timer = Task { [weak self] in
@@ -54,6 +75,7 @@ final class AccountController: ObservableObject {
                 if let self, let openTabs = tabs() {
                     await self.resume()
                     await self.refresh(tabs: openTabs)
+                    if await self.refreshLibrary(library) { libraryChanged() }
                 }
                 try? await Task.sleep(for: .seconds(30))
             }
@@ -69,7 +91,7 @@ final class AccountController: ObservableObject {
     func resume() async {
         guard !loaded, syncEnabled() else { return }
         let account = self.account
-        let resumed = await Task.detached { try? account.resume() }.value
+        let resumed: Void? = await Task.detached { try? account.resume() }.value
         loaded = resumed != nil
         view = account.view()
     }
@@ -95,6 +117,8 @@ final class AccountController: ObservableObject {
                 }
             }.value
             shareTabs = false
+            libraryCollections = []
+            UserDefaults.standard.removeObject(forKey: "sid.account.syncLibrary")
             UserDefaults.standard.set(false, forKey: "sid.account.syncTabs")
             recoveryKey = key
             view = account.view()
@@ -142,6 +166,35 @@ final class AccountController: ObservableObject {
         view = account.view()
     }
 
+    func setLibraryCollection(_ collection: LibraryCollection, enabled: Bool, library: MobileLibrary) async -> Bool {
+        if enabled {
+            libraryCollections.insert(collection)
+        } else {
+            libraryCollections.remove(collection)
+        }
+        UserDefaults.standard.set(libraryCollections.map(\.rawValue), forKey: "sid.account.syncLibrary")
+        return enabled ? await refreshLibrary(library, reportError: true) : false
+    }
+
+    func refreshLibrary(_ library: MobileLibrary, reportError: Bool = false) async -> Bool {
+        guard view.email != nil, !libraryCollections.isEmpty else { return false }
+        let choices = MobileLibrarySyncChoices(
+            bookmarks: libraryCollections.contains(.bookmarks),
+            history: libraryCollections.contains(.history),
+            readingList: libraryCollections.contains(.readingList)
+        )
+        let account = self.account
+        do {
+            return try await Task.detached {
+                try account.refreshLibrary(library: library, choices: choices)
+            }.value
+        } catch {
+            if reportError { failure = Self.message(error) }
+            view = account.view()
+            return false
+        }
+    }
+
     func setShareTabs(_ enabled: Bool, tabs: [MobileOpenTab]) async {
         shareTabs = enabled
         UserDefaults.standard.set(enabled, forKey: "sid.account.syncTabs")
@@ -176,10 +229,12 @@ final class AccountController: ObservableObject {
         }
     }
 
-    func backgroundRefresh() async {
+    func backgroundRefresh(library: MobileLibrary) async -> Bool {
         await resume()
         await refresh(tabs: [], inboxOnly: true)
+        let changed = await refreshLibrary(library)
         scheduleBackground()
+        return changed
     }
 
     private func scheduleBackground() {

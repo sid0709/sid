@@ -85,7 +85,7 @@ impl BrowserWindow {
         let result = target.update(cx, |browser, window, cx| {
             let (moved, failure) = self.move_pages(ids, target_ids, browser, window);
             if moved.is_empty() {
-                browser.prepare_to_close(false);
+                browser.prepare_to_close(false, cx);
                 window.remove_window();
             } else {
                 browser.selection_changed(window, cx);
@@ -165,7 +165,7 @@ impl BrowserWindow {
         }
         if !moved.is_empty() && self.tabs.iter().next().is_none() {
             // Every tab left: the window went with them.
-            self.prepare_to_close(false);
+            self.prepare_to_close(false, cx);
             window.remove_window();
         } else if !moved.is_empty() {
             self.ensure_tab(window, cx);

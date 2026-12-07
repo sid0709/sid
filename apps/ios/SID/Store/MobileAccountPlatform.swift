@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import UIKit
 
 /// Sid account requests use their own session. A server cannot redirect credentials to another host.
 final class AccountHTTP: NSObject, MobileAccountTransport, URLSessionTaskDelegate, @unchecked Sendable {
@@ -100,5 +101,31 @@ final class AccountKeychain: MobileAccountSecrets, Sendable {
         add[kSecValueData as String] = bytes
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         guard SecItemAdd(add as CFDictionary, nil) == errSecSuccess else { throw SyncError.Unavailable }
+    }
+}
+
+@MainActor
+final class SendTabActivity: UIActivity {
+    private let send: @MainActor @Sendable () -> Void
+
+    init(send: @escaping @MainActor @Sendable () -> Void) {
+        self.send = send
+        super.init()
+    }
+
+    override var activityType: UIActivity.ActivityType? { .init("org.sid.browser.send-tab") }
+    override var activityTitle: String? { t("menu_send_to_device") }
+    override var activityImage: UIImage? { UIImage(systemName: "paperplane") }
+
+    override func canPerform(withActivityItems activityItems: [Any]) -> Bool {
+        activityItems.contains { item in
+            guard let url = item as? URL else { return false }
+            return isWebPage(address: url.absoluteString)
+        }
+    }
+
+    override func perform() {
+        activityDidFinish(true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: send)
     }
 }

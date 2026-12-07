@@ -91,7 +91,7 @@ impl BrowserWindow {
                 eprintln!("Sid: could not restore a browser window: {error}");
             }
         }
-        self.prepare_to_close(false);
+        self.prepare_to_close(false, cx);
         window.remove_window();
     }
 }

@@ -103,8 +103,8 @@ fn close_windows(cx: &mut App) {
     crate::vault::flush_all(cx);
     for handle in cx.windows() {
         if let Some(browser) = handle.downcast::<BrowserWindow>() {
-            let _ = browser.update(cx, |browser, window, _| {
-                browser.prepare_to_close(true);
+            let _ = browser.update(cx, |browser, window, cx| {
+                browser.prepare_to_close(true, cx);
                 window.remove_window();
             });
         } else {

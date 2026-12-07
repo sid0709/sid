@@ -98,6 +98,8 @@
 "ios_account_dismiss" = "닫기";
 "ios_account_email" = "이메일 주소";
 "ios_account_failed" = "계정 정보를 확인하고 다시 시도하세요.";
+"ios_account_library" = "브라우저 데이터 동기화";
+"ios_account_library_privacy" = "켠 항목만 로그인한 기기에 동기화합니다.";
 "ios_account_no_received" = "받은 탭이 없습니다";
 "ios_account_notify" = "받은 탭 알림 받기";
 "ios_account_password" = "비밀번호";
@@ -323,6 +325,9 @@
 "sync_device_unknown_name" = "다른 기기";
 "sync_dismiss_received" = "닫기";
 "sync_email" = "이메일";
+"sync_library_bookmarks" = "북마크 동기화";
+"sync_library_history" = "방문 기록 동기화";
+"sync_library_reading_list" = "읽기 목록 동기화";
 "sync_new_password" = "새 비밀번호";
 "sync_no_tabs" = "다른 기기에 열려 있는 탭이 없습니다.";
 "sync_not_signed_in" = "Sid에 로그인하면 다른 기기에서 열려 있는 탭을 볼 수 있습니다.";

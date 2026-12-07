@@ -28,6 +28,10 @@ import androidx.webkit.WebViewFeature
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,7 +40,6 @@ import uniffi.sid_mobile.MobileBrowser
 import uniffi.sid_mobile.MobileDownloads
 import uniffi.sid_mobile.MobileHttps
 import uniffi.sid_mobile.MobileLibrary
-import uniffi.sid_mobile.MobileOpenTab
 import uniffi.sid_mobile.MobileSettings
 import uniffi.sid_mobile.MobileShields
 import uniffi.sid_mobile.MobileState
@@ -54,7 +57,7 @@ internal class BrowserStore(val activity: ComponentActivity) {
     private val preferences = activity.getSharedPreferences("sid", Context.MODE_PRIVATE)
 
     val browser = MobileBrowser(preferences.getString("session", "").orEmpty())
-    val library = MobileLibrary(File(activity.filesDir, "library.json").path)
+    val library = BrowserLibrary.get(activity)
     val shields = MobileShields(File(activity.filesDir, "shields").apply { mkdirs() }.path)
     val https = MobileHttps()
     val downloadList = MobileDownloads(File(activity.filesDir, "downloads.json").path)
@@ -114,6 +117,9 @@ internal class BrowserStore(val activity: ComponentActivity) {
         updater.start()
         if (account != null) {
             activity.lifecycleScope.launch {
+                account.state.map { it.libraryRevision }.distinctUntilChanged().drop(1).collect { libraryChanged() }
+            }
+            activity.lifecycleScope.launch {
                 activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (isActive) {
                         try {
@@ -130,8 +136,7 @@ internal class BrowserStore(val activity: ComponentActivity) {
 
     suspend fun syncAccountNow() {
         if (state.privateMode) return
-        val tabs = state.tabs.filter { !it.`private` && isWebPage(it.address) }
-            .map { MobileOpenTab(it.title, it.address) }
+        val tabs = browser.syncTabs()
         withContext(Dispatchers.IO) { account?.sync(tabs) }
     }
 
@@ -479,10 +484,18 @@ internal class BrowserStore(val activity: ComponentActivity) {
         pages.values.toList().forEach { page -> destroy(page) }
         pages.clear()
         browser.destroy()
-        library.destroy()
         shields.destroy()
         https.destroy()
         downloadList.destroy()
         sync.destroy()
     }
+}
+
+/** The UI and WorkManager edit the same regular-profile library, even across Activity restarts. */
+internal object BrowserLibrary {
+    private var instance: MobileLibrary? = null
+
+    @Synchronized
+    fun get(context: Context): MobileLibrary = instance ?: MobileLibrary(File(context.filesDir, "library.json").path)
+        .also { instance = it }
 }

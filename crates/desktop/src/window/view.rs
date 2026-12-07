@@ -1,5 +1,5 @@
 use browser_core::NavigationCommand;
-use gpui::{Context, Div, Render, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Div, Render, Window, div, prelude::*, px, rgb};
 
 use crate::{
     address_bar::{NextSuggestion, PreviousSuggestion},
@@ -14,24 +14,15 @@ impl Render for BrowserWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
         self.publish_internal_pages(cx);
         if self.private_lock.locked() {
-            return self.lock_screen(cx).into_any_element();
+            return with_debugging_banner(self.lock_screen(cx));
         }
         if self.web_app.is_some() {
-            return self.app_view(window, cx).into_any_element();
+            return with_debugging_banner(self.app_view(window, cx));
         }
         if self.full_agent
             && let Some(agent) = &self.agent
         {
-            if let Some(banner) = debugging_banner() {
-                return div()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .child(banner)
-                    .child(div().flex_1().min_h_0().child(agent.clone()))
-                    .into_any_element();
-            }
-            return agent.clone().into_any_element();
+            return with_debugging_banner(agent.clone());
         }
         self.browser_view(window, cx).into_any_element()
     }
@@ -273,6 +264,7 @@ impl BrowserWindow {
             .children(self.fill_bar(palette, cx))
             .children(self.link_preview_bar(palette, cx))
             .children(self.sign_in_bar(palette, cx))
+            .children(self.received_tab_bar(palette, cx))
             .child(
                 div()
                     .relative()
@@ -286,6 +278,19 @@ impl BrowserWindow {
                     .child(self.viewport.render(self, page_width, palette, window, cx)),
             )
     }
+}
+
+fn with_debugging_banner(content: impl IntoElement) -> AnyElement {
+    let Some(banner) = debugging_banner() else {
+        return content.into_any_element();
+    };
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .child(banner)
+        .child(div().flex_1().min_h_0().child(content))
+        .into_any_element()
 }
 
 fn debugging_banner() -> Option<Div> {
@@ -330,8 +335,8 @@ impl BrowserWindow {
             .on_action(
                 cx.listener(|view, _: &CloseTab, window, cx| view.close_for_shortcut(window, cx)),
             )
-            .on_action(cx.listener(|view, _: &CloseWindow, window, _| {
-                view.prepare_to_close(false);
+            .on_action(cx.listener(|view, _: &CloseWindow, window, cx| {
+                view.prepare_to_close(false, cx);
                 window.remove_window();
             }))
             .on_action(cx.listener(|view, _: &ReopenTab, window, cx| view.reopen_tab(window, cx)))

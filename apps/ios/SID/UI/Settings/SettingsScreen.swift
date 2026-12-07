@@ -118,7 +118,13 @@ private struct SettingsPage: View {
         switch section {
         case .account:
             if !store.state.privateMode {
-                AccountSettingsPage(account: store.account, regularTabs: { store.browser.syncTabs() }, open: onOpen)
+                AccountSettingsPage(
+                    account: store.account,
+                    regularTabs: { store.browser.syncTabs() },
+                    library: store.library,
+                    onLibraryChange: store.accountLibraryChanged,
+                    open: onOpen
+                )
             }
         case .search: SearchSettingsPage()
         case .appearance: AppearanceSettingsPage()

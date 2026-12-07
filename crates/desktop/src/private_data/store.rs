@@ -1,3 +1,7 @@
+mod sync;
+
+pub(crate) use sync::VaultSyncEdit;
+
 use std::{
     path::{Path, PathBuf},
     time::Duration,
@@ -193,7 +197,9 @@ fn summaries(db: &Connection, key: &LessSafeKey) -> Result<Vec<Summary>, String>
         .iter()
         .map(|(id, record)| {
             let mut summary = record.summary(id.clone());
-            summary.warning = warnings.remove(id);
+            if summary.warning.is_none() {
+                summary.warning = warnings.remove(id);
+            }
             summary
         })
         .collect())

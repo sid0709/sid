@@ -14,6 +14,24 @@ const ZOOM_STEPS: &[u16] = &[
 impl BrowserWindow {
     /// Shares the active web page through the system's share UI.
     pub(crate) fn share_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.account_available()
+            && self
+                .tabs
+                .active()
+                .is_some_and(|tab| crate::app::account::sync::web_url(&tab.address))
+        {
+            self.show_context(
+                crate::chrome::popup::Popup::Share,
+                window.mouse_position(),
+                window,
+                cx,
+            );
+        } else {
+            self.share_page_with_system(window, cx);
+        }
+    }
+
+    pub(crate) fn share_page_with_system(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (address, title) = self
             .tabs
             .active()

@@ -13,14 +13,18 @@ mod navigation;
 mod web_risk;
 
 use std::{
-    collections::HashSet,
+    collections::{HashSet, VecDeque},
     sync::{
         Arc, Mutex, RwLock,
         atomic::{AtomicBool, Ordering},
     },
 };
 
-use browser_core::{EngineEvent, Threat, ThreatList, canonical_host, web_address};
+use browser_core::{
+    EngineEvent, Threat, ThreatList, ThreatSource, canonical_host, warning_address_from,
+    warning_details, web_address,
+};
+use ring::digest::{SHA256, digest};
 
 use crate::{client::Events, scheme::InternalPage};
 
@@ -85,21 +89,66 @@ impl Warns {
 /// The sites the person chose to visit despite the warning, by host. They are kept in memory
 /// for the storage they were chosen in (a profile's, a private session's, a container's) and
 /// are gone when that is, or when Sid quits.
+#[derive(Clone, Default)]
+pub(crate) struct Visited(Arc<Mutex<VisitState>>);
+
 #[derive(Default)]
-pub(crate) struct Visited(Mutex<HashSet<String>>);
+struct VisitState {
+    sites: HashSet<String>,
+    web_risk_confirmations: VecDeque<([u8; 32], u64)>,
+}
 
 impl Visited {
     fn allow(&self, host: &str) {
-        self.sites().insert(host.to_owned());
+        self.state().sites.insert(host.to_owned());
     }
 
     fn allows(&self, host: &str) -> bool {
-        self.sites().contains(host)
+        self.state().sites.contains(host)
     }
 
-    fn sites(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+    fn state(&self) -> std::sync::MutexGuard<'_, VisitState> {
         self.0.lock().unwrap_or_else(|error| error.into_inner())
     }
+
+    fn remember_web_risk(&self, address: &str, threat: Threat, expires_at: u64, now: u64) {
+        let url = warning_address_from(address, threat, ThreatSource::WebRisk { expires_at });
+        let Some((_, query)) = url.split_once('?') else {
+            return;
+        };
+        let hash = warning_query_hash(query);
+        let mut state = self.state();
+        let confirmations = &mut state.web_risk_confirmations;
+        confirmations.retain(|(kept, expires)| *kept != hash && *expires > now);
+        if confirmations.len() >= 256 {
+            confirmations.pop_front();
+        }
+        confirmations.push_back((hash, expires_at));
+    }
+
+    pub(crate) fn can_render_warning(&self, url: &str, now: u64) -> bool {
+        let Some((_, query)) = url.split_once('?') else {
+            return true;
+        };
+        let Some(details) = warning_details(query) else {
+            return true;
+        };
+        if !matches!(details.source, ThreatSource::WebRisk { .. }) {
+            return true;
+        }
+        let hash = warning_query_hash(query);
+        self.state()
+            .web_risk_confirmations
+            .iter()
+            .any(|(kept, expires)| *kept == hash && *expires > now)
+    }
+}
+
+fn warning_query_hash(query: &str) -> [u8; 32] {
+    digest(&SHA256, query.as_bytes())
+        .as_ref()
+        .try_into()
+        .expect("SHA-256 is 32 bytes")
 }
 
 /// Whether a navigation to `address` stops because the lists name it. A page a tab opens is
@@ -199,7 +248,9 @@ fn escape(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use browser_core::{EngineEvent, Threat, ThreatList};
+    use browser_core::{
+        EngineEvent, Threat, ThreatList, ThreatSource, warning_address, warning_address_from,
+    };
 
     use super::{LIST, Visited, Warns, escape, install, proceed, stops_navigation, verdict};
     use crate::client::Events;
@@ -209,6 +260,23 @@ mod tests {
             ("http://phish.example/\n", Threat::Phishing),
             ("http://files.example/bin/x.exe\n", Threat::Malware),
         ])
+    }
+
+    #[test]
+    fn web_risk_warning_requires_a_current_confirmation_in_the_same_context() {
+        let page = "https://page.example/sign-in";
+        let threat = Threat::Phishing;
+        let source = ThreatSource::WebRisk { expires_at: 200 };
+        let warning = warning_address_from(page, threat, source);
+        let forged = warning_address_from(page, threat, ThreatSource::WebRisk { expires_at: 201 });
+        let visited = Visited::default();
+        assert!(!visited.can_render_warning(&warning, 100));
+        visited.remember_web_risk(page, threat, 200, 100);
+        assert!(visited.can_render_warning(&warning, 199));
+        assert!(!visited.can_render_warning(&warning, 200));
+        assert!(!visited.can_render_warning(&forged, 100));
+        assert!(!Visited::default().can_render_warning(&warning, 100));
+        assert!(visited.can_render_warning(&warning_address(page, threat), 300));
     }
 
     #[test]

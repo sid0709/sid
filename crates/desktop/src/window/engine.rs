@@ -12,6 +12,7 @@ impl BrowserWindow {
         }
         self.apply_internal_pages(window, cx);
         self.watch_account(cx);
+        self.poll_received_tab(window, cx);
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
         self.refresh_shared_profile(cx);
@@ -240,11 +241,21 @@ impl BrowserWindow {
         self.poll_download_drag(window, cx);
         self.poll_gestures(window, cx);
         self.check_private_lock(cx);
-        if self.full_agent
+        let hide_primary = self.full_agent
             || self.private_lock.locked()
             || self.shows_start_page()
-            || self.shows_renderer_exit_page()
-        {
+            || self.shows_renderer_exit_page();
+        let shown = [
+            self.tabs
+                .active()
+                .filter(|_| !hide_primary)
+                .map(|tab| tab.id),
+            self.visible_split_partner()
+                .filter(|_| !self.private_lock.locked()),
+        ];
+        self.park_scheduled(window, &shown);
+        self.park_parallel_runs(window, &shown);
+        if hide_primary {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
                 self.engine.hide_active();
@@ -301,21 +312,18 @@ impl BrowserWindow {
                 self.finish_full_agent(Err(error.to_string()), window, cx);
             }
         }
-        self.park_scheduled(window);
-        self.park_parallel_runs(window);
         let full = self
             .full_run
             .as_ref()
             .filter(|_| self.full_agent)
             .map(|run| run.tab);
-        let scheduled = self.scheduled_tab();
         let runs = &self.runs;
         self.engine
-            .retain_background(|tab| Some(tab) == full || Some(tab) == scheduled || runs.owns(tab));
+            .retain_background(|tab| Some(tab) == full || runs.owns(tab));
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
-                (scheduled == Some(id) || runs.owns(id))
+                runs.owns(id)
                     || self
                         .tabs
                         .iter()

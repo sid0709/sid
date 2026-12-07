@@ -17,6 +17,24 @@ impl State {
         let field = |name: &str| fields.get(name).map_or("", |value| value.as_str());
         let command = if action == "account-show-recovery" && field("value") == "show" {
             Operation::AccountShowRecovery
+        } else if matches!(
+            action,
+            "account-inbox-open" | "account-inbox-dismiss" | "account-open-device-tabs"
+        ) {
+            let id = field("value");
+            if id.is_empty()
+                || id.len() > 128
+                || !id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+            {
+                return false;
+            }
+            if action == "account-open-device-tabs" {
+                Operation::AccountOpenDeviceTabs(id.into())
+            } else {
+                Operation::AccountReceivedTab(id.into(), action == "account-inbox-open")
+            }
         } else if action == "account-sync-now" && field("value") == "sync" {
             Operation::AccountSyncNow
         } else if let Some(key) = action.strip_prefix("account-sync-") {

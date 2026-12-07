@@ -42,19 +42,21 @@ impl Engine {
         id: TabId,
         address: &str,
         parent: WindowHandle<'_>,
-        mut viewport: Viewport,
+        viewport: Viewport,
     ) -> io::Result<()> {
-        if self.active == Some(id) || self.secondary == Some(id) {
-            return Ok(());
-        }
-        // Park native views outside the window. Keeping the renderer visible also
-        // lets a windowless CEF page continue layout while GPUI omits its frames.
-        viewport.x = -viewport.width.max(1) - 1;
-        viewport.y = 0;
-        if self.ensure_page(id, address, parent, viewport)?
+        // Move a previously visible run page before its old slot is hidden. Its macOS child
+        // can stay ordered in, and windowless CEF still lays out and paints the page.
+        if self.ensure_page(id, address, parent, parked_viewport(viewport))?
             && let Some(page) = self.pages.get(&id)
             && self.background.insert(id)
         {
+            if self.active == Some(id) {
+                self.active = None;
+                self.permissions.cancel(id);
+            }
+            if self.secondary == Some(id) {
+                self.secondary = None;
+            }
             page.set_background(true);
         }
         Ok(())
@@ -68,14 +70,12 @@ impl Engine {
         id: TabId,
         address: &str,
         parent: WindowHandle<'_>,
-        mut viewport: Viewport,
+        viewport: Viewport,
     ) -> io::Result<()> {
         if self.pages.contains_key(&id) {
             return Ok(());
         }
-        viewport.x = -viewport.width.max(1) - 1;
-        viewport.y = 0;
-        if self.ensure_page(id, address, parent, viewport)?
+        if self.ensure_page(id, address, parent, parked_viewport(viewport))?
             && let Some(page) = self.pages.get(&id)
         {
             page.set_background(true);
@@ -317,5 +317,33 @@ impl Engine {
             self.apply_identity(id);
         }
         Ok(true)
+    }
+}
+
+fn parked_viewport(viewport: Viewport) -> Viewport {
+    Viewport {
+        x: -viewport.width.max(1) - 1,
+        y: 0,
+        ..viewport
+    }
+}
+
+#[cfg(test)]
+mod background_tests {
+    use super::*;
+
+    #[test]
+    fn a_parked_page_keeps_its_viewport_size_and_stays_outside_the_parent() {
+        let visible = Viewport {
+            x: 170,
+            y: 48,
+            width: 780,
+            height: 680,
+            scale: 2.,
+        };
+        let parked = parked_viewport(visible);
+        assert!(parked.x + parked.width < 0);
+        assert_eq!(parked.y, 0);
+        assert_eq!((parked.width, parked.height, parked.scale), (780, 680, 2.));
     }
 }

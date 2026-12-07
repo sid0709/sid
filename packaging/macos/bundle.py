@@ -134,6 +134,7 @@ def build_bundle(binary, sdk, output, version, settings=None):
         plist(helper, name, f"org.sid.browser.helper{identifier_suffix}", version)
 
     notices.write_notices(staging / "Contents/Resources", sdk, "bundle")
+    shutil.copy2(ROOT / "packaging/crash_reporter.cfg", staging / "Contents/Resources/crash_reporter.cfg")
     try:
         signing.sign_app(staging, settings)
     except signing.SigningError as error:

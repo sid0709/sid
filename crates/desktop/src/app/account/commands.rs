@@ -5,11 +5,6 @@ use zeroize::Zeroizing;
 pub(crate) enum Command {
     Authenticate(Authentication),
     RefreshDevices,
-    SendTab {
-        device: String,
-        address: String,
-        title: String,
-    },
     AcknowledgeTab(String),
     SignOut,
     SignOutEverywhere,

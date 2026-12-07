@@ -58,17 +58,21 @@ fn raw_diff_removes_sorted_indices_and_checks_the_result() {
         "additions":{"rawHashes":[{"prefixSize":5,"rawHashes":STANDARD.encode(&b)}]},
         "newVersionToken":"Ag==",
         "checksum":{"sha256":hash(&[b.clone(),c.clone()])},
-        "recommendedNextDiff":"1970-01-01T02:00:00.000Z"
+        "recommendedNextDiff":"1970-01-01T02:00:00.000Z",
+        "minimumWaitDuration":"7000.25s"
     });
     let diff: Diff = serde_json::from_value(data.clone()).unwrap();
     let result = diff.apply(&current, 1_000).unwrap();
     assert_eq!(result.version_token, "Ag==");
-    assert_eq!(result.recommended_next_diff, 7_200);
+    assert_eq!(result.recommended_next_diff, 8_001);
+    assert_eq!(result.minimum_next_diff, 8_001);
     assert_eq!(result.prefixes, [b, c]);
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("fake-list.json");
     write(&path, &result).unwrap();
-    assert_eq!(read(&path).unwrap().prefixes, result.prefixes);
+    let kept = read(&path).unwrap();
+    assert_eq!(kept.prefixes, result.prefixes);
+    assert_eq!(kept.minimum_next_diff, 8_001);
 
     let wrong = Diff {
         checksum: Checksum {
@@ -142,7 +146,8 @@ fn lookup_sends_four_prefix_bytes_and_keeps_the_key_out_of_the_url() {
     let encoded = URL_SAFE.encode(prefix);
     let body = serde_json::json!({
         "threats": [{"threatTypes":["MALWARE"],"hash":URL_SAFE.encode(full),"expireTime":"2030-01-01T00:00:00Z"}],
-        "negativeExpireTime":"2030-01-01T01:00:00Z"
+        "negativeExpireTime":"2030-01-01T01:00:00Z",
+        "minimumWaitDuration":"4.25s"
     }).to_string();
     let response = format!(
         "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -160,6 +165,7 @@ fn lookup_sends_four_prefix_bytes_and_keeps_the_key_out_of_the_url() {
     );
 
     let results = client.search(ThreatType::Malware, prefix).unwrap();
+    assert_eq!(results.minimum_wait, 5);
     assert_eq!(results.hits[0].0, full);
     assert!(results.negative_expires > results.hits[0].1);
     let bytes = request.lock().unwrap();

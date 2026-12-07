@@ -109,10 +109,30 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Last synced {}" => "마지막 동기화 {}",
         "No sync has completed yet." => "아직 완료된 동기화가 없습니다.",
         "Sync status" => "동기화 상태",
+        "Last sync error" => "마지막 동기화 오류",
         "Sync now" => "지금 동기화",
         "Sid couldn’t save the local sync state." => "로컬 동기화 상태를 저장할 수 없습니다.",
         "Install extension on this device" => "이 기기에 확장 프로그램 설치",
         "Reading list" => "읽기 목록",
+        "Send to device…" => "기기로 보내기…",
+        "Share via another app…" => "다른 앱으로 공유…",
+        "Sign in to the same Sid account on another device to send tabs to it." => {
+            "탭을 보내려면 다른 기기에서 같은 Sid 계정에 로그인하세요."
+        }
+        "Open account settings" => "계정 설정 열기",
+        "Tab sent" => "탭을 보냈습니다",
+        "Sid couldn’t send the tab." => "탭을 보낼 수 없습니다.",
+        "Tab received from another device" => "다른 기기에서 탭을 받았습니다",
+        "Tab received from another device · {}" => "다른 기기에서 탭을 받았습니다 · {}",
+        "Dismiss" => "닫기",
+        "Received tabs" => "받은 탭",
+        "Tabs from other devices" => "다른 기기의 탭",
+        "Window {}" => "창 {}",
+        "Open all" => "모두 열기",
+        "When enabled, saved passwords and their verification codes sync to your signed-in devices." => {
+            "사용 설정하면 저장된 비밀번호와 인증 코드가 로그인한 기기에 동기화됩니다."
+        }
+        "Older synced password" => "이전에 동기화된 비밀번호",
         _ => return None,
     })
 }

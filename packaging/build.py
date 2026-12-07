@@ -130,6 +130,7 @@ def package_windows(target_dir, sdk, version):
         staging = Path(temp) / output.name
         staging.mkdir()
         shutil.copy2(bootstrap, staging / "SID.exe")
+        shutil.copy2(ROOT / "packaging/crash_reporter.cfg", staging / "crash_reporter.cfg")
         shutil.copy2(release / "sid_app.dll", staging / "SID.dll")
         for item in release.iterdir():
             if item.is_file() and item.name != "sid_app.dll" and item.suffix in WINDOWS_RUNTIME_SUFFIXES:
@@ -156,6 +157,7 @@ def package_linux(target_dir, sdk, version):
         staging = Path(temp) / output.name
         staging.mkdir()
         shutil.copy2(release / "sid", staging / "sid")
+        shutil.copy2(ROOT / "packaging/crash_reporter.cfg", staging / "crash_reporter.cfg")
         for item in release.iterdir():
             if item.is_file() and item.name != "sid" and is_linux_runtime(item.name):
                 shutil.copy2(item, staging / item.name)

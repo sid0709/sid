@@ -6,15 +6,15 @@ A report sends a minidump and the product name, version and operating system. Ra
 
 ## Build and packaging
 
-Set `SID_CRASH_URL` to the HTTPS ingest URL ending in `/submit` and `SID_CRASH_KEY` to its public ingest key before compiling Sid. For development with a local server, Settings → Privacy → Crash report server accepts an HTTP loopback address and stores the replacement key in the operating-system keychain. The URL field stays in app-wide preferences. Saving a server resets the upload choice to Ask first so previous consent cannot authorize a new destination.
+Set `SID_CRASH_URL` to the HTTPS ingest URL ending in `/submit` and `SID_CRASH_KEY` to its public ingest key before compiling Sid. For development with a local server, Settings → Privacy → Crash report server accepts an HTTP loopback address and stores the replacement key in the operating-system keychain. The URL field stays in app-wide preferences. Changing the destination requires new consent. The Never send choice applies to every destination.
 
-Package `packaging/crash_reporter.cfg` in the following locations before signing or archiving:
+The packaging scripts copy `packaging/crash_reporter.cfg` before signing or archiving.
 
-- macOS: `SID.app/Contents/Resources/crash_reporter.cfg`, before the outer `sign(staging, …)` call in `packaging/macos/bundle.py`.
-- Windows: `crash_reporter.cfg` beside `SID.exe` in the staged package.
-- Linux: `crash_reporter.cfg` beside `sid` in the staged package.
+- macOS puts it in `SID.app/Contents/Resources/crash_reporter.cfg`.
+- Windows puts it beside `SID.exe`.
+- Linux puts it beside `sid`.
 
-Leave CEF's `ServerURL` unset. CEF 158 reads the configuration before initializing Chromium. The recording layout uses the Chromium root-cache directory for macOS and Linux, and the `AppName` in the template selects `%LOCALAPPDATA%/Sid/User Data` for Windows. See [CEF crash reporting](https://chromiumembedded.github.io/cef/crash_reporting) and `include/cef_crash_util.h` in the CEF 158 SDK.
+Leave CEF's `ServerURL` unset. CEF 158 reads the configuration before initializing Chromium. The recording layout uses the Chromium root cache directory on macOS and Linux. The template's `AppName` selects `%LOCALAPPDATA%/Sid/User Data` on Windows. The CEF 158 SDK describes the layout in `include/cef_crash_util.h`. [CEF crash reporting](https://chromiumembedded.github.io/cef/crash_reporting)
 
 ## Run checks
 

@@ -46,7 +46,15 @@ extension BrowserStore {
 
     func shareLink(_ address: String) {
         let clean = shareableLink(address: address)
-        Presenter.share([URL(string: clean) ?? clean])
+        let activities: [UIActivity]? = if syncEnabled() && !state.privateMode && isWebPage(address: clean) {
+            [SendTabActivity { [weak self] in
+                guard let self, !self.state.privateMode else { return }
+                self.overlay = .sendTab(title: "", address: clean)
+            }]
+        } else {
+            nil
+        }
+        Presenter.share([URL(string: clean) ?? clean], activities: activities)
     }
 
     func presentShare(_ items: [Any]) { Presenter.share(items) }

@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.sid.browser.BrowserStore
+import org.sid.browser.LibrarySyncCollection
 import org.sid.browser.R
 import uniffi.sid_mobile.SyncException
 import uniffi.sid_mobile.displayHost
@@ -95,6 +96,20 @@ internal fun AccountSection(store: BrowserStore) {
                 }
             },
         )
+        LibrarySyncCollection.entries.forEach { collection ->
+            SettingsSwitchRow(
+                title = stringResource(collection.title),
+                summary = null,
+                checked = collection in state.libraryCollections,
+                enabled = !busy,
+                onCheckedChange = { enabled ->
+                    run {
+                        withContext(Dispatchers.IO) { account.syncCollection(collection, enabled) }
+                        if (enabled) store.syncAccountNow()
+                    }
+                },
+            )
+        }
         SettingsSwitchRow(
             title = stringResource(R.string.sync_received_notifications),
             summary = null,

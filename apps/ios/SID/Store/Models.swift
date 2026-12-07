@@ -3,6 +3,7 @@ import Foundation
 /// What is drawn over the browser screen.
 enum Overlay: Identifiable, Hashable {
     case tabs, bookmarks, history, readingList, downloads, settings, remoteTabs
+    case sendTab(title: String, address: String)
 
     var id: Self { self }
 }

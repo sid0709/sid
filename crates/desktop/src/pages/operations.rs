@@ -40,6 +40,8 @@ pub(crate) enum Operation {
     Account(crate::app::account::Command),
     AccountShowRecovery,
     AccountSyncNow,
+    AccountReceivedTab(String, bool),
+    AccountOpenDeviceTabs(String),
     AccountSyncChoice(::account::Collection, bool),
     ChooseDownloads,
     RevealDownloads,
@@ -84,6 +86,7 @@ pub(crate) enum Operation {
     ClearShieldReport,
     CrashReport(crate::app::crash_reports::Action),
     EmailAlias(crate::services::alias::Action),
+    IpProtection(crate::app::ip_protection::Action),
     AskHistory(String),
     SetShieldsEnabled(bool),
     BlockShieldSite(String),
@@ -134,6 +137,12 @@ impl State {
         let field = |name: &str| form.get(name).map_or("", |value| value.as_ref());
         let value = field("value");
         let command = match (action, value) {
+            (name, value) if name.starts_with("ip-protection-") && !self.snapshot.guest => {
+                let Some(action) = crate::app::ip_protection::Action::parse(name, value) else {
+                    return false;
+                };
+                Operation::IpProtection(action)
+            }
             (name, value) if name.starts_with("alias-") && !self.snapshot.guest => {
                 let Some(action) = crate::services::alias::Action::parse(name, value) else {
                     return false;

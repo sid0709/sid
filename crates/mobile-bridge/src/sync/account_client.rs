@@ -1,6 +1,8 @@
 //! Accounts, encrypted open-tab snapshots and authenticated send-tab on mobile. The app owns
 //! networking and credential storage. Every public method that can block is documented here.
 
+mod library;
+
 use std::{
     collections::HashMap,
     sync::{

@@ -85,6 +85,7 @@ struct Pending {
 struct Settings {
     consent: Consent,
     endpoint: Option<String>,
+    approved_endpoint: Option<String>,
     queue: Vec<Pending>,
 }
 
@@ -100,8 +101,20 @@ impl Settings {
 
     fn choose(&mut self, consent: Consent) {
         self.consent = consent;
+        self.approved_endpoint = if consent == Consent::Always {
+            self.endpoint().map(|url| url.to_string())
+        } else {
+            None
+        };
         for report in &mut self.queue {
             report.approved = consent == Consent::Always;
+        }
+    }
+
+    fn check_endpoint_consent(&mut self) {
+        let destination = self.endpoint().map(|url| url.to_string());
+        if self.consent != Consent::Never && self.approved_endpoint != destination {
+            self.choose(Consent::Ask);
         }
     }
 
@@ -137,6 +150,7 @@ impl CrashStore {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
+        settings.check_endpoint_consent();
         let marker = root.join("crash-regular-launch");
         let previous = fs::read_to_string(&marker)
             .ok()
@@ -209,9 +223,11 @@ impl CrashStore {
         let mut delete = Vec::new();
         match action {
             Action::Send => {
-                if next.consent == Consent::Never || next.endpoint().is_none() {
+                let endpoint = next.endpoint();
+                if next.consent == Consent::Never || endpoint.is_none() {
                     return Err("Set up a crash report server and allow reporting first.");
                 }
+                next.approved_endpoint = endpoint.map(|url| url.to_string());
                 for report in &mut next.queue {
                     report.approved = true;
                 }
@@ -252,10 +268,16 @@ impl CrashStore {
                         .map_err(|_| "Could not store the crash report key securely.")?;
                 }
                 next.endpoint = address;
-                next.choose(Consent::Ask);
+                if next.consent != Consent::Never {
+                    next.choose(Consent::Ask);
+                }
             }
         }
-        if delete.iter().any(|dump| self.active.as_ref() == Some(dump)) {
+        if next.consent == Consent::Never {
+            // A request already running may finish. Disabling immediately revokes every
+            // queued approval, and the running request's local copy is removed on completion.
+            delete.retain(|dump| self.active.as_ref() != Some(dump));
+        } else if delete.iter().any(|dump| self.active.as_ref() == Some(dump)) {
             return Err("Wait for the current crash report upload to finish.");
         }
         self.replace(next)?;
@@ -403,6 +425,13 @@ fn finish(result: Result<(), Failure>, cx: &mut App) {
     let Some(dump) = store.active.take() else {
         return;
     };
+    if store.settings.consent == Consent::Never {
+        if dump.delete(&store.buckets).is_err() {
+            store.problem = Some("Could not delete the local crash report.");
+        }
+        publish(cx);
+        return;
+    }
     store.problem = match result {
         Ok(()) => {
             let mut next = store.settings.clone();
@@ -538,6 +567,25 @@ mod tests {
         fs::write(path.join("private.dmp"), [0; 64]).unwrap();
         let second = CrashStore::begin(folder.path());
         assert!(second.settings.queue.is_empty());
+    }
+
+    #[test]
+    fn a_known_regular_launch_queues_dumps_with_approval_bound_to_the_endpoint() {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join("crash-regular-launch"), b"1").unwrap();
+        let path = folder.path().join("chromium/Crash Reports/pending");
+        fs::create_dir_all(&path).unwrap();
+        fs::write(path.join("eligible.dmp"), [0; 64]).unwrap();
+        let mut store = CrashStore::begin(folder.path());
+        assert_eq!(store.settings.queue.len(), 1);
+        assert!(!store.settings.queue[0].approved);
+        store.settings.endpoint = Some("https://example.test/submit".into());
+        store.apply(Action::Consent(Consent::Always)).unwrap();
+        assert!(store.settings.queue[0].approved);
+        store.settings.endpoint = Some("https://different.test/submit".into());
+        store.settings.check_endpoint_consent();
+        assert_eq!(store.settings.consent, Consent::Ask);
+        assert!(!store.settings.queue[0].approved);
     }
 
     #[test]

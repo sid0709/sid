@@ -138,6 +138,7 @@ fn agent(route: ProxyRoute, timeout: Duration) -> ureq::Agent {
 pub(super) struct List {
     pub(super) version_token: String,
     pub(super) recommended_next_diff: u64,
+    pub(super) minimum_next_diff: u64,
     pub(super) prefixes: Vec<Box<[u8]>>,
 }
 
@@ -152,6 +153,7 @@ pub(super) struct Diff {
     new_version_token: String,
     checksum: Checksum,
     recommended_next_diff: Option<String>,
+    minimum_wait_duration: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -221,18 +223,22 @@ impl Diff {
                 prefixes.push(prefix.clone());
             }
         }
+        let minimum_next_diff =
+            now.saturating_add(minimum_wait(self.minimum_wait_duration.as_deref())?);
         let next = self
             .recommended_next_diff
             .as_deref()
             .map(timestamp)
             .transpose()?
             .unwrap_or_else(|| now.saturating_add(30 * 60))
-            .max(now.saturating_add(60));
+            .max(now.saturating_add(60))
+            .max(minimum_next_diff);
         validated_list(
             prefixes,
             self.additions.raw_hashes,
             self.new_version_token,
             next,
+            minimum_next_diff,
             &self.checksum,
         )
     }
@@ -243,6 +249,7 @@ fn validated_list(
     groups: Vec<RawHashes>,
     token: String,
     next: u64,
+    minimum_next_diff: u64,
     checksum: &Checksum,
 ) -> Result<List, Problem> {
     if token.is_empty() || token.len() > 16 * 1024 || base64_bytes(&token)?.is_empty() {
@@ -269,6 +276,7 @@ fn validated_list(
     Ok(List {
         version_token: token,
         recommended_next_diff: next,
+        minimum_next_diff,
         prefixes,
     })
 }
@@ -285,6 +293,8 @@ fn digest(prefixes: &[Box<[u8]>]) -> ring::digest::Digest {
 struct StoredList {
     version_token: String,
     recommended_next_diff: u64,
+    #[serde(default)]
+    minimum_next_diff: u64,
     groups: Vec<RawHashes>,
     checksum: Checksum,
 }
@@ -300,6 +310,7 @@ pub(super) fn read(path: &Path) -> Option<List> {
         kept.groups,
         kept.version_token,
         kept.recommended_next_diff,
+        kept.minimum_next_diff,
         &kept.checksum,
     )
     .ok()
@@ -318,6 +329,7 @@ pub(super) fn write(path: &Path, list: &List) -> Result<(), Problem> {
     let kept = StoredList {
         version_token: list.version_token.clone(),
         recommended_next_diff: list.recommended_next_diff,
+        minimum_next_diff: list.minimum_next_diff,
         groups: groups
             .into_iter()
             .map(|(prefix_size, bytes)| RawHashes {
@@ -342,6 +354,7 @@ struct SearchResponse {
     #[serde(default)]
     threats: Vec<ThreatHash>,
     negative_expire_time: Option<String>,
+    minimum_wait_duration: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -355,6 +368,7 @@ struct ThreatHash {
 pub(super) struct SearchResults {
     pub(super) hits: Vec<(Hash, u64)>,
     pub(super) negative_expires: u64,
+    pub(super) minimum_wait: u64,
 }
 
 impl SearchResponse {
@@ -381,8 +395,21 @@ impl SearchResponse {
         Ok(SearchResults {
             hits,
             negative_expires,
+            minimum_wait: minimum_wait(self.minimum_wait_duration.as_deref())?,
         })
     }
+}
+
+fn minimum_wait(duration: Option<&str>) -> Result<u64, Problem> {
+    let Some(duration) = duration else {
+        return Ok(0);
+    };
+    let seconds = duration
+        .strip_suffix('s')
+        .and_then(|value| value.parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value >= 0.0)
+        .ok_or(Problem::Response)?;
+    Ok(seconds.ceil() as u64)
 }
 
 fn base64_bytes(text: &str) -> Result<Vec<u8>, Problem> {

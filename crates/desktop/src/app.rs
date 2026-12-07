@@ -29,6 +29,7 @@ pub(crate) use runtime_preferences::RuntimeSettings;
 
 mod browser;
 mod instance;
+pub(crate) mod ip_protection;
 mod lifecycle;
 mod onboarding;
 mod profile_state;
@@ -214,6 +215,7 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             onboarding: None,
         });
         proxy::start(cx);
+        ip_protection::start(cx);
         shields::start(cx);
         threats::start(cx);
         updates::start(cx);
@@ -353,6 +355,6 @@ pub(crate) fn install_window_lifecycle(
     let weak = cx.weak_entity();
     install_close_handler(window, cx, move |cx| {
         let quitting = cx.global::<Profiles>().runtime.is_quitting();
-        let _ = weak.update(cx, |browser, _| browser.prepare_to_close(quitting));
+        let _ = weak.update(cx, |browser, cx| browser.prepare_to_close(quitting, cx));
     });
 }

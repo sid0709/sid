@@ -208,6 +208,14 @@ impl PageHost {
         }
     }
 
+    pub(crate) fn yield_parked_focus(&self) {
+        if let Some(chrome) = &self.chrome
+            && chrome.is_key()
+        {
+            chrome.focus_host();
+        }
+    }
+
     pub(crate) fn resize(&mut self, viewport: Viewport) -> bool {
         if self.viewport == viewport {
             // Sid's window resized from its left or bottom edge moves the page on the screen

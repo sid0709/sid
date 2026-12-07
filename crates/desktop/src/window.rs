@@ -162,6 +162,7 @@ pub(crate) struct BrowserWindow {
     disk: Option<app::ProfileWindow>,
     account: Option<app::account::AccountService>,
     account_revision: u64,
+    account_toast: Option<settings::account_tabs::TabNotice>,
     aliases: Option<settings::AliasSession>,
     profile_baseline: Option<(u64, Profile)>,
     pub(crate) engine: Engine,
@@ -270,6 +271,7 @@ impl BrowserWindow {
             disk,
             account,
             account_revision: u64::MAX,
+            account_toast: None,
             aliases: None,
             kind,
             profile,
@@ -490,13 +492,14 @@ impl BrowserWindow {
         self.tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
     }
 
-    pub(crate) fn prepare_to_close(&mut self, quitting: bool) {
+    pub(crate) fn prepare_to_close(&mut self, quitting: bool, cx: &mut gpui::App) {
         if !self.closing {
             self.closing = true;
             self.sidebar.cancel_voice();
             self.sidebar
                 .stop(&mut self.engine, "Browser window closed.");
             self.runs.stop(&mut self.engine);
+            self.stop_scheduled_on_close(cx);
             if let Some(run) = self.full_run.take() {
                 run.cleanup(&mut self.engine);
             }
@@ -607,7 +610,7 @@ impl BrowserWindow {
         if matches!(self.kind, app::WindowProfile::Tor) {
             return app::proxy::AppRoute::Closed;
         }
-        app::proxy::route(self.kind.source_id(), cx)
+        app::proxy::route(self.kind.source_id(), self.kind.is_private(), cx)
     }
 
     pub(crate) fn dismiss_popup(&mut self) {

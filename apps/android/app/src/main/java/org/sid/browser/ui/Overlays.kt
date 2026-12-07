@@ -14,6 +14,7 @@ import org.sid.browser.ui.library.HistoryScreen
 import org.sid.browser.ui.library.ReadingListScreen
 import org.sid.browser.ui.settings.RemoteTabsScreen
 import org.sid.browser.ui.settings.SettingsScreen
+import uniffi.sid_mobile.isWebPage
 
 /**
  * The screens drawn over the browser. Each gets a back handler of its own, composed before the
@@ -42,7 +43,7 @@ internal fun OverlayHost(
         Overlay.RemoteTabs -> if (!store.state.privateMode) {
             FullScreen(onClose) {
                 RemoteTabsScreen(store, onClose) { address ->
-                    if (uniffi.sid_mobile.isWebPage(address) && !store.state.privateMode) {
+                    if (isWebPage(address) && !store.state.privateMode) {
                         store.openTab(address, inPrivate = false)
                         onClose()
                     }

@@ -52,26 +52,34 @@ impl NavigationReporter {
         self.0.lock().is_ok_and(|target| target.serial == ticket)
     }
 
-    fn warn(&self, ticket: u64, address: &str, matched: web_risk::Match) -> bool {
+    fn warn(
+        &self,
+        ticket: u64,
+        address: &str,
+        matched: web_risk::Match,
+        visited: &Visited,
+    ) -> bool {
         let Ok(target) = self.0.lock() else {
             return false;
         };
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |time| time.as_secs());
-        target.serial == ticket
-            && matched.expires > now
-            && target
-                .sender
-                .send(EngineEvent::Dangerous {
-                    tab: target.tab,
-                    address: address.to_owned(),
-                    threat: matched.threat,
-                    source: ThreatSource::WebRisk {
-                        expires_at: matched.expires,
-                    },
-                })
-                .is_ok()
+        if target.serial != ticket || matched.expires <= now {
+            return false;
+        }
+        visited.remember_web_risk(address, matched.threat, matched.expires, now);
+        target
+            .sender
+            .send(EngineEvent::Dangerous {
+                tab: target.tab,
+                address: address.to_owned(),
+                threat: matched.threat,
+                source: ThreatSource::WebRisk {
+                    expires_at: matched.expires,
+                },
+            })
+            .is_ok()
     }
 }
 
@@ -98,6 +106,7 @@ impl NavigationReporter {
         };
         let wait = Arc::new(Wait {
             reporter: self.clone(),
+            visited: visited.clone(),
             pending,
             ticket,
             address,
@@ -113,6 +122,7 @@ impl NavigationReporter {
 
 struct Wait {
     reporter: NavigationReporter,
+    visited: Visited,
     pending: web_risk::Pending,
     ticket: u64,
     address: String,
@@ -135,7 +145,7 @@ wrap_task! {
                 return;
             }
             match wait.pending.poll() {
-                Ok(Some(matched)) if wait.reporter.warn(wait.ticket, &wait.address, matched) => {
+                Ok(Some(matched)) if wait.reporter.warn(wait.ticket, &wait.address, matched, &wait.visited) => {
                     self.callback.cancel();
                     return;
                 }

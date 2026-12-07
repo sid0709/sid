@@ -5,10 +5,12 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use serde::{Deserialize, Serialize};
+
 use super::{Cursor, LocalChanges, LocalVersion, SyncStore};
 use crate::{error::Result, protocol::Collection, record::PlainRecord};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 struct Entry {
     record: PlainRecord,
     /// The local change number of the last local edit; 0 for a record that came from the server and was not edited.
@@ -17,7 +19,8 @@ struct Entry {
     synced: bool,
 }
 
-#[derive(Default)]
+/// The serializable contents include decrypted records. Encrypt any persisted checkpoint.
+#[derive(Default, Deserialize, Serialize)]
 pub struct MemoryStore {
     device: String,
     counter: u64,
@@ -74,6 +77,14 @@ impl MemoryStore {
             .get(&collection)?
             .get(id)
             .map(|entry| &entry.record)
+    }
+
+    /// Forgets a record locally, including a pending edit, without publishing a deletion.
+    /// Used when a local privacy choice makes a record ineligible for sync.
+    pub fn forget(&mut self, collection: Collection, id: &str) {
+        if let Some(records) = self.data.get_mut(&collection) {
+            records.remove(id);
+        }
     }
 
     /// The live records.

@@ -62,7 +62,7 @@ Sid declares the intent filters Android's browser role asks for (`VIEW` with `BR
 
 ## How it is built
 
-- Rust owns what a browser remembers: tab order, selection and the saved session (`MobileBrowser`), bookmarks with folders, history, the reading list, settings, site permissions and text sizes (`MobileLibrary`), the blocker (`MobileShields`), HTTPS-first (`MobileHttps`), the download list (`MobileDownloads`) and the seam for sync (`MobileSync`).
+- Rust owns what a browser remembers: tab order, selection and the saved session (`MobileBrowser`), bookmarks with folders, history, the reading list, settings, site permissions and text sizes (`MobileLibrary`), the blocker (`MobileShields`), HTTPS-first (`MobileHttps`), the download list (`MobileDownloads`) and account and sync (`MobileAccount`, `MobileSync`).
 - Android owns one `WebView` per tab, kept until the tab is closed. Switching tabs detaches and attaches the same view; rotation does not recreate it (`android:configChanges`). Each page change is reported to Rust with `committed(...)`.
 - Private tabs use their own `androidx.webkit` profile, named `private`: cookies, storage and cache are apart from regular tabs, and the profile is deleted when the last private tab closes. While a private tab is in front the window is `FLAG_SECURE` (no screenshots, blank recents thumbnail). Private pages are never recorded in history. If the installed WebView does not report `WebViewFeature.MULTI_PROFILE`, private tabs are hidden.
 - Ads and trackers are blocked with the same lists as on desktop (EasyList, EasyPrivacy, uBlock Unbreak, cookie notices). `shouldInterceptRequest` asks the Rust engine and answers blocked requests with an empty response; a hiding script covers what the lists hide on the page. The lists are fetched at most once a day (with `If-None-Match`) and the engine is rebuilt off the main thread. Blocking can be turned off for one site from the page menu.
@@ -75,10 +75,16 @@ Sid declares the intent filters Android's browser role asks for (`VIEW` with `BR
 - System WebView only. There is no bundled Chromium, no extensions and no Widevine (DRM video). Safe Browsing is whatever the installed WebView does. The WebView version is the device's (Android System WebView or Chrome, updated through Google Play).
 - A certificate error shows an error page with no way to go on; this is on purpose.
 - Private tabs need a WebView that supports multiple profiles (roughly WebView 128 or later; the app checks at run time). Without it they are not offered.
-- Sync, "Tabs from your other devices" and "Send to device" are built as screens but hidden, because `syncEnabled()` is false and the app has no networking for them.
+- Account sync uses a user-supplied Sid server. The Android app and device features still need a Gradle build and a device check with that service.
 - Local `file:` and `content:` pages cannot be shown in a tab: the Rust tab model only takes web addresses. The manifest still accepts `text/html` files from other apps, which the app offers to import as bookmarks.
 - The Rust library is built only for `arm64-v8a` and `x86_64`.
-- Nothing has been compiled or run yet (see Status above).
+- Host Rust compilation and Kotlin binding generation are verified. The Android Gradle build and app run remain to be checked.
+
+## Account and sync
+
+Open Settings, Sid account, then enter your Sid server and sign in or create an account. Save the one-time recovery key before dismissing it. Turn on each collection you want to share. The regular browser menu lists remote tabs and can send the current page, and the link menu can send a link. Received tabs stay in the account screen until opened, dismissed or expired. Notifications are optional.
+
+OkHttp uses the platform trust store and disables redirects and cookies for account requests. Android Keystore protects the saved session. WorkManager pulls updates periodically, and Sid also syncs while the regular browser is in the foreground. Private tabs stay outside the account flow.
 
 ## Manual test list
 
