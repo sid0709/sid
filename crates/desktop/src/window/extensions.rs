@@ -38,6 +38,15 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         self.close_popup(window, cx);
+        engine_cef::diagnostic(
+            "extensions",
+            &format!(
+                "open {}: private window {}, pages of Chrome style {}",
+                page.address().unwrap_or_default(),
+                self.kind.is_private(),
+                engine_cef::chrome_style_active()
+            ),
+        );
         // With pages of Chrome style, Chromium's own pages are tabs, as they are in Chrome.
         if !self.kind.is_private()
             && engine_cef::chrome_style_active()
@@ -45,6 +54,10 @@ impl BrowserWindow {
         {
             return;
         }
+        engine_cef::diagnostic(
+            "extensions",
+            "not opened as a tab: Chromium's window is tried",
+        );
         let exclude = cx
             .global::<crate::app::RuntimeSettings>()
             .preferences()
@@ -82,12 +95,21 @@ impl BrowserWindow {
             .find(|tab| tab.address.starts_with("chrome://extensions"))
             .map(|tab| tab.id);
         let id = existing.unwrap_or_else(|| self.tabs.open(address));
-        if self.engine.open_extensions_in_tab(id, page).is_err() {
+        if let Err(error) = self.engine.open_extensions_in_tab(id, page) {
+            engine_cef::diagnostic("extensions", &format!("the tab could not be made: {error}"));
             if existing.is_none() {
                 self.tabs.close(id);
             }
             return false;
         }
+        engine_cef::diagnostic(
+            "extensions",
+            if existing.is_some() {
+                "an extensions tab is shown again"
+            } else {
+                "an extensions tab is made"
+            },
+        );
         self.tabs.activate(id);
         self.selection_changed(window, cx);
         true

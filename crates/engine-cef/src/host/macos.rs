@@ -24,6 +24,30 @@ pub(crate) use application::{install_application_methods, load_framework};
 pub(crate) use inspector::InspectorHost;
 pub(crate) use termination::{allow_quit, arm_quit, install_quit_handler, quit_requested};
 
+/// Makes the window of a browser Chromium made on its own invisible and deaf to the mouse, or
+/// visible again (`extensions/strays.rs`): it is decided what it is for before it is seen.
+pub(crate) fn set_stray_visible(host: &BrowserHost, visible: bool) {
+    let handle: id = host.window_handle().cast();
+    if handle.is_null() {
+        return;
+    }
+    // SAFETY: CEF's live window or view, used on the AppKit thread; checked for null first.
+    unsafe {
+        let is_window: cocoa::base::BOOL = msg_send![handle, isKindOfClass: class!(NSWindow)];
+        let window: id = if is_window == YES {
+            handle
+        } else {
+            msg_send![handle, window]
+        };
+        if window.is_null() {
+            return;
+        }
+        let alpha: f64 = if visible { 1.0 } else { 0.0 };
+        let _: () = msg_send![window, setAlphaValue: alpha];
+        let _: () = msg_send![window, setIgnoresMouseEvents: if visible { NO } else { YES }];
+    }
+}
+
 /// The name of an AppKit object's class, for the diagnostics log.
 ///
 /// # Safety

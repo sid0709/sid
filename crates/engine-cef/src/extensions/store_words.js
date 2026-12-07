@@ -56,6 +56,34 @@
             changed.push([node, null, node.nodeValue, next]);
             node.nodeValue = next;
             swaps++;
+            return;
+        }
+        // A label in two pieces ("Add to " and "Chrome" in elements of their own, drawn in either
+        // order): whichever piece is seen, the label around it is looked at.
+        var piece = node.nodeValue.trim();
+        if (piece === 'Chrome' || piece === 'Add to' || piece === 'Remove from' ||
+            piece === '에 추가' || piece === '에서 삭제') {
+            swapAround(node);
+        }
+    }
+
+    // The label that holds `node` (an element up to three levels up whose whole text is a label
+    // naming Chrome): its piece that says "Chrome" is swapped.
+    function swapAround(node) {
+        for (var at = node.parentNode, depth = 0; at && at.nodeType === ELEMENT_NODE && depth < 3;
+             at = at.parentNode, depth++) {
+            var label = (at.textContent || '').trim();
+            if (label.length > 40 || swapLabel(label) === null) { continue; }
+            var walker = scope.document.createTreeWalker(at, SHOW_TEXT);
+            for (var part = walker.nextNode(); part; part = walker.nextNode()) {
+                if (part.nodeValue.trim() === 'Chrome') {
+                    var next = part.nodeValue.replace('Chrome', NAME);
+                    changed.push([part, null, part.nodeValue, next]);
+                    part.nodeValue = next;
+                    swaps++;
+                }
+            }
+            return;
         }
     }
 
@@ -118,10 +146,48 @@
 
     watch(scope.document);
 
+    // Where the Store's words are, for Sid's diagnostics log: the first texts that name Chrome, with
+    // the elements around them (tag and first class, `#shadow` where a shadow root is crossed). It is
+    // what to read when nothing was swapped.
+    function path(node) {
+        var parts = [];
+        var at = node.parentNode;
+        for (var depth = 0; at && depth < 4; depth++) {
+            if (at.nodeType === ELEMENT_NODE) {
+                var named = at.getAttribute('class');
+                parts.push(at.tagName.toLowerCase() + (named ? '.' + named.split(/\s+/)[0] : ''));
+                at = at.parentNode;
+            } else if (at.host) {
+                parts.push('#shadow');
+                at = at.host;
+            } else {
+                break;
+            }
+        }
+        return parts.join('<');
+    }
+
+    function probe(when) {
+        var found = [];
+        for (var index = 0; index < watched.length && found.length < 4; index++) {
+            var walker = scope.document.createTreeWalker(watched[index], SHOW_TEXT);
+            for (var node = walker.nextNode(); node && found.length < 4; node = walker.nextNode()) {
+                if (node.nodeValue.indexOf('Chrome') !== -1 && node.nodeValue.length < 100) {
+                    found.push(path(node) + ' ' + JSON.stringify(node.nodeValue));
+                }
+            }
+        }
+        var frames = scope.document.getElementsByTagName ? scope.document.getElementsByTagName('iframe').length : 0;
+        report(when + ': ' + swaps + ' swapped, ' + watched.length + ' roots, ' + frames +
+            ' iframes, ' + found.length + ' texts name Chrome: ' + found.join(' | '));
+    }
+
     report('installed, ' + swaps + ' swapped at once');
     if (typeof scope.setTimeout === 'function') {
         scope.setTimeout(function () { report(swaps + ' swapped after 1 s'); }, 1000);
         scope.setTimeout(function () { report(swaps + ' swapped after 4 s'); }, 4000);
+        scope.setTimeout(function () { probe('after 9 s'); }, 9000);
+        scope.setTimeout(function () { probe('after 25 s'); }, 25000);
     }
 
     Object.defineProperty(scope, '__sidStoreWords', {
