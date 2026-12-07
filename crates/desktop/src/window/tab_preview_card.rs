@@ -27,7 +27,7 @@ pub(super) fn render(
             .map_or(preview.anchor.x + px(18.), |page| px(page.x as f32 + 3.))
     };
     let top = if horizontal {
-        px(crate::chrome::tabs::HORIZONTAL_HEIGHT + 2.)
+        px(crate::chrome::tabs::horizontal_height() + 2.)
     } else {
         preview.anchor.y - px(16.)
     };

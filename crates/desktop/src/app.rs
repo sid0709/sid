@@ -41,7 +41,7 @@ mod threats;
 pub(crate) mod tor;
 pub(crate) mod updates;
 pub(crate) mod web_apps;
-mod window_buttons;
+pub(crate) mod window_buttons;
 
 pub(crate) use lifecycle::request_quit;
 use lifecycle::{install_close_handler, poll_engine};

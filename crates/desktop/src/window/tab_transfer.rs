@@ -1,4 +1,4 @@
-use std::io;
+use std::{io, rc::Rc};
 
 use browser_core::{DropAt, Tab, TabId, Tabs};
 use engine_cef::Viewport;
@@ -176,10 +176,30 @@ impl BrowserWindow {
 /// A window-wide listener for the release of a tab drag. It is registered while painting, so
 /// that it also hears a release made outside the window, which the window still receives.
 pub(crate) fn tear_off_listener(view: WeakEntity<BrowserWindow>) -> AnyElement {
+    drag_release_listener(move |event, window, cx| {
+        let pointer = event.position;
+        let screen = release_point(event, window);
+        let view = view.clone();
+        window
+            .spawn(cx, async move |cx| {
+                let _ = view.update_in(cx, |browser, window, cx| {
+                    browser.end_tab_drag(pointer, screen, window, cx)
+                });
+            })
+            .detach();
+    })
+}
+
+/// Hears every release of the mouse in the window, and calls `on_release` for the one that ends a
+/// drag of tabs, with the drag still on (GPUI ends it after the listeners have run).
+fn drag_release_listener(
+    on_release: impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let on_release = Rc::new(on_release);
     canvas(
         |_, _, _| (),
         move |_, _, window, _| {
-            let view = view.clone();
+            let on_release = on_release.clone();
             window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx: &mut App| {
                 if phase != DispatchPhase::Bubble {
                     return;
@@ -190,16 +210,7 @@ pub(crate) fn tear_off_listener(view: WeakEntity<BrowserWindow>) -> AnyElement {
                 if dragging.is_none() || !cx.has_active_drag() {
                     return;
                 }
-                let pointer = event.position;
-                let screen = release_point(event, window);
-                let view = view.clone();
-                window
-                    .spawn(cx, async move |cx| {
-                        let _ = view.update_in(cx, |browser, window, cx| {
-                            browser.end_tab_drag(pointer, screen, window, cx)
-                        });
-                    })
-                    .detach();
+                on_release(event, window, cx);
             });
         },
     )
@@ -308,13 +319,16 @@ impl BrowserWindow {
 
 #[cfg(test)]
 mod tests {
-    use browser_core::Tabs;
+    use std::{cell::RefCell, rc::Rc};
+
+    use browser_core::{TabId, Tabs};
     use gpui::{
-        Modifiers, MouseButton, TestAppContext, VisualTestContext, WeakEntity, point, px, size,
+        Context, Modifiers, MouseButton, Render, TestAppContext, VisualTestContext, WeakEntity,
+        Window, div, point, prelude::*, px, size,
     };
 
-    use super::{BrowserWindow, tear_off_listener};
-    use crate::chrome::tabs::DraggingTab;
+    use super::{BrowserWindow, drag_release_listener, tear_off_listener};
+    use crate::chrome::tabs::{DraggedTab, DraggingTab};
 
     /// A window with the listener drawn in it, as the browser window draws it. The listener only
     /// reaches for its window when a tab drag ends outside, which none of these tests do.
@@ -353,5 +367,96 @@ mod tests {
         cx.update(|_, cx| cx.set_global(DraggingTab(id)));
         release(cx, MouseButton::Left);
         assert!(!cx.update(|_, cx| cx.has_global::<DraggingTab>()));
+    }
+
+    /// What a tab drag does in the window, as the events of the mouse reach it: a press, a move,
+    /// the drag's begin, the moves of the drag and the release that ends it.
+    struct Strip {
+        id: TabId,
+        log: Rc<RefCell<Vec<&'static str>>>,
+    }
+
+    struct Ghost;
+
+    impl Render for Ghost {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size(px(40.))
+        }
+    }
+
+    impl Render for Strip {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let (id, log) = (self.id, self.log.clone());
+            let note = |log: &Rc<RefCell<Vec<&'static str>>>, what: &'static str| {
+                let log = log.clone();
+                move || log.borrow_mut().push(what)
+            };
+            let (pressed, clicked, begun, moved, released) = (
+                note(&log, "pressed"),
+                note(&log, "clicked"),
+                note(&log, "drag begun"),
+                note(&log, "drag moved"),
+                note(&log, "released"),
+            );
+            div()
+                .size_full()
+                .on_drag_move::<DraggedTab>(move |_, _, _| moved())
+                .child(
+                    div()
+                        .id("tab")
+                        .w(px(100.))
+                        .h(px(34.))
+                        .on_mouse_down(MouseButton::Left, move |_, _, _| pressed())
+                        .on_click(move |_, _, _| clicked())
+                        .on_drag(DraggedTab(id), move |dragged, _, _, cx| {
+                            begun();
+                            cx.set_global(DraggingTab(dragged.0));
+                            cx.new(|_| Ghost)
+                        }),
+                )
+                .child(drag_release_listener(move |_, _, _| released()))
+        }
+    }
+
+    fn strip() -> (TestAppContext, Rc<RefCell<Vec<&'static str>>>) {
+        (TestAppContext::single(), Rc::default())
+    }
+
+    /// Pressing a tab, moving the pointer on, away from the strip, and letting go: the window hears
+    /// the drag begin, hears it move wherever the pointer is, and hears the release while the drag
+    /// is still on, which is what ends the drag of tabs.
+    #[test]
+    fn a_tab_dragged_away_and_let_go_is_heard_by_the_window() {
+        let (mut app, log) = strip();
+        let id = Tabs::default().open("https://example.com".into());
+        let seen = log.clone();
+        let (_, cx) = app.add_window_view(move |_, _| Strip { id, log: seen });
+        cx.run_until_parked();
+        let none = Modifiers::none();
+        cx.simulate_mouse_down(point(px(30.), px(17.)), MouseButton::Left, none);
+        cx.simulate_mouse_move(point(px(34.), px(17.)), MouseButton::Left, none);
+        cx.simulate_mouse_move(point(px(120.), px(90.)), MouseButton::Left, none);
+        cx.simulate_mouse_move(point(px(200.), px(250.)), MouseButton::Left, none);
+        cx.simulate_mouse_up(point(px(200.), px(250.)), MouseButton::Left, none);
+        let log = log.borrow();
+        assert_eq!(log.first(), Some(&"pressed"), "{log:?}");
+        assert!(log.contains(&"drag begun"), "{log:?}");
+        assert!(log.contains(&"drag moved"), "{log:?}");
+        assert_eq!(log.last(), Some(&"released"), "{log:?}");
+        assert!(!log.contains(&"clicked"), "a drag is no click: {log:?}");
+        assert!(!cx.update(|_, cx| cx.has_active_drag()), "the drag is over");
+    }
+
+    /// A press and a release in place is a click, and ends no drag of tabs.
+    #[test]
+    fn a_tab_pressed_and_let_go_in_place_is_a_click() {
+        let (mut app, log) = strip();
+        let id = Tabs::default().open("https://example.com".into());
+        let seen = log.clone();
+        let (_, cx) = app.add_window_view(move |_, _| Strip { id, log: seen });
+        cx.run_until_parked();
+        cx.simulate_click(point(px(30.), px(17.)), Modifiers::none());
+        let log = log.borrow();
+        assert_eq!(*log, ["pressed", "clicked"]);
     }
 }

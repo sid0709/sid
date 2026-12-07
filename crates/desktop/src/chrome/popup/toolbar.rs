@@ -28,7 +28,7 @@ use gpui::{
 };
 
 use crate::{
-    chrome::{PRIVATE_BADGE_WIDTH, tabs::HORIZONTAL_HEIGHT},
+    chrome::{PRIVATE_BADGE_WIDTH, tabs::horizontal_height},
     icons::icon,
     lively::Palette,
     toolbar,
@@ -130,7 +130,7 @@ pub(crate) fn placement(
         Popup::Profile => stride,
         _ => 0.,
     };
-    let center_y = toolbar::HEIGHT / 2. + if horizontal { HORIZONTAL_HEIGHT } else { 0. };
+    let center_y = toolbar::HEIGHT / 2. + if horizontal { horizontal_height() } else { 0. };
     let buttons_bottom = center_y + button_size / 2.;
     let center_x = chip.map_or(buttons_right - button_size / 2. - offset, |chip| {
         chip.center().x.to_f64() as f32

@@ -22,7 +22,7 @@ set -eu
 
 APP_ID=org.sid.browser
 SIZES="16 32 64 128 256 512"
-HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 DATA_HOME=${XDG_DATA_HOME:-${HOME:?HOME is not set}/.local/share}
 
 usage() {
@@ -57,7 +57,7 @@ icon_folder() {
     if [ -d "$HERE/icons" ]; then
         printf '%s\n' "$HERE/icons"
     elif [ -d "$HERE/../../assets/icon" ]; then
-        (CDPATH= cd -- "$HERE/../../assets/icon" && pwd)
+        (CDPATH='' cd -- "$HERE/../../assets/icon" && pwd)
     else
         fail "no icons found: expected $HERE/icons or ../../assets/icon"
     fi
@@ -135,6 +135,6 @@ if [ -z "$app_dir" ]; then
     fi
 fi
 [ -d "$app_dir" ] || fail "$app_dir is not a folder"
-app=$(CDPATH= cd -- "$app_dir" && pwd)
+app=$(CDPATH='' cd -- "$app_dir" && pwd)
 [ -x "$app/sid" ] || fail "$app/sid is missing or not executable"
 install_entry "$app"

@@ -21,7 +21,7 @@ use crate::{
 
 use super::{popup::Popup, workspace_style};
 
-pub(crate) use horizontal::{HORIZONTAL_HEIGHT, HorizontalTabScroll, horizontal};
+pub(crate) use horizontal::{HorizontalTabScroll, horizontal, horizontal_height};
 pub(crate) use rail::{collapsed, flyout, vertical};
 pub(crate) use transitions::TabTransitions;
 use transitions::VisualTab;
