@@ -1,9 +1,7 @@
-use browser_core::{
-    Bookmark, Link, NEW_TAB, SitePermission, SiteRule, resolve_address, web_address,
-};
+use browser_core::{Bookmark, Link, NEW_TAB, SitePermission, resolve_address, web_address};
 use gpui::{ClipboardItem, Context, Focusable as _, PromptLevel, Window};
 
-use crate::chrome::popup::Popup;
+use crate::chrome::popup::{Popup, SitePage};
 use crate::{app, profile_picker::PickerMode};
 
 use super::BrowserWindow;
@@ -15,6 +13,16 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        engine_cef::diagnostic(
+            "profiles",
+            match mode {
+                PickerMode::List => "asked to show the picker: the list",
+                PickerMode::Add => "asked to show the picker: add a profile",
+                PickerMode::Rename(_) => "asked to show the picker: edit a profile",
+                PickerMode::Remove(_) => "asked to show the picker: remove a profile",
+                PickerMode::Import(_) => "asked to show the picker: import",
+            },
+        );
         // The menu goes, but the keyboard does not go back to the page: a page of Chrome style is a
         // window of its own over Sid's, and making it the key window just before the picker opens
         // lets it take the front back from the picker.
@@ -68,6 +76,7 @@ impl BrowserWindow {
         } else {
             self.load_recently_closed();
             self.popup = Some(popup);
+            self.site_page = SitePage::default();
             self.popup_anchor = Some(window.mouse_position());
             self.engine.focus(false);
             window.focus(&self.page_focus);
@@ -243,33 +252,63 @@ impl BrowserWindow {
         }
     }
 
-    /// Moves a site's permission on to the next choice: ask, allow, block, and ask again.
-    pub(crate) fn cycle_site_permission(
+    /// Shows another page of the site's panel.
+    pub(crate) fn show_site_page(&mut self, page: SitePage, cx: &mut Context<Self>) {
+        self.site_page = page;
+        cx.notify();
+    }
+
+    /// Allows or blocks a permission of a site, or, with `None`, goes back to asking for it.
+    pub(crate) fn set_site_permission(
         &mut self,
-        origin: String,
+        origin: &str,
         kind: SitePermission,
+        choice: Option<bool>,
         cx: &mut Context<Self>,
     ) {
-        let rules = &mut self.profile.site_preferences.rules;
-        let rule = rules.entry(origin.clone()).or_default();
-        match rule.permissions.get(&kind).copied() {
-            None => {
-                rule.permissions.insert(kind, true);
-            }
-            Some(true) => {
-                rule.permissions.insert(kind, false);
-            }
-            Some(false) => {
-                rule.permissions.remove(&kind);
-            }
+        self.profile
+            .site_preferences
+            .set_permission(origin, kind, choice);
+        self.site_preferences_changed(cx);
+    }
+
+    /// Goes back to asking for every permission of a site.
+    pub(crate) fn reset_site_permissions(&mut self, origin: &str, cx: &mut Context<Self>) {
+        if self.profile.site_preferences.reset_permissions(origin) {
+            self.site_preferences_changed(cx);
         }
-        if *rule == SiteRule::default() {
-            rules.remove(&origin);
+    }
+
+    /// Keeps the permissions a person allowed when a site asked for them, as Chromium does, so the
+    /// site's panel lists them and the person can take them back there.
+    pub(crate) fn remember_allowed(
+        &mut self,
+        origin: &str,
+        kinds: &[SitePermission],
+        cx: &mut Context<Self>,
+    ) {
+        for kind in kinds {
+            self.profile
+                .site_preferences
+                .set_permission(origin, *kind, Some(true));
         }
-        self.engine
-            .set_site_preferences(&self.profile.site_preferences);
-        self.save_profile();
-        cx.notify();
+        if !kinds.is_empty() {
+            self.site_preferences_changed(cx);
+        }
+    }
+
+    /// Opens the settings of one site in a tab.
+    pub(crate) fn open_site_settings(
+        &mut self,
+        origin: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("origin", origin)
+            .finish();
+        self.close_popup(window, cx);
+        self.open_builtin(&format!("sid://settings/content/site?{query}"), window, cx);
     }
 
     /// Lets a site's third-party cookies through, or takes that back.
@@ -278,6 +317,10 @@ impl BrowserWindow {
         if !exceptions.remove(&origin) {
             exceptions.insert(origin);
         }
+        self.site_preferences_changed(cx);
+    }
+
+    fn site_preferences_changed(&mut self, cx: &mut Context<Self>) {
         self.engine
             .set_site_preferences(&self.profile.site_preferences);
         self.save_profile();

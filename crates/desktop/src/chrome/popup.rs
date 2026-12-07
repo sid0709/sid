@@ -2,10 +2,13 @@ mod bookmark_editor;
 mod context;
 mod lasso;
 mod menus;
+mod site;
 mod task_manager;
 use bookmark_editor::bookmark_editor;
 pub(crate) mod native;
 pub(crate) mod toolbar;
+
+pub(crate) use site::SitePage;
 
 use std::time::Duration;
 
@@ -172,7 +175,7 @@ pub(crate) fn panel(
             Popup::NameWindow => input(browser, "Name Window", "Save", palette, cx),
             Popup::TaskManager => task_manager::panel(palette, cx),
             Popup::AddBookmark => input(browser, "New Bookmark", "Add Address", palette, cx),
-            Popup::Site => menus::site(browser, palette, cx),
+            Popup::Site => site::panel(browser, palette, cx),
             Popup::Shields => toolbar::shields(browser, palette, cx),
             Popup::Proxy => toolbar::proxy(browser, palette, cx),
             Popup::Extensions => toolbar::extensions(browser, palette, cx),

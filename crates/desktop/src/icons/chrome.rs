@@ -342,6 +342,35 @@ pub(super) const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/>"#,
         ),
     ),
+    // What a site can ask a person for, as the panel of a site lists it.
+    (
+        "camera",
+        (
+            1.8,
+            r#"<rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 10.5 5-3v9l-5-3z"/>"#,
+        ),
+    ),
+    (
+        "location",
+        (
+            1.8,
+            r#"<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>"#,
+        ),
+    ),
+    (
+        "bell",
+        (
+            1.8,
+            r#"<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/>"#,
+        ),
+    ),
+    (
+        "cookie",
+        (
+            1.8,
+            r#"<path d="M12 3a9 9 0 1 0 9 9 3.5 3.5 0 0 1-4.5-4.5A3.5 3.5 0 0 1 12 3zM8.5 9h.01M8 14.5h.01M13 13.5h.01M12 17.5h.01"/>"#,
+        ),
+    ),
 ];
 
 pub(crate) fn embedded(asset: &'static str) -> Img {

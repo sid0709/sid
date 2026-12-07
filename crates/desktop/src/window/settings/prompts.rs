@@ -46,10 +46,21 @@ impl BrowserWindow {
             &[t("Don’t allow"), t("Allow")],
             cx,
         );
+        let PermissionPrompt {
+            id,
+            origin,
+            permissions,
+            ..
+        } = request;
         cx.spawn_in(window, async move |view, cx| {
             let allow = response.await == Ok(1);
-            let _ = view.update_in(cx, |browser, _, _| {
-                browser.engine.answer_permission(tab, request.id, allow);
+            let _ = view.update_in(cx, |browser, _, cx| {
+                browser.engine.answer_permission(tab, id, allow);
+                // What was allowed is kept, so the site's panel lists it and the person can take it
+                // back there. What was turned down is asked again, as it is not a decision for good.
+                if allow {
+                    browser.remember_allowed(&origin, &permissions, cx);
+                }
             });
         })
         .detach();

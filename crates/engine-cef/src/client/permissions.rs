@@ -7,7 +7,7 @@ use std::{
     },
 };
 
-use browser_core::{EngineEvent, PermissionPrompt, TabId, site_origin};
+use browser_core::{EngineEvent, PermissionPrompt, SitePermission, TabId, site_origin};
 use cef::*;
 
 use super::Events;
@@ -26,6 +26,10 @@ struct Pending {
     tab: TabId,
     callback: Callback,
 }
+
+/// What a request asks for: the words that say it, each with the permission of a site it is kept
+/// as, if it has one.
+type Asked = Vec<(Option<SitePermission>, &'static str)>;
 
 enum Callback {
     Media(MediaAccessCallback, u32),
@@ -74,13 +78,7 @@ impl Permissions {
         }
     }
 
-    fn ask(
-        &self,
-        events: &Events,
-        origin: String,
-        descriptions: Vec<&'static str>,
-        callback: Callback,
-    ) {
+    fn ask(&self, events: &Events, origin: String, asked: Asked, callback: Callback) {
         if self.0.pending.borrow().is_some() {
             callback.respond(false);
             return;
@@ -92,12 +90,14 @@ impl Permissions {
             tab: events.id(),
             callback,
         }));
+        let (permissions, descriptions): (Vec<_>, Vec<_>) = asked.into_iter().unzip();
         events.send(EngineEvent::Permission(
             events.id(),
             PermissionPrompt {
                 id,
                 origin,
                 descriptions,
+                permissions: permissions.into_iter().flatten().collect(),
             },
         ));
     }
@@ -121,8 +121,10 @@ wrap_permission_handler! {
             use MediaAccessPermissionTypes as Media;
             let Some(callback) = callback else { return 0; };
             let callback = Callback::Media(callback.clone(), requested);
-            let kinds = [(Media::DEVICE_AUDIO_CAPTURE.get_raw(), "use your microphone"),
-                         (Media::DEVICE_VIDEO_CAPTURE.get_raw(), "use your camera")];
+            let kinds = [
+                (Media::DEVICE_AUDIO_CAPTURE.get_raw(), Some(SitePermission::Microphone), "use your microphone"),
+                (Media::DEVICE_VIDEO_CAPTURE.get_raw(), Some(SitePermission::Camera), "use your camera"),
+            ];
             let context = browser.as_ref().and_then(|browser| browser.host()).and_then(|host| host.request_context());
             let origin = visible_origin(browser, requesting_origin, &self.foreground);
             let requested_kinds = description(requested, &kinds);
@@ -164,20 +166,21 @@ wrap_permission_handler! {
         ) -> i32 {
             use PermissionRequestTypes as Kind;
             let choices = [
-                (Kind::CAMERA_STREAM.get_raw(), "use your camera"),
-                // Asked together with the camera by a call that wants a camera it can steer.
-                (Kind::CAMERA_PAN_TILT_ZOOM.get_raw(), "move and zoom your camera"),
-                (Kind::MIC_STREAM.get_raw(), "use your microphone"),
-                (Kind::GEOLOCATION.get_raw(), "know your location"),
-                (Kind::NOTIFICATIONS.get_raw(), "show notifications"),
-                (Kind::CLIPBOARD.get_raw(), "read your clipboard"),
-                (Kind::MULTIPLE_DOWNLOADS.get_raw(), "download multiple files"),
-                (Kind::LOCAL_FONTS.get_raw(), "see your local fonts"),
-                (Kind::MIDI_SYSEX.get_raw(), "use your MIDI devices"),
-                (Kind::WINDOW_MANAGEMENT.get_raw(), "manage its windows"),
-                (Kind::FILE_SYSTEM_ACCESS.get_raw(), "edit a file or folder you selected"),
-                (Kind::IDLE_DETECTION.get_raw(), "detect when your device is idle"),
-                (Kind::STORAGE_ACCESS.get_raw(), "access cookies and site data across sites"),
+                (Kind::CAMERA_STREAM.get_raw(), Some(SitePermission::Camera), "use your camera"),
+                // Asked together with the camera by a call that wants a camera it can steer; the
+                // site's permission for the camera is the one that is kept.
+                (Kind::CAMERA_PAN_TILT_ZOOM.get_raw(), None, "move and zoom your camera"),
+                (Kind::MIC_STREAM.get_raw(), Some(SitePermission::Microphone), "use your microphone"),
+                (Kind::GEOLOCATION.get_raw(), Some(SitePermission::Location), "know your location"),
+                (Kind::NOTIFICATIONS.get_raw(), Some(SitePermission::Notifications), "show notifications"),
+                (Kind::CLIPBOARD.get_raw(), Some(SitePermission::Clipboard), "read your clipboard"),
+                (Kind::MULTIPLE_DOWNLOADS.get_raw(), Some(SitePermission::AutomaticDownloads), "download multiple files"),
+                (Kind::LOCAL_FONTS.get_raw(), Some(SitePermission::LocalFonts), "see your local fonts"),
+                (Kind::MIDI_SYSEX.get_raw(), Some(SitePermission::Midi), "use your MIDI devices"),
+                (Kind::WINDOW_MANAGEMENT.get_raw(), Some(SitePermission::WindowManagement), "manage its windows"),
+                (Kind::FILE_SYSTEM_ACCESS.get_raw(), Some(SitePermission::FileEditing), "edit a file or folder you selected"),
+                (Kind::IDLE_DETECTION.get_raw(), Some(SitePermission::IdleDetection), "detect when your device is idle"),
+                (Kind::STORAGE_ACCESS.get_raw(), Some(SitePermission::ThirdPartyStorage), "access cookies and site data across sites"),
             ];
             let origin = visible_origin(browser, requesting_origin, &self.foreground);
             let labels = description(requested, &choices);
@@ -200,22 +203,25 @@ wrap_permission_handler! {
     }
 }
 
-/// The labels of the permissions in `requested`, or `None` when it asks for one that is not listed.
-/// The raw value of a CEF enum is `u32` on the Mac and Linux and `i32` on Windows, so the choices
-/// may be of either.
-fn description<T: Copy>(requested: u32, choices: &[(T, &'static str)]) -> Option<Vec<&'static str>>
+/// The labels of the permissions in `requested`, with the permission of a site each is kept as, or
+/// `None` when it asks for one that is not listed. The raw value of a CEF enum is `u32` on the Mac
+/// and Linux and `i32` on Windows, so the choices may be of either.
+fn description<T: Copy>(
+    requested: u32,
+    choices: &[(T, Option<SitePermission>, &'static str)],
+) -> Option<Asked>
 where
     u32: TryFrom<T>,
 {
     let bits = |raw: &T| u32::try_from(*raw).unwrap_or(0);
-    let supported = choices.iter().fold(0, |mask, (raw, _)| mask | bits(raw));
+    let supported = choices.iter().fold(0, |mask, (raw, ..)| mask | bits(raw));
     if requested == 0 || requested & !supported != 0 {
         return None;
     }
     let labels: Vec<_> = choices
         .iter()
-        .filter(|(raw, _)| requested & bits(raw) != 0)
-        .map(|(_, label)| *label)
+        .filter(|(raw, ..)| requested & bits(raw) != 0)
+        .map(|(_, permission, label)| (*permission, *label))
         .collect();
     Some(labels)
 }
