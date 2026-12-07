@@ -32,14 +32,14 @@ pub(crate) fn run(args: &[String]) -> u8 {
 }
 
 /// Starts Sid from `program` and sees the launch through; the exit code of the command.
-pub(super) fn launch(options: &Options, program: PathBuf, signal: &dyn Fn() -> i32) -> Result<i32, Failure> {
+fn launch(options: &Options, program: PathBuf, signal: &dyn Fn() -> i32) -> Result<i32, Failure> {
     let folder = Folder::prepare(options)?;
     let plan = Plan::new(options, program, &folder)?;
     see_through(options, folder, &plan, signal, GRACE)
 }
 
 /// The launch itself, and then what becomes of its data folder, however it went.
-pub(super) fn see_through(
+fn see_through(
     options: &Options,
     mut folder: Folder,
     plan: &Plan,
@@ -51,7 +51,7 @@ pub(super) fn see_through(
     result
 }
 
-pub(super) fn run_launch(
+fn run_launch(
     options: &Options,
     folder: &mut Folder,
     plan: &Plan,
@@ -139,7 +139,7 @@ pub(super) fn run_launch(
     }
 }
 
-pub(super) enum Outcome {
+enum Outcome {
     /// Sid went by itself, as `sid quit` or its own menu makes it.
     Exited(ExitStatus),
     /// This command was told to stop.
@@ -149,7 +149,7 @@ pub(super) enum Outcome {
 }
 
 /// Waits for Sid to exit or for the signal that stops this command.
-pub(super) fn watch(child: &mut Child, signal: &dyn Fn() -> i32) -> Result<Outcome, Failure> {
+fn watch(child: &mut Child, signal: &dyn Fn() -> i32) -> Result<Outcome, Failure> {
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return Ok(Outcome::Exited(status)),

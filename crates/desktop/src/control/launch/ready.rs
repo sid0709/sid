@@ -1,24 +1,24 @@
 use super::*;
 
 /// What a ready Sid told.
-pub(super) struct Ready {
-    pub(super) status: Value,
-    pub(super) cdp: Option<Cdp>,
+struct Ready {
+    status: Value,
+    cdp: Option<Cdp>,
 }
 
-pub(super) struct Cdp {
-    pub(super) port: u16,
+struct Cdp {
+    port: u16,
     /// `ws://127.0.0.1:<port>/devtools/browser/<id>`, when DevTools answered.
-    pub(super) websocket: Option<String>,
+    websocket: Option<String>,
 }
 
 impl Cdp {
-    pub(super) fn url(&self) -> String {
+    fn url(&self) -> String {
         format!("http://127.0.0.1:{}", self.port)
     }
 }
 
-pub(super) fn log_tail(path: &Path) -> String {
+fn log_tail(path: &Path) -> String {
     let Ok(text) = fs::read_to_string(path) else {
         return String::new();
     };
@@ -35,7 +35,7 @@ pub(super) fn log_tail(path: &Path) -> String {
 /// Waits until Sid has a window with a tab, answers on its control socket, and (with `--cdp`)
 /// on DevTools. Fails when Sid exits first, the time is up, or `signal` says this command was
 /// told to stop.
-pub(super) fn await_ready(
+fn await_ready(
     child: &mut Child,
     plan: &Plan,
     patience: Duration,
@@ -113,7 +113,7 @@ pub(super) fn await_ready(
 }
 
 /// `GET path` on the loopback, as plain HTTP/1.0 so the body is not chunked.
-pub(super) fn http_get(port: u16, path: &str) -> io::Result<String> {
+fn http_get(port: u16, path: &str) -> io::Result<String> {
     let patience = Duration::from_secs(2);
     let mut stream =
         TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), patience)?;
@@ -142,7 +142,7 @@ pub(super) fn http_get(port: u16, path: &str) -> io::Result<String> {
 }
 
 /// The browser-level websocket of DevTools on `port`, from `/json/version`.
-pub(super) fn devtools_websocket(port: u16) -> io::Result<String> {
+fn devtools_websocket(port: u16) -> io::Result<String> {
     let body = http_get(port, "/json/version")?;
     serde_json::from_str::<Value>(&body)
         .ok()

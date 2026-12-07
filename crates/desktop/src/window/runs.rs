@@ -45,8 +45,8 @@ const MAX_PROMPT_CHARS: usize = 4_000;
 const RESULT_LIMIT: usize = 64 * 1024;
 const RESULT_FILE: &str = "background-result.json";
 
-pub(in crate::window) struct RunManager {
-    pub(in crate::window) scheduled: Vec<super::scheduled::Hosted>,
+pub(super) struct RunManager {
+    pub(super) scheduled: Vec<super::scheduled::Hosted>,
     input: Entity<AddressBar>,
     active: Vec<BackgroundRun>,
     finished: VecDeque<FinishedRun>,

@@ -10,12 +10,12 @@ mod running;
 mod setup;
 mod starting;
 
-pub(super) fn words(line: &str) -> Vec<String> {
+fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_owned).collect()
 }
 
 /// The app, as far as `sid launch` sees it: answers `status` and `quit`.
-pub(super) fn fake_app(path: &Path, tabs: u64) -> (Server, mpsc::Receiver<String>) {
+fn fake_app(path: &Path, tabs: u64) -> (Server, mpsc::Receiver<String>) {
     let (events, incoming) = mpsc::channel();
     let server = Server::start(path, events, Arc::new(|_| true)).unwrap();
     let (seen, requests) = mpsc::channel();
@@ -40,7 +40,7 @@ pub(super) fn fake_app(path: &Path, tabs: u64) -> (Server, mpsc::Receiver<String
 }
 
 /// A stand-in for Sid: a process that lives until it is told to end.
-pub(super) fn sleeper_plan(folder: &Path) -> Plan {
+fn sleeper_plan(folder: &Path) -> Plan {
     Plan {
         program: "/bin/sh".into(),
         args: ["-c", "exec sleep 60"].map(OsString::from).to_vec(),
@@ -50,19 +50,19 @@ pub(super) fn sleeper_plan(folder: &Path) -> Plan {
     }
 }
 
-pub(super) fn sleeper(folder: &Path) -> (Plan, Child) {
+fn sleeper(folder: &Path) -> (Plan, Child) {
     let plan = sleeper_plan(folder);
     let child = plan.command().unwrap().spawn().unwrap();
     (plan, child)
 }
 
-pub(super) fn command(script: &str) -> Vec<OsString> {
+fn command(script: &str) -> Vec<OsString> {
     ["/bin/sh", "-c", script].map(OsString::from).to_vec()
 }
 
 /// Sid's control socket, which comes up a moment after the process starts: a launch looks
 /// for a Sid that is there already before it starts one. The server arrives on the channel.
-pub(super) fn fake_app_soon(path: PathBuf, tabs: u64) -> mpsc::Receiver<(Server, mpsc::Receiver<String>)> {
+fn fake_app_soon(path: PathBuf, tabs: u64) -> mpsc::Receiver<(Server, mpsc::Receiver<String>)> {
     let (sent, received) = mpsc::channel();
     thread::spawn(move || {
         thread::sleep(Duration::from_millis(300));

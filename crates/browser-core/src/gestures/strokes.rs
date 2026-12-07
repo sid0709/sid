@@ -1,7 +1,5 @@
 //! The strokes of a path, and their thresholds.
 
-use super::*;
-
 /// The shortest drag, in pixels, that counts as a gesture, and the stroke a direction must make.
 pub const DEFAULT_THRESHOLD: u16 = 24;
 pub const MIN_THRESHOLD: u16 = 10;

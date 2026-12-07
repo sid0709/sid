@@ -10,7 +10,7 @@ pub(crate) fn process_exists(pid: i32) -> bool {
 }
 
 /// Waits for `child` to be gone, for at most `patience`.
-pub(super) fn exited_within(child: &mut Child, patience: Duration) -> bool {
+fn exited_within(child: &mut Child, patience: Duration) -> bool {
     let deadline = Instant::now() + patience;
     loop {
         if matches!(child.try_wait(), Ok(Some(_)) | Err(_)) {
@@ -24,7 +24,7 @@ pub(super) fn exited_within(child: &mut Child, patience: Duration) -> bool {
 }
 
 /// Quits Sid: asks it to, then asks the system, then makes it. Returns when it is gone.
-pub(super) fn stop(child: &mut Child, plan: &Plan, grace: Duration, term: Duration) {
+fn stop(child: &mut Child, plan: &Plan, grace: Duration, term: Duration) {
     if matches!(child.try_wait(), Ok(Some(_))) {
         return;
     }
@@ -47,13 +47,13 @@ pub(super) fn stop(child: &mut Child, plan: &Plan, grace: Duration, term: Durati
 }
 
 /// The signal that asked this command to stop, 0 for none.
-pub(super) static SIGNAL: AtomicI32 = AtomicI32::new(0);
+static SIGNAL: AtomicI32 = AtomicI32::new(0);
 
 extern "C" fn on_signal(signal: libc::c_int) {
     SIGNAL.store(signal, Ordering::SeqCst);
 }
 
-pub(super) fn catch_signals() {
+fn catch_signals() {
     for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
         // SAFETY: the handler only stores into an atomic, which is async-signal-safe.
         unsafe {
@@ -65,7 +65,7 @@ pub(super) fn catch_signals() {
     }
 }
 
-pub(super) fn exit_code(status: ExitStatus) -> i32 {
+fn exit_code(status: ExitStatus) -> i32 {
     status
         .code()
         .or_else(|| status.signal().map(|signal| 128 + signal))
@@ -74,7 +74,7 @@ pub(super) fn exit_code(status: ExitStatus) -> i32 {
 
 /// Runs `command` with Sid reachable, to its end; its exit code. A signal that stops this
 /// command goes on to the command.
-pub(super) fn run_command(
+fn run_command(
     command: &[OsString],
     envs: &[(&str, OsString)],
     signal: &dyn Fn() -> i32,
