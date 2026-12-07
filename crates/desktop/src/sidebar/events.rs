@@ -30,6 +30,9 @@ impl BrowserWindow {
             match run.dispatch(event, &mut self.engine, &mut self.tabs, true) {
                 None => {}
                 Some(Event::TabChanged) => self.selection_changed(window, cx),
+                Some(Event::TabPreload(tab, address)) => {
+                    self.preload_agent_tab(tab, &address, window, cx);
+                }
                 Some(Event::Progress(message) | Event::Action(message)) => {
                     self.sidebar.append(Entry::Activity(message));
                     updated = true;

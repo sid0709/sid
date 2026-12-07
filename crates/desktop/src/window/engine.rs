@@ -327,6 +327,8 @@ impl BrowserWindow {
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
                 runs.owns(id)
+                    || self.sidebar.owns_tab(id)
+                    || self.full_run.as_ref().is_some_and(|run| run.owns(id))
                     || self
                         .tabs
                         .iter()

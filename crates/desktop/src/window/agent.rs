@@ -247,6 +247,7 @@ impl BrowserWindow {
             };
             match event {
                 Event::TabChanged => self.selection_changed(window, cx),
+                Event::TabPreload(tab, address) => self.preload_agent_tab(tab, &address, window, cx),
                 Event::Progress(text) | Event::Action(text) => {
                     if let Some(home) = &self.agent {
                         home.update(cx, |home, cx| home.live_progress(text, cx));

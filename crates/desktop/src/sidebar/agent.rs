@@ -8,6 +8,7 @@ mod options;
 mod pictures;
 mod scheduled;
 mod search;
+mod tabs;
 mod talk;
 #[cfg(test)]
 mod tests;
@@ -33,7 +34,7 @@ use std::{
 use browser_core::{BrowserPreferences, EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs};
 use engine_cef::{Engine, PageReply, PageRequest};
 use serde_json::{Value, json};
-use sid_harness::{learn::Proposal, run::Question};
+use sid_harness::{action::Kind, learn::Proposal, run::Question};
 
 use crate::{agent_settings::AgentHub, vault::Kit};
 
@@ -71,6 +72,8 @@ pub(crate) enum Command {
 pub(crate) enum Event {
     Page(PageRequest, Sender<PageReply>),
     Navigate(NavigationCommand, Sender<PageReply>),
+    Tabs(Sender<PageReply>),
+    TabAction(Kind, Sender<PageReply>),
     CursorWorld(i64),
     Progress(String),
     /// What the run is held up by, as the header shows it while it lasts; none when the wait is over.
@@ -95,6 +98,7 @@ pub(crate) enum Event {
     /// The answer a web search drafted, while it is checked on its page.
     Draft(DraftNote),
     TabChanged,
+    TabPreload(TabId, String),
     Observed,
 }
 
@@ -120,6 +124,7 @@ pub(crate) enum DraftNote {
 
 pub(crate) struct Run {
     pub tab: TabId,
+    tab_set: Option<tabs::RunTabs>,
     started: Instant,
     cursor_world: Option<i64>,
     pressed_mouse: Option<Value>,
@@ -169,6 +174,7 @@ impl Run {
             .map_err(|err| crate::locale::phrase("Could not start the agent: {}", &[&err]))?;
         Ok(Self {
             tab,
+            tab_set: Some(tabs::RunTabs::new(tab)),
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,
@@ -227,9 +233,13 @@ impl Run {
 
     /// Keeps a web page the run's tab went to.
     pub(crate) fn note_visit(&mut self, tab: TabId, address: &str) {
-        if self.tab == tab {
+        if self.owns(tab) {
             super::sources::remember(&mut self.visited, address);
         }
+    }
+
+    pub(crate) fn owns(&self, tab: TabId) -> bool {
+        self.tab == tab || self.tab_set.as_ref().is_some_and(|set| set.contains(tab))
     }
 
     pub(crate) fn visited(&self) -> &[String] {
@@ -244,6 +254,14 @@ impl Run {
         visible: bool,
     ) -> Option<Event> {
         match event {
+            Event::Tabs(reply) => {
+                let list = self
+                    .tab_set
+                    .as_ref()
+                    .map_or_else(Vec::new, |set| set.list(tabs, self.tab));
+                let _ = reply.send(serde_json::to_value(list).map_err(|error| error.to_string()));
+            }
+            Event::TabAction(kind, reply) => return self.tab_action(kind, reply, engine, tabs),
             Event::Page(PageRequest::Frame, reply) => {
                 if let Some(reason) = self.load_failure.take() {
                     let _ = reply.send(Ok(json!({ "loadFailure": reason })));

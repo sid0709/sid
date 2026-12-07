@@ -147,7 +147,12 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
                 panic!("this mission asks nothing of the vault")
             }
             Event::Resumed => {}
-            Event::CursorWorld(_) | Event::TabChanged | Event::Picture(_) => {
+            Event::CursorWorld(_)
+            | Event::TabChanged
+            | Event::Picture(_)
+            | Event::Tabs(_)
+            | Event::TabAction(_, _)
+            | Event::TabPreload(_, _) => {
                 panic!("unexpected browser event for a start-page mission")
             }
         }

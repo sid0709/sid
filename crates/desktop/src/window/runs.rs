@@ -206,6 +206,10 @@ impl BrowserWindow {
         self.runs.owns(tab)
     }
 
+    pub(super) fn foreground_run_owns(&self, tab: TabId) -> bool {
+        self.sidebar.owns_tab(tab) || self.full_run.as_ref().is_some_and(|run| run.owns(tab))
+    }
+
     fn run_slots_in_use(&self) -> usize {
         in_use(
             self.runs.active.len(),

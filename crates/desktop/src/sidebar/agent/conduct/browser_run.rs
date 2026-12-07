@@ -173,6 +173,7 @@ pub(super) fn browse(
     } = leg;
     let cancelled = &*window.cancelled;
     let mut browser = TabBrowser::new(window.events.clone(), window.cancelled.clone())
+        .with_tabs(task.tabs)
         .with_vault(job.kit.clone())
         .reading_only(job.options.settings.read_only)
         .with_gate(

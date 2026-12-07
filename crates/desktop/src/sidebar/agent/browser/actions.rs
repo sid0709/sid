@@ -61,11 +61,28 @@ impl TabBrowser {
     ) -> Result<(f64, f64), String> {
         if let Some(target) = &action.target {
             let point = self.evaluate(PageRequest::Target(world, target.id, true))?;
-            if let (Some(x), Some(y)) = (point["x"].as_f64(), point["y"].as_f64()) {
-                let role = point["role"].as_str().unwrap_or_default();
-                let name = point["name"].as_str().unwrap_or_default();
-                if role == target.role && (target.name.is_empty() || name == target.name) {
+            let role = point["role"].as_str().unwrap_or_default();
+            let name = point["name"].as_str().unwrap_or_default();
+            if role == target.role && (target.name.is_empty() || name == target.name) {
+                if let (Some(x), Some(y)) = (point["x"].as_f64(), point["y"].as_f64()) {
                     return self.in_viewport(x, y);
+                }
+                if point["covered"].as_bool() == Some(true) {
+                    if role == "link"
+                        && !name.is_empty()
+                        && matches!(&action.kind, Kind::Click { modifiers, .. } if modifiers.is_empty())
+                        && !action.commits
+                        && action.commit == sid_harness::action::Commit::None
+                        && let Some(href) = point["href"]
+                            .as_str()
+                            .filter(|href| href.len() <= 2048)
+                            .and_then(web_address)
+                    {
+                        return Err(format!(
+                            "The link is covered on the live page. Its verified destination is {href:?}. If the task only needs to read that page, open this address directly. Otherwise uncover the control first."
+                        ));
+                    }
+                    return Err("The control is covered on the live page. Scroll to uncover it or use a different control.".into());
                 }
             }
             // "seen" entries come from a picture and have no live DOM node.
@@ -98,6 +115,18 @@ impl TabBrowser {
     }
 
     fn act_one(&mut self, action: &Action) -> Result<String, String> {
+        if action.kind.is_tab() {
+            if !self.tabs {
+                return Err("Tab actions are unavailable in this run.".into());
+            }
+            self.release_pickers();
+            self.hide_cursor();
+            let result = self.call(|reply| Event::TabAction(action.kind.clone(), reply))?;
+            if result["switched"].as_bool() == Some(true) {
+                self.reset_page();
+            }
+            return Ok(String::new());
+        }
         match &action.kind {
             Kind::Wait { ms } => {
                 self.wait(Duration::from_millis((*ms).min(10_000)))?;
@@ -295,6 +324,11 @@ impl Browser for TabBrowser {
             match self.observe_once(survey) {
                 Ok(mut observation) => {
                     self.observation = Some((observation.url.clone(), observation.viewport));
+                    if self.tabs {
+                        observation.tabs =
+                            serde_json::from_value(self.call(Event::Tabs).map_err(browser_error)?)
+                                .map_err(|error| browser_error(error.to_string()))?;
+                    }
                     // The page may show what was typed on it: the model is told none of it.
                     self.kit.secrets.scrub(&mut observation);
                     self.event(Event::Observed);
@@ -422,6 +456,7 @@ impl Browser for TabBrowser {
                 }
                 result.ms = started.elapsed().as_millis() as u64;
                 fresh_look = !result.ok
+                    || action.kind.is_tab()
                     || matches!(
                         action.kind,
                         Kind::Navigate { .. } | Kind::Back | Kind::Search { .. }

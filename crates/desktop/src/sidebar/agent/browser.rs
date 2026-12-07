@@ -50,6 +50,7 @@ pub(super) struct TabBrowser {
     last_document: Option<(String, String)>,
     waiting_for_document: bool,
     layout_revision: u64,
+    tabs: bool,
     pub(super) survey_focus: Vec<f64>,
     /// What the run was handed of the person's vault.
     kit: Kit,
@@ -72,12 +73,27 @@ impl TabBrowser {
             last_document: None,
             waiting_for_document: false,
             layout_revision: 0,
+            tabs: false,
             survey_focus: Vec::new(),
             kit: Kit::default(),
             holding: false,
             read_only: false,
             gate: None,
         }
+    }
+
+    pub(super) fn with_tabs(mut self, tabs: bool) -> Self {
+        self.tabs = tabs;
+        self
+    }
+
+    fn reset_page(&mut self) {
+        self.world = None;
+        self.observation = None;
+        self.last_cursor = None;
+        self.last_document = None;
+        self.waiting_for_document = false;
+        self.layout_revision = 0;
     }
 
     /// Runs only actions that read: no click, typing, key, choice, drag or upload.

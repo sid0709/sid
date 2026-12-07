@@ -116,6 +116,7 @@ impl Run {
             .map_err(|err| phrase("Could not start the agent: {}", &[&err]))?;
         let run = Run {
             tab,
+            tab_set: None,
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,

@@ -334,6 +334,10 @@ impl Sidebar {
     pub(crate) fn follows_popup(&self, tab: TabId) -> bool {
         !self.waiting && self.run.as_ref().is_some_and(|run| run.follows_popup(tab))
     }
+
+    pub(crate) fn owns_tab(&self, tab: TabId) -> bool {
+        self.run.as_ref().is_some_and(|run| run.owns(tab))
+    }
 }
 
 impl BrowserWindow {

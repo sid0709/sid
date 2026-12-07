@@ -148,25 +148,47 @@
         if (operation === "read") return clean(node.innerText ?? node.textContent, 12000);
         const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
         if (!el) return null;
-        if (reveal) el.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
-        const b = box(el);
-        const left = Math.max(0, b.x), top = Math.max(0, b.y);
-        const right = Math.min(innerWidth, b.x + b.w), bottom = Math.min(innerHeight, b.y + b.h);
-        if (right <= left || bottom <= top) return null;
-        const x = (left + right) / 2, y = (top + bottom) / 2;
-        let root = el.getRootNode();
-        let hit = root.elementFromPoint?.(x - b.x + el.getBoundingClientRect().x, y - b.y + el.getBoundingClientRect().y);
-        if (!hit || !el.contains(hit)) return null;
-        let current = el;
-        while (root !== document) {
-            current = root.host || root.defaultView?.frameElement;
-            if (!current) return null;
-            root = current.getRootNode();
-            const rect = current.getBoundingClientRect(), offset = box(current);
-            hit = root.elementFromPoint?.(x - offset.x + rect.x, y - offset.y + rect.y);
-            if (!hit || !current.contains(hit)) return null;
+        const viewportBox = () => {
+            const b = box(el);
+            return {
+                left: Math.max(0, b.x), top: Math.max(0, b.y),
+                right: Math.min(innerWidth, b.x + b.w), bottom: Math.min(innerHeight, b.y + b.h),
+            };
+        };
+        const visible = ({left, top, right, bottom}) => left < right && top < bottom;
+        let area = viewportBox();
+        if (reveal && !visible(area)) {
+            el.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
+            area = viewportBox();
         }
-        return { x, y, role: role(el), name: label(el) };
+        const identity = {role: role(el), name: label(el)};
+        if (!visible(area)) return identity;
+
+        // Validate the hit in the element's own root and in each enclosing frame or shadow root.
+        const layers = [];
+        for (let current = el; current;) {
+            const root = current.getRootNode();
+            const rect = current.getBoundingClientRect(), offset = box(current);
+            layers.push({ current, root, dx: rect.x - offset.x, dy: rect.y - offset.y });
+            if (root === document) break;
+            current = root.host || root.defaultView?.frameElement;
+            if (!current) return identity;
+        }
+        const {left, top, right, bottom} = area;
+        // A sticky header can cover the center without covering the whole target.
+        for (const [across, down] of [[.5, .5], [.5, .85], [.5, .15], [.15, .5], [.85, .5],
+            [.15, .85], [.85, .85], [.15, .15], [.85, .15]]) {
+            const x = left + (right - left) * across, y = top + (bottom - top) * down;
+            if (layers.every(({current, root, dx, dy}) => {
+                const hit = root.elementFromPoint?.(x + dx, y + dy);
+                return hit && current.contains(hit);
+            })) {
+                return {...identity, x, y};
+            }
+        }
+        const href = tag(el) === "a" && el.hasAttribute("href") && !el.hasAttribute("download")
+            && !el.matches("[aria-disabled=true], :disabled") && /^https?:/.test(el.href) ? el.href : "";
+        return {...identity, covered: true, href};
     }
     if (operation === "file_control") {
         // The file control the node is or holds: itself, the control of its label, the one file input
