@@ -8,8 +8,8 @@ use std::{
 
 use browser_core::{ClosedRecord, Profile, Session};
 
-use crate::window::ProfileWriter;
 use crate::history_index::HistoryIndex;
+use crate::window::ProfileWriter;
 
 /// The marker left beside the session file while windows are open. It is gone after a clean
 /// close, so finding it at the next launch means the last run ended without closing them.

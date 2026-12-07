@@ -2,10 +2,13 @@ mod address_actions;
 mod agent;
 mod ai_groups;
 mod ai_switch;
+mod annotations;
+mod app_list;
 mod appearance;
 mod bookmark_editor;
 mod bookmark_folders;
 mod bookmarks;
+mod collections;
 mod context_page;
 pub(crate) mod context_tabs;
 mod crash_restore;
@@ -26,10 +29,7 @@ mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
 mod tasks;
-mod collections;
-mod annotations;
 mod web_app;
-mod app_list;
 
 pub(crate) mod drag;
 mod navigation;
@@ -45,6 +45,7 @@ mod control;
 #[cfg(unix)]
 mod control_bar;
 mod describe_image;
+mod gestures;
 mod hide_elements;
 mod https_fallback;
 mod link_preview;
@@ -54,11 +55,9 @@ mod private_lock;
 mod profile;
 mod profile_state;
 mod recently_closed;
-mod gestures;
 mod routines;
 pub(crate) mod runs;
 mod scheduled;
-mod tor;
 mod screen;
 mod settings;
 mod shortcuts;
@@ -66,18 +65,19 @@ mod sign_in_bar;
 mod site_search;
 pub(crate) mod suggestions;
 mod tab_context;
+mod tor;
 mod translation;
 mod view;
 
-pub(crate) use bookmark_folders::BookmarkEdit;
 pub(crate) use annotations::AnnotationEdit;
 pub(crate) use app_list::WebAppEdit;
+pub(crate) use bookmark_folders::BookmarkEdit;
 pub(crate) use collections::{Clipping, CollectionEdit};
 pub(crate) use profile::ProfileWriter;
 pub(crate) use profile::{DIALS, demo_data, initial_profile, initial_tabs};
 pub(crate) use scheduled::StartError;
-pub(crate) use settings::PasswordAction;
 pub(crate) use settings::AliasView;
+pub(crate) use settings::PasswordAction;
 
 use std::{path::PathBuf, time::Duration};
 
@@ -220,10 +220,13 @@ impl BrowserWindow {
             .as_ref()
             .and_then(|disk| disk.path())
             .map(PathBuf::from);
-        let account = session_file.as_deref().and_then(std::path::Path::parent).and_then(|folder| {
-            let device_name = format!("Sid ({})", std::env::consts::OS);
-            app::account::for_profile(folder, &device_name)
-        });
+        let account = session_file
+            .as_deref()
+            .and_then(std::path::Path::parent)
+            .and_then(|folder| {
+                let device_name = format!("Sid ({})", std::env::consts::OS);
+                app::account::for_profile(folder, &device_name)
+            });
         let profile_baseline = disk.as_ref().map(app::ProfileWindow::snapshot);
         let mut profile = profile_baseline
             .as_ref()
@@ -447,15 +450,19 @@ impl BrowserWindow {
             cx.spawn_in(window, async move |view, cx| {
                 loop {
                     Timer::after(Duration::from_secs(2)).await;
-                    if view.update_in(cx, |browser, window, cx| {
-                        if window.is_window_active() {
-                            browser.sync_profile(false, window, cx);
-                        }
-                    }).is_err() {
+                    if view
+                        .update_in(cx, |browser, window, cx| {
+                            if window.is_window_active() {
+                                browser.sync_profile(false, window, cx);
+                            }
+                        })
+                        .is_err()
+                    {
                         break;
                     }
                 }
-            }).detach();
+            })
+            .detach();
         }
         browser.publish_internal_pages(cx);
         if browser.profile_vault(cx).is_some() {
@@ -601,8 +608,8 @@ impl BrowserWindow {
             || self
                 .kind
                 .source_id()
-            .and_then(|id| app::directory(cx).get(id))
-            .is_some_and(|profile| profile.proxy.is_some())
+                .and_then(|id| app::directory(cx).get(id))
+                .is_some_and(|profile| profile.proxy.is_some())
     }
 
     /// The way out of the app's own requests about this window's browsing: the one its

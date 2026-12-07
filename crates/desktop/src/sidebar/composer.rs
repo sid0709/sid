@@ -132,7 +132,8 @@ impl Sidebar {
                 text_width(window, &name, 12., MEDIUM),
                 text_width(window, t(asking), 12., MEDIUM),
                 locked,
-            ) + if voice { 32. } else { 0. } > width - COMPOSER_INSET,
+            ) + if voice { 32. } else { 0. }
+                > width - COMPOSER_INSET,
         };
         let focused = self.input.read(cx).focus_handle(cx).is_focused(window);
         self.input

@@ -3,11 +3,11 @@ mod agent;
 mod browsing;
 mod clear;
 mod fingerprint;
+mod gestures;
 mod lasso;
 mod limits;
 mod performance;
 mod private;
-mod gestures;
 mod routines;
 mod scheduled;
 mod search;
@@ -468,7 +468,9 @@ impl State {
             ("history-ask", question) if !question.trim().is_empty() => {
                 Operation::AskHistory(question.trim().chars().take(300).collect())
             }
-            ("history-text-clear", "confirm") if !self.snapshot.guest => Operation::ClearHistoryText,
+            ("history-text-clear", "confirm") if !self.snapshot.guest => {
+                Operation::ClearHistoryText
+            }
             ("shields-report-clear", "confirm") => {
                 self.snapshot.shield_report = Default::default();
                 Operation::ClearShieldReport

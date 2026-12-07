@@ -1,9 +1,9 @@
 mod accessibility;
 mod account;
 pub(super) mod account_tabs;
-mod aliases;
 mod agent;
 mod agent_files;
+mod aliases;
 mod command_line;
 mod folders;
 mod ip_protection;
@@ -16,9 +16,9 @@ mod update;
 mod vault;
 mod web_risk;
 
-pub(super) use services::GoogleSignIn;
 pub(super) use aliases::AliasSession;
 pub(crate) use aliases::View as AliasView;
+pub(super) use services::GoogleSignIn;
 pub(super) use vault::VaultWatch;
 mod private_data;
 
@@ -92,15 +92,19 @@ impl BrowserWindow {
             .set_shields(crate::app::shields::view(cx));
         self.internal_pages
             .set_history_index_size(self.history_index().map_or(0, |index| index.size()));
-        self.internal_pages
-            .set_account(self.account.as_ref().map(crate::app::account::AccountService::view));
+        self.internal_pages.set_account(
+            self.account
+                .as_ref()
+                .map(crate::app::account::AccountService::view),
+        );
         self.internal_pages
             .set_update(crate::app::updates::notice(cx));
         if !self.kind.is_private() {
             self.internal_pages
                 .set_crash_reports(crate::app::crash_reports::view(cx));
             self.internal_pages.set_aliases(self.alias_view());
-            self.internal_pages.set_ip_protection(self.ip_protection_view(cx));
+            self.internal_pages
+                .set_ip_protection(self.ip_protection_view(cx));
         }
         // A private window adds nothing to the report and shows none.
         if let Some(profile) = self.profile_id.filter(|_| !self.kind.is_private()) {

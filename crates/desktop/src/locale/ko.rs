@@ -3,11 +3,11 @@
 mod account;
 mod aliases;
 mod crash_reports;
-mod ip_protection;
 mod devtools;
 mod extension_menu;
 mod fingerprint;
 mod history_text;
+mod ip_protection;
 mod panel;
 mod parallel_runs;
 mod platform;

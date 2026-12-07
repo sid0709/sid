@@ -1,8 +1,8 @@
-mod clear;
 mod aliases;
-mod web_risk;
+mod clear;
 mod crash_reports;
 mod ip_protection;
+mod web_risk;
 
 use super::{PageSnapshot, controls::*};
 

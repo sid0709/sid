@@ -18,9 +18,15 @@ impl BrowserWindow {
                 Operation::Account(command) => self.run_account_command(command),
                 Operation::AccountShowRecovery => self.show_recovery_key(window, cx),
                 Operation::AccountSyncNow => self.sync_profile(true, window, cx),
-                Operation::AccountReceivedTab(id, open) => self.act_on_received_tab(&id, open, window, cx),
-                Operation::AccountOpenDeviceTabs(id) => self.open_other_device_tabs(&id, window, cx),
-                Operation::AccountSyncChoice(collection, on) => self.set_account_sync(collection, on),
+                Operation::AccountReceivedTab(id, open) => {
+                    self.act_on_received_tab(&id, open, window, cx)
+                }
+                Operation::AccountOpenDeviceTabs(id) => {
+                    self.open_other_device_tabs(&id, window, cx)
+                }
+                Operation::AccountSyncChoice(collection, on) => {
+                    self.set_account_sync(collection, on)
+                }
                 Operation::Transfer(transfer) => self.transfer_profile(transfer, window, cx),
                 Operation::ImportAgentFile { skill } => self.import_agent_file(skill, window, cx),
                 Operation::ViewNote(id) => self.view_saved_note(id, window, cx),

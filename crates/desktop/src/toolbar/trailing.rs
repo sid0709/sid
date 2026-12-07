@@ -163,12 +163,20 @@ pub(super) fn render(
                         } else {
                             icon(glyph, size, palette.ink).into_any_element()
                         })
-                        .when(popup == Popup::Profile && browser.received_tab_count() > 0, |button| {
-                            button.relative().child(
-                                div().absolute().top(px(3.)).right(px(3.)).size(px(7.))
-                                    .rounded_full().bg(rgb(ACCENT)),
-                            )
-                        })
+                        .when(
+                            popup == Popup::Profile && browser.received_tab_count() > 0,
+                            |button| {
+                                button.relative().child(
+                                    div()
+                                        .absolute()
+                                        .top(px(3.))
+                                        .right(px(3.))
+                                        .size(px(7.))
+                                        .rounded_full()
+                                        .bg(rgb(ACCENT)),
+                                )
+                            },
+                        )
                         .when(
                             popup == Popup::Shields && browser.popup.is_none(),
                             |button| {

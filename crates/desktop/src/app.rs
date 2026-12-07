@@ -1,6 +1,6 @@
+pub(crate) mod account;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) mod capture;
-pub(crate) mod account;
 mod clear_on_exit;
 pub(crate) mod command_line;
 #[cfg(unix)]
@@ -36,9 +36,9 @@ mod onboarding;
 mod profile_state;
 pub(crate) mod proxy;
 pub(crate) mod schedules;
-pub(crate) mod tor;
 pub(crate) mod shields;
 mod threats;
+pub(crate) mod tor;
 pub(crate) mod updates;
 pub(crate) mod web_apps;
 mod window_buttons;
