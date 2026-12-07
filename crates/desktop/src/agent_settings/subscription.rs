@@ -95,10 +95,12 @@ impl Subscription {
         }
     }
 
-    /// The model that drives and answers when the settings name none of this company's.
+    /// The model that drives and answers when the settings name none of this company's. Claude
+    /// Code's own name for a family is used, so that each version of the program takes the
+    /// newest model it knows (`sonnet` is `claude-sonnet-5-5` today).
     fn standard(self) -> Option<&'static str> {
         match self {
-            Self::Claude => Some("claude-sonnet-5-5"),
+            Self::Claude => Some("sonnet"),
             Self::ChatGpt => None,
         }
     }
@@ -106,7 +108,7 @@ impl Subscription {
     /// The quick model of the checks and the router, when the settings name none.
     pub(crate) fn quick(self) -> Option<&'static str> {
         match self {
-            Self::Claude => Some("claude-haiku-5-5"),
+            Self::Claude => Some("haiku"),
             Self::ChatGpt => None,
         }
     }
@@ -156,9 +158,15 @@ mod tests {
     #[test]
     fn a_plan_is_named_by_its_key() {
         for subscription in Subscription::ALL {
-            assert_eq!(Subscription::from_key(subscription.key()), Some(subscription));
+            assert_eq!(
+                Subscription::from_key(subscription.key()),
+                Some(subscription)
+            );
         }
-        assert_eq!(Subscription::from_key(" claude "), Some(Subscription::Claude));
+        assert_eq!(
+            Subscription::from_key(" claude "),
+            Some(Subscription::Claude)
+        );
         assert_eq!(Subscription::from_key(""), None);
         assert_eq!(Subscription::from_key("grok"), None);
     }
@@ -167,11 +175,15 @@ mod tests {
     fn claude_takes_its_own_models_in_its_own_spelling() {
         let claude = Subscription::Claude;
         assert_eq!(
-            claude.program_model("anthropic/claude-sonnet-5.5").as_deref(),
+            claude
+                .program_model("anthropic/claude-sonnet-5.5")
+                .as_deref(),
             Some("claude-sonnet-5-5")
         );
         assert_eq!(
-            claude.program_model("anthropic/claude-3.7-sonnet:thinking").as_deref(),
+            claude
+                .program_model("anthropic/claude-3.7-sonnet:thinking")
+                .as_deref(),
             Some("claude-3-7-sonnet")
         );
         assert_eq!(claude.program_model("opus").as_deref(), Some("opus"));
@@ -182,10 +194,13 @@ mod tests {
         // The app's default model is OpenAI's: Claude answers with its standard one instead.
         assert_eq!(
             claude.program_model(DEFAULT_AGENT_MODEL).as_deref(),
-            Some("claude-sonnet-5-5")
+            Some("sonnet")
         );
-        assert_eq!(claude.program_model("google/gemini-x").as_deref(), Some("claude-sonnet-5-5"));
-        assert_eq!(claude.program_model("  ").as_deref(), Some("claude-sonnet-5-5"));
+        assert_eq!(
+            claude.program_model("google/gemini-x").as_deref(),
+            Some("sonnet")
+        );
+        assert_eq!(claude.program_model("  ").as_deref(), Some("sonnet"));
     }
 
     #[test]
@@ -199,7 +214,10 @@ mod tests {
             Some("gpt-5.1-codex")
         );
         assert_eq!(chatgpt.program_model("o3").as_deref(), Some("o3"));
-        assert_eq!(chatgpt.program_model("gpt-6-mini").as_deref(), Some("gpt-6-mini"));
+        assert_eq!(
+            chatgpt.program_model("gpt-6-mini").as_deref(),
+            Some("gpt-6-mini")
+        );
         assert_eq!(chatgpt.program_model("openai"), None);
     }
 }

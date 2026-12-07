@@ -152,7 +152,9 @@ mod tests {
         assert_eq!(AgentSettings::load(&path).unwrap(), Some(settings));
         // Settings kept before plans could be used have none.
         assert_eq!(
-            serde_json::from_str::<AgentSettings>(r#"{"decides":true}"#).unwrap().subscription,
+            serde_json::from_str::<AgentSettings>(r#"{"decides":true}"#)
+                .unwrap()
+                .subscription,
             ""
         );
         assert_eq!(model_id("  openai/x "), Some("openai/x"));

@@ -48,7 +48,9 @@ impl CliDecider {
 
     /// The same for the router, which is given less time.
     pub(crate) fn routing(subscription: Subscription, id: &str) -> Self {
-        Self::within(subscription, id, ROUTE_LIMIT)
+        Self {
+            model: CliModel::quick(subscription, id, "none", ROUTE_LIMIT).once_only(),
+        }
     }
 
     fn within(subscription: Subscription, id: &str, limit: Duration) -> Self {
@@ -194,7 +196,10 @@ mod tests {
 
     fn questions() -> BTreeMap<String, Question> {
         BTreeMap::from([
-            ("complete".into(), Question::yes_no("Is the answer complete?")),
+            (
+                "complete".into(),
+                Question::yes_no("Is the answer complete?"),
+            ),
             (
                 "route".into(),
                 Question::choice(
@@ -223,7 +228,10 @@ mod tests {
         let user = &asked.messages[1];
         assert_eq!(user.images, ["data:image/png;base64,AAAA"]);
         assert!(user.text.contains("The page shows a form.\n[picture 1]"));
-        assert!(user.text.contains("- complete (yes/no): Is the answer complete?"));
+        assert!(
+            user.text
+                .contains("- complete (yes/no): Is the answer complete?")
+        );
         assert!(user.text.contains("- route (choice): Where does this go?"));
         assert!(user.text.contains("    option browse: open a page"));
     }
@@ -237,7 +245,11 @@ mod tests {
         let answers = read(&questions(), said).unwrap();
         assert_eq!(answers["complete"].probability, Some(0.8));
         assert_eq!(answers["route"].choice.as_deref(), Some("talk"));
-        assert_eq!(answers["route"].probabilities.len(), 2, "an option nobody asked about is dropped");
+        assert_eq!(
+            answers["route"].probabilities.len(),
+            2,
+            "an option nobody asked about is dropped"
+        );
         assert_eq!(answers["route"].probabilities["browse"], 0.3);
     }
 
@@ -251,7 +263,11 @@ mod tests {
 
     #[test]
     fn a_question_left_out_has_no_answer_and_a_reply_without_answers_is_an_error() {
-        let answers = read(&questions(), r#"{"answers": {"complete": {"probability": 0.1}}}"#).unwrap();
+        let answers = read(
+            &questions(),
+            r#"{"answers": {"complete": {"probability": 0.1}}}"#,
+        )
+        .unwrap();
         assert!(answers.contains_key("complete") && !answers.contains_key("route"));
         assert!(read(&questions(), "I cannot say.").is_err());
         let error = read(&questions(), r#"{"nothing": 1}"#).err().unwrap();
@@ -273,7 +289,7 @@ mod tests {
         let model = CliModel::quick(Subscription::Claude, "", "none", Duration::from_secs(30))
             .with_program(&program);
         let decider = CliDecider::with_model(model);
-        assert_eq!(decider.name(), "claude-haiku-5-5");
+        assert_eq!(decider.name(), "haiku");
         let verdicts = decider
             .decide(Decision {
                 state: vec![Part::Text("State".into())],

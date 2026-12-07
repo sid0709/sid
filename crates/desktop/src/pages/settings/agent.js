@@ -179,6 +179,40 @@
     buttons[next].focus();
   });
 
+  // The plans: Claude or ChatGPT, run through the person's own program of it. The words are the
+  // window's, so that none is written here.
+
+  const planRows = [...root.querySelectorAll('[data-plan]')];
+  const planCheck = root.querySelector('[data-plan-check]');
+  const planServer = root.querySelector('[data-plan-server]');
+  let planPoll = 0;
+  life.addEventListener('abort', () => clearTimeout(planPoll));
+
+  function drawPlans() {
+    const { chosen, server, items } = state.plans;
+    for (const row of planRows) {
+      const item = items.find(item => item.key === row.dataset.plan);
+      if (!item) continue;
+      const using = item.key === chosen;
+      row.querySelector('[data-plan-detail]').textContent = item.detail;
+      const use = row.querySelector('[data-plan-use]');
+      use.hidden = using;
+      use.disabled = item.status !== 'ready';
+      row.querySelector('[data-plan-stop]').hidden = !using;
+    }
+    const asking = items.some(item => item.status === 'checking');
+    planCheck.disabled = asking;
+    planServer.hidden = !server;
+    clearTimeout(planPoll);
+    if (asking) planPoll = setTimeout(() => post('plans', { action: 'read' }).then(apply, () => {}), 700);
+  }
+
+  for (const row of planRows) {
+    row.querySelector('[data-plan-use]').addEventListener('click', () => send('subscription', { value: row.dataset.plan }));
+    row.querySelector('[data-plan-stop]').addEventListener('click', () => send('subscription', { value: '' }));
+  }
+  planCheck.addEventListener('click', () => send('plans', { action: 'refresh' }));
+
   // The models, the two typed ones and the panel.
 
   const faces = [...root.querySelectorAll('[data-model]')];
@@ -473,6 +507,7 @@
     state = next;
     settleKey();
     drawKey();
+    drawPlans();
     drawModels();
     fitRows();
     picker.update(changed);
@@ -483,4 +518,5 @@
     if (!document.hidden) send('state');
   }, { signal: life });
   apply(state);
+  send('plans', { action: 'open' });
 })();

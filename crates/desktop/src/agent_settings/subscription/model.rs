@@ -2,8 +2,7 @@
 //! person's program, hands it the prompt and the pictures, and reads its answer.
 
 use std::{
-    fs,
-    io,
+    fs, io,
     path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
@@ -42,6 +41,8 @@ pub(crate) struct CliModel {
     timeout: Duration,
     /// A program to run in place of the one that is looked for: for a test.
     program: Option<PathBuf>,
+    /// Whether a call that failed in a way that may pass is asked again.
+    retries: bool,
 }
 
 impl CliModel {
@@ -53,7 +54,13 @@ impl CliModel {
         reasoning: &str,
         timeout: Duration,
     ) -> Self {
-        Self::named(subscription, subscription.program_model(id), id, reasoning, timeout)
+        Self::named(
+            subscription,
+            subscription.program_model(id),
+            id,
+            reasoning,
+            timeout,
+        )
     }
 
     /// The same for a quick job: with no model named, the plan's quick model.
@@ -84,17 +91,22 @@ impl CliModel {
         };
         Self {
             subscription,
-            name: model.clone().unwrap_or_else(|| {
-                match id.trim() {
-                    "" => subscription.program_title().to_owned(),
-                    id => id.to_owned(),
-                }
+            name: model.clone().unwrap_or_else(|| match id.trim() {
+                "" => subscription.program_title().to_owned(),
+                id => id.to_owned(),
             }),
             model,
             effort,
             timeout,
             program: None,
+            retries: true,
         }
+    }
+
+    /// The same model, which is asked once and gives up: for what the run waits for.
+    pub(crate) fn once_only(mut self) -> Self {
+        self.retries = false;
+        self
     }
 
     #[cfg(test)]
@@ -131,12 +143,7 @@ impl CliModel {
         })
     }
 
-    fn claude(
-        &self,
-        program: &Path,
-        prompt: &Prompt,
-        folder: &Path,
-    ) -> Result<Reply, Error> {
+    fn claude(&self, program: &Path, prompt: &Prompt, folder: &Path) -> Result<Reply, Error> {
         let system = folder.join("system.txt");
         fs::write(&system, &prompt.system).map_err(|error| local(&error))?;
         let done = process::run(Call {
@@ -151,19 +158,20 @@ impl CliModel {
         claude::reply(&done)
     }
 
-    fn codex(
-        &self,
-        program: &Path,
-        prompt: &Prompt,
-        folder: &Path,
-    ) -> Result<Reply, Error> {
+    fn codex(&self, program: &Path, prompt: &Prompt, folder: &Path) -> Result<Reply, Error> {
         let pictures: Vec<PathBuf> = prompt::save_pictures(prompt, folder)?;
         let last = folder.join("last-message.txt");
         let mut strict = true;
         loop {
             let done = process::run(Call {
                 program,
-                args: codex::arguments(self.model.as_deref(), self.effort, strict, &last, &pictures),
+                args: codex::arguments(
+                    self.model.as_deref(),
+                    self.effort,
+                    strict,
+                    &last,
+                    &pictures,
+                ),
                 input: codex::input(prompt),
                 folder,
                 unset: self.subscription.keys(),
@@ -211,6 +219,14 @@ fn local(error: &io::Error) -> Error {
 impl Model for CliModel {
     fn complete(&self, request: ModelRequest) -> Result<ModelResponse, Error> {
         let started = Instant::now();
+        if !self.retries {
+            let answer = self.once(&request)?;
+            return Ok(ModelResponse {
+                latency: started.elapsed(),
+                attempts: 1,
+                ..answer
+            });
+        }
         let mut attempts = 0;
         let answer = recover::with_retries(
             || {
@@ -248,8 +264,13 @@ mod tests {
     }
 
     fn model_with(subscription: Subscription, program: &Path) -> CliModel {
-        CliModel::new(subscription, "anthropic/claude-sonnet-5.5", "none", Duration::from_secs(30))
-            .with_program(program)
+        CliModel::new(
+            subscription,
+            "anthropic/claude-sonnet-5.5",
+            "none",
+            Duration::from_secs(30),
+        )
+        .with_program(program)
     }
 
     fn request() -> ModelRequest {
@@ -294,7 +315,10 @@ printf '%s\n' '{"type":"result","is_error":false,"result":"model='"$model"' syst
         );
         let model = model_with(Subscription::Claude, &stand_in);
         let answer = model.complete(request()).unwrap();
-        assert_eq!(answer.content, "model=claude-sonnet-5-5 system=Say ok. picture");
+        assert_eq!(
+            answer.content,
+            "model=claude-sonnet-5-5 system=Say ok. picture"
+        );
         assert_eq!(answer.model, "claude-sonnet-5-5");
         assert_eq!(answer.usage.input_tokens, 5);
         assert_eq!(answer.finish_reason, "stop");
@@ -323,6 +347,69 @@ printf '%s\n' '{{"type":"result","is_error":true,"api_error_status":401,"result"
         assert_eq!(error.kind, ErrorKind::BadRequest);
         assert!(error.message.contains("claude auth login"));
         assert_eq!(fs::read_to_string(&counter).unwrap().lines().count(), 1);
+    }
+
+    #[test]
+    fn a_model_asked_once_is_not_asked_again_when_it_is_too_slow() {
+        let temp = tempfile::tempdir().unwrap();
+        let counter = temp.path().join("count");
+        let stand_in = program(
+            temp.path(),
+            "claude",
+            &format!("echo x >> \"{}\"\nexec sleep 30", counter.display()),
+        );
+        let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_millis(300))
+            .once_only()
+            .with_program(&stand_in);
+        let error = model.complete(request()).err().unwrap();
+        assert_eq!(error.kind, ErrorKind::Transport);
+        assert_eq!(fs::read_to_string(&counter).unwrap().lines().count(), 1);
+    }
+
+    /// Asks the real Claude Code, signed in on this computer, to read a picture and answer in
+    /// JSON. It spends a few tokens of the person's plan, so it runs only when asked:
+    /// `cargo test -p desktop live_claude -- --ignored`.
+    #[test]
+    #[ignore = "starts the real program and spends a few tokens of the plan"]
+    fn live_claude_reads_a_picture_and_answers_in_json() {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let mut png = Vec::new();
+        image::RgbImage::from_pixel(32, 32, image::Rgb([220, 30, 30]))
+            .write_to(&mut io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let model = CliModel::new(
+            Subscription::Claude,
+            "haiku",
+            "none",
+            Duration::from_secs(120),
+        );
+        let answer = model
+            .complete(ModelRequest {
+                messages: vec![
+                    Message {
+                        role: Role::System,
+                        text: "You answer with only one JSON object, like {\"color\":\"blue\"}."
+                            .into(),
+                        ..Message::default()
+                    },
+                    Message {
+                        role: Role::User,
+                        text: "What is the main color of this picture?".into(),
+                        images: vec![format!("data:image/png;base64,{}", STANDARD.encode(&png))],
+                        ..Message::default()
+                    },
+                ],
+                ..ModelRequest::default()
+            })
+            .unwrap();
+        eprintln!("{answer:?}");
+        assert!(
+            answer.content.to_lowercase().contains("red"),
+            "{}",
+            answer.content
+        );
+        assert!(answer.usage.input_tokens > 0);
+        assert!(answer.model.starts_with("claude"), "{}", answer.model);
     }
 
     #[test]

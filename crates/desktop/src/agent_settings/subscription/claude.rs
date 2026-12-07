@@ -67,8 +67,8 @@ pub(super) fn input(pieces: &[Piece]) -> Vec<u8> {
             }),
         })
         .collect();
-    let mut line = json!({"type": "user", "message": {"role": "user", "content": content}})
-        .to_string();
+    let mut line =
+        json!({"type": "user", "message": {"role": "user", "content": content}}).to_string();
     line.push('\n');
     line.into_bytes()
 }
@@ -105,13 +105,23 @@ pub(super) fn reply(done: &Finished) -> Result<Reply, Error> {
     if result["is_error"].as_bool() == Some(true) {
         return Err(failure(said, result["api_error_status"].as_u64()));
     }
-    let text = if said.trim().is_empty() { spoken } else { said.to_owned() };
+    let text = if said.trim().is_empty() {
+        spoken
+    } else {
+        said.to_owned()
+    };
     if text.trim().is_empty() {
-        return Err(Error::new(ErrorKind::Server, "Claude Code answered with nothing."));
+        return Err(Error::new(
+            ErrorKind::Server,
+            "Claude Code answered with nothing.",
+        ));
     }
     let usage = &result["usage"];
     let count = |name: &str| usage[name].as_u64().unwrap_or(0);
-    let (read, written) = (count("cache_read_input_tokens"), count("cache_creation_input_tokens"));
+    let (read, written) = (
+        count("cache_read_input_tokens"),
+        count("cache_creation_input_tokens"),
+    );
     Ok(Reply {
         text,
         model: result["modelUsage"]
@@ -134,7 +144,13 @@ fn failure(said: &str, status: Option<u64>) -> Error {
     let lower = said.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|word| lower.contains(word));
     if status == Some(401)
-        || has(&["not logged in", "/login", "invalid api key", "oauth token", "auth login"])
+        || has(&[
+            "not logged in",
+            "/login",
+            "invalid api key",
+            "oauth token",
+            "auth login",
+        ])
     {
         return Error::new(
             ErrorKind::BadRequest,
@@ -153,7 +169,14 @@ fn failure(said: &str, status: Option<u64>) -> Error {
     } else {
         ErrorKind::BadRequest
     };
-    Error::new(kind, if text.is_empty() { "Claude Code failed.".into() } else { text })
+    Error::new(
+        kind,
+        if text.is_empty() {
+            "Claude Code failed.".into()
+        } else {
+            text
+        },
+    )
 }
 
 fn clip(text: &str) -> String {
@@ -171,15 +194,24 @@ pub(super) fn status_arguments() -> Vec<OsString> {
 pub(super) fn login(done: &Finished) -> Status {
     let text = String::from_utf8_lossy(&done.stdout);
     let Ok(state) = serde_json::from_str::<Value>(text.trim()) else {
-        let said = done.stderr.lines().next().unwrap_or("its answer could not be read");
+        let said = done
+            .stderr
+            .lines()
+            .next()
+            .unwrap_or("its answer could not be read");
         return Status::Failed(said.trim().to_owned());
     };
     if state["loggedIn"].as_bool() != Some(true) {
         return Status::SignedOut;
     }
-    let method = state["authMethod"].as_str().unwrap_or_default().to_lowercase();
+    let method = state["authMethod"]
+        .as_str()
+        .unwrap_or_default()
+        .to_lowercase();
     if method.contains("claude.ai") || method.contains("oauth") {
-        Status::Ready(Login::Plan(state["subscriptionType"].as_str().and_then(capitalized)))
+        Status::Ready(Login::Plan(
+            state["subscriptionType"].as_str().and_then(capitalized),
+        ))
     } else {
         Status::Ready(Login::Key)
     }
@@ -220,7 +252,10 @@ mod tests {
         assert_eq!(reply.usage.cached_tokens, 100);
         assert_eq!(reply.usage.cache_write_tokens, 556);
         assert_eq!(reply.usage.output_tokens, 9);
-        assert_eq!(reply.usage.cost, 0.0, "the plan pays, not a price per token");
+        assert_eq!(
+            reply.usage.cost, 0.0,
+            "the plan pays, not a price per token"
+        );
     }
 
     #[test]
@@ -237,10 +272,19 @@ mod tests {
 
         let limit = r#"{"type":"result","is_error":true,"result":"You've hit your usage limit. It resets at 5pm."}"#;
         let error = reply(&done(limit, "", false)).err().unwrap();
-        assert_eq!(error.kind, ErrorKind::BadRequest, "no number of tries mends a limit");
-        assert!(error.message.starts_with("Your Claude plan has reached a limit"));
+        assert_eq!(
+            error.kind,
+            ErrorKind::BadRequest,
+            "no number of tries mends a limit"
+        );
+        assert!(
+            error
+                .message
+                .starts_with("Your Claude plan has reached a limit")
+        );
 
-        let busy = r#"{"type":"result","is_error":true,"api_error_status":529,"result":"Overloaded"}"#;
+        let busy =
+            r#"{"type":"result","is_error":true,"api_error_status":529,"result":"Overloaded"}"#;
         assert!(reply(&done(busy, "", false)).err().unwrap().is_retryable());
     }
 
@@ -248,16 +292,22 @@ mod tests {
     fn a_program_that_wrote_no_result_is_read_by_its_error_stream() {
         let error = reply(&done("", "", false)).err().unwrap();
         assert_eq!(error.kind, ErrorKind::Server);
-        let error = reply(&done("not json\n", "Error: Not logged in", false)).err().unwrap();
+        let error = reply(&done("not json\n", "Error: Not logged in", false))
+            .err()
+            .unwrap();
         assert!(error.message.contains("claude auth login"));
     }
 
     #[test]
     fn the_arguments_make_it_a_bare_model_that_still_reads_the_plan() {
-        let args: Vec<String> = arguments(Some("claude-sonnet-5-5"), "low", Path::new("/tmp/system.txt"))
-            .iter()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect();
+        let args: Vec<String> = arguments(
+            Some("claude-sonnet-5-5"),
+            "low",
+            Path::new("/tmp/system.txt"),
+        )
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
         for flag in [
             "-p",
             "--no-session-persistence",
@@ -265,7 +315,10 @@ mod tests {
             "--strict-mcp-config",
             "stream-json",
         ] {
-            assert!(args.iter().any(|arg| arg == flag), "{flag} missing in {args:?}");
+            assert!(
+                args.iter().any(|arg| arg == flag),
+                "{flag} missing in {args:?}"
+            );
         }
         let after = |flag: &str| args[args.iter().position(|arg| arg == flag).unwrap() + 1].clone();
         assert_eq!(after("--tools"), "");
@@ -273,7 +326,10 @@ mod tests {
         assert_eq!(after("--model"), "claude-sonnet-5-5");
         assert_eq!(after("--effort"), "low");
         assert_eq!(after("--system-prompt-file"), "/tmp/system.txt");
-        assert!(!args.iter().any(|arg| arg == "--bare"), "--bare never reads the plan's sign-in");
+        assert!(
+            !args.iter().any(|arg| arg == "--bare"),
+            "--bare never reads the plan's sign-in"
+        );
         let without = arguments(None, "high", Path::new("/tmp/s"));
         assert!(!without.iter().any(|arg| arg == "--model"));
     }
@@ -314,7 +370,10 @@ mod tests {
         );
         let key = r#"{"loggedIn":true,"authMethod":"api_key"}"#;
         assert_eq!(login(&done(key, "", true)), Status::Ready(Login::Key));
-        assert_eq!(login(&done(r#"{"loggedIn":false}"#, "", false)), Status::SignedOut);
+        assert_eq!(
+            login(&done(r#"{"loggedIn":false}"#, "", false)),
+            Status::SignedOut
+        );
         assert_eq!(
             login(&done("", "error: unknown command 'auth'\nmore", false)),
             Status::Failed("error: unknown command 'auth'".into())

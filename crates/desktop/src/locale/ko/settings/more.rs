@@ -173,6 +173,37 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Your OpenAI key, {}, is kept too, and is used if OpenRouter's is removed." => {
             "OpenAI 키({})도 함께 보관되며, OpenRouter 키를 삭제하면 이 키를 사용합니다."
         }
+        // The plans: a Claude or ChatGPT plan run through its own program.
+        "Claude or ChatGPT plan" => "Claude 또는 ChatGPT 요금제",
+        "Use a plan you already pay for, through its own program on this computer: Claude Code or Codex. Sid starts that program for each model call, so your sign-in stays with it and Sid never sees it." => {
+            "이미 결제 중인 요금제를 이 컴퓨터에 있는 전용 프로그램(Claude Code 또는 Codex)으로 사용합니다. Sid는 모델을 호출할 때마다 그 프로그램을 실행하므로, 로그인 정보는 프로그램에만 남고 Sid에는 보이지 않습니다."
+        }
+        "Claude runs the Claude model chosen below, or Sonnet when none is. ChatGPT runs the model Codex is set to, unless an OpenAI model is chosen below. Web search, pictures and the stronger model for a stuck step need an OpenRouter or OpenAI key. Your plan's own limits and terms apply, as when you use its program yourself." => {
+            "Claude는 아래에서 고른 Claude 모델로 실행되며, 고르지 않았다면 Sonnet으로 실행됩니다. ChatGPT는 아래에서 OpenAI 모델을 고르지 않는 한 Codex에 설정된 모델로 실행됩니다. 웹 검색, 그림, 막힌 단계를 위한 더 강한 모델은 OpenRouter나 OpenAI 키가 있어야 합니다. 요금제의 사용 한도와 약관은 해당 프로그램을 직접 쓸 때와 똑같이 적용됩니다."
+        }
+        "A model server of your own is set, so it takes every call and the plan is not used." => {
+            "직접 운영하는 모델 서버가 설정되어 있어 모든 호출을 그 서버가 처리하며, 요금제는 사용되지 않습니다."
+        }
+        "Use this plan" => "이 요금제 사용",
+        "Stop using this plan" => "이 요금제 사용 중지",
+        "Check again" => "다시 확인",
+        "Looking for {}…" => "{} 확인 중…",
+        "{} was not found on this computer. Install it, sign in with “{}”, then check again." => {
+            "이 컴퓨터에서 {}을(를) 찾을 수 없습니다. 설치하고 “{}” 명령으로 로그인한 뒤 다시 확인하세요."
+        }
+        "{} is there, but you are not signed in. Run “{}” in a terminal, then check again." => {
+            "{}이(가) 있지만 로그인되어 있지 않습니다. 터미널에서 “{}” 명령을 실행한 뒤 다시 확인하세요."
+        }
+        "Signed in with {} {}." => "로그인됨: {} {}",
+        "Signed in with your {} plan." => "로그인됨: {} 요금제",
+        "{} is signed in with an API key, not a plan: its calls are billed to that key." => {
+            "{}은(는) 요금제가 아니라 API 키로 로그인되어 있어, 호출 요금이 그 키로 청구됩니다."
+        }
+        "{} could not be checked: {}" => "{}을(를) 확인하지 못했습니다: {}",
+        "The agent runs on your {} plan. A key is used when you stop using the plan." => {
+            "에이전트는 사용자의 {} 요금제로 실행됩니다. 요금제 사용을 중지하면 키를 사용합니다."
+        }
+        "The plans were not asked for." => "요금제를 요청하지 않았습니다.",
         "Open Settings to change this preference." => "이 환경설정을 변경하려면 설정을 여세요.",
         "The agent is unavailable in private windows." => {
             "시크릿 창에서는 에이전트를 사용할 수 없습니다."

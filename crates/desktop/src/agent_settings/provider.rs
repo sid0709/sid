@@ -137,12 +137,7 @@ impl ProviderConfig {
 
     /// A model for `model` that asks for the reasoning effort given (empty sends none) and gives
     /// a call up after `timeout`, or after the usual time when there is none.
-    pub(crate) fn engine(
-        &self,
-        model: &str,
-        reasoning: &str,
-        timeout: Option<Duration>,
-    ) -> Engine {
+    pub(crate) fn engine(&self, model: &str, reasoning: &str, timeout: Option<Duration>) -> Engine {
         if let Some(plan) = self.subscription {
             return Engine(Box::new(CliModel::new(
                 plan,
@@ -233,7 +228,7 @@ mod tests {
             "claude-sonnet-5-5"
         );
         // A model of another company is answered by the plan's own standard one.
-        assert_eq!(plan.model("openai/gpt-6-luna").name(), "claude-sonnet-5-5");
+        assert_eq!(plan.model("openai/gpt-6-luna").name(), "sonnet");
         let local = ProviderConfig::local("http://localhost:11434/v1").unwrap();
         assert_eq!(local.subscription(), None);
         assert_eq!(local.model("llama3.2").name(), "llama3.2");

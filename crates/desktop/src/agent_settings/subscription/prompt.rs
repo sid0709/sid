@@ -125,7 +125,11 @@ pub(super) fn flatten(request: &ModelRequest) -> Prompt {
                 .map(Piece::Picture),
         );
     }
-    if !single && turns.last().is_some_and(|last| last.role == Role::Assistant) {
+    if !single
+        && turns
+            .last()
+            .is_some_and(|last| last.role == Role::Assistant)
+    {
         pieces.push(Piece::Text("Continue as the assistant.".into()));
     } else if !single {
         pieces.push(Piece::Text("Reply now as the assistant.".into()));
@@ -143,11 +147,17 @@ pub(super) fn save_pictures(prompt: &Prompt, folder: &Path) -> Result<Vec<PathBu
         .enumerate()
         .map(|(index, picture)| {
             let bytes = STANDARD.decode(&picture.data).map_err(|error| {
-                Error::new(ErrorKind::BadRequest, format!("a picture could not be read: {error}"))
+                Error::new(
+                    ErrorKind::BadRequest,
+                    format!("a picture could not be read: {error}"),
+                )
             })?;
             let path = folder.join(format!("picture-{}.{}", index + 1, picture.extension()));
             fs::write(&path, bytes).map_err(|error| {
-                Error::new(ErrorKind::Other, format!("a picture could not be written: {error}"))
+                Error::new(
+                    ErrorKind::Other,
+                    format!("a picture could not be written: {error}"),
+                )
             })?;
             Ok(path)
         })
@@ -193,7 +203,10 @@ mod tests {
         let prompt = flatten(&request);
         assert_eq!(prompt.system, "You drive a browser.");
         assert_eq!(prompt.pieces.len(), 2);
-        assert_eq!(prompt.pieces[0], Piece::Text("What is on the screen?".into()));
+        assert_eq!(
+            prompt.pieces[0],
+            Piece::Text("What is on the screen?".into())
+        );
         assert!(matches!(prompt.pieces[1], Piece::Picture(_)));
         assert_eq!(prompt.text(), "What is on the screen?[picture 1]\n");
     }

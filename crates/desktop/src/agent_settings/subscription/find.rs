@@ -118,7 +118,11 @@ fn search_dirs() -> Vec<PathBuf> {
 /// The `PATH` a call of `program` runs with: the program's own folder (a program written for
 /// Node finds its Node beside it), then every place it is looked for.
 pub(super) fn path_for(program: &Path) -> OsString {
-    let mut dirs: Vec<PathBuf> = program.parent().map(Path::to_path_buf).into_iter().collect();
+    let mut dirs: Vec<PathBuf> = program
+        .parent()
+        .map(Path::to_path_buf)
+        .into_iter()
+        .collect();
     dirs.extend(search_dirs());
     env::join_paths(dirs).unwrap_or_else(|_| env::var_os("PATH").unwrap_or_default())
 }
@@ -140,7 +144,12 @@ fn from_shell(program: &str) -> Option<PathBuf> {
     })
     .ok()?;
     let text = String::from_utf8_lossy(&done.stdout);
-    let path = PathBuf::from(text.lines().rev().map(str::trim).find(|line| line.starts_with('/'))?);
+    let path = PathBuf::from(
+        text.lines()
+            .rev()
+            .map(str::trim)
+            .find(|line| line.starts_with('/'))?,
+    );
     is_program(&path).then_some(path)
 }
 

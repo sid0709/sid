@@ -52,3 +52,21 @@ pub(crate) fn probe(subscription: Subscription) -> Status {
         (Err(trouble), _) => Status::Failed(trouble.to_string()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Asks the real programs of this computer: `cargo test -p desktop live_status -- --ignored`.
+    #[test]
+    #[ignore = "starts the real programs"]
+    fn live_status_says_what_this_computer_has() {
+        for plan in Subscription::ALL {
+            eprintln!("{}: {:?}", plan.title(), probe(plan));
+        }
+        assert!(matches!(
+            probe(Subscription::Claude),
+            Status::Ready(Login::Plan(_))
+        ));
+    }
+}

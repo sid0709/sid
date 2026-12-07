@@ -21,7 +21,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "You and the Agent",
                 "sparkle",
                 "How Sid works for you: its key, its models and its runs.",
-                "model openrouter key api runs agent panel"
+                "model openrouter key api runs agent panel plan subscription claude chatgpt codex"
             ),
             entry!(
                 "profiles",

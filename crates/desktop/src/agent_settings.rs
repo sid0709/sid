@@ -409,6 +409,52 @@ mod tests {
     }
 
     #[test]
+    fn a_chosen_plan_carries_the_agent_unless_a_server_of_their_own_is_set() {
+        let temp = tempfile::tempdir().unwrap();
+        let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+        let carried_by =
+            |hub: &AgentHub| hub.provider().ok().and_then(|found| found.subscription());
+        assert_eq!(carried_by(&hub), None, "no plan is chosen");
+        hub.change(|settings| settings.subscription = "claude".into());
+        assert_eq!(carried_by(&hub), Some(Subscription::Claude));
+        hub.change(|settings| settings.subscription = "grok".into());
+        assert_eq!(carried_by(&hub), None, "a plan Sid does not know is none");
+        hub.change(|settings| {
+            settings.subscription = "chatgpt".into();
+            settings.local_server = "http://localhost:11434/v1".into();
+        });
+        assert_eq!(carried_by(&hub), None, "their own server takes every call");
+        hub.change(|settings| settings.local_server = String::new());
+        model_key::keep(
+            Some("sk-test-key-1234"),
+            KeyProvider::OpenAi,
+            &hub.env_file(),
+        )
+        .unwrap();
+        assert_eq!(
+            carried_by(&hub),
+            Some(Subscription::ChatGpt),
+            "a plan comes before a key"
+        );
+        hub.change(|settings| settings.subscription = String::new());
+        assert_eq!(carried_by(&hub), None);
+        assert!(hub.provider().is_ok(), "the key carries it again");
+    }
+
+    #[test]
+    fn the_plans_are_not_known_until_their_programs_have_been_asked() {
+        let temp = tempfile::tempdir().unwrap();
+        let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
+        let plans = hub.plans();
+        assert_eq!(plans.len(), Subscription::ALL.len());
+        assert!(
+            plans
+                .iter()
+                .all(|(_, status)| *status == PlanStatus::Checking)
+        );
+    }
+
+    #[test]
     fn removing_a_key_tells_the_page_that_asked() {
         let temp = tempfile::tempdir().unwrap();
         let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();

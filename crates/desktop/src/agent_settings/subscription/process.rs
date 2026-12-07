@@ -28,7 +28,9 @@ impl Slot {
     fn take() -> Self {
         let mut running = lock(&RUNNING);
         while *running >= MAX_RUNNING {
-            running = FREE.wait(running).unwrap_or_else(|error| error.into_inner());
+            running = FREE
+                .wait(running)
+                .unwrap_or_else(|error| error.into_inner());
         }
         *running += 1;
         Slot
@@ -78,7 +80,9 @@ impl fmt::Display for Trouble {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Start(error) => write!(f, "it could not be started: {error}"),
-            Self::TooSlow(limit) => write!(f, "it did not answer within {} seconds", limit.as_secs()),
+            Self::TooSlow(limit) => {
+                write!(f, "it did not answer within {} seconds", limit.as_secs())
+            }
         }
     }
 }

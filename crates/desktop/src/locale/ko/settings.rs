@@ -44,7 +44,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
 /// Korean words to find a Settings page by, beside the English words of its entry.
 pub(super) fn terms(page: &str) -> Option<&'static str> {
     Some(match page {
-        "agent" => "에이전트 모델 키 api openrouter 실행 패널 ai",
+        "agent" => "에이전트 모델 키 api openrouter 실행 패널 ai 요금제 구독 claude chatgpt codex",
         "profiles" => {
             "프로필 사용자 여러 명 추가 가져오기 크롬 엣지 사파리 북마크 방문 기록 동기화 병합 webdav 내보내기 암호화"
         }

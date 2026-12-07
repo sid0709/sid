@@ -21,6 +21,21 @@ use super::{
     status::{Login, Status},
 };
 
+/// What Codex is told in its configuration, call by call, so that the text of a page it is shown
+/// cannot make it run a command, read a file or search the web: it is a model here, and the
+/// tools it has as an agent are switched off. A switch a version does not know is left unread.
+const LOCKED: [(&str, &str); 9] = [
+    ("features.shell_tool", "false"),
+    ("features.unified_exec", "false"),
+    ("features.apply_patch_freeform", "false"),
+    ("features.js_repl", "false"),
+    ("features.view_image", "false"),
+    ("features.web_search", "false"),
+    ("features.web_search_request", "false"),
+    ("features.multi_agent", "false"),
+    ("web_search", "\"disabled\""),
+];
+
 /// Tells the program that it is asked to answer, and not to work in the folder it runs in.
 const ANSWER_ONLY: &str = "Answer this request directly in your reply. Do not run commands, read or change files, or use any tool.";
 
@@ -58,6 +73,10 @@ pub(super) fn arguments(
     if strict {
         args.push("--ignore-user-config".into());
         args.push("--ignore-rules".into());
+    }
+    for (name, value) in LOCKED {
+        args.push("-c".into());
+        args.push(format!("{name}={value}").into());
     }
     args.push("-c".into());
     args.push(format!("model_reasoning_effort=\"{effort}\"").into());
@@ -220,7 +239,11 @@ mod tests {
 
     #[test]
     fn the_file_of_the_last_message_is_the_answer_and_the_stream_says_what_it_took() {
-        let answered = reply(&done(STREAM, "", true), Some("{\"ok\":\"from the file\"}\n".into())).unwrap();
+        let answered = reply(
+            &done(STREAM, "", true),
+            Some("{\"ok\":\"from the file\"}\n".into()),
+        )
+        .unwrap();
         assert_eq!(answered.text.trim(), "{\"ok\":\"from the file\"}");
         assert_eq!(answered.usage.input_tokens, 24763);
         assert_eq!(answered.usage.cached_tokens, 24448);
@@ -235,7 +258,11 @@ mod tests {
         let stream = r#"{"type":"turn.failed","error":{"message":"You've hit your usage limit. Try again later."}}"#;
         let error = reply(&done(stream, "", false), None).err().unwrap();
         assert_eq!(error.kind, ErrorKind::BadRequest);
-        assert!(error.message.starts_with("Your ChatGPT plan has reached a limit"));
+        assert!(
+            error
+                .message
+                .starts_with("Your ChatGPT plan has reached a limit")
+        );
 
         let signed_out = r#"{"type":"error","message":"401 Unauthorized: not logged in"}"#;
         let error = reply(&done(signed_out, "", false), None).err().unwrap();
@@ -249,11 +276,22 @@ mod tests {
 
     #[test]
     fn the_arguments_run_it_read_only_with_the_prompt_on_the_input() {
-        let pictures = [PathBuf::from("/tmp/a/picture-1.png"), PathBuf::from("/tmp/a/picture-2.jpg")];
+        let pictures = [
+            PathBuf::from("/tmp/a/picture-1.png"),
+            PathBuf::from("/tmp/a/picture-2.jpg"),
+        ];
         let strings = |args: Vec<OsString>| -> Vec<String> {
-            args.iter().map(|arg| arg.to_string_lossy().into_owned()).collect()
+            args.iter()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect()
         };
-        let args = strings(arguments(Some("gpt-x"), "low", true, Path::new("/tmp/a/last.txt"), &pictures));
+        let args = strings(arguments(
+            Some("gpt-x"),
+            "low",
+            true,
+            Path::new("/tmp/a/last.txt"),
+            &pictures,
+        ));
         assert_eq!(args[0], "exec");
         assert_eq!(&args[args.len() - 2..], ["--", "-"]);
         let after = |flag: &str| args[args.iter().position(|arg| arg == flag).unwrap() + 1].clone();
@@ -262,6 +300,14 @@ mod tests {
         assert_eq!(after("--output-last-message"), "/tmp/a/last.txt");
         assert_eq!(args.iter().filter(|arg| *arg == "--image").count(), 2);
         assert!(args.contains(&"model_reasoning_effort=\"low\"".to_owned()));
+        for (name, value) in LOCKED {
+            assert!(
+                args.contains(&format!("{name}={value}")),
+                "{name} is not locked"
+            );
+        }
+        assert!(args.contains(&"features.shell_tool=false".to_owned()));
+        assert!(args.contains(&"web_search=\"disabled\"".to_owned()));
         assert!(args.contains(&"--ephemeral".to_owned()));
         assert!(args.contains(&"--ignore-user-config".to_owned()));
         let lenient = strings(arguments(None, "high", false, Path::new("/tmp/l"), &[]));
@@ -272,8 +318,16 @@ mod tests {
 
     #[test]
     fn an_older_codex_that_does_not_know_a_switch_is_asked_again_without_it() {
-        assert!(rejects_switches(&done("", "error: unexpected argument '--ignore-rules' found", false)));
-        assert!(!rejects_switches(&done("", "error: unexpected argument", true)));
+        assert!(rejects_switches(&done(
+            "",
+            "error: unexpected argument '--ignore-rules' found",
+            false
+        )));
+        assert!(!rejects_switches(&done(
+            "",
+            "error: unexpected argument",
+            true
+        )));
         assert!(!rejects_switches(&done("", "something else", false)));
     }
 
@@ -297,8 +351,17 @@ mod tests {
 
     #[test]
     fn the_sign_in_is_read_from_the_status() {
-        assert_eq!(login(&done("Logged in using ChatGPT\n", "", true)), Status::Ready(Login::Plan(None)));
-        assert_eq!(login(&done("", "Logged in using an API key - sk-***\n", true)), Status::Ready(Login::Key));
-        assert_eq!(login(&done("", "Not logged in\n", false)), Status::SignedOut);
+        assert_eq!(
+            login(&done("Logged in using ChatGPT\n", "", true)),
+            Status::Ready(Login::Plan(None))
+        );
+        assert_eq!(
+            login(&done("", "Logged in using an API key - sk-***\n", true)),
+            Status::Ready(Login::Key)
+        );
+        assert_eq!(
+            login(&done("", "Not logged in\n", false)),
+            Status::SignedOut
+        );
     }
 }
