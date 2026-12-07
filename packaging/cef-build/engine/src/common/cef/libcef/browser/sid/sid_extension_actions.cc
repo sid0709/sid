@@ -147,7 +147,7 @@ std::optional<std::string> BuildSnapshot(content::WebContents* contents) {
     const gfx::Image icon = action->GetExplicitlySetIcon(tab_id);
     if (!icon.IsEmpty()) {
       if (scoped_refptr<base::RefCountedMemory> png = icon.As1xPNGBytes()) {
-        entry.Set("icon_png", base::Base64Encode(png->AsSpan()));
+        entry.Set("icon_png", base::Base64Encode(static_cast<base::span<const uint8_t>>(*png)));
       }
     }
     actions.Append(std::move(entry));

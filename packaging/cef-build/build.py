@@ -590,6 +590,13 @@ def stage_steps(ctx: Context, stage: str) -> List[Step]:
         steps: List[Step] = []
         if not ctx.depot_tools.exists():
             steps.append(Step(stage, "depot_tools", ["git", "clone", DEPOT_TOOLS_URL, str(ctx.depot_tools)], ctx.work, retries=options.retries))
+        # depot_tools must unpack its own Python once ("python3_bin_reldir.txt not found" otherwise, seen at `gn gen`). The
+        # script ends with a gsutil/luci-auth step that fails without Google credentials: only the Python marker matters.
+        marker = ctx.depot_tools / "python3_bin_reldir.txt"
+        if not marker.is_file():
+            steps.append(Step(stage, "depot_tools bootstrap (its own Python)",
+                              ["sh", "-c", f"B='{ctx.depot_tools / 'ensure_bootstrap'}'; if [ -x \"$B\" ]; then \"$B\"; fi; "
+                               f"[ -f '{marker}' ] || [ ! -x \"$B\" ]"], ctx.work, retries=1))
         return steps
     if stage == "update":
         argv = [python, str(ctx.automate), f"--download-dir={ctx.work}", f"--depot-tools-dir={ctx.depot_tools}",
@@ -985,7 +992,8 @@ def fetch_automate(ctx: Context, say=print) -> str:
     pinned = ctx.options.automate_sha256.strip().lower()
     if pinned and pinned != digest:
         raise Failure(f"automate-git.py has sha256 {digest}, not the {pinned} that --automate-sha256 asks for.")
-    if b"automate" not in data[:2000].lower() and b"CEF" not in data[:4000]:
+    # CEF's file starts with "Copyright (c) ... The Chromium Embedded Framework Authors" and defines these two options.
+    if not (b"Chromium Embedded Framework" in data[:2000] and b"--download-dir" in data and b"--depot-tools-dir" in data):
         raise Failure("What was downloaded does not look like CEF's automate-git.py.")
     ctx.automate.write_bytes(data)
     say(f"    automate-git.py sha256 {digest}")
