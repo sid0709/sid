@@ -128,10 +128,15 @@ impl TabBrowser {
 }
 
 fn approved_document_is_current(frame: &Value, observed: Option<&(String, String)>) -> bool {
+    let main = &frame["frameTree"]["frame"];
+    let fragment = main["urlFragment"].as_str().unwrap_or_default();
     observed.is_some_and(|(loader, address)| {
         !loader.is_empty()
-            && frame.pointer("/frameTree/frame/loaderId").and_then(Value::as_str) == Some(loader)
-            && frame.pointer("/frameTree/frame/url").and_then(Value::as_str) == Some(address)
+            && main["loaderId"].as_str() == Some(loader)
+            && main["url"]
+                .as_str()
+                .and_then(|url| address.strip_prefix(url))
+                == Some(fragment)
     })
 }
 
@@ -247,13 +252,36 @@ mod tests {
     fn approval_is_for_one_document_even_after_a_same_address_reload() {
         let address = "https://example.org/form";
         let observed = ("first-loader".into(), address.into());
-        let frame = |loader: &str, url: &str| {
-            serde_json::json!({"frameTree": {"frame": {"loaderId": loader, "url": url}}})
-        };
-        assert!(approved_document_is_current(&frame("first-loader", address), Some(&observed)));
-        assert!(!approved_document_is_current(&frame("second-loader", address), Some(&observed)));
-        assert!(!approved_document_is_current(&frame("first-loader", "https://example.org/other"), Some(&observed)));
-        assert!(!approved_document_is_current(&frame("first-loader", address), None));
+        let frame = |loader: &str, url: &str| serde_json::json!({"frameTree": {"frame": {"loaderId": loader, "url": url}}});
+        assert!(approved_document_is_current(
+            &frame("first-loader", address),
+            Some(&observed)
+        ));
+        assert!(!approved_document_is_current(
+            &frame("second-loader", address),
+            Some(&observed)
+        ));
+        assert!(!approved_document_is_current(
+            &frame("first-loader", "https://example.org/other"),
+            Some(&observed)
+        ));
+        assert!(!approved_document_is_current(
+            &frame("first-loader", address),
+            None
+        ));
+    }
+
+    #[test]
+    fn approval_checks_the_fragment_reported_separately_by_chromium() {
+        let observed = ("loader".into(), "https://example.org/form#start".into());
+        let mut frame = serde_json::json!({"frameTree": {"frame": {
+            "loaderId": "loader", "url": "https://example.org/form", "urlFragment": "#start"
+        }}});
+        assert!(approved_document_is_current(&frame, Some(&observed)));
+        frame["frameTree"]["frame"]["urlFragment"] = serde_json::json!("#confirm");
+        assert!(!approved_document_is_current(&frame, Some(&observed)));
+        frame["frameTree"]["frame"]["urlFragment"] = Value::Null;
+        assert!(!approved_document_is_current(&frame, Some(&observed)));
     }
 
     fn click(role: &str, name: &str) -> Action {

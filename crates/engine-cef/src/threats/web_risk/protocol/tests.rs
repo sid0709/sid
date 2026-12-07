@@ -136,11 +136,25 @@ impl Transport for Stream {
     }
 }
 
+fn fake_lookup(key: Zeroizing<String>, response: String) -> (Client, Arc<Mutex<Vec<u8>>>) {
+    let base = Url::parse("http://127.0.0.1").unwrap();
+    let mut client = Client::at(key, base);
+    let request = Arc::new(Mutex::new(Vec::new()));
+    let config = agent_config(ProxyRoute::Direct, Duration::from_secs(2));
+    client.lookup = ureq::Agent::with_parts(
+        config,
+        FakeServer {
+            request: request.clone(),
+            response: response.into_bytes(),
+        },
+        DefaultResolver::default(),
+    );
+    (client, request)
+}
+
 #[test]
 fn lookup_sends_four_prefix_bytes_and_keeps_the_key_out_of_the_url() {
-    let base = Url::parse("http://127.0.0.1").unwrap();
     let test_key = Zeroizing::new(format!("test-{}", std::process::id()));
-    let mut client = Client::at(test_key.clone(), base);
     let full = [0xFB; 32];
     let prefix = &full[..4];
     let encoded = URL_SAFE.encode(prefix);
@@ -154,15 +168,7 @@ fn lookup_sends_four_prefix_bytes_and_keeps_the_key_out_of_the_url() {
         body.len(),
         body
     );
-    let request = Arc::new(Mutex::new(Vec::new()));
-    client.lookup = ureq::Agent::with_parts(
-        ureq::Agent::config_builder().proxy(None).build(),
-        FakeServer {
-            request: request.clone(),
-            response: response.into_bytes(),
-        },
-        DefaultResolver::default(),
-    );
+    let (client, request) = fake_lookup(test_key.clone(), response);
 
     let results = client.search(ThreatType::Malware, prefix).unwrap();
     assert_eq!(results.minimum_wait, 5);
@@ -178,4 +184,24 @@ fn lookup_sends_four_prefix_bytes_and_keeps_the_key_out_of_the_url() {
         head.to_lowercase()
             .contains(&format!("x-goog-api-key: {}", test_key.as_str()))
     );
+}
+
+#[test]
+fn redirect_cannot_send_the_key_to_a_second_origin() {
+    let key = Zeroizing::new(format!("test-{}", std::process::id()));
+    let (client, request) = fake_lookup(
+        key,
+        "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:9099/redirect-target\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into(),
+    );
+    assert!(matches!(
+        client.search(ThreatType::Malware, &[1; 4]),
+        Err(Problem::Network)
+    ));
+    let bytes = request.lock().unwrap();
+    let head = std::str::from_utf8(&bytes).unwrap();
+    assert_eq!(
+        head.lines().filter(|line| line.starts_with("GET ")).count(),
+        1
+    );
+    assert!(!head.contains("redirect-target"));
 }

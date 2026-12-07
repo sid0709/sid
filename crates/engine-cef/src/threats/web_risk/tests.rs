@@ -1,6 +1,29 @@
 use super::*;
 
 #[test]
+fn disabling_or_replacing_a_provider_discards_a_match_already_read_from_it() {
+    let shared = Arc::new(Shared::new());
+    let (sender, receiver) = mpsc::channel();
+    let pending = Pending {
+        receiver: Mutex::new(receiver),
+        shared: shared.clone(),
+    };
+    sender
+        .send(Some(Match {
+            threat: Threat::Malware,
+            expires: now() + 60,
+        }))
+        .unwrap();
+    let matched = pending.poll().unwrap().unwrap();
+    assert_eq!(matched.threat, Threat::Malware);
+    assert!(pending.deliver(|| true));
+
+    shared.stop();
+    assert!(!pending.deliver(|| panic!("stopped provider must not publish a warning")));
+    assert!(pending.poll().unwrap().is_none());
+}
+
+#[test]
 fn negative_prefix_cache_does_not_override_an_expired_positive() {
     let entry = SearchResults {
         hits: vec![([1; 32], 100)],

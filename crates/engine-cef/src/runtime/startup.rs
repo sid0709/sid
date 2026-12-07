@@ -430,4 +430,39 @@ mod tests {
         second.close_all();
         assert!(!Rc::ptr_eq(&runtime.incognito_context(0), &closing_group));
     }
+
+    #[test]
+    fn web_risk_configuration_is_scoped_to_regular_profiles() {
+        let runtime = Runtime(Rc::new(RuntimeState::default()));
+        let regular = runtime
+            .engine(Storage::Default)
+            .unwrap()
+            .web_risk()
+            .unwrap();
+        let same = runtime
+            .engine(Storage::Profile(0))
+            .unwrap()
+            .web_risk()
+            .unwrap();
+        // Use a distinct profile network without creating CEF strings before initialization.
+        let other_group = Rc::new(context::ContextGroup::global(
+            runtime.network(7),
+            Arc::default(),
+            std::path::PathBuf::new(),
+        ));
+        let other = Engine::with_context(runtime.clone(), other_group, false)
+            .web_risk()
+            .unwrap();
+        assert!(regular.begin_configuration(true));
+        assert!(!same.begin_configuration(true));
+        assert!(other.begin_configuration(true));
+        for storage in [
+            Storage::Guest,
+            Storage::Incognito(0),
+            Storage::Incognito(7),
+            Storage::Tor,
+        ] {
+            assert!(runtime.engine(storage).unwrap().web_risk().is_none());
+        }
+    }
 }

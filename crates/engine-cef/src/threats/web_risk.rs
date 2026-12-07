@@ -249,6 +249,16 @@ impl Pending {
             .map_err(|_| TryRecvError::Disconnected)?
             .try_recv()
     }
+
+    /// Recheck after polling and order warning publication against provider shutdown.
+    pub(super) fn deliver(&self, publish: impl FnOnce() -> bool) -> bool {
+        let _delivery = self
+            .shared
+            .delivery
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        self.shared.active.load(Ordering::Acquire) && publish()
+    }
 }
 
 struct Lookup {
@@ -259,9 +269,27 @@ struct Lookup {
 
 struct Shared {
     active: AtomicBool,
+    delivery: Mutex<()>,
     lists: RwLock<[Arc<List>; 2]>,
     issue: Mutex<Option<Problem>>,
     search_issue: Mutex<Option<Problem>>,
+}
+
+impl Shared {
+    fn new() -> Self {
+        Self {
+            active: AtomicBool::new(true),
+            delivery: Mutex::new(()),
+            lists: RwLock::new([Arc::default(), Arc::default()]),
+            issue: Mutex::new(None),
+            search_issue: Mutex::new(None),
+        }
+    }
+
+    fn stop(&self) {
+        let _delivery = self.delivery.lock().unwrap_or_else(|err| err.into_inner());
+        self.active.store(false, Ordering::Release);
+    }
 }
 
 struct Provider {
@@ -276,12 +304,7 @@ impl Provider {
         folder: PathBuf,
         route: Arc<Mutex<ProxyRoute>>,
     ) -> Result<Self, Problem> {
-        let shared = Arc::new(Shared {
-            active: AtomicBool::new(true),
-            lists: RwLock::new([Arc::default(), Arc::default()]),
-            issue: Mutex::new(None),
-            search_issue: Mutex::new(None),
-        });
+        let shared = Arc::new(Shared::new());
         let (lookups, requests) = mpsc::sync_channel(16);
         let searching = shared.clone();
         let search_route = route.clone();
@@ -343,7 +366,7 @@ impl Provider {
 
 impl Drop for Provider {
     fn drop(&mut self) {
-        self.shared.active.store(false, Ordering::Release);
+        self.shared.stop();
         self.updater.unpark();
     }
 }
