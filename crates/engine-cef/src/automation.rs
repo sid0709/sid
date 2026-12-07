@@ -3,12 +3,14 @@
 mod annotate;
 mod interaction;
 mod limits;
+mod session;
 mod translation;
 
 pub use annotate::AnnotateRequest;
 pub use interaction::PageInteraction;
 pub use limits::LimitRequest;
 pub(crate) use limits::commands as limit_commands;
+pub use session::SessionCall;
 pub use translation::TranslationRequest;
 
 use std::{
@@ -33,6 +35,8 @@ pub enum PageRequest {
     Limit(LimitRequest),
     /// A command to the script that paints the page's highlights.
     Annotate(AnnotateRequest),
+    /// An API call made from inside a page of the site it goes to, with the profile's own session.
+    Session(SessionCall),
     Screenshot,
     LassoPicture {
         x: f64,
@@ -111,6 +115,7 @@ impl PageRequest {
             Self::Interact(request) => request.protocol(),
             Self::Limit(request) => request.protocol(),
             Self::Annotate(request) => request.protocol(),
+            Self::Session(call) => call.protocol(),
             Self::Frame => ("Page.getFrameTree", json!({})),
             Self::UserAgent(agent) => (
                 "Emulation.setUserAgentOverride",

@@ -118,6 +118,7 @@ impl Run {
             tab,
             tab_set: None,
             research: Vec::new(),
+            session: None,
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,

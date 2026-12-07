@@ -14,10 +14,13 @@ pub(super) fn read(
     let profile = options.profile.clone();
     let language = options.language.clone();
     let (goal, autonomy) = (task.goal.clone(), task.autonomy);
+    // The sheet is told which tools the run has: one that reaches the site the request names gives what
+    // the site's pages give, so the run need not start on that site.
+    let tools = task.tools.clone();
     let conversation = conversation.to_owned();
     let in_force = carried.map(intake::in_force).unwrap_or_default();
     thread::spawn(move || {
-        let sheet = intake::understand_in_language(
+        let sheet = intake::understand_with_tools(
             &model,
             &goal,
             &profile,
@@ -26,6 +29,7 @@ pub(super) fn read(
             &in_force,
             autonomy,
             &language,
+            &tools,
         )
         .map_err(|error| phrase("The request could not be understood: {}", &[&error]));
         let _ = sent.send(sheet);

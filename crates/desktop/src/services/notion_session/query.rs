@@ -1,0 +1,151 @@
+//! `notion_query`: the rows of a database.
+
+use serde_json::{Map, Value, json};
+
+use super::{
+    api::{Fetcher, missing, not_visible, query_collection_body},
+    args::{notion_id, optional_text, page_url},
+    filter::parse_filter,
+    records::{Records, block_type},
+    richtext::{Stats, title_of, to_markdown},
+};
+
+const ROWS: u64 = 25;
+const ROWS_WITH_FILTER: u64 = 100;
+
+pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> {
+    let id = notion_id(args, "data_source_id")?;
+    // Rows are not paged: a cursor has nothing to continue, and is taken so it does not stop a caller.
+    optional_text(args, "cursor", 500)?;
+    let filter = parse_filter(args.get("filter"))?;
+    let limit = if filter.is_some() {
+        ROWS_WITH_FILTER
+    } else {
+        ROWS
+    };
+    let mut records = Records::default();
+    fetcher.sync_into(&mut records, &[("block", &id)])?;
+    if records.alive_block(&id).is_none() {
+        // Not a block: it may be the ID of a collection. A database's own ID takes the first
+        // request only, the one shape of this kind that has been seen to work.
+        fetcher.sync_into(&mut records, &[("collection", &id)])?;
+    }
+    let (collection, view) = resolve(fetcher, &mut records, &id)?;
+    let response = fetcher.post(
+        "queryCollection",
+        &query_collection_body(&collection, &view, limit),
+    )?;
+    let result = &response["result"];
+    let reducer = &result["reducerResults"]["collection_group_results"];
+    let ids = reducer["blockIds"]
+        .as_array()
+        .or_else(|| result["blockIds"].as_array())
+        .ok_or_else(|| {
+            missing(
+                "queryCollection",
+                "result.reducerResults.collection_group_results.blockIds",
+                &response,
+            )
+        })?;
+    records.absorb(&response["recordMap"]);
+    let schema = records
+        .collection(&collection)
+        .map(|collection| collection["schema"].clone());
+    let mut rows = Vec::new();
+    for row_id in ids.iter().filter_map(Value::as_str) {
+        let Some(block) = records.alive_block(row_id) else {
+            continue;
+        };
+        let fields = fields_of(block, schema.as_ref(), &records);
+        if filter
+            .as_ref()
+            .is_some_and(|filter| !filter.passes(&fields))
+        {
+            continue;
+        }
+        rows.push(json!({
+            "id": row_id,
+            "title": title_of(block, &records),
+            "properties": fields,
+            "url": page_url(row_id),
+        }));
+    }
+    let total = reducer["total"]
+        .as_u64()
+        .or_else(|| result["total"].as_u64());
+    let more = reducer["hasMore"].as_bool() == Some(true)
+        || [total, result["sizeHint"].as_u64()]
+            .into_iter()
+            .flatten()
+            .any(|count| count > ids.len() as u64);
+    let mut out = json!({ "rows": rows, "next_cursor": null });
+    if let Some(total) = total {
+        out["total"] = json!(total);
+    }
+    if more {
+        let applied = if filter.is_some() {
+            " The filter was applied to those rows only."
+        } else {
+            ""
+        };
+        out["note"] = json!(format!(
+            "Only the first {} rows were read.{applied}",
+            ids.len()
+        ));
+    }
+    Ok(out)
+}
+
+/// The collection and the view to read it through, from a database block's ID, or from a
+/// collection's ID (whose parent is the database block).
+fn resolve(
+    fetcher: &Fetcher<'_>,
+    records: &mut Records,
+    id: &str,
+) -> Result<(String, String), String> {
+    let mut collection = id.to_owned();
+    let mut database = id.to_owned();
+    if records.alive_block(id).is_none() {
+        let parent = records
+            .collection(id)
+            .and_then(|found| found["parent_id"].as_str())
+            .ok_or_else(|| not_visible("database", id))?
+            .to_owned();
+        fetcher.sync_into(records, &[("block", &parent)])?;
+        database = parent;
+    }
+    let block = records
+        .alive_block(&database)
+        .ok_or_else(|| not_visible("database", &database))?;
+    let kind = block_type(block);
+    if !matches!(kind, "collection_view" | "collection_view_page") {
+        return Err(format!(
+            "{id} is a {kind} block, not a database. Give the ID of the database page."
+        ));
+    }
+    if let Some(found) = block["collection_id"]
+        .as_str()
+        .or_else(|| block["format"]["collection_pointer"]["id"].as_str())
+    {
+        collection = found.to_owned();
+    }
+    let view = block["view_ids"][0]
+        .as_str()
+        .ok_or("The database has no view to read its rows through.")?;
+    Ok((collection, view.to_owned()))
+}
+
+/// A row's fields by the names its collection gives them, as Markdown text; empty ones left out.
+fn fields_of(block: &Value, schema: Option<&Value>, records: &Records) -> Map<String, Value> {
+    let mut fields = Map::new();
+    for (key, rich) in block["properties"].as_object().into_iter().flatten() {
+        let name = schema
+            .and_then(|schema| schema[key.as_str()]["name"].as_str())
+            .unwrap_or(key);
+        let text = to_markdown(rich, records, &mut Stats::default());
+        if !text.trim().is_empty() {
+            fields.insert(name.to_owned(), Value::String(text));
+        }
+    }
+    fields
+}

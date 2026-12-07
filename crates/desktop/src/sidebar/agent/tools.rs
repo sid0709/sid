@@ -1,21 +1,38 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use serde_json::Value;
 use sid_harness::{ports::ToolPort, resource::ResourceKind, tools::Tool};
 
+use super::session::Channel;
 use crate::{
     private_data::{RecordKind, Store},
-    services::{Action, Output},
+    services::{Action, Output, notion_session},
 };
 
 pub(super) struct Tools {
     store: Option<Store>,
     targets: HashMap<String, Target>,
+    /// The person's own Notion session, when the profile holds one (`session.rs`).
+    notion: Option<Arc<Channel>>,
 }
 
 enum Target {
     Google(String, &'static str),
     Mcp(String, String),
+    /// A tool of the signed-in Notion session, by its name.
+    Notion(String),
+}
+
+/// How a Notion tool is titled for the person, by its name.
+fn notion_title(name: &str) -> &'static str {
+    match name {
+        "notion_search" => "Notion · search pages",
+        "notion_page" => "Notion · read a page",
+        "notion_query" => "Notion · read database rows",
+        "notion_create_page" => "Notion · create a page",
+        "notion_insert" => "Notion · add to a page",
+        _ => "Notion",
+    }
 }
 
 impl Tools {
@@ -23,6 +40,7 @@ impl Tools {
         let mut tools = Self {
             store,
             targets: HashMap::new(),
+            notion: None,
         };
         let mut catalog = Vec::new();
         let Some(store) = &tools.store else {
@@ -91,8 +109,66 @@ impl Tools {
     }
 }
 
+/// The most of a readback's Markdown a write's answer repeats: the answer says whether it was verified, and
+/// the model reads the page itself to see more.
+const READBACK_CHARS: usize = 1200;
+
+/// A Notion answer as the model reads it. A page's Markdown comes as it is, after its fields, rather than
+/// as a JSON string full of escapes: the run keeps only the first part of a long answer, so every
+/// character of the page counts.
+fn present(reply: &Value) -> Result<String, String> {
+    let mut fields = reply.clone();
+    let body = fields
+        .as_object_mut()
+        .and_then(|fields| fields.remove("markdown"))
+        .and_then(|markdown| markdown.as_str().map(str::to_owned));
+    if let Some(markdown) = fields["readback"]["markdown"].as_str().map(str::to_owned)
+        && markdown.chars().count() > READBACK_CHARS
+    {
+        let kept: String = markdown.chars().take(READBACK_CHARS).collect();
+        let more = markdown.chars().count() - READBACK_CHARS;
+        fields["readback"]["markdown"] = Value::String(format!("{kept}… ({more} more characters)"));
+    }
+    let head = serde_json::to_string_pretty(&fields)
+        .map_err(|_| "Could not read the Notion response.".to_owned())?;
+    Ok(match body {
+        Some(markdown) => format!("{head}\n\nMarkdown of the page:\n{markdown}"),
+        None => head,
+    })
+}
+
+impl Tools {
+    /// Adds the tools of the person's signed-in Notion session, which need no token, store or setup:
+    /// the session is the profile's own, and `channel` makes the calls from a hidden page.
+    pub(super) fn with_notion_session(&mut self, channel: Arc<Channel>) -> Vec<Tool> {
+        self.notion = Some(channel);
+        notion_session::catalog()
+            .into_iter()
+            .map(|(name, details)| {
+                let id = format!("notion-session-{}", name.trim_start_matches("notion_"));
+                let mut description = details.description;
+                if let Some(schema) = &details.input_schema {
+                    description.push_str(&format!(" Input schema: {schema}"));
+                }
+                let title = notion_title(&name).to_owned();
+                self.targets.insert(id.clone(), Target::Notion(name));
+                Tool {
+                    id,
+                    title,
+                    description,
+                    kind: ResourceKind::App,
+                }
+            })
+            .collect()
+    }
+}
+
 impl ToolPort for Tools {
     fn approved_read(&self, tool: &Tool) -> bool {
+        if let Some(Target::Notion(name)) = self.targets.get(&tool.id) {
+            // Reads of the person's own pages through their own session need no question; a write asks.
+            return self.notion.is_some() && notion_session::is_read(name);
+        }
         let (Some(store), Some(Target::Mcp(id, name))) = (&self.store, self.targets.get(&tool.id))
         else {
             return false;
@@ -101,6 +177,14 @@ impl ToolPort for Tools {
     }
 
     fn call(&self, tool: &Tool, arguments: Value) -> Result<String, String> {
+        if let Some(Target::Notion(name)) = self.targets.get(&tool.id) {
+            let channel = self
+                .notion
+                .as_ref()
+                .ok_or("The signed-in Notion session is unavailable in this run.")?;
+            let reply = notion_session::call(channel.as_ref(), name, &arguments)?;
+            return present(&reply);
+        }
         let store = self
             .store
             .as_ref()
@@ -120,7 +204,9 @@ impl ToolPort for Tools {
                 tool: name.clone(),
                 arguments,
             },
-            None => return Err("The tool is unavailable in this run.".into()),
+            Some(Target::Notion(_)) | None => {
+                return Err("The tool is unavailable in this run.".into());
+            }
         };
         match action.perform(store)? {
             Output::Data { text, .. } => Ok(text),
@@ -128,3 +214,6 @@ impl ToolPort for Tools {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

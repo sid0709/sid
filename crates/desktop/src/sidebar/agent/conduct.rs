@@ -392,6 +392,12 @@ fn offer(tools: &[Tool]) -> Vec<String> {
     if has("calendar-") {
         lines.push(route::OFFER_CALENDAR.to_owned());
     }
+    if has("notion-session-") {
+        lines.push(format!(
+            "search and read the person's Notion pages through their own signed-in browser, with no page opened, and write to them; a write {}",
+            route::ASKS_FIRST
+        ));
+    }
     let others: Vec<_> = tools
         .iter()
         .filter(|tool| tool.kind == ResourceKind::Mcp)

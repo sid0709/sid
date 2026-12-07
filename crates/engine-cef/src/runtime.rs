@@ -18,6 +18,7 @@ mod pages;
 mod performance;
 mod preferences;
 mod security;
+mod session;
 mod shutdown;
 mod split;
 mod startup;
