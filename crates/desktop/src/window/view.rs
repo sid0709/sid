@@ -13,6 +13,14 @@ use super::{BrowserWindow, rail_peek::flyout_shown};
 impl Render for BrowserWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
         self.publish_internal_pages(cx);
+        // The window shows something other than the browser: a toolbar menu's panel goes.
+        #[cfg(target_os = "macos")]
+        if self.private_lock.locked()
+            || self.web_app.is_some()
+            || (self.full_agent && self.agent.is_some())
+        {
+            self.menu_panel.sync(None, window, cx);
+        }
         if self.private_lock.locked() {
             return with_debugging_banner(self.lock_screen(cx));
         }
@@ -29,6 +37,20 @@ impl Render for BrowserWindow {
 }
 
 impl BrowserWindow {
+    /// The colors of the window's chrome: the theme's, with the profile's accent and tint, and a
+    /// private window's own canvas.
+    pub(crate) fn chrome_palette(&self) -> crate::lively::Palette {
+        let mut palette = chrome::palette(self.is_light());
+        let private = self.kind.is_private();
+        palette.accent = self.profile.accent.filter(|_| !private);
+        if private {
+            palette.canvas = 0x1d1d24;
+        } else if let Some(tint) = &self.profile.preferences.theme_tint {
+            palette.canvas = tint.canvas_color(palette.canvas, self.is_light());
+        }
+        palette
+    }
+
     pub(crate) fn uses_horizontal_tabs(&self, width: f32) -> bool {
         self.profile.horizontal_tabs || width - self.sidebar.width(width) < 622.
     }
@@ -39,14 +61,8 @@ impl BrowserWindow {
         let (sidebar_progress, sidebar_moving) = self.sidebar.motion();
         let sidebar_expanded = self.sidebar.expanded_width(width);
         let sidebar_width = sidebar_expanded * sidebar_progress;
-        let mut palette = chrome::palette(self.is_light());
+        let palette = self.chrome_palette();
         let private = self.kind.is_private();
-        palette.accent = self.profile.accent.filter(|_| !private);
-        if private {
-            palette.canvas = 0x1d1d24;
-        } else if let Some(tint) = &self.profile.preferences.theme_tint {
-            palette.canvas = tint.canvas_color(palette.canvas, self.is_light());
-        }
         let horizontal = self.uses_horizontal_tabs(width);
         let mode = RailMode::of(&self.profile, horizontal);
         let (rail_width, moving) = if horizontal {
@@ -84,7 +100,22 @@ impl BrowserWindow {
                 super::tab_preview_card::render(self, preview, window, palette, horizontal)
             })
         };
-        if page_popup.is_none() && preview.is_none() && !flyout {
+        // On macOS a toolbar menu is a panel of its own, over the window and past its edges, so
+        // that its bottom edge does not cut the menu off; the window only closes it when pressed.
+        #[cfg(target_os = "macos")]
+        let in_panel =
+            self.menu_panel.usable() && page_popup.is_some_and(|popup| popup.toolbar_menu());
+        #[cfg(not(target_os = "macos"))]
+        let in_panel = false;
+        #[cfg(target_os = "macos")]
+        {
+            let menu = page_popup.filter(|_| in_panel).map(|popup| {
+                let placement = popup::toolbar::placement(self, popup, toolbar_right, horizontal);
+                (popup, placement)
+            });
+            self.menu_panel.sync(menu, window, cx);
+        }
+        if page_popup.filter(|_| !in_panel).is_none() && preview.is_none() && !flyout {
             self.viewport.clear_overlay();
         }
         let root = self
@@ -199,6 +230,9 @@ impl BrowserWindow {
                         cx,
                     )
                     .into_any_element()
+                } else if popup.toolbar_menu() && in_panel {
+                    popup::toolbar::press_outside(self, popup, toolbar_right, horizontal, cx)
+                        .into_any_element()
                 } else if popup.toolbar_menu() {
                     popup::toolbar::overlay(
                         self,

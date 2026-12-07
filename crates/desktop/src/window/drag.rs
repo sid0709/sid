@@ -12,7 +12,9 @@
 //! the window was held by when the pointer crossed to a display of another scale, and the window
 //! ended up under a different part of the pointer. Sid keeps how far the pointer was from the
 //! window's corner when it was pressed, in the screen's own points, and puts the window that far
-//! from the pointer for as long as the button is down.
+//! from the pointer for as long as the button is down: once a frame of the display the window is
+//! on, from a display link. A timer that kept to no display moved the window by uneven steps on a
+//! 120 Hz screen, one frame one step and the next two, and the window shook under the pointer.
 //!
 //! Where the platform moves windows by itself (Windows reads a handle as the title bar) the press
 //! is left to it.
@@ -28,23 +30,26 @@ pub(crate) fn handle() -> Div {
         .on_mouse_down(MouseButton::Left, press)
 }
 
-fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
+fn press(event: &MouseDownEvent, window: &mut Window, _: &mut App) {
     if event.click_count >= 2 {
+        // The first press of the two began a drag; the window it held is about to change size.
+        #[cfg(target_os = "macos")]
+        macos::cancel();
         window.titlebar_double_click();
     } else {
-        begin(window, cx);
+        begin(window);
     }
 }
 
 /// Starts moving the window with the pointer, for the press being handled.
 #[cfg(target_os = "macos")]
-fn begin(window: &Window, cx: &mut App) {
-    macos::begin(window, cx);
+fn begin(window: &Window) {
+    macos::begin(window);
 }
 
 /// Starts moving the window with the pointer, for the press being handled.
 #[cfg(not(target_os = "macos"))]
-fn begin(window: &Window, _: &mut App) {
+fn begin(window: &Window) {
     window.start_window_move();
 }
 
@@ -77,24 +82,28 @@ mod macos {
     #![allow(unexpected_cfgs)]
 
     use std::{
-        sync::{
-            Mutex, Once,
-            atomic::{AtomicU64, Ordering},
-        },
-        time::Duration,
+        cell::RefCell,
+        sync::{Mutex, Once, OnceLock},
     };
 
     use cocoa::{
-        base::id,
+        base::{id, nil},
         foundation::{NSPoint, NSRect},
     };
-    use gpui::{App, Window};
+    use gpui::Window;
     use objc::{
-        class, msg_send,
-        runtime::{BOOL, Class, Imp, NO, Object, Sel, class_addMethod, object_getClass},
+        class,
+        declare::ClassDecl,
+        msg_send,
+        runtime::{BOOL, Class, Imp, NO, Object, Sel, YES, class_addMethod, object_getClass},
         sel, sel_impl,
     };
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    #[link(name = "Foundation", kind = "framework")]
+    unsafe extern "C" {
+        static NSRunLoopCommonModes: id;
+    }
 
     /// The addresses of the views of the windows that move by their handles only.
     static ADOPTED: Mutex<Vec<usize>> = Mutex::new(Vec::new());
@@ -150,43 +159,193 @@ mod macos {
         unsafe { msg_send![super(this, class!(NSView)), mouseDownCanMoveWindow] }
     }
 
-    /// How often the window is put where the pointer wants it, a little under a display frame.
-    const TICK: Duration = Duration::from_millis(6);
+    /// How often the window follows the pointer where the system has no display link (before
+    /// macOS 14): as often as a fast display shows a frame.
+    const TIMER_INTERVAL: f64 = 1.0 / 120.0;
 
-    /// Counts the drags, so that a new press ends the one before it.
-    static DRAGS: AtomicU64 = AtomicU64::new(0);
+    /// `CAFrameRateRange`: the rates a display link may run at, in frames a second.
+    #[repr(C)]
+    struct FrameRateRange {
+        minimum: f32,
+        maximum: f32,
+        preferred: f32,
+    }
+
+    /// A drag of a window by one of its handles, from the press to the release of the button.
+    struct Drag {
+        /// The window, retained until the drag ends.
+        window: id,
+        /// How far the pointer was from the window's corner when it was pressed.
+        grab: (f64, f64),
+        /// Where the pointer was pressed. The window stays put until the pointer leaves it, so
+        /// that a click, and the first press of a double click, does not move it.
+        press: (f64, f64),
+        /// The pointer has left where it was pressed.
+        moving: bool,
+        /// The display link, or before macOS 14 the timer, that moves the window; retained.
+        clock: id,
+    }
+
+    thread_local! {
+        /// The drag going on. There is one pointer, so there is one drag at most.
+        static DRAG: RefCell<Option<Drag>> = const { RefCell::new(None) };
+    }
 
     /// Starts moving the window with the pointer, for the press that is being handled.
     ///
-    /// The window is not moved here: moving it tells gpui, which is busy with this press. A task
-    /// does it between presses, until the button is let go.
-    pub(super) fn begin(window: &Window, cx: &mut App) {
+    /// The window is not moved here but once a frame of the display it is on, where the display
+    /// link calls [`tick`], until the button is let go. Each frame then takes one step, the
+    /// pointer's way since the frame before, and the window keeps to the pointer.
+    pub(super) fn begin(window: &Window) {
+        cancel();
         let Some(ns_view) = view(window) else {
             return;
         };
         // SAFETY: This runs in the handling of a press, on the main thread, with the window's own
-        // view.
-        let Some(grab) = (unsafe { grab(ns_view) }) else {
+        // view. The window is retained for as long as the drag holds it.
+        unsafe {
+            let ns_window: id = msg_send![ns_view, window];
+            if ns_window.is_null() {
+                return;
+            }
+            let frame: NSRect = msg_send![ns_window, frame];
+            let press = pointer();
+            let clock = clock(ns_window);
+            if clock.is_null() {
+                return;
+            }
+            let _: id = msg_send![ns_window, retain];
+            DRAG.set(Some(Drag {
+                window: ns_window,
+                grab: (press.x - frame.origin.x, press.y - frame.origin.y),
+                press: (press.x, press.y),
+                moving: false,
+                clock,
+            }));
+        }
+    }
+
+    /// Ends the drag going on, if there is one.
+    pub(super) fn cancel() {
+        if let Some(drag) = DRAG.take() {
+            // SAFETY: On the main thread, with the clock and the window the drag retained.
+            unsafe { end(drag) };
+        }
+    }
+
+    /// Stops the drag's clock and lets go of what it held. They are let go of when the current
+    /// autorelease pool drains, not at once: this may run inside the clock's own call.
+    unsafe fn end(drag: Drag) {
+        unsafe {
+            let _: () = msg_send![drag.clock, invalidate];
+            let _: id = msg_send![drag.clock, autorelease];
+            let _: id = msg_send![drag.window, autorelease];
+        }
+    }
+
+    /// One frame of a drag: the window goes where the pointer wants it, or the drag ends with the
+    /// release of the button.
+    extern "C" fn tick(_: &Object, _: Sel, _: id) {
+        if !left_button_down() {
+            cancel();
             return;
-        };
-        let drag = DRAGS.fetch_add(1, Ordering::SeqCst) + 1;
-        window
-            .spawn(cx, async move |cx| {
-                loop {
-                    cx.background_executor().timer(TICK).await;
-                    if DRAGS.load(Ordering::SeqCst) != drag || !left_button_down() {
-                        break;
+        }
+        // SAFETY: The display link and the timer call on the main thread, from its run loop,
+        // outside the handling of any event; the window is the drag's, which retains it.
+        unsafe {
+            let pointer = pointer();
+            let held = DRAG.with_borrow_mut(|drag| {
+                let drag = drag.as_mut()?;
+                drag.moving = drag.moving || drag.press != (pointer.x, pointer.y);
+                drag.moving.then_some((drag.window, drag.grab))
+            });
+            if let Some((ns_window, grab)) = held {
+                follow(ns_window, pointer, grab);
+            }
+        }
+    }
+
+    /// The object the display link and the timer call. It lives as long as Sid.
+    fn target() -> id {
+        static TARGET: OnceLock<usize> = OnceLock::new();
+        *TARGET.get_or_init(|| {
+            let mut class = ClassDecl::new("SidWindowDragClock", class!(NSObject))
+                .expect("Sid registers its window drag clock class once");
+            // SAFETY: The method takes the display link or the timer that calls it, an object.
+            unsafe {
+                class.add_method(sel!(tick:), tick as extern "C" fn(&Object, Sel, id));
+            }
+            let class = class.register();
+            // SAFETY: A new object of a class just registered; it is never released.
+            let target: id = unsafe { msg_send![class, new] };
+            target as usize
+        }) as id
+    }
+
+    /// What moves the window: a display link, which calls once a frame of the display the window
+    /// is on and goes with the window to another display, or before macOS 14, which has none, a
+    /// timer. Retained; nil if neither could be made.
+    unsafe fn clock(ns_window: id) -> id {
+        unsafe {
+            let target = target();
+            let action = sel!(tick:);
+            let run_loop: id = msg_send![class!(NSRunLoop), mainRunLoop];
+            let has_link: BOOL =
+                msg_send![ns_window, respondsToSelector: sel!(displayLinkWithTarget:selector:)];
+            if has_link == YES {
+                let link: id = msg_send![ns_window, displayLinkWithTarget: target selector: action];
+                if !link.is_null() {
+                    let has_range: BOOL =
+                        msg_send![link, respondsToSelector: sel!(setPreferredFrameRateRange:)];
+                    if has_range == YES {
+                        // As fast as the fastest display: a ProMotion screen may otherwise show
+                        // the window at half its rate while the pointer moves at the full one.
+                        let fastest = fastest_display() as f32;
+                        let range = FrameRateRange {
+                            minimum: 30.0_f32.min(fastest),
+                            maximum: fastest,
+                            preferred: fastest,
+                        };
+                        let _: () = msg_send![link, setPreferredFrameRateRange: range];
                     }
-                    // The window may be gone by now; its view is asked for again every time.
-                    let Ok(Some(ns_view)) = cx.update(|window, _| view(window)) else {
-                        break;
-                    };
-                    // SAFETY: A task of the foreground runs on the main thread, outside the
-                    // handling of any event, with the view of a window that was just seen alive.
-                    unsafe { follow(ns_view, grab) };
+                    let _: () =
+                        msg_send![link, addToRunLoop: run_loop forMode: NSRunLoopCommonModes];
+                    let _: id = msg_send![link, retain];
+                    return link;
                 }
-            })
-            .detach();
+            }
+            let timer: id = msg_send![class!(NSTimer),
+                timerWithTimeInterval: TIMER_INTERVAL
+                target: target
+                selector: action
+                userInfo: nil
+                repeats: YES];
+            if timer.is_null() {
+                return nil;
+            }
+            let _: () = msg_send![run_loop, addTimer: timer forMode: NSRunLoopCommonModes];
+            let _: id = msg_send![timer, retain];
+            timer
+        }
+    }
+
+    /// The most frames a second any display shows, and 60 where none says.
+    unsafe fn fastest_display() -> isize {
+        unsafe {
+            let screens: id = msg_send![class!(NSScreen), screens];
+            let count: usize = msg_send![screens, count];
+            let mut fastest = 60;
+            for index in 0..count {
+                let screen: id = msg_send![screens, objectAtIndex: index];
+                let says: BOOL =
+                    msg_send![screen, respondsToSelector: sel!(maximumFramesPerSecond)];
+                if says == YES {
+                    let rate: isize = msg_send![screen, maximumFramesPerSecond];
+                    fastest = fastest.max(rate);
+                }
+            }
+            fastest
+        }
     }
 
     fn left_button_down() -> bool {
@@ -200,28 +359,10 @@ mod macos {
         unsafe { msg_send![class!(NSEvent), mouseLocation] }
     }
 
-    /// How far the pointer is from the window's corner now.
-    unsafe fn grab(ns_view: id) -> Option<(f64, f64)> {
-        unsafe {
-            let ns_window: id = msg_send![ns_view, window];
-            if ns_window.is_null() {
-                return None;
-            }
-            let frame: NSRect = msg_send![ns_window, frame];
-            let pointer = pointer();
-            Some((pointer.x - frame.origin.x, pointer.y - frame.origin.y))
-        }
-    }
-
     /// Puts the window where the pointer is, the same distance from it as when it was pressed.
-    unsafe fn follow(ns_view: id, grab: (f64, f64)) {
+    unsafe fn follow(ns_window: id, pointer: NSPoint, grab: (f64, f64)) {
         unsafe {
-            let ns_window: id = msg_send![ns_view, window];
-            if ns_window.is_null() {
-                return;
-            }
             let frame: NSRect = msg_send![ns_window, frame];
-            let pointer = pointer();
             let top = top_of_screen(pointer);
             let wanted = origin(pointer.x, pointer.y, grab, frame.size.height, top);
             if wanted != (frame.origin.x, frame.origin.y) {

@@ -116,6 +116,22 @@ impl BrowserWindow {
         cx.notify();
     }
 
+    /// Opens the context menu `popup` where the pointer is now, for a row of a toolbar menu, which
+    /// goes. The pointer is asked of the system: the row may be in the menu's panel, outside this
+    /// window, which then knows nothing of the pointer.
+    pub(crate) fn show_context_at_pointer(
+        &mut self,
+        popup: Popup,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let position =
+            super::screen::pointer_in_window(window).unwrap_or_else(|| window.mouse_position());
+        self.dismiss_popup();
+        cx.notify();
+        self.show_context(popup, position, window, cx);
+    }
+
     pub(crate) fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dismiss_popup();
         // A page menu that is closed without an extension's entry having run leaves nothing

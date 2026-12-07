@@ -125,6 +125,9 @@ pub(crate) struct BrowserWindow {
     pub(crate) site_page: SitePage,
     pub(crate) context_submenu: Option<&'static str>,
     pub(crate) popup_anchor: Option<gpui::Point<gpui::Pixels>>,
+    /// The panel the toolbar menus are drawn in, over the window and past its edges.
+    #[cfg(target_os = "macos")]
+    pub(crate) menu_panel: crate::chrome::popup::toolbar::MenuPanels,
     /// Where the proxy's chip was last drawn: its card opens under it.
     pub(crate) proxy_chip: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
     /// The counts the open shield card shows, and when it was drawn with them.
@@ -284,6 +287,8 @@ impl BrowserWindow {
             site_page: SitePage::default(),
             context_submenu: None,
             popup_anchor: None,
+            #[cfg(target_os = "macos")]
+            menu_panel: Default::default(),
             proxy_chip: Default::default(),
             shield_counts: None,
             page_menu: PageMenu::default(),
@@ -365,6 +370,17 @@ impl BrowserWindow {
                 if !browser.kind.is_private() {
                     cx.global::<AgentHub>().touch();
                 }
+            } else if cfg!(target_os = "macos")
+                && browser.popup.is_some_and(|popup| popup.toolbar_menu())
+            {
+                // A toolbar menu is a panel of its own, over every window
+                // (`chrome/popup/toolbar/panel.rs`): it goes when the window is left, for the page
+                // or another app, as a menu of the system does. At once, as the window may not draw
+                // again soon: it may be going into the Dock.
+                browser.dismiss_popup();
+                #[cfg(target_os = "macos")]
+                browser.menu_panel.sync(None, window, cx);
+                cx.notify();
             }
         })
         .detach();
