@@ -133,23 +133,21 @@ impl Sidebar {
                     }),
             )
             .child(drag_handle().h_full().flex_1())
+            // What went wrong is most often looked for while a run is on or just after it
+            // failed, so the logs can be taken at any time.
+            .child(
+                glyph_button("sid-download-logs", "download-circle", palette)
+                    .on_click(cx.listener(|browser, _, _, cx| browser.download_agent_logs(cx))),
+            )
             .when(!self.has_run(), |row| {
                 row.child(
-                    text_button(
-                        "sid-agent-settings".into(),
-                        crate::locale::t("Settings").into(),
-                        palette,
-                    )
-                    .on_click(
-                        cx.listener(|browser, _, window, cx| {
-                            browser.open_agent_settings(window, cx)
-                        }),
-                    ),
-                )
-                .child(
                     glyph_button("sid-history", "history", palette).on_click(cx.listener(
                         |browser, _, _, cx| {
-                            browser.sidebar.history_open = !browser.sidebar.history_open;
+                            let open = !browser.sidebar.history_open;
+                            if open {
+                                browser.sidebar.refresh_history();
+                            }
+                            browser.sidebar.history_open = open;
                             cx.notify();
                         },
                     )),
@@ -404,32 +402,22 @@ impl Sidebar {
             .when(self.history.is_empty(), |menu| {
                 menu.child(div().p(px(7.)).child(crate::locale::t("No previous chats")))
             })
-            .children(
-                self.history
-                    .iter()
-                    .enumerate()
-                    .rev()
-                    .filter_map(|(index, (entries, _))| {
-                        let Entry::User(goal) = entries.first()? else {
-                            return None;
-                        };
-                        Some(
-                            div()
-                                .id(("sid-old-chat", index))
-                                .truncate()
-                                .px(px(8.))
-                                .py(px(7.))
-                                .rounded(px(7.))
-                                .cursor_pointer()
-                                .hover(|style| style.bg(rgb(palette.wash)))
-                                .child(super::first_line(goal))
-                                .on_click(cx.listener(move |browser, _, _, cx| {
-                                    browser.sidebar.restore_chat(index);
-                                    cx.notify();
-                                })),
-                        )
-                    }),
-            )
+            .children(self.history.iter().enumerate().map(|(index, chat)| {
+                let id = chat.id.clone();
+                div()
+                    .id(("sid-old-chat", index))
+                    .truncate()
+                    .px(px(8.))
+                    .py(px(7.))
+                    .rounded(px(7.))
+                    .cursor_pointer()
+                    .hover(|style| style.bg(rgb(palette.wash)))
+                    .child(chat.title.clone())
+                    .on_click(cx.listener(move |browser, _, _, cx| {
+                        browser.sidebar.restore_chat(&id);
+                        cx.notify();
+                    }))
+            }))
     }
 }
 

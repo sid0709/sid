@@ -258,7 +258,8 @@ fn trim(folder: &Path) {
         return;
     }
     aged.sort();
-    for (_, id) in aged.into_iter().take(aged.len().saturating_sub(KEPT)) {
+    let extra = aged.len() - KEPT;
+    for (_, id) in aged.into_iter().take(extra) {
         let _ = fs::remove_file(folder.join(format!("{id}.{EXTENSION}")));
     }
 }
@@ -344,7 +345,11 @@ mod tests {
     fn only_the_latest_chats_are_kept() {
         let folder = tempfile::tempdir().unwrap();
         for index in 0..KEPT + 5 {
-            save(folder.path(), &chat(&format!("{index}-aa"), index as u64, "Task")).unwrap();
+            save(
+                folder.path(),
+                &chat(&format!("{index}-aa"), index as u64, "Task"),
+            )
+            .unwrap();
         }
         assert_eq!(chat_files(folder.path()).count(), KEPT);
     }
@@ -357,7 +362,10 @@ mod tests {
             "a task that waits for a key is asked again"
         );
         assert_eq!(
-            Entry::Reply("Hi".into()).kept().map(Kept::entry).map(|entry| matches!(entry, Entry::Reply(text) if text == "Hi")),
+            Entry::Reply("Hi".into())
+                .kept()
+                .map(Kept::entry)
+                .map(|entry| matches!(entry, Entry::Reply(text) if text == "Hi")),
             Some(true)
         );
     }

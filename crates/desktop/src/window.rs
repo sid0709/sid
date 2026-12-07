@@ -239,7 +239,15 @@ impl BrowserWindow {
             profile.use_private_defaults();
         }
         let address = cx.new(|cx| AddressBar::new(cx, visible_address(&tabs)));
-        let sidebar = Sidebar::new(cx);
+        let mut sidebar = Sidebar::new(cx);
+        // The agent's chats are kept with the profile, and not at all in a private window.
+        sidebar.keep_in(
+            session_file
+                .as_deref()
+                .and_then(std::path::Path::parent)
+                .filter(|_| !kind.is_private())
+                .map(|folder| folder.join("agent-chats")),
+        );
         // The window moves by its handles, which Sid follows itself; nothing pressed in it is to
         // take it along, a tab being dragged least of all.
         drag::pin(window);

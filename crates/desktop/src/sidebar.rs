@@ -4,6 +4,8 @@ pub(crate) mod composer;
 mod draft;
 mod events;
 mod key_card;
+mod logs;
+mod saved;
 mod selection;
 mod sources;
 mod tools;
@@ -87,8 +89,16 @@ pub(crate) struct Sidebar {
     runs: u64,
     /// The cards of the chat that are answered later, counted.
     cards: u64,
-    history: Vec<(Vec<Entry>, Chat)>,
+    /// The chats kept on disk, the latest first, as the clock menu lists them (not the one on
+    /// screen).
+    history: Vec<saved::Summary>,
     history_open: bool,
+    /// Where this profile keeps its chats; none in a private window, which keeps nothing.
+    chats: Option<std::path::PathBuf>,
+    /// The file of the chat on screen, once it has one.
+    chat_id: Option<String>,
+    /// When the chat on screen began, in seconds since 1970; zero while it is empty.
+    started: u64,
     scroll: ScrollHandle,
     composer: composer::Composer,
     /// Whether there is a key to call a model with, as last looked.
@@ -120,6 +130,9 @@ impl Sidebar {
             cards: 0,
             history: Vec::new(),
             history_open: false,
+            chats: None,
+            chat_id: None,
+            started: 0,
             scroll: ScrollHandle::new(),
             composer: composer::Composer::new(cx),
             has_key: false,
@@ -189,34 +202,97 @@ impl Sidebar {
         {
             return;
         }
+        let kept = matches!(entry, Entry::User(_) | Entry::Reply(_) | Entry::Sources(_));
         self.transcript.push(entry);
         self.scroll.scroll_to_bottom();
+        if kept {
+            self.keep();
+        }
+    }
+
+    /// Where this profile's chats are kept, or none; the list of earlier chats is read from it.
+    pub(crate) fn keep_in(&mut self, folder: Option<std::path::PathBuf>) {
+        self.chats = folder;
+        self.refresh_history();
+    }
+
+    /// Reads the list of earlier chats again, without the one on screen.
+    fn refresh_history(&mut self) {
+        self.history = match &self.chats {
+            Some(folder) => saved::list(folder)
+                .into_iter()
+                .filter(|chat| Some(&chat.id) != self.chat_id.as_ref())
+                .collect(),
+            None => Vec::new(),
+        };
+    }
+
+    /// Writes the chat on screen to its file, so that closing Sid or a crash loses none of it.
+    /// Called when the person or the agent has said something, not at every line of activity.
+    fn keep(&mut self) {
+        let Some(folder) = &self.chats else {
+            return;
+        };
+        let entries: Vec<_> = self.transcript.iter().filter_map(Entry::kept).collect();
+        if !entries
+            .iter()
+            .any(|entry| matches!(entry, saved::Kept::User { .. }))
+        {
+            return;
+        }
+        let id = self.chat_id.get_or_insert_with(saved::new_id).clone();
+        if self.started == 0 {
+            self.started = saved::now();
+        }
+        let lines = self.chat.snapshot();
+        let chat = saved::SavedChat::new(
+            id,
+            self.started,
+            entries,
+            lines.iter().map(saved::KeptLine::from),
+        );
+        if let Err(error) = saved::save(folder, &chat) {
+            eprintln!("Sid: the chat could not be kept: {error}");
+        }
     }
 
     fn new_chat(&mut self) {
         self.words.clear();
         self.composer.cancel_voice();
-        if !self.transcript.is_empty() {
-            self.history.push((
-                std::mem::take(&mut self.transcript),
-                std::mem::take(&mut self.chat),
-            ));
-            if self.history.len() > 20 {
-                self.history.remove(0);
-            }
-        }
+        self.keep();
+        self.transcript.clear();
+        self.chat = Chat::default();
+        self.chat_id = None;
+        self.started = 0;
         self.history_open = false;
+        self.refresh_history();
     }
 
-    fn restore_chat(&mut self, index: usize) {
-        self.words.clear();
-        if !self.has_run() && index < self.history.len() {
-            let (transcript, chat) = self.history.remove(index);
-            self.new_chat();
-            self.transcript = transcript;
-            self.chat = chat;
-            self.scroll.scroll_to_bottom();
+    /// Takes up an earlier chat from its file, with what the agent knew of it.
+    fn restore_chat(&mut self, id: &str) {
+        if self.has_run() {
+            return;
         }
+        self.keep();
+        let loaded = self
+            .chats
+            .as_deref()
+            .and_then(|folder| saved::load(folder, id));
+        let Some(loaded) = loaded else {
+            self.append(Entry::Activity(
+                crate::locale::t("That chat could not be read.").into(),
+            ));
+            self.refresh_history();
+            return;
+        };
+        self.words.clear();
+        self.transcript = loaded.entries.into_iter().map(saved::Kept::entry).collect();
+        self.chat = Chat::restored(loaded.lines.into_iter().map(Into::into).collect());
+        self.chat_id = Some(loaded.id);
+        self.started = loaded.started;
+        self.history_open = false;
+        self.refresh_history();
+        self.scroll.scroll_to_bottom();
     }
 
     fn cleanup(&mut self, engine: &mut engine_cef::Engine) {

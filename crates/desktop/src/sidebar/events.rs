@@ -141,6 +141,9 @@ impl BrowserWindow {
                     if !sources.is_empty() {
                         self.sidebar.append(Entry::Sources(sources));
                     }
+                    // The run's lines are in the chat's thread now, whether or not an answer
+                    // was added above.
+                    self.sidebar.keep();
                     updated = true;
                 }
                 Some(_) => unreachable!("browser events are handled by the run"),

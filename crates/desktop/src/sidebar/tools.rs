@@ -1,30 +1,23 @@
-//! The side panel's tools beside the chat: bookmarks, the reading list and recent history, as
-//! lists whose pages open in the current tab.
+//! The side panel's tools beside the chat: recent history and the runs, shown in place of the
+//! chat while one is chosen and the chat again when it is chosen once more. The chat has no
+//! tab of its own, and bookmarks and the reading list have their own places in Sid.
 
-use browser_core::{Bookmark, Link};
+use browser_core::Link;
 use gpui::{Context, Div, FontWeight, div, prelude::*, px, rgb};
 
 use super::{Sidebar, view::text_button};
 use crate::{lively::Palette, locale::t, window::BrowserWindow};
 
 /// What the side panel shows.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum SideTool {
     #[default]
     Chat,
-    Bookmarks,
-    ReadingList,
     History,
     Runs,
 }
 
-const TOOLS: [(SideTool, &str); 5] = [
-    (SideTool::Chat, "Sid"),
-    (SideTool::Bookmarks, "Bookmarks"),
-    (SideTool::ReadingList, "Reading List"),
-    (SideTool::History, "History"),
-    (SideTool::Runs, "Runs"),
-];
+const TOOLS: [(SideTool, &str); 2] = [(SideTool::History, "History"), (SideTool::Runs, "Runs")];
 
 /// Pages of history the panel lists.
 const HISTORY: usize = 100;
@@ -52,10 +45,8 @@ impl Sidebar {
                             .font_weight(FontWeight::SEMIBOLD)
                     })
                     .on_click(cx.listener(move |browser, _, _, cx| {
-                        if tool != SideTool::Chat {
-                            browser.sidebar.composer.cancel_voice();
-                        }
-                        browser.sidebar.tool = tool;
+                        browser.sidebar.composer.cancel_voice();
+                        browser.sidebar.tool = next_tool(browser.sidebar.tool, tool);
                         cx.notify();
                     }))
             }))
@@ -73,13 +64,6 @@ impl Sidebar {
         let pages: Vec<(Option<String>, Link)> = match self.tool {
             SideTool::Runs => return browser.render_runs(palette, cx),
             SideTool::Chat => Vec::new(),
-            SideTool::Bookmarks => bookmarks(&browser.profile.bookmarks),
-            SideTool::ReadingList => browser
-                .profile
-                .reading_list
-                .iter()
-                .map(|page| (None, page.clone()))
-                .collect(),
             SideTool::History => browser
                 .profile
                 .history
@@ -146,24 +130,14 @@ impl Sidebar {
     }
 }
 
-/// Bookmarks in order, each page with the folder it is in, folders inside folders named in
-/// full ("Work › Projects").
-fn bookmarks(bookmarks: &[Bookmark]) -> Vec<(Option<String>, Link)> {
-    let mut pages: Vec<(Option<String>, Link)> = bookmarks
-        .iter()
-        .filter_map(|bookmark| match bookmark {
-            Bookmark::Page(page) => Some((None, page.clone())),
-            Bookmark::Folder { .. } => None,
-        })
-        .collect();
-    for (path, name) in browser_core::bookmark_tree::folder_paths(bookmarks) {
-        if let Some(Bookmark::Folder { pages: inside, .. }) =
-            browser_core::bookmark_tree::folder(bookmarks, &path)
-        {
-            pages.extend(inside.iter().map(|page| (Some(name.clone()), page.clone())));
-        }
+/// What the panel shows after `chosen` is pressed: that tool, or the chat when it is the one on
+/// show already.
+fn next_tool(current: SideTool, chosen: SideTool) -> SideTool {
+    if current == chosen {
+        SideTool::Chat
+    } else {
+        chosen
     }
-    pages
 }
 
 #[cfg(test)]
@@ -171,30 +145,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bookmarks_list_with_their_folders() {
-        let saved = vec![
-            Bookmark::Page(Link::new("A", "https://a.example/")),
-            Bookmark::Folder {
-                title: "Work".into(),
-                pages: vec![Link::new("B", "https://b.example/")],
-                folders: vec![Bookmark::Folder {
-                    title: "Projects".into(),
-                    pages: vec![Link::new("C", "https://c.example/")],
-                    folders: Vec::new(),
-                }],
-            },
-        ];
-        let listed: Vec<_> = bookmarks(&saved)
-            .into_iter()
-            .map(|(folder, page)| (folder, page.title))
-            .collect();
+    fn a_tool_pressed_twice_gives_the_panel_back_to_the_chat() {
+        assert_eq!(next_tool(SideTool::Chat, SideTool::Runs), SideTool::Runs);
         assert_eq!(
-            listed,
-            [
-                (None, "A".to_owned()),
-                (Some("Work".to_owned()), "B".to_owned()),
-                (Some("Work › Projects".to_owned()), "C".to_owned())
-            ]
+            next_tool(SideTool::Runs, SideTool::History),
+            SideTool::History
+        );
+        assert_eq!(
+            next_tool(SideTool::History, SideTool::History),
+            SideTool::Chat
         );
     }
 }

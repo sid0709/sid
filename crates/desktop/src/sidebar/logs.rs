@@ -7,6 +7,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use gpui::AppContext as _;
+
 use super::{Entry, Sidebar, saved};
 use crate::{agent_settings::AgentHub, window::BrowserWindow};
 
@@ -34,9 +36,13 @@ impl Sidebar {
                 Entry::Reply(message) => format!("**Sid:** {message}"),
                 Entry::Activity(message) => format!("- {message}"),
                 Entry::Note { text, detail } if detail.is_empty() => format!("- {text}"),
-                Entry::Note { text, detail } => format!("- {text}\n    {}", detail.replace('\n', "\n    ")),
+                Entry::Note { text, detail } => {
+                    format!("- {text}\n    {}", detail.replace('\n', "\n    "))
+                }
                 Entry::Draft(draft) => format!("- {}", draft.kept_text()),
-                Entry::Picture(picture) => format!("- A picture was made: {}", picture.path.display()),
+                Entry::Picture(picture) => {
+                    format!("- A picture was made: {}", picture.path.display())
+                }
                 Entry::NeedsKey { task } => format!("- Waiting for a model key to do: {task}"),
                 Entry::Ask(ask) => format!("- {}", ask.log_text()),
                 Entry::Offer(offer) => format!("- {}", offer.log_text()),
@@ -83,14 +89,20 @@ impl BrowserWindow {
     /// where it went, or why it could not.
     pub(crate) fn download_agent_logs(&mut self, cx: &mut gpui::Context<Self>) {
         let hub = cx.global::<AgentHub>().clone();
+        let settings = hub.settings();
         let info = format!(
-            "Sid {}\nSystem: {} {}\nAgent model: {}\nRun in progress: {}\nPrivate window: {}\n\n\
+            "Sid {}\nSystem: {} {}\nDriving model: {}\nPlanning model: {}\nDecision model: {}\n\
+             Decides on its own: {}\nRead only: {}\nRun in progress: {}\nPrivate window: {}\n\n\
              The folder holds the page text and pictures the agent saw, so look it over before \
              you send it to anyone. Keys are never written to it.\n",
             env!("CARGO_PKG_VERSION"),
             std::env::consts::OS,
             std::env::consts::ARCH,
-            hub.settings().describe(),
+            settings.driving,
+            settings.planning,
+            settings.decider,
+            settings.decides,
+            settings.read_only,
             self.sidebar.has_run(),
             self.kind.is_private(),
         );
@@ -115,16 +127,20 @@ impl BrowserWindow {
             let _ = view.update(cx, |browser, cx| {
                 match result {
                     Ok(folder) => {
-                        browser.sidebar.append(Entry::Activity(crate::locale::phrase(
-                            "Logs saved to {}",
-                            &[&folder.display()],
-                        )));
+                        browser
+                            .sidebar
+                            .append(Entry::Activity(crate::locale::phrase(
+                                "Logs saved to {}",
+                                &[&folder.display()],
+                            )));
                         cx.reveal_path(&folder);
                     }
-                    Err(error) => browser.sidebar.append(Entry::Activity(crate::locale::phrase(
-                        "The logs could not be saved: {}",
-                        &[&error],
-                    ))),
+                    Err(error) => browser
+                        .sidebar
+                        .append(Entry::Activity(crate::locale::phrase(
+                            "The logs could not be saved: {}",
+                            &[&error],
+                        ))),
                 }
                 cx.notify();
             });
@@ -232,14 +248,28 @@ mod tests {
         fs::create_dir_all(&other).unwrap();
         fs::write(other.join("task.md"), "Another chat's task").unwrap();
 
-        let folder = write(&export(downloads.path(), runs.path(), &["20261207-100000-abcd"]))
-            .unwrap();
+        let folder = write(&export(
+            downloads.path(),
+            runs.path(),
+            &["20261207-100000-abcd"],
+        ))
+        .unwrap();
         assert!(folder.starts_with(downloads.path()));
-        assert!(fs::read_to_string(folder.join("conversation.md")).unwrap().contains("**You:** hi"));
-        assert_eq!(fs::read_to_string(folder.join("thread.jsonl")).unwrap(), "{\"v\":1}\n");
+        assert!(
+            fs::read_to_string(folder.join("conversation.md"))
+                .unwrap()
+                .contains("**You:** hi")
+        );
+        assert_eq!(
+            fs::read_to_string(folder.join("thread.jsonl")).unwrap(),
+            "{\"v\":1}\n"
+        );
         assert!(folder.join("info.txt").exists());
         let kept = folder.join("runs/20261207-100000-abcd");
-        assert_eq!(fs::read_to_string(kept.join("task.md")).unwrap(), "Find a flight");
+        assert_eq!(
+            fs::read_to_string(kept.join("task.md")).unwrap(),
+            "Find a flight"
+        );
         assert!(kept.join("step/001.json").exists());
         assert!(
             !folder.join("runs/20261207-110000-ffff").exists(),
@@ -253,8 +283,12 @@ mod tests {
         let runs = tempfile::tempdir().unwrap();
         let secret = runs.path().parent().unwrap().join("secret-for-test");
         fs::create_dir_all(&secret).ok();
-        let folder = write(&export(downloads.path(), runs.path(), &["../secret-for-test", ".."]))
-            .unwrap();
+        let folder = write(&export(
+            downloads.path(),
+            runs.path(),
+            &["../secret-for-test", ".."],
+        ))
+        .unwrap();
         assert!(!folder.join("runs").exists());
         let _ = fs::remove_dir_all(secret);
     }

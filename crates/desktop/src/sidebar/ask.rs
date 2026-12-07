@@ -79,7 +79,10 @@ impl Ask {
 
 impl Offer {
     pub(super) fn log_text(&self) -> String {
-        format!("Offered to keep {} answer(s) in the vault", self.answers.len())
+        format!(
+            "Offered to keep {} answer(s) in the vault",
+            self.answers.len()
+        )
     }
 }
 
@@ -87,7 +90,11 @@ impl Fact {
     pub(super) fn log_text(&self) -> String {
         format!(
             "Yes or no ({}): {}",
-            if self.pressed { "answered" } else { "waiting for the person" },
+            if self.pressed {
+                "answered"
+            } else {
+                "waiting for the person"
+            },
             self.question
         )
     }

@@ -18,6 +18,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         }
         "Summarize the key facts on this page." => "이 페이지의 핵심 내용을 요약해 주세요.",
         "No previous chats" => "이전 대화가 없습니다",
+        "That chat could not be read." => "그 대화를 읽을 수 없습니다.",
+        "Saving the agent’s logs to Downloads…" => {
+            "에이전트 로그를 다운로드 폴더에 저장하는 중…"
+        }
+        "Logs saved to {}" => "로그를 {}에 저장했습니다",
+        "The logs could not be saved: {}" => "로그를 저장할 수 없습니다: {}",
         "Continue" => "계속",
         // What it asks before it does something.
         "Allow this call" => "이번 호출 허용",
