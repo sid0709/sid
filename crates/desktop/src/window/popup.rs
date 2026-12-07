@@ -15,7 +15,12 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.close_popup(window, cx);
+        // The menu goes, but the keyboard does not go back to the page: a page of Chrome style is a
+        // window of its own over Sid's, and making it the key window just before the picker opens
+        // lets it take the front back from the picker.
+        self.dismiss_popup();
+        self.engine.cancel_page_menu();
+        cx.notify();
         if let Err(error) = app::open_picker(mode, self.profile.theme, cx) {
             drop(window.prompt(
                 PromptLevel::Warning,

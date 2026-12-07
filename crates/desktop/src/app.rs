@@ -28,6 +28,7 @@ mod tray;
 pub(crate) use runtime_preferences::RuntimeSettings;
 
 mod browser;
+mod front;
 mod instance;
 pub(crate) mod ip_protection;
 mod lifecycle;
@@ -285,10 +286,12 @@ pub(crate) fn open_picker(
             .update(cx, |picker, window, cx| {
                 picker.set_theme(theme);
                 picker.show(mode, window, cx);
-                window.activate_window();
+                front::bring_to_front(window);
             })
             .is_ok()
     {
+        engine_cef::diagnostic("profiles", "the picker is open: brought to the front");
+        cx.activate(true);
         return Ok(());
     }
     let picker = cx
@@ -316,6 +319,17 @@ pub(crate) fn open_picker(
         )
         .map_err(io::Error::other)?;
     cx.global_mut::<Profiles>().picker = Some(picker);
+    engine_cef::diagnostic("profiles", "the picker opened in a window of its own");
+    // The window that asked for it may be a page's window, which is ordered over Sid's own and
+    // has the keyboard: bring the picker to the front now that the click is handled, and once
+    // more a moment later, in case that window took the front back while it was handled.
+    let _ = picker.update(cx, |_, window, _| front::bring_to_front(window));
+    cx.activate(true);
+    cx.spawn(async move |cx| {
+        gpui::Timer::after(std::time::Duration::from_millis(120)).await;
+        let _ = picker.update(cx, |_, window, _| front::bring_to_front(window));
+    })
+    .detach();
     Ok(())
 }
 
