@@ -25,7 +25,7 @@ pub fn set_custom_shortcuts(_custom: Vec<(browser_core::KeyChord, browser_core::
 
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
 use browser_core::{EngineEvent, Navigation, navigation_address};
@@ -185,8 +185,29 @@ wrap_display_handler! {
                 self.events.send(EngineEvent::Title(self.events.id(), title.to_string()));
             }
         }
+
+        // The engine's own scripts tell the diagnostics log what they did, by console lines that
+        // begin with `__sid:` (`store_words.js`); those lines are theirs and the page's console
+        // does not get them.
+        fn on_console_message(
+            &self, _browser: Option<&mut Browser>, _level: LogSeverity, message: Option<&CefString>,
+            _source: Option<&CefString>, _line: i32,
+        ) -> i32 {
+            let Some(note) = message.map(ToString::to_string).and_then(|text| text.strip_prefix(SCRIPT_NOTE).map(str::to_owned)) else {
+                return 0;
+            };
+            // A page can write such a line too: only a few are kept, so that it cannot fill the log.
+            static KEPT: AtomicU32 = AtomicU32::new(0);
+            if KEPT.fetch_add(1, Ordering::Relaxed) < 30 {
+                crate::diagnostics::line("page", &note);
+            }
+            1
+        }
     }
 }
+
+/// What an engine script's console line begins with to reach the diagnostics log.
+const SCRIPT_NOTE: &str = "__sid:";
 
 wrap_load_handler! {
     struct Loading {
@@ -214,6 +235,9 @@ wrap_load_handler! {
                 .store_words()
                 .then(|| crate::extensions::store_words_script(&address))
                 .flatten();
+            if store.is_some() {
+                crate::diagnostics::line("store", "the words script is injected at the start of the load");
+            }
             for script in cosmetic
                 .into_iter()
                 .chain(self.styles.script_for(&address))
@@ -221,6 +245,26 @@ wrap_load_handler! {
             {
                 frame.execute_java_script(
                     Some(&CefString::from(script.as_str())),
+                    Some(&CefString::from(address.as_str())),
+                    0,
+                );
+            }
+        }
+
+        // The Web Store draws its page after it has loaded; the script that makes its install
+        // button say Sid's name is given again, which does nothing when it is installed already
+        // and installs it when the first one reached a document that was replaced since.
+        fn on_load_end(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, _status: i32) {
+            let Some(frame) = frame.filter(|frame| frame.is_main() == 1) else {
+                return;
+            };
+            let address = CefString::from(&frame.url()).to_string();
+            if self.events.store_words()
+                && let Some(script) = crate::extensions::store_words_script(&address)
+            {
+                crate::diagnostics::line("store", "the words script is injected again at the end of the load");
+                frame.execute_java_script(
+                    Some(&CefString::from(script)),
                     Some(&CefString::from(address.as_str())),
                     0,
                 );

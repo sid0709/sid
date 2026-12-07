@@ -42,12 +42,20 @@
     var changed = [];
     var watched = [];
     var observer = null;
+    var swaps = 0;
+
+    // What the script did, for Sid's diagnostics log: the engine hears the console lines that begin
+    // with `__sid:` and keeps the page's own console out of it.
+    function report(what) {
+        try { scope.console.debug('__sid:store ' + what); } catch (error) { /* no console to tell */ }
+    }
 
     function swapText(node) {
         var next = swapLabel(node.nodeValue);
         if (next !== null && next !== node.nodeValue) {
             changed.push([node, null, node.nodeValue, next]);
             node.nodeValue = next;
+            swaps++;
         }
     }
 
@@ -59,6 +67,7 @@
             if (next !== null && next !== value) {
                 changed.push([element, name, value, next]);
                 element.setAttribute(name, next);
+                swaps++;
             }
         }
     }
@@ -108,6 +117,12 @@
     }
 
     watch(scope.document);
+
+    report('installed, ' + swaps + ' swapped at once');
+    if (typeof scope.setTimeout === 'function') {
+        scope.setTimeout(function () { report(swaps + ' swapped after 1 s'); }, 1000);
+        scope.setTimeout(function () { report(swaps + ' swapped after 4 s'); }, 4000);
+    }
 
     Object.defineProperty(scope, '__sidStoreWords', {
         configurable: true,

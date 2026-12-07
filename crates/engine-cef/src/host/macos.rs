@@ -251,13 +251,14 @@ impl PageHost {
     }
 
     pub(crate) fn focus_chrome(&self) {
-        if let Some(chrome) = &self.chrome {
-            chrome.focus_host();
-            return;
-        }
-        // SAFETY: The retained container belongs to the GPUI window on the AppKit thread.
+        // SAFETY: The retained container belongs to the GPUI window on the AppKit thread. Its
+        // superview is the view GPUI draws in and takes its keys through.
         unsafe {
             let parent: id = msg_send![self.container, superview];
+            if let Some(chrome) = &self.chrome {
+                chrome.focus_host(parent);
+                return;
+            }
             let window: id = msg_send![parent, window];
             let _: cocoa::base::BOOL = msg_send![window, makeFirstResponder: parent];
         }
@@ -267,7 +268,9 @@ impl PageHost {
         if let Some(chrome) = &self.chrome
             && chrome.is_key()
         {
-            chrome.focus_host();
+            // SAFETY: As in `focus_chrome`.
+            let parent: id = unsafe { msg_send![self.container, superview] };
+            chrome.focus_host(parent);
         }
     }
 
