@@ -237,6 +237,11 @@ wrap_load_handler! {
                 .flatten();
             if store.is_some() {
                 crate::diagnostics::line("store", "the words script is injected at the start of the load");
+            } else if crate::extensions::is_store_address(&address) {
+                crate::diagnostics::line(
+                    "store",
+                    "a Store page, and its words are left alone (a private or guest window, or an agent works on it)",
+                );
             }
             for script in cosmetic
                 .into_iter()
