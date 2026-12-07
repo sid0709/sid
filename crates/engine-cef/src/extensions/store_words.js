@@ -121,13 +121,29 @@
         sweep(root);
     }
 
+    // One node the script cannot read does not stop the rest: the first such error is told to the
+    // diagnostics log.
+    var failed = false;
+    function attempt(work) {
+        try {
+            work();
+        } catch (error) {
+            if (!failed) {
+                failed = true;
+                report('error ' + String(error).slice(0, 120));
+            }
+        }
+    }
+
     function changes(records) {
         for (var index = 0; index < records.length; index++) {
             var record = records[index];
             if (record.type === 'characterData') {
-                swapText(record.target);
+                attempt(function () { swapText(record.target); });
             } else {
-                for (var added = 0; added < record.addedNodes.length; added++) { sweep(record.addedNodes[added]); }
+                for (var added = 0; added < record.addedNodes.length; added++) {
+                    (function (node) { attempt(function () { sweep(node); }); })(record.addedNodes[added]);
+                }
             }
         }
     }
