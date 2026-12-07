@@ -286,7 +286,11 @@ impl Worker {
                 }
             } else {
                 watch = None;
-                if lock(&self.state).account.is_some() {
+                if lock(&self.state)
+                    .account
+                    .as_ref()
+                    .is_some_and(|account| !account.is_signed_in())
+                {
                     self.finish(Err(Error::SignedOut));
                 }
             }

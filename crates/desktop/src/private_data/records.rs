@@ -63,6 +63,7 @@ pub(crate) struct Summary {
     pub address: Option<Address>,
     /// For a saved sign-in: why its password is weak or reused, judged on this computer.
     pub warning: Option<String>,
+    pub older_sync_version: bool,
     /// A saved sign-in that makes verification codes.
     pub code: bool,
 }
@@ -112,8 +113,8 @@ impl Record {
             tool_details,
             enabled,
             address,
-            warning: matches!(self, Self::Login(login) if login.older_sync_version)
-                .then(|| "Older synced password".to_owned()),
+            warning: None,
+            older_sync_version: matches!(self, Self::Login(login) if login.older_sync_version),
             code: matches!(self, Self::Login(login) if login.totp.is_some()),
         }
     }

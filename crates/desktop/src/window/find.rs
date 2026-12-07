@@ -1,5 +1,7 @@
+use std::time::Duration;
+
 use browser_core::{NavigationCommand, TabId};
-use gpui::{Context, Div, Entity, Focusable as _, Window, div, prelude::*, px, rgb};
+use gpui::{Context, Div, Entity, Focusable as _, Timer, Window, div, prelude::*, px, rgb};
 
 use crate::{address_bar::AddressBar, icons::icon, lively::Palette, toolbar::round_button};
 
@@ -16,17 +18,46 @@ pub(super) struct FindState {
 impl BrowserWindow {
     pub(crate) fn show_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shows_start_page() {
+            engine_cef::diagnostic("find", "the start page has no page to search");
             return;
         }
         self.dismiss_popup();
         self.find.tab = self.tabs.active().map(|tab| tab.id);
         self.engine.focus(false);
+        // A page of Chrome style is a window of its own over Sid's, and has the keyboard when the
+        // key was pressed in it: Sid's window takes it back before the bar can be typed in.
+        window.activate_window();
         self.find_input.update(cx, |input, cx| {
             window.focus(&input.focus_handle(cx));
             input.select_entire_address(window, cx);
         });
         self.query_find(cx);
         cx.notify();
+        self.trace_find_keyboard("find bar shown", window, cx);
+        // And again a moment later, to see whether the page took the keyboard back.
+        cx.spawn_in(window, async move |view, cx| {
+            Timer::after(Duration::from_millis(400)).await;
+            let _ = view.update_in(cx, |view, window, cx| {
+                if view.find.tab.is_some() {
+                    view.trace_find_keyboard("400 ms later", window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Where the keyboard is, for the diagnostics log: the find bar's input only takes typing when
+    /// Sid's window is the key window and the input has the focus.
+    fn trace_find_keyboard(&self, when: &str, window: &Window, cx: &Context<Self>) {
+        let focused = self.find_input.read(cx).focus_handle(cx).is_focused(window);
+        engine_cef::diagnostic(
+            "find",
+            &format!(
+                "{when}: input focused={focused}, window active={}, {}",
+                window.is_window_active(),
+                self.engine.keyboard_state()
+            ),
+        );
     }
 
     pub(super) fn query_find(&mut self, cx: &mut Context<Self>) {
@@ -38,6 +69,10 @@ impl BrowserWindow {
         self.find.query = text.clone();
         self.find.count = 0;
         self.find.active = 0;
+        engine_cef::diagnostic(
+            "find",
+            &format!("query of {} characters", text.chars().count()),
+        );
         self.engine.command(
             tab,
             if text.is_empty() {
@@ -76,6 +111,7 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         if self.find.tab == Some(tab) && !self.find.query.is_empty() {
+            engine_cef::diagnostic("find", &format!("result: {active} of {count}"));
             if count >= 0 {
                 self.find.count = count;
             }

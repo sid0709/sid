@@ -178,12 +178,16 @@ impl PopupLink {
         _request: (i32, i32),
         _address: String,
         _background: bool,
-    ) -> Option<(cef::WindowInfo, cef::Client)> {
+        _chrome_opener: bool,
+    ) -> Option<(Option<cef::WindowInfo>, cef::Client)> {
         None
     }
 
     /// Lets CEF make a popup the opener's page asked for as a page of Sid's: where it is
     /// parked and the client its page reports through, and the window is told of its tab.
+    /// A popup of a page in Chrome style (`chrome_opener`) is given no window information: CEF
+    /// makes it a Views window of Chrome style, which the opener's view delegate wraps
+    /// (`host/macos/chrome.rs`); a parked view of Alloy style would not match the opener's style.
     /// None leaves the popup to the caller, which opens it as a tab without its opener.
     #[cfg(target_os = "macos")]
     pub(crate) fn open(
@@ -193,14 +197,20 @@ impl PopupLink {
         request: (i32, i32),
         address: String,
         background: bool,
-    ) -> Option<(cef::WindowInfo, cef::Client)> {
+        chrome_opener: bool,
+    ) -> Option<(Option<cef::WindowInfo>, cef::Client)> {
         let address = if address.is_empty() {
             "about:blank".to_owned()
         } else {
             address
         };
         let state = self.0.upgrade()?;
-        let info = crate::host::macos::parked_window_info(state.parent.get()?)?;
+        let parent = state.parent.get()?;
+        let info = if chrome_opener {
+            None
+        } else {
+            Some(crate::host::macos::parked_window_info(parent)?)
+        };
         let id = state.ids.borrow_mut().pop_front()?;
         let parts = Parts {
             opener: opener.id(),
@@ -364,12 +374,12 @@ mod tests {
 
         // No window yet, then no id at hand: the caller opens a plain tab.
         assert!(
-            link.open(&opener, None, (1, 1), String::new(), false)
+            link.open(&opener, None, (1, 1), String::new(), false, false)
                 .is_none()
         );
         popups.set_parent(window());
         assert!(
-            link.open(&opener, None, (1, 1), String::new(), false)
+            link.open(&opener, None, (1, 1), String::new(), false, false)
                 .is_none()
         );
 
@@ -377,7 +387,7 @@ mod tests {
             popups.give_id(tabs.reserve_id());
         }
         assert!(
-            link.open(&opener, None, (1, 2), String::new(), false)
+            link.open(&opener, None, (1, 2), String::new(), false, false)
                 .is_some()
         );
         let Ok(EngineEvent::PopupOpened {
@@ -411,8 +421,15 @@ mod tests {
         let opener = Events::new(opener_id, sender, Default::default(), popups.link());
         let link = opener.popups();
         assert!(
-            link.open(&opener, None, (3, 1), "https://pay.example/".into(), true)
-                .is_some()
+            link.open(
+                &opener,
+                None,
+                (3, 1),
+                "https://pay.example/".into(),
+                true,
+                false
+            )
+            .is_some()
         );
         let tab = popups.0.waiting.borrow().keys().copied().next().unwrap();
         popups.refuse(tab);

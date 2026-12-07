@@ -89,6 +89,8 @@ impl Runtime {
         crate::runtime_style::init(preferences.runtime_style);
         std::fs::create_dir_all(profile)?;
         let root = profile.canonicalize()?;
+        // The log of what Sid saw and did, beside Chromium's own `debug.log`.
+        crate::diagnostics::init(&root);
         // The programs password managers installed for other browsers, found through the profile.
         crate::extensions::mirror_native_hosts(&root);
         let profile = root

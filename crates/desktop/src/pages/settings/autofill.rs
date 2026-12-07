@@ -188,11 +188,20 @@ fn entries(snap: &PageSnapshot, kind: RecordKind, back: &str) -> String {
                 "Remove",
             );
             let remove = disclosure("Remove", &remove);
-            let detail = match &record.warning {
-                Some(warning) if record.detail.is_empty() => format!("⚠ {warning}"),
-                Some(warning) => format!("{} · ⚠ {warning}", record.detail),
-                None => record.detail.clone(),
-            };
+            let detail = [
+                (!record.detail.is_empty()).then(|| record.detail.clone()),
+                record
+                    .warning
+                    .as_ref()
+                    .map(|warning| format!("⚠ {warning}")),
+                record
+                    .older_sync_version
+                    .then(|| crate::locale::t("Older synced password").to_owned()),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · ");
             let reveal = if kind == RecordKind::Login {
                 let id = hidden("id", &record.id);
                 let code = if record.code {

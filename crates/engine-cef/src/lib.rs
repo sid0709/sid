@@ -2,6 +2,7 @@ mod automation;
 mod client;
 mod cookies;
 mod devtools;
+mod diagnostics;
 mod downloads;
 mod extensions;
 mod host;
@@ -30,6 +31,7 @@ pub use automation::{
 };
 pub use client::set_custom_shortcuts;
 pub use devtools::DevToolsPanel;
+pub use diagnostics::line as diagnostic;
 pub use downloads::{Download, DownloadAction, DownloadProgress, DownloadQuestion, DownloadState};
 pub use extensions::{is_extension_id, permission_texts as extension_permission_texts};
 #[cfg(target_os = "windows")]

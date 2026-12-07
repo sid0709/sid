@@ -73,9 +73,24 @@ pub(super) fn busy() -> PageSnapshot {
         use browser_core::{collections, web_apps};
         collections::create(&mut profile.bookmarks, "Collections", "Reading").unwrap();
         for item in [
-            collections::page_item("A page", "https://example.com/a", "worth a look", 1_700_000_000),
-            collections::text_item("Source", "https://example.com/s", "Some words", 1_700_000_000),
-            collections::image_item("Pic", "https://example.com/p", "https://img.example/a.png", 1_700_000_000),
+            collections::page_item(
+                "A page",
+                "https://example.com/a",
+                "worth a look",
+                1_700_000_000,
+            ),
+            collections::text_item(
+                "Source",
+                "https://example.com/s",
+                "Some words",
+                1_700_000_000,
+            ),
+            collections::image_item(
+                "Pic",
+                "https://example.com/p",
+                "https://img.example/a.png",
+                1_700_000_000,
+            ),
         ] {
             collections::add(&mut profile.bookmarks, 0, item.unwrap());
         }
@@ -225,6 +240,7 @@ fn private(
         enabled: true,
         address: None,
         warning: warning.map(str::to_owned),
+        older_sync_version: false,
         code,
     }
 }

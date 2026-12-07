@@ -139,14 +139,12 @@ impl Page {
             self.docked.close();
             return Ok(());
         }
-        // The front-end never came up: Chromium's own window is the way out.
-        if self
-            .docked
-            .inspector
-            .as_ref()
-            .is_some_and(Inspector::stalled)
-        {
-            eprintln!("Sid: the docked Developer Tools did not start; opening Chromium's window");
+        // The front-end never came up, or it came up with no page behind it: Chromium's own
+        // window is the way out.
+        if let Some(reason) = self.docked.inspector.as_ref().and_then(Inspector::stalled) {
+            crate::inspector::log::line(&format!(
+                "the docked tools are given up ({reason}); Chromium's window opens instead"
+            ));
             self.docked.close();
             self.open_devtools_window(None);
             return Ok(());

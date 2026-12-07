@@ -77,7 +77,10 @@ fn a_worker_resumes_and_signs_out_a_profile_with_a_fake_server() {
     assert_eq!(service.view().email.as_deref(), Some("user@example.org"));
     assert!(service.signed_in_account().is_some());
     assert!(service.send(Command::SignOut));
-    wait_for(|| service.revision() >= 3);
+    wait_for(|| {
+        let view = service.view();
+        !view.loading && view.email.is_none()
+    });
     assert!(service.view().email.is_none());
     assert!(lock(&credentials.0).is_none());
     assert_eq!(lock(&server.0).len(), 2);

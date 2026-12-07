@@ -28,10 +28,11 @@ pub(crate) struct FillOffer {
 
 /// The saved entries that fit a field of `field`'s kind on `origin`.
 fn fitting(
-    entries: Vec<Summary>,
+    mut entries: Vec<Summary>,
     origin: &str,
     field: FillField,
 ) -> Vec<(String, RecordKind, String)> {
+    entries.sort_by_key(|entry| entry.older_sync_version);
     entries
         .into_iter()
         .filter(|entry| match field {
@@ -260,6 +261,7 @@ mod tests {
             enabled: true,
             address: None,
             warning: None,
+            older_sync_version: false,
             code: false,
         }
     }

@@ -256,6 +256,10 @@ pub(super) fn run(
         });
         // The pull may have applied records before a push failed. Preserve them and the
         // acknowledged changes without forcing the same edit to be uploaded again.
+        if !has_consent() {
+            file.save(engine.store())?;
+            break;
+        }
         let records: Vec<_> = engine.store().live(collection).cloned().collect();
         if let Some(observed) = vault_records.remove(&collection) {
             observed.apply(&vault, collection, &records, &ids)?;

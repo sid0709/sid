@@ -370,6 +370,35 @@ mod tests {
     }
 
     #[test]
+    fn signed_in_account_draws_in_english_and_korean() {
+        let mut profile = browser_core::Profile::default();
+        profile.preferences.account.sync.insert("passwords".into());
+        let mut snap = super::super::super::snapshot(&profile, false, "Profile", "", false, true);
+        snap.account = Some(View {
+            email: Some("tester@example.org".into()),
+            server: "https://sync.example.org".into(),
+            devices: vec![account::DeviceEntry {
+                id: "d1".into(),
+                name: "Laptop".into(),
+                platform: "macOS".into(),
+                public_key: [0; 32],
+                created_at: 0,
+                last_seen_at: 1_800_000_000,
+                current: false,
+                verified: true,
+            }],
+            pending_recovery: true,
+            ..View::default()
+        });
+        let (english, _) = crate::locale::testing::drawn_in(false, || page(&snap));
+        let (korean, missing) = crate::locale::testing::drawn_in(true, || page(&snap));
+        assert!(missing.is_empty(), "missing Korean for {missing:?}");
+        assert!(english.contains("Encrypted sync"));
+        assert!(korean.contains("암호화된 동기화"));
+        assert!(korean.contains("tester@example.org") && korean.contains("Laptop"));
+    }
+
+    #[test]
     fn recovery_and_passwords_are_posted_and_absent_from_the_address() {
         let html = signed_out("https://example.org");
         assert!(

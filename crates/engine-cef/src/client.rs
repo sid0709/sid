@@ -278,10 +278,17 @@ wrap_life_span_handler! {
             let mut browser = browser;
             let requested = url.map(ToString::to_string).unwrap_or_default();
             let allowed = gesture != 0 || popups_allowed(browser.as_deref_mut(), frame);
+            // The style of the page that asks decides what its popup can be: a page in Chrome
+            // style that is given the window of one in Alloy style takes Sid down (`popup.rs`).
+            // A page whose style cannot be read is taken for one in Chrome style.
+            let opener_style = browser
+                .as_deref()
+                .and_then(|browser| browser.host())
+                .map_or(popup::Opener::Chrome, |host| popup::Opener::of(host.runtime_style()));
             // A web page, or a blank one a sign-in script fills in, is made as a page of
             // Sid's so that it keeps its opener.
             if allowed
-                && popup::keeps_opener(&requested)
+                && popup::keeps_opener(&requested, opener_style, popup::chrome_popups())
                 && let (Some(opener), Some(info), Some(client)) = (browser, info, client)
                 && let Some((made_info, made_client)) = self.events.popups().open(
                     &self.events,
@@ -289,9 +296,14 @@ wrap_life_span_handler! {
                     (opener.identifier(), popup_id),
                     requested.clone(),
                     disposition == WindowOpenDisposition::NEW_BACKGROUND_TAB,
+                    opener_style == popup::Opener::Chrome,
                 )
             {
-                *info = made_info;
+                // A page in Chrome style gets no window of ours: CEF makes its popup in the
+                // opener's style.
+                if let Some(made_info) = made_info {
+                    *info = made_info;
+                }
                 *client = Some(made_client);
                 return 0;
             }

@@ -15,7 +15,7 @@ use cocoa::{
     base::{NO, YES, id},
     foundation::{NSPoint, NSRect, NSSize},
 };
-use objc::{msg_send, sel, sel_impl};
+use objc::{class, msg_send, sel, sel_impl};
 use raw_window_handle::{RawWindowHandle, WindowHandle};
 
 use super::{OverlayRect, Viewport};
@@ -23,6 +23,25 @@ use super::{OverlayRect, Viewport};
 pub(crate) use application::{install_application_methods, load_framework};
 pub(crate) use inspector::InspectorHost;
 pub(crate) use termination::{allow_quit, arm_quit, install_quit_handler, quit_requested};
+
+/// The name of an AppKit object's class, for the diagnostics log.
+///
+/// # Safety
+/// `object` is null or a live object, used on the AppKit thread.
+unsafe fn class_of(object: id) -> String {
+    if object.is_null() {
+        return "none".to_owned();
+    }
+    // SAFETY: The caller gives a live object; `class` answers a live class.
+    unsafe {
+        let class: *const objc::runtime::Class = msg_send![object, class];
+        if class.is_null() {
+            "?".to_owned()
+        } else {
+            (*class).name().to_owned()
+        }
+    }
+}
 
 pub(crate) struct PageHost {
     container: id,
@@ -110,6 +129,42 @@ impl PageHost {
     fn sync_chrome(&self) {
         if let Some(chrome) = &self.chrome {
             chrome.sync(self.container, chrome::is_parked(self.viewport));
+        }
+    }
+
+    /// What the keyboard belongs to, for the diagnostics log: which window is the key window
+    /// (Sid's own, this page's, or another), whether the application is active, and the key
+    /// window's first responder. A keyboard that is not where the window thinks it is shows here.
+    pub(crate) fn keyboard_state(&self) -> String {
+        // SAFETY: AppKit objects used on the UI thread; each is checked for null before use.
+        unsafe {
+            let app: id = msg_send![class!(NSApplication), sharedApplication];
+            let active: cocoa::base::BOOL = msg_send![app, isActive];
+            let key: id = msg_send![app, keyWindow];
+            let host: id = msg_send![self.container, window];
+            let who = if key.is_null() {
+                "none"
+            } else if key == host {
+                "sid"
+            } else if self
+                .chrome
+                .as_ref()
+                .is_some_and(|chrome| chrome.native() == key)
+            {
+                "page"
+            } else {
+                "other"
+            };
+            let responder: id = if key.is_null() {
+                std::ptr::null_mut()
+            } else {
+                msg_send![key, firstResponder]
+            };
+            format!(
+                "key window={who}, app active={}, first responder={}",
+                active == YES,
+                class_of(responder)
+            )
         }
     }
 

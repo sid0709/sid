@@ -197,9 +197,7 @@ fn summaries(db: &Connection, key: &LessSafeKey) -> Result<Vec<Summary>, String>
         .iter()
         .map(|(id, record)| {
             let mut summary = record.summary(id.clone());
-            if summary.warning.is_none() {
-                summary.warning = warnings.remove(id);
-            }
+            summary.warning = warnings.remove(id);
             summary
         })
         .collect())

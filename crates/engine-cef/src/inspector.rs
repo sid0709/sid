@@ -8,6 +8,7 @@
 //! that no debugging port is ever opened. `frontend.js` runs first in the front-end's renderer and
 //! hands its host calls to `sidInspectorSend`; `protocol` is the browser side of that.
 
+pub(crate) mod log;
 mod protocol;
 mod renderer;
 
@@ -65,6 +66,7 @@ impl Inspector {
         let registration = target
             .add_dev_tools_message_observer(Some(&mut observer))
             .ok_or_else(|| io::Error::other("Chromium could not connect to Developer Tools"))?;
+        log::line(&format!("opened on the {} panel", panel.id()));
         Ok(Self {
             protocol,
             events,
@@ -83,7 +85,7 @@ impl Inspector {
         if self.browser.is_some() || self.closing {
             return Ok(());
         }
-        let mut client = Frontend::new(self.protocol.clone(), self.events.clone());
+        let mut client = Frontend::new(self.protocol.clone(), self.events.clone(), Rc::default());
         let mut extra = dictionary_value_create()
             .ok_or_else(|| io::Error::other("Chromium could not configure Developer Tools"))?;
         extra.set_bool(Some(&CefString::from(EXTRA)), 1);
@@ -97,18 +99,29 @@ impl Inspector {
             Some(&mut extra),
             target.request_context().as_mut(),
         )
-        .ok_or_else(|| io::Error::other("Chromium could not create the Developer Tools pane"))?;
+        .ok_or_else(|| {
+            log::line("Chromium could not make the front-end's browser");
+            io::Error::other("Chromium could not create the Developer Tools pane")
+        })?;
+        log::line(&format!("the front-end's browser is made ({address})"));
         self.browser = Some(browser);
         self.started = Some(Instant::now());
         Ok(())
     }
 
-    /// Whether the front-end was made long ago and has not shown itself: the page it loads
-    /// from Chromium did not come up, and the tools are better given up than left blank.
-    pub(crate) fn stalled(&self) -> bool {
-        !self.closing
-            && !self.protocol.is_ready()
-            && self.started.is_some_and(|at| at.elapsed() > STALL)
+    /// Why the tools are better given up than left blank, when they are: the front-end was made
+    /// long ago and has not shown itself (the page it loads from Chromium did not come up), or it
+    /// has shown itself and asked, and the page never answered (it is not joined to the page).
+    pub(crate) fn stalled(&self) -> Option<&'static str> {
+        if self.closing {
+            return None;
+        }
+        if !self.protocol.is_ready() && self.started.is_some_and(|at| at.elapsed() > STALL) {
+            return Some("the front-end never said it was ready");
+        }
+        self.protocol
+            .silent()
+            .then_some("the page never answered the front-end")
     }
 
     /// Selects the element at a point of the page.
@@ -187,11 +200,19 @@ fn frontend_frame(frame: &Frame) -> bool {
 }
 
 wrap_client! {
-    struct Frontend { protocol: Rc<protocol::Connection>, events: Events }
+    struct Frontend { protocol: Rc<protocol::Connection>, events: Events, console: Rc<Cell<u32>> }
 
     impl Client {
         fn request_handler(&self) -> Option<RequestHandler> {
             Some(FrontendNavigation::new(self.protocol.clone()))
+        }
+
+        fn display_handler(&self) -> Option<DisplayHandler> {
+            Some(FrontendDisplay::new(self.console.clone()))
+        }
+
+        fn load_handler(&self) -> Option<LoadHandler> {
+            Some(FrontendLoad::new())
         }
 
         fn keyboard_handler(&self) -> Option<KeyboardHandler> {
@@ -221,6 +242,8 @@ wrap_client! {
                     other => {
                         if let Some(address) = other.strip_prefix("open:") {
                             self.protocol.open_tab(address);
+                        } else if let Some(text) = other.strip_prefix("log:") {
+                            log::line(&format!("front-end: {text}"));
                         } else {
                             self.protocol.send(frame.clone(), other);
                         }
@@ -228,6 +251,66 @@ wrap_client! {
                 }
             }
             1
+        }
+    }
+}
+
+/// How many console lines of the front-end are written to the log.
+const CONSOLE_LINES: u32 = 30;
+
+wrap_display_handler! {
+    struct FrontendDisplay { shown: Rc<Cell<u32>> }
+
+    impl DisplayHandler {
+        // The front-end's own warnings and errors say why it is blank when it is.
+        fn on_console_message(
+            &self, _browser: Option<&mut Browser>, level: LogSeverity, message: Option<&CefString>,
+            source: Option<&CefString>, line: i32,
+        ) -> i32 {
+            if matches!(level, LogSeverity::WARNING | LogSeverity::ERROR | LogSeverity::FATAL)
+                && self.shown.get() < CONSOLE_LINES
+            {
+                self.shown.set(self.shown.get() + 1);
+                let text = message.map(ToString::to_string).unwrap_or_default();
+                let source = source.map(ToString::to_string).unwrap_or_default();
+                log::line(&format!("console {level:?}: {text} ({source}:{line})"));
+            }
+            0
+        }
+    }
+}
+
+wrap_load_handler! {
+    struct FrontendLoad {}
+
+    impl LoadHandler {
+        fn on_load_start(
+            &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition: TransitionType,
+        ) {
+            if frame.is_some_and(|frame| frame.is_main() != 0) {
+                log::line("the front-end starts to load");
+            }
+        }
+
+        fn on_load_end(
+            &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, status: i32,
+        ) {
+            if frame.is_some_and(|frame| frame.is_main() != 0) {
+                log::line(&format!("the front-end finished loading (status {status})"));
+            }
+        }
+
+        fn on_load_error(
+            &self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, error: Errorcode,
+            message: Option<&CefString>, failed_url: Option<&CefString>,
+        ) {
+            if frame.is_some_and(|frame| frame.is_main() != 0) {
+                log::line(&format!(
+                    "the front-end failed to load: {error:?} {} {}",
+                    message.map(ToString::to_string).unwrap_or_default(),
+                    failed_url.map(ToString::to_string).unwrap_or_default()
+                ));
+            }
         }
     }
 }

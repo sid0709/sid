@@ -101,6 +101,9 @@ wrap_keyboard_handler! {
                 default
             };
             let Some(shortcut) = chosen else { return 0 };
+            if matches!(shortcut, BrowserShortcut::Find) {
+                crate::diagnostics::line("find", "the Find key, seen by the page's keyboard handler");
+            }
             self.events.send(EngineEvent::Shortcut(self.events.id(), shortcut));
             1
         }

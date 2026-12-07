@@ -101,6 +101,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "계정 서비스가 사용 중입니다. 잠시 후에 다시 시도하세요."
         }
         "Open tabs" => "열린 탭",
+        "Passwords" => "비밀번호",
         "Encrypted sync" => "암호화된 동기화",
         "Choose what Sid shares with your signed-in devices. All collections start off." => {
             "로그인한 기기와 공유할 데이터를 선택하세요. 모든 항목은 기본적으로 꺼져 있습니다."

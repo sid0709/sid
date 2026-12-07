@@ -257,6 +257,18 @@ impl Page {
         }
     }
 
+    /// Where the keyboard is, for the diagnostics log.
+    pub(crate) fn keyboard_state(&self) -> String {
+        #[cfg(target_os = "macos")]
+        {
+            self.platform.keyboard_state()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            String::from("not read on this system")
+        }
+    }
+
     pub(crate) fn focus(&self, active: bool) {
         if let Some(host) = self.host() {
             host.set_focus(i32::from(active));

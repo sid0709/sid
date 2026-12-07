@@ -27,6 +27,9 @@ const OWNED: &[(&str, Option<BrowserShortcut>)] = &[
         Some(BrowserShortcut::PreviousTab),
     ),
     ("IDC_FOCUS_LOCATION", Some(BrowserShortcut::Address)),
+    // Find is Sid's own bar over the page: Chrome's would open in a toolbar-less window that has
+    // none, and the keys would go to it and nowhere.
+    ("IDC_FIND", Some(BrowserShortcut::Find)),
     ("IDC_SHOW_HISTORY", Some(BrowserShortcut::History)),
     ("IDC_OPTIONS", Some(BrowserShortcut::Settings)),
     ("IDC_BOOKMARK_THIS_TAB", Some(BrowserShortcut::Bookmark)),
@@ -93,6 +96,9 @@ wrap_command_handler! {
         ) -> i32 {
             let Some(shortcut) = owned_command(command_id) else { return 0 };
             if let Some(shortcut) = shortcut {
+                if matches!(shortcut, BrowserShortcut::Find) {
+                    crate::diagnostics::line("find", "Chromium's Find command, taken by Sid");
+                }
                 self.events.send(EngineEvent::Shortcut(self.events.id(), shortcut));
             }
             1
@@ -121,5 +127,13 @@ mod tests {
         names.dedup();
         assert_eq!(before, names.len());
         assert!(names.iter().all(|name| name.starts_with("IDC_")));
+    }
+
+    #[test]
+    fn chromes_find_command_is_sids_find_bar() {
+        // Chrome's own find bar does not exist in a page's window: its keys would go nowhere.
+        assert!(OWNED.iter().any(|(name, shortcut)| {
+            *name == "IDC_FIND" && matches!(shortcut, Some(BrowserShortcut::Find))
+        }));
     }
 }

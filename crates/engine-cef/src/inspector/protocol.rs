@@ -2,13 +2,23 @@ use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
     rc::{Rc, Weak},
+    time::{Duration, Instant},
 };
 
 use browser_core::EngineEvent;
 use cef::*;
 use serde_json::{Value, json};
 
+use super::log;
 use crate::devtools::FRONTEND;
+
+/// How long the front-end may send requests without one answer before the page is given up as
+/// out of reach: an answer takes milliseconds when the front-end is joined to the page.
+const SILENCE: Duration = Duration::from_secs(8);
+
+/// How many requests, answers and events of a session are written to the log one by one.
+const LOGGED: u32 = 40;
+const LOGGED_EVENTS: u32 = 12;
 
 /// What closing the front-end undoes on the page, as method and parameters. The page's session
 /// outlives the front-end, which has set these for as long as it was open: Chrome's own tools
@@ -53,6 +63,11 @@ pub(super) struct Connection {
     overlay_ready: Cell<bool>,
     connected: Cell<bool>,
     pub(super) close_requested: Cell<bool>,
+    /// What went each way, for the log and for telling a front-end with no page behind it.
+    requests: Cell<u32>,
+    replies: Cell<u32>,
+    pushed: Cell<u32>,
+    first_request: Cell<Option<Instant>>,
 }
 
 impl Connection {
@@ -75,7 +90,21 @@ impl Connection {
             overlay_ready: Cell::default(),
             connected: Cell::new(true),
             close_requested: Cell::default(),
+            requests: Cell::default(),
+            replies: Cell::default(),
+            pushed: Cell::default(),
+            first_request: Cell::default(),
         }
+    }
+
+    /// Requests went out and not one was answered for long: the front-end has no page behind it.
+    pub(super) fn silent(&self) -> bool {
+        self.connected.get()
+            && self.replies.get() == 0
+            && self
+                .first_request
+                .get()
+                .is_some_and(|at| at.elapsed() > SILENCE)
     }
 
     /// A link of the front-end: a web address opens in a tab beside the page's.
@@ -122,7 +151,16 @@ impl Connection {
         };
         self.frontend.replace(Some(frame));
         let id = crate::automation::next_id(&self.ids);
-        if command.get("method").and_then(Value::as_str) == Some("Overlay.enable") {
+        let method = command.get("method").and_then(Value::as_str).unwrap_or("?");
+        let sent = self.requests.get() + 1;
+        self.requests.set(sent);
+        if sent == 1 {
+            self.first_request.set(Some(Instant::now()));
+        }
+        if sent <= LOGGED {
+            log::line(&format!("request {sent}: {method}"));
+        }
+        if method == "Overlay.enable" {
             self.overlay_enable.set(Some(id));
         }
         command.insert("id".into(), json!(id));
@@ -132,6 +170,7 @@ impl Connection {
             .send_dev_tools_message(Some(Value::Object(command).to_string().as_bytes()))
             == 0
         {
+            log::line("Chromium refused a request of the front-end");
             self.pending.borrow_mut().remove(&id);
             self.dispatch(json!({
                 "id": frontend_id,
@@ -165,6 +204,10 @@ impl Connection {
 
     pub(super) fn ready(&self, frame: Frame) {
         if self.connected.get() {
+            log::line(&format!(
+                "the front-end is ready ({} requests so far)",
+                self.requests.get()
+            ));
             self.frontend.replace(Some(frame));
             self.ready.set(true);
             for script in self.queued.take() {
@@ -177,6 +220,12 @@ impl Connection {
         if !self.connected.replace(false) {
             return;
         }
+        log::line(&format!(
+            "closed: {} requests, {} answers, {} events",
+            self.requests.get(),
+            self.replies.get(),
+            self.pushed.get()
+        ));
         self.frontend.take();
         self.queued.borrow_mut().clear();
         self.pending.borrow_mut().clear();
@@ -211,6 +260,11 @@ impl Connection {
             let Some(frontend_id) = self.pending.borrow_mut().remove(&id) else {
                 return;
             };
+            let answered = self.replies.get() + 1;
+            self.replies.set(answered);
+            if answered <= LOGGED {
+                log::line(&format!("answer {answered}: {}", outcome(&message)));
+            }
             message["id"] = json!(frontend_id);
             self.dispatch(message);
             if self.overlay_enable.get() == Some(id) {
@@ -219,6 +273,14 @@ impl Connection {
                 self.reveal_selection();
             }
             return;
+        }
+        let seen = self.pushed.get() + 1;
+        self.pushed.set(seen);
+        if seen <= LOGGED_EVENTS {
+            log::line(&format!(
+                "event {seen}: {}",
+                message["method"].as_str().unwrap_or("?")
+            ));
         }
         self.dispatch(message);
     }
@@ -236,6 +298,9 @@ impl Connection {
 
     fn dispatch(&self, message: Value) {
         let frontend = self.frontend.borrow().clone();
+        if frontend.is_none() && self.replies.get() + self.pushed.get() <= 1 {
+            log::line("something came back before the front-end had shown a frame");
+        }
         if let Some(frame) = frontend {
             let encoded = Value::String(message.to_string());
             let script = CefString::from(format!(
@@ -243,6 +308,19 @@ impl Connection {
             ).as_str());
             frame.execute_java_script(Some(&script), Some(&CefString::from(FRONTEND)), 1);
         }
+    }
+}
+
+/// What an answer says for the log: that it succeeded, or the error's code and words. The result
+/// itself is never written down.
+fn outcome(message: &Value) -> String {
+    match message.get("error") {
+        Some(error) => format!(
+            "error {} {}",
+            error["code"],
+            error["message"].as_str().unwrap_or("")
+        ),
+        None => "ok".to_owned(),
     }
 }
 
@@ -270,6 +348,18 @@ wrap_dev_tools_message_observer! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_is_logged_without_its_result() {
+        assert_eq!(
+            outcome(&json!({"id": 1, "result": {"secret": "page text"}})),
+            "ok"
+        );
+        assert_eq!(
+            outcome(&json!({"id": 2, "error": {"code": -32601, "message": "not found"}})),
+            "error -32601 not found"
+        );
+    }
 
     #[test]
     fn every_reset_is_a_method_with_json_parameters() {

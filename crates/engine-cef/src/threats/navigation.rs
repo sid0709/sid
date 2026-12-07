@@ -149,10 +149,8 @@ wrap_task! {
                     self.callback.cancel();
                     return;
                 }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    if schedule(wait.clone(), &self.callback) {
-                        return;
-                    }
+                Err(std::sync::mpsc::TryRecvError::Empty) if schedule(wait.clone(), &self.callback) => {
+                    return;
                 }
                 _ => {}
             }

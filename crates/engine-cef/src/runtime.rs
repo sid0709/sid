@@ -298,6 +298,14 @@ impl Engine {
         }
     }
 
+    /// Where the keyboard is, for the diagnostics log (`diagnostic`): the key window and what is
+    /// first to take a key in it, when the active page is of this system's kind.
+    pub fn keyboard_state(&self) -> String {
+        self.active
+            .and_then(|id| self.pages.get(&id))
+            .map_or_else(|| "no page".to_owned(), Page::keyboard_state)
+    }
+
     pub fn answer_permission(&self, tab: TabId, id: u64, allow: bool) {
         self.permissions
             .answer(id, allow && self.active == Some(tab));
