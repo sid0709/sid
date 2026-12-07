@@ -39,6 +39,10 @@ The front-end Chromium bundles, `devtools://devtools/bundled/devtools_app.html`,
 - `desktop --lib viewport::devtools locale keymap shortcuts`: all passed, of which this stream's: `viewport::devtools::tests` (7: layout maths: default two fifths, limits, narrow areas, NaN, per-tab width, forgetting closed tabs, and a measured GPUI row: page, divider and tools fill the width and end at the right edge), `locale::ko::devtools::tests`; and the existing Korean coverage tests (`locale::coverage::every_text_has_its_korean`, `the_source_is_read_for_the_texts_it_writes`, `every_menu_word_has_its_korean`) pass with the new menu words.
 - clippy: no warning in this stream's files.
 
+## First run (2026-12-07): the tools opened docked and showed nothing
+
+The owner's first run: Inspect docked the front-end at the right, with an empty Elements tree and Styles pane. The cause is not known; `fixes-2026-12-07.md` has what was checked by reading, the log this adds (`diagnostics.log`: requests and answers by method name, the front-end's console errors, the shim's state after 3 and 10 seconds) and the fallback (no answer to the front-end's requests for 8 seconds opens Chromium's own window). Pages are in Chrome style by default, which this stream's notes above did not assume; the page's window is a child window of Sid's, beside the tools' view, and the session is the page's `BrowserHost` as before.
+
 ## Gaps
 
 | id | name | status | what changed and how | what is left |

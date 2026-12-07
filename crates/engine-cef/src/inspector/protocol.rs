@@ -68,6 +68,12 @@ pub(super) struct Connection {
     replies: Cell<u32>,
     pushed: Cell<u32>,
     first_request: Cell<Option<Instant>>,
+    /// When the front-end said it was ready.
+    ready_at: Cell<Option<Instant>>,
+    /// The question Sid itself asked the page's session when the tools were asked for, and when.
+    probe: Cell<Option<(i32, Instant)>>,
+    /// Whether the session answered it, and how long that took in milliseconds.
+    probed: Cell<Option<u128>>,
 }
 
 impl Connection {
@@ -94,17 +100,43 @@ impl Connection {
             replies: Cell::default(),
             pushed: Cell::default(),
             first_request: Cell::default(),
+            ready_at: Cell::default(),
+            probe: Cell::default(),
+            probed: Cell::default(),
         }
     }
 
-    /// Requests went out and not one was answered for long: the front-end has no page behind it.
-    pub(super) fn silent(&self) -> bool {
-        self.connected.get()
-            && self.replies.get() == 0
-            && self
-                .first_request
-                .get()
-                .is_some_and(|at| at.elapsed() > SILENCE)
+    /// Asks the page's session a question that touches nothing (`Target.getTargetInfo`), so that
+    /// the log says whether the session answers at all, whatever the front-end does.
+    pub(super) fn probe(&self) {
+        let id = crate::automation::next_id(&self.ids);
+        let message = format!(r#"{{"id":{id},"method":"Target.getTargetInfo"}}"#);
+        if self.target.send_dev_tools_message(Some(message.as_bytes())) == 0 {
+            log::line("probe: Chromium would not send to the page's session");
+        } else {
+            self.probe.set(Some((id, Instant::now())));
+        }
+    }
+
+    /// Why the front-end has no page behind it, when it has none: it asked and was not answered
+    /// for long, or it said it was ready and never asked. Written to the log, with whether the
+    /// page's session answered Sid's own question, the first time.
+    pub(super) fn silent(&self) -> Option<&'static str> {
+        if !self.connected.get() || self.replies.get() > 0 {
+            return None;
+        }
+        let waited = |at: Option<Instant>| at.is_some_and(|at| at.elapsed() > SILENCE);
+        let reason = if waited(self.first_request.get()) {
+            "the page never answered the front-end"
+        } else if self.requests.get() == 0 && waited(self.ready_at.get()) {
+            "the front-end was ready and never asked the page anything"
+        } else {
+            return None;
+        };
+        if self.probed.take().is_none() {
+            log::line("probe: the page's session did not answer Sid's own question either");
+        }
+        Some(reason)
     }
 
     /// A link of the front-end: a web address opens in a tab beside the page's.
@@ -210,6 +242,7 @@ impl Connection {
             ));
             self.frontend.replace(Some(frame));
             self.ready.set(true);
+            self.ready_at.set(Some(Instant::now()));
             for script in self.queued.take() {
                 self.execute(&script);
             }
@@ -247,6 +280,18 @@ impl Connection {
 
     fn receive(&self, mut message: Value) {
         if let Some(id) = message["id"].as_i64().and_then(|id| i32::try_from(id).ok()) {
+            if let Some((probe, at)) = self.probe.get()
+                && probe == id
+            {
+                self.probe.set(None);
+                self.probed.set(Some(at.elapsed().as_millis()));
+                log::line(&format!(
+                    "probe: the page's session answered in {} ms ({})",
+                    at.elapsed().as_millis(),
+                    outcome(&message)
+                ));
+                return;
+            }
             if self.lookup.get() == Some(id) {
                 self.lookup.set(None);
                 self.selected.set(

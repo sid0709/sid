@@ -163,18 +163,13 @@ impl Page {
                     host.print();
                 }
             }
-            NavigationCommand::Find {
-                text,
-                forward,
-                next,
-            } => {
+            NavigationCommand::Find { text, forward, .. } => {
                 if let Some(host) = self.host() {
-                    host.find(
-                        Some(&CefString::from(text.as_str())),
-                        forward.into(),
-                        0,
-                        next.into(),
-                    );
+                    // CEF hands `findNext` on to Chromium as "activate a match". A search that
+                    // starts with it false only counts and marks matches: none is ever the active
+                    // one, so nothing is selected and `active` stays 0. Chromium works out from the
+                    // text whether a search is a new one, so every search asks for its match.
+                    host.find(Some(&CefString::from(text.as_str())), forward.into(), 0, 1);
                 }
             }
             NavigationCommand::StopFinding => {

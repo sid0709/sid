@@ -67,6 +67,7 @@ impl Inspector {
             .add_dev_tools_message_observer(Some(&mut observer))
             .ok_or_else(|| io::Error::other("Chromium could not connect to Developer Tools"))?;
         log::line(&format!("opened on the {} panel", panel.id()));
+        protocol.probe();
         Ok(Self {
             protocol,
             events,
@@ -111,7 +112,8 @@ impl Inspector {
 
     /// Why the tools are better given up than left blank, when they are: the front-end was made
     /// long ago and has not shown itself (the page it loads from Chromium did not come up), or it
-    /// has shown itself and asked, and the page never answered (it is not joined to the page).
+    /// has shown itself and asked and the page never answered, or it never asked at all (it is
+    /// not joined to the page).
     pub(crate) fn stalled(&self) -> Option<&'static str> {
         if self.closing {
             return None;
@@ -119,9 +121,7 @@ impl Inspector {
         if !self.protocol.is_ready() && self.started.is_some_and(|at| at.elapsed() > STALL) {
             return Some("the front-end never said it was ready");
         }
-        self.protocol
-            .silent()
-            .then_some("the page never answered the front-end")
+        self.protocol.silent()
     }
 
     /// Selects the element at a point of the page.

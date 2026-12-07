@@ -4,7 +4,7 @@
 
 Nothing the 2026-12-06 build-out made was run: no agent launches Sid, a simulator or an emulator. This page is the order I suggest for your own run. Each line links to the numbered checks in the stream's report, and says what you should see in one line. Write down what does not match and which step; a failed step is a bug report, not a surprise.
 
-**Build and start (macOS).** `python3 packaging/build.py` (the CEF SDK is the one in `~/sid-shell-cef/158.0.7`), then open `target/SID.app`. Pages are in Chrome style by default (needed for extensions); `SID_RUNTIME_STYLE=alloy` goes back. `SID_DATA_DIR=/some/folder` keeps a test profile apart from yours. Everything on this page works unsigned.
+**Build and start (macOS).** `python3 packaging/build.py` (the CEF SDK is the one in `~/sid-shell-cef/158.0.7`), then open `target/SID.app`. Pages are in Chrome style by default (needed for extensions); `SID_RUNTIME_STYLE=alloy` goes back. `SID_DATA_DIR=/some/folder` keeps a test profile apart from yours. Everything on this page works unsigned. Sid writes `diagnostics.log` next to Chromium's `debug.log` (`~/Library/Application Support/SID/chromium/` with the default profile; made anew at each launch): names, counts and states for Developer Tools and find, no page content. When a check fails, send it with the step ([fixes-2026-12-07](progress/fixes-2026-12-07.md)).
 
 ## 1. The three you asked for first
 

@@ -16,7 +16,7 @@ Gaps `b:ext-arch`, `f:cust-cws`, `f:cust-ext_manage`, `f:cust-ext_pin`, `f:fill-
 2. Open the main menu, a page context menu and the extensions menu over a page: each is in front of the page and clickable; hover a toolbar button over the page and see its hint.
 3. Type in a page's field and in the address bar; use ⌘L, ⌘T, ⌘W, ⌘C, ⌘V and Korean input; the window title bar looks active while the page has the keyboard.
 4. Switch, close and drag tabs (also to another window); open a link in the background; use split view.
-5. Sign in with Google on a test site that opens a popup: the popup is a tab, `window.opener` works and `window.close()` closes only it.
+5. A page's popup (`window.open`, `target="_blank"`): a tab, and Sid stays up (before 2026-12-07 it quit). Without `SID_CHROME_POPUPS=1` the tab has no `window.opener`, so a sign-in that talks back to its opener does not complete; with `SID_CHROME_POPUPS=1` the popup should be a tab that keeps `window.opener`, and `window.close()` closes only it. See `fixes-2026-12-07.md`.
 6. Open `chromewebstore.google.com`, search "uBlock Origin Lite" and open it (also with `?hl=ko`): the button says "Add to Sid" ("Sid에 추가"). Press it: Chrome's prompt shows inside the page; confirm; the extension is in Settings > Extensions within seconds and works on a page.
 7. Install a content-script extension and Bitwarden: its content script runs, Bitwarden's inline menu and its keyboard shortcut fill a login; with the Bitwarden desktop app running, browser integration connects (native messaging).
 8. In the extensions menu pin Bitwarden: its button appears left of the menu; press it: its popup opens under the button at its own size; Escape and a click elsewhere close it; press it twice.

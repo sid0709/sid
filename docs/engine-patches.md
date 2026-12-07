@@ -137,6 +137,13 @@ Build with `python3 packaging/cef-build/build.py` (the `check` stage answers fir
 11. After a Sid start with an extension installed, open `chrome://extensions` once and reopen: no stray window of an old session appears (`session_restore`).
 12. On the `fast` profile (not official): Sid starts (`dump_severity`). On Linux, `nm -D libcef.so | grep sid_engine` finds the functions.
 
+## Candidate patches found in the first runs (2026-12-07), not applied
+
+Both are one-line CEF changes that need the whole build of `packaging/cef-build/` run again; Sid works around each in its own code until then (`progress/fixes-2026-12-07.md`).
+
+- **A missing popup record** (`cef/libcef/browser/browser_info_manager.cc`, `CefBrowserInfoManager::WebContentsCreated`): `PopPendingPopup` can return null (a popup filed under the other runtime style) and the code dereferences it, the `DCHECK` being compiled out. The guard: return a flag, and in `ChromeBrowserDelegate::OnPopupWebContentsCreated` leave the contents to Chrome's default handling when there is no record, as `AddWebContents` already does ("Pending popup information may be missing in cases where chrome::AddWebContents is called directly from the Chrome UI"). Sid no longer gives a Chrome opener the window that caused it.
+- **Find does not scroll** (`cef/libcef/browser/browser_host_base.cc`, `CefBrowserHostBase::Find`): Chromium 158's `FindTabHelper::StartFinding` has `scroll_to_match` before `run_synchronously_for_testing`, so CEF's `false` for the latter turns scrolling off. Pass `/*scroll_to_match=*/true` and, if wanted, `find_match = true` always. Sid asks every search for its match and scrolls the match into view with a script (`client/find.rs`).
+
 ## Open questions
 
 - `user_agent` (decision 1 above): the owner may prefer Chromium's honest brand.
