@@ -44,18 +44,18 @@ private fun Hands(m: Mission) {
     val shape = RoundedCornerShape(12.dp)
     val box = Modifier.size(96.dp, 68.dp).clip(shape)
     when {
-        m.state == MState.Queued -> Box(box.background(rgba(255, 255, 255, .05f)).border(1.dp, rgba(14, 22, 36, .10f), shape), contentAlignment = Alignment.Center) {
-            AgIcon("clock", size = 26.dp, tint = Color(0xFF2750D6))
+        m.state == MState.Queued -> Box(box.background(rgba(255, 255, 255, .05f)).border(1.dp, Ag.Line, shape), contentAlignment = Alignment.Center) {
+            AgIcon("clock", size = 26.dp, tint = Ag.Accent)
         }
-        m.device != Dev.Phone -> Box(box.background(rgba(255, 255, 255, .05f)).border(1.dp, rgba(14, 22, 36, .10f), shape), contentAlignment = Alignment.Center) {
-            AgIcon(if (m.device == Dev.Mac) "desktop" else "cloud", size = 26.dp, tint = Color(0xFF2750D6))
+        m.device != Dev.Phone -> Box(box.background(rgba(255, 255, 255, .05f)).border(1.dp, Ag.Line, shape), contentAlignment = Alignment.Center) {
+            AgIcon(if (m.device == Dev.Mac) "desktop" else "cloud", size = 26.dp, tint = Ag.Accent)
         }
         else -> {
             val t = rememberInfiniteTransition(label = "sk")
             val a by t.animateFloat(1f, .5f, infiniteRepeatable(tween(700, easing = EaseInOut), RepeatMode.Reverse), label = "skp")
-            Column(box.background(Color(0xFFEEF1F7)).border(1.dp, rgba(14, 22, 36, .10f), shape).padding(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(box.background(Color(0xFF0B0F16)).border(1.dp, rgba(255, 255, 255, .10f), shape).padding(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf(.7f to 14.dp, 1f to 8.dp, .5f to 8.dp).forEach { (w, h) ->
-                    Box(Modifier.fillMaxWidth(w).height(h).alpha(a).clip(RoundedCornerShape(4.dp)).background(Color(0xFFD5DBE8)))
+                    Box(Modifier.fillMaxWidth(w).height(h).alpha(a).clip(RoundedCornerShape(4.dp)).background(Color(0xFF2A3347)))
                 }
             }
         }

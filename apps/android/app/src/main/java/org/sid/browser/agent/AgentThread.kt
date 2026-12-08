@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -137,15 +139,14 @@ internal fun HelloCard(n: Int, chips: List<String>, onChip: (Int) -> Unit, onTag
 
 @Composable
 internal fun UserBubble(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        val cap = maxWidth * .84f
         val shape = RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp)
-        Box(Modifier.fillMaxWidth(.84f).wrapEnd().clip(shape).background(rgba(85, 132, 251, .24f), shape).border(1.dp, rgba(143, 173, 255, .28f), shape).padding(horizontal = 14.dp, vertical = 9.dp)) {
+        Box(Modifier.widthIn(max = cap).clip(shape).background(rgba(85, 132, 251, .24f), shape).border(1.dp, rgba(143, 173, 255, .28f), shape).padding(horizontal = 14.dp, vertical = 9.dp)) {
             AgText(text, size = 14.5f, lh = 1.45f)
         }
     }
 }
-
-private fun Modifier.wrapEnd(): Modifier = this
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

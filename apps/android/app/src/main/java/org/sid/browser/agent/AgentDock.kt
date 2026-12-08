@@ -62,7 +62,7 @@ import kotlinx.coroutines.delay
  * Android has no backdrop blur in Compose, so the glass is a little more opaque than the prototype's .74.
  */
 
-private val DockGlass = rgba(13, 21, 40, .90f)
+private val DockGlass = rgba(13, 21, 40, .96f)
 
 @Composable
 internal fun AgentDock(st: AgentState, wide: Boolean, modifier: Modifier = Modifier) {

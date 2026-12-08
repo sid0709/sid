@@ -1,6 +1,7 @@
 package org.sid.browser.agent
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,7 +74,8 @@ internal class AgentState(val scene: Scene) {
     var dragAt by mutableStateOf(Offset.Zero)
     var orbRect by mutableStateOf(Rect.Zero)
     var homeAt by mutableStateOf(Offset.Zero)
-    val catching: Boolean get() = dragTitle != null && orbRect.inflate(26f).contains(dragAt)
+    var hitPad by mutableFloatStateOf(26f)
+    val catching: Boolean get() = dragTitle != null && orbRect.inflate(hitPad).contains(dragAt)
 
     var toastMsg by mutableStateOf("")
     var toastSub by mutableStateOf("")

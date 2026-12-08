@@ -100,7 +100,7 @@ internal fun MemorySheet(st: AgentState) {
                 Column(Modifier.weight(1f).alpha(if (m.on) 1f else .5f).tap(scale = 1f) { st.sheet = SheetKind.MemEdit(m.id) }, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     AgText(m.text, size = 15f, weight = 700, ls = -.01f, lh = 1.35f)
                     if (m.detail.isNotEmpty()) AgText(m.detail, size = 13f, color = Ag.SoftText, lh = 1.4f)
-                    AgText("${m.source} · used ${m.uses} times", size = 12f, color = Ag.Muted, lh = 1.4f)
+                    AgText("${m.source} · ${usedText(m.uses)}", size = 12f, color = Ag.Muted, lh = 1.4f)
                 }
                 AgSwitch(m.on, { st.mems[i] = m.copy(on = it) })
                 Box(Modifier.size(40.dp).clip(CircleShape).tap(scale = .9f) {
@@ -115,6 +115,8 @@ internal fun MemorySheet(st: AgentState) {
         st.toast(if (it) "I won't remember this time" else "I remember again", if (it) "I won't use memories or save anything new" else "")
     }
 }
+
+private fun usedText(n: Int) = "used $n ${if (n == 1) "time" else "times"}"
 
 private val MEM_USES = mapOf(
     "id" to listOf("Join One Plate Club"),
@@ -135,7 +137,7 @@ internal fun MemEditSheet(st: AgentState, id: String) {
     val m = st.mems[i]
     var title by remember(id) { mutableStateOf(m.text) }
     var detail by remember(id) { mutableStateOf(m.detail) }
-    ShTitle("Edit a memory", sub = "${m.source} · used ${m.uses} times")
+    ShTitle("Edit a memory", sub = "${m.source} · ${usedText(m.uses)}")
     Field("What Sid remembers", title) { title = it }
     if (m.detail.isNotEmpty()) Field("Details", detail) { detail = it }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

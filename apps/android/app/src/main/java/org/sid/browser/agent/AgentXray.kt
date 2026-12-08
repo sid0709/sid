@@ -63,7 +63,7 @@ private fun segHit(p1: Offset, p2: Offset, p3: Offset, p4: Offset): Offset? {
 
 @Composable
 internal fun XrayOverlay(st: AgentState, top: Dp, bottom: Dp) {
-    Column(Modifier.fillMaxSize().background(rgba(4, 8, 18, .96f)).pointerInput(Unit) { detectTapGestures { } }) {
+    Column(Modifier.fillMaxSize().background(rgba(4, 8, 18, .985f)).pointerInput(Unit) { detectTapGestures { } }) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = top + 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Ag.Pill).tap { st.xray = false }.padding(start = 8.dp, end = 14.dp),

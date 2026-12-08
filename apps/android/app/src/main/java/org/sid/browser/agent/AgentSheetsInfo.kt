@@ -199,7 +199,7 @@ internal fun ModesSheet(st: AgentState) {
             ),
         )
         ModeCard(
-            "route", "Agent", cur = true, agent = true,
+            "sid", "Agent", cur = true, agent = true,
             dot = { Box(Modifier.size(10.dp).shadow(6.dp, CircleShape, clip = false, ambientColor = Ag.Glow, spotColor = Ag.Glow).background(Ag.Glow, CircleShape)) },
             rows = listOf(
                 Triple("eye", "Look", "Always sees this mode's tabs"),
@@ -221,7 +221,7 @@ private fun ModeCard(icon: String, name: String, cur: Boolean, agent: Boolean, d
     ) {
         Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             dot()
-            AgIcon(icon, size = 20.dp, tint = iconTint)
+            if (icon == "sid") SidMark(width = 16.dp, tint = iconTint) else AgIcon(icon, size = 20.dp, tint = iconTint)
             AgText(name, size = 16f, weight = 700, lh = 1.3f)
             if (cur) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
