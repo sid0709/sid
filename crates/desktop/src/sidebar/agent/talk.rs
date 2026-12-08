@@ -102,6 +102,16 @@ fn memory_text(vault: &Vault, files: &[Resource]) -> String {
     out
 }
 
+/// What the computer's clock says, as the one call of this answer reads it (the `get-current-time`
+/// tool, which a reply that is one call cannot ask for itself): the date and the time are the
+/// model's to tell from it, though they are not among what it holds of the person.
+fn clock_note() -> String {
+    format!(
+        "The clock of the person's computer, read as they sent this message. The date and the time of day are yours to tell from it; never guess them:\n{}",
+        crate::clock::tool_answer(None)
+    )
+}
+
 /// The answer to what the person said.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -127,8 +137,9 @@ pub(super) fn reply(
         ),
     };
     let mut system = format!(
-        "{}\n\n{CONVERSATION}\n\nWhat you hold of the person:\n\n{}",
+        "{}\n\n{CONVERSATION}\n\n{}\n\nWhat you hold of the person:\n\n{}",
         in_language(SYSTEM, language),
+        clock_note(),
         memory_text(vault, files)
     );
     let mut schema = Value::Null;
@@ -426,5 +437,20 @@ mod tests {
         assert_eq!(args["kind"], "text");
         assert_eq!(digest.says[0].text, "Say pong");
         assert!(!digest.says[0].cut);
+    }
+
+    #[test]
+    fn the_model_is_told_the_time_from_the_clock_and_not_left_to_guess_it() {
+        let model = Asked {
+            requests: Mutex::default(),
+            content: "It is the evening.",
+        };
+        reply(&model, "What time is it?", &Vault::default(), &[], "", "").unwrap();
+        let asked = model.requests.lock().unwrap();
+        let system = &asked[0].messages[0].text;
+        assert!(system.contains("The clock of the person's computer"));
+        assert!(system.contains("never guess them"));
+        // What the `get-current-time` tool answers, which is what a run with tools would be given.
+        assert!(system.contains("\"iso8601\"") && system.contains("\"weekday\""));
     }
 }

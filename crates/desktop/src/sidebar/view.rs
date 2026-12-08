@@ -1,6 +1,5 @@
 use gpui::{
-    Context, Div, Focusable as _, FontWeight, IntoElement, MouseButton, Window, div, prelude::*,
-    px, rgb, rgba,
+    Context, Div, Focusable as _, FontWeight, MouseButton, Window, div, prelude::*, px, rgb, rgba,
 };
 
 use crate::{
@@ -10,11 +9,17 @@ use crate::{
     window::BrowserWindow,
 };
 
+mod parts;
+
 use super::{
     Command, Entry, Sidebar,
+    copy::copy_button,
     key_card::key_card,
+    timer::{live_row, took_row},
     words::{CopyWords, SelectAllWords},
 };
+pub(super) use parts::text_button;
+use parts::{activity, glyph_button};
 
 /// What of the panel's width a card of the chat leaves to its margins, edges and padding.
 const CARD_INSET: f32 = 72.;
@@ -115,6 +120,12 @@ impl Sidebar {
                             .child("Sid"),
                     )
                     .when(self.has_run(), |row| {
+                        // The count of the task, as it runs, beside "Working". The other two words
+                        // are long, and the count is at the end of the chat besides.
+                        let working = match self.count() {
+                            Some(count) => format!("{} · {count}", crate::locale::t("Working")),
+                            None => crate::locale::t("Working").to_owned(),
+                        };
                         let (label, color) = if self.waiting {
                             (
                                 crate::locale::t("Needs your input").to_owned(),
@@ -123,7 +134,7 @@ impl Sidebar {
                         } else if let Some(status) = &self.status {
                             (status.clone(), palette.amber)
                         } else {
-                            (crate::locale::t("Working").to_owned(), ACCENT)
+                            (working, ACCENT)
                         };
                         row.child(
                             div()
@@ -214,7 +225,17 @@ impl Sidebar {
             .on_action(cx.listener(|browser, _: &SelectAllWords, _, cx| {
                 browser.sidebar.words.select_all();
                 cx.notify();
-            }));
+            }))
+            // The Edit menu's Copy and Select All, which go to what has the keyboard.
+            .on_action(cx.listener(|browser, _: &crate::address_bar::Copy, _, cx| {
+                browser.sidebar.words.copy(cx)
+            }))
+            .on_action(
+                cx.listener(|browser, _: &crate::address_bar::SelectAll, _, cx| {
+                    browser.sidebar.words.select_all();
+                    cx.notify();
+                }),
+            );
         if self.transcript.is_empty() {
             return flow.pt(px(26.))
                 .child(div().text_center().text_size(px(18.)).font_weight(FontWeight::BOLD)
@@ -240,24 +261,41 @@ impl Sidebar {
         let mut flow = flow.children(self.transcript.iter().enumerate().map(|(index, entry)| {
             let text = div().text_size(px(13.5)).line_height(px(20.));
             match entry {
-                Entry::User(message) => text
-                    .ml(px(26.))
-                    .p(px(10.))
-                    .rounded(px(13.))
-                    .bg(rgb(palette.wash))
-                    .child(self.words.text(message.clone())),
-                Entry::Reply(message) => {
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.))
-                        .children(message.lines().map(|line| {
-                            div()
-                                .min_h(px(6.))
-                                .text_size(px(13.5))
-                                .line_height(px(20.))
-                                .child(self.words.text(line.to_owned()))
-                        }))
+                Entry::User(message) => div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(
+                        text.ml(px(26.))
+                            .p(px(10.))
+                            .rounded(px(13.))
+                            .bg(rgb(palette.wash))
+                            .child(self.words.text(message.clone())),
+                    )
+                    .child(div().flex().justify_end().child(copy_button(
+                        index,
+                        self.copied(index),
+                        palette,
+                        cx,
+                    ))),
+                Entry::Reply(message) => div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .children(message.lines().map(|line| {
+                        div()
+                            .min_h(px(6.))
+                            .text_size(px(13.5))
+                            .line_height(px(20.))
+                            .child(self.words.text(line.to_owned()))
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .child(copy_button(index, self.copied(index), palette, cx)),
+                    ),
+                Entry::Took { millis, how } => {
+                    took_row(palette, std::time::Duration::from_millis(*millis), *how)
                 }
                 Entry::Sources(sources) => div()
                     .flex()
@@ -296,12 +334,12 @@ impl Sidebar {
                             }),
                     )
                 }
-                Entry::Activity(message) => activity(palette, message),
+                Entry::Activity(message) => activity(palette, self.words.text(message.clone())),
                 Entry::Note { text, detail } => div()
                     .flex()
                     .flex_col()
                     .gap(px(2.))
-                    .child(activity(palette, text))
+                    .child(activity(palette, self.words.text(text.clone())))
                     .when(!detail.is_empty(), |note| {
                         note.child(
                             div()
@@ -316,7 +354,14 @@ impl Sidebar {
                                 ),
                         )
                     }),
-                Entry::Draft(draft) => draft.card(index, palette, !self.has_run(), cx),
+                Entry::Draft(draft) => draft.card(
+                    index,
+                    palette,
+                    !self.has_run(),
+                    &self.words,
+                    self.copied(index),
+                    cx,
+                ),
                 Entry::NeedsKey { task } => {
                     key_card(index, task, self.has_key, self.has_run(), palette, cx)
                 }
@@ -377,6 +422,9 @@ impl Sidebar {
             }
             flow = flow.child(card);
         }
+        if let Some(length) = self.timer.elapsed().filter(|_| self.timer.running()) {
+            flow = flow.child(live_row(palette, length));
+        }
         if self.waiting && !self.awaiting && self.questions.is_empty() {
             flow = flow.child(
                 text_button(
@@ -391,84 +439,4 @@ impl Sidebar {
         }
         flow
     }
-
-    fn history_menu(&self, palette: Palette, cx: &Context<BrowserWindow>) -> impl IntoElement {
-        palette
-            .card()
-            .id("sid-chat-history")
-            .absolute()
-            .right(px(9.))
-            .top(px(45.))
-            .w(px(236.))
-            .max_h(px(290.))
-            .overflow_y_scroll()
-            .p(px(6.))
-            .shadow(palette.panel_lift())
-            .when(self.history.is_empty(), |menu| {
-                menu.child(div().p(px(7.)).child(crate::locale::t("No previous chats")))
-            })
-            .children(self.history.iter().enumerate().map(|(index, chat)| {
-                let id = chat.id.clone();
-                div()
-                    .id(("sid-old-chat", index))
-                    .truncate()
-                    .px(px(8.))
-                    .py(px(7.))
-                    .rounded(px(7.))
-                    .cursor_pointer()
-                    .hover(|style| style.bg(rgb(palette.wash)))
-                    .child(chat.title.clone())
-                    .on_click(cx.listener(move |browser, _, _, cx| {
-                        browser.sidebar.restore_chat(&id);
-                        cx.notify();
-                    }))
-            }))
-    }
-}
-
-/// A line of what a run is doing, behind a dot.
-fn activity(palette: Palette, message: &str) -> Div {
-    div()
-        .flex()
-        .items_start()
-        .gap(px(8.))
-        .text_color(rgb(palette.muted))
-        .child(
-            div()
-                .flex_none()
-                .pt(px(5.))
-                .child(div().size(px(6.)).rounded_full().bg(rgb(ACCENT))),
-        )
-        .child(
-            div()
-                .min_w_0()
-                .line_height(px(17.))
-                .child(gpui::SharedString::from(message.to_owned())),
-        )
-}
-
-fn glyph_button(id: &'static str, glyph: &'static str, palette: Palette) -> gpui::Stateful<Div> {
-    div()
-        .id(id)
-        .size(px(30.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_full()
-        .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.wash)))
-        .child(icon(glyph, 15., palette.muted))
-}
-
-pub(super) fn text_button(id: String, text: String, palette: Palette) -> gpui::Stateful<Div> {
-    div()
-        .id(gpui::SharedString::from(id))
-        .px(px(10.))
-        .py(px(5.))
-        .rounded(px(7.))
-        .bg(rgb(palette.canvas))
-        .cursor_pointer()
-        .hover(|style| style.bg(rgb(palette.wash)))
-        .child(text)
 }

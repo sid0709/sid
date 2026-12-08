@@ -15,8 +15,14 @@ pub(super) fn read(
     let language = options.language.clone();
     let (goal, autonomy) = (task.goal.clone(), task.autonomy);
     // The sheet is told which tools the run has: one that reaches the site the request names gives what
-    // the site's pages give, so the run need not start on that site.
-    let tools = task.tools.clone();
+    // the site's pages give, so the run need not start on that site. The computer's clock is not one
+    // of them, and the sheet is not told of it: it is the run's to read, not a way to a site.
+    let tools: Vec<_> = task
+        .tools
+        .iter()
+        .filter(|tool| tool.id != crate::clock::TOOL_ID)
+        .cloned()
+        .collect();
     let conversation = conversation.to_owned();
     let in_force = carried.map(intake::in_force).unwrap_or_default();
     thread::spawn(move || {

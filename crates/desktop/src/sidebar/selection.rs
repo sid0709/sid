@@ -182,10 +182,16 @@ impl BrowserWindow {
         let work = cx.background_spawn(async move {
             agent::ask_picked(&hub, &chat, &picked, &prompt, language)
         });
+        self.sidebar.begin_task();
         self.sidebar.selection = Some(cx.spawn_in(window, async move |view, cx| {
             let result = work.await;
             let _ = view.update_in(cx, |browser, _, cx| {
                 browser.sidebar.selection.take();
+                let how = if result.is_ok() {
+                    super::timer::How::Done
+                } else {
+                    super::timer::How::Failed
+                };
                 match result {
                     Ok(reply) => {
                         if copy {
@@ -199,6 +205,7 @@ impl BrowserWindow {
                     }
                     Err(error) => browser.sidebar.append(Entry::Reply(error)),
                 }
+                browser.sidebar.end_task(how);
                 cx.notify();
             });
         }));

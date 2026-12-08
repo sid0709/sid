@@ -118,6 +118,7 @@ impl BrowserWindow {
                 ));
                 self.sidebar.runs += 1;
                 self.sidebar.run = Some(run);
+                self.sidebar.begin_task();
                 true
             }
             Err(error) => {

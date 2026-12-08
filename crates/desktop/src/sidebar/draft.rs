@@ -2,7 +2,7 @@
 //! reference app shows it: written as it comes, then checked, then confirmed or set aside for the
 //! page's own answer.
 
-use gpui::{Context, Div, SharedString, div, prelude::*, px, rgb};
+use gpui::{Context, Div, div, prelude::*, px, rgb};
 
 use crate::{
     lively::{ACCENT, Palette},
@@ -10,7 +10,7 @@ use crate::{
     window::BrowserWindow,
 };
 
-use super::{Entry, Sidebar, agent::DraftNote};
+use super::{Entry, Sidebar, agent::DraftNote, copy::copy_button, words::Words};
 
 #[derive(Clone)]
 pub(super) struct Draft {
@@ -120,6 +120,11 @@ impl Sidebar {
 }
 
 impl Draft {
+    /// The answer as it stands: what a copy button of the card takes.
+    pub(super) fn answer(&self) -> &str {
+        &self.answer
+    }
+
     /// The draft as a line of words, for a chat kept on disk and for the log.
     pub(super) fn kept_text(&self) -> String {
         let page = if self.title.is_empty() {
@@ -137,6 +142,8 @@ impl Draft {
         index: usize,
         palette: Palette,
         link: bool,
+        words: &Words,
+        copied: bool,
         cx: &Context<BrowserWindow>,
     ) -> Div {
         let source = match self.title.trim() {
@@ -160,7 +167,7 @@ impl Draft {
                             .min_h(px(6.))
                             .text_size(px(13.5))
                             .line_height(px(20.))
-                            .child(SharedString::from(line.to_owned()))
+                            .child(words.text(line.to_owned()))
                     })),
             )
             .when(!url.is_empty(), |card| {
@@ -182,9 +189,37 @@ impl Draft {
             })
             .child(
                 div()
-                    .text_size(px(11.5))
-                    .text_color(rgb(palette.muted))
-                    .child(self.state.status()),
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .text_size(px(11.5))
+                            .text_color(rgb(palette.muted))
+                            .child(self.state.status()),
+                    )
+                    .child(copy_button(index, copied, palette, cx)),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_drafted_answer_says_is_what_its_copy_button_takes() {
+        let entry = Entry::Draft(Draft {
+            answer: "Busan is 325 km from Seoul.\nBy KTX it is about 2.5 hours.".into(),
+            url: "https://example.org/ktx".into(),
+            title: "KTX".into(),
+            state: State::Confirmed,
+        });
+        assert_eq!(
+            entry.copyable(),
+            Some("Busan is 325 km from Seoul.\nBy KTX it is about 2.5 hours.")
+        );
     }
 }

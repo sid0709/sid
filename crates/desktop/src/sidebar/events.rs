@@ -44,9 +44,14 @@ impl BrowserWindow {
                 }
                 Some(Event::Resources(events)) => {
                     for event in events.into_iter().filter(|event| event.purpose.is_none()) {
+                        let title = if event.id == crate::clock::TOOL_ID {
+                            crate::locale::t("Current time").to_owned()
+                        } else {
+                            event.title.clone()
+                        };
                         self.sidebar.append(Entry::Activity(format!(
                             "{} · {}",
-                            event.title,
+                            title,
                             match event.status {
                                 sid_harness::resource::ResourceStatus::Opened =>
                                     crate::locale::t("Opened"),
@@ -155,6 +160,11 @@ impl BrowserWindow {
                     if !sources.is_empty() {
                         self.sidebar.append(Entry::Sources(sources));
                     }
+                    self.sidebar.end_task(if done {
+                        super::timer::How::Done
+                    } else {
+                        super::timer::How::Failed
+                    });
                     // The run's lines are in the chat's thread now, whether or not an answer
                     // was added above.
                     self.sidebar.keep();

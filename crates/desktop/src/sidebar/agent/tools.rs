@@ -5,6 +5,7 @@ use sid_harness::{ports::ToolPort, resource::ResourceKind, tools::Tool};
 
 use super::session::Channel;
 use crate::{
+    clock::{self, CurrentTime},
     private_data::{RecordKind, Store},
     services::{Action, Output, notion_session},
 };
@@ -14,6 +15,8 @@ pub(super) struct Tools {
     targets: HashMap<String, Target>,
     /// The person's own Notion session, when the profile holds one (`session.rs`).
     notion: Option<Arc<Channel>>,
+    /// When the task these tools are for began, which the clock tool says along with the time.
+    began: CurrentTime,
 }
 
 enum Target {
@@ -21,6 +24,15 @@ enum Target {
     Mcp(String, String),
     /// A tool of the signed-in Notion session, by its name.
     Notion(String),
+    /// The computer's clock (`getCurrentTime`).
+    Clock,
+}
+
+/// Whether a run has the tools of a connected app, or of a server the person added. The computer's
+/// clock, which every run has, is not one of them: a request that only needs the clock is no
+/// request about the person's apps, and has no plan of stages that apps carry out.
+pub(super) fn has_connected(tools: &[Tool]) -> bool {
+    tools.iter().any(|tool| tool.id != clock::TOOL_ID)
 }
 
 /// How a Notion tool is titled for the person, by its name.
@@ -41,6 +53,7 @@ impl Tools {
             store,
             targets: HashMap::new(),
             notion: None,
+            began: clock::get_current_time(),
         };
         let mut catalog = Vec::new();
         let Some(store) = &tools.store else {
@@ -174,8 +187,30 @@ impl Tools {
     }
 }
 
+impl Tools {
+    /// The computer's clock as a tool, which every run is given: the date and the time of day, and
+    /// how long the task has run. It reads nothing of the person's and changes nothing, so a call
+    /// is never put to them to allow.
+    pub(super) fn with_clock(&mut self) -> Tool {
+        self.targets
+            .insert(clock::TOOL_ID.to_owned(), Target::Clock);
+        Tool {
+            id: clock::TOOL_ID.to_owned(),
+            // In English, as the titles of the other tools are: the model reads it. The panel says it
+            // in the person's language where it shows what the run did (`events.rs`).
+            title: "Current time".to_owned(),
+            description: clock::TOOL_DESCRIPTION.to_owned(),
+            kind: ResourceKind::App,
+            reaches: Vec::new(),
+        }
+    }
+}
+
 impl ToolPort for Tools {
     fn approved_read(&self, tool: &Tool) -> bool {
+        if matches!(self.targets.get(&tool.id), Some(Target::Clock)) {
+            return true;
+        }
         if let Some(Target::Notion(name)) = self.targets.get(&tool.id) {
             // Reads of the person's own pages through their own session need no question; a write asks.
             return self.notion.is_some() && notion_session::is_read(name);
@@ -188,6 +223,10 @@ impl ToolPort for Tools {
     }
 
     fn call(&self, tool: &Tool, arguments: Value) -> Result<String, String> {
+        if let Some(Target::Clock) = self.targets.get(&tool.id) {
+            // It takes no arguments, and whatever the model sends with the call is left unread.
+            return Ok(clock::tool_answer(Some(&self.began)));
+        }
         if let Some(Target::Notion(name)) = self.targets.get(&tool.id) {
             let channel = self
                 .notion
@@ -215,7 +254,7 @@ impl ToolPort for Tools {
                 tool: name.clone(),
                 arguments,
             },
-            Some(Target::Notion(_)) | None => {
+            Some(Target::Notion(_) | Target::Clock) | None => {
                 return Err("The tool is unavailable in this run.".into());
             }
         };
@@ -226,6 +265,8 @@ impl ToolPort for Tools {
     }
 }
 
+#[cfg(test)]
+mod clock_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

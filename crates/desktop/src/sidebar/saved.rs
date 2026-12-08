@@ -46,6 +46,12 @@ pub(super) enum Kept {
     Sources {
         pages: Vec<(String, String)>,
     },
+    /// How long a task took, in milliseconds, and how it ended.
+    Took {
+        millis: u64,
+        #[serde(default)]
+        how: super::timer::How,
+    },
 }
 
 impl Entry {
@@ -61,6 +67,10 @@ impl Entry {
             Self::Reply(text) => Kept::Reply { text: text.clone() },
             Self::Sources(pages) => Kept::Sources {
                 pages: pages.clone(),
+            },
+            Self::Took { millis, how } => Kept::Took {
+                millis: *millis,
+                how: *how,
             },
             Self::Draft(draft) => Kept::Activity {
                 text: draft.kept_text(),
@@ -82,6 +92,7 @@ impl Kept {
             Self::Note { text, detail } => Entry::Note { text, detail },
             Self::Reply { text } => Entry::Reply(text),
             Self::Sources { pages } => Entry::Sources(pages),
+            Self::Took { millis, how } => Entry::Took { millis, how },
         }
     }
 }
@@ -149,8 +160,13 @@ impl SavedChat {
 
     /// What the chat is called in the list: what the person first asked, in its first line.
     pub(super) fn title(&self) -> Option<String> {
+        self.first_input().map(super::first_line)
+    }
+
+    /// What the person first asked, whole.
+    pub(super) fn first_input(&self) -> Option<&str> {
         self.entries.iter().find_map(|entry| match entry {
-            Kept::User { text } => Some(super::first_line(text)),
+            Kept::User { text } => Some(text.as_str()),
             _ => None,
         })
     }
@@ -161,6 +177,8 @@ impl SavedChat {
 pub(super) struct Summary {
     pub(super) id: String,
     pub(super) title: String,
+    /// What the person first asked in the chat, whole, which a copy button of the list takes.
+    pub(super) first: String,
     updated: u64,
 }
 
@@ -219,6 +237,7 @@ pub(super) fn list(folder: &Path) -> Vec<Summary> {
             let chat = load(folder, &id)?;
             Some(Summary {
                 title: chat.title()?,
+                first: chat.first_input()?.to_owned(),
                 id,
                 updated: chat.updated,
             })
@@ -368,5 +387,43 @@ mod tests {
                 .map(|entry| matches!(entry, Entry::Reply(text) if text == "Hi")),
             Some(true)
         );
+    }
+
+    #[test]
+    fn how_long_a_task_took_is_kept_with_the_chat() {
+        let took = Entry::Took {
+            millis: 83_400,
+            how: super::super::timer::How::Failed,
+        };
+        let kept = took.kept().expect("the length of a task is kept");
+        let json = serde_json::to_string(&kept).unwrap();
+        assert_eq!(json, r#"{"t":"took","millis":83400,"how":"failed"}"#);
+        let back: Kept = serde_json::from_str(&json).unwrap();
+        assert!(matches!(
+            back.entry(),
+            Entry::Took {
+                millis: 83_400,
+                how: super::super::timer::How::Failed
+            }
+        ));
+        // A line written with no word of how the task ended is one of a task that finished.
+        let plain: Kept = serde_json::from_str(r#"{"t":"took","millis":900}"#).unwrap();
+        assert!(matches!(
+            plain.entry(),
+            Entry::Took {
+                millis: 900,
+                how: super::super::timer::How::Done
+            }
+        ));
+    }
+
+    #[test]
+    fn the_list_keeps_what_was_first_asked_whole_for_its_copy_button() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = "Find the cheapest flight to Busan\nand book the aisle seat";
+        save(dir.path(), &chat("1-aa", 10, first)).unwrap();
+        let chats = list(dir.path());
+        assert_eq!(chats[0].title, "Find the cheapest flight to Busan…");
+        assert_eq!(chats[0].first, first);
     }
 }

@@ -1,6 +1,7 @@
 pub(crate) mod agent;
 mod ask;
 pub(crate) mod composer;
+mod copy;
 mod draft;
 mod events;
 mod key_card;
@@ -11,6 +12,7 @@ mod sources;
 mod submit;
 #[cfg(test)]
 mod tests;
+mod timer;
 mod tools;
 mod view;
 pub(crate) mod words;
@@ -61,6 +63,12 @@ enum Entry {
     Fact(ask::Fact),
     /// The pages an answer drew on: a label and an address each.
     Sources(Vec<(String, String)>),
+    /// How long a task took, from the moment it was sent to the moment it ended, in
+    /// milliseconds, and how it ended.
+    Took {
+        millis: u64,
+        how: timer::How,
+    },
 }
 
 /// Open tabs the person gave the agent to read with their next request.
@@ -111,6 +119,10 @@ pub(crate) struct Sidebar {
     has_key: bool,
     /// The words of the conversation, which can be selected by dragging across them.
     words: words::Words,
+    /// The count of the task that is on, or of the one that ended last.
+    timer: timer::TaskTimer,
+    /// The message whose copy button was pressed last, for the moment it says so.
+    copied: Option<copy::Copied>,
 }
 
 impl Sidebar {
@@ -144,6 +156,8 @@ impl Sidebar {
             composer: composer::Composer::new(cx),
             has_key: false,
             words: words::Words::new(cx),
+            timer: timer::TaskTimer::default(),
+            copied: None,
         }
     }
 
@@ -209,7 +223,10 @@ impl Sidebar {
         {
             return;
         }
-        let kept = matches!(entry, Entry::User(_) | Entry::Reply(_) | Entry::Sources(_));
+        let kept = matches!(
+            entry,
+            Entry::User(_) | Entry::Reply(_) | Entry::Sources(_) | Entry::Took { .. }
+        );
         self.transcript.push(entry);
         self.scroll.scroll_to_bottom();
         if kept {
@@ -265,6 +282,8 @@ impl Sidebar {
 
     fn new_chat(&mut self) {
         self.words.clear();
+        self.copied = None;
+        self.timer = timer::TaskTimer::default();
         self.composer.cancel_voice();
         self.keep();
         self.transcript.clear();
@@ -293,6 +312,8 @@ impl Sidebar {
             return;
         };
         self.words.clear();
+        self.copied = None;
+        self.timer = timer::TaskTimer::default();
         self.transcript = loaded.entries.into_iter().map(saved::Kept::entry).collect();
         self.chat = Chat::restored(loaded.lines.into_iter().map(Into::into).collect());
         self.chat_id = Some(loaded.id);
@@ -323,6 +344,7 @@ impl Sidebar {
         if self.has_run() {
             self.cleanup(engine, tabs);
             self.append(Entry::Reply(message.into()));
+            self.end_task(timer::How::Stopped);
         }
     }
 

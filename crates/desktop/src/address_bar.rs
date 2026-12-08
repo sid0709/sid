@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod clipboard_tests;
 mod editing;
 mod element;
 mod ime;

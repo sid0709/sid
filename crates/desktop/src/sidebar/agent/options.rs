@@ -41,6 +41,8 @@ const ROUTE_NOTE: &str = "Find the destination before collecting external source
      The steps a request lays out are the person's way to an end, not a rule: take the fastest way to the same end (a connected tool, \
      pages read out of sight) and follow the request's own way only when the way is the point: it forbids other ways, or asks to be \
      shown, to test or to demonstrate that way. What the request limits (what may not be touched, where a result goes) always holds. \
+     The fast way can fail (a tool's API changes from one day to the next): when it fails and its answer names nothing to change, \
+     reach the same end the slower way, through the site's own pages, and do not stop for it. \
      Keep URLs and distinguish confirmed facts from estimates.";
 
 /// What a scheduled task's run is told besides the task: nobody is watching.
@@ -164,8 +166,9 @@ impl RunOptions {
             AgentViewMode::Image => Mode::Image,
         };
         if self.settings.read_only {
-            // Tools of connected apps may write: a run that only reads has none.
-            task.tools.clear();
+            // Tools of connected apps may write: a run that only reads has none. The computer's
+            // clock reads nothing of the person's, and stays.
+            task.tools.retain(|tool| tool.id == crate::clock::TOOL_ID);
             task.site_notes.push(READ_ONLY_NOTE.into());
         } else if self.settings.decides {
             task.set_autonomy(Autonomy::Auto);

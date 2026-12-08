@@ -17,6 +17,7 @@ use gpui::{
     MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, SharedString, StyledText,
     TextLayout, Window, actions, canvas, div, prelude::*, rgba,
 };
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{lively::ACCENT, window::BrowserWindow};
 
@@ -90,6 +91,19 @@ fn extract(blocks: &[&str], selection: Selection) -> Option<String> {
         .collect();
     let words = taken.join("\n");
     (!words.is_empty()).then_some(words)
+}
+
+/// The word of `text` that the byte `offset` is in; between words, the run of spaces or marks that
+/// it is in. What a second press selects. An offset at the end of the text is in its last piece.
+fn word_range(text: &str, offset: usize) -> Range<usize> {
+    let pieces = || {
+        text.split_word_bound_indices()
+            .map(|(start, piece)| start..start + piece.len())
+    };
+    pieces()
+        .find(|piece| piece.contains(&offset))
+        .or_else(|| pieces().next_back())
+        .unwrap_or(0..0)
 }
 
 /// One block of words, as the last frame drew it.
@@ -238,20 +252,61 @@ impl Words {
         })
     }
 
-    /// A press at `at`. A selection begins if it is on the words, and is dropped if it is not.
-    /// The answer is whether it is on the words, and whether what is drawn has changed.
-    pub(crate) fn press(&self, at: Point<Pixels>) -> (bool, bool) {
+    /// A press at `at`, the `clicks`th of a run of presses. A selection begins if it is on the
+    /// words, and is dropped if it is not: a second press in a row takes the word under the
+    /// pointer, a third the whole block (a message, a line of an answer). The answer is whether it
+    /// is on the words, and whether what is drawn has changed.
+    pub(crate) fn press(&self, at: Point<Pixels>, clicks: usize) -> (bool, bool) {
         let before = self.state.selection.get();
         let spot = self.spot(at);
         self.state.dragging.set(spot.is_some());
-        self.state.selection.set(spot.map(|spot| Selection {
-            anchor: spot,
-            head: spot,
+        self.state.selection.set(spot.map(|spot| match clicks {
+            0 | 1 => Selection {
+                anchor: spot,
+                head: spot,
+            },
+            2 => self.word_around(spot),
+            _ => self.block_around(spot),
         }));
         (
             spot.is_some(),
             before.is_some_and(|before| before.anchor != before.head),
         )
+    }
+
+    /// The word of the block that `spot` is in, as a selection.
+    fn word_around(&self, spot: Spot) -> Selection {
+        let blocks = self.state.blocks.borrow();
+        let text = blocks
+            .get(spot.block)
+            .map_or("", |block| block.text.as_ref());
+        let word = word_range(text, spot.offset);
+        Selection {
+            anchor: Spot {
+                block: spot.block,
+                offset: word.start,
+            },
+            head: Spot {
+                block: spot.block,
+                offset: word.end,
+            },
+        }
+    }
+
+    /// All of the block that `spot` is in, as a selection.
+    fn block_around(&self, spot: Spot) -> Selection {
+        let blocks = self.state.blocks.borrow();
+        let len = blocks.get(spot.block).map_or(0, |block| block.text.len());
+        Selection {
+            anchor: Spot {
+                block: spot.block,
+                offset: 0,
+            },
+            head: Spot {
+                block: spot.block,
+                offset: len,
+            },
+        }
     }
 
     /// The pointer is at `at` with the button down. Whether what is drawn has changed.
@@ -328,7 +383,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (on_words, changed) = self.sidebar.words.press(event.position);
+        let (on_words, changed) = self.sidebar.words.press(event.position, event.click_count);
         if on_words {
             window.focus(self.sidebar.words.focus());
             self.engine.focus(false);

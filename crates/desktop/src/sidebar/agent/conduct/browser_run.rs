@@ -26,6 +26,7 @@ use crate::agent_settings::Engine;
 use super::super::{
     browser::TabBrowser,
     search::{self, DRAFT_WAIT},
+    tools::has_connected,
     watch::{Watch, Watched},
 };
 use super::history::{Outcome, history_budget};
@@ -202,7 +203,7 @@ pub(super) fn browse(
     if !task.milestones.is_empty() {
         let _ = window.events.send(Event::Plan(Milestones::with_tools(
             &task.milestones,
-            !task.tools.is_empty(),
+            has_connected(&task.tools),
         )));
     }
     let watch = Watch {

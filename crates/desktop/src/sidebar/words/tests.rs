@@ -161,7 +161,7 @@ fn a_drag_over_the_words_selects_them_and_a_click_selects_nothing() {
     let shown = drawn(&words, &mut app);
     let (first, second) = (shown[0], shown[1]);
     // A press on the words begins a selection; nothing is drawn selected yet.
-    assert_eq!(words.press(first.center()), (true, false));
+    assert_eq!(words.press(first.center(), 1), (true, false));
     // The drag takes it down into the next block, and it is drawn selected.
     assert!(words.drag(second.center()));
     words.release();
@@ -174,17 +174,65 @@ fn a_drag_over_the_words_selects_them_and_a_click_selects_nothing() {
     );
     // A press that is released where it was is a click, and selects nothing. The selection
     // before it was on screen, so a press says that something changed.
-    assert_eq!(words.press(first.center()), (true, true));
+    assert_eq!(words.press(first.center(), 1), (true, true));
     words.release();
     assert_eq!(words.selected(), None);
     // A press off the words is not on them.
     assert_eq!(
         words
-            .press(point(first.right() + px(50.), first.center().y))
+            .press(point(first.right() + px(50.), first.center().y), 1)
             .0,
         false
     );
     // Everything can be selected at once.
     words.select_all();
     assert_eq!(words.selected().as_deref(), Some("hello world\nsecond"));
+}
+
+#[test]
+fn a_second_press_takes_the_word_and_a_third_the_block() {
+    let mut app = TestAppContext::single();
+    let words = app.update(Words::new);
+    let shown = drawn(&words, &mut app);
+    let first = shown[0];
+    // The first block is "hello world". Which word a place falls in depends on the letters' widths,
+    // which the test platform's text system does not give; that a word is taken, and not the whole
+    // block, is what is known here (`word_range` is tested by its offsets).
+    let at = point(first.left() + px(2.), first.center().y);
+    assert_eq!(words.press(at, 2), (true, false));
+    words.release();
+    let word = words.selected().expect("a second press takes a word");
+    assert!(
+        ["hello", " ", "world"].contains(&word.as_str()),
+        "one piece of the block: {word:?}"
+    );
+    assert_eq!(words.press(at, 3), (true, true));
+    words.release();
+    assert_eq!(words.selected().as_deref(), Some("hello world"));
+    // A press by itself starts over from nothing.
+    assert_eq!(words.press(at, 1), (true, true));
+    words.release();
+    assert_eq!(words.selected(), None);
+}
+
+#[test]
+fn the_word_under_a_place_is_found_between_the_spaces_and_marks_around_it() {
+    let line = "Open the docs, then 안녕하세요 world";
+    let word = |offset| &line[word_range(line, offset)];
+    assert_eq!(word(0), "Open");
+    assert_eq!(word(3), "Open");
+    assert_eq!(word(4), " ", "a space is the run of spaces it is in");
+    assert_eq!(word(5), "the");
+    assert_eq!(word(13), ",");
+    let korean = line.find('안').unwrap();
+    assert_eq!(word(korean), "안녕하세요");
+    assert_eq!(
+        word(korean + 3),
+        "안녕하세요",
+        "the middle of a Korean word"
+    );
+    // At the end, and past it, the last piece: the end of a line is a place to press.
+    assert_eq!(word(line.len()), "world");
+    assert_eq!(word(line.len() + 9), "world");
+    assert_eq!(word_range("", 0), 0..0);
 }

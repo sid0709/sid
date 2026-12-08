@@ -54,6 +54,9 @@ impl Sidebar {
                     }
                     lines
                 }
+                Entry::Took { millis, how } => {
+                    format!("- Task {how:?} in {:.1} s", *millis as f64 / 1000.)
+                }
             };
             text.push_str(&line);
             text.push_str("\n\n");

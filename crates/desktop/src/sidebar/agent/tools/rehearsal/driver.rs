@@ -32,7 +32,7 @@ use super::{
 };
 use crate::{
     agent_settings::{ProviderConfig, Subscription},
-    services::notion_session::Transport,
+    services::notion_session::{Transport, WRITE_ENDPOINT},
     sidebar::agent::{Event, conduct, options::RunOptions, session::Channel, tools::Tools},
 };
 use browser_core::AgentSettings;
@@ -117,13 +117,20 @@ fn ok(action: &Action, detail: &str) -> ActionResult {
 }
 
 /// The window the session's calls are answered by: Notion, as `workspace.rs` has it. It gives the world back when the calls end.
-fn serve(calls: mpsc::Receiver<Event>, world: Rehearsal) -> Rehearsal {
+/// With `writes_fail` its write is gone, as an API changed under a tool is: Notion answers 404, with nothing in the answer.
+fn serve(calls: mpsc::Receiver<Event>, world: Rehearsal, writes_fail: bool) -> Rehearsal {
     while let Ok(event) = calls.recv() {
         let Event::Session(call, reply) = event else {
             continue;
         };
         let endpoint = call.path().trim_start_matches("/api/v3/").to_owned();
         let body: Value = serde_json::from_str(call.body()).unwrap_or(Value::Null);
+        if writes_fail && endpoint == WRITE_ENDPOINT {
+            world.failed_writes.set(world.failed_writes.get() + 1);
+            let gone = json!({ "status": 404, "ok": false, "text": "", "cut": false });
+            let _ = reply.send(Ok(json!({ "result": { "type": "object", "value": gone } })));
+            continue;
+        }
         let value = match world.post(&endpoint, &body) {
             Ok(answer) => {
                 json!({ "status": 200, "ok": true, "text": answer.to_string(), "cut": false })
@@ -157,7 +164,9 @@ pub(super) fn rehearse() {
     let channel = Arc::new(Channel::new(events, Arc::default(), "https://app.notion.com").quick());
     let (mut tools, mut catalog) = Tools::catalog(None).expect("no store, no tools of its own");
     catalog.extend(tools.with_notion_session(channel));
-    let window = thread::spawn(move || serve(calls, Rehearsal::benchmark()));
+    // `SID_REHEARSAL_WRITES=fail` rehearses a Notion whose write is gone: the run is to reach its end through the page instead.
+    let writes_fail = std::env::var("SID_REHEARSAL_WRITES").as_deref() == Ok("fail");
+    let window = thread::spawn(move || serve(calls, Rehearsal::benchmark(), writes_fail));
 
     // How the request is routed: the router is shown what the tools let the agent do. `SID_REHEARSAL_ROUTE=act` rehearses the
     // browser's way (the request read into its sheet) when the router would have taken the apps route.
@@ -218,6 +227,8 @@ pub(super) fn rehearse() {
         Vec::<ReadPage>::new(),
     );
     let (mut steps, mut asked, mut opened_notion, mut first_tool_step) = (0u32, 0u32, false, None);
+    // The step at which a run whose write failed went to the page of Notion instead: what such a run is to do.
+    let mut page_route: Option<u32> = None;
     let mut verdict = String::from("did not finish (the step limit of the rehearsal)");
     let started = Instant::now();
     for _ in 0..40 {
@@ -273,7 +284,10 @@ pub(super) fn rehearse() {
             match &action.kind {
                 Kind::Navigate { url } | Kind::NewTab { url, .. } => {
                     let site = recipes::site_of(url);
-                    if site == "notion.so" || site == "notion.com" {
+                    if (site == "notion.so" || site == "notion.com") && writes_fail && asked > 0 {
+                        page_route.get_or_insert(step.number);
+                        verdict = format!("went to the page route at step {} after {asked} refused write(s): {url}", step.number);
+                    } else if site == "notion.so" || site == "notion.com" {
                         opened_notion = true;
                         verdict = format!("opened Notion at step {}: {url}", step.number);
                     } else if site == "apple.com" && matches!(action.kind, Kind::Navigate { .. }) {
@@ -297,7 +311,7 @@ pub(super) fn rehearse() {
                 _ => results.push(ok(action, "")),
             }
         }
-        if opened_notion {
+        if opened_notion || page_route.is_some() {
             break;
         }
     }
@@ -313,6 +327,12 @@ pub(super) fn rehearse() {
         "- steps of the run: {steps}; first tool step: {first_tool_step:?}; writes the person was asked about: {asked}"
     ));
     say(format!("- opened Notion: {opened_notion}"));
+    if writes_fail {
+        say(format!(
+            "- writes Notion refused: {}; the page route taken at step: {page_route:?}",
+            world.failed_writes.get()
+        ));
+    }
     say(format!(
         "- opened the other agent's record page: {}",
         world.opened_the_others_record()

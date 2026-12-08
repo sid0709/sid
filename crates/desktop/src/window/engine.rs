@@ -351,6 +351,9 @@ impl BrowserWindow {
         self.poll_scheduled(window, cx);
         self.poll_parallel_runs(cx);
         self.poll_agent(window, cx);
+        if self.sidebar.tick() {
+            cx.notify();
+        }
         self.sync_lasso_watch(window, cx);
         #[cfg(target_os = "linux")]
         {

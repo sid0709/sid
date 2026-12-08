@@ -47,7 +47,7 @@ use super::{
     pictures,
     search::{self, SEARCH_WAIT},
     talk,
-    tools::Tools,
+    tools::{Tools, has_connected},
 };
 use crate::{
     agent_settings::AgentHub,
@@ -93,6 +93,10 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
         .compaction()
         .map(|plan| summarize(&job.options, &chat, &run_id, plan));
 
+    // The computer's clock is a tool of every run: the date and the time of day are read from it,
+    // not guessed.
+    let clock = job.tools.with_clock();
+    job.catalog.push(clock);
     let mut task = job
         .options
         .task(&job.goal, std::mem::take(&mut job.catalog));
@@ -173,7 +177,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     // Conversation with the agent, and a request about the person's connected apps, need no page.
     if matches!(route, Some(Route::Talk | Route::Apps)) {
         let answering = job.options.answering(routing.as_ref()).map(str::to_owned);
-        if !task.tools.is_empty() {
+        if has_connected(&task.tools) {
             let mut task = task;
             task.mode = Mode::Dom;
             task.conversation = told.full.clone();

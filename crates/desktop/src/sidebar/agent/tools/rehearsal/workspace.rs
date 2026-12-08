@@ -27,6 +27,8 @@ pub(super) struct Rehearsal {
     pub(super) before: BTreeMap<String, usize>,
     /// Whether an answer of Notion held the words of the first task's prompt: whether the run was able to read it.
     pub read_prompt: Cell<bool>,
+    /// How many writes this Notion refused (`SID_REHEARSAL_WRITES=fail`: its write is gone, as an API changed under a tool is).
+    pub failed_writes: Cell<u32>,
 }
 
 fn rich(text: &str) -> Value {
@@ -294,6 +296,7 @@ impl Rehearsal {
             },
             before,
             read_prompt: Cell::new(false),
+            failed_writes: Cell::new(0),
         }
     }
 }

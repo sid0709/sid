@@ -62,6 +62,24 @@ the space with the target was never searched), takes `space` (a name or an ID, c
 ignored) when the work belongs to one space, and asks an empty query by last edited with a direction
 (a live workspace refused the field without one), then by relevance.
 
+## A tool that fails is no end of the work
+
+Notion's API is not ours and changes without notice (the first write of this module went to a request the web app
+does not have). A tool is a shortcut to the end; the site's own pages are still the way when it is gone. Nothing of
+this is written for Notion: it is how the harness treats any connected tool (`sid-harness` `engine/tools/health.rs`).
+
+| Moment | What happens |
+| --- | --- |
+| A tool fails | The run is told: change the call once if the answer says what to change or to try again; if it says nothing of the kind, do not call it again, and reach the same end through the pages of the sites the tool reaches (or another way, for a tool that reaches none). It is also told to read the destination first, so that nothing is written twice. The hold on going to the site's pages is lifted. |
+| The same failure twice, or three failures in a row with no answer between | The tool is **withdrawn** for the run. A call of it is refused at once: the person is not asked, the tool is not called, and the note says what it failed with. Tools of one site that fail with the same words are withdrawn together (the write tools share one request), so the second tool costs one failure, not two. |
+| One search | The note of a withdrawn tool allows one web search before the run goes to the page, to learn why the tool failed or how the page does the step. The browser's `search` opens the results in the tab. Its words are the site's name and the error's own words, never a name, title or text from the person's pages: it goes to a search engine. The model does not write a request to the site, whatever the search says: the requests are built by `services/notion_session`, so a search cannot repair a call, only tell the run why it failed and how the page does the step. |
+| A withdrawn tool asked for five times | The run ends as stuck, with what to do by hand, rather than asking for ever. |
+
+The Notion skill gives the page route (open the page by the `url` the tools gave, then paste prose and table rows
+or type with Markdown shortcuts, and check what the page shows). `SID_REHEARSAL_WRITES=fail` rehearses a Notion
+whose write answers 404 with nothing in the answer: the run is to go to the page instead of asking for ever (the
+rehearsal ends when it does; Notion's own editor is not simulated).
+
 ## What is not verified against a live workspace
 
 A live run (2026-12-07) showed these to work: `getSpaces`, the signed-in `search` for a word (by
