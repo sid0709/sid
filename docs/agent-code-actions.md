@@ -1,345 +1,346 @@
-# ADR-001: 코드로 행동하는 에이전트
+# ADR-001: An agent that acts in code
 
-**상태:** 제안
-**날짜:** 2026-12-08
-**결정:** 프로젝트 책임자
-**범위:** `sid-harness`(실행 루프, 프롬프트, 포트)와 `sid` 데스크톱(전송, 브라우저 포트, `engine-cef` 자동화)
+**Status:** Accepted in principle (decision C2, 2026-12-08); the spike decides whether to go ahead
+**Date:** 2026-12-08
+**Deciders:** Project owner
+**Scope:** `sid-harness` (run loop, prompts, ports) and the `sid` desktop app (model transport, browser port, `engine-cef` automation)
 
-## 1. 배경
+## 1. Context
 
-### 1.1 지금 Sid가 일하는 방식
+### 1.1 How Sid's agent works today
 
-스텝마다 같은 순서를 되풀이한다.
+Every step repeats the same loop.
 
-1. **관찰:** 스크린샷과 페이지 지도(`see/page.rs`)를 만든다. 지도에는 64KB 예산이 있어서, 화면 밖은 MINIMAP으로 접힌다. 요소 번호는 볼 때마다 새로 매긴다.
-2. **모델 호출:** Claude Code CLI를 프로세스 하나로 새로 띄운다(`claude -p --tools "" --no-session-persistence ... --effort low`). 대화 전체를 사용자 메시지 하나로 펴서 보내고, 필드가 많은 JSON 답을 받는다.
-3. **동작:** 1~3개를 실행한다. 대상은 이번 화면의 번호나 좌표다. 페이지가 바뀌면 남은 동작을 멈추고 다시 관찰한다(`hold_on_change`).
-4. **확인:** 검사 모델(`Decider`)이 스크린샷으로 동작 결과와 관찰 내용을 확인한다. 확신하지 못하면 남은 계획을 버린다.
+1. **Look:** Sid takes a screenshot and builds a page map (`see/page.rs`). The map has a 64 KB budget, so anything off screen folds into a MINIMAP. Elements are numbered afresh on every look.
+2. **Model call:** Sid starts a new Claude Code process for the call (`claude -p --tools "" --no-session-persistence ... --effort low`). It flattens the whole conversation into one user message and gets back a JSON reply with many fields.
+3. **Act:** Sid carries out one to three actions, aimed at numbers or coordinates on the current screen. When the page changes, it holds the rest and looks again (`hold_on_change`).
+4. **Check:** A checker model (`Decider`) reads screenshots to confirm the result of actions and what the model said it saw. When it is unsure, the rest of the plan is dropped.
 
-### 1.2 측정: 14:18 Task 001 실행 (10분 22초에 사용자가 중지)
+### 1.2 What the 14:18 Task 001 run measured (stopped by the user at 10 min 22 s)
 
-| 항목 | 값 |
+| Item | Value |
 |---|---|
-| 구간 | 과제 찾기·열기 244초(23스텝), 조사 30초, 첫 쓰기 70초, 표 칸 고치기 278초(15스텝) |
-| 본 모델(Haiku 5.5) | 44번 호출, 440초(전체의 71%), 평균 10초 |
-| 호출당 입력과 출력 | 입력 평균 4만 토큰(캐시는 2만 정도), 출력 평균 1,560토큰 |
-| 답의 모양 | 평균 904자, 그중 빈 필드(null)가 16개 |
-| 동작 | 호출당 2.8개를 계획하고 24개(20%)는 실행 전에 버림. 고정 대기가 26번(22%) |
-| 검사 모델 | 123번 호출, 107초 |
-| 프로세스 띄우기 | 호출당 고정 약 2.6초(11:50 측정), 44번이면 약 1분 50초 |
+| Phases | Finding and opening the task 244 s (23 steps), research 30 s, first write 70 s, fixing table cells 278 s (15 steps) |
+| Driving model (Haiku 5.5) | 44 calls, 440 s (71% of the run), 10 s on average |
+| Per call | About 40k input tokens (about 20k cached), 1,560 output tokens |
+| Reply shape | 904 characters on average, 16 of them null fields |
+| Actions | 2.8 planned per call, 24 (20%) dropped before running, 26 fixed waits (22%) |
+| Checker model | 123 calls, 107 s |
+| Process start | About 2.6 s fixed per call (measured at 11:50), so about 1 min 50 s over 44 calls |
 
-원인은 둘이다. 모델 한 번이 하는 일이 너무 적고, 모델 한 번이 너무 무겁다.
+There are two causes: each model call does too little, and each call is too heavy.
 
-- **하는 일이 적다:**
-  - 화면 밖 링크를 찾으려고 스크롤을 반복했다.
-  - 마우스를 올려야 나타나는 OPEN 버튼은 "가려짐" 검사에 막혔다.
-  - 새 페이지의 대상은 번호를 모르니 미리 정할 수 없었다.
-- **너무 무겁다:**
-  - 매번 지도 전체와 스크린샷을 다시 보낸다.
-  - 답 JSON이 장황하고, 생각도 켜져 있다.
-  - 스텝마다 프로세스를 새로 띄운다.
+- **Too little per call:**
+  - The model scrolled again and again to find a link that was off screen.
+  - The row's OPEN button appears only on hover, and the "covered" check refused the click.
+  - A target on the next page cannot be named before that page is seen, so every page change costs a call.
+- **Too heavy per call:**
+  - The whole map and a screenshot are sent again every step.
+  - The JSON reply is long, and thinking is on.
+  - A new process starts for every step.
 
-### 1.3 사용자가 지적한 세 가지
+### 1.3 What the user pointed out
 
-1. **느리다:** 사람이면 20초 걸릴 과제 읽기에 4분이 걸렸다.
-2. **보이지 않는다:** Apple 조사를 `read_pages`가 탭 줄에 없는 숨은 페이지로 읽고 바로 닫았다.
-3. **편집이 서툴다:**
-   - 칸 내용을 바꾸려고 `Control+a`를 썼는데, Mac에서는 전체 선택이 되지 않아 글이 앞에 쌓였다.
-   - `BackSpace` 30번은 12키 제한에 막혔다.
-   - 찾아 바꾸기는 페이지 전체에서 찾아서 같은 글이 20곳이라는 이유로 거부됐다.
+1. **Slow:** Reading the task, which takes a person about 20 seconds, took 4 minutes.
+2. **Invisible:** `read_pages` read the Apple pages in hidden pages that never appear in the tab strip, and closed them at once.
+3. **Clumsy editing:**
+   - To replace a cell, the model pressed `Control+a`, which on a Mac does not select all, so the text piled up at the front.
+   - Thirty `BackSpace` presses were refused by the 12-key limit.
+   - Find-and-replace searched the whole page and refused because the words appeared 20 times.
 
-### 1.4 Aside에서 배울 점
+### 1.4 What Aside does
 
-Aside가 외부 에이전트용으로 공개한 안내서(`aside guide`, `aside guide repl`)에서 확인한 내용이다. 내부 코드는 보지 않았다.
+From Aside's public guide for external agents (`aside guide`, `aside guide repl`). Aside's internal code was not read.
 
-- **행동이 코드다.** 모델이 Playwright 방식 JavaScript를 쓰고, 세션이 이어지는 REPL에서 실행한다. 변수는 다음 호출에도 남는다.
-- **묶어서 실행한다.** 다음 단계가 새 화면에 달려 있지 않으면 행동과 읽기를 한 호출에 넣는다.
-- **페이지 전체를 본다.** 스냅샷은 화면 밖 요소와 iframe까지 담은 접근성 트리다. 스크롤할 필요가 없다.
-- **바뀐 것만 받는다.** 행동 뒤에는 바뀐 부분(diff)만 읽는다.
-- **기다림이 내장돼 있다.** `click()`이 요소가 준비될 때까지 기다리고, 필요하면 스크롤한다. 고정 대기를 쓰지 않는다.
-- **확인을 줄였다.** 스크린샷은 마지막 수단이다. 사이트가 바뀐 상태를 증거로 삼고, 모순이 보일 때만 다시 확인한다.
-- **생각 수준을 고를 수 있다.** `off`나 `minimal`까지 내릴 수 있다.
+- **Actions are code.** The model writes Playwright-style JavaScript, run in a REPL session that persists. Variables survive to the next call.
+- **The model drives the loop.** For an external agent the REPL is one tool; the model runs code, reads the result and writes the next code in its own tool-use loop.
+- **Calls are packed.** When the next step does not depend on the new page state, action and reading go in one call.
+- **The whole page is visible.** A snapshot is a compact accessibility tree that includes elements outside the viewport and iframes. No scrolling is needed.
+- **Only changes come back.** After an action the model reads a diff, not the whole tree.
+- **Waiting is built in.** `click()` waits until its element is ready and scrolls to it. Fixed sleeps are discouraged.
+- **Verification is light.** Screenshots are the last resort. The site's new state counts as evidence; it is rechecked only on a contradiction.
+- **Thinking is adjustable,** down to `off` or `minimal`.
+- Aside also ships helpers for Notion, Slack, Gmail and other services as built-in skills. Sid will not copy this (section 1.5); the speed difference comes from the structure above.
 
-### 1.5 지켜야 할 것
+### 1.5 Constraints
 
-- 사이트 전용 코드는 넣지 않는다. 사이트 지식은 모델이 그때그때 쓰는 코드에만 있다.
-- 작업은 보이게 한다. 사람이 원할 때만 숨긴다.
-- 쓰기 승인은 작업을 시작할 때 한 번 묻는다. 결제나 구매처럼 늘 묻는 동작은 그대로 묻는다.
-- 쿠키와 세션은 브라우저 밖으로 나가지 않는다. 사이트 요청은 같은 출처로만 보낸다.
-- 에이전트가 읽는 것을 미리 자르지 않는다.
-- 하니스는 엔진을 모른다. 엔진에 관한 것은 포트 뒤에 둔다.
-- 코드 파일은 500줄 이하로 유지한다.
-- AI 기능은 데스크톱에서만 쓴다(`docs/architecture.md`).
+- No site-specific code. Site knowledge lives only in the code the model writes at run time.
+- Work stays visible. It is hidden only when the person asks.
+- Write approval is asked once, when the task starts. Actions that always need approval (payment, purchase) still ask every time.
+- Cookies and sessions never leave the browser. Site requests go to the same origin only.
+- Nothing the agent reads is cut short in advance.
+- The harness knows no engine; engine details stay behind ports.
+- Code files stay at or under 500 lines.
+- AI features are desktop-only (`docs/architecture.md`).
+- Aside's code and prompts are not copied; only the structure in its public guide is used as a reference.
 
-## 2. 결정
+## 2. Decision
 
-DOM이 있는 페이지에서는 Sid의 기본 행동 단위를 "동작 목록"에서 "코드"로 바꾼다.
+On pages that have a DOM, Sid's agent acts in code, and the model drives the loop.
 
-1. **코드 행동:** 모델은 Playwright 방식 JavaScript 한 덩어리로 행동한다. 하나의 마일스톤(찾기, 누르기, 기다리기, 읽기, 반복)이 보통 모델 호출 한 번이다.
-2. **페이지 API:** Sid가 다음을 갖춘 작은 API를 제공한다.
-   - 이름, 역할, 글자로 요소 찾기(locator)
-   - 자동 대기
-   - DOM 수준 내용 바꾸기(`fill`)
-   - OS를 아는 단축키(`ControlOrMeta`)
-   - 전체 스냅샷과 diff
-   - 보이는 탭
-   - 같은 출처 `fetch`
-3. **가벼운 관찰:**
-   - 처음에는 트리 전체를 보내고, 그 뒤에는 실행 결과와 diff만 보낸다.
-   - 스크린샷과 검사 모델은 필요할 때만 쓴다.
-   - 완료 확인은 DOM에서 읽은 값으로 한다.
-4. **모델 세션 유지:**
-   - 실행 하나에 `claude` 프로세스 하나를 유지한다. 턴마다 바뀐 것만 보낸다.
-   - 생각은 기본으로 최소로 둔다.
-5. **화면 모드는 폴백으로 남긴다:** 캔버스, 원격 화면, 그림뿐인 문서처럼 DOM이 쓸모없는 곳에서만 지금의 스크린샷과 좌표 방식을 쓴다.
+1. **One model session per run.** Sid starts one Claude Code process for the run and keeps it. The model works in Claude Code's own tool-use loop. Conversation history, compaction and prompt caching are Claude Code's job.
+2. **One browser tool.** Sid serves an MCP tool, `browser`, that runs Playwright-style JavaScript in a persistent sandbox. A single call can find, click, wait, read and loop.
+3. **A small page API.** The sandbox offers:
+   - locators by role, name and text
+   - built-in waiting before actions
+   - DOM-level replacement of a field's content (`fill`)
+   - OS-aware shortcuts (`ControlOrMeta`)
+   - a full snapshot with stable refs, and a diff after actions
+   - visible tabs
+   - a same-origin `fetch`
+4. **The harness keeps only what the person needs from it:** approval of risky actions, one completion check when the model says it is done, the run log, and the visible step list in the sidebar.
+5. **Screen mode stays as a fallback.** Where the DOM is no use (canvas apps, remote desktops, documents that are only pictures), the model asks for a screenshot and clicks by coordinates.
+6. **Other providers keep today's loop.** Decision C2 ties the fast path to Claude Code; providers without such a loop keep the harness's step loop.
 
-## 3. 검토한 선택지
+## 3. Options considered
 
-### 결정 A: 행동을 무엇으로 표현할까
+### Decision A: How actions are expressed
 
-| | A1 지금 동작 목록 보강 | A2 JSON 마일스톤 계획 | **A3 JavaScript 코드 (채택)** |
+| | A1 Improve today's action list | A2 JSON milestone plan | **A3 JavaScript (chosen)** |
 |---|---|---|---|
-| 모델 호출 수 | 조금 줄어듦 | 줄어듦 | 가장 많이 줄어듦 |
-| 반복과 조건 | 없음 | 따로 설계해야 함 | 언어에 있음 |
-| 모델이 익숙한가 | Sid 전용 형식 | Sid 전용 형식 | Playwright는 학습 데이터에 많음 |
-| 안전 통제 | 쉬움 | 쉬움 | API에 가두면 가능 |
-| 구현 크기 | 작음 | 중간 | 큼 |
+| Model calls | Somewhat fewer | Fewer | Fewest |
+| Loops and conditions | None | Must be designed | Part of the language |
+| Model familiarity | Sid's own format | Sid's own format | Playwright is common in training data |
+| Safety control | Easy | Easy | Possible when confined to an API |
+| Size of the work | Small | Medium | Large |
 
-- **A1:** 화면 밖 지도와 OS 단축키만 고친다. 페이지가 바뀔 때마다 모델을 부르는 구조는 그대로라 효과에 한계가 있다.
-- **A2:** "단계 목록 + locator + 기다림"으로 된 JSON이다. 안전하지만, 반복("모든 행을 읽어라")과 조건("없으면 검색해라")을 넣으려면 결국 작은 언어를 새로 만들게 된다.
-- **A3:** 모델이 가장 잘 쓰는 형식이다. 한 번에 많은 일을 하고, 실패하면 오류 메시지로 다음 턴에 스스로 고친다. 위험은 API와 샌드박스로 막는다(4.4).
+- **A1** fixes the off-screen map and shortcuts, but every page change still costs a model call.
+- **A2** is safe, but adding loops ("read every row") and conditions ("search if it is not there") ends in a small new language.
+- **A3** is the format the model writes best. It does a lot per call, and when it fails, the error message lets the model fix it on the next call. The risk is contained by the API and the sandbox (section 4.4).
 
-### 결정 B: 코드를 어디서 실행할까
+### Decision B: Where the code runs
 
-| | **B1 숨은 CEF 런타임 페이지 (채택)** | B2 내장 QuickJS | B3 대상 페이지의 격리 월드 |
+| | **B1 Hidden CEF runtime page (chosen)** | B2 Embedded QuickJS | B3 Isolated world of the target page |
 |---|---|---|---|
-| 새 의존성 | 없음(Chromium의 V8) | C 라이브러리 추가, 라이선스 갱신 | 없음 |
-| JS 수준 | 최신(ES2023+) | ES2023 대부분(엔진 버전에 따라 다름) | 최신 |
-| 페이지가 바뀌어도 계속되나 | 됨 | 됨 | 안 됨(문서와 함께 사라짐) |
-| 네트워크 차단 | CSP와 이동 차단 | 기본으로 없음 | 페이지 출처로 요청 가능, 유출 위험 |
-| 테스트 | CEF 필요(JS 단위 테스트는 따로) | Rust 단위 테스트 쉬움 | CEF 필요 |
+| New dependency | None (Chromium's V8) | A C library, license notices | None |
+| JavaScript level | Current (ES2023+) | Most of ES2023, by engine version | Current |
+| Survives navigation | Yes | Yes | No, it dies with the document |
+| Network | Blocked by CSP and navigation refusal | None by default | Can request as the page's origin, a leak risk |
+| Testing | Needs CEF (JS units can run apart) | Easy Rust unit tests | Needs CEF |
 
-- **B1:** 실행마다 화면에 보이지 않는 빈 페이지 하나를 만든다. CSP `default-src 'none'`로 모든 요청을 막고, 이동과 새 창은 호스트가 거부한다. 모델 코드는 이 페이지에서 `Runtime.evaluate`(awaitPromise)로 돈다. API 호출은 `Runtime.addBinding` 바인딩으로 호스트에 전달되고, 호스트가 대상 탭에 실행한다. 멈출 때는 `Runtime.terminateExecution`을 쓴다. Sid는 이미 숨은 페이지(`OpenResearch`)와 탭별 DevTools 연결을 다루고 있어서 기반이 있다.
-- **B3**는 마일스톤 코드의 핵심인 "누르고 다음 페이지에서 이어 하기"가 안 되어 제외한다.
+- **B1:** For each run Sid creates a blank page that is never shown. A CSP of `default-src 'none'` blocks every request, and the host refuses navigation and new windows. Model code runs there through `Runtime.evaluate` (awaitPromise). API calls reach the host through a `Runtime.addBinding` binding, and the host carries them out on the target tab. `Runtime.terminateExecution` stops a script. Sid already manages hidden pages (`OpenResearch`) and a DevTools connection per tab.
+- **B3** is ruled out: it cannot "click, then carry on on the next page", which milestone code relies on.
 
-### 결정 C: 루프와 모델 연결
+### Decision C: Who drives the loop
 
-| | **C1 하니스 루프 + 지속 세션 (채택)** | C2 Claude Code 루프 + Sid MCP 도구 | C3 지금처럼 스텝마다 새 프로세스 |
+| | C1 Harness loop with a kept session | **C2 Claude Code loop with Sid's MCP tool (chosen)** | C3 Today: a new process per step |
 |---|---|---|---|
-| 속도 | 빠름 | 가장 빠름 | 느림(고정 2.6초에 캐시 적음) |
-| 하니스 통제(완료 검사, 승인, 기록) | 그대로 | 대부분 잃음 | 그대로 |
-| 다른 모델 공급자 | 그대로 | Claude Code에 묶임 | 그대로 |
+| Speed | Fast | Fastest | Slow (2.6 s fixed per call, little caching) |
+| Code Sid must keep | Loop, history, folding, prompts | One tool server and a few hooks | Everything as today |
+| Harness control | Full | Approval, completion check, log through hooks | Full |
+| Other providers | Same loop | Need today's loop | Same loop |
 
-- **C1:** 실행 하나에 `claude` 프로세스 하나를 띄우고, stream-json 입력으로 턴을 이어 보낸다. 대화가 쌓이며 캐시되므로 턴마다 바뀐 것만 비용이 든다. API 공급자는 같은 일을 메시지 목록과 캐시 표시로 한다.
-- **C2**는 빠르지만 완료 검사, 승인, 기록이 하니스 밖으로 빠진다. 지금은 채택하지 않는다.
+- **C1** keeps the harness between every call. It still rebuilds turns and adds its own overhead to each one.
+- **C2** uses the loop Claude is trained for: tool calls in one conversation, cached to the end, with nothing between calls. Sid serves the tool and keeps control where the person needs it:
+  - **Approval:** inside the tool (the sandbox asks the host before a risky action), and through Claude Code's permission path (`--permission-prompt-tool`) for anything outside it.
+  - **Completion check:** when the model ends its turn, Sid runs one check. If something is missing, Sid writes the finding into the same session as the next user message.
+  - **Log and visible steps:** every tool call is logged and shown in the sidebar.
+- **C3** is the status quo.
 
-### 결정 D: 무엇을 보여 줄까
+### Decision D: What the model sees
 
-| | D1 매 스텝 지도와 스크린샷 | **D2 처음 트리, 그 뒤 diff, 그림은 요청할 때 (채택)** |
+| | D1 Map and screenshot every step | **D2 Tree first, diffs after, pictures on request (chosen)** |
 |---|---|---|
-| 호출당 입력 | 4만 토큰(측정값) | 처음 한 번만 크고, 그 뒤엔 작음 |
-| 화면 밖 | 접히고 잘림 | 트리에 있음 |
-| 시각 정보 | 항상 있음 | 모델이 `screenshot()`으로 요청 |
+| Input per call | 40k tokens (measured) | Large once, small afterwards |
+| Off screen | Folded and cut | In the tree |
+| Pictures | Always | When the model calls `screenshot()` |
 
-## 4. 상세 설계
+## 4. Design
 
-### 4.1 흐름
+### 4.1 Flow
 
 ```
-사람의 요청
-  └─ 하니스 루프 ──[턴: console 출력 · 오류 · diff · 연 탭 · (요청한) 스크린샷]──▶ Claude 세션(프로세스 하나 유지)
-                ◀──[답: say(한 줄) + code | done | question]──────────────────
-  └─ Browser::run_script(code, host)
-       └─ 런타임 페이지(V8, 요청 차단) ── 바인딩 ──▶ Sid 호스트 ── CDP ──▶ 대상 탭
-                                                     │   └ 격리 월드: locate · snapshot · fill · 읽기
-                                                     └─ 위험한 동작 → host.approve() → 하니스 승인 규칙 → 필요하면 사람에게
+Person's request
+  └─ Sid starts one Claude Code session (system prompt, MCP config with the `browser` tool)
+       model ──tool call: browser(code)──▶ Sid MCP server
+             ◀──result: console output · error · diff · opened tabs · (requested) screenshot──
+       Sid MCP server
+         └─ runtime page (V8, requests blocked) ── binding ──▶ Sid host ── CDP ──▶ target tab
+                                                    │   └ isolated world: locate · snapshot · fill · read
+                                                    └─ risky action → approval rules → ask the person when needed
+       model ends its turn → Sid completion check → done, or the finding goes back into the session
 ```
 
-### 4.2 페이지 API v1
+### 4.2 Page API v1
 
-이름은 Playwright를 따른다. 모델이 이미 아는 이름이라 프롬프트 설명이 짧아진다.
+Names follow Playwright, so the model already knows them and the prompt stays short.
 
-| 분류 | API | 설명 |
+| Kind | API | Notes |
 |---|---|---|
-| 읽기 | `snapshot(page, {interactive, ref, selector})` → `{tree, diff}` | 화면 밖과 같은 출처 iframe까지 담은 접근성 트리. 자르지 않는다 |
-| 읽기 | `locator.innerText()`, `inputValue()`, `getAttribute()`, `count()`, `all()`, `isVisible()` | 필요한 값만 읽는다 |
-| 찾기 | `page.getByRole(role, {name, exact})`, `getByText`, `getByLabel`, `locator(ref 또는 css)`, `.filter({hasText})`, `.nth()`, `.first()` | 실행할 때 찾으므로 페이지가 바뀌어도 계획이 이어진다 |
-| 행동 | `click({commit})`, `dblclick()`, `hover()`, `check()`, `selectOption()` | 실행 전에 붙어 있음, 보임, 멈춤, 활성, 이벤트를 받음을 기다리고 스크롤한다 |
-| 편집 | `fill(text)`, `press(keys)`, `type(text)`, `paste(markdown, {find})` | 4.6 참고 |
-| 이동 | `page.goto(url)`, `goBack()`, `waitForURL()`, `waitForLoadState()` | 주소는 지금의 이동 규칙을 그대로 따른다 |
-| 탭 | `openTab(url)`, `readPages(urls)`, `tabs`, `switchTab()`, `closeTab()` | 모두 보이는 탭이다(4.5) |
-| 사이트 요청 | `fetch(url, {method})` | 같은 출처만. GET과 HEAD는 바로 보내고, 그 밖의 방법은 승인을 받는다(지금의 `site-read`·`site-call`) |
-| 시각 | `screenshot()` | 다음 턴에 그림으로 붙는다 |
-| 출력 | `console.log()` | 모델에게 돌아가는 유일한 길이다 |
-| 폴백 | `page.mouse.click(x, y)`, `page.keyboard.press()` | 화면 모드용 |
+| Read | `snapshot(page, {interactive, ref, selector})` → `{tree, diff}` | Accessibility tree with off-screen elements and same-origin iframes. Never cut |
+| Read | `locator.innerText()`, `inputValue()`, `getAttribute()`, `count()`, `all()`, `isVisible()` | Read only what is needed |
+| Find | `page.getByRole(role, {name, exact})`, `getByText`, `getByLabel`, `locator(ref or css)`, `.filter({hasText})`, `.nth()`, `.first()` | Resolved when the action runs, so a plan survives a page change |
+| Act | `click({commit})`, `dblclick()`, `hover()`, `check()`, `selectOption()` | Waits until attached, visible, stable, enabled and receiving events; scrolls into view |
+| Edit | `fill(text)`, `press(keys)`, `type(text)`, `paste(markdown, {find})` | See 4.6 |
+| Go | `page.goto(url)`, `goBack()`, `waitForURL()`, `waitForLoadState()` | Addresses follow today's navigation rules |
+| Tabs | `openTab(url)`, `readPages(urls)`, `tabs`, `switchTab()`, `closeTab()` | All visible (4.5) |
+| Site requests | `fetch(url, {method})` | Same origin only; GET and HEAD go at once, other methods need approval (today's `site-read` and `site-call`) |
+| See | `screenshot()` | Returned with the tool result as an image |
+| Output | `console.log()` | The only way values reach the model |
+| Fallback | `page.mouse.click(x, y)`, `page.keyboard.press()` | For screen mode |
 
-- `const`와 `let`은 다음 호출에도 남는다. 모델은 도우미 함수를 만들어 다시 쓸 수 있다.
-- 스크립트 하나는 120초를 넘기지 않는다. API 호출마다 따로 시간 제한이 있다.
-- 사람이 중지하면 실행 중인 스크립트를 바로 멈춘다.
-- 오류는 메시지와 몇 번째 줄인지로 돌려준다. 모델은 다음 턴에 고친다.
+- Top-level `const` and `let` survive to the next call, so the model can build helpers and reuse them.
+- A script runs for at most 120 seconds, and every API call has its own time limit.
+- When the person stops the run, the running script stops at once.
+- Errors come back with the message and the line, and the model fixes them on the next call.
 
-### 4.3 스냅샷과 diff
+### 4.3 Snapshot and diff
 
-- **안정된 ref:** 격리 월드의 `WeakMap`이 요소마다 `e12` 같은 ref를 문서가 살아 있는 동안 유지한다. Aside는 새 스냅샷을 찍을 때마다 이전 ref가 무효가 되지만, Sid는 같은 문서 안에서 이전 ref를 그대로 쓸 수 있다. 문서가 바뀐 뒤 지난 ref를 쓰면 "다른 문서의 ref"라는 오류를 낸다.
-- **diff:** 같은 ref를 기준으로 생긴 줄, 사라진 줄, 바뀐 값을 보여 준다. 행동 뒤에는 diff만 돌려준다.
-- **잘라내지 않음:** 크기를 줄이는 방법은 `interactive`, `ref`, `selector`로 범위를 좁히는 것뿐이다. 모델이 고른다.
-- 지금 지도 코드(`page.js`의 역할 판단, `replay.js`의 이름 찾기)를 재사용한다.
+- **Stable refs:** A `WeakMap` in the isolated world keeps a ref such as `e12` for each element while its document lives. Aside invalidates earlier refs with each new snapshot; Sid lets an earlier ref be used again within the same document. A ref from a document that has gone gives the error "a ref of another document".
+- **Diff:** Keyed by ref, it shows lines added, lines removed and values changed. After an action the tool returns the diff only.
+- **No cutting:** The model narrows what it reads with `interactive`, `ref` and `selector`; nothing else shrinks the tree.
+- Today's map code (role detection in `page.js`, name matching in `replay.js`) is reused.
 
-### 4.4 안전
+### 4.4 Safety
 
-- **샌드박스:** 모델 코드는 런타임 페이지에서만 돈다. 쓸 수 있는 것은 4.2의 API뿐이다. 네트워크는 CSP로, 이동과 새 창은 호스트가 막는다. 대상 페이지의 자바스크립트를 실행하는 API(`page.evaluate`)는 v1에 넣지 않는다.
-- **커밋 동작:**
-  - 전송, 결제, 구매, 삭제, 게시처럼 되돌리기 어려운 동작은 `click({commit: true})`로 밝혀야 한다.
-  - 런타임은 밝히지 않은 커밋도 잡아낸다. form 제출, 커밋처럼 보이는 버튼 이름, 같은 출처의 쓰기 요청이 그 대상이다.
-  - 잡히면 `host.approve()`를 거친다.
-- **승인 규칙:** 지금 하니스 규칙을 그대로 쓴다. 쓰기는 시작 때 한 번 묻고, 늘 묻는 동작은 매번 묻는다. 승인이 거부되면 스크립트는 오류로 끝나고, 모델이 다른 길을 찾는다.
-- **비밀값:** 쿠키, 저장소, 비밀번호 칸의 값은 API로 읽을 수 없다. 금고 값은 지금처럼 Sid가 직접 넣는다.
-- **기록:** 실행한 API 호출을 모두 실행 로그와 사이드바 단계 목록에 남긴다.
+- **Sandbox:** Model code runs only in the runtime page and can use only the API in 4.2. CSP blocks the network; the host blocks navigation and new windows. An API that runs JavaScript in the target page (`page.evaluate`) is not in v1.
+- **Commit actions:**
+  - Actions that are hard to undo (send, pay, buy, delete, publish) must be declared with `click({commit: true})`.
+  - The sandbox also catches undeclared ones: form submissions, buttons whose names read as commits, and same-origin write requests.
+  - Either way the action goes through the host's approval.
+- **Approval rules:** Today's harness rules apply. Writes are approved once at the start; always-ask actions ask each time. A refused approval ends the script with an error, and the model looks for another way.
+- **Secrets:** Cookies, storage and the values of password fields cannot be read through the API. Vault values are filled by Sid itself, as today.
+- **Log:** Every API call goes into the run log and the sidebar's step list.
 
-### 4.5 보이는 작업
+### 4.5 Visible work
 
-- `openTab`과 `readPages`는 탭 줄에 있는 진짜 탭을 연다. 탭은 에이전트 탭 묶음에 들어가고, 작업이 끝나도 남는다.
-- 지금의 숨은 읽기(`OpenResearch`)는 사람이 "뒤에서 해"라고 했을 때만 쓴다. 작업 설정에서 고를 수 있다.
-- 사이드바는 턴마다 모델의 `say` 한 줄과, 그 턴에 실행한 동작을 사람 말로 보여 준다. 예: "'AI 평가표'를 누름", "apple.com 구매 페이지 탭을 엶".
+- `openTab` and `readPages` open real tabs in the tab strip, in the agent's tab group. They stay open after the task.
+- Today's hidden reading (`OpenResearch`) is used only when the person asks for background work; the task settings offer the choice.
+- For each tool call the sidebar shows the model's one-line summary and the actions it ran, in plain words, for example "clicked 'AI 평가표'" or "opened a tab on apple.com's buy page".
 
-### 4.6 편집
+### 4.6 Editing
 
 - **`fill(text)`:**
-  1. input과 textarea는 `select()`로, contenteditable은 `Range.selectNodeContents`로 내용 전체를 고른다.
-  2. `Input.insertText`로 넣는다.
-  3. 다시 읽어 같은지 확인한다.
-  - OS 단축키에 기대지 않는다.
+  1. Selects the whole content: `select()` for input and textarea, `Range.selectNodeContents` for contenteditable.
+  2. Inserts the text with `Input.insertText`.
+  3. Reads it back and checks that it matches.
+  - It does not depend on OS shortcuts.
 - **`press(keys)`:**
-  - `ControlOrMeta`를 지원한다. Mac에서는 ⌘, 그 밖에서는 Ctrl이다.
-  - 키 이름은 대소문자를 가리지 않고 별칭(BackSpace, Del, Esc, Cmd, Option)도 받는다.
-  - 같은 키 반복은 코드 반복문으로 하면 되니, 12키 제한이 필요 없다.
+  - Supports `ControlOrMeta`: ⌘ on a Mac, Ctrl elsewhere.
+  - Key names are case-insensitive and accept aliases (BackSpace, Del, Esc, Cmd, Option).
+  - Repeating a key is a loop in code, so no 12-key limit is needed.
 - **`paste(markdown, {find})`:**
-  - 지금의 Markdown 붙여넣기를 그대로 쓴다.
-  - `find`는 locator 안에서만 찾는다.
-  - 확인은 편집기가 그리기를 마칠 때까지 기다린다. 지금처럼 100ms에 끊지 않는다.
-- 화면 모드에도 같은 키 수정을 넣는다. 하니스 프롬프트의 `Control+a`를 OS에 맞추고, `type ""`의 비우기 동작도 고친다.
+  - Reuses today's Markdown paste.
+  - `find` searches only inside the locator.
+  - The check waits until the editor has finished drawing, instead of stopping at 100 ms as today.
+- Screen mode gets the same key fixes: the harness prompt's `Control+a` becomes OS-aware, and so does the clearing done by `type ""`.
 
-### 4.7 모델 세션과 답
+### 4.7 The model session
 
-- **세션:**
-  - 실행 하나에 `claude` 프로세스 하나를 둔다.
-  - 시스템 프롬프트는 처음 한 번만 보내고, 그 뒤에는 턴마다 사용자 메시지 하나를 이어 쓴다.
-  - 45초 무출력 감지는 그대로 둔다. 멈추면 프로세스를 다시 띄우고 요약과 마지막 상태로 이어 간다.
-- **긴 실행:** 대화가 예산(예: 12만 토큰)을 넘으면, 지금의 접기 요약을 써서 새 세션으로 옮긴다.
-- **답의 모양:**
-  - `{"say": "...", "code": "..."}` 또는 `{"say": "...", "done": {...}}` 또는 `{"say": "...", "question": "..."}`이다.
-  - 빈 필드는 쓰지 않는다. `memo`는 바뀔 때만 쓴다.
-- **생각:** 기본은 CLI가 허용하는 가장 낮은 수준이다. 막혔을 때만 올린다. 정확한 플래그 값은 1단계 스파이크에서 측정해 정한다.
+- **Session:** One Claude Code process per run, started with Sid's system prompt and an MCP config that holds only the `browser` tool (`--strict-mcp-config`, built-in tools off). The task goes in as the first user message.
+- **Long runs:** Claude Code compacts the conversation itself. If the process fails, Sid starts a new session with a summary of the run and the current page.
+- **Stalls:** The 45 s no-output detection stays. On a stall Sid restarts the session as above.
+- **Thinking:** The lowest level the CLI allows by default, raised only when the model is stuck. The exact flag is measured in the spike.
+- **Answer:** The model's final message carries the answer and the quotes it read it from; the completion check reads both.
 
-### 4.8 하니스와 Sid의 경계
+### 4.8 Where the code goes
 
 - **sid-harness:**
-  - `act/action.rs`에 `Kind::Script { code }`를 더한다.
-  - `ports.rs`의 `Browser`에 `run_script(&mut self, code: &str, host: &mut dyn ScriptHost) -> Result<ScriptOutcome, Error>`를 더한다. 기본 구현은 "지원 안 함"이라 다른 브라우저 구현은 그대로 동작한다.
-  - `ScriptHost`는 `approve()`와 `log()`를 제공한다.
-  - `Model`에 세션 API를 더한다. 기본 구현은 지금의 `complete`다.
-  - 코드 모드 프롬프트 `llm/prompts/system-code.md`와 가벼운 답 스키마를 둔다.
-  - 코드 모드에서는 동작별 그림 검사(audit, checkpoint)를 끈다. 완료 검사(`hold_done`)는 DOM 증거로 한다.
-  - 공개 API가 바뀌므로 하니스 버전을 올린다.
-- **sid 데스크톱:**
-  - `agent_settings/subscription/session.rs`: 지속 세션
-  - `sidebar/agent/browser/script.rs`: `run_script` 구현, 승인과 로그 연결
-  - 보이는 탭 열기
+  - The prompt for code mode (`llm/prompts/system-code.md`) and the completion check, reusable from a session the harness does not drive.
+  - The approval rules, callable from the tool (`ScriptHost::approve`).
+  - The existing step loop stays for other providers and for screen mode.
+  - The public API changes, so the harness version goes up.
+- **sid desktop:**
+  - `agent_settings/subscription/session.rs`: the kept Claude Code session, its MCP config and permission hook.
+  - `sidebar/agent/mcp/`: the MCP server for the `browser` tool (stdio or local socket), approval and logging.
+  - Visible tab opening for the agent.
 - **engine-cef:**
-  - `automation/runtime.rs`와 `runtime.js`: 런타임 페이지, 바인딩, API 앞부분
-  - `locate.js`: role, name, text locator와 실행 전 대기
-  - `snapshot.js`: 안정된 ref, 전체 트리, diff
-  - 키 처리: `ControlOrMeta`와 별칭
-- 모든 새 파일은 500줄 이하로, 하는 일 하나씩 나눈다.
+  - `automation/runtime.rs` and `runtime.js`: the runtime page, bindings and the API prelude.
+  - `locate.js`: role, name and text locators, and the waits before actions.
+  - `snapshot.js`: stable refs, the full tree and diffs.
+  - Key handling: `ControlOrMeta` and aliases.
+- Every new file stays at or under 500 lines, one job each.
 
-### 4.9 화면 모드(폴백)
+### 4.9 Screen mode (fallback)
 
-DOM 트리로 할 일을 찾을 수 없을 때 쓴다. 캔버스, 원격 데스크톱, 그림으로만 된 PDF가 그런 경우다. 모델이 `screenshot()`을 요청하고 `page.mouse.click(x, y)`로 진행하거나, 하니스가 지금의 화면 모드로 바꾼다. 하이브리드는 남기되 기본이 아닌 단계적 확장(escalation)이다.
+Used when the DOM tree cannot show what to act on: canvas, remote desktops, PDFs that are only pictures. The model calls `screenshot()` and goes on with `page.mouse.click(x, y)`. Hybrid remains, as an escalation rather than the default.
 
-## 5. Task 001을 새 구조로 하면 (예상)
+## 5. Task 001 in the new structure (expected)
 
-| 호출 | 하는 일 |
+| Tool call | What it does |
 |---|---|
-| 1 | 워크스페이스 트리에서 'AI 평가표'를 열고, Task 001 행을 찾아 프롬프트를 읽은 뒤 행을 열어 'Sid 기록' 링크를 확인한다 |
-| 2 | 'Sid 기록'을 열고 지금 내용을 읽는다(비어 있는지) |
-| 3 | Apple 제품 목록과 구매 페이지를 보이는 탭으로 한꺼번에 열고, 모델명, 시작 가격, 기본 사양만 뽑는다 |
-| 4 | 빠진 값이 있으면 그 페이지만 더 읽는다(없으면 건너뜀) |
-| 5 | 기록 전체를 Markdown으로 한 번에 붙여넣고 다시 읽어 확인한다 |
-| 6 | 맨 위에 '작업 완료'와 시각을 넣고, 페이지 주소로 끝낸다 |
+| 1 | Opens 'AI 평가표' from the workspace tree, finds the Task 001 row, reads the prompt, opens the row and checks for the 'Sid 기록' link |
+| 2 | Opens 'Sid 기록' and reads what it holds |
+| 3 | Opens Apple's product and buy pages together in visible tabs and pulls out model names, starting prices and basic specs |
+| 4 | Reads further pages only if a value is missing |
+| 5 | Pastes the whole record as Markdown in one go and reads it back |
+| 6 | Puts 'work complete' and the time at the top, then answers with the page address |
 
-호출 1의 코드는 대략 이렇다(예시).
+Tool call 1 looks roughly like this (an example):
 
 ```js
 await page.getByRole('treeitem', { name: 'AI 평가표' }).click();
 const row1 = page.getByRole('row').filter({ hasText: 'Task 001' });
-console.log(await row1.innerText());            // 프롬프트 칸까지 읽힘
+console.log(await row1.innerText());            // the prompt cell is read here
 await row1.hover();
 await row1.getByRole('button', { name: 'OPEN' }).click();
 console.log((await snapshot(page, { interactive: true })).diff);
 ```
 
-표 칸을 고치는 일은 이 정도다(예시).
+Fixing a table cell is this much (an example):
 
 ```js
 const cell1 = page.getByRole('cell').filter({ hasText: '확인 못함' }).first();
 await cell1.fill('$699');
-console.log(await cell1.innerText());           // "$699"인지 바로 확인
+console.log(await cell1.innerText());           // shows at once whether it is "$699"
 ```
 
-- **예상 시간:** 모델 6~8번에 한 번 3~5초, 그리고 페이지를 불러오는 시간이다. 약 1분 30초~2분 30초로, 지금의 44번과 10분 넘게와 비교된다. 측정으로 확인한다.
-- **바뀌는 점:** 조사 탭이 보인다. 가격을 다 모은 뒤 한 번만 쓰니, 고치기 단계가 생기지 않는다.
+- **Expected time:** 6 to 8 tool calls with no process start or harness work between them, plus page loads. Roughly 1 to 2 minutes, against 44 calls and more than 10 minutes today. To be confirmed by measurement.
+- **Other changes:** The research tabs are visible. The record is written once, after every price is in, so there is no fixing phase.
 
-## 6. 단계와 합격 기준
+## 6. Phases and acceptance criteria
 
-| 단계 | 내용 | 크기 | 합격 기준 |
+| Phase | Work | Size | Acceptance |
 |---|---|---|---|
-| P1 | 지속 세션 스파이크와 구현. 가벼운 답, 생각 최소. 지금 동작 방식에서 먼저 적용 | 중 | 호출 하나의 중간값이 지금의 절반 이하. 14:18 로그 기준 4~5초 이하 |
-| P2 | 페이지 API 기초(engine-cef): locator와 실행 전 대기, `fill`, `ControlOrMeta`와 키 별칭, 안정된 ref 스냅샷과 diff, 보이는 탭과 `readPages` | 대 | 고정 페이지 JS 테스트 통과. contenteditable 칸 `fill`이 Mac에서 됨. 마우스를 올려야 보이는 버튼 누르기 |
-| P3 | 런타임 페이지(V8 샌드박스, CSP, 바인딩, 중지)와 하니스 `Kind::Script`, `run_script`, `ScriptHost`, 코드 모드 프롬프트, 승인 연결 | 대 | 샌드박스에서 바깥으로 요청하면 실패함을 테스트로 확인. 커밋 동작이 승인 없이 실행되지 않음 |
-| P4 | DOM 페이지에서 코드 모드를 기본으로 하고, 화면 모드는 폴백. 코드 모드에서는 그림 검사를 끔 | 중 | Task 001이 모델 10번 이하, 3분 이하(목표 2분). 숨은 탭 0개. 사이트 전용 코드 0줄 |
-| P5 | 다른 벤치마크 과제(ClickUp, GitHub 등)로 확인, 문서 갱신, 쓰지 않는 길 정리 | 중 | 사이트 코드 추가 없이 통과율이 유지되거나 오름 |
+| S | Spike: a `browser` MCP tool backed by the running Sid browser, one Claude Code session, the task-finding part of Task 001 | Small | Task found, prompt read and 'Sid 기록' opened in at most 4 tool calls and under 1 minute; numbers recorded next to the 14:18 log |
+| P1 | Kept session and MCP server in Sid; approval and completion hooks; thinking at the lowest level | Medium | One run end to end on Task 001 with the existing primitives |
+| P2 | Page API in engine-cef: locators and waits, `fill`, `ControlOrMeta` and key aliases, snapshot refs and diffs, visible `openTab` and `readPages` | Large | Fixture-page JS tests pass; `fill` works on a contenteditable cell on a Mac; a hover-only button can be clicked |
+| P3 | Runtime page sandbox (V8, CSP, bindings, stop) replacing the spike's runner | Large | Tests show requests from the sandbox fail; commit actions never run without approval |
+| P4 | Code mode as the default on DOM pages; screen mode as fallback; picture checks off in code mode | Medium | Task 001 in at most 10 tool calls and 3 minutes (goal: 2); no hidden tabs; no site-specific code |
+| P5 | Other benchmark tasks (ClickUp, GitHub and others), docs update, removal of unused paths | Medium | Pass rate holds or rises with no site code added |
 
-단계마다 버전을 올리고 커밋한다. 각 단계는 실기 실행 로그(`~/Library/Application Support/SID/runs`)의 모델 호출 수, 시간, 토큰, 버린 동작으로 비교한다.
+Every phase bumps the version and is committed. Phases are compared on the live run logs (`~/Library/Application Support/SID/runs`): tool calls, time, tokens and failed actions.
 
-## 7. 결과
+## 7. Consequences
 
-- **쉬워지는 것:**
-  - 사이트가 달라도 같은 API로 처리한다. 사이트 코드를 늘리지 않는다.
-  - 마일스톤 단위로 일하므로 호출 수가 크게 준다.
-  - 확인이 DOM 값으로 바로 된다.
-  - 사람이 볼 수 있다(보이는 탭, 단계 목록).
-- **어려워지는 것:**
-  - 모델이 쓴 코드를 실행하므로 샌드박스와 승인 규칙이 핵심 보안 경계가 된다.
-  - 런타임 페이지, 바인딩, 세션 관리라는 새 부품을 유지해야 한다.
-- **나중에 다시 볼 것:**
-  - 대상 페이지에서 읽기 전용 `evaluate`를 허용할지
-  - 에이전트가 쓴 도우미 코드를 배운 것(`learned`)으로 저장해 다시 쓸지. 사람이 쓴 사이트 코드가 아니라 실행 중에 만든 데이터일 때만 해당한다.
-  - C2(Claude Code 루프)를 쓸 만한 경우가 있는지
+- **Easier:**
+  - Every site goes through the same API; site code does not grow.
+  - Work happens per milestone, so model calls drop sharply.
+  - Results are checked by reading DOM values directly.
+  - The person can watch: visible tabs and a step list.
+  - Much of the harness's per-step machinery (folding, per-action checks, turn assembly) is not needed on the fast path.
+- **Harder:**
+  - Sid runs code the model wrote, so the sandbox and the approval rules become the main security boundary.
+  - New parts to maintain: the runtime page, bindings, the MCP server and the kept session.
+  - The fast path depends on Claude Code's behaviour (tool loop, compaction, flags).
+- **To revisit:**
+  - Whether to allow a read-only `evaluate` on the target page.
+  - Whether to keep helper code the agent wrote as something learned (`learned`). Only as data made during a run, never as site code written by people.
 
-## 8. 위험과 대응
+## 8. Risks
 
-| 위험 | 대응 |
+| Risk | Response |
 |---|---|
-| 모델이 틀린 코드를 씀 | 오류를 줄 번호와 함께 돌려준다. 다음 턴에 스스로 고치고, 같은 오류가 반복되면 화면 모드로 바꾼다 |
-| 페이지 속 지시(프롬프트 주입)가 코드를 움직임 | API 밖으로 못 나간다. 커밋은 승인, 요청은 같은 출처만, 비밀값은 읽을 수 없고, 이동은 기존 규칙을 따른다 |
-| 가상 목록처럼 그려진 것만 DOM에 있음 | `scrollIntoViewIfNeeded`와 반복문으로 끝까지 읽는다. 스냅샷에 "목록이 더 있음" 표시를 단다 |
-| Claude Code 지속 모드의 동작(자동 압축, 숨은 프롬프트, 멈춤) | P1 스파이크에서 먼저 확인한다. 안 되면 C3로 돌아가되 가벼운 답과 생각 최소는 유지한다 |
-| 하니스 공개 API 변경 | 버전을 올리고, `run_script`와 세션 API에 기본 구현을 두어 기존 구현이 그대로 동작하게 한다 |
-| 큰 변경으로 생기는 회귀 | 화면 모드를 그대로 두고, 코드 모드는 설정으로 켜고 끌 수 있게 한다. P4까지는 기본값을 바꾸지 않는다 |
+| The model writes wrong code | Errors come back with the line; the model fixes them on the next call. If the same error repeats, it switches to screen mode |
+| Instructions in a page (prompt injection) steer the code | Code cannot leave the API. Commits need approval, requests are same-origin, secrets cannot be read, navigation follows existing rules |
+| Virtualised lists hold only what is drawn | `scrollIntoViewIfNeeded` and a loop read to the end; the snapshot marks lists that have more |
+| Claude Code's session behaviour (compaction, hidden prompt parts, stalls, permission flow) | Checked first in the spike. If it fails, fall back to C1 with a kept session, a short reply and minimal thinking |
+| Change to the harness's public API | Version bump; default implementations so existing implementations keep working |
+| Regressions from a large change | Screen mode stays as it is; code mode can be switched on and off and does not become the default before P4 |
 
-## 9. 결정이 필요한 것 (권장안)
+## 9. Decisions
 
-1. 행동 표현: **JavaScript 코드(A3)**
-2. 실행 위치: **숨은 CEF 런타임 페이지(B1)**
-3. 루프: **하니스 루프 + 지속 세션(C1)**
-4. 생각 수준: **최소로 시작**, P1에서 측정해 정함
-5. 진행 순서: **P1(지속 세션)부터**. 지금 동작 방식에서도 효과가 나고, 위험이 가장 작다
+1. Actions: **JavaScript (A3)**
+2. Where it runs: **hidden CEF runtime page (B1)**, after the spike
+3. Loop: **Claude Code drives it, Sid serves the tool (C2)** (decided 2026-12-08)
+4. Thinking: **lowest level first**, set by measurement
+5. Order: **the spike first**, then P1 to P5
 
-## 10. 할 일
+## 10. Action items
 
-1. [ ] P1: Claude Code stream-json 다중 턴 스파이크(같은 프로세스에서 턴 3번, 지연과 캐시 측정)
-2. [ ] P1: `Model` 세션 API와 Sid `subscription/session.rs`, 가벼운 답 스키마, 생각 최소
-3. [ ] P2: `locate.js`(role, name, text, 실행 전 대기), `fill`, `ControlOrMeta`와 키 별칭, 스냅샷 ref와 diff, 보이는 `openTab`과 `readPages`
-4. [ ] P3: 런타임 페이지와 바인딩, `Kind::Script`, `Browser::run_script`, `ScriptHost`, `system-code.md`
-5. [ ] P4: 코드 모드 기본 전환, 그림 검사 정리, Task 001 실기 측정
-6. [ ] P5: 다른 과제 검증, `docs/architecture.md` 갱신
+1. [ ] S: Find how a spike can drive the running Sid browser (external control, WebDriver or DevTools), serve a `browser` MCP tool with a Playwright-style runner, and run the task-finding part of Task 001 in one Claude Code session
+2. [ ] P1: Kept session, MCP server, approval and completion hooks in Sid
+3. [ ] P2: `locate.js`, `fill`, key handling, snapshot refs and diffs, visible `openTab` and `readPages`
+4. [ ] P3: Runtime page sandbox and bindings
+5. [ ] P4: Code mode by default, picture checks retired in code mode, Task 001 measured
+6. [ ] P5: Other tasks, `docs/architecture.md` updated
