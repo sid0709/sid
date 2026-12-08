@@ -257,7 +257,10 @@ mod tests {
     fn only_the_result_event_says_the_program_has_answered() {
         let lines: Vec<bool> = ANSWERED.lines().map(answered).collect();
         assert_eq!(lines, [false, false, false, true]);
-        assert!(!answered("{\"type\":\"result\""), "a line cut short is not the answer");
+        assert!(
+            !answered("{\"type\":\"result\""),
+            "a line cut short is not the answer"
+        );
     }
 
     #[test]

@@ -374,8 +374,17 @@ mod tests {
     #[test]
     fn a_program_that_has_answered_is_not_waited_for_and_sees_what_the_call_sets() {
         let started = Instant::now();
-        let done = shell("echo \"$SID_TEST_SET\"; echo answered; sleep 30", "", Duration::from_secs(20)).unwrap();
-        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+        let done = shell(
+            "echo \"$SID_TEST_SET\"; echo answered; sleep 30",
+            "",
+            Duration::from_secs(20),
+        )
+        .unwrap();
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
         assert!(done.success);
         assert_eq!(String::from_utf8_lossy(&done.stdout), "yes\nanswered\n");
     }
