@@ -33,7 +33,7 @@ fn tool<'a>(catalog: &'a [Tool], id: &str) -> &'a Tool {
 }
 
 #[test]
-fn the_signed_in_notion_session_adds_five_tools_that_need_no_token_or_store() {
+fn the_signed_in_notion_session_adds_six_tools_that_need_no_token_or_store() {
     let (_, catalog, _) = session_tools();
     let ids: Vec<&str> = catalog.iter().map(|tool| tool.id.as_str()).collect();
     assert_eq!(
@@ -43,6 +43,7 @@ fn the_signed_in_notion_session_adds_five_tools_that_need_no_token_or_store() {
             "notion-session-insert",
             "notion-session-page",
             "notion-session-query",
+            "notion-session-replace",
             "notion-session-search"
         ]
     );
@@ -64,17 +65,25 @@ fn reads_of_the_persons_own_pages_run_without_a_question_and_writes_ask() {
     ] {
         assert!(tools.approved_read(tool(&catalog, read)), "{read}");
     }
-    for write in ["notion-session-create_page", "notion-session-insert"] {
+    for write in [
+        "notion-session-create_page",
+        "notion-session-insert",
+        "notion-session-replace",
+    ] {
         assert!(!tools.approved_read(tool(&catalog, write)), "{write}");
     }
 }
 
 /// The tools that change something are the ones a request that writes is asked about once, at the start (`Agent::offer_tool_grant`): the
-/// two that create and add, and not the reads, which ask nothing.
+/// three that create, add and take back what the run wrote, and not the reads, which ask nothing.
 #[test]
-fn the_notion_tools_that_create_or_add_are_the_ones_that_write() {
+fn the_notion_tools_that_create_add_or_change_are_the_ones_that_write() {
     let (tools, catalog, _) = session_tools();
-    for write in ["notion-session-create_page", "notion-session-insert"] {
+    for write in [
+        "notion-session-create_page",
+        "notion-session-insert",
+        "notion-session-replace",
+    ] {
         assert!(tools.writes(tool(&catalog, write)), "{write}");
     }
     for read in [

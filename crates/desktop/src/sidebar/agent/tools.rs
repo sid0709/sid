@@ -17,6 +17,8 @@ pub(super) struct Tools {
     notion: Option<Arc<Channel>>,
     /// When the task these tools are for began, which the clock tool says along with the time.
     began: CurrentTime,
+    /// The same moment for Notion, which lets a run take back what it wrote since and nothing older.
+    notion_run: notion_session::Run,
 }
 
 enum Target {
@@ -43,6 +45,7 @@ fn notion_title(name: &str) -> &'static str {
         "notion_query" => "Notion · read database rows",
         "notion_create_page" => "Notion · create a page",
         "notion_insert" => "Notion · add to a page",
+        "notion_replace" => "Notion · change what was written",
         _ => "Notion",
     }
 }
@@ -54,6 +57,7 @@ impl Tools {
             targets: HashMap::new(),
             notion: None,
             began: clock::get_current_time(),
+            notion_run: notion_session::Run::begun_now(),
         };
         let mut catalog = Vec::new();
         let Some(store) = &tools.store else {
@@ -228,7 +232,8 @@ impl ToolPort for Tools {
                 .notion
                 .as_ref()
                 .ok_or("The signed-in Notion session is unavailable in this run.")?;
-            let reply = notion_session::call(channel.as_ref(), name, &arguments)?;
+            let reply =
+                notion_session::call_in(channel.as_ref(), name, &arguments, &self.notion_run)?;
             return present(&reply);
         }
         let store = self

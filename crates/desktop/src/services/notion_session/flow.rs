@@ -60,6 +60,7 @@ pub(super) fn create_page(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, 
         wrote,
         existing,
         position: None,
+        removed: &[],
     };
     Ok(report(fetcher, &outcome))
 }
@@ -112,16 +113,17 @@ pub(super) fn insert(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, Strin
         wrote,
         existing,
         position: Some(position),
+        removed: &[],
     };
     Ok(report(fetcher, &outcome))
 }
 
-fn ids_of(planned: &[Planned]) -> Vec<String> {
+pub(super) fn ids_of(planned: &[Planned]) -> Vec<String> {
     planned.iter().map(|item| item.id.clone()).collect()
 }
 
 /// A page that may take children: there, not in the trash, a page.
-fn writable_page<'a>(records: &'a Records, id: &str) -> Result<&'a Value, String> {
+pub(super) fn writable_page<'a>(records: &'a Records, id: &str) -> Result<&'a Value, String> {
     let block = records.block(id).ok_or_else(|| not_visible("page", id))?;
     if !alive(block) {
         return Err(format!("The page {id} is in the trash."));
@@ -132,7 +134,7 @@ fn writable_page<'a>(records: &'a Records, id: &str) -> Result<&'a Value, String
     }
 }
 
-fn space_of(page: &Value) -> Result<String, String> {
+pub(super) fn space_of(page: &Value) -> Result<String, String> {
     page["space_id"].as_str().map(str::to_owned).ok_or_else(|| {
         format!(
             "The page record has no space_id (keys: {})",
@@ -143,7 +145,7 @@ fn space_of(page: &Value) -> Result<String, String> {
 
 /// Sends the one transaction. A write is never sent again by this module: when it fails, how far
 /// it got is not known.
-fn submit(fetcher: &Fetcher<'_>, body: &Value) -> Result<(), String> {
+pub(super) fn submit(fetcher: &Fetcher<'_>, body: &Value) -> Result<(), String> {
     let response = fetcher
         .post(WRITE_ENDPOINT, body)
         .map_err(|error| format!("{} {RETRY_NOTE}", sentence(&error)))?;
@@ -167,20 +169,22 @@ fn sentence(text: &str) -> String {
     }
 }
 
-struct Outcome<'a> {
-    page_id: &'a str,
+pub(super) struct Outcome<'a> {
+    pub page_id: &'a str,
     /// The title that was asked for, when the call names one.
-    title: Option<&'a str>,
-    planned: &'a [Planned],
-    nodes: &'a [Node],
-    wrote: bool,
-    existing: bool,
+    pub title: Option<&'a str>,
+    pub planned: &'a [Planned],
+    pub nodes: &'a [Node],
+    pub wrote: bool,
+    pub existing: bool,
     /// Where an insert was asked to put its blocks.
-    position: Option<&'a str>,
+    pub position: Option<&'a str>,
+    /// The blocks the write took out, which a readback must no longer find.
+    pub removed: &'a [String],
 }
 
 /// Reads the page back and says whether everything planned is there.
-fn report(fetcher: &Fetcher<'_>, outcome: &Outcome<'_>) -> Value {
+pub(super) fn report(fetcher: &Fetcher<'_>, outcome: &Outcome<'_>) -> Value {
     let mut issues = Vec::new();
     let mut readback = Value::Null;
     let mut found_title = String::new();
@@ -202,6 +206,16 @@ fn report(fetcher: &Fetcher<'_>, outcome: &Outcome<'_>) -> Value {
             let problems = check(outcome.planned, &records);
             let all_there = problems.is_empty();
             issues.extend(problems);
+            let kept = outcome
+                .removed
+                .iter()
+                .filter(|id| records.alive_block(id).is_some())
+                .count();
+            if kept > 0 {
+                issues.push(format!(
+                    "{kept} block(s) that were to be taken out are still on the page"
+                ));
+            }
             if all_there && outcome.wrote {
                 issues.extend(misplaced(outcome, &records));
             }

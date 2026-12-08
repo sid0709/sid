@@ -144,6 +144,25 @@ impl Writer {
         self.op(id, &[], "update", json!({ "last_edited_time": now }));
     }
 
+    /// Takes `id` out of the children of `parent` and puts it in the trash, as the web app does for a block a person
+    /// deletes: the block is marked not alive, and its ID leaves the parent's list of children. (Read out of the web
+    /// app's own scripts, 2026-12-08: `listRemove` on the parent, `alive: false` on the block.)
+    pub(super) fn remove(&mut self, parent: &str, id: &str) {
+        self.bury(id);
+        self.op(parent, &["content"], "listRemove", json!({ "id": id }));
+    }
+
+    /// Puts `id` in the trash, for a block that goes with the one that was removed (its children, the rows of a table).
+    pub(super) fn bury(&mut self, id: &str) {
+        let now = self.now;
+        self.op(
+            id,
+            &[],
+            "update",
+            json!({ "alive": false, "last_edited_time": now }),
+        );
+    }
+
     /// Attaches `ids`, in order, to the children of `parent`.
     pub(super) fn place(&mut self, parent: &str, ids: &[String], placement: &Placement) {
         let mut previous = match placement {

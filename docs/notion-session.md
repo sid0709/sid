@@ -8,7 +8,8 @@ page and its focus.
 
 The official token connection (Settings > Connected apps > Notion) stays an optional, separate way
 in. When a run has both, the tools are the same names (`notion_search`, `notion_page`,
-`notion_query`, `notion_create_page`, `notion_insert`), so the skill text applies to either.
+`notion_query`, `notion_create_page`, `notion_insert`), so the skill text applies to either. The session
+has one more, `notion_replace`, which takes back what the run wrote (see "A run takes back what it wrote").
 
 ## Rules this keeps
 
@@ -24,7 +25,7 @@ in. When a run has both, the tools are the same names (`notion_search`, `notion_
   in Sid, as it always did.
 - **Not a general fetch.** The call is built by `SessionCall::post` in engine-cef: a POST of JSON
   to a bare endpoint name in `/api/v3/` on one of three Notion origins. Anything else is refused
-  before it reaches the page, and the model never writes a request: it picks one of five tools, and
+  before it reaches the page, and the model never writes a request: it picks one of six tools, and
   `services/notion_session` builds the request.
 
 ## Pieces
@@ -35,7 +36,7 @@ in. When a run has both, the tools are the same names (`notion_search`, `notion_
 | Cookie names | `engine-cef/src/cookies.rs`, `runtime/session.rs` | `Engine::cookie_names`: whether a tab's storage holds a Notion session, with no page and no values. |
 | Hidden page | `desktop/.../agent/session/hidden.rs` | A tab of the run's container, made out of sight like `read_pages` pages, kept for the run, closed with it (`Run::cleanup`). |
 | Calls | `desktop/.../agent/session/channel.rs` | Waits for the page to be of the site, tries a busy read again (never a write), tells a signed-out answer in words the run can act on. |
-| Notion requests | `desktop/src/services/notion_session/` | The five tools: request bodies, response reading, Markdown in and out, idempotent writes with a readback. |
+| Notion requests | `desktop/src/services/notion_session/` | The six tools: request bodies, response reading, Markdown in and out, idempotent writes with a readback. |
 | Offering | `sidebar/agent/conduct.rs::offer`, `sid-harness` intake | The router offers the apps route; the sheet starts nowhere (no `start_url`) for what a tool covers, unless the request names a way to go (a sidebar, a row to open). |
 
 ## The fastest way to the end, not the way the request lays out
@@ -54,7 +55,7 @@ Nothing of this is written for Notion: a connected tool declares the sites whose
 | `intake::apply` | A site a tool reaches is not where the run begins (no `start_url`), and the first line of the approach names the tools. A start the person gave stays. |
 | `intake::apply_checks` (the apps route) | A run that goes by the connected tools takes no steps from the request's sheet, but is given what its end is checked against (when it is done, what the request asks for, what to watch out for) and the same first line of approach that names the tools. A run on this route had neither: it opened with "Starting by opening Notion", and ended with a record page that left out the closing line and the result page the request listed. The sheet is waited for up to 10 s (`SHEET_WAIT`); a sheet not read in time leaves the run as it was. |
 | Writes, asked once (`Agent::offer_tool_grant`) | The sheet says whether the request writes with the tools (`writes_with_tools`). When it does, the person is asked once, as the run goes on, to allow the tools that change something (Notion's create and add) for the whole task: the card is the "Allow for this task" card, and the run does not stop for it. Yes: the writes are made with no question each time. No: they are refused for the task, the run is told what to do instead, and not asked again. A write that comes before the answer waits on the same card. The request is read in 15 to 35 seconds, so a run on the apps is not held for it: the sheet is told to the run when it is read (`Journey::apply_sheet`), and the question is asked then. A run nobody watches (a scheduled task) is not asked: its calls wait as they did. Reads, the clock and Google's tools are as they were. |
-| System prompt, "The fastest way to what you need" | Said once for every site: a page that is driven is the slowest way to anything; a direct call (a tool, the signed-in session) comes first, then pages read out of sight (up to five at once, whole), then the web search, then driving the page; independent work is taken in one go; a write is made once, finished, and checked against what the request says it is to hold. |
+| System prompt, "The fastest way to what you need" | Said once for every site: a page that is driven is the slowest way to anything; a direct call (a tool, the signed-in session) comes first, then pages read out of sight (up to five at once, whole), then the web search, then driving the page; independent work is taken in one go; a write is made once, finished, and checked against what the request says it is to hold; what says how the work ended (a summary, a mark of done) is written last; a page that turns out wrong is mended where it stands, not left with a correction beside it. |
 | `run::reply` | The first step to a page of such a site (`navigate`, `new_tab`, `read_pages`) is held back once, and the model is told which tools reach it. Asked for again, the page is gone to; a failed tool lifts the hold. |
 | `catalog_prompt` and the Notion skill | The same principle, in the words the model reads with the tool list. |
 | End check (`gate::completion`) | The checker is shown what the tools returned, and a requirement that names a step on the way is met when what the step was for is reached, by whatever way. |
@@ -85,6 +86,36 @@ then cuts the longest answer of a tool to 40,000 characters and then to 4,000, w
 was and to ask the tool for less. What the history keeps of that look is the cut, so that the next one fits at
 once. The spaces a search asks stay at six (the answer lists all the spaces, so a run can name one), and a page
 written is still cut at 500 blocks (`parse.rs`): those are not reads.
+
+## A run takes back what it wrote
+
+A run that can only add to a page cannot mend a mistake. A live run (2026-12-08, 08:29) wrote its record page's summary
+and a mark of done while the Pro models' chips were still unread, read them next, and could only add: the page ended with
+a "correction" above the first mark of done, a second correction above that, and a second full report below. Three
+versions of the same summary said three different things, the first still headed "done" over a result that was partial.
+The run knew it ("Notion tools cannot edit the old line"), and the end check kept sending it back for a line it could not
+remove: the last 9 of its 28 steps were that (two and a half minutes), and the run ended as stuck.
+
+Two things answer it, neither written for Notion:
+
+| Where | What |
+| --- | --- |
+| System prompt, "The fastest way to what you need" | A page that can only be added to keeps every draft: gather first and write once, finished. What says how the work ended (a summary, a status, a mark of done, a score) is written last, when everything it speaks of is done and checked. A page that turns out wrong is mended where it stands, with the tool that changes what the run wrote when there is one, never left as it was with a correction beside it. |
+| `notion_replace` (`notion_session/replace.rs`) | `page_id`, `old`, `new`. `old` is text of the page as `notion_page` shows it (a few words of one block, or whole blocks one after another, whatever their lines and spaces); it must be found once. The children of the page that hold it are written again with `new` in its place (`new` empty takes the text out), in one transaction, and the old blocks go to the trash: `update` with `alive: false`, and `listRemove` on the parent's `content`, the two operations of a block a person deletes in the web app (read out of its own scripts, 2026-12-08). The readback says `verified` and `issues` as the other writes do, and an issue is a block that was to go and is still there. The same call made again writes nothing. |
+
+What it is allowed to take back is the limit, and it is the run's, not the page's:
+
+- **Only what this run wrote.** A block counts when its `created_time` is since the run began (`Run::begun_now`, with a
+  minute of margin for the two clocks). Text that was on the page before is refused, with the way left open: add what is
+  new with `notion_insert` and say what was not changed. A match that reaches one old block stops the whole call, and
+  nothing is written.
+- **Only what Markdown says.** A child page, a database, a picture, a toggle or a column is not written again from Markdown, so
+  a match that reaches one is refused rather than lose it. The new text is parsed as every write is (500 blocks at most).
+- **It is a write.** It is asked about with the others, once, at the start of a request that writes
+  (`Agent::offer_tool_grant`): the person allows "Notion · change what was written" together with creating and adding.
+
+Not covered: the official token connection has no such tool, so a run on it still can only add; pages the run did not write;
+undoing a replacement (Notion's page history keeps the blocks it trashed).
 
 ## A tool that fails is no end of the work
 
@@ -125,8 +156,11 @@ read out of the web app's own scripts, which its service worker keeps in the bro
 tests write into (`notion_session/tests/sim.rs`) knows the web app's requests only, so a write that goes
 elsewhere is answered with 404 there too.
 
-Not yet run live: a `limit` above 100 for `queryCollection` and for `search` (see "What a tool returns is not cut"), the write itself under its right name (creating a page, inserting a section, the table
-blocks and rows), the properties view of a database row, and `lastEdited` with a direction. The shapes for
+A third live run (2026-12-08, 08:29) wrote through `saveTransactionsFanout`: a result page with a table under the record
+page, and sections inserted at the start and at the end of the record page; every readback came back verified. Not yet run
+live: `notion_replace` (its operations are the ones the web app's scripts show for a deleted block, and the simulation
+follows them), a `limit` above 100 for `queryCollection` and for `search` (see "What a tool returns is not cut"), the
+properties view of a database row, and `lastEdited` with a direction. The shapes for
 `loadPageChunk`, `syncRecordValuesMain`, `getRecordValues` and `queryCollection` follow the maintained
 open-source client `notion-client`; the rest are from memory of Notion's web app. Each lives in a small
 function in `services/notion_session/` and is the first place to look if a live run answers with a

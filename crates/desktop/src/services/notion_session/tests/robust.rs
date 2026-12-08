@@ -169,6 +169,14 @@ fn answers_of_the_wrong_shape_are_errors_or_empty_never_panics() {
             "notion_insert",
             json!({ "page_id": id, "markdown": "m", "position": "start" }),
         ),
+        (
+            "notion_replace",
+            json!({ "page_id": id, "old": "m", "new": "n" }),
+        ),
+        (
+            "notion_replace",
+            json!({ "page_id": id, "old": "m", "new": "" }),
+        ),
     ];
     for answer in &answers {
         let canned = Canned(Ok(answer.clone()));

@@ -41,6 +41,25 @@ pub(super) fn render_page_within(
     renderer.finish()
 }
 
+/// One child of a page and the Markdown it is shown as (what is under it included), as `notion_page` shows it.
+pub(super) struct Unit {
+    pub id: String,
+    pub text: String,
+}
+
+/// The children of page `root`, each with its own Markdown: the page as `render_page` shows it, cut at the
+/// blocks. A block that shows nothing (an empty paragraph) has an empty text.
+pub(super) fn render_units(records: &Records, root: &str) -> Vec<Unit> {
+    let mut stats = Stats::default();
+    let mut renderer = Renderer::new(records, &mut stats, MAX_CHARS);
+    renderer.spans = Some(Vec::new());
+    if let Some(page) = records.alive_block(root) {
+        renderer.seen.insert(root.to_owned());
+        renderer.walk(&content(page), 0);
+    }
+    renderer.units()
+}
+
 struct Renderer<'a> {
     records: &'a Records,
     stats: &'a mut Stats,
@@ -52,6 +71,10 @@ struct Renderer<'a> {
     /// The kind of list the last thing written belongs to, so that the next item of that list
     /// follows with no blank line.
     last_list: Option<&'static str>,
+    /// When the children of the page are wanted one by one: for each, its ID and the lines it took.
+    spans: Option<Vec<(String, usize, usize)>>,
+    /// How many blocks are being written inside one another; the children of the page are at none.
+    nesting: usize,
 }
 
 impl<'a> Renderer<'a> {
@@ -65,7 +88,26 @@ impl<'a> Renderer<'a> {
             truncated: false,
             seen: BTreeSet::new(),
             last_list: None,
+            spans: None,
+            nesting: 0,
         }
+    }
+
+    /// What each child of the page wrote, joined into its text.
+    fn units(self) -> Vec<Unit> {
+        let lines = &self.lines;
+        self.spans
+            .iter()
+            .flatten()
+            .map(|(id, from, to)| Unit {
+                id: id.clone(),
+                text: lines[*from..*to]
+                    .join("\n")
+                    .trim_matches('\n')
+                    .trim_end()
+                    .to_owned(),
+            })
+            .collect()
     }
 
     fn finish(self) -> Rendered {
@@ -129,7 +171,14 @@ impl<'a> Renderer<'a> {
             } else {
                 0
             };
+            let from = self.lines.len();
+            let top = self.nesting == 0;
+            self.nesting += 1;
             self.block(id, block, number, depth);
+            self.nesting -= 1;
+            if top && let Some(spans) = self.spans.as_mut() {
+                spans.push(((*id).to_owned(), from, self.lines.len()));
+            }
         }
     }
 

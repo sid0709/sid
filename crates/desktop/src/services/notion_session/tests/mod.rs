@@ -9,6 +9,7 @@ mod markdown;
 mod query;
 mod read;
 mod render;
+mod replace;
 mod robust;
 mod search;
 mod spaces;
@@ -44,6 +45,7 @@ fn the_catalog_has_the_tools_of_the_official_connection_and_reads_are_marked() {
             "notion_insert",
             "notion_page",
             "notion_query",
+            "notion_replace",
             "notion_search"
         ]
     );
@@ -52,7 +54,10 @@ fn the_catalog_has_the_tools_of_the_official_connection_and_reads_are_marked() {
         assert_eq!(schema["additionalProperties"], false, "{name}");
         assert_eq!(
             super::is_read(name),
-            !matches!(*name, "notion_create_page" | "notion_insert")
+            !matches!(
+                *name,
+                "notion_create_page" | "notion_insert" | "notion_replace"
+            )
         );
     }
     assert!(!super::is_read("notion_delete"));

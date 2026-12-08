@@ -243,6 +243,14 @@ impl Sim {
                     };
                     ids.insert(at, args["id"].clone());
                 }
+                ("listRemove", ["content"]) => {
+                    let Some(Value::Object(parent)) = blocks.get_mut(&id) else {
+                        return Err(format!("ValidationError: no block {id} to list under"));
+                    };
+                    if let Some(ids) = parent.get_mut("content").and_then(Value::as_array_mut) {
+                        ids.retain(|item| item != &args["id"]);
+                    }
+                }
                 (command, path) => {
                     return Err(format!(
                         "ValidationError: unknown operation {command} at {path:?}"

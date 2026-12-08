@@ -23,6 +23,7 @@ mod plan;
 mod query;
 mod records;
 mod render;
+mod replace;
 mod richtext;
 mod search;
 mod time;
@@ -49,6 +50,23 @@ pub(crate) const SITES: [&str; 2] = ["notion.so", "notion.com"];
 /// web app: a live run answered it with HTTP 404 and nothing was written. A write goes through this
 /// name only, and a transport never sends it twice on its own.
 pub(crate) const WRITE_ENDPOINT: &str = "saveTransactionsFanout";
+
+/// What a call may know of the run it is made in.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Run {
+    /// From when a block counts as written by this run: its `created_time`, in the milliseconds since 1970 that Notion
+    /// keeps it in. `notion_replace` takes back only what was written since. Nothing known (0) counts every block.
+    pub since: u64,
+}
+
+impl Run {
+    /// A run that begins now. A minute of margin goes to the difference between this computer's clock and Notion's.
+    pub(crate) fn begun_now() -> Self {
+        Self {
+            since: time::now_millis().saturating_sub(60_000),
+        }
+    }
+}
 
 /// The signed-in browser session. `endpoint` is the bare name of a request under `/api/v3/`
 /// (`loadPageChunk`, [`WRITE_ENDPOINT`], …) and `body` its JSON body. The answer is the parsed
@@ -108,6 +126,17 @@ pub(crate) fn catalog() -> BTreeMap<String, ToolDetails> {
             json!({ "parent_page_id": string, "title": string, "markdown": string }),
             &["parent_page_id", "title", "markdown"],
         )),
+        ("notion_replace", details(
+            "Change or take out text this run wrote on a Notion page, in place: the text old is replaced by \
+             new, or taken out when new is empty. Use it to mend a page you wrote (a line that turned out \
+             wrong, a mark of done put there too soon), never to add a correction above or below it. old is \
+             copied from notion_page's Markdown: a few words of one block, or whole blocks one after another; \
+             it must be on the page once, so give enough of it to be found once. Only what this run wrote can \
+             be changed: text that was on the page before is left alone (add to the page with notion_insert \
+             instead). Returns a readback with verified and issues.",
+            json!({ "page_id": string, "old": string, "new": string }),
+            &["page_id", "old", "new"],
+        )),
         ("notion_insert", details(
             "Insert a markdown section at the start or end of an identified Notion page. Pipe tables \
              become real tables. Making the same insert again writes nothing twice. Returns a readback \
@@ -126,8 +155,20 @@ pub(crate) fn is_read(tool: &str) -> bool {
     matches!(tool, "notion_search" | "notion_page" | "notion_query")
 }
 
-/// Runs a tool in the signed-in session. The answer is a JSON object for the model.
+/// Runs a tool in the signed-in session, in a run that began at no known time (what the tests of the tools do). The answer is a
+/// JSON object for the model.
+#[cfg(test)]
 pub(crate) fn call(transport: &dyn Transport, tool: &str, args: &Value) -> Result<Value, String> {
+    call_in(transport, tool, args, &Run::default())
+}
+
+/// Runs a tool in the signed-in session, in `run`. The answer is a JSON object for the model.
+pub(crate) fn call_in(
+    transport: &dyn Transport,
+    tool: &str,
+    args: &Value,
+    run: &Run,
+) -> Result<Value, String> {
     if !args.is_object() {
         return Err("Provide an object of arguments.".into());
     }
@@ -138,6 +179,7 @@ pub(crate) fn call(transport: &dyn Transport, tool: &str, args: &Value) -> Resul
         "notion_query" => query::run(&fetcher, args),
         "notion_create_page" => flow::create_page(&fetcher, args),
         "notion_insert" => flow::insert(&fetcher, args),
+        "notion_replace" => replace::run(&fetcher, args, run),
         _ => Err("This Notion tool is unavailable.".into()),
     }
 }
