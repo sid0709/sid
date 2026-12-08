@@ -170,18 +170,18 @@ enum SVGPath {
     }
 }
 
-private func circ(_ cx: Double, _ cy: Double, _ r: Double) -> String { "M\(cx - r) \(cy)a\(r) \(r) 0 1 0 \(2 * r) 0a\(r) \(r) 0 1 0 \(-2 * r) 0z" }
-private func rr(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double) -> String {
+func circ(_ cx: Double, _ cy: Double, _ r: Double) -> String { "M\(cx - r) \(cy)a\(r) \(r) 0 1 0 \(2 * r) 0a\(r) \(r) 0 1 0 \(-2 * r) 0z" }
+func rr(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double) -> String {
     "M\(x + r) \(y)H\(x + w - r)a\(r) \(r) 0 0 1 \(r) \(r) V\(y + h - r)a\(r) \(r) 0 0 1 -\(r) \(r) H\(x + r)a\(r) \(r) 0 0 1 -\(r) -\(r) V\(y + r)a\(r) \(r) 0 0 1 \(r) -\(r) z"
 }
 
-private struct IconSpec {
+struct IconSpec {
     let paths: [String]
     var fill = false
     var widths: [Int: CGFloat] = [:]
 }
 
-private let ICONS: [String: IconSpec] = [
+let ICONS: [String: IconSpec] = [
     "back": IconSpec(paths: ["M15 5l-7 7 7 7"]),
     "fwd": IconSpec(paths: ["M9 5l7 7-7 7"]),
     "plus": IconSpec(paths: ["M12 5v14M5 12h14"]),

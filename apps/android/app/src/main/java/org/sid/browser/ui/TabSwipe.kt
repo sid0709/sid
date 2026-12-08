@@ -1,6 +1,8 @@
 package org.sid.browser.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import android.graphics.Bitmap
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -15,31 +17,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -52,6 +54,9 @@ import kotlin.math.min
 
 /** What is moving the page sideways. */
 internal enum class SwipeKind { None, Tabs, Edge }
+
+/** The design's easing for a page that goes on to the next or previous page: quick off the finger, then settles. */
+private val GoEase = CubicBezierEasing(0.3f, 0.7f, 0.4f, 1f)
 
 /**
  * The page following a finger: along the address pill to the next or previous tab (past the last one it is a new
@@ -84,7 +89,7 @@ internal class SwipeState(private val store: BrowserStore, private val scope: Co
         val possible = toward > 0 || previous != null
         val fast = abs(velocityX) > 600f * density && (velocityX < 0f) == (dx < 0f)
         val go = !cancelled && possible && (abs(dx) > width * 0.3f || fast)
-        settle(if (go) -toward * width else 0f) {
+        settle(if (go) -toward * width else 0f, 300, ChromeEase) {
             if (go) {
                 if (toward > 0) {
                     val target = next
@@ -106,19 +111,18 @@ internal class SwipeState(private val store: BrowserStore, private val scope: Co
     /** [distance] and [velocity] are positive towards the middle of the screen. */
     fun endEdge(distance: Float, velocity: Float, forward: Boolean, cancelled: Boolean) {
         val go = !cancelled && (distance > width * 0.36f || velocity > 500f * density)
-        settle(if (go) (if (forward) -width else width) else 0f) {
+        val target = if (go) (if (forward) -width else width) else 0f
+        settle(target, if (go) 220 else 320, if (go) GoEase else ChromeSpring) {
             if (go) {
                 if (forward) store.goForward() else store.goBack()
             }
         }
     }
 
-    private fun settle(target: Float, done: () -> Unit) {
+    private fun settle(target: Float, millis: Int, easing: Easing, done: () -> Unit) {
         job?.cancel()
         job = scope.launch {
-            animate(x, target, animationSpec = tween(if (target == 0f) 300 else 240, easing = FastOutSlowInEasing)) { value, _ ->
-                x = value
-            }
+            animate(x, target, animationSpec = tween(millis, easing = easing)) { value, _ -> x = value }
             done()
             x = 0f
             kind = SwipeKind.None
@@ -142,6 +146,7 @@ internal fun SwipeLayer(
             val ahead = state.x < 0f
             val tab = if (ahead) state.next else state.previous
             NeighborPage(
+                store = store,
                 tab = tab,
                 bitmap = tab?.let { shown -> store.previews[shown.id] },
                 offset = { state.x + if (state.x < 0f) state.width else -state.width },
@@ -155,19 +160,31 @@ internal fun SwipeLayer(
     }
 }
 
-/** The tab on the other side: its small picture, or its name, or the "new tab" it would become. */
+/**
+ * The tab on the other side, as the design shows its page: a new tab page where a tab is new or empty, else its small
+ * picture, else its name.
+ */
 @Composable
-private fun NeighborPage(tab: MobileTab?, bitmap: android.graphics.Bitmap?, offset: () -> Float, showNew: Boolean) {
+private fun NeighborPage(
+    store: BrowserStore,
+    tab: MobileTab?,
+    bitmap: Bitmap?,
+    offset: () -> Float,
+    showNew: Boolean,
+) {
+    val context = LocalContext.current
+    val prefs = remember { ChromePrefs.of(context) }
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer { translationX = offset() }
-            .background(MaterialTheme.colorScheme.background),
+            .background(sid.bg),
         contentAlignment = Alignment.Center,
     ) {
         when {
-            showNew -> {
-                Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
+            showNew -> StartPage(store, store.state.privateMode, prefs, {}, {}, Modifier.fillMaxSize())
+            tab != null && tab.isStartPage && !tab.loading -> {
+                StartPage(store, tab.`private`, prefs, {}, {}, Modifier.fillMaxSize())
             }
             bitmap != null -> Image(
                 bitmap = bitmap.asImageBitmap(),
@@ -176,20 +193,47 @@ private fun NeighborPage(tab: MobileTab?, bitmap: android.graphics.Bitmap?, offs
                 contentScale = ContentScale.Crop,
                 alignment = Alignment.TopCenter,
             )
-            tab != null -> Text(
+            tab != null -> ChromeText(
                 text = tabLabel(tab),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp,
+                size = 18f,
+                modifier = Modifier.padding(horizontal = 32.dp),
+                weight = 620,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                align = TextAlign.Center,
             )
         }
     }
 }
 
-/** What shows from under the page while it slides for back or forward: a dim ground and an arrow. */
+/**
+ * What shows from under the page while it slides for back or forward: the ground, dimmed more the less of it is
+ * uncovered, the soft shadow the page casts on it, and an arrow that grows with the pull.
+ */
 @Composable
 private fun EdgeBackdrop(state: SwipeState) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(sid.bg)
+            .drawBehind {
+                drawRect(Color.Black, alpha = 0.32f * (1f - (abs(state.x) / state.width).coerceIn(0f, 1f)))
+                val reach = 34.dp.toPx()
+                val toward = if (state.edgeForward) 1f else -1f
+                val edge = if (state.edgeForward) size.width + state.x else state.x
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        0f to Color.Black.copy(alpha = 0.14f),
+                        0.5f to Color.Black.copy(alpha = 0.044f),
+                        1f to Color.Transparent,
+                        startX = edge,
+                        endX = edge + toward * reach,
+                    ),
+                    topLeft = Offset(if (state.edgeForward) edge else edge - reach, 0f),
+                    size = Size(reach, size.height),
+                )
+            },
+    ) {
         val progress = { (abs(state.x) / (state.width * 0.36f)).coerceIn(0f, 1f) }
         Box(
             Modifier
@@ -201,14 +245,10 @@ private fun EdgeBackdrop(state: SwipeState) {
                     scaleX = 0.55f + 0.45f * progress()
                     scaleY = 0.55f + 0.45f * progress()
                 }
-                .background(MaterialTheme.colorScheme.primary, CircleShape),
+                .background(sid.accent, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = if (state.edgeForward) Icons.AutoMirrored.Filled.ArrowForward else Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-            )
+            SidIcon(if (state.edgeForward) "fwd" else "back", size = 22.dp, tint = sid.onAccent, stroke = 2.2f)
         }
     }
 }

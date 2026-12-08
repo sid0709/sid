@@ -1,62 +1,54 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package org.sid.browser.ui
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 import org.sid.browser.R
 import uniffi.sid_mobile.MobileClosedTab
 import uniffi.sid_mobile.MobileTab
@@ -64,10 +56,22 @@ import uniffi.sid_mobile.MobileTab
 /** Most recently closed tabs listed in the menu. */
 private const val MOST_CLOSED_SHOWN = 8
 
+/** A window at least this wide (in dp) gets as many columns as fit; a narrower one always gets two, as the design has. */
+private const val WIDE_WIDTH_DP = 600
+
+/** The widest the switcher's content gets; on a wider screen it stays in the middle. */
+private const val CONTENT_MAX_WIDTH_DP = 720
+
+/** The menu of one card, open at [anchor] (the card's title row, in the switcher's own coordinates). */
+private class CardMenu(val tab: MobileTab, val anchor: Rect)
+
+/** What the close-all sheet says. It is fixed when the sheet opens, so that it does not change as the tabs close. */
+private class CloseAllQuestion(val title: String, val message: String)
+
 /**
- * The tab switcher: the Regular/Private switch, a grid of tab cards with a preview of each page, and a bottom
- * bar with New tab, a menu (Close all, reopen a closed tab) and Done. It fills its parent, draws its own
- * background and keeps clear of the system bars.
+ * The tab switcher, drawn as the design draws it: a switch between Tabs, Private and Agent with a round menu button, a
+ * grid of cards (a tile, a name, a close button and a picture of the page each), and a foot with search, New tab and
+ * Done. It fills its parent, draws its own background and keeps clear of the system bars.
  */
 @Composable
 internal fun TabSwitcher(
@@ -90,287 +94,254 @@ internal fun TabSwitcher(
     onOpenAgent: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var mainOpen by remember { mutableStateOf(false) }
+    var mainAnchor by remember { mutableStateOf(Rect.Zero) }
+    var cardOpen by remember { mutableStateOf(false) }
+    var cardMenu by remember { mutableStateOf<CardMenu?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    var question by remember { mutableStateOf(CloseAllQuestion("", "")) }
+    // The last one composed is the first to hear Back: the question, then a menu, then the search, then the switcher.
     BackHandler(onBack = onDismiss)
-    var confirmCloseAll by remember { mutableStateOf(false) }
+    BackHandler(enabled = searching) {
+        searching = false
+        query = ""
+    }
+    BackHandler(enabled = mainOpen || cardOpen) {
+        mainOpen = false
+        cardOpen = false
+    }
+    BackHandler(enabled = asking) { asking = false }
 
-    Column(
+    val newTabTitle = stringResource(R.string.tabs_new_tab_title)
+    val untitled = stringResource(R.string.common_untitled)
+    val labels = remember(tabs, newTabTitle, untitled) {
+        tabs.associate { tab -> tab.id to tabLabel(tab, newTabTitle, untitled) }
+    }
+    val filter = query.trim().lowercase()
+    val shown = if (filter.isEmpty()) {
+        tabs
+    } else {
+        tabs.filter { tab -> labels.getValue(tab.id).let { name -> "${name.title} ${name.host}".lowercase().contains(filter) } }
+    }
+    val closeAllTitle = stringResource(if (privateMode) R.string.tabs_close_all_private_title else R.string.tabs_close_all_title)
+    val closeAllMessage = pluralStringResource(
+        if (privateMode) R.plurals.tabs_close_all_private_message else R.plurals.tabs_close_all_message,
+        tabs.size,
+        tabs.size,
+    )
+
+    val density = LocalDensity.current
+    val sides = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    // The foot rests on the system bar, or on the keyboard while one types a search; 8 dp at least.
+    val bottom = with(density) { WindowInsets.systemBars.union(WindowInsets.ime).getBottom(density).toDp() }.coerceAtLeast(8.dp)
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, tween(220, easing = SwitcherPlainEase)) }
+    val origin = remember { SwitcherAnchor() }
+    val pageWidth = LocalConfiguration.current.screenWidthDp.dp
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-            .systemBarsPadding()
-            .displayCutoutPadding(),
+            .graphicsLayer { alpha = appear.value }
+            .background(sid.bg)
+            .switcherAnchor(origin),
     ) {
-        SwitcherHeader(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(sides.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(Modifier.fillMaxHeight().widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxWidth()) {
+                SwitcherHead(
+                    searching = searching,
+                    query = query,
+                    privateMode = privateMode,
+                    normalCount = normalCount,
+                    privateCount = privateCount,
+                    privateAvailable = privateAvailable,
+                    onQuery = { query = it },
+                    onSetPrivate = onSetPrivate,
+                    onOpenAgent = onOpenAgent,
+                    onMore = { bounds ->
+                        mainAnchor = bounds.translate(-origin.bounds.topLeft)
+                        mainOpen = true
+                    },
+                )
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    if (shown.isEmpty()) {
+                        SwitcherEmpty(filtering = filter.isNotEmpty(), privateMode = privateMode)
+                    } else {
+                        TabGrid(
+                            tabs = shown,
+                            labels = labels,
+                            activeId = activeId,
+                            previews = previews,
+                            cells = if (maxWidth < WIDE_WIDTH_DP.dp) GridCells.Fixed(2) else GridCells.Adaptive(180.dp),
+                            pageWidth = pageWidth,
+                            bottom = bottom + 122.dp,
+                            onSelect = onSelect,
+                            onClose = onClose,
+                            onLongPress = { tab, bounds ->
+                                cardMenu = CardMenu(tab, bounds.translate(-origin.bounds.topLeft))
+                                cardOpen = true
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        SwitcherFoot(
             privateMode = privateMode,
-            normalCount = normalCount,
-            privateCount = privateCount,
-            privateAvailable = privateAvailable,
-            onSetPrivate = onSetPrivate,
-            onOpenAgent = onOpenAgent,
+            bottom = bottom,
+            onSearch = {
+                searching = !searching
+                if (!searching) query = ""
+            },
+            onNewTab = onNewTab,
+            onDone = onDismiss,
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            if (tabs.isEmpty()) {
-                EmptyTabs(privateMode = privateMode, onNewTab = onNewTab)
-            } else {
-                TabGrid(
-                    tabs = tabs,
-                    activeId = activeId,
-                    previews = previews,
-                    onSelect = onSelect,
-                    onClose = onClose,
-                    onMove = onMove,
+        SwitcherPop(open = mainOpen, anchor = mainAnchor, onDismiss = { mainOpen = false }) {
+            SwitcherPopItem(
+                label = stringResource(if (privateMode) R.string.switcher_close_all_private else R.string.tabs_close_all),
+                icon = "trash",
+                enabled = tabs.isNotEmpty(),
+                danger = tabs.isNotEmpty(),
+                count = tabs.size.toString(),
+                onClick = {
+                    mainOpen = false
+                    question = CloseAllQuestion(closeAllTitle, closeAllMessage)
+                    asking = true
+                },
+            )
+            if (closedTabs.isNotEmpty()) {
+                SwitcherPopRule()
+                SwitcherPopHeading(stringResource(R.string.tabs_reopen_closed))
+                closedTabs.take(MOST_CLOSED_SHOWN).forEach { closed ->
+                    SwitcherPopItem(
+                        label = closed.title.ifEmpty { closed.address },
+                        icon = "undo",
+                        onClick = {
+                            mainOpen = false
+                            onReopen(closed.index)
+                        },
+                    )
+                }
+            }
+        }
+        cardMenu?.let { menu ->
+            val first = tabs.firstOrNull()?.id
+            SwitcherPop(open = cardOpen, anchor = menu.anchor, onDismiss = { cardOpen = false }) {
+                if (first != null && first != menu.tab.id) {
+                    SwitcherPopItem(
+                        label = stringResource(R.string.tabs_move_to_start),
+                        icon = "fill",
+                        onClick = {
+                            cardOpen = false
+                            onMove(menu.tab.id, first)
+                        },
+                    )
+                }
+                SwitcherPopItem(
+                    label = stringResource(R.string.common_close),
+                    icon = "x",
+                    onClick = {
+                        cardOpen = false
+                        onClose(menu.tab.id)
+                    },
                 )
             }
         }
-        HorizontalDivider()
-        SwitcherBar(
-            privateMode = privateMode,
-            canCloseAll = tabs.isNotEmpty(),
-            closedTabs = closedTabs,
-            onNewTab = onNewTab,
-            onAskCloseAll = { confirmCloseAll = true },
-            onReopen = onReopen,
-            onDismiss = onDismiss,
-        )
-    }
-
-    if (confirmCloseAll) {
-        AlertDialog(
-            onDismissRequest = { confirmCloseAll = false },
-            title = {
-                Text(
-                    stringResource(
-                        if (privateMode) R.string.tabs_close_all_private_title else R.string.tabs_close_all_title,
-                    ),
-                )
+        SwitcherConfirmSheet(
+            open = asking,
+            title = question.title,
+            message = question.message,
+            confirm = stringResource(R.string.tabs_close_all),
+            cancel = stringResource(R.string.common_cancel),
+            bottom = bottom,
+            onConfirm = {
+                asking = false
+                onCloseAll()
             },
-            text = {
-                Text(
-                    pluralStringResource(
-                        if (privateMode) R.plurals.tabs_close_all_private_message else R.plurals.tabs_close_all_message,
-                        tabs.size,
-                        tabs.size,
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmCloseAll = false
-                        onCloseAll()
-                    },
-                ) { Text(stringResource(R.string.tabs_close_all)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmCloseAll = false }) { Text(stringResource(R.string.common_cancel)) }
-            },
+            onDismiss = { asking = false },
         )
     }
 }
 
-/** The Regular/Private switch, or a plain count when private tabs are not possible. */
-@Composable
-private fun SwitcherHeader(
-    privateMode: Boolean,
-    normalCount: Int,
-    privateCount: Int,
-    privateAvailable: Boolean,
-    onSetPrivate: (Boolean) -> Unit,
-    onOpenAgent: (() -> Unit)?,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (privateAvailable) {
-            ModeChip(
-                chosen = !privateMode,
-                label = stringResource(R.string.tabs_switch_regular, normalCount),
-                onClick = { onSetPrivate(false) },
-            )
-            ModeChip(
-                chosen = privateMode,
-                label = stringResource(R.string.tabs_switch_private, privateCount),
-                onClick = { onSetPrivate(true) },
-            )
-        } else {
-            Text(
-                text = pluralStringResource(R.plurals.tabs_count, normalCount, normalCount),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        // The third place of the design: the agent home. It opens a screen of its own rather than switching the grid.
-        if (onOpenAgent != null) {
-            ModeChip(chosen = false, label = stringResource(R.string.tabs_switch_agent), onClick = onOpenAgent)
-        }
-    }
-}
-
-/** One side of the switch. The chosen side also shows a check mark, so the choice is not told by colour alone. */
-@Composable
-private fun ModeChip(chosen: Boolean, label: String, onClick: () -> Unit) {
-    FilterChip(
-        selected = chosen,
-        onClick = onClick,
-        label = { Text(label) },
-        modifier = Modifier.minimumInteractiveComponentSize(),
-        leadingIcon = if (chosen) {
-            { Icon(Icons.Filled.Done, contentDescription = null, modifier = Modifier.size(18.dp)) }
-        } else {
-            null
-        },
-    )
-}
-
+/** The cards (`.sw-grid`): two columns on a phone, 14 dp from the sides and 12 across, 14 between rows. */
 @Composable
 private fun TabGrid(
     tabs: List<MobileTab>,
+    labels: Map<ULong, TabLabel>,
     activeId: ULong?,
     previews: Map<ULong, Bitmap>,
+    cells: GridCells,
+    pageWidth: Dp,
+    bottom: Dp,
     onSelect: (ULong) -> Unit,
     onClose: (ULong) -> Unit,
-    onMove: (ULong, ULong) -> Unit,
+    onLongPress: (MobileTab, Rect) -> Unit,
 ) {
-    val firstId = tabs.first().id
+    val state = rememberLazyGridState()
+    // Opening the switcher shows the active card: when it is not in view, the grid starts there.
+    LaunchedEffect(Unit) {
+        val index = tabs.indexOfFirst { tab -> tab.id == activeId }
+        if (index < 0) return@LaunchedEffect
+        snapshotFlow { state.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { ready -> ready }
+        if (state.layoutInfo.visibleItemsInfo.none { item -> item.index == index }) state.scrollToItem(index)
+    }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 160.dp),
+        columns = cells,
+        state = state,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = bottom),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // The key is a Long: a lazy item key must fit in a Bundle, and a ULong does not.
         items(items = tabs, key = { tab -> tab.id.toLong() }) { tab ->
             TabSwitcherCard(
                 tab = tab,
+                label = labels.getValue(tab.id),
                 active = tab.id == activeId,
                 preview = previews[tab.id],
-                canMoveToStart = tab.id != firstId,
+                pageWidth = pageWidth,
                 onSelect = { onSelect(tab.id) },
                 onClose = { onClose(tab.id) },
-                onMoveToStart = { onMove(tab.id, firstId) },
+                onLongPress = { bounds -> onLongPress(tab, bounds) },
+                // The other cards glide into the place a closed one leaves (the design takes 0.34 s).
+                modifier = Modifier.animateItem(
+                    fadeInSpec = null,
+                    placementSpec = tween(340, easing = SwitcherEase),
+                    fadeOutSpec = null,
+                ),
             )
         }
     }
 }
 
+/** What the grid says when it has no card (`.sw-empty`): no match for a search, no private tab, or no tab. */
 @Composable
-private fun EmptyTabs(privateMode: Boolean, onNewTab: () -> Unit) {
+private fun SwitcherEmpty(filtering: Boolean, privateMode: Boolean) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 74.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
-        if (privateMode) {
-            Text(
-                text = stringResource(R.string.tabs_empty_private_title),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.tabs_empty_private_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.tabs_empty_regular),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-            )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        FilledTonalButton(onClick = onNewTab, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(
-                stringResource(if (privateMode) R.string.common_new_private_tab else R.string.common_new_tab),
-            )
-        }
-    }
-}
-
-/** New tab, a menu with Close all and the recently closed tabs, and Done. At most 720 dp wide. */
-@Composable
-private fun SwitcherBar(
-    privateMode: Boolean,
-    canCloseAll: Boolean,
-    closedTabs: List<MobileClosedTab>,
-    onNewTab: () -> Unit,
-    onAskCloseAll: () -> Unit,
-    onReopen: (UInt) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Row(
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.common_more_options),
-                    )
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tabs_close_all)) },
-                        enabled = canCloseAll,
-                        onClick = {
-                            menuOpen = false
-                            onAskCloseAll()
-                        },
-                    )
-                    if (closedTabs.isNotEmpty()) {
-                        HorizontalDivider()
-                        Text(
-                            text = stringResource(R.string.tabs_reopen_closed),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .semantics { heading() },
-                        )
-                        closedTabs.take(MOST_CLOSED_SHOWN).forEach { closed ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = closed.title.ifEmpty { closed.address },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    onReopen(closed.index)
-                                },
-                            )
-                        }
-                    }
-                }
+        val title = switcherStyle(sid.ink, 17f, 700, line = 1.6f, align = TextAlign.Center)
+        val message = switcherStyle(sid.muted, 14f, line = 1.6f, align = TextAlign.Center)
+        when {
+            filtering -> SwitcherText(stringResource(R.string.switcher_no_matches), title)
+            privateMode -> {
+                SidIcon("mask", size = 44.dp, tint = sid.accent)
+                Spacer(Modifier.height(14.dp))
+                SwitcherText(stringResource(R.string.tabs_empty_private_title), title)
+                Spacer(Modifier.height(4.dp))
+                SwitcherText(stringResource(R.string.tabs_empty_private_message), message)
             }
-            Spacer(modifier = Modifier.weight(1f))
-            FilledTonalButton(onClick = onNewTab, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(imageVector = Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    stringResource(if (privateMode) R.string.common_new_private_tab else R.string.common_new_tab),
-                )
-            }
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.common_done))
-            }
+            else -> SwitcherText(stringResource(R.string.tabs_empty_regular), title)
         }
     }
 }

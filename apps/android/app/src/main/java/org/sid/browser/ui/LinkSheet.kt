@@ -1,40 +1,21 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package org.sid.browser.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Tab
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.sid.browser.R
 import uniffi.sid_mobile.displayHost
@@ -47,8 +28,9 @@ internal data class LinkTarget(val linkUrl: String?, val imageUrl: String?)
 private const val MOST_ADDRESS_CHARS = 160
 
 /**
- * The sheet a long press on a link or an image opens. Every entry calls its callback and then [onDismiss], so the
- * caller's callbacks need not close the sheet.
+ * The sheet a long press on a link or an image opens (the design's link sheet). Every entry starts the sheet's slide away
+ * and does its work at once, so the caller's callbacks need not close the sheet; [onDismiss] runs when it is gone. "Share
+ * link" shows the share sheet in the same sheet.
  */
 @Composable
 internal fun LinkSheet(
@@ -65,99 +47,123 @@ internal fun LinkSheet(
 ) {
     val link = target.linkUrl?.takeIf { it.isNotEmpty() }
     val image = target.imageUrl?.takeIf { it.isNotEmpty() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberSheetState()
+    var sharing by remember { mutableStateOf(false) }
+    val label = stringResource(
+        when {
+            sharing -> R.string.link_share_link
+            link != null -> R.string.link_section_link
+            else -> R.string.link_section_image
+        },
+    )
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 16.dp),
-        ) {
-            Text(
-                text = shortAddress(link ?: image.orEmpty()),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            HorizontalDivider()
-            if (link != null) {
-                if (image != null) SectionLabel(R.string.link_section_link)
-                SheetRow(Icons.Filled.Tab, R.string.common_open_in_new_tab) {
-                    onOpenInNewTab(link)
-                    onDismiss()
-                }
-                if (privateAvailable) {
-                    SheetRow(Icons.Filled.VisibilityOff, R.string.common_open_in_private_tab) {
-                        onOpenInPrivateTab(link)
-                        onDismiss()
+    SidSheet(onDismiss = onDismiss, label = label, state = sheet) {
+        AnimatedContent(
+            targetState = sharing && link != null,
+            transitionSpec = { fadeIn(tween(180, delayMillis = 90)) togetherWith fadeOut(tween(90)) },
+            label = "linkPage",
+        ) { share ->
+            Column {
+                if (share && link != null) {
+                    val sendLink: (() -> Unit)? = if (onSendToDevice != null && isWebPage(link)) ({ onSendToDevice(link) }) else null
+                    ShareSheetBody(
+                        sheet = sheet,
+                        title = "",
+                        address = link,
+                        onCopy = { onCopyLink(link) },
+                        onShare = { onShare(link) },
+                        onSendToDevice = sendLink,
+                    )
+                } else {
+                    LinkBody(sheet, link, image, privateAvailable, onOpenInNewTab, onOpenInPrivateTab, onCopyLink, onSendToDevice, onDownloadImage, onOpenImageInNewTab) {
+                        sharing = true
                     }
-                }
-                SheetRow(Icons.Filled.ContentCopy, R.string.common_copy_link) {
-                    onCopyLink(link)
-                    onDismiss()
-                }
-                SheetRow(Icons.Filled.Share, R.string.link_share_link) {
-                    onShare(link)
-                    onDismiss()
-                }
-                if (onSendToDevice != null && isWebPage(link)) {
-                    SheetRow(Icons.Filled.Share, R.string.sync_send_title) {
-                        onSendToDevice(link)
-                        onDismiss()
-                    }
-                }
-            }
-            if (image != null) {
-                if (link != null) {
-                    HorizontalDivider()
-                    SectionLabel(R.string.link_section_image)
-                }
-                SheetRow(Icons.Filled.FileDownload, R.string.link_download_image) {
-                    onDownloadImage(image)
-                    onDismiss()
-                }
-                SheetRow(Icons.Filled.Image, R.string.link_open_image_in_new_tab) {
-                    onOpenImageInNewTab(image)
-                    onDismiss()
                 }
             }
         }
     }
 }
 
-/** A small heading over a group of entries, shown when the sheet has both link and image entries. */
 @Composable
-private fun SectionLabel(text: Int) {
-    Text(
-        text = stringResource(text),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp)
-            .semantics { heading() },
+private fun LinkBody(
+    sheet: SheetState,
+    link: String?,
+    image: String?,
+    privateAvailable: Boolean,
+    onOpenInNewTab: (String) -> Unit,
+    onOpenInPrivateTab: (String) -> Unit,
+    onCopyLink: (String) -> Unit,
+    onSendToDevice: ((String) -> Unit)?,
+    onDownloadImage: (String) -> Unit,
+    onOpenImageInNewTab: (String) -> Unit,
+    onShare: () -> Unit,
+) {
+    val address = link ?: image.orEmpty()
+    val host = displayHost(address)
+    val shown = shortAddress(address)
+    SheetHeader(
+        title = host.ifEmpty { shown },
+        subtitle = shown.takeIf { host.isNotEmpty() && it != host },
+        leading = { SiteFav(host = host) },
     )
-}
-
-/** One entry: a leading icon and a label, at least 56 dp tall. */
-@Composable
-private fun SheetRow(icon: ImageVector, label: Int, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(text = stringResource(label), style = MaterialTheme.typography.bodyLarge)
+    if (link != null) {
+        if (image != null) SheetCaption(stringResource(R.string.link_section_link))
+        val cleaned = remember(link) { cleanedLink(link) }
+        SheetList {
+            row {
+                SheetRow(stringResource(R.string.common_open_in_new_tab), icon = "plus") {
+                    sheet.dismiss()
+                    onOpenInNewTab(link)
+                }
+            }
+            if (privateAvailable) {
+                row {
+                    SheetRow(stringResource(R.string.common_open_in_private_tab), icon = "mask") {
+                        sheet.dismiss()
+                        onOpenInPrivateTab(link)
+                    }
+                }
+            }
+            row {
+                SheetRow(
+                    label = stringResource(R.string.common_copy_link),
+                    icon = "copy",
+                    small = if (cleaned.removed > 0) pluralStringResource(R.plurals.sheets_link_copy_cleaned, cleaned.removed, cleaned.removed) else null,
+                ) {
+                    sheet.dismiss()
+                    onCopyLink(link)
+                }
+            }
+            row { SheetRow(stringResource(R.string.link_share_link), icon = "share", onClick = onShare) }
+            if (onSendToDevice != null && isWebPage(link)) {
+                row {
+                    SheetRow(stringResource(R.string.sync_send_title), icon = "desktop") {
+                        sheet.dismiss()
+                        onSendToDevice(link)
+                    }
+                }
+            }
+        }
+    }
+    if (image != null) {
+        if (link != null) {
+            Spacer(Modifier.height(12.dp))
+            SheetCaption(stringResource(R.string.link_section_image))
+        }
+        SheetList {
+            row {
+                SheetRow(stringResource(R.string.link_download_image), icon = "download") {
+                    sheet.dismiss()
+                    onDownloadImage(image)
+                }
+            }
+            row {
+                SheetRow(stringResource(R.string.link_open_image_in_new_tab), icon = "ext") {
+                    sheet.dismiss()
+                    onOpenImageInNewTab(image)
+                }
+            }
+        }
     }
 }
 

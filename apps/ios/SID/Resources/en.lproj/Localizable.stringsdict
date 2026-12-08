@@ -99,6 +99,18 @@
       <key>other</key><string>%1$lld requests blocked on this page</string>
     </dict>
   </dict>
+  <key>newtab_blocked_title</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%1$lld thing blocked this session</string>
+      <key>other</key><string>%1$lld things blocked this session</string>
+    </dict>
+  </dict>
   <key>settings_shields_lists</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -121,6 +133,30 @@
       <key>NSStringFormatValueTypeKey</key><string>lld</string>
       <key>one</key><string>%lld saved decision</string>
       <key>other</key><string>%lld saved decisions</string>
+    </dict>
+  </dict>
+  <key>sheets_link_copy_cleaned</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Removes %1$lld tracking parameter when copying</string>
+      <key>other</key><string>Removes %1$lld tracking parameters when copying</string>
+    </dict>
+  </dict>
+  <key>sheets_share_cleaned</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Sharing without %1$lld tracking parameter. The original had values like %2$@.</string>
+      <key>other</key><string>Sharing without %1$lld tracking parameters. The original had values like %2$@.</string>
     </dict>
   </dict>
   <key>tabs_close_all_message</key>

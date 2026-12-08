@@ -1,111 +1,79 @@
 package org.sid.browser.ui.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.dp
 import org.sid.browser.BrowserStore
 import org.sid.browser.R
+import org.sid.browser.ui.Overlay
+import org.sid.browser.ui.SiteFav
 import uniffi.sid_mobile.MobileSite
 import uniffi.sid_mobile.displayHost
 
-/** Pages saved to read later, newest first. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Pages saved to read later, newest first. A page is taken off the list by pulling its row to the left, as in the design. */
 @Composable
 internal fun ReadingListScreen(
     store: BrowserStore,
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
     onOpenInNewTab: (String, Boolean) -> Unit,
+    onSwitch: (Overlay) -> Unit,
 ) {
     val library = store.library
     val version = store.libraryVersion
-    val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
-    val showMessage: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
+    val overlays = rememberLibraryOverlays()
+    val showMessage: (String) -> Unit = { text -> overlays.showToast(text) }
     val sites = remember(version) { library.readingList() }
-    var confirmClear by remember { mutableStateOf(false) }
     val removedMessage = stringResource(R.string.library_reading_removed)
+    val clearLabel = stringResource(R.string.library_reading_clear)
+    val clearTitle = stringResource(R.string.library_reading_clear_title)
+    val clearMessage = stringResource(R.string.library_reading_clear_message)
 
-    LibraryScaffold(
-        title = { Text(stringResource(R.string.library_reading_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        onBack = onBack,
-        snackbar = snackbar,
+    LibraryPage(
+        section = Overlay.ReadingList,
+        title = stringResource(R.string.library_reading_title),
+        onSwitch = onSwitch,
+        onClose = onBack,
+        overlays = overlays,
         actions = {
-            IconButton(onClick = { confirmClear = true }, enabled = sites.isNotEmpty()) {
-                Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.library_reading_clear))
+            HeaderButton("trash", clearLabel, enabled = sites.isNotEmpty()) {
+                overlays.confirm(clearTitle, clearMessage, clearLabel) {
+                    library.clearReadingList()
+                    store.libraryChanged()
+                }
             }
         },
-    ) { padding ->
-        LibraryBody(padding) {
-            if (sites.isEmpty()) {
-                LibraryEmpty(
-                    stringResource(R.string.library_reading_empty_title),
-                    stringResource(R.string.library_reading_empty_message),
-                )
-            } else {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    items(sites, key = { it.address }) { site ->
-                        ReadingRow(
-                            store = store,
-                            site = site,
-                            onOpen = { onOpen(site.address) },
-                            onOpenInNewTab = onOpenInNewTab,
-                            onRemove = {
-                                if (library.removeFromReadingList(site.address)) {
-                                    store.libraryChanged()
-                                    showMessage(removedMessage)
-                                }
-                            },
-                            onMessage = showMessage,
-                        )
-                    }
+    ) {
+        if (sites.isEmpty()) {
+            LibraryEmpty(
+                "book",
+                stringResource(R.string.library_reading_empty_title),
+                stringResource(R.string.library_reading_empty_message),
+            )
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = listPadding()) {
+                items(sites, key = { it.address }) { site ->
+                    ReadingRow(
+                        store = store,
+                        site = site,
+                        onOpen = { onOpen(site.address) },
+                        onOpenInNewTab = onOpenInNewTab,
+                        onRemove = {
+                            if (library.removeFromReadingList(site.address)) {
+                                store.libraryChanged()
+                                showMessage(removedMessage)
+                            }
+                        },
+                        onMessage = showMessage,
+                    )
                 }
             }
         }
-    }
-
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.library_reading_clear_title)) },
-            text = { Text(stringResource(R.string.library_reading_clear_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmClear = false
-                        library.clearReadingList()
-                        store.libraryChanged()
-                    },
-                ) {
-                    Text(stringResource(R.string.library_reading_clear))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        )
     }
 }
 
@@ -119,23 +87,25 @@ private fun ReadingRow(
     onMessage: (String) -> Unit,
 ) {
     val title = site.title.ifEmpty { site.address }
-    ListItem(
-        headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            Text(displayHost(site.address).ifEmpty { site.address }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        trailingContent = {
-            RowMenu(stringResource(R.string.library_options_for, title)) { close ->
-                PageMenuItems(store, title, site.address, close, onOpenInNewTab, onMessage)
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.common_remove)) },
-                    onClick = {
+    val host = displayHost(site.address).ifEmpty { site.address }
+    SwipeRow(identity = site, onThrown = onRemove) {
+        LibraryRow(
+            onClick = onOpen,
+            lead = { SiteFav(host) },
+            endPadding = 6.dp,
+            trailing = {
+                RowMenu(stringResource(R.string.library_options_for, title)) { close ->
+                    PageMenuItems(store, title, site.address, close, onOpenInNewTab, onMessage)
+                    PopDivider()
+                    PopItem("trash", stringResource(R.string.common_remove), danger = true, onClick = {
                         close()
                         onRemove()
-                    },
-                )
-            }
-        },
-        modifier = Modifier.clickable(onClick = onOpen),
-    )
+                    })
+                }
+            },
+        ) {
+            RowTitle(title, lines = 2)
+            RowSub(host)
+        }
+    }
 }

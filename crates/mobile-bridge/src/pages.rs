@@ -16,9 +16,11 @@ pub struct MobileErrorText {
     pub proceed: String,
 }
 
-/// The HTML of an error page for `address`. `proceed_link` is where the proceed link goes (what
-/// `MobileHttps::offer_http` made); without one the page has no such link. `dark` draws the
-/// page for a dark theme.
+/// The HTML of an error page for `address`, drawn as the design's error page: a picture, the words
+/// and the buttons, left aligned. `proceed_link` is where the proceed link goes (what
+/// `MobileHttps::offer_http` made); without one the page has no such link, and with one the page is
+/// the warning about a site without a secure connection (going back is the main button). `dark`
+/// draws the page for a dark theme.
 #[uniffi::export]
 pub fn error_page_html(
     text: MobileErrorText,
@@ -53,6 +55,7 @@ pub fn error_page_html(
     } else {
         format!(r#"<p class="detail">{}</p>"#, escape(&text.detail))
     };
+    let warning = proceed_link.is_some() && !text.proceed.is_empty();
     format!(
         r#"<!DOCTYPE html>
 <html class="{theme}"><head><meta charset="utf-8">
@@ -60,24 +63,35 @@ pub fn error_page_html(
 <meta name="color-scheme" content="light dark">
 <title>{title}</title>
 <style>
-:root {{ --text: #1c1c1e; --muted: #6c6c70; --background: #f2f2f7; --accent: #0a60ff; --card: #ffffff; }}
-html.dark {{ --text: #f2f2f7; --muted: #98989f; --background: #000000; --accent: #4d8dff; --card: #1c1c1e; }}
+:root {{ --ink: #0E1624; --muted: #586478; --bg: #EEF1F7; --wash: #F1F4F9; --accent: #2750D6; --on-accent: #FFFFFF;
+  --warn: #9A5200; --warn-wash: rgba(154, 82, 0, .16); }}
+html.dark {{ --ink: #E9EDF5; --muted: #9AA6BA; --bg: #0B0F16; --wash: #1A202D; --accent: #8FADFF; --on-accent: #0B1226;
+  --warn: #F0B35C; --warn-wash: rgba(240, 179, 92, .16); }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
-  background: var(--background); color: var(--text); font: -apple-system-body; font-family: -apple-system, system-ui, Roboto, "Noto Sans KR", sans-serif; }}
-main {{ width: 100%; max-width: 440px; background: var(--card); border-radius: 18px; padding: 28px 24px; text-align: center; }}
-h1 {{ font-size: 1.35rem; margin: 0 0 12px; }}
-p {{ margin: 0 0 14px; line-height: 1.45; }}
-.address {{ color: var(--muted); word-break: break-all; font-size: 0.95rem; }}
-.detail {{ color: var(--muted); font-size: 0.8rem; }}
-.actions {{ display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }}
-a.button, button {{ display: block; width: 100%; padding: 13px 16px; border-radius: 12px; border: 0; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }}
-a.button {{ background: var(--accent); color: #fff; }}
-button.secondary {{ background: transparent; color: var(--accent); }}
-.proceed {{ margin-top: 18px; font-size: 0.9rem; }}
-.proceed a {{ color: var(--muted); }}
+html, body {{ margin: 0; }}
+body {{ min-height: 100vh; background: var(--bg); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
+  padding: 54px max(24px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic", Roboto, "Noto Sans KR", system-ui, sans-serif; }}
+main {{ display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 480px; margin: 0 auto; }}
+.big {{ width: 72px; height: 72px; border-radius: 24px; background: var(--wash); color: var(--accent); display: grid; place-items: center; margin-bottom: 6px; }}
+.big svg {{ width: 38px; height: 38px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }}
+main.warn .big {{ background: var(--warn-wash); color: var(--warn); }}
+h1 {{ margin: 0; font-size: 26px; line-height: 1.25; letter-spacing: -.025em; text-wrap: balance; }}
+p {{ margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.6; }}
+p.address, p.detail {{ font: 12.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace; word-break: break-all; }}
+.actions {{ display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 10px; }}
+a.button, button {{ display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; padding: 0 16px; border: 0; border-radius: 15px;
+  font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }}
+a.button {{ background: var(--accent); color: var(--on-accent); }}
+button.secondary {{ background: var(--wash); color: var(--ink); }}
+a.button:active, button:active {{ filter: brightness(.94); }}
+main.warn a.button {{ background: var(--wash); color: var(--ink); }}
+main.warn button.secondary {{ order: -1; background: var(--accent); color: var(--on-accent); }}
+.proceed {{ font-size: 14px; line-height: 1.45; }}
+.proceed a {{ display: inline-block; padding: 10px 0; color: var(--muted); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }}
 </style></head>
-<body><main>
+<body><main{warning_class}>
+<div class="big"><svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg></div>
 <h1>{title}</h1>
 <p>{message}</p>
 <p class="address">{address}</p>
@@ -86,6 +100,8 @@ button.secondary {{ background: transparent; color: var(--accent); }}
 {proceed}
 </main></body></html>"#,
         theme = if dark { "dark" } else { "light" },
+        warning_class = if warning { r#" class="warn""# } else { "" },
+        icon = if warning { WARNING_ICON } else { GLOBE_ICON },
         title = escape(&text.title),
         message = escape(&text.message),
         address = escape(&shown),
@@ -93,6 +109,10 @@ button.secondary {{ background: transparent; color: var(--accent); }}
         retry = escape(&text.retry),
     )
 }
+
+/// The picture on the page, as the design draws its icons (24 by 24, drawn with lines).
+const GLOBE_ICON: &str = r#"<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5C9.6 18.1 8.5 15.3 8.5 12S9.6 5.9 12 3.5z"/>"#;
+const WARNING_ICON: &str = r#"<path d="M12 4.5l8.5 14.5h-17z"/><path d="M12 10v4M12 16.8v.2"/>"#;
 
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -164,6 +184,23 @@ mod tests {
         assert!(!html.contains("<script>"));
         assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
         assert!(html.contains(r#"<p class="proceed"><a href="sid-proceed://abc/?u=http%3A%2F%2Fevil.example%2F">Go on &quot;anyway&quot;</a></p>"#));
+    }
+
+    #[test]
+    fn a_site_without_a_secure_connection_gets_the_warning_look() {
+        let mut words = text();
+        words.proceed = "Continue over HTTP".into();
+        let html = error_page_html(
+            words,
+            "http://plain.example/".into(),
+            Some("sid-proceed://abc".into()),
+            false,
+        );
+        assert!(html.contains(r#"<main class="warn">"#));
+        assert!(html.contains(WARNING_ICON));
+        let plain = error_page_html(text(), "https://x.example/".into(), None, false);
+        assert!(plain.contains("<main>"));
+        assert!(plain.contains(GLOBE_ICON));
     }
 
     #[test]

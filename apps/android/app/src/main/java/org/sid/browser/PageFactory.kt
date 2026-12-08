@@ -18,6 +18,9 @@ internal object PageFactory {
     /** The name of the WebView profile all private tabs share. It is deleted when the last one closes. */
     const val PRIVATE_PROFILE = "private"
 
+    /** How far the page is pulled down before it reloads, in dp (the design's `PTR_T`). */
+    private const val REFRESH_DISTANCE_DP = 72
+
     /**
      * A new page for the tab, or null when a private page cannot get its own profile (it must never
      * fall back to the regular one).
@@ -59,10 +62,21 @@ internal object PageFactory {
             host.download(page, url, userAgent, disposition, mimeType)
         }
         webView.setOnLongClickListener { view -> longPressed(view as WebView, page, host) }
+        container.setDistanceToTriggerSync((REFRESH_DISTANCE_DP * activity.resources.displayMetrics.density).toInt())
         container.setOnRefreshListener { host.reload(page) }
         container.setOnChildScrollUpCallback { _, _ -> webView.scrollY > 0 }
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, !blockThirdParty)
         return page
+    }
+
+    /**
+     * The pull-to-refresh circle in the design's colours (`.ptr`): a [disc] the colour of a card with an [arc] in the
+     * accent colour. The layout draws its own circle (40 dp, the arc and its arrow), so the design's 42 dp reload icon
+     * is not possible; the colours follow the look in force, which is why the screen calls this when they change.
+     */
+    fun styleRefresh(container: SwipeRefreshLayout, disc: Int, arc: Int) {
+        container.setProgressBackgroundColorSchemeColor(disc)
+        container.setColorSchemeColors(arc)
     }
 
     /** The user agent for the mode: the WebView's own, or the same with the phone parts of it replaced. */

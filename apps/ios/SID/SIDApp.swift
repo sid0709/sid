@@ -18,9 +18,8 @@ struct SIDApp: App {
             if let key = Self.agentDemoKey {
                 AgentDemoView(scene: AgScene.of(key), onClose: {})
             } else {
-                BrowserView()
+                SidThemeRoot { BrowserView() }
                     .environmentObject(store)
-                    .preferredColorScheme(store.preferredScheme)
                     .onOpenURL { store.handleIncoming($0) }
                     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { store.handleActivity($0) }
             }

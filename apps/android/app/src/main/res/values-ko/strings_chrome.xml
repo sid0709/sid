@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 폰의 막대: 주소 알약의 메뉴와 쓸기, 도구줄 길게 누르기, 막대 위치. -->
+<!-- 폰의 막대: 주소 알약의 메뉴와 쓸기, 도구줄 길게 누르기, 막대 위치. 새 탭 페이지의 카드도 여기에 있습니다. -->
 <resources>
     <string name="chrome_copy_address">주소 복사</string>
     <string name="chrome_share">공유</string>
@@ -18,4 +18,15 @@
     <string name="settings_bar_top">위</string>
     <string name="settings_hide_on_scroll">스크롤할 때 막대 숨기기</string>
     <string name="settings_hide_on_scroll_summary">읽는 동안 막대가 사라지고 위로 스크롤하면 돌아옵니다</string>
+
+    <string name="chrome_sid_button">Sid AI</string>
+    <string name="chrome_back_history">이동 기록</string>
+
+    <string name="newtab_tip_title">제스처로 더 빠르게</string>
+    <string name="newtab_tip_body">주소창을 위로 밀면 탭 목록, 좌우로 밀면 탭 전환, 화면 가장자리에서 밀면 뒤로 가요.</string>
+    <string name="newtab_see_all">모두 보기</string>
+    <plurals name="newtab_blocked_title">
+        <item quantity="other">이번 세션에 차단한 요소 %1$d개</item>
+    </plurals>
+    <string name="newtab_blocked_body">광고와 추적기는 페이지가 그려지기 전에 걸러져요.</string>
 </resources>

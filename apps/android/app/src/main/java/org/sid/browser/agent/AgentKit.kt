@@ -190,13 +190,13 @@ internal fun AgSwitch(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifi
 
 // ---------------------------------------------------------------- line icons (24 x 24, stroke 1.8, round)
 
-private fun circ(cx: Float, cy: Float, r: Float) = "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
-private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) =
+internal fun circ(cx: Float, cy: Float, r: Float) = "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
+internal fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) =
     "M${x + r} ${y}H${x + w - r}a$r $r 0 0 1 $r $r V${y + h - r}a$r $r 0 0 1 -$r $r H${x + r}a$r $r 0 0 1 -$r -$r V${y + r}a$r $r 0 0 1 $r -$r z"
 
-private class IconSpec(val paths: List<String>, val fill: Boolean = false, val widths: Map<Int, Float> = emptyMap())
+internal class IconSpec(val paths: List<String>, val fill: Boolean = false, val widths: Map<Int, Float> = emptyMap())
 
-private val ICONS: Map<String, IconSpec> = mapOf(
+internal val ICONS: Map<String, IconSpec> = mapOf(
     "back" to IconSpec(listOf("M15 5l-7 7 7 7")),
     "fwd" to IconSpec(listOf("M9 5l7 7-7 7")),
     "plus" to IconSpec(listOf("M12 5v14M5 12h14")),

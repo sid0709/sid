@@ -91,6 +91,17 @@
       <key>other</key><string>이 페이지에서 요청 %1$lld개 차단됨</string>
     </dict>
   </dict>
+  <key>newtab_blocked_title</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>other</key><string>이번 세션에 차단한 요소 %1$lld개</string>
+    </dict>
+  </dict>
   <key>settings_shields_lists</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -111,6 +122,28 @@
       <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key><string>lld</string>
       <key>other</key><string>저장된 설정 %lld개</string>
+    </dict>
+  </dict>
+  <key>sheets_link_copy_cleaned</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>other</key><string>추적 매개변수 %1$lld개를 제거하고 복사해요</string>
+    </dict>
+  </dict>
+  <key>sheets_share_cleaned</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>other</key><string>추적 매개변수 %1$lld개를 지우고 공유해요. 원본에는 %2$@ 같은 값이 붙어 있었어요.</string>
     </dict>
   </dict>
   <key>tabs_close_all_message</key>

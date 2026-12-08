@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tab switcher in the look of the design: the Agent segment, private card, search and menu (prefix switcher_). -->
+<resources>
+    <string name="switcher_agent_count">Agent %1$d</string>
+    <string name="switcher_private_tab">Private tab</string>
+    <string name="switcher_search_tabs">Search tabs</string>
+    <string name="switcher_no_matches">No matching tabs</string>
+    <string name="switcher_close_all_private">Close all private tabs</string>
+</resources>

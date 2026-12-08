@@ -1,31 +1,13 @@
 package org.sid.browser.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
@@ -38,7 +20,6 @@ private fun formatChecked(seconds: ULong): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(seconds.toLong() * 1000L))
 
 /** Ad and tracker blocking: the switch, the lists, updating them, and the sites it is off for. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ShieldsSection(store: BrowserStore) {
     val version = store.settingsVersion
@@ -53,73 +34,64 @@ internal fun ShieldsSection(store: BrowserStore) {
     } else {
         stringResource(R.string.settings_shields_checked, formatChecked(lastChecked))
     }
-    Column {
-        SettingsSwitchRow(
-            title = stringResource(R.string.settings_shields_enabled),
-            summary = stringResource(R.string.settings_shields_enabled_summary),
-            checked = enabled,
-            onCheckedChange = { on -> store.setShieldsEnabled(on) },
-        )
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        ListItem(
-            headlineContent = {
-                Text(pluralStringResource(R.plurals.settings_shields_lists, lists.size, lists.size))
-            },
-            supportingContent = { Text(lists.joinToString(", ") { it.name }) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
-        val noLists: @Composable () -> Unit = { Text(stringResource(R.string.settings_shields_no_lists)) }
-        ListItem(
-            headlineContent = { Text(checkedText) },
-            supportingContent = if (hasLists) null else noLists,
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start,
-        ) {
-            Button(
-                onClick = { store.updateListsNow() },
-                enabled = !updating,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                if (updating) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(
-                    stringResource(
-                        if (updating) R.string.settings_shields_updating else R.string.settings_shields_update_now,
-                    ),
-                )
-            }
+    SettingsGroup {
+        SettingsCard {
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_shields_enabled),
+                summary = stringResource(R.string.settings_shields_enabled_summary),
+                checked = enabled,
+                onCheckedChange = { on -> store.setShieldsEnabled(on) },
+            )
         }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        SettingsHeading(stringResource(R.string.settings_shields_sites_heading))
+    }
+    SettingsGroup {
+        SettingsCard {
+            SettingsRow(
+                title = pluralStringResource(R.plurals.settings_shields_lists, lists.size, lists.size),
+                summary = lists.joinToString(", ") { it.name },
+            )
+            SettingsRow(
+                title = checkedText,
+                summary = if (hasLists) null else stringResource(R.string.settings_shields_no_lists),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        SettingsButton(
+            text = stringResource(
+                if (updating) R.string.settings_shields_updating else R.string.settings_shields_update_now,
+            ),
+            onClick = { store.updateListsNow() },
+            icon = "reload",
+            spinning = updating,
+            enabled = !updating,
+        )
+    }
+    SettingsGroup(stringResource(R.string.settings_shields_sites_heading)) {
         if (sites.isEmpty()) {
             SettingsNote(stringResource(R.string.settings_shields_sites_empty))
         } else {
-            sites.forEach { host ->
-                key(host) { AllowedSiteRow(host = host, onTurnOn = { store.setSiteBlocking("https://$host/", true) }) }
+            SettingsCard {
+                sites.forEach { host ->
+                    key(host) {
+                        AllowedSiteRow(host = host, onTurnOn = { store.setSiteBlocking("https://$host/", true) })
+                    }
+                }
             }
         }
         SettingsNote(stringResource(R.string.settings_shields_sites_hint))
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AllowedSiteRow(host: String, onTurnOn: () -> Unit) {
-    val description = stringResource(R.string.settings_shields_site_remove_description, host)
-    ListItem(
-        headlineContent = { Text(host) },
-        trailingContent = {
-            TextButton(
+    SettingsRow(
+        title = host,
+        trailing = {
+            SettingsChip(
+                text = stringResource(R.string.common_remove),
                 onClick = onTurnOn,
-                modifier = Modifier.semantics { contentDescription = description },
-            ) { Text(stringResource(R.string.common_remove)) }
+                description = stringResource(R.string.settings_shields_site_remove_description, host),
+            )
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

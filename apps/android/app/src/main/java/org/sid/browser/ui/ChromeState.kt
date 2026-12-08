@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** The person's two choices about the bars, kept in the app's own preferences file. */
+/** The person's choices about the bars and what they closed on the new tab page, kept in the app's own preferences file. */
 internal class ChromePrefs private constructor(context: Context) {
     private val preferences = context.getSharedPreferences("chrome", Context.MODE_PRIVATE)
 
@@ -16,6 +16,10 @@ internal class ChromePrefs private constructor(context: Context) {
 
     /** The bars slide away while the page is read and come back when it is scrolled up. */
     var hideOnScroll by mutableStateOf(preferences.getBoolean(KEY_HIDE, true))
+        private set
+
+    /** The gesture tip card of the new tab page was closed. */
+    var gestureTipHidden by mutableStateOf(preferences.getBoolean(KEY_TIP, false))
         private set
 
     fun chooseBarOnTop(value: Boolean) {
@@ -28,9 +32,15 @@ internal class ChromePrefs private constructor(context: Context) {
         preferences.edit().putBoolean(KEY_HIDE, value).apply()
     }
 
+    fun hideGestureTip() {
+        gestureTipHidden = true
+        preferences.edit().putBoolean(KEY_TIP, true).apply()
+    }
+
     companion object {
         private const val KEY_TOP = "bar_top"
         private const val KEY_HIDE = "hide_on_scroll"
+        private const val KEY_TIP = "gesture_tip_hidden"
 
         @Volatile
         private var instance: ChromePrefs? = null
