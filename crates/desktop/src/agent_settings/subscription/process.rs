@@ -73,14 +73,19 @@ pub(super) struct Finished {
 #[derive(Debug)]
 pub(super) enum Trouble {
     Start(io::Error),
-    TooSlow(Duration),
+    /// Killed at the limit. What it had written by then is kept (`heard`): it is the one trace of why it did not answer.
+    TooSlow {
+        limit: Duration,
+        stdout: Vec<u8>,
+        stderr: String,
+    },
 }
 
 impl fmt::Display for Trouble {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Start(error) => write!(f, "it could not be started: {error}"),
-            Self::TooSlow(limit) => {
+            Self::TooSlow { limit, .. } => {
                 write!(f, "it did not answer within {} seconds", limit.as_secs())
             }
         }
@@ -143,7 +148,106 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
             stdout,
             stderr,
         }),
-        None => Err(Trouble::TooSlow(call.timeout)),
+        None => Err(Trouble::TooSlow {
+            limit: call.timeout,
+            stdout,
+            stderr,
+        }),
+    }
+}
+
+/// The most events of a program's output that `heard` names, and the most characters of what is not an event.
+const HEARD_EVENTS: usize = 8;
+const HEARD_CHARS: usize = 160;
+
+/// What a program that was killed for not answering had written, in a few words: the events it printed, in order (the `type` of each, with
+/// its `subtype`, and for a retry its attempt, its status and its wait), then the last line of its error stream. A program that printed
+/// nothing never started (its sign-in, its keychain); one that printed its start and nothing after it was waiting for the provider; one
+/// that printed retries was being told to wait. Without it the one thing the log said of a hang of 180 s was that it had been one.
+pub(super) fn heard(stdout: &[u8], stderr: &str) -> String {
+    let text = String::from_utf8_lossy(stdout);
+    let mut events: Vec<(String, u32)> = Vec::new();
+    let mut last_line = "";
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        last_line = line;
+        let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+        let Some(kind) = event["type"].as_str() else {
+            continue;
+        };
+        let mut label = kind.to_owned();
+        if let Some(sub) = event["subtype"].as_str() {
+            label = format!("{kind}:{sub}");
+        }
+        if sub_is_retry(&event) {
+            let number = |key: &str| event[key].as_u64().map(|n| n.to_string());
+            let mut parts = Vec::new();
+            if let Some(attempt) = number("attempt") {
+                parts.push(match number("max_retries") {
+                    Some(most) => format!("attempt {attempt}/{most}"),
+                    None => format!("attempt {attempt}"),
+                });
+            }
+            if let Some(status) = number("error_status") {
+                parts.push(format!("status {status}"));
+            }
+            if let Some(wait) = number("retry_delay_ms") {
+                parts.push(format!("wait {wait} ms"));
+            }
+            if !parts.is_empty() {
+                label = format!("{label} ({})", parts.join(", "));
+            }
+        }
+        match events.last_mut() {
+            Some((last, times)) if *last == label => *times += 1,
+            _ => events.push((label, 1)),
+        }
+    }
+    let mut said = String::new();
+    if events.is_empty() && !last_line.is_empty() {
+        said = format!("\"{}\"", clip(last_line));
+    } else if !events.is_empty() {
+        let skipped = events.len().saturating_sub(HEARD_EVENTS);
+        let named: Vec<String> = events
+            .iter()
+            .skip(skipped)
+            .map(|(label, times)| match times {
+                1 => label.clone(),
+                times => format!("{label} x{times}"),
+            })
+            .collect();
+        said = format!(
+            "{}{}",
+            if skipped > 0 { "... " } else { "" },
+            named.join(", ")
+        );
+    }
+    let error = stderr
+        .lines()
+        .map(str::trim)
+        .rfind(|line| !line.is_empty())
+        .map(|line| format!("\"{}\"", clip(line)));
+    match (said.is_empty(), error) {
+        (true, None) => " It had written nothing.".to_owned(),
+        (true, Some(error)) => format!(" It had written nothing but {error} on its error stream."),
+        (false, None) => format!(" It had written: {said}."),
+        (false, Some(error)) => {
+            format!(" It had written: {said}; on its error stream: {error}.")
+        }
+    }
+}
+
+fn sub_is_retry(event: &serde_json::Value) -> bool {
+    event["subtype"]
+        .as_str()
+        .is_some_and(|sub| sub.contains("retry"))
+}
+
+fn clip(line: &str) -> String {
+    match line.char_indices().nth(HEARD_CHARS) {
+        Some((end, _)) => format!("{}...", &line[..end]),
+        None => line.to_owned(),
     }
 }
 
@@ -192,8 +296,42 @@ mod tests {
     fn a_slow_program_is_killed_at_the_limit() {
         let started = Instant::now();
         let slow = shell("exec sleep 30", "", Duration::from_millis(200));
-        assert!(matches!(slow, Err(Trouble::TooSlow(_))));
+        assert!(matches!(slow, Err(Trouble::TooSlow { .. })));
         assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn what_a_program_gave_up_on_had_written_is_said_in_a_few_words() {
+        let nothing = shell("exec sleep 30", "", Duration::from_millis(200));
+        let Err(Trouble::TooSlow { stdout, stderr, .. }) = nothing else {
+            panic!("it should have been given up on");
+        };
+        assert_eq!(heard(&stdout, &stderr), " It had written nothing.");
+        let events = br#"{"type":"system","subtype":"init"}
+{"type":"system","subtype":"thinking_tokens"}
+{"type":"system","subtype":"thinking_tokens"}
+{"type":"system","subtype":"api_retry","attempt":3,"error_status":529}
+"#;
+        assert_eq!(
+            heard(events, "  \nsome warning\n"),
+            " It had written: system:init, system:thinking_tokens x2, system:api_retry (attempt 3, status 529); on its error stream: \"some warning\"."
+        );
+        // Not events: the last line, clipped; and only an error stream.
+        assert_eq!(
+            heard(b"loading...\nstill loading\n", ""),
+            " It had written: \"still loading\"."
+        );
+        assert_eq!(
+            heard(b"", "no tty"),
+            " It had written nothing but \"no tty\" on its error stream."
+        );
+        // Only the last events are named.
+        let many: String = (0..12)
+            .map(|n| format!("{{\"type\":\"e{n}\"}}\n"))
+            .collect();
+        let said = heard(many.as_bytes(), "");
+        assert!(said.starts_with(" It had written: ... e4, e5"), "{said}");
+        assert!(said.ends_with("e11."), "{said}");
     }
 
     #[test]

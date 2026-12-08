@@ -90,9 +90,11 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
             .into_iter()
             .flatten()
             .any(|count| count > ids.len() as u64);
-    let mut out = json!({ "rows": rows, "next_cursor": null });
+    // What says the list is partial comes before the rows: a result is cut at its end when it is long, and the rows are most of it. A
+    // run was shown 17 of 25 rows, never saw the note that closed the list, and looked for the row it needed among the 17.
+    let mut out = Map::new();
     if let Some(total) = total {
-        out["total"] = json!(total);
+        out.insert("total".into(), json!(total));
     }
     if more {
         let applied = if filter.is_some() {
@@ -100,12 +102,17 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
         } else {
             ""
         };
-        out["note"] = json!(format!(
-            "Only the first {} rows were read.{applied}",
-            ids.len()
-        ));
+        out.insert(
+            "note".into(),
+            json!(format!(
+                "Only the first {} rows were read.{applied}",
+                ids.len()
+            )),
+        );
     }
-    Ok(out)
+    out.insert("rows".into(), json!(rows));
+    out.insert("next_cursor".into(), Value::Null);
+    Ok(Value::Object(out))
 }
 
 /// The collection and the view to read it through, from a database block's ID, or from a

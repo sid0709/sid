@@ -61,11 +61,16 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
         .iter()
         .map(|space| json!({ "id": space.id, "name": space.name }))
         .collect();
-    let mut out = json!({ "results": results, "spaces": listed, "next_cursor": null });
+    // What says the answer is partial (a space that could not be searched) comes before the results, as it does in a query's: a result
+    // is cut at its end when it is long.
+    let mut out = serde_json::Map::new();
     if !warnings.is_empty() {
-        out["warnings"] = json!(warnings);
+        out.insert("warnings".into(), json!(warnings));
     }
-    Ok(out)
+    out.insert("results".into(), json!(results));
+    out.insert("spaces".into(), json!(listed));
+    out.insert("next_cursor".into(), Value::Null);
+    Ok(Value::Object(out))
 }
 
 /// The results of each space, one from each in turn, so that every space asked has its share of the list; a page found in two

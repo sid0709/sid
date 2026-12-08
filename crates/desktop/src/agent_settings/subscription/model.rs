@@ -198,13 +198,15 @@ impl CliModel {
     }
 
     fn trouble(&self, trouble: &Trouble) -> Error {
-        let kind = match trouble {
-            Trouble::TooSlow(_) => ErrorKind::Transport,
-            Trouble::Start(_) => ErrorKind::BadRequest,
+        let (kind, heard) = match trouble {
+            Trouble::TooSlow { stdout, stderr, .. } => {
+                (ErrorKind::Transport, process::heard(stdout, stderr))
+            }
+            Trouble::Start(_) => (ErrorKind::BadRequest, String::new()),
         };
         Error::new(
             kind,
-            format!("{}: {trouble}.", self.subscription.program_title()),
+            format!("{}: {trouble}.{heard}", self.subscription.program_title()),
         )
     }
 }
@@ -413,6 +415,34 @@ printf '%s\n' '{{"type":"result","is_error":true,"api_error_status":401,"result"
         );
         assert!(answer.usage.input_tokens > 0);
         assert!(answer.model.starts_with("claude"), "{}", answer.model);
+    }
+
+    /// A call of 2026-12-08 waited 180 s for Claude Code and was told only that it had: what the program had printed was thrown away
+    /// with it, and with it whether it had started, was retrying or had said nothing at all.
+    #[test]
+    fn a_program_that_is_given_up_on_says_what_it_had_written() {
+        let temp = tempfile::tempdir().unwrap();
+        let stand_in = program(
+            temp.path(),
+            "claude",
+            r#"printf '%s\n' '{"type":"system","subtype":"init"}'
+printf '%s\n' '{"type":"system","subtype":"api_retry","attempt":2,"max_retries":10,"error_status":529,"retry_delay_ms":4000}'
+echo "overloaded, waiting" >&2
+exec sleep 30"#,
+        );
+        let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_secs(2))
+            .once_only()
+            .with_program(&stand_in);
+        let error = model.complete(request()).err().unwrap();
+        assert_eq!(error.kind, ErrorKind::Transport);
+        assert!(error.message.contains("did not answer within 2 seconds"), "{}", error.message);
+        assert!(
+            error.message.contains(
+                "It had written: system:init, system:api_retry (attempt 2/10, status 529, wait 4000 ms); on its error stream: \"overloaded, waiting\"."
+            ),
+            "{}",
+            error.message
+        );
     }
 
     #[test]
