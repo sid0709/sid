@@ -90,10 +90,12 @@ pub(crate) fn catalog() -> BTreeMap<String, ToolDetails> {
             &["page_id", "view"],
         )),
         ("notion_query", details(
-            "Read the rows of a Notion database the signed-in browser can open: the first 25, or the \
-             first 100 with a filter. data_source_id is the database page's ID or link. filter is \
-             optional and applied to the rows read, by property name: {\"property\":\"Status\",\
-             \"equals\":\"Done\"}; also contains, does_not_equal, does_not_contain, starts_with, ends_with.",
+            "Read the rows of a Notion database the signed-in browser can open: every row (a hundred \
+             are asked for, then more while the database has more, up to ten thousand; a note names \
+             how many were read if it has more still). data_source_id is the database page's ID or \
+             link. filter is optional and applied to the rows read, by property name: \
+             {\"property\":\"Status\",\"equals\":\"Done\"}; also contains, does_not_equal, \
+             does_not_contain, starts_with, ends_with.",
             json!({ "data_source_id": string, "filter": { "type": "object" }, "cursor": string }),
             &["data_source_id"],
         )),

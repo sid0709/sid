@@ -87,7 +87,8 @@ fn an_empty_query_that_is_refused_every_way_says_to_search_a_word_and_a_word_is_
         "{error}"
     );
 
-    // A word is asked once, by relevance, and a refusal of it says no such thing.
+    // A word is asked by relevance only, never by date: for a hundred results, and again for twenty when that is refused; a refusal of
+    // it says no such thing.
     sim.log.borrow_mut().clear();
     let error = run(&sim, "notion_search", json!({ "query": "plan" })).unwrap_err();
     assert!(!error.contains("search a word"), "{error}");
@@ -96,5 +97,6 @@ fn an_empty_query_that_is_refused_every_way_says_to_search_a_word_and_a_word_is_
         .iter()
         .map(|body| body["sort"].clone())
         .collect();
-    assert_eq!(sorts, [json!({ "field": "relevance" })]);
+    let relevance = json!({ "field": "relevance" });
+    assert_eq!(sorts, [relevance.clone(), relevance]);
 }

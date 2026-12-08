@@ -68,6 +68,8 @@ mod tab_context;
 mod tor;
 mod translation;
 mod view;
+mod outside_press;
+pub(crate) mod workspace_swipe;
 mod init;
 mod panes;
 mod state;
@@ -135,6 +137,12 @@ pub(crate) struct BrowserWindow {
     pub(crate) menu_panel: crate::chrome::popup::toolbar::MenuPanels,
     /// Where the proxy's chip was last drawn: its card opens under it.
     pub(crate) proxy_chip: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
+    /// Where the buttons that open the panels that close on a press outside them were drawn.
+    pub(crate) popup_openers: crate::chrome::popup::Openers,
+    /// Whether the page's own window had the keyboard at the last poll, to tell a press on it.
+    page_had_keyboard: bool,
+    /// The swipe of two fingers across the sidebar that switches workspace.
+    pub(crate) workspace_swipe: workspace_swipe::Swipe,
     /// The counts the open shield card shows, and when it was drawn with them.
     shield_counts: Option<((u32, u32), std::time::Instant)>,
     pub(crate) page_menu: PageMenu,

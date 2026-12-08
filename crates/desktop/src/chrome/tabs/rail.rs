@@ -29,7 +29,7 @@ use crate::{
     locale::t,
     sidebar::composer::tip,
     toolbar::{self, chrome_button, round_button},
-    window::BrowserWindow,
+    window::{BrowserWindow, workspace_swipe},
 };
 
 use super::{DraggedTab, FAVORITE_ROW, ICON_INSET, favorite, list, workspace_badge};
@@ -89,6 +89,7 @@ pub(crate) fn vertical(
             }),
         )
         .child(browser.tab_drag.rects.strip().absolute().size_full())
+        .child(workspace_swipe::watch(cx))
         .child(
             div()
                 .w(px(TABS_WIDTH))

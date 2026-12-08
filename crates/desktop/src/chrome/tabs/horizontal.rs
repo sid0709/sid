@@ -109,6 +109,7 @@ pub(crate) fn horizontal(
                 .id("tab-workspaces")
                 .cursor_pointer()
                 .child(workspace_badge(browser.tabs.workspace(), WORKSPACE_BADGE))
+                .child(browser.popup_openers.mark(Popup::Workspaces))
                 .on_click(cx.listener(|view, _, window, cx| {
                     view.toggle_popup(Popup::Workspaces, window, cx)
                 })),

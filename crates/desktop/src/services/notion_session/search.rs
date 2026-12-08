@@ -12,11 +12,13 @@ use super::{
     time::iso,
 };
 
-/// The most spaces one search asks, and the most results it lists. The results are shared out among the spaces asked, so that a
-/// large space cannot take all of them: a run of 2026-12-07 never reached the space its target was in, because the first one
-/// filled the list.
+/// The most spaces one search asks. The results are shared out among the spaces asked, so that a large space cannot take the
+/// head of the list: a run of 2026-12-07 never reached the space its target was in, because the first one filled the list. The
+/// list is not cut: each space gives all it was asked for.
 const MAX_SPACES: usize = 6;
-const MAX_RESULTS: usize = 20;
+/// How many results a space is asked for, the most first: 20 is what the web app's quick find asks (VERIFIED against a live
+/// workspace); a larger number is not, and when Notion refuses it the search is asked again for the next.
+const SEARCH_LIMITS: [u64; 2] = [100, 20];
 
 struct Space {
     id: String,
@@ -81,9 +83,6 @@ fn shared(found: Vec<Vec<Value>>) -> Vec<Value> {
     let longest = found.iter().map(Vec::len).max().unwrap_or(0);
     for at in 0..longest {
         for items in &found {
-            if results.len() >= MAX_RESULTS {
-                return results;
-            }
             if let Some(item) = items.get(at)
                 && seen.insert(item["id"].as_str().unwrap_or_default().to_owned())
             {
@@ -189,13 +188,15 @@ fn search_space(fetcher: &Fetcher<'_>, query: &str, space: &Space) -> Result<Vec
     };
     let mut refused = String::new();
     let mut answered = None;
-    for sort in sorts {
-        match fetcher.post("search", &search_body(query, &space.id, &sort)) {
-            Ok(response) => {
-                answered = Some(response);
-                break;
+    'asked: for limit in SEARCH_LIMITS {
+        for sort in &sorts {
+            match fetcher.post("search", &search_body(query, &space.id, sort, limit)) {
+                Ok(response) => {
+                    answered = Some(response);
+                    break 'asked;
+                }
+                Err(error) => refused = error,
             }
-            Err(error) => refused = error,
         }
     }
     let Some(response) = answered else {

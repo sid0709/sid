@@ -11,8 +11,9 @@ use super::{
     richtext::{Stats, flat, title_of, to_markdown, to_plain},
 };
 
-/// The most Markdown a page is rendered to.
-pub(super) const MAX_CHARS: usize = 48_000;
+/// The most Markdown a page is rendered to: a ceiling against a runaway, not a size anyone writes to (a page was once cut at 48000
+/// characters, and a run that read the first part of it took it for the whole).
+pub(super) const MAX_CHARS: usize = 4_000_000;
 const MAX_DEPTH: usize = 16;
 
 pub(super) struct Rendered {
@@ -22,7 +23,17 @@ pub(super) struct Rendered {
 
 /// The body of page `root`: its children, as Markdown. Counts what it renders in `stats`.
 pub(super) fn render_page(records: &Records, root: &str, stats: &mut Stats) -> Rendered {
-    let mut renderer = Renderer::new(records, stats);
+    render_page_within(records, root, stats, MAX_CHARS)
+}
+
+/// [`render_page`] with the ceiling named, for a test that does not write four million characters.
+pub(super) fn render_page_within(
+    records: &Records,
+    root: &str,
+    stats: &mut Stats,
+    max_chars: usize,
+) -> Rendered {
+    let mut renderer = Renderer::new(records, stats, max_chars);
     if let Some(page) = records.alive_block(root) {
         renderer.seen.insert(root.to_owned());
         renderer.walk(&content(page), 0);
@@ -35,6 +46,7 @@ struct Renderer<'a> {
     stats: &'a mut Stats,
     lines: Vec<String>,
     chars: usize,
+    max_chars: usize,
     truncated: bool,
     seen: BTreeSet<String>,
     /// The kind of list the last thing written belongs to, so that the next item of that list
@@ -43,12 +55,13 @@ struct Renderer<'a> {
 }
 
 impl<'a> Renderer<'a> {
-    fn new(records: &'a Records, stats: &'a mut Stats) -> Self {
+    fn new(records: &'a Records, stats: &'a mut Stats, max_chars: usize) -> Self {
         Self {
             records,
             stats,
             lines: Vec::new(),
             chars: 0,
+            max_chars,
             truncated: false,
             seen: BTreeSet::new(),
             last_list: None,
@@ -59,8 +72,8 @@ impl<'a> Renderer<'a> {
         let joined = self.lines.join("\n");
         let mut markdown = joined.trim_matches('\n').trim_end().to_owned();
         let mut truncated = self.truncated;
-        if markdown.chars().count() > MAX_CHARS {
-            markdown = markdown.chars().take(MAX_CHARS).collect();
+        if markdown.chars().count() > self.max_chars {
+            markdown = markdown.chars().take(self.max_chars).collect();
             truncated = true;
         }
         Rendered {
@@ -72,7 +85,7 @@ impl<'a> Renderer<'a> {
     fn push_line(&mut self, line: String) {
         self.chars += line.chars().count() + 1;
         self.lines.push(line);
-        if self.chars > MAX_CHARS {
+        if self.chars > self.max_chars {
             self.truncated = true;
         }
     }

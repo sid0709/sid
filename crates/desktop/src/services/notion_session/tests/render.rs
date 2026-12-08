@@ -278,19 +278,32 @@ fn blocks_in_the_trash_are_left_out_and_a_database_says_what_it_is() {
     assert!(error.contains("in the trash"), "{error}");
 }
 
+/// A page is read whole however long it is: a run read the first 48000 characters of a page, which the read cut and said so, and what
+/// came of the first 8000 of them was taken for the page. The ceiling that is left is far above what a person writes, and says so.
 #[test]
-fn a_long_page_is_cut_and_says_so() {
+fn a_long_page_is_read_whole_and_a_runaway_is_cut_and_says_so() {
     let sim = Sim::default();
     let page = uid(1);
-    let ids: Vec<String> = (10..710).map(uid).collect();
+    let ids: Vec<String> = (10..2510).map(uid).collect();
     sim.add(&page, block(&page, "page", &uid(99), rich("Long"), &ids));
     for id in &ids {
         sim.add(id, block(id, "text", &page, rich(&"x".repeat(100)), &[]));
     }
+    // The first chunk carries a hundred blocks, and the rest is fetched round by round.
+    sim.chunk_cap.set(100);
     let out = read(&sim, &page);
-    assert_eq!(out["truncated"], true);
+    assert_eq!(out["truncated"], false);
     let length = out["markdown"].as_str().unwrap().chars().count();
-    assert!(length <= 48_000 && length > 40_000, "{length}");
+    assert!(length > 250_000, "{length}: more than the 48000 it was cut at, and the 2000 blocks it was read to");
+    // The ceiling itself, named small so that the test does not write four million characters.
+    let mut records = super::super::records::Records::default();
+    for (id, value) in sim.blocks.borrow().iter() {
+        records.absorb(&json!({ "block": { id: { "value": { "value": value, "role": "editor" } } } }));
+    }
+    let mut stats = super::super::richtext::Stats::default();
+    let rendered = super::super::render::render_page_within(&records, &page, &mut stats, 40_000);
+    assert!(rendered.truncated);
+    assert!(rendered.markdown.chars().count() <= 40_000 && rendered.markdown.chars().count() > 30_000);
 }
 
 #[test]

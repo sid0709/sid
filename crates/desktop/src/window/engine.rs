@@ -249,6 +249,7 @@ impl BrowserWindow {
         self.poll_page_bridge(window, cx);
         self.poll_download_drag(window, cx);
         self.poll_gestures(window, cx);
+        self.close_panel_for_page_press(window, cx);
         self.check_private_lock(cx);
         let hide_primary = self.full_agent
             || self.private_lock.locked()

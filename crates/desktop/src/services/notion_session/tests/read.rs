@@ -103,7 +103,7 @@ fn an_empty_query_lists_what_was_edited_last_and_a_cursor_is_taken() {
 }
 
 #[test]
-fn a_search_is_capped_and_a_failing_space_is_reported_not_fatal() {
+fn a_search_lists_all_it_found_and_a_failing_space_is_reported_not_fatal() {
     let sim = Sim::default();
     *sim.spaces.borrow_mut() = spaces();
     let many: Vec<String> = (100..130).map(uid).collect();
@@ -114,11 +114,11 @@ fn a_search_is_capped_and_a_failing_space_is_reported_not_fatal() {
         .borrow_mut()
         .insert("space-b".into(), Ok(found(&[], "")));
     let out = run(&sim, "notion_search", json!({ "query": "p" })).unwrap();
-    assert_eq!(out["results"].as_array().unwrap().len(), 20);
+    assert_eq!(out["results"].as_array().unwrap().len(), 30);
     assert_eq!(
         sim.requests("search").len(),
         2,
-        "twenty were found in the first space, and the second is asked all the same"
+        "thirty were found in the first space, and the second is asked all the same"
     );
 
     sim.log.borrow_mut().clear();
@@ -142,7 +142,8 @@ fn a_search_is_capped_and_a_failing_space_is_reported_not_fatal() {
 }
 
 /// A run of 2026-12-07 searched a workspace for its target and never reached it: the first of two spaces, a large one, filled the
-/// twenty places of the list, and the second, where the pages were, was not asked. Each space has its share.
+/// twenty places of the list, and the second, where the pages were, was not asked. The list is not cut now, and each space still has
+/// its share at the head of it: the results come one from each space in turn.
 #[test]
 fn a_large_space_does_not_take_the_whole_list_from_the_others() {
     let sim = Sim::default();
@@ -157,15 +158,15 @@ fn a_large_space_does_not_take_the_whole_list_from_the_others() {
         .insert("space-b".into(), Ok(found(&small, "Benchmark")));
     let out = run(&sim, "notion_search", json!({ "query": "benchmark" })).unwrap();
     let results = out["results"].as_array().unwrap();
-    assert_eq!(results.len(), 20);
+    assert_eq!(results.len(), 43);
     let ids: Vec<&str> = results
         .iter()
         .map(|item| item["id"].as_str().unwrap())
         .collect();
     for id in &small {
         assert!(
-            ids.contains(&id.as_str()),
-            "the small space's page {id} is in the list: {ids:?}"
+            ids[..6].contains(&id.as_str()),
+            "the small space's page {id} is among the first six: {ids:?}"
         );
     }
     // One from each space in turn: the small space's pages come early, not after the large one's.
@@ -235,6 +236,44 @@ fn a_search_is_limited_to_the_space_the_request_names() {
     );
     assert!(sim.requests("search").is_empty());
     assert!(run(&sim, "notion_search", json!({ "space": 5 })).is_err());
+}
+
+/// A search asks for a hundred results of a space, where the web app's quick find asks for twenty (which a live workspace answered),
+/// and asks again for twenty when Notion refuses the larger number: a list that was cut at twenty hid what a run was looking for.
+#[test]
+fn a_search_asks_for_a_hundred_and_for_twenty_when_that_is_refused() {
+    let sim = Sim::default();
+    *sim.spaces.borrow_mut() = spaces();
+    let many: Vec<String> = (100..160).map(uid).collect();
+    sim.searches
+        .borrow_mut()
+        .insert("space-a".into(), Ok(found(&many, "Page")));
+    sim.searches
+        .borrow_mut()
+        .insert("space-b".into(), Ok(found(&[], "")));
+    assert_eq!(
+        run(&sim, "notion_search", json!({ "query": "p" })).unwrap()["results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        60
+    );
+    assert!(
+        sim.requests("search")
+            .iter()
+            .all(|body| body["limit"] == 100)
+    );
+
+    sim.log.borrow_mut().clear();
+    sim.max_limit.set(20);
+    let out = run(&sim, "notion_search", json!({ "query": "p" })).unwrap();
+    assert_eq!(out["results"].as_array().unwrap().len(), 60);
+    let limits: Vec<u64> = sim
+        .requests("search")
+        .iter()
+        .map(|body| body["limit"].as_u64().unwrap())
+        .collect();
+    assert_eq!(limits, [100, 20, 100, 20], "each space: a hundred, refused, twenty");
 }
 
 #[test]
@@ -343,7 +382,7 @@ fn a_database_is_read_through_its_first_view() {
     assert_eq!(body["loader"]["type"], "reducer");
     assert_eq!(
         body["loader"]["reducers"]["collection_group_results"]["limit"],
-        25
+        100
     );
     assert_eq!(body["loader"]["searchQuery"], "");
 }

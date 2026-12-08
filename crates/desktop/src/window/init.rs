@@ -92,6 +92,9 @@ impl BrowserWindow {
             #[cfg(target_os = "macos")]
             menu_panel: Default::default(),
             proxy_chip: Default::default(),
+            popup_openers: Default::default(),
+            page_had_keyboard: false,
+            workspace_swipe: Default::default(),
             shield_counts: None,
             page_menu: PageMenu::default(),
             navigation_lists: Default::default(),

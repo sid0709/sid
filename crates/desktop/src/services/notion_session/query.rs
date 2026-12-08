@@ -10,19 +10,17 @@ use super::{
     richtext::{Stats, title_of, to_markdown},
 };
 
-const ROWS: u64 = 25;
-const ROWS_WITH_FILTER: u64 = 100;
+/// How many rows are asked for, the fewest first. 100 is what a live run read a task list with (VERIFIED); a larger number is asked only
+/// when the database has more rows than the last answer held, and when Notion refuses it the rows already read stand, said to be
+/// only the first of them. The list is not cut for the model: a run that was given 25 rows of a list of 33 (and 17 of them, for the
+/// length of the answer) looked for the row it needed among them.
+const LIMITS: [u64; 3] = [100, 1_000, 10_000];
 
 pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> {
     let id = notion_id(args, "data_source_id")?;
     // Rows are not paged: a cursor has nothing to continue, and is taken so it does not stop a caller.
     optional_text(args, "cursor", 500)?;
     let filter = parse_filter(args.get("filter"))?;
-    let limit = if filter.is_some() {
-        ROWS_WITH_FILTER
-    } else {
-        ROWS
-    };
     let mut records = Records::default();
     fetcher.sync_into(&mut records, &[("block", &id)])?;
     if records.alive_block(&id).is_none() {
@@ -31,22 +29,12 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
         fetcher.sync_into(&mut records, &[("collection", &id)])?;
     }
     let (collection, view) = resolve(fetcher, &mut records, &id)?;
-    let response = fetcher.post(
-        "queryCollection",
-        &query_collection_body(&collection, &view, limit),
-    )?;
-    let result = &response["result"];
-    let reducer = &result["reducerResults"]["collection_group_results"];
-    let ids = reducer["blockIds"]
-        .as_array()
-        .or_else(|| result["blockIds"].as_array())
-        .ok_or_else(|| {
-            missing(
-                "queryCollection",
-                "result.reducerResults.collection_group_results.blockIds",
-                &response,
-            )
-        })?;
+    let Read {
+        response,
+        ids,
+        total,
+        more,
+    } = read_rows(fetcher, &collection, &view)?;
     records.absorb(&response["recordMap"]);
     let schema = records
         .collection(&collection)
@@ -64,7 +52,7 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
         ));
     }
     let mut rows = Vec::new();
-    for row_id in ids.iter().filter_map(Value::as_str) {
+    for row_id in &ids {
         let Some(block) = records.alive_block(row_id) else {
             continue;
         };
@@ -82,14 +70,6 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
             "url": page_url(row_id),
         }));
     }
-    let total = reducer["total"]
-        .as_u64()
-        .or_else(|| result["total"].as_u64());
-    let more = reducer["hasMore"].as_bool() == Some(true)
-        || [total, result["sizeHint"].as_u64()]
-            .into_iter()
-            .flatten()
-            .any(|count| count > ids.len() as u64);
     // What says the list is partial comes before the rows: a result is cut at its end when it is long, and the rows are most of it. A
     // run was shown 17 of 25 rows, never saw the note that closed the list, and looked for the row it needed among the 17.
     let mut out = Map::new();
@@ -113,6 +93,73 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
     out.insert("rows".into(), json!(rows));
     out.insert("next_cursor".into(), Value::Null);
     Ok(Value::Object(out))
+}
+
+/// What one answer to `queryCollection` held: the rows' IDs, how many the database has when it says, and whether it has more than were read.
+struct Read {
+    response: Value,
+    ids: Vec<String>,
+    total: Option<u64>,
+    more: bool,
+}
+
+/// The rows, asked for in larger and larger numbers until they are all read (`LIMITS`). The first answer must come; a larger one that is
+/// refused, or that makes no sense, leaves the rows already read.
+fn read_rows(fetcher: &Fetcher<'_>, collection: &str, view: &str) -> Result<Read, String> {
+    let mut best: Option<Read> = None;
+    for limit in LIMITS {
+        let asked = fetcher
+            .post(
+                "queryCollection",
+                &query_collection_body(collection, view, limit),
+            )
+            .and_then(rows_of);
+        match asked {
+            Ok(read) => {
+                let done = !read.more;
+                best = Some(read);
+                if done {
+                    break;
+                }
+            }
+            Err(error) if best.is_none() => return Err(error),
+            Err(_) => break,
+        }
+    }
+    best.ok_or_else(|| "queryCollection was not asked".to_owned())
+}
+
+fn rows_of(response: Value) -> Result<Read, String> {
+    let result = &response["result"];
+    let reducer = &result["reducerResults"]["collection_group_results"];
+    let ids: Vec<String> = reducer["blockIds"]
+        .as_array()
+        .or_else(|| result["blockIds"].as_array())
+        .ok_or_else(|| {
+            missing(
+                "queryCollection",
+                "result.reducerResults.collection_group_results.blockIds",
+                &response,
+            )
+        })?
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    let total = reducer["total"]
+        .as_u64()
+        .or_else(|| result["total"].as_u64());
+    let more = reducer["hasMore"].as_bool() == Some(true)
+        || [total, result["sizeHint"].as_u64()]
+            .into_iter()
+            .flatten()
+            .any(|count| count > ids.len() as u64);
+    Ok(Read {
+        response,
+        ids,
+        total,
+        more,
+    })
 }
 
 /// The collection and the view to read it through, from a database block's ID, or from a

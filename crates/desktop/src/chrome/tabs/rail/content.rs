@@ -1,10 +1,46 @@
 //! The body of the expanded sidebar and the flyout, and the panels that hang in it.
 
+use std::time::Duration;
+
+use gpui::{Animation, AnimationExt as _};
+
 use super::*;
+
+/// What the expanded sidebar and the flyout hold under their controls, as it slides in from the
+/// side the person swiped from after a switch of workspace.
+pub(super) fn body(
+    browser: &BrowserWindow,
+    palette: Palette,
+    cx: &Context<BrowserWindow>,
+) -> impl IntoElement {
+    let rows = body_rows(browser, palette, cx);
+    match browser.workspace_swipe.slide() {
+        0 => rows.into_any_element(),
+        direction => div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(rows)
+            .with_animation(
+                ("workspace-slide", browser.tabs.workspace()),
+                Animation::new(Duration::from_millis(220)).with_easing(|t| 1. - (1. - t).powi(3)),
+                move |body, t| {
+                    body.left(px(f32::from(direction) * SLIDE * (1. - t)))
+                        .opacity(0.25 + 0.75 * t)
+                },
+            )
+            .into_any_element(),
+    }
+}
+
+/// How far the body of the sidebar starts from its place when it slides in.
+const SLIDE: f32 = 24.;
 
 /// What the expanded sidebar and the flyout hold under their controls: the workspace, the
 /// favorites, the tabs with the button that opens another, and the footer.
-pub(super) fn body(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+fn body_rows(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
     div()
         .flex_1()
         .min_h_0()
@@ -66,9 +102,13 @@ fn workspace_header(browser: &BrowserWindow, palette: Palette, cx: &Context<Brow
                         ))),
                 ),
         )
-        .child(chrome_button("more", 28., palette, true).on_click(
-            cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Workspaces, window, cx)),
-        ))
+        .child(
+            chrome_button("more", 28., palette, true)
+                .child(browser.popup_openers.mark(Popup::Workspaces))
+                .on_click(cx.listener(|view, _, window, cx| {
+                    view.toggle_popup(Popup::Workspaces, window, cx)
+                })),
+        )
 }
 
 /// The pinned tabs as big tiles, four to a line, ending with the tile that pins another.
@@ -302,6 +342,7 @@ fn footer(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>
                 .child(
                     round_button("add-workspace", 30., palette, true)
                         .child(icon("plus", 14., palette.muted))
+                        .child(browser.popup_openers.mark(Popup::AddWorkspace))
                         .on_click(cx.listener(|view, _, window, cx| {
                             view.begin_input(Popup::AddWorkspace, "", window, cx)
                         })),

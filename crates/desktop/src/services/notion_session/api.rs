@@ -16,10 +16,12 @@ use super::{
 };
 
 /// Rounds of fetching the children of blocks a page chunk did not carry, and how many blocks a
-/// page may grow to.
-const MAX_ROUNDS: usize = 8;
+/// page may grow to: ceilings against a loop in the data or a runaway, far above any page a person
+/// writes. A page was once read only to its first 2000 blocks, and what came of it was taken for
+/// the whole page.
+const MAX_ROUNDS: usize = 64;
 const BATCH: usize = 100;
-const MAX_BLOCKS: usize = 2000;
+const MAX_BLOCKS: usize = 20_000;
 
 /// VERIFIED against notion-client: the first chunk of a page and what it holds.
 pub(super) fn load_page_chunk_body(page_id: &str) -> Value {
@@ -64,12 +66,12 @@ pub(super) fn sort_last_edited() -> Value {
 /// The quick-find search of one space, as the signed-in web app sends it (VERIFIED against a live
 /// workspace for a word and `sort_relevance`; notion-client sends only the public-ancestor
 /// variant). An empty query asks for what was edited last.
-pub(super) fn search_body(query: &str, space_id: &str, sort: &Value) -> Value {
+pub(super) fn search_body(query: &str, space_id: &str, sort: &Value, limit: u64) -> Value {
     json!({
         "type": "BlocksInSpace",
         "query": query,
         "spaceId": space_id,
-        "limit": 20,
+        "limit": limit,
         "filters": {
             "isDeletedOnly": false,
             "excludeTemplates": false,

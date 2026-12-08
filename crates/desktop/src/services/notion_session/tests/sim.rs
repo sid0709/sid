@@ -78,9 +78,18 @@ pub(crate) struct Sim {
     pub ignore_before: Cell<bool>,
     /// The sort fields a `search` refuses with HTTP 400, as a live workspace refused `lastEdited` with no direction.
     pub refused_sorts: RefCell<Vec<String>>,
+    /// The largest `limit` a `search` or a `queryCollection` takes; a larger one is refused with HTTP 400. 0 means any.
+    pub max_limit: Cell<u64>,
+    /// `queryCollection` answers with only the first `limit` of the row IDs the canned answer holds, and says how many there are.
+    pub slice_rows: Cell<bool>,
 }
 
 impl Sim {
+    /// Whether a request asks for more than `max_limit` allows.
+    fn too_many(&self, limit: Option<u64>) -> bool {
+        self.max_limit.get() > 0 && limit.is_some_and(|limit| limit > self.max_limit.get())
+    }
+
     pub(crate) fn add(&self, id: &str, value: Value) {
         self.blocks.borrow_mut().insert(id.to_owned(), value);
     }
@@ -258,17 +267,35 @@ impl Transport for Sim {
             "search" if self.refused_sorts.borrow().iter().any(|field| body["sort"]["field"] == field.as_str()) => {
                 Err("Notion answered HTTP 400 for search: ValidationError: Something went wrong. (400)".into())
             }
+            "search" if self.too_many(body["limit"].as_u64()) => {
+                Err("Notion answered HTTP 400 for search: ValidationError: limit is too large (400)".into())
+            }
             "search" => self
                 .searches
                 .borrow()
                 .get(body["spaceId"].as_str().unwrap_or(""))
                 .cloned()
                 .unwrap_or_else(|| Err("search: no such space".into())),
-            "queryCollection" => self
-                .query
-                .borrow()
-                .clone()
-                .ok_or_else(|| "queryCollection: nothing canned".into()),
+            "queryCollection" => {
+                let limit = body["loader"]["reducers"]["collection_group_results"]["limit"].as_u64();
+                if self.too_many(limit) {
+                    return Err("Notion answered HTTP 400 for queryCollection: ValidationError: limit is too large (400)".into());
+                }
+                let mut answer = self
+                    .query
+                    .borrow()
+                    .clone()
+                    .ok_or_else(|| "queryCollection: nothing canned".to_owned())?;
+                if self.slice_rows.get() {
+                    let reducer = &mut answer["result"]["reducerResults"]["collection_group_results"];
+                    if let Some(ids) = reducer["blockIds"].as_array().cloned() {
+                        reducer["total"] = json!(ids.len());
+                        let kept: Vec<Value> = ids.into_iter().take(limit.unwrap_or(0) as usize).collect();
+                        reducer["blockIds"] = json!(kept);
+                    }
+                }
+                Ok(answer)
+            }
             other => Err(format!("Notion answered HTTP 404 for {other} (empty answer)")),
         }
     }
