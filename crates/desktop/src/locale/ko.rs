@@ -139,6 +139,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Move Tab to New Window" => "탭을 새 창으로 이동",
         "Move to Folder..." => "폴더로 이동...",
         "Move to Workspace" => "작업 공간으로 이동",
+        "Rename Workspace" => "작업 공간 이름 바꾸기",
         "Mute Site" => "사이트 음소거",
         "Mute Tab" => "탭 음소거",
         "Name Window..." => "창 이름 지정...",

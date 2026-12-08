@@ -101,7 +101,7 @@ use crate::{
     agent_settings::AgentHub,
     app,
     chrome::{
-        RailMode, RailMotion, WORKSPACES,
+        MAIN_WORKSPACE, RailMode, RailMotion,
         popup::{Popup, SitePage},
         tabs::{HorizontalTabScroll, TabTransitions},
     },

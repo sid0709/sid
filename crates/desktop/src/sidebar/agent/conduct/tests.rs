@@ -96,3 +96,99 @@ fn each_run_gets_a_folder_of_its_own_with_the_task() {
     );
     assert_eq!(name.len(), "20261204-101500-abcd".len(), "{name}");
 }
+
+/// A tool of a service that writes where the request is about.
+struct Writes;
+
+impl sid_harness::tools::ToolPort for Writes {
+    fn writes(&self, _: &Tool) -> bool {
+        true
+    }
+
+    fn call(&self, _: &Tool, _: serde_json::Value) -> Result<String, String> {
+        Ok(String::new())
+    }
+}
+
+struct Quiet;
+
+impl sid_harness::ports::Model for Quiet {
+    fn complete(
+        &self,
+        _: sid_harness::ports::ModelRequest,
+    ) -> Result<sid_harness::ports::ModelResponse, sid_harness::ports::Error> {
+        Ok(sid_harness::ports::ModelResponse {
+            content: r#"{"status":"working","message":"Reading.","actions":[]}"#.to_string(),
+            ..Default::default()
+        })
+    }
+
+    fn name(&self) -> &str {
+        "quiet"
+    }
+}
+
+/// A run held 15 minutes at its first write waited for a person who was at another task, and the request is read in 15 to 35 seconds, too
+/// long to wait for before beginning: the run begins, and the request is told to it when it is read, with the question for what it writes
+/// asked then and only once.
+#[test]
+fn a_request_read_while_the_run_went_on_is_told_to_it_and_the_question_for_its_writes_is_asked_once() {
+    let (sent, got) = mpsc::channel();
+    let mut journey = Journey::default();
+    journey.sheet = Some(got);
+    let mut task = Task::new("Do the task and write it up in Notion");
+    task.tools = vec![Tool {
+        id: "notion-session-insert".into(),
+        title: "Notion · add to a page".into(),
+        description: String::new(),
+        kind: ResourceKind::App,
+        reaches: vec!["notion.so".into()],
+    }];
+    let agent = sid_harness::run::Agent::new(Default::default(), Box::new(Quiet));
+    let id = agent.start(task, Default::default());
+    // Not read yet: nothing is told, and it is looked for again at the next look.
+    assert!(journey.apply_sheet(&agent, &id, &Writes).is_none());
+    assert!(journey.sheet.is_some());
+    sent.send(Ok(sid_harness::intake::Sheet {
+        start_url: Some("https://www.notion.so/".into()),
+        requirements: vec!["The closing line is at the top of the record page".into()],
+        writes: true,
+        ..Default::default()
+    }))
+    .unwrap();
+    let offer = journey
+        .apply_sheet(&agent, &id, &Writes)
+        .expect("the request writes with a tool that reaches the site");
+    assert_eq!(offer.grants, vec!["notion-session-insert"]);
+    assert!(journey.sheet.is_none());
+    assert!(journey.apply_sheet(&agent, &id, &Writes).is_none());
+
+    // A request that only reads asks nothing, and one that could not be read leaves the run as it was.
+    for read in [
+        Ok(sid_harness::intake::Sheet::default()),
+        Err("the request could not be understood".to_string()),
+    ] {
+        let (sent, got) = mpsc::channel();
+        let mut journey = Journey::default();
+        journey.sheet = Some(got);
+        let mut task = Task::new("Read my plan in Notion");
+        task.tools = vec![Tool {
+            id: "notion-session-insert".into(),
+            title: "Notion · add to a page".into(),
+            description: String::new(),
+            kind: ResourceKind::App,
+            reaches: vec!["notion.so".into()],
+        }];
+        let id = agent.start(task, Default::default());
+        sent.send(read).unwrap();
+        assert!(journey.apply_sheet(&agent, &id, &Writes).is_none());
+        assert!(journey.sheet.is_none());
+    }
+    // A reading that stopped is not waited for again.
+    let (sent, got) = mpsc::channel::<Result<sid_harness::intake::Sheet, String>>();
+    let mut journey = Journey::default();
+    journey.sheet = Some(got);
+    drop(sent);
+    assert!(journey.apply_sheet(&agent, &id, &Writes).is_none());
+    assert!(journey.sheet.is_none());
+}

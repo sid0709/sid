@@ -212,6 +212,12 @@ impl ToolPort for Tools {
         matches!(store.entry(id), Ok(Some(crate::private_data::Record::Mcp(server))) if server.approved_read(name))
     }
 
+    fn writes(&self, tool: &Tool) -> bool {
+        // A tool of the person's own Notion session that is not a read creates or adds something: it is the one a call asks about first
+        // (`approved_read`), and the one the request is asked about once, at the start, when it writes (`Agent::offer_tool_grant`).
+        matches!(self.targets.get(&tool.id), Some(Target::Notion(name)) if !notion_session::is_read(name))
+    }
+
     fn call(&self, tool: &Tool, arguments: Value) -> Result<String, String> {
         if let Some(Target::Clock) = self.targets.get(&tool.id) {
             // It takes no arguments, and whatever the model sends with the call is left unread.

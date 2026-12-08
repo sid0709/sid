@@ -425,11 +425,18 @@ printf '%s\n' '{{"type":"result","is_error":true,"api_error_status":401,"result"
         let stand_in = program(
             temp.path(),
             "claude",
-            r#"printf '%s\n' '{"type":"system","subtype":"init"}'
+            r#"[ "$1" = "warm" ] && exit 0
+printf '%s\n' '{"type":"system","subtype":"init"}'
 printf '%s\n' '{"type":"system","subtype":"api_retry","attempt":2,"max_retries":10,"error_status":529,"retry_delay_ms":4000}'
 echo "overloaded, waiting" >&2
 exec sleep 30"#,
         );
+        // The first start of a file that was just written can take the system a long while (it looks at it first), and the program is to
+        // have said its words before the limit: it is started once before, to get that over.
+        std::process::Command::new(&stand_in)
+            .arg("warm")
+            .status()
+            .unwrap();
         let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_secs(2))
             .once_only()
             .with_program(&stand_in);

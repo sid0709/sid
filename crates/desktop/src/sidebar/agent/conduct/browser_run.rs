@@ -2,19 +2,22 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::Ordering,
-        mpsc::{Receiver, RecvTimeoutError},
+        mpsc::{Receiver, RecvTimeoutError, TryRecvError},
     },
     time::{Duration, SystemTime},
 };
 
 use sid_harness::{
-    grants, kept,
+    grants,
+    intake::Sheet,
+    kept,
     lookup::{Draft, Online},
     milestones::Milestones,
     observe::without_fragment,
     ports::Model,
-    run::{Agent, Config, Step},
+    run::{Agent, Config, Question, Step},
     task::Task,
+    tools::ToolPort,
     thread::{Carried, Via},
     trace,
 };
@@ -59,6 +62,10 @@ pub(in crate::sidebar::agent) struct Journey {
     keeping: Option<(PathBuf, String)>,
     /// The tokens a scheduled run may still use, when it is one.
     pub tokens_left: Option<u64>,
+    /// The request being read into what it asks for, on a thread of its own, for a run that did not wait for it (the run on the connected
+    /// apps: a model that thinks takes 15 to 35 seconds, and the run has work to begin on): it is told to the run when it is read
+    /// (`apply_sheet`).
+    pub(in crate::sidebar::agent) sheet: Option<Receiver<Result<Sheet, String>>>,
 }
 
 impl Journey {
@@ -67,6 +74,32 @@ impl Journey {
             drafting,
             ..Self::default()
         }
+    }
+
+    /// Takes the request's sheet when it is read (`sheet`) and tells it to the run, as what its end is checked against; and gives the question
+    /// for the writes the request asks for, when it asks for any: asked once, as the run goes on reading. Nothing while the request is
+    /// still being read.
+    pub(in crate::sidebar::agent) fn apply_sheet(
+        &mut self,
+        agent: &Agent,
+        run: &str,
+        tools: &dyn ToolPort,
+    ) -> Option<Question> {
+        let read = match self.sheet.as_ref()?.try_recv() {
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => {
+                self.sheet = None;
+                return None;
+            }
+            Ok(read) => read,
+        };
+        self.sheet = None;
+        if let Ok(sheet) = read
+            && agent.apply_checks(run, &sheet).is_err()
+        {
+            return None;
+        }
+        agent.offer_tool_grant(run, tools).ok().flatten()
     }
 
     /// Keeps each yes the person gave to a question that asked leave, for the next run on its
@@ -212,6 +245,14 @@ pub(super) fn browse(
     };
     let agent = agent(&job.options, &model, folder, &watch);
     let id = agent.start(task, job.options.profile.clone());
+    // What the request writes with the connected tools is asked once, now, and not at the first write: the run goes on reading while the
+    // card waits, and by the time it writes the person has most likely answered (a run was held 15 minutes at its first write, with nothing
+    // left to read, for a person who was at another task). A run that nobody watches is not asked: its calls wait as they did.
+    if job.options.unattended.is_none()
+        && let Ok(Some(offer)) = agent.offer_tool_grant(&id, &job.tools)
+    {
+        let _ = window.events.send(Event::Question(offer));
+    }
     let result = run(
         &agent,
         &id,

@@ -56,6 +56,10 @@ pub(super) fn run(
         while let Ok(command) = commands.try_recv() {
             apply(agent, id, command, &mut asked, tools, browser, journey)?;
         }
+        // The request, read while the run went on, is told to the run when it is read; the question for what it writes comes with it.
+        if let Some(offer) = journey.apply_sheet(agent, id, tools) {
+            browser.event(Event::Question(offer));
+        }
         browser.survey_focus.clone_from(&focus);
         let mut observation = match browser.observe(survey) {
             Ok(observation) => observation,

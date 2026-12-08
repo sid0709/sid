@@ -2,15 +2,7 @@ use super::*;
 
 impl BrowserWindow {
     pub(crate) fn workspace_names(&self) -> impl Iterator<Item = &str> {
-        WORKSPACES
-            .iter()
-            .take(if self.kind.is_private() {
-                1
-            } else {
-                WORKSPACES.len()
-            })
-            .map(|&(name, _, _)| name)
-            .chain(self.profile.workspaces.iter().map(String::as_str))
+        std::iter::once(MAIN_WORKSPACE).chain(self.profile.workspaces.iter().map(String::as_str))
     }
 
     pub(crate) fn favicon(

@@ -69,6 +69,23 @@ fn reads_of_the_persons_own_pages_run_without_a_question_and_writes_ask() {
     }
 }
 
+/// The tools that change something are the ones a request that writes is asked about once, at the start (`Agent::offer_tool_grant`): the
+/// two that create and add, and not the reads, which ask nothing.
+#[test]
+fn the_notion_tools_that_create_or_add_are_the_ones_that_write() {
+    let (tools, catalog, _) = session_tools();
+    for write in ["notion-session-create_page", "notion-session-insert"] {
+        assert!(tools.writes(tool(&catalog, write)), "{write}");
+    }
+    for read in [
+        "notion-session-page",
+        "notion-session-query",
+        "notion-session-search",
+    ] {
+        assert!(!tools.writes(tool(&catalog, read)), "{read}");
+    }
+}
+
 #[test]
 fn a_tool_of_a_run_with_no_session_is_unavailable() {
     let (without, _) = Tools::catalog(None).unwrap();

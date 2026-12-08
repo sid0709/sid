@@ -224,6 +224,16 @@ impl BrowserWindow {
                 self.profile.workspaces.push(input);
                 self.switch_workspace(workspace, window, cx);
             }
+            Some(Popup::RenameWorkspace(index)) => {
+                // Main is the built-in one: the workspaces after it are the person's own.
+                let Some(name) = index
+                    .checked_sub(1)
+                    .and_then(|place| self.profile.workspaces.get_mut(place))
+                else {
+                    return;
+                };
+                *name = input;
+            }
             Some(Popup::GroupTab(id)) => self.group_targets(id, &input),
             Some(Popup::RenameGroup(id)) => self.rename_group_of(id, &input),
             Some(Popup::AddFavorite | Popup::AddShortcut | Popup::AddBookmark) => {

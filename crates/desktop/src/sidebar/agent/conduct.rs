@@ -181,10 +181,18 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
             let mut task = task;
             task.mode = Mode::Dom;
             task.conversation = told.full.clone();
+            // The run goes by the tools, and takes no steps from the request's sheet; what the request asks for is still read for it, as for a
+            // run on pages, so that the end of the run is checked against it and the person is asked once, at the start, for the writes it
+            // asks for. The run does not wait for it: a model that thinks reads it in 15 to 35 seconds, and the run has the tools to begin
+            // with. It is told to the run when it is read (`Journey::apply_sheet`).
+            let mut journey = Journey::default();
+            if route == Some(Route::Apps) {
+                journey.sheet = reading;
+            }
             let leg = Leg {
                 task,
                 model: answering.unwrap_or_else(|| job.options.driving().to_owned()),
-                journey: Journey::default(),
+                journey,
                 by: "apps",
                 carried: None,
             };

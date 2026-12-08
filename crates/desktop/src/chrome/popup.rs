@@ -65,6 +65,8 @@ pub(crate) enum Popup {
     AddFolder,
     AddFavorite,
     AddWorkspace,
+    /// Renames the workspace at this place in the list.
+    RenameWorkspace(usize),
     GroupTab(TabId),
     /// Renames the group the tab is in.
     RenameGroup(TabId),
@@ -107,6 +109,7 @@ impl Popup {
                 | Self::History
                 | Self::AddFavorite
                 | Self::AddWorkspace
+                | Self::RenameWorkspace(_)
                 | Self::GroupTab(_)
                 | Self::RenameGroup(_)
                 | Self::TabSearch
@@ -123,7 +126,10 @@ impl Popup {
     /// The panels of the sidebar that close when the window is pressed anywhere outside them,
     /// which the others, with a button of their own to close them, do not yet.
     pub(crate) fn closes_on_outside_press(self) -> bool {
-        matches!(self, Self::Workspaces | Self::AddWorkspace)
+        matches!(
+            self,
+            Self::Workspaces | Self::AddWorkspace | Self::RenameWorkspace(_)
+        )
     }
 
     pub(crate) fn at_pointer(self) -> bool {
@@ -198,6 +204,9 @@ pub(crate) fn panel(
             Popup::RenameBookmark(..) => input(browser, "Rename Bookmark", "Save", palette, cx),
             Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
             Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
+            Popup::RenameWorkspace(_) => {
+                input(browser, "Rename Workspace", "Rename Workspace", palette, cx)
+            }
             Popup::GroupTab(_) => input(browser, "Tab Group", "Group Tab", palette, cx),
             Popup::RenameGroup(_) => input(browser, "Tab Group", "Rename Group", palette, cx),
             Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),

@@ -121,7 +121,7 @@ impl Onboarding {
             transition: 0,
             focus,
             theme: Theme::System,
-            horizontal_tabs: false,
+            horizontal_tabs: true,
             sources: None,
             show_sources: false,
             importing: false,
