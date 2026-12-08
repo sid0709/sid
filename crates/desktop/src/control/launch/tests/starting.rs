@@ -76,6 +76,9 @@ fn devtools_is_read_from_json_version_over_plain_http() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     thread::spawn(move || {
+        // Like Chromium's DevTools server: HTTP/1.1 only, and the connection stays open after
+        // the answer, so the body must be read to its length rather than to the end.
+        let mut open = Vec::new();
         for stream in listener.incoming().take(2) {
             let mut stream = stream.unwrap();
             let mut request = Vec::new();
@@ -92,16 +95,18 @@ fn devtools_is_read_from_json_version_over_plain_http() {
                 .unwrap_or_default()
                 .to_owned();
             let body = r#"{"Browser":"Chrome/158","webSocketDebuggerUrl":"ws://127.0.0.1:1/devtools/browser/abc"}"#;
-            let answer = if first.starts_with("GET /json/version HTTP/1.0") {
+            let answer = if first == "GET /json/version HTTP/1.1" {
                 format!(
                     "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
                     body.len()
                 )
             } else {
-                "HTTP/1.1 404 Not Found\r\n\r\n".to_owned()
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_owned()
             };
             let _ = stream.write_all(answer.as_bytes());
+            open.push(stream);
         }
+        thread::sleep(Duration::from_secs(10));
     });
     assert_eq!(
         devtools_websocket(port).unwrap(),

@@ -112,7 +112,8 @@ pub(super) fn await_ready(
     }
 }
 
-/// `GET path` on the loopback, as plain HTTP/1.0 so the body is not chunked.
+/// `GET path` on the loopback. HTTP/1.1, since Chromium's DevTools server refuses HTTP/1.0;
+/// the body is read to its `Content-Length`, because the server may keep the connection open.
 pub(super) fn http_get(port: u16, path: &str) -> io::Result<String> {
     let patience = Duration::from_secs(2);
     let mut stream =
@@ -121,10 +122,10 @@ pub(super) fn http_get(port: u16, path: &str) -> io::Result<String> {
     stream.set_write_timeout(Some(patience))?;
     // In one piece: a server that answers and closes after the first bytes it reads must not
     // find the rest of the request unread, which would reset the connection under the answer.
-    let request = format!("GET {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\r\n");
+    let request =
+        format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
     stream.write_all(request.as_bytes())?;
-    let mut text = String::new();
-    stream.take(1 << 20).read_to_string(&mut text)?;
+    let text = read_answer(&mut stream)?;
     let (head, body) = text
         .split_once("\r\n\r\n")
         .ok_or_else(|| io::Error::other("not an HTTP answer"))?;
@@ -139,6 +140,41 @@ pub(super) fn http_get(port: u16, path: &str) -> io::Result<String> {
         )));
     }
     Ok(body.to_owned())
+}
+
+/// An HTTP answer up to the end of its body: the `Content-Length` bytes after the head, or
+/// everything until the server closes when it gives no length.
+fn read_answer(stream: &mut TcpStream) -> io::Result<String> {
+    const LIMIT: usize = 1 << 20;
+    let mut raw = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        if let Some(at) = raw.windows(4).position(|four| four == b"\r\n\r\n") {
+            let head = String::from_utf8_lossy(&raw[..at]);
+            let length = head.lines().find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                name.trim()
+                    .eq_ignore_ascii_case("content-length")
+                    .then(|| value.trim().parse::<usize>().ok())
+                    .flatten()
+            });
+            if let Some(end) = length.map(|length| at + 4 + length)
+                && raw.len() >= end
+            {
+                raw.truncate(end);
+                break;
+            }
+        }
+        let read = stream.read(&mut chunk)?;
+        if read == 0 {
+            break;
+        }
+        raw.extend_from_slice(&chunk[..read]);
+        if raw.len() > LIMIT {
+            return Err(io::Error::other("the answer is too long"));
+        }
+    }
+    Ok(String::from_utf8_lossy(&raw).into_owned())
 }
 
 /// The browser-level websocket of DevTools on `port`, from `/json/version`.
