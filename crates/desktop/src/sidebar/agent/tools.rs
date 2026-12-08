@@ -1,31 +1,24 @@
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 use serde_json::Value;
 use sid_harness::{ports::ToolPort, resource::ResourceKind, tools::Tool};
 
-use super::session::Channel;
 use crate::{
     clock::{self, CurrentTime},
     private_data::{RecordKind, Store},
-    services::{Action, Output, notion_session},
+    services::{Action, Output},
 };
 
 pub(super) struct Tools {
     store: Option<Store>,
     targets: HashMap<String, Target>,
-    /// The person's own Notion session, when the profile holds one (`session.rs`).
-    notion: Option<Arc<Channel>>,
     /// When the task these tools are for began, which the clock tool says along with the time.
     began: CurrentTime,
-    /// The same moment for Notion, which lets a run take back what it wrote since and nothing older.
-    notion_run: notion_session::Run,
 }
 
 enum Target {
     Google(String, &'static str),
     Mcp(String, String),
-    /// A tool of the signed-in Notion session, by its name.
-    Notion(String),
     /// The computer's clock (`getCurrentTime`).
     Clock,
 }
@@ -37,27 +30,12 @@ pub(super) fn has_connected(tools: &[Tool]) -> bool {
     tools.iter().any(|tool| tool.id != clock::TOOL_ID)
 }
 
-/// How a Notion tool is titled for the person, by its name.
-fn notion_title(name: &str) -> &'static str {
-    match name {
-        "notion_search" => "Notion · search pages",
-        "notion_page" => "Notion · read a page",
-        "notion_query" => "Notion · read database rows",
-        "notion_create_page" => "Notion · create a page",
-        "notion_insert" => "Notion · add to a page",
-        "notion_replace" => "Notion · change what was written",
-        _ => "Notion",
-    }
-}
-
 impl Tools {
     pub(super) fn catalog(store: Option<Store>) -> Result<(Self, Vec<Tool>), String> {
         let mut tools = Self {
             store,
             targets: HashMap::new(),
-            notion: None,
             began: clock::get_current_time(),
-            notion_run: notion_session::Run::begun_now(),
         };
         let mut catalog = Vec::new();
         let Some(store) = &tools.store else {
@@ -97,11 +75,6 @@ impl Tools {
                     }
                 }
                 RecordKind::Mcp if row.enabled => {
-                    // A connection that stands in for a site's pages says which (`Server::reaches`).
-                    let reaches = match store.entry(&row.id) {
-                        Ok(Some(crate::private_data::Record::Mcp(server))) => server.reaches(),
-                        _ => Vec::new(),
-                    };
                     for (index, name) in row.tools.into_iter().enumerate() {
                         let id = format!("mcp-{}-{index}", row.id);
                         let title = format!("{} · {name}", row.title);
@@ -122,7 +95,7 @@ impl Tools {
                             title,
                             description,
                             kind: ResourceKind::Mcp,
-                            reaches: reaches.clone(),
+                            reaches: Vec::new(),
                         });
                     }
                 }
@@ -130,54 +103,6 @@ impl Tools {
             }
         }
         Ok((tools, catalog))
-    }
-}
-
-/// A Notion answer as the model reads it. A page's Markdown comes as it is, after its fields, rather than
-/// as a JSON string full of escapes. Nothing of it is cut: a write's answer holds the page as it was read back,
-/// whole, since what the page holds against what was written is what the readback is for (a readback that was
-/// kept to its first 1200 characters could not show a difference after them).
-fn present(reply: &Value) -> Result<String, String> {
-    let mut fields = reply.clone();
-    let body = fields
-        .as_object_mut()
-        .and_then(|fields| fields.remove("markdown"))
-        .and_then(|markdown| markdown.as_str().map(str::to_owned));
-    let head = serde_json::to_string_pretty(&fields)
-        .map_err(|_| "Could not read the Notion response.".to_owned())?;
-    Ok(match body {
-        Some(markdown) => format!("{head}\n\nMarkdown of the page:\n{markdown}"),
-        None => head,
-    })
-}
-
-impl Tools {
-    /// Adds the tools of the person's signed-in Notion session, which need no token, store or setup:
-    /// the session is the profile's own, and `channel` makes the calls from a hidden page.
-    pub(super) fn with_notion_session(&mut self, channel: Arc<Channel>) -> Vec<Tool> {
-        self.notion = Some(channel);
-        notion_session::catalog()
-            .into_iter()
-            .map(|(name, details)| {
-                let id = format!("notion-session-{}", name.trim_start_matches("notion_"));
-                let mut description = details.description;
-                if let Some(schema) = &details.input_schema {
-                    description.push_str(&format!(" Input schema: {schema}"));
-                }
-                let title = notion_title(&name).to_owned();
-                self.targets.insert(id.clone(), Target::Notion(name));
-                Tool {
-                    id,
-                    title,
-                    description,
-                    kind: ResourceKind::App,
-                    reaches: notion_session::SITES
-                        .iter()
-                        .map(|site| (*site).to_owned())
-                        .collect(),
-                }
-            })
-            .collect()
     }
 }
 
@@ -202,39 +127,18 @@ impl Tools {
 
 impl ToolPort for Tools {
     fn approved_read(&self, tool: &Tool) -> bool {
-        if matches!(self.targets.get(&tool.id), Some(Target::Clock)) {
-            return true;
-        }
-        if let Some(Target::Notion(name)) = self.targets.get(&tool.id) {
-            // Reads of the person's own pages through their own session need no question; a write asks.
-            return self.notion.is_some() && notion_session::is_read(name);
-        }
-        let (Some(store), Some(Target::Mcp(id, name))) = (&self.store, self.targets.get(&tool.id))
-        else {
-            return false;
-        };
-        matches!(store.entry(id), Ok(Some(crate::private_data::Record::Mcp(server))) if server.approved_read(name))
+        // The clock reads nothing of the person's; a call of a connected app or server asks first.
+        matches!(self.targets.get(&tool.id), Some(Target::Clock))
     }
 
-    fn writes(&self, tool: &Tool) -> bool {
-        // A tool of the person's own Notion session that is not a read creates or adds something: it is the one a call asks about first
-        // (`approved_read`), and the one the request is asked about once, at the start, when it writes (`Agent::offer_tool_grant`).
-        matches!(self.targets.get(&tool.id), Some(Target::Notion(name)) if !notion_session::is_read(name))
+    fn writes(&self, _tool: &Tool) -> bool {
+        false
     }
 
     fn call(&self, tool: &Tool, arguments: Value) -> Result<String, String> {
         if let Some(Target::Clock) = self.targets.get(&tool.id) {
             // It takes no arguments, and whatever the model sends with the call is left unread.
             return Ok(clock::tool_answer(Some(&self.began)));
-        }
-        if let Some(Target::Notion(name)) = self.targets.get(&tool.id) {
-            let channel = self
-                .notion
-                .as_ref()
-                .ok_or("The signed-in Notion session is unavailable in this run.")?;
-            let reply =
-                notion_session::call_in(channel.as_ref(), name, &arguments, &self.notion_run)?;
-            return present(&reply);
         }
         let store = self
             .store
@@ -255,7 +159,7 @@ impl ToolPort for Tools {
                 tool: name.clone(),
                 arguments,
             },
-            Some(Target::Notion(_) | Target::Clock) | None => {
+            Some(Target::Clock) | None => {
                 return Err("The tool is unavailable in this run.".into());
             }
         };
@@ -270,5 +174,3 @@ impl ToolPort for Tools {
 mod clock_tests;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod rehearsal;

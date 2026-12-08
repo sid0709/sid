@@ -402,7 +402,7 @@ fn token(text: &str, at: usize, depth: usize) -> Option<(Token<'_>, usize)> {
             .unwrap_or(rest.len());
         let address = rest[..end].trim_end_matches(['.', ',', ';', ':', '!', '?', ')']);
         return (address.len() > "https://".len())
-            .then(|| (Token::Address(address), address.len()));
+            .then_some((Token::Address(address), address.len()));
     }
     None
 }

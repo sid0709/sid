@@ -68,7 +68,7 @@ pub(in crate::pages::settings) const GROUPS: &[(&str, &[Entry])] = &[
                 "Connected Apps",
                 "link",
                 "Accounts Sid may use for you, such as mail and calendars.",
-                "connect connected apps accounts sign in gmail google mail email calendar events notion github slack permissions oauth disconnect"
+                "connect connected apps accounts sign in gmail google mail email calendar events github slack permissions oauth disconnect"
             ),
             entry!(
                 "plugins",

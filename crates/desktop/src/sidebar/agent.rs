@@ -8,7 +8,6 @@ mod options;
 mod pictures;
 mod scheduled;
 mod search;
-mod session;
 mod tabs;
 mod talk;
 #[cfg(test)]
@@ -78,10 +77,6 @@ pub(crate) enum Event {
     OpenResearch(Vec<String>, Sender<PageReply>),
     ResearchPage(usize, PageRequest, Sender<PageReply>),
     CloseResearch,
-    /// An API call made from a hidden page of a site the profile is signed in to.
-    Session(engine_cef::SessionCall, Sender<PageReply>),
-    /// The names and domains, never the values, of the cookies the run's storage sends to some addresses.
-    SessionCookies(Vec<String>, Sender<PageReply>),
     CursorWorld(i64),
     Progress(String),
     /// What the run is held up by, as the header shows it while it lasts; none when the wait is over.
@@ -135,7 +130,6 @@ pub(crate) struct Run {
     pub tab: TabId,
     tab_set: Option<tabs::RunTabs>,
     research: Vec<(TabId, String)>,
-    session: Option<session::Hidden>,
     started: Instant,
     cursor_world: Option<i64>,
     pressed_mouse: Option<Value>,
@@ -178,7 +172,6 @@ impl Run {
                     Err("Stopped.".into())
                 } else {
                     job(&hub, goal, chat, &preferences, store, kit)
-                        .map(|job| session::attach(job, &window))
                         .and_then(|job| conduct::conduct(job, &window))
                 };
                 let _ = window.events.send(Event::Finished(result));
@@ -188,7 +181,6 @@ impl Run {
             tab,
             tab_set: Some(tabs::RunTabs::new(tab)),
             research: Vec::new(),
-            session: None,
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,
@@ -222,7 +214,6 @@ impl Run {
     pub(crate) fn cleanup(mut self, engine: &mut Engine, tabs: &mut Tabs) {
         self.cancelled.store(true, Ordering::Release);
         self.close_research(engine);
-        self.close_session(engine);
         if let Some(mut mouse) = self.pressed_mouse.take() {
             mouse["type"] = json!("mouseReleased");
             mouse["buttons"] = json!(0);
@@ -279,10 +270,6 @@ impl Run {
 
     pub(crate) fn research_owns(&self, tab: TabId) -> bool {
         self.research.iter().any(|(id, _)| *id == tab)
-            || self
-                .session
-                .as_ref()
-                .is_some_and(|hidden| hidden.tab == tab)
     }
 
     fn close_research(&mut self, engine: &mut Engine) {
@@ -343,8 +330,6 @@ impl Run {
                 }
             }
             Event::CloseResearch => self.close_research(engine),
-            Event::Session(call, reply) => return self.session_call(call, reply, engine, tabs),
-            Event::SessionCookies(urls, reply) => engine.cookie_names(self.tab, &urls, reply),
             Event::Tabs(reply) => {
                 let list = self
                     .tab_set

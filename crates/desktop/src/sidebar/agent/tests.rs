@@ -157,8 +157,6 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             | Event::OpenResearch(_, _)
             | Event::ResearchPage(_, _, _)
             | Event::CloseResearch
-            | Event::Session(_, _)
-            | Event::SessionCookies(_, _)
             | Event::ResearchPreload(_) => {
                 panic!("unexpected browser event for a start-page mission")
             }

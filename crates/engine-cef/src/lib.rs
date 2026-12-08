@@ -27,7 +27,7 @@ mod offscreen;
 
 pub use automation::{
     AnnotateRequest, FileTarget, LimitRequest, PageInteraction, PageReply, PageRequest,
-    SessionCall, TranslationRequest,
+    TranslationRequest,
 };
 pub use client::set_custom_shortcuts;
 pub use devtools::DevToolsPanel;

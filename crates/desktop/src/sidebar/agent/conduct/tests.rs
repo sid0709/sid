@@ -61,32 +61,6 @@ fn the_router_is_offered_what_the_connected_apps_can_do() {
 }
 
 #[test]
-fn the_signed_in_notion_session_is_offered_as_a_tool_that_asks_first_for_a_write() {
-    let tool = |id: &str| Tool {
-        id: id.into(),
-        title: "Notion · read a page".into(),
-        description: "Reads a page".into(),
-        kind: ResourceKind::App,
-        reaches: Vec::new(),
-    };
-    let lines = offer(&[tool("notion-session-page"), tool("notion-session-search")]);
-    // One line for the session, however many tools it has, and it ends as a line that may change
-    // something does: the router then offers the route to a request for exactly that.
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert!(
-        lines[0].contains("Notion") && lines[0].contains("no page opened"),
-        "{lines:?}"
-    );
-    assert!(lines[0].ends_with(route::ASKS_FIRST), "{lines:?}");
-    // An app tool that is not one the router knows offers nothing: the session is told by its id.
-    assert_eq!(
-        offer(&[tool("mcp-3-0")]).len(),
-        0,
-        "an App tool that is not a known app offers nothing"
-    );
-}
-
-#[test]
 fn each_run_gets_a_folder_of_its_own_with_the_task() {
     let temp = tempfile::tempdir().unwrap();
     let (folder, name) = run_folder(temp.path(), "Find the hours").unwrap();
@@ -136,13 +110,13 @@ fn a_request_read_while_the_run_went_on_is_told_to_it_and_the_question_for_its_w
     let (sent, got) = mpsc::channel();
     let mut journey = Journey::default();
     journey.sheet = Some(got);
-    let mut task = Task::new("Do the task and write it up in Notion");
+    let mut task = Task::new("Do the task and write it up in my docs");
     task.tools = vec![Tool {
-        id: "notion-session-insert".into(),
-        title: "Notion · add to a page".into(),
+        id: "docs-insert".into(),
+        title: "Docs · add to a page".into(),
         description: String::new(),
         kind: ResourceKind::App,
-        reaches: vec!["notion.so".into()],
+        reaches: vec!["docs.example".into()],
     }];
     let agent = sid_harness::run::Agent::new(Default::default(), Box::new(Quiet));
     let id = agent.start(task, Default::default());
@@ -150,7 +124,7 @@ fn a_request_read_while_the_run_went_on_is_told_to_it_and_the_question_for_its_w
     assert!(journey.apply_sheet(&agent, &id, &Writes).is_none());
     assert!(journey.sheet.is_some());
     sent.send(Ok(sid_harness::intake::Sheet {
-        start_url: Some("https://www.notion.so/".into()),
+        start_url: Some("https://docs.example/".into()),
         requirements: vec!["The closing line is at the top of the record page".into()],
         writes: true,
         ..Default::default()
@@ -159,7 +133,7 @@ fn a_request_read_while_the_run_went_on_is_told_to_it_and_the_question_for_its_w
     let offer = journey
         .apply_sheet(&agent, &id, &Writes)
         .expect("the request writes with a tool that reaches the site");
-    assert_eq!(offer.grants, vec!["notion-session-insert"]);
+    assert_eq!(offer.grants, vec!["docs-insert"]);
     assert!(journey.sheet.is_none());
     assert!(journey.apply_sheet(&agent, &id, &Writes).is_none());
 
@@ -171,13 +145,13 @@ fn a_request_read_while_the_run_went_on_is_told_to_it_and_the_question_for_its_w
         let (sent, got) = mpsc::channel();
         let mut journey = Journey::default();
         journey.sheet = Some(got);
-        let mut task = Task::new("Read my plan in Notion");
+        let mut task = Task::new("Read my plan in my docs");
         task.tools = vec![Tool {
-            id: "notion-session-insert".into(),
-            title: "Notion · add to a page".into(),
+            id: "docs-insert".into(),
+            title: "Docs · add to a page".into(),
             description: String::new(),
             kind: ResourceKind::App,
-            reaches: vec!["notion.so".into()],
+            reaches: vec!["docs.example".into()],
         }];
         let id = agent.start(task, Default::default());
         sent.send(read).unwrap();
