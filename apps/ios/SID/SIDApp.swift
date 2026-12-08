@@ -5,13 +5,25 @@ struct SIDApp: App {
     @StateObject private var store = BrowserStore()
     @Environment(\.scenePhase) private var phase
 
+    /// `-sidAgentDemo <key>` on the command line opens one screen of the agent design demo instead of the browser:
+    /// `xcrun simctl launch booted org.sid.browser -sidAgentDemo ms-choose`.
+    private static let agentDemoKey: String? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-sidAgentDemo"), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }()
+
     var body: some Scene {
         WindowGroup {
-            BrowserView()
-                .environmentObject(store)
-                .preferredColorScheme(store.preferredScheme)
-                .onOpenURL { store.handleIncoming($0) }
-                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { store.handleActivity($0) }
+            if let key = Self.agentDemoKey {
+                AgentDemoView(scene: AgScene.of(key), onClose: {})
+            } else {
+                BrowserView()
+                    .environmentObject(store)
+                    .preferredColorScheme(store.preferredScheme)
+                    .onOpenURL { store.handleIncoming($0) }
+                    .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { store.handleActivity($0) }
+            }
         }
         .commands { BrowserCommands(store: store) }
         .backgroundTask(.appRefresh(AccountController.backgroundIdentifier)) {

@@ -5,6 +5,7 @@ struct TabSwitcher: View {
     @EnvironmentObject private var store: BrowserStore
     let onClose: () -> Void
     @State private var confirmCloseAll = false
+    @State private var showAgent = false
 
     private let columns = [GridItem(.adaptive(minimum: 160), spacing: 14)]
 
@@ -12,9 +13,14 @@ struct TabSwitcher: View {
         let state = store.state
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("", selection: Binding(get: { state.privateMode }, set: { store.setPrivateMode($0) })) {
-                    Text(t("tabs_switch_regular", Int(state.normalCount))).tag(false)
-                    Text(t("tabs_switch_private", Int(state.privateCount))).tag(true)
+                // 0 regular, 1 private, 2 agent: the agent segment opens its own screen and never stays selected
+                Picker("", selection: Binding(
+                    get: { state.privateMode ? 1 : 0 },
+                    set: { if $0 == 2 { showAgent = true } else { store.setPrivateMode($0 == 1) } }
+                )) {
+                    Text(t("tabs_switch_regular", Int(state.normalCount))).tag(0)
+                    Text(t("tabs_switch_private", Int(state.privateCount))).tag(1)
+                    Text(t("tabs_switch_agent")).tag(2)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
@@ -89,6 +95,9 @@ struct TabSwitcher: View {
                 Text(tplural(
                     state.privateMode ? "tabs_close_all_private_message" : "tabs_close_all_message", state.tabs.count
                 ))
+            }
+            .fullScreenCover(isPresented: $showAgent) {
+                AgentDemoView(scene: .home, onClose: { showAgent = false })
             }
         }
     }

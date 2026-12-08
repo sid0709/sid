@@ -10,6 +10,7 @@
 "address_search_typed" = "Search for %1$@";
 "address_secure" = "Secure connection";
 "address_switch_to_tab" = "Switch to tab · %1$@";
+"agent_demo_label" = "Sid Agent demo";
 "app_name" = "Sid";
 "browser_back" = "Back";
 "browser_copied" = "Copied";
@@ -365,5 +366,6 @@
 "tabs_move_to_start" = "Move to start";
 "tabs_new_tab_title" = "New tab";
 "tabs_reopen_closed" = "Reopen closed tab";
+"tabs_switch_agent" = "Agent";
 "tabs_switch_private" = "Private %1$lld";
 "tabs_switch_regular" = "Tabs %1$lld";

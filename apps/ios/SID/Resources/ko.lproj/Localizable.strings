@@ -10,6 +10,7 @@
 "address_search_typed" = "%1$@ 검색";
 "address_secure" = "보안 연결";
 "address_switch_to_tab" = "탭으로 전환 · %1$@";
+"agent_demo_label" = "Sid 에이전트 데모";
 "app_name" = "Sid";
 "browser_back" = "뒤로";
 "browser_copied" = "복사했습니다";
@@ -365,5 +366,6 @@
 "tabs_move_to_start" = "맨 앞으로 이동";
 "tabs_new_tab_title" = "새 탭";
 "tabs_reopen_closed" = "닫은 탭 다시 열기";
+"tabs_switch_agent" = "에이전트";
 "tabs_switch_private" = "시크릿 %1$lld";
 "tabs_switch_regular" = "탭 %1$lld";
