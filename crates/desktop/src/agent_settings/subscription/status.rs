@@ -46,6 +46,7 @@ pub(crate) fn probe(subscription: Subscription) -> Status {
         unset: subscription.keys(),
         set: subscription.quiet(),
         answered: None,
+        silence: None,
         timeout: Duration::from_secs(20),
     });
     match (done, subscription) {

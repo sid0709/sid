@@ -9,7 +9,7 @@ use std::{
     process::{Command, Stdio},
     sync::{
         Arc, Condvar, Mutex, MutexGuard,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -69,6 +69,10 @@ pub(super) struct Call<'a> {
     /// waited for to end: Claude Code went on for about 2.4 s after its answer (a summary of the
     /// turn, then what it reports of the call), and every step of a run waited for that.
     pub answered: Option<fn(&str) -> bool>,
+    /// How long it may write nothing before it is taken to have stopped. A model call that streams
+    /// writes many times a second; one that wrote its start and then nothing for 180 s, and answered
+    /// the same prompt in 5 s when asked again, cost a run its end.
+    pub silence: Option<Duration>,
     pub timeout: Duration,
 }
 
@@ -77,6 +81,8 @@ enum Ended {
     Exited(bool),
     /// It wrote its answer and was stopped after `AFTER_ANSWER`, or ended of itself in that time.
     Answered,
+    /// It wrote nothing for this long and was stopped.
+    Stalled(Duration),
     TimedOut,
 }
 
@@ -98,6 +104,12 @@ pub(super) enum Trouble {
         stdout: Vec<u8>,
         stderr: String,
     },
+    /// Killed after it wrote nothing for `quiet`: a call that may answer when it is made again.
+    Stalled {
+        quiet: Duration,
+        stdout: Vec<u8>,
+        stderr: String,
+    },
 }
 
 impl fmt::Display for Trouble {
@@ -106,6 +118,9 @@ impl fmt::Display for Trouble {
             Self::Start(error) => write!(f, "it could not be started: {error}"),
             Self::TooSlow { limit, .. } => {
                 write!(f, "it did not answer within {} seconds", limit.as_secs())
+            }
+            Self::Stalled { quiet, .. } => {
+                write!(f, "it wrote nothing for {} seconds", quiet.as_secs())
             }
         }
     }
@@ -144,9 +159,22 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
         }
     });
     let answered = Arc::new(AtomicBool::new(false));
-    let out = gather(child.stdout.take(), call.answered, answered.clone());
-    let err = gather(child.stderr.take(), None, answered.clone());
+    // When it last wrote on its output, in milliseconds from its start.
+    let started = Instant::now();
+    let wrote_at = Arc::new(AtomicU64::new(0));
+    let out = gather(
+        child.stdout.take(),
+        call.answered,
+        answered.clone(),
+        Some((started, wrote_at.clone())),
+    );
+    let err = gather(child.stderr.take(), None, answered.clone(), None);
     let deadline = Instant::now() + call.timeout;
+    let quiet = || {
+        started
+            .elapsed()
+            .saturating_sub(Duration::from_millis(wrote_at.load(Ordering::Relaxed)))
+    };
     let mut answered_at: Option<Instant> = None;
     let ended = loop {
         match child.try_wait() {
@@ -159,6 +187,11 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
                     break Ended::Answered;
                 }
                 thread::sleep(Duration::from_millis(15));
+            }
+            Ok(None) if call.silence.is_some_and(|silence| quiet() >= silence) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break Ended::Stalled(call.silence.unwrap_or_default());
             }
             Ok(None) if Instant::now() >= deadline => {
                 let _ = child.kill();
@@ -176,7 +209,7 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
     // A program stopped after its answer may leave a child of its own holding the pipes: what came
     // until then is taken, and the pipes are not waited on.
     let (stdout, stderr) = match ended {
-        Ended::Answered => (out.so_far(), err.so_far()),
+        Ended::Answered | Ended::Stalled(_) => (out.so_far(), err.so_far()),
         _ => (out.whole(), err.whole()),
     };
     let stderr = String::from_utf8_lossy(&stderr).into_owned();
@@ -189,6 +222,11 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
         // The answer is whole: what the program would have done after it is no part of the call.
         Ended::Answered => Ok(Finished {
             success: true,
+            stdout,
+            stderr,
+        }),
+        Ended::Stalled(quiet) => Err(Trouble::Stalled {
+            quiet,
             stdout,
             stderr,
         }),
@@ -317,10 +355,12 @@ impl Gathered {
 }
 
 /// Reads a pipe to its end, and raises `answered` as soon as a whole line of it passes `test`.
+/// With `beat`, when it last read anything is written there, in milliseconds from the instant given.
 fn gather<R: Read + Send + 'static>(
     pipe: Option<R>,
     test: Option<fn(&str) -> bool>,
     answered: Arc<AtomicBool>,
+    beat: Option<(Instant, Arc<AtomicU64>)>,
 ) -> Gathered {
     let bytes = Arc::new(Mutex::new(Vec::new()));
     let kept = bytes.clone();
@@ -332,6 +372,9 @@ fn gather<R: Read + Send + 'static>(
             match pipe.read(&mut chunk) {
                 Ok(0) => break,
                 Ok(read) => {
+                    if let Some((since, at)) = &beat {
+                        at.store(since.elapsed().as_millis() as u64, Ordering::Relaxed);
+                    }
                     // Kept before it is looked at: a line that says the answer came is in `bytes` when it is said.
                     lock(&kept).extend_from_slice(&chunk[..read]);
                     let Some(test) = test else { continue };
@@ -355,139 +398,4 @@ fn gather<R: Read + Send + 'static>(
 }
 
 #[cfg(all(test, unix))]
-mod tests {
-    use super::*;
-
-    fn shell(script: &str, input: &str, timeout: Duration) -> Result<Finished, Trouble> {
-        run(Call {
-            program: Path::new("/bin/sh"),
-            args: vec!["-c".into(), script.into()],
-            input: input.as_bytes().to_vec(),
-            folder: &std::env::temp_dir(),
-            unset: &[],
-            set: &[("SID_TEST_SET", "yes")],
-            answered: Some(|line| line == "answered"),
-            timeout,
-        })
-    }
-
-    #[test]
-    fn a_program_that_has_answered_is_not_waited_for_and_sees_what_the_call_sets() {
-        let started = Instant::now();
-        let done = shell(
-            "echo \"$SID_TEST_SET\"; echo answered; sleep 30",
-            "",
-            Duration::from_secs(20),
-        )
-        .unwrap();
-        assert!(
-            started.elapsed() < Duration::from_secs(5),
-            "{:?}",
-            started.elapsed()
-        );
-        assert!(done.success);
-        assert_eq!(String::from_utf8_lossy(&done.stdout), "yes\nanswered\n");
-    }
-
-    #[test]
-    fn what_goes_in_comes_out_and_the_error_stream_is_kept_apart() {
-        let done = shell("cat; echo trouble >&2", "hello", Duration::from_secs(20)).unwrap();
-        assert!(done.success);
-        assert_eq!(String::from_utf8_lossy(&done.stdout), "hello");
-        assert_eq!(done.stderr.trim(), "trouble");
-    }
-
-    #[test]
-    fn a_failing_program_says_so() {
-        let done = shell("echo oops >&2; exit 3", "", Duration::from_secs(20)).unwrap();
-        assert!(!done.success);
-        assert_eq!(done.stderr.trim(), "oops");
-    }
-
-    #[test]
-    fn a_slow_program_is_killed_at_the_limit() {
-        let started = Instant::now();
-        let slow = shell("exec sleep 30", "", Duration::from_millis(200));
-        assert!(matches!(slow, Err(Trouble::TooSlow { .. })));
-        assert!(started.elapsed() < Duration::from_secs(10));
-    }
-
-    #[test]
-    fn what_a_program_gave_up_on_had_written_is_said_in_a_few_words() {
-        let nothing = shell("exec sleep 30", "", Duration::from_millis(200));
-        let Err(Trouble::TooSlow { stdout, stderr, .. }) = nothing else {
-            panic!("it should have been given up on");
-        };
-        assert_eq!(heard(&stdout, &stderr), " It had written nothing.");
-        let events = br#"{"type":"system","subtype":"init"}
-{"type":"system","subtype":"thinking_tokens"}
-{"type":"system","subtype":"thinking_tokens"}
-{"type":"system","subtype":"api_retry","attempt":3,"error_status":529}
-"#;
-        assert_eq!(
-            heard(events, "  \nsome warning\n"),
-            " It had written: system:init, system:thinking_tokens x2, system:api_retry (attempt 3, status 529); on its error stream: \"some warning\"."
-        );
-        // Not events: the last line, clipped; and only an error stream.
-        assert_eq!(
-            heard(b"loading...\nstill loading\n", ""),
-            " It had written: \"still loading\"."
-        );
-        assert_eq!(
-            heard(b"", "no tty"),
-            " It had written nothing but \"no tty\" on its error stream."
-        );
-        // Only the last events are named.
-        let many: String = (0..12)
-            .map(|n| format!("{{\"type\":\"e{n}\"}}\n"))
-            .collect();
-        let said = heard(many.as_bytes(), "");
-        assert!(said.starts_with(" It had written: ... e4, e5"), "{said}");
-        assert!(said.ends_with("e11."), "{said}");
-    }
-
-    #[test]
-    fn a_program_that_is_not_there_is_a_trouble_to_start() {
-        let missing = run(Call {
-            program: Path::new("/nonexistent/sid-test-program"),
-            args: Vec::new(),
-            input: Vec::new(),
-            folder: &std::env::temp_dir(),
-            unset: &[],
-            set: &[],
-            answered: None,
-            timeout: Duration::from_secs(5),
-        });
-        assert!(matches!(missing, Err(Trouble::Start(_))));
-    }
-
-    #[test]
-    fn what_the_call_unsets_the_program_does_not_see() {
-        let call = |unset: &'static [&'static str]| {
-            run(Call {
-                program: Path::new("/bin/sh"),
-                args: vec!["-c".into(), "printf '%s' \"${HOME-unset}\"".into()],
-                input: Vec::new(),
-                folder: &std::env::temp_dir(),
-                unset,
-                set: &[],
-                answered: None,
-                timeout: Duration::from_secs(20),
-            })
-            .unwrap()
-        };
-        assert_eq!(String::from_utf8_lossy(&call(&["HOME"]).stdout), "unset");
-    }
-
-    #[test]
-    fn the_path_the_program_runs_with_starts_at_its_own_folder() {
-        let done = shell("printf '%s' \"$PATH\"", "", Duration::from_secs(20)).unwrap();
-        assert!(!done.stdout.is_empty());
-        let first = String::from_utf8_lossy(&done.stdout)
-            .split(':')
-            .next()
-            .map(str::to_owned)
-            .unwrap();
-        assert_eq!(first, "/bin");
-    }
-}
+mod tests;

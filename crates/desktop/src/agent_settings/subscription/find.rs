@@ -142,6 +142,7 @@ fn from_shell(program: &str) -> Option<PathBuf> {
         unset: &[],
         set: &[],
         answered: None,
+        silence: None,
         timeout: std::time::Duration::from_secs(5),
     })
     .ok()?;

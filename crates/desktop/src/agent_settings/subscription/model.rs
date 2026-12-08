@@ -22,6 +22,13 @@ use super::{
 /// How long a call waits for the program before it gives up: the harness's own limit for one
 /// request, and the program has more to start than a request has.
 pub(crate) const CALL_LIMIT: Duration = Duration::from_secs(180);
+/// How long Claude Code may write nothing before a call is taken to have stopped. It streams the
+/// answer as it comes, many times a second; the longest wait measured was the first token of a step
+/// (2 to 4 s). A call that stopped is made once more: one that wrote its start and then nothing for
+/// 180 s answered the same prompt in 4 to 5 s each time it was asked again.
+const SILENCE: Duration = Duration::from_secs(45);
+/// How many times a call is made when the ones before it stopped.
+const STALLED_TRIES: u32 = 2;
 
 /// What a program answered.
 pub(super) struct Reply {
@@ -43,6 +50,8 @@ pub(crate) struct CliModel {
     program: Option<PathBuf>,
     /// Whether a call that failed in a way that may pass is asked again.
     retries: bool,
+    /// How long Claude Code may write nothing (`SILENCE`).
+    silence: Duration,
 }
 
 impl CliModel {
@@ -100,6 +109,7 @@ impl CliModel {
             timeout,
             program: None,
             retries: true,
+            silence: SILENCE,
         }
     }
 
@@ -112,6 +122,12 @@ impl CliModel {
     #[cfg(test)]
     pub(super) fn with_program(mut self, program: &Path) -> Self {
         self.program = Some(program.to_path_buf());
+        self
+    }
+
+    #[cfg(test)]
+    pub(super) fn with_silence(mut self, silence: Duration) -> Self {
+        self.silence = silence;
         self
     }
 
@@ -146,18 +162,27 @@ impl CliModel {
     fn claude(&self, program: &Path, prompt: &Prompt, folder: &Path) -> Result<Reply, Error> {
         let system = folder.join("system.txt");
         fs::write(&system, &prompt.system).map_err(|error| local(&error))?;
-        let done = process::run(Call {
-            program,
-            args: claude::arguments(self.model.as_deref(), self.effort, &system),
-            input: claude::input(&prompt.pieces),
-            folder,
-            unset: self.subscription.keys(),
-            set: self.subscription.quiet(),
-            answered: Some(claude::answered),
-            timeout: self.timeout,
-        })
-        .map_err(|trouble| self.trouble(&trouble))?;
-        claude::reply(&done)
+        let mut tries = 0;
+        loop {
+            tries += 1;
+            let done = process::run(Call {
+                program,
+                args: claude::arguments(self.model.as_deref(), self.effort, &system),
+                input: claude::input(&prompt.pieces),
+                folder,
+                unset: self.subscription.keys(),
+                set: self.subscription.quiet(),
+                answered: Some(claude::answered),
+                silence: Some(self.silence),
+                timeout: self.timeout,
+            });
+            match done {
+                // It stopped writing partway: the prompt is not why, so it is asked again, whether or not this model asks again
+                // after other troubles.
+                Err(Trouble::Stalled { .. }) if tries < STALLED_TRIES => continue,
+                done => return claude::reply(&done.map_err(|trouble| self.trouble(&trouble))?),
+            }
+        }
     }
 
     fn codex(&self, program: &Path, prompt: &Prompt, folder: &Path) -> Result<Reply, Error> {
@@ -179,6 +204,7 @@ impl CliModel {
                 unset: self.subscription.keys(),
                 set: self.subscription.quiet(),
                 answered: None,
+                silence: None,
                 timeout: self.timeout,
             })
             .map_err(|trouble| self.trouble(&trouble))?;
@@ -203,7 +229,7 @@ impl CliModel {
 
     fn trouble(&self, trouble: &Trouble) -> Error {
         let (kind, heard) = match trouble {
-            Trouble::TooSlow { stdout, stderr, .. } => {
+            Trouble::TooSlow { stdout, stderr, .. } | Trouble::Stalled { stdout, stderr, .. } => {
                 (ErrorKind::Transport, process::heard(stdout, stderr))
             }
             Trouble::Start(_) => (ErrorKind::BadRequest, String::new()),
@@ -258,214 +284,4 @@ impl Model for CliModel {
 }
 
 #[cfg(all(test, unix))]
-mod tests {
-    use super::*;
-    use sid_harness::ports::{Message, Role};
-    use std::os::unix::fs::PermissionsExt;
-
-    /// A program that stands in for `claude`: it reads the message from its input, and answers
-    /// as Claude Code does in `stream-json`. `body` is the shell that decides what it says.
-    fn program(dir: &Path, name: &str, body: &str) -> PathBuf {
-        let path = dir.join(name);
-        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-        path
-    }
-
-    fn model_with(subscription: Subscription, program: &Path) -> CliModel {
-        CliModel::new(
-            subscription,
-            "anthropic/claude-sonnet-5.5",
-            "none",
-            Duration::from_secs(30),
-        )
-        .with_program(program)
-    }
-
-    fn request() -> ModelRequest {
-        ModelRequest {
-            messages: vec![
-                Message {
-                    role: Role::System,
-                    text: "Say ok.".into(),
-                    ..Message::default()
-                },
-                Message {
-                    role: Role::User,
-                    text: "Go.".into(),
-                    images: vec!["data:image/png;base64,iVBORw0KGgo=".into()],
-                    ..Message::default()
-                },
-            ],
-            ..ModelRequest::default()
-        }
-    }
-
-    #[test]
-    fn a_call_runs_the_program_and_reads_the_answer_it_gives() {
-        let temp = tempfile::tempdir().unwrap();
-        // It checks what it was given: the model, the system file and a picture in the message.
-        let stand_in = program(
-            temp.path(),
-            "claude",
-            r#"
-model=""; system=""
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --model) model="$2"; shift;;
-    --system-prompt-file) system="$(cat "$2")"; shift;;
-  esac
-  shift
-done
-input="$(cat)"
-case "$input" in *'"type":"image"'*) seen=picture;; *) seen=none;; esac
-printf '%s\n' '{"type":"result","is_error":false,"result":"model='"$model"' system='"$system"' '"$seen"'","usage":{"input_tokens":5,"output_tokens":2},"modelUsage":{"claude-sonnet-5-5":{}}}'
-"#,
-        );
-        let model = model_with(Subscription::Claude, &stand_in);
-        let answer = model.complete(request()).unwrap();
-        assert_eq!(
-            answer.content,
-            "model=claude-sonnet-5-5 system=Say ok. picture"
-        );
-        assert_eq!(answer.model, "claude-sonnet-5-5");
-        assert_eq!(answer.usage.input_tokens, 5);
-        assert_eq!(answer.finish_reason, "stop");
-        assert_eq!(answer.attempts, 1);
-        assert_eq!(model.name(), "claude-sonnet-5-5");
-    }
-
-    #[test]
-    fn a_program_that_is_signed_out_says_so_and_is_asked_only_once() {
-        let temp = tempfile::tempdir().unwrap();
-        let counter = temp.path().join("count");
-        let stand_in = program(
-            temp.path(),
-            "claude",
-            &format!(
-                r#"
-echo x >> "{}"
-cat > /dev/null
-printf '%s\n' '{{"type":"result","is_error":true,"api_error_status":401,"result":"Invalid API key · Please run /login"}}'
-"#,
-                counter.display()
-            ),
-        );
-        let model = model_with(Subscription::Claude, &stand_in);
-        let error = model.complete(request()).err().unwrap();
-        assert_eq!(error.kind, ErrorKind::BadRequest);
-        assert!(error.message.contains("claude auth login"));
-        assert_eq!(fs::read_to_string(&counter).unwrap().lines().count(), 1);
-    }
-
-    #[test]
-    fn a_model_asked_once_is_not_asked_again_when_it_is_too_slow() {
-        let temp = tempfile::tempdir().unwrap();
-        let counter = temp.path().join("count");
-        let stand_in = program(
-            temp.path(),
-            "claude",
-            &format!("echo x >> \"{}\"\nexec sleep 30", counter.display()),
-        );
-        let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_millis(300))
-            .once_only()
-            .with_program(&stand_in);
-        let error = model.complete(request()).err().unwrap();
-        assert_eq!(error.kind, ErrorKind::Transport);
-        assert_eq!(fs::read_to_string(&counter).unwrap().lines().count(), 1);
-    }
-
-    /// Asks the real Claude Code, signed in on this computer, to read a picture and answer in
-    /// JSON. It spends a few tokens of the person's plan, so it runs only when asked:
-    /// `cargo test -p desktop live_claude -- --ignored`.
-    #[test]
-    #[ignore = "starts the real program and spends a few tokens of the plan"]
-    fn live_claude_reads_a_picture_and_answers_in_json() {
-        use base64::{Engine, engine::general_purpose::STANDARD};
-        let mut png = Vec::new();
-        image::RgbImage::from_pixel(32, 32, image::Rgb([220, 30, 30]))
-            .write_to(&mut io::Cursor::new(&mut png), image::ImageFormat::Png)
-            .unwrap();
-        let model = CliModel::new(
-            Subscription::Claude,
-            "haiku",
-            "none",
-            Duration::from_secs(120),
-        );
-        let answer = model
-            .complete(ModelRequest {
-                messages: vec![
-                    Message {
-                        role: Role::System,
-                        text: "You answer with only one JSON object, like {\"color\":\"blue\"}."
-                            .into(),
-                        ..Message::default()
-                    },
-                    Message {
-                        role: Role::User,
-                        text: "What is the main color of this picture?".into(),
-                        images: vec![format!("data:image/png;base64,{}", STANDARD.encode(&png))],
-                        ..Message::default()
-                    },
-                ],
-                ..ModelRequest::default()
-            })
-            .unwrap();
-        eprintln!("{answer:?}");
-        assert!(
-            answer.content.to_lowercase().contains("red"),
-            "{}",
-            answer.content
-        );
-        assert!(answer.usage.input_tokens > 0);
-        assert!(answer.model.starts_with("claude"), "{}", answer.model);
-    }
-
-    /// A call of 2026-12-08 waited 180 s for Claude Code and was told only that it had: what the program had printed was thrown away
-    /// with it, and with it whether it had started, was retrying or had said nothing at all.
-    #[test]
-    fn a_program_that_is_given_up_on_says_what_it_had_written() {
-        let temp = tempfile::tempdir().unwrap();
-        let stand_in = program(
-            temp.path(),
-            "claude",
-            r#"[ "$1" = "warm" ] && exit 0
-printf '%s\n' '{"type":"system","subtype":"init"}'
-printf '%s\n' '{"type":"system","subtype":"api_retry","attempt":2,"max_retries":10,"error_status":529,"retry_delay_ms":4000}'
-echo "overloaded, waiting" >&2
-exec sleep 30"#,
-        );
-        // The first start of a file that was just written can take the system a long while (it looks at it first), and the program is to
-        // have said its words before the limit: it is started once before, to get that over.
-        std::process::Command::new(&stand_in)
-            .arg("warm")
-            .status()
-            .unwrap();
-        let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_secs(2))
-            .once_only()
-            .with_program(&stand_in);
-        let error = model.complete(request()).err().unwrap();
-        assert_eq!(error.kind, ErrorKind::Transport);
-        assert!(error.message.contains("did not answer within 2 seconds"), "{}", error.message);
-        assert!(
-            error.message.contains(
-                "It had written: system:init, system:api_retry (attempt 2/10, status 529, wait 4000 ms); on its error stream: \"overloaded, waiting\"."
-            ),
-            "{}",
-            error.message
-        );
-    }
-
-    #[test]
-    fn a_program_that_never_answers_is_given_up_on() {
-        let temp = tempfile::tempdir().unwrap();
-        let stand_in = program(temp.path(), "claude", "exec sleep 30");
-        let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_millis(300))
-            .with_program(&stand_in);
-        let started = Instant::now();
-        let error = model.complete(request()).err().unwrap();
-        assert_eq!(error.kind, ErrorKind::Transport);
-        assert!(error.message.contains("did not answer"));
-        assert!(started.elapsed() < Duration::from_secs(60));
-    }
-}
+mod tests;

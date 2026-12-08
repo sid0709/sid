@@ -41,6 +41,8 @@ pub(super) fn arguments(model: Option<&str>, effort: &str, system_file: &Path) -
         "--output-format",
         "stream-json",
         "--verbose",
+        // The answer as it streams, many lines a second: a call that stops writing is seen to have stopped (`process::run`).
+        "--include-partial-messages",
         "--effort",
     ]
     .map(OsString::from)
@@ -349,6 +351,7 @@ mod tests {
             "--disable-slash-commands",
             "--strict-mcp-config",
             "stream-json",
+            "--include-partial-messages",
         ] {
             assert!(
                 args.iter().any(|arg| arg == flag),
