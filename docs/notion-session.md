@@ -57,10 +57,31 @@ Nothing of this is written for Notion: a connected tool declares the sites whose
 | End check (`gate::completion`) | The checker is shown what the tools returned, and a requirement that names a step on the way is met when what the step was for is reached, by whatever way. |
 | Stall limits (`run::look`) | A step that calls a tool is no stalled page: a run that read through tools was once ended as "the page did not change for 6 steps". The same call asked for again and again is told at the third time and ends the run at the fifth. |
 
-`notion_search` shares its twenty results among the spaces it asks (a large space once filled the list and
-the space with the target was never searched), takes `space` (a name or an ID, case and apostrophe style
-ignored) when the work belongs to one space, and asks an empty query by last edited with a direction
+`notion_search` shares its results among the spaces it asks, one from each in turn (a large space once filled
+the list and the space with the target was never searched), takes `space` (a name or an ID, case and apostrophe
+style ignored) when the work belongs to one space, and asks an empty query by last edited with a direction
 (a live workspace refused the field without one), then by relevance.
+
+## What a tool returns is not cut
+
+A run was given 17 of the 25 rows of a list of 33 (the answer was cut at 8000 characters, and the line that said
+the list went on was in the part that was cut), and read a second time to find the one row it needed. How much
+of an answer is wanted is for the tool and the model to say; the harness sets no size on it, and gives it whole
+to the model and to the checks (`sid-harness` `engine/tools.rs`). What the tools below read is not cut either:
+
+| Read | Before | Now |
+| --- | --- | --- |
+| A page (`notion_page`) | 48,000 characters, 2,000 blocks, 8 rounds of children | 4,000,000 characters, 20,000 blocks, 64 rounds: ceilings against a loop in the data, not sizes a person writes to. A page that reaches one says it was cut (`truncated`). |
+| Rows (`notion_query`) | 25, or 100 with a filter | 100 are asked for, then 1,000, then 10,000, each only while the database has more than the last answer held (`total`, `hasMore`). A request that Notion refuses leaves the rows already read, and a note says how many (`Only the first N rows were read`); it comes before the rows, since the end of a long answer is what a cut takes. 100 is what a live run read. 1,000 and 10,000 are **not verified** live. |
+| Search (`notion_search`) | 20 results in all | 100 are asked of each space, and 20 (what a live workspace answered) when Notion refuses that; the list is not cut. 100 is **not verified** live. |
+
+What a provider cannot take is the one limit left, and it is not guessed at: when the model's provider says the
+request does not fit (Anthropic's "prompt is too long", the "maximum context length" of OpenAI and OpenRouter, the
+context window of Claude Code and Codex, all read as `ErrorKind::ContextWindow`), the run folds its history, and
+then cuts the longest answer of a tool to 40,000 characters and then to 4,000, with a line that says how long it
+was and to ask the tool for less. What the history keeps of that look is the cut, so that the next one fits at
+once. The spaces a search asks stay at six (the answer lists all the spaces, so a run can name one), and a page
+written is still cut at 500 blocks (`parse.rs`): those are not reads.
 
 ## A tool that fails is no end of the work
 
@@ -101,7 +122,7 @@ read out of the web app's own scripts, which its service worker keeps in the bro
 tests write into (`notion_session/tests/sim.rs`) knows the web app's requests only, so a write that goes
 elsewhere is answered with 404 there too.
 
-Not yet run live: the write itself under its right name (creating a page, inserting a section, the table
+Not yet run live: a `limit` above 100 for `queryCollection` and for `search` (see "What a tool returns is not cut"), the write itself under its right name (creating a page, inserting a section, the table
 blocks and rows), the properties view of a database row, and `lastEdited` with a direction. The shapes for
 `loadPageChunk`, `syncRecordValuesMain`, `getRecordValues` and `queryCollection` follow the maintained
 open-source client `notion-client`; the rest are from memory of Notion's web app. Each lives in a small

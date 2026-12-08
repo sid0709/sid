@@ -158,6 +158,10 @@ fn failure(said: &str, status: Option<u64>) -> Error {
         );
     }
     let text = clip(said.trim());
+    // A prompt that is too long for the model is a kind of its own: the run shortens it and asks again (`run::model_step`).
+    if Error::says_prompt_too_long(said) {
+        return Error::new(ErrorKind::ContextWindow, text);
+    }
     if status == Some(429) || has(&["usage limit", "limit reached", "rate limit", "quota"]) {
         return Error::new(
             ErrorKind::BadRequest,
@@ -286,6 +290,21 @@ mod tests {
         let busy =
             r#"{"type":"result","is_error":true,"api_error_status":529,"result":"Overloaded"}"#;
         assert!(reply(&done(busy, "", false)).err().unwrap().is_retryable());
+    }
+
+    /// A prompt that is too long for the model was a failed request with nothing to be done, and so were the fold of the history and the
+    /// cut of an answer too long to take in, which a run does when the provider says so.
+    #[test]
+    fn a_prompt_that_is_too_long_is_a_kind_of_failure_of_its_own() {
+        let long = r#"{"type":"result","is_error":true,"api_error_status":400,"result":"Prompt is too long"}"#;
+        let error = reply(&done(long, "", true)).err().unwrap();
+        assert_eq!(error.kind, ErrorKind::ContextWindow, "{error}");
+        assert!(!error.is_retryable());
+        let api = r#"{"type":"result","is_error":true,"api_error_status":400,"result":"API Error: 400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 215000 tokens > 200000 maximum\"}}"}"#;
+        assert_eq!(reply(&done(api, "", true)).err().unwrap().kind, ErrorKind::ContextWindow);
+        // A refusal for another reason, and a plan's limit, are what they were.
+        let other = r#"{"type":"result","is_error":true,"api_error_status":400,"result":"Invalid request"}"#;
+        assert_eq!(reply(&done(other, "", true)).err().unwrap().kind, ErrorKind::BadRequest);
     }
 
     #[test]

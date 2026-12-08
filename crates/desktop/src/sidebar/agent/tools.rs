@@ -67,13 +67,13 @@ impl Tools {
                             "Gmail",
                             "gmail",
                             "Gmail",
-                            "Read five recent inbox messages. Takes no arguments.",
+                            "Read the recent inbox messages, the newest first, as many as 500: who each is from, when, the subject and the start of what it says. Takes no arguments.",
                         ),
                         (
                             "Calendar",
                             "calendar",
                             "Google Calendar",
-                            "Read upcoming calendar events. Takes no arguments.",
+                            "Read the upcoming calendar events, the soonest first, as many as 2,500: when each starts and what it is called. Takes no arguments.",
                         ),
                     ] {
                         if row.detail.split(" · ").any(|value| value == scope) {
@@ -129,26 +129,16 @@ impl Tools {
     }
 }
 
-/// The most of a readback's Markdown a write's answer repeats: the answer says whether it was verified, and
-/// the model reads the page itself to see more.
-const READBACK_CHARS: usize = 1200;
-
 /// A Notion answer as the model reads it. A page's Markdown comes as it is, after its fields, rather than
-/// as a JSON string full of escapes: the run keeps only the first part of a long answer, so every
-/// character of the page counts.
+/// as a JSON string full of escapes. Nothing of it is cut: a write's answer holds the page as it was read back,
+/// whole, since what the page holds against what was written is what the readback is for (a readback that was
+/// kept to its first 1200 characters could not show a difference after them).
 fn present(reply: &Value) -> Result<String, String> {
     let mut fields = reply.clone();
     let body = fields
         .as_object_mut()
         .and_then(|fields| fields.remove("markdown"))
         .and_then(|markdown| markdown.as_str().map(str::to_owned));
-    if let Some(markdown) = fields["readback"]["markdown"].as_str().map(str::to_owned)
-        && markdown.chars().count() > READBACK_CHARS
-    {
-        let kept: String = markdown.chars().take(READBACK_CHARS).collect();
-        let more = markdown.chars().count() - READBACK_CHARS;
-        fields["readback"]["markdown"] = Value::String(format!("{kept}… ({more} more characters)"));
-    }
     let head = serde_json::to_string_pretty(&fields)
         .map_err(|_| "Could not read the Notion response.".to_owned())?;
     Ok(match body {

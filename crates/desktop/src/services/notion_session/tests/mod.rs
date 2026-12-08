@@ -11,6 +11,7 @@ mod read;
 mod render;
 mod robust;
 mod search;
+mod spaces;
 pub(crate) mod sim;
 
 use serde_json::Value;

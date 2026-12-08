@@ -102,7 +102,7 @@ fn a_pages_markdown_comes_as_it_is_after_its_fields() {
 }
 
 #[test]
-fn an_answer_with_no_markdown_is_its_fields_and_a_long_readback_is_cut() {
+fn an_answer_with_no_markdown_is_its_fields_and_a_long_readback_is_kept_whole() {
     let plain = json!({"results": [{"id": "a", "title": "T"}], "next_cursor": null});
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&present(&plain).unwrap()).unwrap(),
@@ -114,12 +114,7 @@ fn an_answer_with_no_markdown_is_its_fields_and_a_long_readback_is_cut() {
     let fields: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(fields["verified"], true);
     assert_eq!(fields["readback"]["tables"], 1);
-    let kept = fields["readback"]["markdown"].as_str().unwrap();
-    assert!(
-        kept.contains("more characters)") && kept.len() < 1400,
-        "{}",
-        kept.len()
-    );
+    assert_eq!(fields["readback"]["markdown"], write["readback"]["markdown"]);
 }
 
 const PAGE: &str = "01234567-89ab-cdef-0123-456789abcdef";
