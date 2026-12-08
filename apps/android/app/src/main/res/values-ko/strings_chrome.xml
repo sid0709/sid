@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 폰의 막대: 주소 알약의 메뉴와 쓸기, 도구줄 길게 누르기, 막대 위치. -->
+<resources>
+    <string name="chrome_copy_address">주소 복사</string>
+    <string name="chrome_share">공유</string>
+    <string name="chrome_paste_go">붙여넣고 이동</string>
+    <string name="chrome_swipe_new_tab">+ 새 탭</string>
+    <string name="chrome_new_private_tab">새 시크릿 탭</string>
+    <string name="chrome_close_tab">이 탭 닫기</string>
+    <string name="chrome_reopen_tab">닫은 탭 다시 열기</string>
+    <string name="chrome_tab_closed">탭을 닫았습니다</string>
+    <string name="chrome_undo">실행 취소</string>
+    <string name="chrome_no_earlier">이전 페이지가 없어요</string>
+    <string name="chrome_no_later">앞으로 갈 페이지가 없어요</string>
+
+    <string name="settings_bar_heading">주소창</string>
+    <string name="settings_bar_bottom">아래, 버튼 위</string>
+    <string name="settings_bar_top">위</string>
+    <string name="settings_hide_on_scroll">스크롤할 때 막대 숨기기</string>
+    <string name="settings_hide_on_scroll_summary">읽는 동안 막대가 사라지고 위로 스크롤하면 돌아옵니다</string>
+</resources>

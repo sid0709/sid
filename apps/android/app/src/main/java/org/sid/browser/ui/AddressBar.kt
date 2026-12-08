@@ -1,9 +1,14 @@
 package org.sid.browser.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,19 +31,32 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.max
 import org.sid.browser.R
 import uniffi.sid_mobile.MobileSecurity
 
@@ -59,6 +77,10 @@ internal fun AddressBar(
     onStopEditing: () -> Unit,
     onReloadOrStop: () -> Unit,
     modifier: Modifier = Modifier,
+    pill: Boolean = false,
+    progress: Int? = null,
+    gestures: Modifier? = null,
+    slide: PillSlide? = null,
 ) {
     Surface(
         shape = RoundedCornerShape(28.dp),
@@ -67,8 +89,122 @@ internal fun AddressBar(
     ) {
         if (editing) {
             EditingField(field, onFieldChange, onSubmit, onStopEditing)
+        } else if (pill) {
+            PillField(host, security, loading, progress, gestures, slide, onStartEditing, onReloadOrStop)
         } else {
             ClosedField(host, security, loading, onStartEditing, onReloadOrStop)
+        }
+    }
+}
+
+/** The pill while a swipe moves between tabs: how far the finger has gone, and the name of the tab coming in. */
+internal class PillSlide(val x: Float, val ghost: String, val ghostIsNew: Boolean)
+
+/**
+ * The closed pill of a phone: the lock at one end, the reload button at the other and the host between them,
+ * centred. The middle takes the pill's gestures; a line along the bottom shows how far the page has loaded.
+ */
+@Composable
+private fun PillField(
+    host: String,
+    security: MobileSecurity,
+    loading: Boolean,
+    progress: Int?,
+    gestures: Modifier?,
+    slide: PillSlide?,
+    onStartEditing: () -> Unit,
+    onReloadOrStop: () -> Unit,
+) {
+    var width by remember { mutableFloatStateOf(1f) }
+    val editLabel = stringResource(R.string.address_edit)
+    val middle = gestures?.semantics {
+        role = Role.Button
+        onClick(label = editLabel) {
+            onStartEditing()
+            true
+        }
+    } ?: Modifier.clickable(onClickLabel = editLabel, role = Role.Button, onClick = onStartEditing)
+    Box(Modifier.fillMaxWidth().height(48.dp)) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(46.dp).clickable(role = Role.Button, onClick = onStartEditing),
+                contentAlignment = Alignment.Center,
+            ) { SecurityMark(security) }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clipToBounds()
+                    .onSizeChanged { size -> width = max(1f, size.width.toFloat()) }
+                    .then(middle),
+                contentAlignment = Alignment.Center,
+            ) {
+                val reached = if (slide == null) 0f else (abs(slide.x) / (width * 0.55f)).coerceIn(0f, 1f)
+                Row(
+                    Modifier.graphicsLayer {
+                        translationX = slide?.x ?: 0f
+                        alpha = 1f - reached * 0.9f
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (security == MobileSecurity.NOT_SECURE) {
+                        Text(
+                            stringResource(R.string.address_not_secure),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 1,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                    }
+                    Text(
+                        text = host.ifEmpty { stringResource(R.string.address_hint) },
+                        fontSize = 15.5.sp,
+                        fontWeight = if (host.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
+                        color = when {
+                            host.isEmpty() -> MaterialTheme.colorScheme.onSurfaceVariant
+                            security == MobileSecurity.NOT_SECURE -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (slide != null && slide.ghost.isNotEmpty()) {
+                    Text(
+                        text = slide.ghost,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (slide.ghostIsNew) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = slide.x + (if (slide.x < 0f) width else -width) * 0.78f
+                            alpha = reached
+                        },
+                    )
+                }
+            }
+            if (host.isNotEmpty()) {
+                IconButton(onClick = onReloadOrStop, modifier = Modifier.size(46.dp)) {
+                    Icon(
+                        imageVector = if (loading) Icons.Filled.Close else Icons.Filled.Refresh,
+                        contentDescription = stringResource(if (loading) R.string.browser_stop else R.string.browser_reload),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Spacer(Modifier.size(46.dp))
+            }
+        }
+        if (progress != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth(progress.coerceIn(0, 100) / 100f)
+                    .height(3.dp)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
         }
     }
 }
@@ -118,8 +254,7 @@ private fun ClosedField(
 }
 
 @Composable
-private fun SecurityMark(security: MobileSecurity) {
-    val size = Modifier.size(18.dp)
+internal fun SecurityMark(security: MobileSecurity, size: Modifier = Modifier.size(18.dp)) {
     when (security) {
         MobileSecurity.SECURE -> Icon(
             Icons.Filled.Lock,

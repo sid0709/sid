@@ -8,12 +8,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import org.sid.browser.BrowserStore
 import org.sid.browser.R
+import org.sid.browser.ui.ChromePrefs
 import uniffi.sid_mobile.MobileTheme
 import uniffi.sid_mobile.textSizes
 
@@ -35,6 +37,7 @@ internal fun AppearanceSection(store: BrowserStore) {
     val settings = remember(store.settingsVersion) { store.library.settings() }
     val sizes = remember { textSizes() }
     val selectedSize = nearestStep(settings.textSize, sizes)
+    val chrome = ChromePrefs.of(LocalContext.current)
     Column {
         SettingsHeading(stringResource(R.string.settings_theme_heading))
         MobileTheme.entries.forEach { theme ->
@@ -45,6 +48,26 @@ internal fun AppearanceSection(store: BrowserStore) {
                 onSelect = { store.applySettings(store.library.settings().copy(theme = theme)) },
             )
         }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        SettingsHeading(stringResource(R.string.settings_bar_heading))
+        SettingsRadioRow(
+            title = stringResource(R.string.settings_bar_bottom),
+            summary = null,
+            selected = !chrome.barOnTop,
+            onSelect = { chrome.chooseBarOnTop(false) },
+        )
+        SettingsRadioRow(
+            title = stringResource(R.string.settings_bar_top),
+            summary = null,
+            selected = chrome.barOnTop,
+            onSelect = { chrome.chooseBarOnTop(true) },
+        )
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_hide_on_scroll),
+            summary = stringResource(R.string.settings_hide_on_scroll_summary),
+            checked = chrome.hideOnScroll,
+            onCheckedChange = { chrome.chooseHideOnScroll(it) },
+        )
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         SettingsHeading(stringResource(R.string.settings_text_size_heading))
         Text(

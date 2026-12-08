@@ -119,42 +119,6 @@ internal fun TabCountButton(count: Int, onClick: () -> Unit, modifier: Modifier 
     }
 }
 
-/** Back, forward, new tab, tabs and menu along the bottom edge of a phone. */
-@Composable
-internal fun BottomBar(
-    canGoBack: Boolean,
-    canGoForward: Boolean,
-    tabCount: Int,
-    onBack: () -> Unit,
-    onForward: () -> Unit,
-    onNewTab: () -> Unit,
-    onTabs: () -> Unit,
-    onMenu: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(tonalElevation = 3.dp, modifier = modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().height(56.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack, enabled = canGoBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.browser_back))
-            }
-            IconButton(onClick = onForward, enabled = canGoForward) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.browser_forward))
-            }
-            IconButton(onClick = onNewTab) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.common_new_tab))
-            }
-            TabCountButton(count = tabCount, onClick = onTabs)
-            IconButton(onClick = onMenu) {
-                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.browser_menu))
-            }
-        }
-    }
-}
-
 /** A thin bar under the address bar while a page loads. */
 @Composable
 internal fun LoadingBar(percent: Int?, modifier: Modifier = Modifier) {

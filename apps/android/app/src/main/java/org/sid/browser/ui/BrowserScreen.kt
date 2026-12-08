@@ -1,6 +1,7 @@
 package org.sid.browser.ui
 
 import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,12 +28,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -62,6 +66,12 @@ internal fun BrowserScreen(store: BrowserStore) {
     var bookmarkSheet by rememberSaveable { mutableStateOf(false) }
     var sendTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var sizeDialog by rememberSaveable { mutableStateOf(false) }
+    var pillMenu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val prefs = remember { ChromePrefs.of(context) }
+    val chrome = remember { ChromeState() }
+    val scope = rememberCoroutineScope()
+    val swipe = remember(store) { SwipeState(store, scope) }
     var field by remember { mutableStateOf(TextFieldValue("")) }
     val find = store.actions.find
     val customView = store.customView
@@ -101,6 +111,59 @@ internal fun BrowserScreen(store: BrowserStore) {
     BackHandler(enabled = overlay == Overlay.None && find != null) { store.actions.closeFind() }
     BackHandler(enabled = customView != null) { store.leaveCustomView() }
 
+    // The bars of a phone slide away while a page is read; typing an address, a new page or a new tab brings them back.
+    val barsHidden = !wide && chrome.collapsed && !editing && prefs.hideOnScroll
+    LaunchedEffect(tab?.id, tab?.address, prefs.hideOnScroll, editing) { chrome.reveal() }
+    val security = securityOf(store, tab)
+    val pageHost = if (tab == null || tab.isStartPage) "" else displayHost(tab.address).ifEmpty { tab.address }
+    val slide = if (!wide && swipe.kind == SwipeKind.Tabs && swipe.x != 0f) {
+        val ahead = swipe.x < 0f
+        val neighbour = if (ahead) swipe.next else swipe.previous
+        PillSlide(
+            x = swipe.x,
+            ghost = if (neighbour != null) tabLabel(neighbour) else if (ahead) swipeNewTabLabel() else "",
+            ghostIsNew = ahead && neighbour == null,
+        )
+    } else {
+        null
+    }
+    val clipboard = LocalClipboardManager.current
+    val pillGestures = rememberPillGestures(
+        onTap = startEditing,
+        onLongPress = { pillMenu = true },
+        onSideways = { dx -> swipe.dragTabs(dx) },
+        onSidewaysEnd = { dx, velocity, cancelled -> swipe.endTabs(dx, velocity, cancelled) },
+        onUp = { openOverlay(Overlay.Tabs) },
+    )
+    val addressBar: @Composable (Modifier) -> Unit = { barModifier ->
+        Box(barModifier) {
+            AddressBar(
+                host = pageHost,
+                security = security,
+                editing = editing,
+                field = field,
+                loading = tab?.loading == true,
+                onFieldChange = { value -> field = value },
+                onStartEditing = startEditing,
+                onSubmit = submit,
+                onStopEditing = { editing = false },
+                onReloadOrStop = { store.reloadOrStop() },
+                pill = !wide,
+                progress = if (wide) null else tab?.let { current -> store.progress[current.id] },
+                gestures = if (wide) null else pillGestures,
+                slide = slide,
+            )
+            PillMenu(
+                expanded = pillMenu,
+                hasPage = tab != null && !tab.isStartPage,
+                onDismiss = { pillMenu = false },
+                onCopy = { tab?.let { current -> store.actions.copyLink(current.address) } },
+                onShare = { tab?.let { current -> store.actions.shareLink(current.address) } },
+                onPaste = { clipboard.getText()?.text?.takeIf { text -> text.isNotBlank() }?.let(submit) },
+            )
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             if (wide) {
@@ -111,40 +174,30 @@ internal fun BrowserScreen(store: BrowserStore) {
                     onClose = { id -> store.closeTab(id) },
                     onNewTab = { store.openTab() },
                 )
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (wide) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     IconButton(onClick = { store.goBack() }, enabled = tab?.canGoBack == true) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.browser_back))
                     }
                     IconButton(onClick = { store.goForward() }, enabled = tab?.canGoForward == true) {
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.browser_forward))
                     }
-                }
-                AddressBar(
-                    host = if (tab == null || tab.isStartPage) "" else displayHost(tab.address).ifEmpty { tab.address },
-                    security = securityOf(store, tab),
-                    editing = editing,
-                    field = field,
-                    loading = tab?.loading == true,
-                    onFieldChange = { value -> field = value },
-                    onStartEditing = startEditing,
-                    onSubmit = submit,
-                    onStopEditing = { editing = false },
-                    onReloadOrStop = { store.reloadOrStop() },
-                    modifier = Modifier.weight(1f),
-                )
-                if (wide) {
+                    addressBar(Modifier.weight(1f))
                     TabCountButton(count = state.tabs.size, onClick = { openOverlay(Overlay.Tabs) })
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.browser_menu))
                     }
                 }
+                LoadingBar(tab?.let { current -> store.progress[current.id] })
+            } else if (prefs.barOnTop) {
+                SlideBar(visible = !barsHidden, onTop = true) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        addressBar(Modifier.weight(1f))
+                    }
+                }
             }
-            LoadingBar(tab?.let { current -> store.progress[current.id] })
             if (find != null) {
                 FindBar(
                     state = find,
@@ -154,7 +207,15 @@ internal fun BrowserScreen(store: BrowserStore) {
                 )
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                PageArea(store, tab, startEditing, openOverlay)
+                SwipeLayer(
+                    state = swipe,
+                    store = store,
+                    canGoBack = tab?.canGoBack == true,
+                    canGoForward = tab?.canGoForward == true,
+                    edgesEnabled = !wide && !editing && tab?.isStartPage == false,
+                ) {
+                    PageArea(store, tab, startEditing, openOverlay, chrome, prefs)
+                }
                 if (editing) {
                     val rows = rememberSuggestionRows(store, field.text)
                     SuggestionList(
@@ -175,20 +236,64 @@ internal fun BrowserScreen(store: BrowserStore) {
                         },
                     )
                 }
+                if (barsHidden) {
+                    MiniPill(
+                        label = pageHost.ifEmpty { stringResource(R.string.tabs_new_tab_title) },
+                        security = security,
+                        onTop = prefs.barOnTop,
+                        onClick = { chrome.reveal() },
+                    )
+                }
+                ChromeToastHost(chrome)
             }
-            if (!wide && !editing) {
-                BottomBar(
-                    canGoBack = tab?.canGoBack == true,
-                    canGoForward = tab?.canGoForward == true,
-                    tabCount = state.tabs.size,
-                    onBack = { store.goBack() },
-                    onForward = { store.goForward() },
-                    onNewTab = { store.openTab() },
-                    onTabs = { openOverlay(Overlay.Tabs) },
-                    onMenu = { menuOpen = true },
-                )
+            if (!wide && !prefs.barOnTop) {
+                val noEarlier = stringResource(R.string.chrome_no_earlier)
+                val noLater = stringResource(R.string.chrome_no_later)
+                val closedText = stringResource(R.string.chrome_tab_closed)
+                val undoText = stringResource(R.string.chrome_undo)
+                SlideBar(visible = !barsHidden, onTop = false) {
+                    Column {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            addressBar(Modifier.weight(1f))
+                        }
+                        if (!editing) {
+                            PhoneToolbar(
+                                canGoBack = tab?.canGoBack == true,
+                                canGoForward = tab?.canGoForward == true,
+                                tabCount = state.tabs.size,
+                                privateAvailable = store.privateSupported,
+                                canReopen = { store.browser.recentlyClosed().isNotEmpty() },
+                                history = { backStops(store) },
+                                onBack = { if (tab?.canGoBack == true) store.goBack() else chrome.showToast(noEarlier) },
+                                onForward = { if (tab?.canGoForward == true) store.goForward() else chrome.showToast(noLater) },
+                                onNewTab = { store.openTab() },
+                                onTabs = { openOverlay(Overlay.Tabs) },
+                                onMenu = { menuOpen = true },
+                                onGoTo = { offset -> store.actions.goBy(offset) },
+                                onNoHistory = { chrome.showToast(noEarlier) },
+                                onNewPrivateTab = { store.openTab(inPrivate = true) },
+                                onCloseTab = {
+                                    tab?.let { current ->
+                                        store.closeTab(current.id)
+                                        chrome.showToast(closedText, undoText) {
+                                            store.browser.recentlyClosed().firstOrNull()?.let { closed ->
+                                                store.reopenClosedTab(closed.index)
+                                            }
+                                        }
+                                    }
+                                },
+                                onReopenTab = {
+                                    store.browser.recentlyClosed().firstOrNull()?.let { closed ->
+                                        store.reopenClosedTab(closed.index)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
+
 
         OverlayHost(
             store = store,
@@ -262,6 +367,8 @@ private fun PageArea(
     tab: MobileTab?,
     onSearch: () -> Unit,
     onOverlay: (Overlay) -> Unit,
+    chrome: ChromeState,
+    prefs: ChromePrefs,
 ) {
     if (tab == null) {
         Box(Modifier.fillMaxSize())
@@ -301,7 +408,27 @@ private fun PageArea(
                 page.container
             },
             modifier = Modifier.fillMaxSize(),
+            update = { _ ->
+                val density = page.webView.resources.displayMetrics.density
+                page.webView.setOnScrollChangeListener { view, _, y, _, previousY ->
+                    if (prefs.hideOnScroll) {
+                        val content = ((view as WebView).contentHeight * density).toInt()
+                        chrome.scrolled(y, previousY, view.height, content, density)
+                    }
+                }
+            },
         )
+    }
+}
+
+/** The pages behind the one showing, nearest first (at most seven), for the long press on back. */
+internal fun backStops(store: BrowserStore): List<HistoryStop> {
+    val list = store.activePage()?.webView?.copyBackForwardList() ?: return emptyList()
+    val current = list.currentIndex
+    return (current - 1 downTo maxOf(0, current - 7)).mapNotNull { index ->
+        val item = list.getItemAtIndex(index) ?: return@mapNotNull null
+        val host = displayHost(item.url).ifEmpty { item.url }
+        HistoryStop(item.title.orEmpty().ifEmpty { host }, host, index - current)
     }
 }
 
