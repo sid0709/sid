@@ -15,7 +15,7 @@ use super::{
     hidden::{Hidden, Need},
     origin_of, signed_in,
 };
-use crate::services::notion_session::Transport;
+use crate::services::notion_session::{Transport, WRITE_ENDPOINT};
 
 const APP: &str = "https://app.notion.com";
 
@@ -108,14 +108,8 @@ fn a_page_the_person_may_not_see_is_not_taken_for_a_signed_out_browser() {
 #[test]
 fn a_write_notion_took_answers_with_nothing_and_that_is_an_empty_object() {
     let (channel, _seen, _) = window(vec![answer(200, ""), answer(200, "  \n")]);
-    assert_eq!(
-        channel.post("submitTransaction", &json!({})).unwrap(),
-        json!({})
-    );
-    assert_eq!(
-        channel.post("submitTransaction", &json!({})).unwrap(),
-        json!({})
-    );
+    assert_eq!(channel.post(WRITE_ENDPOINT, &json!({})).unwrap(), json!({}));
+    assert_eq!(channel.post(WRITE_ENDPOINT, &json!({})).unwrap(), json!({}));
 }
 
 #[test]
@@ -149,8 +143,11 @@ fn a_busy_read_is_tried_again_and_a_busy_write_never_is() {
 
     // A write that may or may not have been taken is never sent twice: the tool that made it says to look first.
     let (channel, seen, _) = window(vec![answer(503, "{}"), answer(200, "{}")]);
-    let error = channel.post("submitTransaction", &json!({})).unwrap_err();
-    assert!(error.contains("HTTP 503 for submitTransaction"), "{error}");
+    let error = channel.post(WRITE_ENDPOINT, &json!({})).unwrap_err();
+    assert!(
+        error.contains(&format!("HTTP 503 for {WRITE_ENDPOINT}")),
+        "{error}"
+    );
     drop(channel);
     assert_eq!(
         seen.join().unwrap().len(),
@@ -174,6 +171,36 @@ fn an_error_of_notion_is_told_by_its_name_and_message_and_nothing_else_of_the_bo
         !error.contains("SECRET") && !error.contains("debug"),
         "{error}"
     );
+}
+
+#[test]
+fn a_failure_that_carries_no_words_is_told_by_the_shape_of_its_answer() {
+    // The 404 of a request that is no request of the site: its answer may hold nothing at all.
+    let (channel, _s, _) = window(vec![
+        answer(404, ""),
+        answer(404, "<!DOCTYPE html><html><body>Not found</body></html>"),
+        answer(400, r#"{"errorId":"e1","token_v2":"SECRET","status":400}"#),
+        answer(400, "{}"),
+    ]);
+    let empty = channel.post(WRITE_ENDPOINT, &json!({})).unwrap_err();
+    assert_eq!(
+        empty,
+        format!("Notion answered HTTP 404 for {WRITE_ENDPOINT} (empty answer)")
+    );
+    let page = channel.post("loadPageChunk", &json!({})).unwrap_err();
+    assert!(
+        page.contains("HTTP 404 for loadPageChunk (answer is not JSON; starts: <!DOCTYPE html>"),
+        "{page}"
+    );
+    // The keys of the answer are told, never what they hold.
+    let keys = channel.post("search", &json!({})).unwrap_err();
+    assert!(
+        keys.contains("(answer keys: errorId, status, token_v2)"),
+        "{keys}"
+    );
+    assert!(!keys.contains("SECRET"), "{keys}");
+    let none = channel.post("search", &json!({})).unwrap_err();
+    assert!(none.contains("(answer has no message)"), "{none}");
 }
 
 #[test]

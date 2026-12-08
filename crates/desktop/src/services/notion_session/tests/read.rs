@@ -276,7 +276,7 @@ fn six_spaces_are_searched_and_a_strange_answer_is_explained() {
 }
 
 /// A database page, its collection and two rows; the canned answer to `queryCollection`.
-fn tasks() -> (Sim, String, String, String) {
+pub(super) fn tasks() -> (Sim, String, String, String) {
     let sim = Sim::default();
     let (database, collection, view, one, two) = (uid(1), uid(2), uid(3), uid(10), uid(11));
     let mut page = block(&database, "collection_view_page", &uid(99), json!([]), &[]);

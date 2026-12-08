@@ -1,7 +1,7 @@
 //! A small Notion shaped like the one a benchmark was run in, as far as earlier runs showed it: two spaces (a large one full of
 //! unrelated pages, and the one the work is in), a Private tree with the project pages, a board page holding an inline database of
 //! tasks, and under each task row a record page for each of two agents. Search is by words of a title, as Notion's is loose, and the
-//! rest is `Sim`, whose `submitTransaction` really changes what a later read finds.
+//! rest is `Sim`, whose write (`saveTransactionsFanout`) really changes what a later read finds.
 
 use std::{cell::Cell, collections::BTreeMap};
 

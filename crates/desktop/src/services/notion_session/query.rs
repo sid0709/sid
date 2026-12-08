@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 use super::{
     api::{Fetcher, missing, not_visible, query_collection_body},
     args::{notion_id, optional_text, page_url},
-    filter::parse_filter,
+    filter::{Filter, parse_filter},
     records::{Records, block_type},
     richtext::{Stats, title_of, to_markdown},
 };
@@ -51,6 +51,18 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
     let schema = records
         .collection(&collection)
         .map(|collection| collection["schema"].clone());
+    // A filter on a property the database does not have would pass no row, and say nothing: the
+    // run would read the whole list to find out what the properties are called.
+    if let Some(name) = filter.as_ref().and_then(Filter::property)
+        && let Some(names) = schema.as_ref().map(property_names)
+        && !names.is_empty()
+        && !names.iter().any(|known| known.eq_ignore_ascii_case(name))
+    {
+        return Err(format!(
+            "The database has no property \"{name}\". Its properties are: {}. Name one of them in the filter.",
+            names.join(", ")
+        ));
+    }
     let mut rows = Vec::new();
     for row_id in ids.iter().filter_map(Value::as_str) {
         let Some(block) = records.alive_block(row_id) else {
@@ -133,6 +145,17 @@ fn resolve(
         .as_str()
         .ok_or("The database has no view to read its rows through.")?;
     Ok((collection, view.to_owned()))
+}
+
+/// The names a collection gives its properties.
+fn property_names(schema: &Value) -> Vec<String> {
+    schema
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, property)| property["name"].as_str())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// A row's fields by the names its collection gives them, as Markdown text; empty ones left out.

@@ -1,5 +1,7 @@
-//! A small Notion: blocks that `submitTransaction` changes and `loadPageChunk` and
+//! A small Notion: blocks that a write ([`WRITE`]) changes and `loadPageChunk` and
 //! `syncRecordValuesMain` answer from, and canned answers for the rest. It keeps every request.
+//! It knows the requests the web app sends and no others: a request of another name is answered with
+//! HTTP 404, as Notion answered `submitTransaction` in a live run.
 
 use std::{
     cell::{Cell, RefCell},
@@ -9,6 +11,10 @@ use std::{
 use serde_json::{Map, Value, json};
 
 use super::super::Transport;
+
+/// The request that writes, as the web app's own scripts name it (read out of them, 2026-12-08). It is written out here, not
+/// taken from the module under test, so that a module whose write goes elsewhere is told so by the simulation.
+pub(crate) const WRITE: &str = "saveTransactionsFanout";
 
 /// A UUID-shaped ID for fixtures.
 pub(crate) fn uid(number: u32) -> String {
@@ -63,9 +69,9 @@ pub(crate) struct Sim {
     pub chunk_cap: Cell<usize>,
     /// Records come in the older envelope.
     pub old_envelope: Cell<bool>,
-    /// `submitTransaction` answers 200 but does not keep tables or their rows.
+    /// The write answers 200 but does not keep tables or their rows.
     pub drop_tables: Cell<bool>,
-    /// `submitTransaction` answers 200 but keeps the words of a block without its links.
+    /// The write answers 200 but keeps the words of a block without its links.
     pub strip_links: Cell<bool>,
     pub fail_submit: RefCell<Option<String>>,
     /// `listBefore` puts the block at the end instead.
@@ -247,7 +253,7 @@ impl Transport for Sim {
         match endpoint {
             "loadPageChunk" => Ok(self.chunk(body["pageId"].as_str().unwrap_or(""))),
             "syncRecordValuesMain" => Ok(self.sync(body)),
-            "submitTransaction" => self.submit(body),
+            WRITE => self.submit(body),
             "getSpaces" => Ok(self.spaces.borrow().clone()),
             "search" if self.refused_sorts.borrow().iter().any(|field| body["sort"]["field"] == field.as_str()) => {
                 Err("Notion answered HTTP 400 for search: ValidationError: Something went wrong. (400)".into())
@@ -263,7 +269,7 @@ impl Transport for Sim {
                 .borrow()
                 .clone()
                 .ok_or_else(|| "queryCollection: nothing canned".into()),
-            other => Err(format!("unexpected request {other}")),
+            other => Err(format!("Notion answered HTTP 404 for {other} (empty answer)")),
         }
     }
 }

@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use super::{
     create::MARKDOWN,
     run,
-    sim::{Sim, block, uid, workspace},
+    sim::{Sim, WRITE, block, uid, workspace},
 };
 
 fn insert(sim: &Sim, page: &str, markdown: &str, position: &str) -> Result<Value, String> {
@@ -33,7 +33,7 @@ fn content(sim: &Sim, id: &str) -> Vec<String> {
 }
 
 fn ops(sim: &Sim) -> Vec<Value> {
-    sim.requests("submitTransaction")[0]["transactions"][0]["operations"]
+    sim.requests(WRITE)[0]["transactions"][0]["operations"]
         .as_array()
         .unwrap()
         .clone()
@@ -136,12 +136,12 @@ fn the_same_insert_made_again_writes_nothing() {
     );
     assert_eq!(again["verified"], true);
     assert_eq!(again["readback"], first["readback"]);
-    assert_eq!(sim.requests("submitTransaction").len(), 1);
+    assert_eq!(sim.requests(WRITE).len(), 1);
     assert_eq!(sim.blocks.borrow().len(), blocks);
     assert_eq!(content(&sim, &parent), order);
     // The same words at the other end are another section.
     insert(&sim, &parent, "First\n\nSecond", "start").unwrap();
-    assert_eq!(sim.requests("submitTransaction").len(), 2);
+    assert_eq!(sim.requests(WRITE).len(), 2);
     assert_eq!(content(&sim, &parent).len(), 6);
 }
 
@@ -204,5 +204,5 @@ fn an_insert_that_cannot_be_made_is_refused() {
     );
     let error = insert(&sim, &uid(50), "text", "end").unwrap_err();
     assert!(error.contains("visible to this session"), "{error}");
-    assert!(sim.requests("submitTransaction").is_empty());
+    assert!(sim.requests(WRITE).is_empty());
 }

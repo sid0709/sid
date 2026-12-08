@@ -93,6 +93,11 @@ impl Operator {
 }
 
 impl Filter {
+    /// The property the filter names, when it names one.
+    pub(super) fn property(&self) -> Option<&str> {
+        self.property.as_deref()
+    }
+
     /// Whether a row, as its fields by name, passes.
     pub(super) fn passes(&self, fields: &Map<String, Value>) -> bool {
         let wanted = self.text.to_lowercase();

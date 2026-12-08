@@ -6,6 +6,7 @@ mod args;
 mod create;
 mod insert;
 mod markdown;
+mod query;
 mod read;
 mod render;
 mod robust;
@@ -15,7 +16,7 @@ pub(crate) mod sim;
 use serde_json::Value;
 
 use self::sim::Sim;
-use super::{Transport, call};
+use super::{Transport, WRITE_ENDPOINT, call};
 
 /// A tool call against the simulation.
 fn run(sim: &Sim, tool: &str, args: Value) -> Result<Value, String> {
@@ -66,4 +67,35 @@ fn the_catalog_has_the_tools_of_the_official_connection_and_reads_are_marked() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn a_write_goes_to_the_request_the_web_app_sends_and_to_no_other() {
+    // `saveTransactionsFanout` is how the web app's own scripts name the request that writes. The
+    // name this module first used, `submitTransaction`, is none of the web app's: a live run was
+    // answered HTTP 404 for it and wrote nothing, which every write test then missed because the
+    // simulation answered to that name too.
+    assert_eq!(WRITE_ENDPOINT, sim::WRITE);
+    let old = Sim::default()
+        .post("submitTransaction", &serde_json::json!({}))
+        .unwrap_err();
+    assert!(old.contains("HTTP 404"), "{old}");
+
+    let (sim, parent) = sim::workspace();
+    let out = run(
+        &sim,
+        "notion_create_page",
+        serde_json::json!({ "parent_page_id": parent, "title": "T", "markdown": "text" }),
+    )
+    .unwrap();
+    assert_eq!(out["verified"], true);
+    let mut sent: Vec<String> = sim
+        .log
+        .borrow()
+        .iter()
+        .map(|(name, _)| name.clone())
+        .collect();
+    sent.sort();
+    sent.dedup();
+    assert_eq!(sent, ["loadPageChunk", sim::WRITE, "syncRecordValuesMain"]);
 }

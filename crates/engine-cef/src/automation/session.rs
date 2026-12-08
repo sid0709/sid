@@ -161,7 +161,9 @@ mod tests {
     #[test]
     fn an_oversize_request_is_refused() {
         let body = json!({"markdown": "x".repeat(MAX_BODY)});
-        assert!(SessionCall::post("https://app.notion.com", "submitTransaction", &body).is_err());
+        assert!(
+            SessionCall::post("https://app.notion.com", "saveTransactionsFanout", &body).is_err()
+        );
     }
 
     #[test]

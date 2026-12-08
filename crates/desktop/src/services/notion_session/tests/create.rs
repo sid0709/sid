@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use super::super::{Transport, call};
 use super::{
     Canned, run,
-    sim::{SPACE, Sim, block, uid, workspace},
+    sim::{SPACE, Sim, WRITE, block, uid, workspace},
 };
 
 pub(super) const MARKDOWN: &str = "## Findings\n\n| Model | Price |\n|---|---|\n| Air | $1299 |\n\
@@ -38,7 +38,7 @@ fn issues(out: &Value) -> Vec<String> {
 }
 
 fn operations(sim: &Sim) -> Vec<Value> {
-    let submitted = sim.requests("submitTransaction");
+    let submitted = sim.requests(WRITE);
     assert_eq!(submitted.len(), 1, "one transaction per call");
     submitted[0]["transactions"][0]["operations"]
         .as_array()
@@ -71,7 +71,7 @@ fn a_page_is_created_in_one_transaction_and_read_back() {
         format!("https://www.notion.so/{}", page.replace('-', ""))
     );
 
-    let body = &sim.requests("submitTransaction")[0];
+    let body = &sim.requests(WRITE)[0];
     assert!(body["requestId"].as_str().is_some());
     assert_eq!(body["transactions"][0]["spaceId"], SPACE);
     assert_eq!(
@@ -181,7 +181,7 @@ fn the_same_request_made_again_writes_nothing() {
             .unwrap()
             .contains("nothing was written")
     );
-    assert_eq!(sim.requests("submitTransaction").len(), 1);
+    assert_eq!(sim.requests(WRITE).len(), 1);
     assert_eq!(sim.blocks.borrow().len(), blocks);
     let content = sim.block_of(&parent).unwrap()["content"].clone();
     assert_eq!(
@@ -196,7 +196,7 @@ fn the_same_request_made_again_writes_nothing() {
     // Another title or another body is another page.
     let other = create(&sim, &parent, "Report 2", MARKDOWN).unwrap();
     assert_ne!(other["page_id"], first["page_id"]);
-    assert_eq!(sim.requests("submitTransaction").len(), 2);
+    assert_eq!(sim.requests(WRITE).len(), 2);
     assert_eq!(
         sim.block_of(&parent).unwrap()["content"]
             .as_array()
@@ -229,11 +229,7 @@ fn a_write_that_lost_the_table_says_so_and_a_retry_does_not_write_again() {
     sim.drop_tables.set(false);
     let blocks = sim.blocks.borrow().len();
     let retry = create(&sim, &parent, "Report", MARKDOWN).unwrap();
-    assert_eq!(
-        sim.requests("submitTransaction").len(),
-        1,
-        "no second write"
-    );
+    assert_eq!(sim.requests(WRITE).len(), 1, "no second write");
     assert_eq!(sim.blocks.borrow().len(), blocks);
     assert_eq!(retry["already_present"], true);
     assert_eq!(retry["verified"], false);
@@ -300,18 +296,14 @@ fn a_failed_write_asks_to_be_checked_before_it_is_retried_and_changes_nothing() 
         sim.block_of(&parent).unwrap()["content"],
         json!([uid(2), uid(3)])
     );
-    assert_eq!(
-        sim.requests("submitTransaction").len(),
-        1,
-        "never sent again by itself"
-    );
+    assert_eq!(sim.requests(WRITE).len(), 1, "never sent again by itself");
     assert_eq!(sim.requests("loadPageChunk").len(), 0);
 
     // An error that comes back with a 200.
     struct Refuses(Sim);
     impl Transport for Refuses {
         fn post(&self, endpoint: &str, body: &Value) -> Result<Value, String> {
-            if endpoint == "submitTransaction" {
+            if endpoint == WRITE {
                 return Ok(
                     json!({ "errorId": "e1", "name": "ValidationError", "message": "nope" }),
                 );
@@ -323,7 +315,7 @@ fn a_failed_write_asks_to_be_checked_before_it_is_retried_and_changes_nothing() 
     let args = json!({ "parent_page_id": parent, "title": "T", "markdown": "text" });
     let error = call(&Refuses(inner), "notion_create_page", &args).unwrap_err();
     assert!(
-        error.starts_with("submitTransaction answered ValidationError: nope"),
+        error.starts_with(&format!("{WRITE} answered ValidationError: nope")),
         "{error}"
     );
     assert!(error.ends_with("before retrying."), "{error}");
@@ -402,7 +394,7 @@ fn only_a_page_in_reach_takes_a_child() {
         error.starts_with("The page record has no space_id (keys: id, type, parent_id,"),
         "{error}"
     );
-    assert!(sim.requests("submitTransaction").is_empty());
+    assert!(sim.requests(WRITE).is_empty());
 
     let odd = Canned(Ok(json!({ "unexpected": 1 })));
     let args = json!({ "parent_page_id": parent, "title": "T", "markdown": "text" });

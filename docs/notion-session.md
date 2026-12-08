@@ -69,10 +69,25 @@ relevance), `loadPageChunk` (a page read as Markdown), and the hidden page itsel
 `/robots.txt` of the app's own site. The empty-query search with `lastEdited` and no direction was
 refused (HTTP 400), which is why it now sends a direction and falls back to relevance.
 
-Not yet run live: every `submitTransaction` body (creating a page, inserting a section), `queryCollection`
-for a database's rows, the properties view of a database row, and `lastEdited` with a direction. The
-endpoint shapes for `loadPageChunk`, `syncRecordValuesMain`, `getRecordValues` and `queryCollection` follow
-the maintained open-source client `notion-client`; the rest are from memory of Notion's web app. Each lives
-in a small function in `services/notion_session/` and is the first place to look if a live run answers
-with a validation error. A call that gets an unexpected answer reports the endpoint, the HTTP status and
-the names of the answer's top-level keys, never its values.
+A second live run (2026-12-08) read a benchmark's Task List the same way and found `syncRecordValuesMain` and
+`queryCollection` (the rows of a database, with and without a filter) working too: every read answered. Its
+writes all failed. The first write went to `submitTransaction`, which Notion answered with HTTP 404 and an
+answer without words: no request of that name exists in the web app. What the web app sends is
+`saveTransactionsFanout` (also `saveTransactions` for old records and `saveTransactionsMain` for the
+account's own), with the body `{ requestId, transactions: [{ id, spaceId, debug, operations }] }`. That was
+read out of the web app's own scripts, which its service worker keeps in the browser profile
+(`profile-1/Service Worker/CacheStorage`: search the cached `app-*.js` and `76888-*.js` for
+`saveTransactionsFanout`), together with the operations (`set` at `[]` makes a block, `update` edits it,
+`listAfter` and `listBefore` at `["content"]` place it) and the columns a new block must have (`parent_id`,
+`parent_table`, `alive`, `type`, `space_id`). `WRITE_ENDPOINT` names it in one place, and the simulation the
+tests write into (`notion_session/tests/sim.rs`) knows the web app's requests only, so a write that goes
+elsewhere is answered with 404 there too.
+
+Not yet run live: the write itself under its right name (creating a page, inserting a section, the table
+blocks and rows), the properties view of a database row, and `lastEdited` with a direction. The shapes for
+`loadPageChunk`, `syncRecordValuesMain`, `getRecordValues` and `queryCollection` follow the maintained
+open-source client `notion-client`; the rest are from memory of Notion's web app. Each lives in a small
+function in `services/notion_session/` and is the first place to look if a live run answers with a
+validation error. A call that gets an unexpected answer reports the endpoint, the HTTP status and, when
+the answer has no error name and message, only its shape (empty, not JSON, or the names of its top-level
+keys), never its values.

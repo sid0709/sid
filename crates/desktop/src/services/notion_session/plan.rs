@@ -1,10 +1,18 @@
 //! The blocks of one write, planned: each block's ID, the operations that create it and attach
 //! it to its parent, and what a readback must find of it.
 //!
-//! UNVERIFIED: every shape in this file (`submitTransaction`, its operations, the fields of a new
-//! block) is written from memory of what the Notion web app sends. It has NOT been run against a
-//! live workspace. A shape Notion does not accept comes back as an error for the one transaction
-//! a call sends, which then writes nothing.
+//! Evidence for the shapes in this file. A live run (2026-12-08) answered the first write, sent to
+//! `submitTransaction`, with HTTP 404: that is no request of the web app. Read out of the web app's
+//! own scripts (the copy its service worker keeps in the browser profile): a block is written by
+//! `saveTransactionsFanout` with `{ requestId, transactions: [{ id, spaceId, debug, operations }] }`;
+//! an operation is `{ pointer: { table, id, spaceId }, path, command, args }`; a block is made by
+//! `set` at path `[]`, edited by `update`, and put among its parent's children by `listAfter` or
+//! `listBefore` at path `["content"]` with `{ id, after }` or `{ id, before }`; and the columns a
+//! block record must have are `parent_id`, `parent_table`, `alive`, `type` and `space_id`.
+//!
+//! NOT yet run live: the fields of the table blocks and of the rows, and what Notion answers to a
+//! write that it takes. A shape Notion does not accept comes back as an error for the one
+//! transaction a call sends, which then writes nothing.
 
 use serde_json::{Map, Value, json};
 
@@ -68,7 +76,7 @@ impl Writer {
         }
     }
 
-    /// The body of the one `submitTransaction` request that writes everything planned.
+    /// The body of the one write request ([`super::WRITE_ENDPOINT`]) that writes everything planned.
     pub(super) fn transaction(self) -> Value {
         let nonce = self.now.to_string();
         json!({

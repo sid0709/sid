@@ -16,14 +16,12 @@ use engine_cef::{PageReply, SessionCall};
 use serde_json::Value;
 
 use super::super::Event;
-use crate::services::notion_session::Transport;
+use crate::services::notion_session::{Transport, WRITE_ENDPOINT};
 
 /// What the window answers while the hidden page is being made.
 pub(super) const OPENING: &str = "The session page is still opening.";
 /// What a run is stopped with: the same word the browser uses.
 const STOPPED: &str = "Stopped.";
-/// The one endpoint that writes: it is never tried again on its own.
-const WRITE: &str = "submitTransaction";
 /// Answers that mean "not now" rather than "no": tried again for a read.
 const BUSY: [u64; 5] = [429, 500, 502, 503, 504];
 const RETRIES: u32 = 2;
@@ -193,7 +191,8 @@ impl Transport for Channel {
                     return Err(SIGNED_OUT.replace("{status}", "401"));
                 }
                 Trip::Answer { status, text, .. } => {
-                    if BUSY.contains(&status) && endpoint != WRITE && tries < RETRIES {
+                    // The write is the one request never tried again on its own: how far it got is not known.
+                    if BUSY.contains(&status) && endpoint != WRITE_ENDPOINT && tries < RETRIES {
                         tries += 1;
                         self.pause(self.backoff * tries)?;
                         continue;
@@ -211,10 +210,16 @@ impl Transport for Channel {
     }
 }
 
-/// The words of a Notion error (its name and message, never anything else of the body), as ": name: message".
+/// What a failed answer says. A Notion error is told by its name and message, as ": name: message".
+/// An answer without them is told by its shape alone (empty, not JSON, or the names of its keys),
+/// so that a failure that carries no words is still one that can be told apart; its values are
+/// never repeated.
 fn why(text: &str) -> String {
+    if text.trim().is_empty() {
+        return " (empty answer)".into();
+    }
     let Ok(body) = serde_json::from_str::<Value>(text) else {
-        return String::new();
+        return format!(" (answer is not JSON; starts: {})", clip(text, 60));
     };
     let part = |key| {
         body[key]
@@ -226,10 +231,17 @@ fn why(text: &str) -> String {
         .into_iter()
         .flatten()
         .collect();
-    if words.is_empty() {
-        String::new()
-    } else {
-        format!(": {}", clip(&words.join(": "), 200))
+    if !words.is_empty() {
+        return format!(": {}", clip(&words.join(": "), 200));
+    }
+    match body.as_object().filter(|map| !map.is_empty()) {
+        Some(map) => {
+            let mut keys: Vec<&str> = map.keys().map(String::as_str).collect();
+            keys.sort_unstable();
+            keys.truncate(8);
+            format!(" (answer keys: {})", keys.join(", "))
+        }
+        None => " (answer has no message)".into(),
     }
 }
 

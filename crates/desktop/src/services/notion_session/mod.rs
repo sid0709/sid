@@ -43,8 +43,15 @@ use api::Fetcher;
 /// tools (`Tool::reaches` of sid-harness).
 pub(crate) const SITES: [&str; 2] = ["notion.so", "notion.com"];
 
+/// The one request that writes. The web app sends every change to the blocks of a space through
+/// `saveTransactionsFanout`, as `{ requestId, transactions: [...] }` (read out of the web app's own
+/// scripts, 2026-12-08). The name this module first used, `submitTransaction`, is no request of the
+/// web app: a live run answered it with HTTP 404 and nothing was written. A write goes through this
+/// name only, and a transport never sends it twice on its own.
+pub(crate) const WRITE_ENDPOINT: &str = "saveTransactionsFanout";
+
 /// The signed-in browser session. `endpoint` is the bare name of a request under `/api/v3/`
-/// (`loadPageChunk`, `submitTransaction`, …) and `body` its JSON body. The answer is the parsed
+/// (`loadPageChunk`, [`WRITE_ENDPOINT`], …) and `body` its JSON body. The answer is the parsed
 /// JSON body of a 2xx response; anything else is an error with a message fit to show.
 pub(crate) trait Transport {
     fn post(&self, endpoint: &str, body: &Value) -> Result<Value, String>;

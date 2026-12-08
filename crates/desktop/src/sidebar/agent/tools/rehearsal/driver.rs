@@ -159,15 +159,22 @@ pub(super) fn rehearse() {
     catalog.extend(tools.with_notion_session(channel));
     let window = thread::spawn(move || serve(calls, Rehearsal::benchmark()));
 
-    // How the request is routed: the router is shown what the tools let the agent do.
+    // How the request is routed: the router is shown what the tools let the agent do. `SID_REHEARSAL_ROUTE=act` rehearses the
+    // browser's way (the request read into its sheet) when the router would have taken the apps route.
     let offers = conduct::offer(&catalog);
-    let routing =
-        route::classify_asking(&FileDecider(hand.clone()), &goal, &offers, "", false, false)
-            .expect("the router answered");
-    say(format!(
-        "route: {:?} (weights {:?})",
-        routing.route, routing.weights
-    ));
+    let route = if std::env::var("SID_REHEARSAL_ROUTE").as_deref() == Ok("act") {
+        say("route: Act (forced by the rehearsal)".into());
+        Route::Act
+    } else {
+        let routing =
+            route::classify_asking(&FileDecider(hand.clone()), &goal, &offers, "", false, false)
+                .expect("the router answered");
+        say(format!(
+            "route: {:?} (weights {:?})",
+            routing.route, routing.weights
+        ));
+        routing.route
+    };
 
     let options = RunOptions::new(
         ProviderConfig::plan(Subscription::Claude),
@@ -178,7 +185,7 @@ pub(super) fn rehearse() {
     let mut task = options.task(&goal, catalog.clone());
     task.mode = Mode::Dom;
     let model = FileModel(hand.clone());
-    if routing.route != Route::Apps {
+    if route != Route::Apps {
         let sheet = sid_harness::intake::understand_with_tools(
             &model,
             &goal,

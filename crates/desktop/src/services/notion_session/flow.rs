@@ -4,6 +4,7 @@
 use serde_json::{Value, json};
 
 use super::{
+    WRITE_ENDPOINT,
     api::{Fetcher, not_visible},
     args::{notion_id, page_url, required_text},
     ids::derive_id,
@@ -144,16 +145,26 @@ fn space_of(page: &Value) -> Result<String, String> {
 /// it got is not known.
 fn submit(fetcher: &Fetcher<'_>, body: &Value) -> Result<(), String> {
     let response = fetcher
-        .post("submitTransaction", body)
-        .map_err(|error| format!("{error} {RETRY_NOTE}"))?;
+        .post(WRITE_ENDPOINT, body)
+        .map_err(|error| format!("{} {RETRY_NOTE}", sentence(&error)))?;
     if response.get("errorId").is_some() {
         let name = response["name"].as_str().unwrap_or("error");
         let message = response["message"].as_str().unwrap_or("no message");
         return Err(format!(
-            "submitTransaction answered {name}: {message} {RETRY_NOTE}"
+            "{WRITE_ENDPOINT} answered {name}: {message} {RETRY_NOTE}"
         ));
     }
     Ok(())
+}
+
+/// `text` as a sentence: ended with a full stop, so that a note can follow it.
+fn sentence(text: &str) -> String {
+    let text = text.trim_end();
+    if text.ends_with(['.', '!', '?']) {
+        text.to_owned()
+    } else {
+        format!("{text}.")
+    }
 }
 
 struct Outcome<'a> {
