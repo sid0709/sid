@@ -6,8 +6,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import org.sid.browser.BrowserStore
 import org.sid.browser.R
+import org.sid.browser.agent.AgentDemoActivity
 import org.sid.browser.ui.library.BookmarksScreen
 import org.sid.browser.ui.library.DownloadsScreen
 import org.sid.browser.ui.library.HistoryScreen
@@ -65,6 +67,7 @@ private fun FullScreen(onBack: () -> Unit, content: @Composable () -> Unit) {
 private fun TabsOverlay(store: BrowserStore, onClose: () -> Unit) {
     val state = store.state
     val closed = remember(state) { store.browser.recentlyClosed() }
+    val context = LocalContext.current
     TabSwitcher(
         tabs = state.tabs,
         activeId = state.active?.id,
@@ -91,5 +94,6 @@ private fun TabsOverlay(store: BrowserStore, onClose: () -> Unit) {
         },
         onMove = { id, before -> store.moveTab(id, before) },
         onDismiss = onClose,
+        onOpenAgent = { context.startActivity(AgentDemoActivity.intent(context)) },
     )
 }

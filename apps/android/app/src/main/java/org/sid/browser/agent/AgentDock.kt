@@ -76,13 +76,14 @@ internal fun AgentDock(st: AgentState, wide: Boolean, modifier: Modifier = Modif
             .shadow(20.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = .5f), spotColor = Color.Black.copy(alpha = .5f))
             .clip(shape).background(DockGlass, shape).border(1.dp, Ag.LineStrong, shape).padding(6.dp),
     ) {
-        val activeW = maxWidth - 112.dp - 12.dp
+        val total = maxWidth
+        val activeW = total - 112.dp - 12.dp
         val wl by animateDpAsState(if (st.pane == 0) activeW else 56.dp, tween(460, easing = AgEase), label = "dkL")
         val wc by animateDpAsState(if (st.pane == 1) activeW else 56.dp, tween(460, easing = AgEase), label = "dkC")
         val wr by animateDpAsState(if (st.pane == 2) activeW else 56.dp, tween(460, easing = AgEase), label = "dkR")
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!wide) DockItem(wl, st.pane == 0, "sun", "Today", st.todayBadge, false, false) { st.goPane(0) }
-            Center(st, if (wide) maxWidth else wc, active = wide || st.pane == 1, throwing = throwing, catching = catching)
+            Center(st, if (wide) total else wc, active = wide || st.pane == 1, throwing = throwing, catching = catching)
             if (!wide) DockItem(wr, st.pane == 2, "route", "Missions", rightCount, needs, needs && st.pane != 2) { st.goPane(2) }
         }
     }

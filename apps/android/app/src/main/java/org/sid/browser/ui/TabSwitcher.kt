@@ -87,6 +87,7 @@ internal fun TabSwitcher(
     onReopen: (index: UInt) -> Unit,
     onMove: (id: ULong, before: ULong) -> Unit,
     onDismiss: () -> Unit,
+    onOpenAgent: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onDismiss)
@@ -105,6 +106,7 @@ internal fun TabSwitcher(
             privateCount = privateCount,
             privateAvailable = privateAvailable,
             onSetPrivate = onSetPrivate,
+            onOpenAgent = onOpenAgent,
         )
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (tabs.isEmpty()) {
@@ -174,6 +176,7 @@ private fun SwitcherHeader(
     privateCount: Int,
     privateAvailable: Boolean,
     onSetPrivate: (Boolean) -> Unit,
+    onOpenAgent: (() -> Unit)?,
 ) {
     Row(
         modifier = Modifier
@@ -200,6 +203,10 @@ private fun SwitcherHeader(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() },
             )
+        }
+        // The third place of the design: the agent home. It opens a screen of its own rather than switching the grid.
+        if (onOpenAgent != null) {
+            ModeChip(chosen = false, label = stringResource(R.string.tabs_switch_agent), onClick = onOpenAgent)
         }
     }
 }

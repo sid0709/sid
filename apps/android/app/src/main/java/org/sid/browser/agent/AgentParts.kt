@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -30,7 +31,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -89,6 +94,7 @@ internal fun AgBtn(
     size: Float = 13.5f,
     padH: Dp = 14.dp,
     bg: Color? = null,
+    iconSize: Dp = 16.dp,
 ) {
     val fg = when (kind) { BtnKind.Primary -> Color.White; BtnKind.Danger -> Ag.Danger; else -> Ag.Ink }
     val fill = bg ?: if (kind == BtnKind.Primary) Ag.Brand else Ag.Wash
@@ -96,7 +102,7 @@ internal fun AgBtn(
         modifier.height(height).clip(RoundedCornerShape(radius)).background(fill).tap(onClick = onClick).padding(horizontal = padH),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) AgIcon(icon, size = 16.dp, tint = fg)
+        if (icon != null) AgIcon(icon, size = iconSize, tint = fg)
         AgText(label, size = size, weight = 700, color = fg, lh = 1.2f)
     }
 }
@@ -183,3 +189,15 @@ internal fun hostHue(host: String): Float = when (host) {
 
 @Composable
 internal fun FullSize(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) { content() }
+
+/** A line that starts with a few bold words in the ink colour and goes on in [color] (the `<b>` of the prototype's fine print). */
+@Composable
+internal fun Lead(bold: String, rest: String, modifier: Modifier = Modifier, size: Float = 13f, color: Color = Ag.Muted, lh: Float = 1.5f, boldColor: Color = Ag.Ink) {
+    BasicText(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = boldColor, fontWeight = FontWeight.Bold)) { append(bold) }
+            append(rest)
+        },
+        modifier, style = agStyle(size, 400, color, lh),
+    )
+}

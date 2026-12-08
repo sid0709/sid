@@ -5,6 +5,8 @@
     <string name="tabs_new_tab_title">새 탭</string>
     <string name="tabs_switch_regular">탭 %1$d</string>
     <string name="tabs_switch_private">시크릿 %1$d</string>
+    <string name="tabs_switch_agent">에이전트</string>
+    <string name="agent_demo_label">Sid 에이전트 데모</string>
     <string name="tabs_close_tab">%1$s 탭 닫기</string>
     <string name="tabs_move_to_start">맨 앞으로 이동</string>
     <string name="tabs_close_all">모두 닫기</string>

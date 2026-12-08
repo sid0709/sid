@@ -100,5 +100,21 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- The agent home as a design demo (sample data, no logic). It opens from the Agent chip of the tab switcher
+             and has its own launcher icon, so it can be looked at without the browser core. -->
+        <activity
+            android:name=".agent.AgentDemoActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|locale|layoutDirection|fontScale|colorMode"
+            android:exported="true"
+            android:label="@string/agent_demo_label"
+            android:taskAffinity="org.sid.browser.agentdemo"
+            android:theme="@style/Theme.Sid"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

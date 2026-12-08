@@ -72,6 +72,7 @@ internal class AgentState(val scene: Scene) {
     var dragTitle by mutableStateOf<String?>(null)
     var dragAt by mutableStateOf(Offset.Zero)
     var orbRect by mutableStateOf(Rect.Zero)
+    var homeAt by mutableStateOf(Offset.Zero)
     val catching: Boolean get() = dragTitle != null && orbRect.inflate(26f).contains(dragAt)
 
     var toastMsg by mutableStateOf("")
