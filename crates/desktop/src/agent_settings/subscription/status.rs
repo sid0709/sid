@@ -44,6 +44,8 @@ pub(crate) fn probe(subscription: Subscription) -> Status {
         input: Vec::new(),
         folder: &env::temp_dir(),
         unset: subscription.keys(),
+        set: subscription.quiet(),
+        answered: None,
         timeout: Duration::from_secs(20),
     });
     match (done, subscription) {

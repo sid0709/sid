@@ -152,6 +152,8 @@ impl CliModel {
             input: claude::input(&prompt.pieces),
             folder,
             unset: self.subscription.keys(),
+            set: self.subscription.quiet(),
+            answered: Some(claude::answered),
             timeout: self.timeout,
         })
         .map_err(|trouble| self.trouble(&trouble))?;
@@ -175,6 +177,8 @@ impl CliModel {
                 input: codex::input(prompt),
                 folder,
                 unset: self.subscription.keys(),
+                set: self.subscription.quiet(),
+                answered: None,
                 timeout: self.timeout,
             })
             .map_err(|trouble| self.trouble(&trouble))?;

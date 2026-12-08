@@ -9,14 +9,18 @@ impl Browser for TabBrowser {
         loop {
             match self.observe_once(survey) {
                 Ok(mut observation) => {
+                    // The person's own clock beside UTC: a run that writes a time for them read it from a clock tool,
+                    // a step of its own, twice in one run.
                     if let Ok(started) = self
                         .started
                         .format(&time::format_description::well_known::Rfc3339)
                         && let Ok(now) = time::OffsetDateTime::now_utc()
                             .format(&time::format_description::well_known::Rfc3339)
+                        && let Ok(local) = crate::window::local_now()
+                            .format(&time::format_description::well_known::Rfc3339)
                     {
                         observation.notes.push(format!(
-                            "Run started at {started}. Current observation at {now}."
+                            "Run started at {started}. Current observation at {now} ({local} on the person's clock)."
                         ));
                     }
                     self.observation = Some((observation.url.clone(), observation.viewport));

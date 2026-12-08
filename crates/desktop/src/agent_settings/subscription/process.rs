@@ -7,7 +7,10 @@ use std::{
     io::{self, Read, Write},
     path::Path,
     process::{Command, Stdio},
-    sync::{Condvar, Mutex, MutexGuard},
+    sync::{
+        Arc, Condvar, Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering},
+    },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
@@ -17,6 +20,8 @@ use super::find;
 /// The most calls of the plan's programs running at once. Each is a whole program with its own
 /// sign-in to read, so the agent's checks, which come in numbers, wait their turn.
 const MAX_RUNNING: usize = 4;
+/// How long a program that has written its answer is given to end of itself before it is stopped.
+const AFTER_ANSWER: Duration = Duration::from_millis(150);
 
 static RUNNING: Mutex<usize> = Mutex::new(0);
 static FREE: Condvar = Condvar::new();
@@ -58,7 +63,21 @@ pub(super) struct Call<'a> {
     pub folder: &'a Path,
     /// The variables of the environment taken away from it.
     pub unset: &'a [&'static str],
+    /// The variables of the environment set for it, over what it inherits.
+    pub set: &'a [(&'static str, &'static str)],
+    /// Whether a line of its output says it has answered. Once one is written the program is not
+    /// waited for to end: Claude Code went on for about 2.4 s after its answer (a summary of the
+    /// turn, then what it reports of the call), and every step of a run waited for that.
+    pub answered: Option<fn(&str) -> bool>,
     pub timeout: Duration,
+}
+
+/// How a run of a program came to an end.
+enum Ended {
+    Exited(bool),
+    /// It wrote its answer and was stopped after `AFTER_ANSWER`, or ended of itself in that time.
+    Answered,
+    TimedOut,
 }
 
 /// What a program that ended left.
@@ -106,6 +125,9 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
     for name in call.unset {
         command.env_remove(name);
     }
+    for (name, value) in call.set {
+        command.env(name, value);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -121,16 +143,27 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
             let _ = stdin.write_all(&input);
         }
     });
-    let out = drain(child.stdout.take());
-    let err = drain(child.stderr.take());
+    let answered = Arc::new(AtomicBool::new(false));
+    let out = gather(child.stdout.take(), call.answered, answered.clone());
+    let err = gather(child.stderr.take(), None, answered.clone());
     let deadline = Instant::now() + call.timeout;
-    let status = loop {
+    let mut answered_at: Option<Instant> = None;
+    let ended = loop {
         match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
+            Ok(Some(_)) if answered_at.is_some() => break Ended::Answered,
+            Ok(Some(status)) => break Ended::Exited(status.success()),
+            Ok(None) if answered.load(Ordering::Acquire) => {
+                if answered_at.get_or_insert_with(Instant::now).elapsed() >= AFTER_ANSWER {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break Ended::Answered;
+                }
+                thread::sleep(Duration::from_millis(15));
+            }
             Ok(None) if Instant::now() >= deadline => {
                 let _ = child.kill();
                 let _ = child.wait();
-                break None;
+                break Ended::TimedOut;
             }
             Ok(None) => thread::sleep(Duration::from_millis(15)),
             Err(error) => {
@@ -140,15 +173,26 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
         }
     };
     let _ = feeder.join();
-    let stdout = out.join().unwrap_or_default();
-    let stderr = String::from_utf8_lossy(&err.join().unwrap_or_default()).into_owned();
-    match status {
-        Some(status) => Ok(Finished {
-            success: status.success(),
+    // A program stopped after its answer may leave a child of its own holding the pipes: what came
+    // until then is taken, and the pipes are not waited on.
+    let (stdout, stderr) = match ended {
+        Ended::Answered => (out.so_far(), err.so_far()),
+        _ => (out.whole(), err.whole()),
+    };
+    let stderr = String::from_utf8_lossy(&stderr).into_owned();
+    match ended {
+        Ended::Exited(success) => Ok(Finished {
+            success,
             stdout,
             stderr,
         }),
-        None => Err(Trouble::TooSlow {
+        // The answer is whole: what the program would have done after it is no part of the call.
+        Ended::Answered => Ok(Finished {
+            success: true,
+            stdout,
+            stderr,
+        }),
+        Ended::TimedOut => Err(Trouble::TooSlow {
             limit: call.timeout,
             stdout,
             stderr,
@@ -252,14 +296,62 @@ fn clip(line: &str) -> String {
 }
 
 /// Reads a pipe to its end on a thread of its own, so that a full pipe never holds the program.
-fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> JoinHandle<Vec<u8>> {
-    thread::spawn(move || {
-        let mut bytes = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut bytes);
+/// What a program writes on a pipe, read on a thread of its own: whole once the pipe closes, and
+/// as far as it has come at any moment before that.
+struct Gathered {
+    bytes: Arc<Mutex<Vec<u8>>>,
+    reader: JoinHandle<()>,
+}
+
+impl Gathered {
+    /// All of it: the pipe is read to its end.
+    fn whole(self) -> Vec<u8> {
+        let _ = self.reader.join();
+        std::mem::take(&mut *lock(&self.bytes))
+    }
+
+    /// What has come so far; the reader ends on its own when the pipe closes.
+    fn so_far(self) -> Vec<u8> {
+        std::mem::take(&mut *lock(&self.bytes))
+    }
+}
+
+/// Reads a pipe to its end, and raises `answered` as soon as a whole line of it passes `test`.
+fn gather<R: Read + Send + 'static>(
+    pipe: Option<R>,
+    test: Option<fn(&str) -> bool>,
+    answered: Arc<AtomicBool>,
+) -> Gathered {
+    let bytes = Arc::new(Mutex::new(Vec::new()));
+    let kept = bytes.clone();
+    let reader = thread::spawn(move || {
+        let Some(mut pipe) = pipe else { return };
+        let mut chunk = [0_u8; 8192];
+        let mut line = Vec::new();
+        loop {
+            match pipe.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(read) => {
+                    // Kept before it is looked at: a line that says the answer came is in `bytes` when it is said.
+                    lock(&kept).extend_from_slice(&chunk[..read]);
+                    let Some(test) = test else { continue };
+                    for &byte in &chunk[..read] {
+                        if byte != b'\n' {
+                            line.push(byte);
+                            continue;
+                        }
+                        if test(&String::from_utf8_lossy(&line)) {
+                            answered.store(true, Ordering::Release);
+                        }
+                        line.clear();
+                    }
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
         }
-        bytes
-    })
+    });
+    Gathered { bytes, reader }
 }
 
 #[cfg(all(test, unix))]
@@ -273,8 +365,19 @@ mod tests {
             input: input.as_bytes().to_vec(),
             folder: &std::env::temp_dir(),
             unset: &[],
+            set: &[("SID_TEST_SET", "yes")],
+            answered: Some(|line| line == "answered"),
             timeout,
         })
+    }
+
+    #[test]
+    fn a_program_that_has_answered_is_not_waited_for_and_sees_what_the_call_sets() {
+        let started = Instant::now();
+        let done = shell("echo \"$SID_TEST_SET\"; echo answered; sleep 30", "", Duration::from_secs(20)).unwrap();
+        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+        assert!(done.success);
+        assert_eq!(String::from_utf8_lossy(&done.stdout), "yes\nanswered\n");
     }
 
     #[test]
@@ -342,6 +445,8 @@ mod tests {
             input: Vec::new(),
             folder: &std::env::temp_dir(),
             unset: &[],
+            set: &[],
+            answered: None,
             timeout: Duration::from_secs(5),
         });
         assert!(matches!(missing, Err(Trouble::Start(_))));
@@ -356,6 +461,8 @@ mod tests {
                 input: Vec::new(),
                 folder: &std::env::temp_dir(),
                 unset,
+                set: &[],
+                answered: None,
                 timeout: Duration::from_secs(20),
             })
             .unwrap()

@@ -171,6 +171,17 @@ impl Subscription {
         }
     }
 
+    /// What the program is told in its environment so that a call is only the call: Claude Code
+    /// then sends nothing beside it (no telemetry, error reports or update checks, its own
+    /// `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`), and ends as soon as it has answered. With it a
+    /// step of a run took 4.7 s; without it 6.9 to 7.3 s, the answer the same.
+    fn quiet(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Self::Claude => &[("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")],
+            Self::ChatGpt => &[],
+        }
+    }
+
     /// The model that drives and answers when the settings name none of this company's. Claude
     /// Code's own name for a family is used, so that each version of the program takes the
     /// newest model it knows (`sonnet` is `claude-sonnet-5-5` today).

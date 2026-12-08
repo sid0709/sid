@@ -140,6 +140,8 @@ fn from_shell(program: &str) -> Option<PathBuf> {
         input: Vec::new(),
         folder: &env::temp_dir(),
         unset: &[],
+        set: &[],
+        answered: None,
         timeout: std::time::Duration::from_secs(5),
     })
     .ok()?;

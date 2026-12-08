@@ -73,6 +73,12 @@ pub(super) fn input(pieces: &[Piece]) -> Vec<u8> {
     line.into_bytes()
 }
 
+/// Whether a line the program wrote is its `result` event: the answer is whole, and what it does
+/// after that is no part of the call (`process::run`).
+pub(super) fn answered(line: &str) -> bool {
+    serde_json::from_str::<Value>(line.trim()).is_ok_and(|event| event["type"] == "result")
+}
+
 /// Reads what the program wrote: its last `result` event.
 pub(super) fn reply(done: &Finished) -> Result<Reply, Error> {
     let mut result = None;
@@ -246,6 +252,13 @@ mod tests {
 {"type":"assistant","message":{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"```json\n{\"color\":\"red\"}\n```"}]}}
 {"type":"result","subtype":"success","is_error":false,"result":"```json\n{\"color\":\"red\"}\n```","usage":{"input_tokens":2,"cache_creation_input_tokens":556,"cache_read_input_tokens":100,"output_tokens":9},"modelUsage":{"claude-haiku-5-5":{"inputTokens":2}},"total_cost_usd":0.0002}
 "#;
+
+    #[test]
+    fn only_the_result_event_says_the_program_has_answered() {
+        let lines: Vec<bool> = ANSWERED.lines().map(answered).collect();
+        assert_eq!(lines, [false, false, false, true]);
+        assert!(!answered("{\"type\":\"result\""), "a line cut short is not the answer");
+    }
 
     #[test]
     fn the_answer_and_what_it_took_are_read_from_the_result() {
