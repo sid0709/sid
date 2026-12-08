@@ -3,6 +3,7 @@
 mod annotate;
 mod interaction;
 mod limits;
+mod traffic;
 mod translation;
 
 pub use annotate::AnnotateRequest;
@@ -94,6 +95,11 @@ pub enum PageRequest {
     TimeZone(String),
     /// Draws the page dark when it has no dark style of its own; false takes that back.
     ForceDark(bool),
+    /// The requests the page's own scripts made of its site while an agent worked in it (`traffic.rs`); with an id, that one whole.
+    Traffic(Option<String>),
+    /// A request of the agent's own, made from the page of the site it goes to (`site_call.js`): `{url, method, body, headers,
+    /// like}`, `like` naming a request of `Traffic` whose headers go with it.
+    SiteCall(Value),
 }
 
 /// A file control, as DevTools names it.
@@ -207,7 +213,18 @@ impl PageRequest {
                 "Page.setInterceptFileChooserDialog",
                 json!({ "enabled": on }),
             ),
-            Self::TakeFileChooser => unreachable!("the transport answers it itself"),
+            Self::TakeFileChooser | Self::Traffic(_) => {
+                unreachable!("the transport answers it itself")
+            }
+            Self::SiteCall(spec) => (
+                "Runtime.evaluate",
+                json!({
+                    "expression": format!("({SITE_CALL})({spec})"),
+                    "awaitPromise": true,
+                    "returnByValue": true,
+                    "silent": true,
+                }),
+            ),
             Self::FileControl {
                 world,
                 id,
@@ -262,18 +279,40 @@ pub(crate) struct DevTools {
     _registration: Registration,
     pending: Pending,
     chooser: Chooser,
+    traffic: Rc<RefCell<traffic::Traffic>>,
 }
+
+/// The script of a request of the agent's own (`PageRequest::SiteCall`).
+const SITE_CALL: &str = include_str!("automation/site_call.js");
+/// How long a request of the agent's own may take, and the most of its answer that comes back.
+const SITE_CALL_MS: u64 = 30_000;
+const SITE_CALL_LIMIT: usize = 4 * 1024 * 1024;
 
 impl DevTools {
     pub(crate) fn attach(host: &BrowserHost) -> Option<Self> {
         let pending = Pending::default();
         let chooser = Chooser::default();
-        let mut observer = Observer::new(pending.clone(), chooser.clone());
+        let traffic = Rc::new(RefCell::new(traffic::Traffic::default()));
+        let mut observer = Observer::new(pending.clone(), chooser.clone(), traffic.clone());
         Some(Self {
             _registration: host.add_dev_tools_message_observer(Some(&mut observer))?,
             pending,
             chooser,
+            traffic,
         })
+    }
+
+    /// Keeps the requests the page's own scripts make of its site from now on (`traffic.rs`), once a page.
+    pub(crate) fn watch(&self, host: &BrowserHost, ids: &Cell<i32>) {
+        if std::mem::replace(&mut self.traffic.borrow_mut().watching, true) {
+            return;
+        }
+        self.execute(
+            host,
+            next_id(ids),
+            ("Network.enable", json!({})),
+            mpsc::channel().0,
+        );
     }
 
     pub(crate) fn send(
@@ -287,6 +326,40 @@ impl DevTools {
             PageRequest::TakeFileChooser => {
                 let held = self.chooser.borrow_mut().take();
                 let _ = reply.send(Ok(held.unwrap_or(Value::Null)));
+                return;
+            }
+            PageRequest::Traffic(id) => {
+                let _ = reply.send(Ok(self.traffic.borrow().listing(id.as_deref())));
+                return;
+            }
+            PageRequest::SiteCall(mut spec) => {
+                // The headers of the request it is like go with it, from here: their secrets never pass through the model.
+                if let Some(like) = spec["like"].as_str().map(str::to_owned) {
+                    let Some(headers) = self.traffic.borrow().headers_like(&like) else {
+                        let _ = reply.send(Err(format!(
+                            "No request {like} is kept for this page: list them again."
+                        )));
+                        return;
+                    };
+                    let own = spec["headers"].as_object().cloned().unwrap_or_default();
+                    let mut merged: serde_json::Map<String, Value> = headers
+                        .into_iter()
+                        .map(|(name, value)| (name, json!(value)))
+                        .collect();
+                    merged.extend(own);
+                    spec["headers"] = Value::Object(merged);
+                }
+                if let Some(headers) = spec["headers"].as_object_mut() {
+                    headers.retain(|name, _| !traffic::browser_owned(&name.to_ascii_lowercase()));
+                }
+                spec["timeoutMs"] = json!(SITE_CALL_MS);
+                spec["limit"] = json!(SITE_CALL_LIMIT);
+                self.execute(
+                    host,
+                    next_id(ids),
+                    PageRequest::SiteCall(spec).protocol(),
+                    reply,
+                );
                 return;
             }
             PageRequest::InterceptFiles(on) => {
@@ -335,22 +408,35 @@ impl DevTools {
 }
 
 wrap_dev_tools_message_observer! {
-    struct Observer { pending: Pending, chooser: Chooser }
+    struct Observer { pending: Pending, chooser: Chooser, traffic: Rc<RefCell<traffic::Traffic>> }
 
     impl DevToolsMessageObserver {
         fn on_dev_tools_event(
             &self,
-            _browser: Option<&mut Browser>,
+            browser: Option<&mut Browser>,
             method: Option<&CefString>,
             params: Option<&[u8]>,
         ) {
-            if method.is_none_or(|method| method.to_string() != "Page.fileChooserOpened") {
+            let Some(method) = method.map(|method| method.to_string()) else { return };
+            let read = || params.and_then(|bytes| serde_json::from_slice(bytes).ok()).unwrap_or_else(|| json!({}));
+            if method.starts_with("Network.") {
+                // A request the page's own script made has finished: its body is asked for, and kept when it comes.
+                let asked = self.traffic.borrow_mut().event(&method, &read());
+                if let (Some(request), Some(host)) = (asked, browser.and_then(|browser| browser.host())) {
+                    let encoded = json!({ "requestId": request }).to_string();
+                    let parsed = parse_json_buffer(Some(encoded.as_bytes()), JsonParserOptions::RFC);
+                    if let Some(mut params) = parsed.as_ref().and_then(ImplValue::dictionary) {
+                        let id = host.execute_dev_tools_method(0, Some(&CefString::from("Network.getResponseBody")), Some(&mut params));
+                        if id != 0 {
+                            self.traffic.borrow_mut().bodies.insert(id, request);
+                        }
+                    }
+                }
                 return;
             }
-            let asked = params
-                .and_then(|bytes| serde_json::from_slice(bytes).ok())
-                .unwrap_or_else(|| json!({}));
-            self.chooser.replace(Some(asked));
+            if method == "Page.fileChooserOpened" {
+                self.chooser.replace(Some(read()));
+            }
         }
 
         fn on_dev_tools_method_result(
@@ -360,6 +446,14 @@ wrap_dev_tools_message_observer! {
             success: i32,
             result: Option<&[u8]>,
         ) {
+            let body_of = self.traffic.borrow_mut().bodies.remove(&id);
+            if let Some(request) = body_of {
+                let value = result.and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok());
+                if let (true, Some(value)) = (success != 0, value) {
+                    self.traffic.borrow_mut().body(&request, &value);
+                }
+                return;
+            }
             let Some((_, reply)) = self.pending.borrow_mut().remove(&id) else { return; };
             let result = result.filter(|bytes| !bytes.is_empty())
                 .map_or(Ok(Value::Null), serde_json::from_slice)
