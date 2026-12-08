@@ -1,4 +1,5 @@
 mod automation;
+mod cdp_bridge;
 mod client;
 mod cookies;
 mod devtools;

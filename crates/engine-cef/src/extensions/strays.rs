@@ -111,6 +111,7 @@ thread_local! {
 /// Names the window an adopted page opens in, and a tab of it: called as a window shows a page
 /// or takes the keyboard, so that it is the window the person is using.
 pub(crate) fn set_target(sender: &Sender<EngineEvent>, tab: TabId) {
+    crate::cdp_bridge::name_tab_target(sender, tab);
     STATE.with_borrow_mut(|state| state.target = Some((sender.clone(), tab)));
 }
 
