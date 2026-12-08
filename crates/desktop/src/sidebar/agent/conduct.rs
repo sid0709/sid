@@ -383,7 +383,7 @@ pub(super) fn ask_picked(
 
 /// What the tools let the agent do, a line each, for the router to offer the apps' route with.
 /// Every call of one waits for the person's yes.
-fn offer(tools: &[Tool]) -> Vec<String> {
+pub(super) fn offer(tools: &[Tool]) -> Vec<String> {
     let mut lines = Vec::new();
     let has = |prefix: &str| tools.iter().any(|tool| tool.id.starts_with(prefix));
     if has("gmail-") {

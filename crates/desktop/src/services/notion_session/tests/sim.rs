@@ -11,14 +11,14 @@ use serde_json::{Map, Value, json};
 use super::super::Transport;
 
 /// A UUID-shaped ID for fixtures.
-pub(super) fn uid(number: u32) -> String {
+pub(crate) fn uid(number: u32) -> String {
     format!("00000000-0000-4000-8000-{number:012}")
 }
 
-pub(super) const SPACE: &str = "5a5a5a5a-0000-4000-8000-000000000001";
+pub(crate) const SPACE: &str = "5a5a5a5a-0000-4000-8000-000000000001";
 
 /// A block record's value, as the simulation keeps it.
-pub(super) fn block(
+pub(crate) fn block(
     id: &str,
     kind: &str,
     parent: &str,
@@ -32,7 +32,7 @@ pub(super) fn block(
 }
 
 /// A workspace with a parent page that has two children of its own.
-pub(super) fn workspace() -> (Sim, String) {
+pub(crate) fn workspace() -> (Sim, String) {
     let sim = Sim::default();
     let parent = uid(1);
     let children = [uid(2), uid(3)];
@@ -52,7 +52,7 @@ pub(super) fn workspace() -> (Sim, String) {
 }
 
 #[derive(Default)]
-pub(super) struct Sim {
+pub(crate) struct Sim {
     pub blocks: RefCell<BTreeMap<String, Value>>,
     pub collections: RefCell<BTreeMap<String, Value>>,
     pub log: RefCell<Vec<(String, Value)>>,
@@ -75,12 +75,12 @@ pub(super) struct Sim {
 }
 
 impl Sim {
-    pub(super) fn add(&self, id: &str, value: Value) {
+    pub(crate) fn add(&self, id: &str, value: Value) {
         self.blocks.borrow_mut().insert(id.to_owned(), value);
     }
 
     /// The bodies of the requests made to `endpoint`, in order.
-    pub(super) fn requests(&self, endpoint: &str) -> Vec<Value> {
+    pub(crate) fn requests(&self, endpoint: &str) -> Vec<Value> {
         self.log
             .borrow()
             .iter()
@@ -89,7 +89,7 @@ impl Sim {
             .collect()
     }
 
-    pub(super) fn block_of(&self, id: &str) -> Option<Value> {
+    pub(crate) fn block_of(&self, id: &str) -> Option<Value> {
         self.blocks.borrow().get(id).cloned()
     }
 

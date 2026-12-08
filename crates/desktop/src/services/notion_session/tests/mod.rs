@@ -10,7 +10,7 @@ mod read;
 mod render;
 mod robust;
 mod search;
-mod sim;
+pub(crate) mod sim;
 
 use serde_json::Value;
 

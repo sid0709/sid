@@ -228,3 +228,5 @@ impl ToolPort for Tools {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod rehearsal;
