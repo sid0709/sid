@@ -65,6 +65,9 @@ internal class AgentState(val scene: Scene) {
     var eye by mutableIntStateOf(0)
     var flashId by mutableStateOf<String?>(null)
 
+    /** Which part of the missions pane to scroll to once ("sched" or "fin"). */
+    var msScroll by mutableStateOf<String?>(when (scene) { Scene.MsDone -> "fin"; Scene.MsSched -> "sched"; else -> null })
+
     // the dinner questions: what was answered so far
     var people by mutableIntStateOf(0)
     var minutes by mutableIntStateOf(0)

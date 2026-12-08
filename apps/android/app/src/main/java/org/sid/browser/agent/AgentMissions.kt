@@ -14,7 +14,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,8 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /* The Missions pane: what waits for the person first, then what is running, what is scheduled, and the record. */
 
@@ -35,9 +41,20 @@ internal fun MissionsPane(st: AgentState, short: Boolean, wide: Boolean, dockSpa
     val total = fin.size + st.hist.size
     var query by remember { mutableStateOf("") }
     val q = query.trim().lowercase()
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    var schedY by remember { mutableIntStateOf(0) }
+    var finY by remember { mutableIntStateOf(0) }
+    LaunchedEffect(st.msScroll, schedY, finY) {
+        val y = when (st.msScroll) { "sched" -> schedY; "fin" -> finY; else -> 0 }
+        if (st.msScroll != null && y > 0) {
+            scroll.animateScrollTo((y - with(density) { 8.dp.roundToPx() }).coerceAtLeast(0))
+            st.msScroll = null
+        }
+    }
 
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = dockSpace + 20.dp),
+        modifier.fillMaxSize().verticalScroll(scroll).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = dockSpace + 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -68,12 +85,12 @@ internal fun MissionsPane(st: AgentState, short: Boolean, wide: Boolean, dockSpa
             run.forEach { RunCard(st, it) }
         }
 
-        Section("Scheduled & watching", st.sched.size) {
+        Section("Scheduled & watching", st.sched.size, Modifier.onGloballyPositioned { schedY = it.positionInParent().y.roundToInt() }) {
             if (st.sched.isEmpty()) EmptyRow("clock", "Nothing scheduled", "Pick “Daily” or “When it changes” on a mission pass and it gathers here")
             st.sched.forEach { SchedCard(st, it) }
         }
 
-        Section("Finished", total) {
+        Section("Finished", total, Modifier.onGloballyPositioned { finY = it.positionInParent().y.roundToInt() }) {
             if (total >= 3) SearchField(query) { query = it }
             fin.filter { q.isEmpty() || (it.title + " " + resText(it.res)).lowercase().contains(q) }.forEach { DoneCard(st, it) }
             st.hist.filter { q.isEmpty() || (it.title + " " + it.res).lowercase().contains(q) }.forEach { HistCard(st, it) }
@@ -82,8 +99,8 @@ internal fun MissionsPane(st: AgentState, short: Boolean, wide: Boolean, dockSpa
 }
 
 @Composable
-private fun Section(title: String, count: Int, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun Section(title: String, count: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(title, count)
         content()
     }

@@ -57,7 +57,7 @@ internal fun AgentState.noteChip(label: String) {
         "Join One Plate Club" -> begin("club", label)
         "Pick tonight's dinner" -> begin("dinner", label)
         "Dawn News summary" -> begin("news", label)
-        "See schedules" -> goPane(2)
+        "See schedules" -> { msScroll = "sched"; goPane(2) }
     }
 }
 
