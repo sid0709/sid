@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.platform.LocalDensity
@@ -94,6 +95,7 @@ internal fun Constellation(
     orb: OrbState,
     modifier: Modifier = Modifier,
     big: Boolean = false,
+    fade: Float = 0f,
     onNode: (String) -> Unit = {},
     onCore: () -> Unit = {},
 ) {
@@ -104,7 +106,7 @@ internal fun Constellation(
     val dens = LocalDensity.current
 
     Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - fade }) {
             val w = size.width
             val h = size.height
             val c = Offset(w * .5f, h * CORE_V)
@@ -141,7 +143,7 @@ internal fun Constellation(
             }
         }
         FracLayout(Modifier.fillMaxSize()) {
-            nodes.forEach { n -> NodeView(n, isHot(n), big, mems, memHot, Modifier.frac(n.u, n.v)) { onNode(n.id) } }
+            nodes.forEach { n -> NodeView(n, isHot(n), big, mems, memHot, Modifier.frac(n.u, n.v).graphicsLayer { alpha = 1f - fade }) { if (fade < .5f) onNode(n.id) } }
             Box(Modifier.frac(.5f, CORE_V).size(if (big) 96.dp else 70.dp).tap(scale = .96f, onClick = onCore), contentAlignment = Alignment.Center) {
                 AgOrb(if (big) 84.dp else 62.dp, state = orb)
             }

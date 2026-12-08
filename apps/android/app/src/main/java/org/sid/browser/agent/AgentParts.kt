@@ -50,14 +50,14 @@ internal fun StatusChip(text: String, bg: Color, fg: Color, modifier: Modifier =
 }
 
 internal fun stateChip(state: MState, stepWait: Boolean = false): Triple<String, Color, Color> = when {
-    stepWait -> Triple("한 단계 끝", rgba(255, 255, 255, .10f), Ag.Ink)
-    state == MState.Running -> Triple("진행 중", rgba(85, 132, 251, .24f), Color(0xFFA9C0FF))
-    state == MState.Paused -> Triple("일시정지", rgba(255, 255, 255, .10f), Ag.Ink)
-    state == MState.Needs -> Triple("확인 필요", rgba(255, 176, 32, .20f), Color(0xFFFFC766))
-    state == MState.Done -> Triple("완료", rgba(47, 191, 126, .20f), Color(0xFF7BDDAA))
-    state == MState.Stopped -> Triple("중지됨", rgba(255, 255, 255, .07f), Ag.Muted)
-    state == MState.Queued -> Triple("대기 중", rgba(255, 255, 255, .10f), Ag.Ink)
-    else -> Triple("막혔어요", rgba(255, 107, 94, .18f), Color(0xFFFF9D8F))
+    stepWait -> Triple("Step done", rgba(255, 255, 255, .10f), Ag.Ink)
+    state == MState.Running -> Triple("Running", rgba(85, 132, 251, .24f), Color(0xFFA9C0FF))
+    state == MState.Paused -> Triple("Paused", rgba(255, 255, 255, .10f), Ag.Ink)
+    state == MState.Needs -> Triple("Needs you", rgba(255, 176, 32, .20f), Color(0xFFFFC766))
+    state == MState.Done -> Triple("Done", rgba(47, 191, 126, .20f), Color(0xFF7BDDAA))
+    state == MState.Stopped -> Triple("Stopped", rgba(255, 255, 255, .07f), Ag.Muted)
+    state == MState.Queued -> Triple("Queued", rgba(255, 255, 255, .10f), Ag.Ink)
+    else -> Triple("Blocked", rgba(255, 107, 94, .18f), Color(0xFFFF9D8F))
 }
 
 /** The `.tg` tag: kind 0 memory, 1 "just said", 2 page, 3 plain, 4 time. */
@@ -151,7 +151,7 @@ internal fun AgImg(ih: Int, modifier: Modifier = Modifier, ratio: Float = 16f / 
     }
 }
 
-/** A section title of the missions pane: "내 차례 1". */
+/** A section title of the missions pane: "Your turn 1". */
 @Composable
 internal fun SectionTitle(text: String, count: Int, modifier: Modifier = Modifier) {
     Row(modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -28,17 +28,17 @@ import androidx.compose.ui.unit.dp
 
 /* The mission pass: a plan you can read at a glance (route, what it touches, how it runs), with a stub to slide. */
 
-internal val WHEN_LABEL = mapOf(When.Now to "지금", When.Later to "오늘 18:00", When.Daily to "매일 08:30", When.Watch to "바뀌면")
-internal val WHEN_DESC = mapOf(When.Now to "지금 시작해요", When.Later to "오늘 18:00에 시작해요", When.Daily to "매일 08:30에 시작해요", When.Watch to "하루 한 번 확인하고, 바뀌면 알려요")
-internal val WHERE_LABEL = mapOf(Dev.Phone to "이 폰", Dev.Mac to "Mac", Dev.Cloud to "서버")
+internal val WHEN_LABEL = mapOf(When.Now to "Now", When.Later to "Today 18:00", When.Daily to "Daily 08:30", When.Watch to "On change")
+internal val WHEN_DESC = mapOf(When.Now to "Starts now", When.Later to "Starts today at 18:00", When.Daily to "Starts every day at 08:30", When.Watch to "Checks once a day and tells you when it changes")
+internal val WHERE_LABEL = mapOf(Dev.Phone to "This phone", Dev.Mac to "Mac", Dev.Cloud to "Server")
 internal val WHERE_ICON = mapOf(Dev.Phone to "phone", Dev.Mac to "desktop", Dev.Cloud to "cloud")
-internal val WHERE_HINT = mapOf(Dev.Phone to "폰 화면이 꺼지면 멈출 수 있어요", Dev.Mac to "Mac의 Sid가 이어서 해요 · 폰은 확인만 받아요", Dev.Cloud to "서버에서 해요 · 폰을 꺼도 괜찮아요")
+internal val WHERE_HINT = mapOf(Dev.Phone to "It may stop if the phone screen turns off", Dev.Mac to "Sid on your Mac carries on · the phone only gets requests to confirm", Dev.Cloud to "Runs on a server · fine if you turn the phone off")
 
 /** The three amounts of freedom: label, icon and a line that tells what it means. */
 internal val LEASH = listOf(
-    Triple("보기만", "eye", "한 단계마다 멈추고 보여 줘요"),
-    Triple("물어보고", "hand", "되돌릴 수 없는 일 앞에서 꼭 멈춰요"),
-    Triple("알아서", "bolt", "읽고 입력하는 건 알아서 해요"),
+    Triple("Watch", "eye", "Stops after every step and shows you"),
+    Triple("Ask first", "hand", "Always stops before anything that can't be undone"),
+    Triple("Auto", "bolt", "Reads and fills in on its own"),
 )
 
 internal fun ellipsize(t: String, max: Int = 11): String = if (t.length > max) t.take(max - 1) + "…" else t
@@ -109,8 +109,8 @@ internal fun PassCard(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PcChip(spec.site, "globe")
                     spec.mems.forEach { PcChip(it, "net", kind = 1) }
-                    if (spec.gates > 0) PcChip("확인 ${spec.gates}번", "hand", kind = 2)
-                    if (spec.lock) PcChip("되돌릴 수 없는 단계", "lock", kind = 3)
+                    if (spec.gates > 0) PcChip(if (spec.gates == 1) "1 check" else "${spec.gates} checks", "hand", kind = 2)
+                    if (spec.lock) PcChip("Can't be undone", "lock", kind = 3)
                     PcChip(spec.eta, "clock")
                 }
                 AgText("${WHEN_DESC.getValue(spec.whenK)} · ${WHERE_HINT.getValue(spec.where)}", size = 12f, color = Color(0xFF8E9DBD), lh = 1.45f)
@@ -128,14 +128,14 @@ internal fun PassCard(
             )
             Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AgText("맡기는 정도", size = 12f, weight = 650, color = Ag.Muted, lh = 1.3f)
+                    AgText("How much to hand over", size = 12f, weight = 650, color = Ag.Muted, lh = 1.3f)
                     Seg3(LEASH.map { it.first }, spec.leash, { onChange(spec.copy(leash = it)) }, icons = LEASH.map { it.second })
                 }
-                SlideConfirm(if (spec.whenK == When.Now) "밀어서 맡기기" else if (spec.whenK == When.Watch) "밀어서 감시 시작" else "밀어서 예약하기", onSlide)
+                SlideConfirm(if (spec.whenK == When.Now) "Slide to hand off" else if (spec.whenK == When.Watch) "Slide to start watching" else "Slide to schedule", onSlide)
                 Box(
                     Modifier.align(Alignment.CenterHorizontally).height(36.dp).clip(RoundedCornerShape(18.dp)).tap(onClick = onCancel).padding(horizontal = 18.dp),
                     contentAlignment = Alignment.Center,
-                ) { AgText("취소", size = 13f, weight = 650, color = Color(0xFF8E9DBD), lh = 1.2f, align = TextAlign.Center) }
+                ) { AgText("Cancel", size = 13f, weight = 650, color = Color(0xFF8E9DBD), lh = 1.2f, align = TextAlign.Center) }
             }
         }
     }
