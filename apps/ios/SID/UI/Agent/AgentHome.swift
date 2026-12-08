@@ -288,16 +288,17 @@ private struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 6) {
-                AgIcon("back", size: 18, tint: Ag.ink)
-                SidMark(width: 10, tint: Ag.brand)
-                    .frame(width: 18, height: 18)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(Ag.wash))
-                AgText(backText, size: 13.5, weight: 650, lh: 1.2, maxLines: 1)
+            AgCapWidth(max: backMax) {
+                HStack(spacing: 6) {
+                    AgIcon("back", size: 18, tint: Ag.ink)
+                    SidMark(width: 10, tint: Ag.brand)
+                        .frame(width: 18, height: 18)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Ag.wash))
+                    AgText(backText, size: 13.5, weight: 650, lh: 1.2, maxLines: 1)
+                }
+                .padding(.leading, 8)
+                .padding(.trailing, 14)
             }
-            .padding(.leading, 8)
-            .padding(.trailing, 14)
-            .frame(maxWidth: backMax)
             .frame(height: 40)
             .background(Capsule().fill(Ag.pill))
             .agTap(onBack)
@@ -409,7 +410,7 @@ private struct LeashPop: View {
         .background(shape.fill(Ag.sheet))
         .clipShape(shape)
         .overlay(shape.strokeBorder(Ag.line, lineWidth: 1))
-        .modifier(AgElev(24, Color.black.opacity(0.6)))
+        .modifier(AgElev(24, Color.black.opacity(0.6), corner: 24))
     }
 }
 
@@ -421,17 +422,18 @@ private struct FlyChip: View {
     var body: some View {
         if let title = st.dragTitle {
             let shape = RoundedRectangle(cornerRadius: 24)
-            HStack(spacing: 8) {
-                AgIcon("grip", size: 18, tint: Color.white.opacity(0.8))
-                AgText(title, size: 14, color: .white, lh: 1.2, maxLines: 1)
+            AgCapWidth(max: 240) {
+                HStack(spacing: 8) {
+                    AgIcon("grip", size: 18, tint: Color.white.opacity(0.8))
+                    AgText(title, size: 14, color: .white, lh: 1.2, maxLines: 1)
+                }
+                .padding(.leading, 10)
+                .padding(.trailing, 16)
             }
-            .padding(.leading, 10)
-            .padding(.trailing, 16)
-            .frame(maxWidth: 240)
             .frame(height: 48)
             .background(shape.fill(LinearGradient(colors: [Color(hex: 0x3B63DB), Color(hex: 0x5584FB)], startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(shape.strokeBorder(Color.white.opacity(0.35), lineWidth: 1.5))
-            .modifier(AgElev(18, rgba(20, 40, 140, 0.6)))
+            .modifier(AgElev(18, rgba(20, 40, 140, 0.6), corner: 24))
             .scaleEffect(1.04)
             // the finger is 40pt in from the left and 26pt down from the top of the chip
             .offset(x: st.dragAt.x - 40, y: st.dragAt.y - 26)
@@ -482,6 +484,6 @@ private struct ToastHost: View {
         .padding(.trailing, 14)
         .padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0xE9EDF5)))
-        .modifier(AgElev(16, Color.black.opacity(0.3)))
+        .modifier(AgElev(16, Color.black.opacity(0.3), corner: 16))
     }
 }

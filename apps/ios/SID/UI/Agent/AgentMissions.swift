@@ -53,6 +53,7 @@ struct MissionsPane: View {
                 .padding(.top, 4)
                 .padding(.bottom, dockSpace + 20)
             }
+            .scrollDismissesKeyboard(.interactively)
             // `animateScrollTo(y - 8dp)` once the part is there, then forget it
             .task(id: st.msScroll) { @MainActor in
                 guard let key = st.msScroll else { return }

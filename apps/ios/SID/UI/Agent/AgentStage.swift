@@ -10,18 +10,52 @@ enum AgMotion {
     static func tween(_ ms: Double) -> Animation { .timingCurve(0.4, 0, 0.2, 1, duration: ms / 1000) }
 }
 
-/// Compose's `Modifier.shadow(elevation, shape, clip = false, ambientColor, spotColor)`: a soft shadow that falls a little.
+/// Compose's `Modifier.shadow(elevation, shape, clip = false, ambientColor, spotColor)` (and a CSS box-shadow) for a rounded
+/// rectangle of [corner]: a soft shadow that falls a little and is only drawn outside the shape, so a glass surface does not
+/// get darker inside and the content is not part of any compositing group.
 struct AgElev: ViewModifier {
     let elevation: CGFloat
     let color: Color
+    let corner: CGFloat
 
-    init(_ elevation: CGFloat, _ color: Color) {
+    private let bleed: CGFloat = 80
+
+    init(_ elevation: CGFloat, _ color: Color, corner: CGFloat) {
         self.elevation = elevation
         self.color = color
+        self.corner = corner
     }
 
     func body(content: Content) -> some View {
-        content.shadow(color: color, radius: elevation * 0.6, x: 0, y: elevation * 0.25)
+        content.background {
+            if elevation > 0 {
+                Canvas { ctx, size in
+                    let shape = RoundedRectangle(cornerRadius: corner).path(in: CGRect(x: bleed, y: bleed, width: size.width - 2 * bleed, height: size.height - 2 * bleed))
+                    var outside = Path()
+                    outside.addRect(CGRect(origin: .zero, size: size))
+                    outside.addPath(shape)
+                    ctx.clip(to: outside, style: FillStyle(eoFill: true))
+                    ctx.addFilter(.shadow(color: color, radius: elevation * 0.6, x: 0, y: elevation * 0.25, options: .shadowOnly))
+                    ctx.fill(shape, with: .color(.black))
+                }
+                .padding(-bleed)
+                .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+/// `widthIn(max = ...)`: as wide as the content wants, up to [max] (a `frame(maxWidth:)` would grow to [max]).
+struct AgCapWidth: Layout {
+    let max: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let s = subviews.first else { return .zero }
+        return s.sizeThatFits(ProposedViewSize(width: Swift.min(proposal.width ?? max, max), height: proposal.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }
 
@@ -207,6 +241,7 @@ private struct ThreadList: View {
                     Rectangle().fill(Color.black)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .onAppear { scrollToLast(proxy) }
             .onChange(of: st.thread.count) { scrollToLast(proxy) }
         }
@@ -244,7 +279,8 @@ private struct ThreadItem: View {
                 onChange: { if st.thread.indices.contains(i) { st.thread[i] = .pass($0) } },
                 onSet: { st.sheet = .where_(threadIndex: i, mission: nil) },
                 onCancel: { st.cancelPass(i) },
-                onSlide: { st.startPass(i) }
+                onSlide: { st.startPass(i) },
+                onDragging: { st.pagerLocked = $0 }
             )
         case .live(let m):
             LiveCard(m: m, onGo: { st.focusMission(m.id) })

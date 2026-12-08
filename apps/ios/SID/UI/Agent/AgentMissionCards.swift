@@ -34,7 +34,7 @@ struct MsCard<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .agCard(radius: 24, line: ring, lineWidth: ringWidth)
             .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Ag.glow.opacity(flash), lineWidth: 2).allowsHitTesting(false))
-            .modifier(AgElev(glow == nil ? 0 : 14, glow ?? .clear))
+            .modifier(AgElev(glow == nil ? 0 : 14, glow ?? .clear, corner: 24))
             .task(id: st.flashId == id) { @MainActor in
                 guard st.flashId == id else { return }
                 var now = Transaction()
@@ -257,7 +257,7 @@ private struct OptCard: View {
         .background(shape.fill(Ag.wash))
         .clipShape(shape)
         .overlay(shape.strokeBorder(o.primary ? rgba(143, 173, 255, 0.75) : Ag.line, lineWidth: o.primary ? 1.8 : 1))
-        .modifier(AgElev(o.primary ? 12 : 0, o.primary ? rgba(85, 132, 251, 0.24) : .clear))
+        .modifier(AgElev(o.primary ? 12 : 0, o.primary ? rgba(85, 132, 251, 0.24) : .clear, corner: 22))
     }
 
     private var picture: some View {

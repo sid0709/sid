@@ -49,7 +49,7 @@ struct AgentDock: View {
         }
         .clipShape(shape)
         .overlay(shape.strokeBorder(Ag.lineStrong, lineWidth: 1))
-        .modifier(AgElev(20, Color.black.opacity(0.5)))
+        .modifier(AgElev(20, Color.black.opacity(0.5), corner: 34))
         .onPreferenceChange(OrbRectKey.self) { rect in
             // the orb button reports itself in the home's space; a drag is judged against it
             guard rect != .zero, rect != st.orbRect else { return }
@@ -185,7 +185,7 @@ private struct DockCenter: View {
         .background(shape.fill(bg).animation(AgMotion.tween(300), value: throwing ? 2 : (active ? 1 : 0)))
         .clipShape(shape)
         .overlay { ring(shape) }
-        .modifier(AgElev(catching ? 18 : (throwing ? 14 : 0), catching ? rgba(83, 210, 240, 0.8) : (throwing ? rgba(85, 132, 251, 0.6) : Color.clear)))
+        .modifier(AgElev(catching ? 18 : (throwing ? 14 : 0), catching ? rgba(83, 210, 240, 0.8) : (throwing ? rgba(85, 132, 251, 0.6) : Color.clear), corner: 28))
         .task(id: listening) { @MainActor in
             guard listening else { return }
             try? await Task.sleep(nanoseconds: 4_000_000_000)

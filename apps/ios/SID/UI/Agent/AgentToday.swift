@@ -45,6 +45,7 @@ struct TodayPane: View {
             .padding(.top, 4)
             .padding(.bottom, dockSpace + 20)
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private var hint: some View {
@@ -152,7 +153,7 @@ private struct NowRow: View {
                 .padding(.horizontal, 10)
                 .frame(height: 22)
                 .background(Capsule().fill(Ag.glow))
-                .modifier(AgElev(12, rgba(83, 210, 240, 0.6)))
+                .modifier(AgElev(12, rgba(83, 210, 240, 0.6), corner: 11))
             Spacer(minLength: 0)
         }
         .frame(height: 26)
@@ -234,6 +235,7 @@ private struct GoButton: View {
 
     var body: some View {
         AgText(label, size: 13.5, weight: 720, color: quiet ? Ag.ink : .white, lh: 1.2)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 14)
             .frame(height: 38)
             .background(Capsule().fill(quiet ? rgba(255, 255, 255, 0.08) : mix(Ag.brand, Ag.wash, 0.30)))
