@@ -128,38 +128,97 @@
 
     const refs = globalThis.sidNodes || [];
     if (operation === "paste") {
-        const {target, text, table, replace} = args;
-        const editor = active();
+        // `html`, `pieces` and `tables` are the Markdown of `text` as the host read it: what the editor is given, and the words of each
+        // block and the cells of each table it must show after it. With `find`, the words are looked for in the page's fields and
+        // editors, and the paste goes in their place in the one that holds them.
+        const {target, text, table = [], replace, find = "", html = "", pieces = [], tables = []} = args;
+        const normalize = input => String(input || "").replace(/\s+/g, " ").trim();
+        const countOf = (haystack, needle) => needle ? haystack.split(needle).length - 1 : 0;
         const wanted = target && refs[target.id];
         const wantedName = wanted?.isConnected ? label(wanted) : "";
+        let editor = active();
+        let found = null;
+        if (find) {
+            const words = normalize(find);
+            const hits = [];
+            const flatten = chars => {
+                let flat = "", space = true;
+                const map = [];
+                for (const [c, place] of chars) {
+                    if (/\s/.test(c)) {
+                        if (!space) { flat += " "; map.push(place); }
+                        space = true;
+                    } else { flat += c; map.push(place); space = false; }
+                }
+                return {flat, map};
+            };
+            const look = (owner, chars, select) => {
+                const {flat, map} = flatten(chars);
+                for (let at = flat.indexOf(words); at >= 0; at = flat.indexOf(words, at + 1)) {
+                    hits.push({editor: owner, select: () => select(map[at], map[at + words.length - 1])});
+                }
+            };
+            for (const field of document.querySelectorAll("input, textarea")) {
+                if (!editable(field) || secretField(field)) continue;
+                look(field, Array.from(String(field.value || ""), (c, i) => [c, i]), (first, last) => {
+                    field.focus();
+                    field.setSelectionRange(first, last + 1);
+                });
+            }
+            for (const root of document.querySelectorAll("[contenteditable]")) {
+                if (!root.isContentEditable || root.parentElement?.isContentEditable) continue;
+                const chars = [];
+                const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                    for (let i = 0; i < node.data.length; i++) chars.push([node.data[i], [node, i]]);
+                }
+                look(root, chars, ([startNode, startAt], [endNode, endAt]) => {
+                    root.focus();
+                    const range = document.createRange();
+                    range.setStart(startNode, startAt);
+                    range.setEnd(endNode, endAt + 1);
+                    const selection = document.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                });
+            }
+            if (hits.length !== 1) {
+                return {ok: false, error: hits.length
+                    ? `The words to replace are on the page ${hits.length} times. Give more of the words around them.`
+                    : "The words to replace are not on the page as written, within one paragraph, item, cell or field. Read the page and copy them as they stand."};
+            }
+            found = hits[0];
+            editor = found.editor;
+        }
         if (!editor || !editable(editor) || secretField(editor) || editor === document.body
-            || target && (!wanted?.isConnected || role(wanted) !== target.role
+            || !found && target && (!wanted?.isConnected || role(wanted) !== target.role
                 || target.name && wantedName && wantedName !== target.name
                 || !(wanted === editor || wanted.contains(editor)))) {
             return {ok: false, error: "The requested editor does not have focus. Inspect the page before inserting text."};
         }
         const plain = !editor.isContentEditable;
-        if (plain && (table.length || tag(editor) === "iframe")) {
+        if (plain && (tables.length || table.length || tag(editor) === "iframe")) {
             return {ok: false, error: "The focused editor cannot take this content."};
         }
         const owner = editor.ownerDocument;
         const selection = owner.getSelection();
-        if (!plain && !editor.contains(selection?.anchorNode)) {
+        if (found) {
+            found.select();
+        } else if (!plain && !editor.contains(selection?.anchorNode)) {
             return {ok: false, error: "The insertion point is outside the requested editor."};
         }
         if (replace && (!wanted || !plain && editor.querySelector("p, div, table, [contenteditable]"))) {
             return {ok: false, error: "Replacing text requires a single field. Use the insertion point to add to a document."};
         }
         const surface = plain || replace ? editor : editor.closest('main, [role="main"]') || owner.body;
-        const normalize = input => String(input || "").replace(/\s+/g, " ").trim();
         const read = () => normalize(plain ? editor.value : surface.innerText);
         const before = read();
-        if (replace && before === normalize(text) && !table.length) return {ok: true};
-        const matchingTables = () => Array.from(surface.querySelectorAll("table")).filter(grid =>
-            grid.rows.length === table.length && Array.from(grid.rows).every((row, y) =>
-                row.cells.length === table[y].length
-                && Array.from(row.cells).every((cell, x) => normalize(cell.innerText) === normalize(table[y][x])))).length;
-        const oldTables = table.length ? matchingTables() : 0;
+        if (replace && before === normalize(text) && !tables.length) return {ok: true};
+        const shown = cells => Array.from(surface.querySelectorAll("table")).filter(grid =>
+            grid.rows.length === cells.length && Array.from(grid.rows).every((row, y) =>
+                row.cells.length === cells[y].length
+                && Array.from(row.cells).every((cell, x) => normalize(cell.innerText) === normalize(cells[y][x])))).length;
+        const tablesBefore = tables.map(shown);
         if (replace) {
             if (plain) {
                 editor.select();
@@ -170,31 +229,10 @@
                 selection.addRange(range);
             }
         }
-        const content = owner.createElement("div");
-        for (const line of text ? text.split(/\r?\n/) : []) {
-            const heading = /^(#{1,6}) (.*)$/.exec(line);
-            const paragraph = owner.createElement(heading ? `h${heading[1].length}` : "p");
-            paragraph.textContent = heading ? heading[2] : line;
-            content.append(paragraph);
-        }
-        if (table.length) {
-            const grid = owner.createElement("table");
-            const body = grid.createTBody();
-            for (const [index, values] of table.entries()) {
-                const row = body.insertRow();
-                for (const value of values) {
-                    const cell = owner.createElement(index === 0 ? "th" : "td");
-                    cell.textContent = value;
-                    row.append(cell);
-                }
-            }
-            content.append(grid);
-        }
-        const requested = normalize(Array.from(content.children).filter(node => tag(node) !== "table")
-            .map(node => node.textContent).join(" "));
+        const plainText = [text, ...table.map(row => row.join("\t"))].filter(Boolean).join("\n");
         const clipboard = new DataTransfer();
-        clipboard.setData("text/plain", [text, ...table.map(row => row.join("\t"))].filter(Boolean).join("\n"));
-        if (!plain && !replace) clipboard.setData("text/html", content.innerHTML);
+        clipboard.setData("text/plain", plainText);
+        if (!plain && !replace && html) clipboard.setData("text/html", html);
         const useDefault = editor.dispatchEvent(new ClipboardEvent("paste", {
             clipboardData: clipboard, bubbles: true, cancelable: true, composed: true,
         }));
@@ -203,14 +241,23 @@
         const settled = () => new Promise(resolve => setTimeout(resolve, 100));
         return settled().then(async () => {
             if (useDefault && active() === editor && read() === before) {
-                if (plain || replace && !table.length) owner.execCommand("insertText", false, text);
-                else owner.execCommand("insertHTML", false, content.innerHTML);
+                if (plain || replace || !html) owner.execCommand("insertText", false, plainText);
+                else owner.execCommand("insertHTML", false, html);
                 await settled();
             }
             const after = read();
-            const hasText = replace ? after === normalize(text) : !requested || after.includes(requested);
-            const hasTable = !table.length || matchingTables() > oldTables;
-            return hasText && hasTable && (after !== before || table.length)
+            // Each block's words in order, whatever the editor shows between them (a bullet, a number).
+            let from = 0;
+            const inOrder = pieces.map(normalize).every(piece => {
+                const at = after.indexOf(piece, from);
+                from = at + piece.length;
+                return at >= 0;
+            });
+            const hasText = replace ? after === normalize(text) : inOrder;
+            const hasTables = tables.every((cells, index) => shown(cells) > tablesBefore[index]);
+            const words = normalize(find);
+            const gone = !find || normalize(text).includes(words) || countOf(after, words) < countOf(before, words);
+            return hasText && hasTables && gone && (after !== before || tables.length)
                 ? {ok: true}
                 : {ok: false, error: "The editor did not confirm the full insertion. Inspect the text and table before adding anything again."};
         });

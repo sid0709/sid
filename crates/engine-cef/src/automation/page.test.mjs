@@ -92,10 +92,13 @@ test('paste replaces only the identified, focused field and verifies its value',
     assert.equal(editor.value, 'New title');
 });
 
-test('a table paste uses HTML and requires a rendered table on readback', async () => {
-    let generatedTable;
+test('a table paste uses the host\'s HTML and requires a rendered table on readback', async () => {
     let accepted = true;
     const rendered = [];
+    const shownTable = {rows: [
+        {cells: [{innerText: 'Item'}, {innerText: 'Price'}]},
+        {cells: [{innerText: 'One'}, {innerText: '10'}]},
+    ]};
     const surface = {
         innerText: '',
         querySelectorAll: () => rendered,
@@ -108,36 +111,11 @@ test('a table paste uses HTML and requires a rendered table on readback', async 
             assert.match(event.clipboardData.data.get('text/html'), /<table>/);
             assert.equal(event.clipboardData.data.get('text/plain'), 'Findings\nItem\tPrice\nOne\t10');
             surface.innerText += 'Findings Item Price One 10';
-            if (accepted) rendered.push(generatedTable);
+            if (accepted) rendered.push(shownTable);
             return false;
         },
     };
-    const document = {
-        activeElement: editor,
-        getSelection: () => ({anchorNode: editor}),
-        createElement(localName) {
-            if (localName === 'table') {
-                const rows = [];
-                generatedTable = {
-                    localName, rows,
-                    createTBody: () => ({
-                        insertRow() {
-                            const row = {cells: [], append(cell) { this.cells.push(cell); }};
-                            rows.push(row);
-                            return row;
-                        },
-                    }),
-                };
-                return generatedTable;
-            }
-            return {
-                localName, children: [],
-                append(node) { this.children.push(node); },
-                get innerHTML() { return this.children.map(node => '<' + node.localName + '>').join(''); },
-                get innerText() { return this.textContent; },
-            };
-        },
-    };
+    const document = {activeElement: editor, getSelection: () => ({anchorNode: editor})};
     editor.ownerDocument = document;
     const paste = runInNewContext(`(${script})`, {
         document, window: {document},
@@ -148,8 +126,68 @@ test('a table paste uses HTML and requires a rendered table on readback', async 
         ClipboardEvent: class { constructor(_, options) { Object.assign(this, options); } },
         setTimeout: fn => fn(),
     });
-    const contents = {text: 'Findings', table: [['Item', 'Price'], ['One', '10']]};
+    const rows = [['Item', 'Price'], ['One', '10']];
+    const contents = {
+        text: 'Findings', table: rows, html: '<p>Findings</p><table><tbody><tr><th>Item</th></tr></tbody></table>',
+        pieces: ['Findings'], tables: [rows],
+    };
     assert.equal((await paste('paste', contents)).ok, true);
     accepted = false;
     assert.equal((await paste('paste', contents)).ok, false);
+});
+
+test('a paste that finds words selects them where the page holds them and is checked for them gone', async () => {
+    const first = {data: 'Result: partly  done'};
+    const second = {data: 'Started 09:56'};
+    const surface = {get innerText() { return first.data + ' ' + second.data; }, querySelectorAll: () => []};
+    let selected = null;
+    const root = {
+        isContentEditable: true,
+        parentElement: {isContentEditable: false},
+        closest: () => surface,
+        focus() { document.activeElement = root; },
+        dispatchEvent(event) {
+            const [node, start, end] = selected;
+            node.data = node.data.slice(0, start) + event.clipboardData.data.get('text/plain') + node.data.slice(end);
+            return false;
+        },
+    };
+    const document = {
+        activeElement: null,
+        querySelectorAll: selector => selector === '[contenteditable]' ? [root] : [],
+        createTreeWalker: () => {
+            const nodes = [first, second];
+            return {nextNode: () => nodes.shift() || null};
+        },
+        createRange: () => {
+            const range = {};
+            range.setStart = (node, at) => { range.node = node; range.start = at; };
+            range.setEnd = (_node, at) => { range.end = at; };
+            return range;
+        },
+        getSelection: () => ({
+            anchorNode: root,
+            removeAllRanges() {},
+            addRange(range) { selected = [range.node, range.start, range.end]; },
+        }),
+    };
+    root.ownerDocument = document;
+    const paste = runInNewContext(`(${script})`, {
+        document, window: {document}, NodeFilter: {SHOW_TEXT: 4},
+        DataTransfer: class {
+            data = new Map();
+            setData(type, value) { this.data.set(type, value); }
+        },
+        ClipboardEvent: class { constructor(_, options) { Object.assign(this, options); } },
+        setTimeout: fn => fn(),
+    });
+    // The words are found with their spaces collapsed, and the paste takes their place.
+    const done = await paste('paste', {find: 'partly done', text: 'done', html: '<p>done</p>', pieces: ['done']});
+    assert.equal(done.ok, true, done.error);
+    assert.equal(first.data, 'Result: done');
+    const missing = await paste('paste', {find: 'not here', text: 'x', pieces: ['x']});
+    assert.match(missing.error, /not on the page as written/);
+    second.data = 'done and done';
+    const twice = await paste('paste', {find: 'done', text: 'finished', pieces: ['finished']});
+    assert.match(twice.error, /on the page 3 times/);
 });

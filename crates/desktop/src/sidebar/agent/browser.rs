@@ -1,4 +1,5 @@
 mod actions;
+mod markdown;
 mod research;
 mod unattended;
 mod vault;

@@ -261,6 +261,7 @@ impl TabBrowser {
                 text,
                 table,
                 replace,
+                find,
             } => {
                 if !self.tabs || (*replace && action.target.is_none()) {
                     return Err("This insertion needs an available editor and a target when replacing text.".into());
@@ -272,10 +273,21 @@ impl TabBrowser {
                     }
                     self.click(world, point, "left", 1, 0)?;
                 }
+                // The Markdown as the editor's own blocks: the HTML it is given, and the words of each block and the cells of
+                // each table, which the page reads back. A whole field takes the text as it is.
+                let mut written = if *replace {
+                    super::markdown::Written::default()
+                } else {
+                    super::markdown::written(text)
+                };
+                if !table.is_empty() {
+                    super::markdown::push_table(table, &mut written);
+                }
                 let inserted = self.evaluate(PageRequest::Paste(
                     world,
                     json!({
-                        "target": action.target, "text": text, "table": table, "replace": replace
+                        "target": action.target, "text": text, "table": table, "replace": replace, "find": find,
+                        "html": written.html, "pieces": written.pieces, "tables": written.tables,
                     }),
                 ))?;
                 if inserted["ok"].as_bool() != Some(true) {
