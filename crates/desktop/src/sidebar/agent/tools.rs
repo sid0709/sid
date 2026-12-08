@@ -74,11 +74,17 @@ impl Tools {
                                 title,
                                 description: description.into(),
                                 kind: ResourceKind::App,
+                                reaches: Vec::new(),
                             });
                         }
                     }
                 }
                 RecordKind::Mcp if row.enabled => {
+                    // A connection that stands in for a site's pages says which (`Server::reaches`).
+                    let reaches = match store.entry(&row.id) {
+                        Ok(Some(crate::private_data::Record::Mcp(server))) => server.reaches(),
+                        _ => Vec::new(),
+                    };
                     for (index, name) in row.tools.into_iter().enumerate() {
                         let id = format!("mcp-{}-{index}", row.id);
                         let title = format!("{} · {name}", row.title);
@@ -99,6 +105,7 @@ impl Tools {
                             title,
                             description,
                             kind: ResourceKind::Mcp,
+                            reaches: reaches.clone(),
                         });
                     }
                 }
@@ -157,6 +164,10 @@ impl Tools {
                     title,
                     description,
                     kind: ResourceKind::App,
+                    reaches: notion_session::SITES
+                        .iter()
+                        .map(|site| (*site).to_owned())
+                        .collect(),
                 }
             })
             .collect()

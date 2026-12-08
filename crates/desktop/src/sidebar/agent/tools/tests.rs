@@ -77,6 +77,7 @@ fn a_tool_of_a_run_with_no_session_is_unavailable() {
         title: "Notion · read a page".into(),
         description: String::new(),
         kind: ResourceKind::App,
+        reaches: Vec::new(),
     };
     assert!(!without.approved_read(&stray));
     let error = without

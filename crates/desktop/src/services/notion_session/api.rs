@@ -48,10 +48,23 @@ pub(super) fn get_spaces_body() -> Value {
     json!({})
 }
 
-/// UNVERIFIED (from memory): the quick-find search of one space, as the signed-in web app sends
-/// it. notion-client sends only the public-ancestor variant. An empty query asks for what was
-/// edited last.
-pub(super) fn search_body(query: &str, space_id: &str) -> Value {
+/// VERIFIED against a live workspace (2026-12-07): a search for a word, sorted by relevance, is
+/// answered with the pages found and the records of their blocks.
+pub(super) fn sort_relevance() -> Value {
+    json!({ "field": "relevance" })
+}
+
+/// UNVERIFIED (from memory): what was edited last, newest first. A live run found the field alone,
+/// with an empty query, refused with HTTP 400 (ValidationError), so the direction the web app
+/// names with it is sent; `notion_search` falls back to `sort_relevance` when this is refused too.
+pub(super) fn sort_last_edited() -> Value {
+    json!({ "field": "lastEdited", "direction": "desc" })
+}
+
+/// The quick-find search of one space, as the signed-in web app sends it (VERIFIED against a live
+/// workspace for a word and `sort_relevance`; notion-client sends only the public-ancestor
+/// variant). An empty query asks for what was edited last.
+pub(super) fn search_body(query: &str, space_id: &str, sort: &Value) -> Value {
     json!({
         "type": "BlocksInSpace",
         "query": query,
@@ -68,7 +81,7 @@ pub(super) fn search_body(query: &str, space_id: &str) -> Value {
             "lastEditedTime": {},
             "createdTime": {},
         },
-        "sort": { "field": if query.is_empty() { "lastEdited" } else { "relevance" } },
+        "sort": sort,
         "source": "quick_find",
     })
 }

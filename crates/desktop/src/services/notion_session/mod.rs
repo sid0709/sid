@@ -39,6 +39,10 @@ use crate::services::mcp::ToolDetails;
 
 use api::Fetcher;
 
+/// The sites whose pages these tools give the content of (registrable domains): a run does not begin on them, and its way in is the
+/// tools (`Tool::reaches` of sid-harness).
+pub(crate) const SITES: [&str; 2] = ["notion.so", "notion.com"];
+
 /// The signed-in browser session. `endpoint` is the bare name of a request under `/api/v3/`
 /// (`loadPageChunk`, `submitTransaction`, …) and `body` its JSON body. The answer is the parsed
 /// JSON body of a 2xx response; anything else is an error with a message fit to show.
@@ -63,9 +67,11 @@ pub(crate) fn catalog() -> BTreeMap<String, ToolDetails> {
     [
         ("notion_search", details(
             "Find pages in the Notion workspaces the signed-in browser can open, by title and content, \
-             with no page opened. An empty query lists recently edited pages. Each result has an ID \
+             with no page opened. An empty query lists recently edited pages. Every workspace is \
+             searched and each result names its space; pass space (a workspace name or ID, apostrophe \
+             style and case ignored) when the work belongs to one workspace. Each result has an ID \
              and a url, either of which notion_page takes.",
-            json!({ "query": string, "cursor": string }),
+            json!({ "query": string, "space": string, "cursor": string }),
             &[],
         )),
         ("notion_page", details(

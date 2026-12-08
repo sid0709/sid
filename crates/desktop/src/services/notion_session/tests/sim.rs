@@ -70,6 +70,8 @@ pub(super) struct Sim {
     pub fail_submit: RefCell<Option<String>>,
     /// `listBefore` puts the block at the end instead.
     pub ignore_before: Cell<bool>,
+    /// The sort fields a `search` refuses with HTTP 400, as a live workspace refused `lastEdited` with no direction.
+    pub refused_sorts: RefCell<Vec<String>>,
 }
 
 impl Sim {
@@ -247,6 +249,9 @@ impl Transport for Sim {
             "syncRecordValuesMain" => Ok(self.sync(body)),
             "submitTransaction" => self.submit(body),
             "getSpaces" => Ok(self.spaces.borrow().clone()),
+            "search" if self.refused_sorts.borrow().iter().any(|field| body["sort"]["field"] == field.as_str()) => {
+                Err("Notion answered HTTP 400 for search: ValidationError: Something went wrong. (400)".into())
+            }
             "search" => self
                 .searches
                 .borrow()

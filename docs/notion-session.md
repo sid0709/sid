@@ -38,15 +38,41 @@ in. When a run has both, the tools are the same names (`notion_search`, `notion_
 | Notion requests | `desktop/src/services/notion_session/` | The five tools: request bodies, response reading, Markdown in and out, idempotent writes with a readback. |
 | Offering | `sidebar/agent/conduct.rs::offer`, `sid-harness` intake | The router offers the apps route; the sheet starts nowhere (no `start_url`) for what a tool covers, unless the request names a way to go (a sidebar, a row to open). |
 
+## The fastest way to the end, not the way the request lays out
+
+A request often lays out a way ("open Notion, go through the sidebar to this page, expand it, click the
+row"). That is how the person would do it by hand; what they want is the end (the row read, the result
+written). A run takes the fastest way it has to the end, and keeps the request's way only when the way is
+the point (the request forbids other ways, or asks to be shown, to test or to demonstrate that way).
+What the request *limits* (what may not be touched, where a result goes, what it forbids) always holds.
+Nothing of this is written for Notion: a connected tool declares the sites whose pages it stands in for
+(`Tool::reaches`), and the rest follows from that.
+
+| Layer | What it does |
+| --- | --- |
+| Task sheet (`sid-harness` `start/prompts/intake.md`) | A way the request lays out is no requirement (it would be checked at the end as evidence of clicking); the approach takes the fastest way, and says to call a listed tool for what it gives. |
+| `intake::apply` | A site a tool reaches is not where the run begins (no `start_url`), and the first line of the approach names the tools. A start the person gave stays. |
+| `run::reply` | The first step to a page of such a site (`navigate`, `new_tab`, `read_pages`) is held back once, and the model is told which tools reach it. Asked for again, the page is gone to; a failed tool lifts the hold. |
+| `catalog_prompt` and the Notion skill | The same principle, in the words the model reads with the tool list. |
+| End check (`gate::completion`) | The checker is shown what the tools returned, and a requirement that names a step on the way is met when what the step was for is reached, by whatever way. |
+| Stall limits (`run::look`) | A step that calls a tool is no stalled page: a run that read through tools was once ended as "the page did not change for 6 steps". The same call asked for again and again is told at the third time and ends the run at the fifth. |
+
+`notion_search` shares its twenty results among the spaces it asks (a large space once filled the list and
+the space with the target was never searched), takes `space` (a name or an ID, case and apostrophe style
+ignored) when the work belongs to one space, and asks an empty query by last edited with a direction
+(a live workspace refused the field without one), then by relevance.
+
 ## What is not verified against a live workspace
 
-The endpoint shapes for `loadPageChunk`, `syncRecordValuesMain`, `getRecordValues` and
-`queryCollection` follow the maintained open-source client `notion-client`. The signed-in `search`,
-`getSpaces` and every `submitTransaction` body are from memory of Notion's web app. Each lives in a
-small function in `services/notion_session/` and is the first place to look if a live run answers
-with a validation error. A call that gets an unexpected answer reports the endpoint, the HTTP status
-and the names of the answer's top-level keys, never its values.
+A live run (2026-12-07) showed these to work: `getSpaces`, the signed-in `search` for a word (by
+relevance), `loadPageChunk` (a page read as Markdown), and the hidden page itself, which is made at
+`/robots.txt` of the app's own site. The empty-query search with `lastEdited` and no direction was
+refused (HTTP 400), which is why it now sends a direction and falls back to relevance.
 
-The hidden page is made at `/robots.txt` of the site (a small text document with the site's origin,
-so the app itself is never started). If the site redirects it elsewhere, a call says which origin
-the hidden page showed.
+Not yet run live: every `submitTransaction` body (creating a page, inserting a section), `queryCollection`
+for a database's rows, the properties view of a database row, and `lastEdited` with a direction. The
+endpoint shapes for `loadPageChunk`, `syncRecordValuesMain`, `getRecordValues` and `queryCollection` follow
+the maintained open-source client `notion-client`; the rest are from memory of Notion's web app. Each lives
+in a small function in `services/notion_session/` and is the first place to look if a live run answers
+with a validation error. A call that gets an unexpected answer reports the endpoint, the HTTP status and
+the names of the answer's top-level keys, never its values.

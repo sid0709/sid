@@ -42,6 +42,7 @@ fn the_router_is_offered_what_the_connected_apps_can_do() {
         title: title.into(),
         description: "Does things".into(),
         kind,
+        reaches: Vec::new(),
     };
     let lines = offer(&[
         tool("gmail-1", ResourceKind::App, "Gmail"),
@@ -66,6 +67,7 @@ fn the_signed_in_notion_session_is_offered_as_a_tool_that_asks_first_for_a_write
         title: "Notion · read a page".into(),
         description: "Reads a page".into(),
         kind: ResourceKind::App,
+        reaches: Vec::new(),
     };
     let lines = offer(&[tool("notion-session-page"), tool("notion-session-search")]);
     // One line for the session, however many tools it has, and it ends as a line that may change

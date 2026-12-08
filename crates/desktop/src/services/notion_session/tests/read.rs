@@ -96,7 +96,7 @@ fn an_empty_query_lists_what_was_edited_last_and_a_cursor_is_taken() {
     assert_eq!(out["results"].as_array().unwrap().len(), 1);
     assert_eq!(
         sim.requests("search")[0]["sort"],
-        json!({ "field": "lastEdited" })
+        json!({ "field": "lastEdited", "direction": "desc" })
     );
     assert_eq!(sim.requests("search")[0]["query"], "");
     assert!(run(&sim, "notion_search", json!({ "query": 5 })).is_err());
@@ -110,12 +110,15 @@ fn a_search_is_capped_and_a_failing_space_is_reported_not_fatal() {
     sim.searches
         .borrow_mut()
         .insert("space-a".into(), Ok(found(&many, "Page")));
+    sim.searches
+        .borrow_mut()
+        .insert("space-b".into(), Ok(found(&[], "")));
     let out = run(&sim, "notion_search", json!({ "query": "p" })).unwrap();
     assert_eq!(out["results"].as_array().unwrap().len(), 20);
     assert_eq!(
         sim.requests("search").len(),
-        1,
-        "twenty were found, so the second space is not asked"
+        2,
+        "twenty were found in the first space, and the second is asked all the same"
     );
 
     sim.log.borrow_mut().clear();
@@ -138,10 +141,106 @@ fn a_search_is_capped_and_a_failing_space_is_reported_not_fatal() {
     );
 }
 
+/// A run of 2026-12-07 searched a workspace for its target and never reached it: the first of two spaces, a large one, filled the
+/// twenty places of the list, and the second, where the pages were, was not asked. Each space has its share.
 #[test]
-fn only_three_spaces_are_searched_and_a_strange_answer_is_explained() {
+fn a_large_space_does_not_take_the_whole_list_from_the_others() {
     let sim = Sim::default();
-    let table: serde_json::Map<String, Value> = (1..=5)
+    *sim.spaces.borrow_mut() = spaces();
+    let big: Vec<String> = (100..140).map(uid).collect();
+    let small = [uid(1), uid(2), uid(3)];
+    sim.searches
+        .borrow_mut()
+        .insert("space-a".into(), Ok(found(&big, "Interview")));
+    sim.searches
+        .borrow_mut()
+        .insert("space-b".into(), Ok(found(&small, "Benchmark")));
+    let out = run(&sim, "notion_search", json!({ "query": "benchmark" })).unwrap();
+    let results = out["results"].as_array().unwrap();
+    assert_eq!(results.len(), 20);
+    let ids: Vec<&str> = results
+        .iter()
+        .map(|item| item["id"].as_str().unwrap())
+        .collect();
+    for id in &small {
+        assert!(
+            ids.contains(&id.as_str()),
+            "the small space's page {id} is in the list: {ids:?}"
+        );
+    }
+    // One from each space in turn: the small space's pages come early, not after the large one's.
+    assert_eq!(
+        &ids[..4],
+        &[
+            big[0].as_str(),
+            small[0].as_str(),
+            big[1].as_str(),
+            small[1].as_str()
+        ]
+    );
+    assert_eq!(results[1]["space"], "Home");
+    assert_eq!(sim.requests("search").len(), 2);
+}
+
+fn named_spaces() -> Value {
+    json!({ "user-1": { "space": {
+        "s1": { "value": { "value": { "id": "s1", "name": "Arena" } } },
+        "s2": { "value": { "value": { "id": "s2", "name": "Omni Knight\u{2019}s Space" } } },
+        "s3": { "value": { "value": { "id": "s3", "name": "Omni Labs" } } },
+    } } })
+}
+
+#[test]
+fn a_search_is_limited_to_the_space_the_request_names() {
+    let sim = Sim::default();
+    *sim.spaces.borrow_mut() = named_spaces();
+    for (id, page) in [("s1", uid(1)), ("s2", uid(2)), ("s3", uid(3))] {
+        sim.searches
+            .borrow_mut()
+            .insert(id.into(), Ok(found(&[page], "Page")));
+    }
+    // The name as the request writes it, with a plain apostrophe and other case, is the space written with a curly one.
+    for asked in ["Omni Knight's Space", "omni knight\u{2019}s  space", "s2"] {
+        sim.log.borrow_mut().clear();
+        let out = run(
+            &sim,
+            "notion_search",
+            json!({ "query": "x", "space": asked }),
+        )
+        .unwrap();
+        let results = out["results"].as_array().unwrap();
+        assert_eq!(results.len(), 1, "{asked}");
+        assert_eq!(results[0]["space"], "Omni Knight\u{2019}s Space");
+        let searches = sim.requests("search");
+        assert_eq!(searches.len(), 1, "only the named space is asked: {asked}");
+        assert_eq!(searches[0]["spaceId"], "s2");
+        // The answer still says what spaces there are.
+        assert_eq!(out["spaces"].as_array().unwrap().len(), 3);
+    }
+    // A name that is part of exactly one space's name is that space.
+    let out = run(&sim, "notion_search", json!({ "space": "arena" })).unwrap();
+    assert_eq!(out["results"][0]["space"], "Arena");
+    // A name that fits two spaces, or none, is an error that says what the spaces are, and asks nothing of them.
+    sim.log.borrow_mut().clear();
+    let error = run(&sim, "notion_search", json!({ "space": "Omni" })).unwrap_err();
+    assert!(
+        error.contains("fits more than one space") && error.contains("Omni Labs"),
+        "{error}"
+    );
+    let error = run(&sim, "notion_search", json!({ "space": "Nowhere" })).unwrap_err();
+    assert!(
+        error.contains("No Notion space of this account is named \"Nowhere\"")
+            && error.contains("Arena"),
+        "{error}"
+    );
+    assert!(sim.requests("search").is_empty());
+    assert!(run(&sim, "notion_search", json!({ "space": 5 })).is_err());
+}
+
+#[test]
+fn six_spaces_are_searched_and_a_strange_answer_is_explained() {
+    let sim = Sim::default();
+    let table: serde_json::Map<String, Value> = (1..=8)
         .map(|n| {
             (
                 format!("s{n}"),
@@ -150,14 +249,14 @@ fn only_three_spaces_are_searched_and_a_strange_answer_is_explained() {
         })
         .collect();
     *sim.spaces.borrow_mut() = json!({ "user-1": { "space": table } });
-    for n in 1..=5 {
+    for n in 1..=8 {
         sim.searches
             .borrow_mut()
             .insert(format!("s{n}"), Ok(found(&[uid(n)], "Page")));
     }
     let out = run(&sim, "notion_search", json!({ "query": "p" })).unwrap();
-    assert_eq!(out["results"].as_array().unwrap().len(), 3);
-    assert_eq!(out["spaces"].as_array().unwrap().len(), 5);
+    assert_eq!(out["results"].as_array().unwrap().len(), 6);
+    assert_eq!(out["spaces"].as_array().unwrap().len(), 8);
 
     *sim.spaces.borrow_mut() = json!({ "errorId": "1", "message": "m" });
     let error = run(&sim, "notion_search", json!({})).unwrap_err();

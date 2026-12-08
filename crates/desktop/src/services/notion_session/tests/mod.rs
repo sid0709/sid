@@ -9,6 +9,7 @@ mod markdown;
 mod read;
 mod render;
 mod robust;
+mod search;
 mod sim;
 
 use serde_json::Value;

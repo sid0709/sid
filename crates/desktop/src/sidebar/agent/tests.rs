@@ -80,6 +80,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             title: "Calendar".into(),
             description: "Read upcoming events".into(),
             kind: App,
+            reaches: Vec::new(),
         });
         let profile = Profile::default().with_vault(Vault {
             answers: vec![Answer {

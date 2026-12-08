@@ -147,6 +147,18 @@ impl Server {
         Ok(())
     }
 
+    /// The sites whose pages this connection gives the content of: a Notion token reaches the pages shared with it, so a run that has
+    /// it does not open Notion to find, read or write them (`Tool::reaches` of sid-harness). Another server reaches no site of its own.
+    pub(crate) fn reaches(&self) -> Vec<String> {
+        match self.transport {
+            Transport::Notion { .. } => super::notion_session::SITES
+                .iter()
+                .map(|site| (*site).to_owned())
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
     pub(crate) fn approved_read(&self, tool: &str) -> bool {
         self.enabled
             && matches!(&self.transport, Transport::Notion { .. })
@@ -315,5 +327,13 @@ mod tests {
         .unwrap();
         assert_eq!(server.tools, ["read-events"]);
         assert!(server.tool_details.is_empty());
+    }
+
+    #[test]
+    fn a_notion_connection_reaches_the_sites_of_its_pages_and_another_server_reaches_none() {
+        let notion = Server::new("Notion", "", "notion", "", "ntn_abc123").unwrap();
+        assert_eq!(notion.reaches(), ["notion.so", "notion.com"]);
+        let docs = Server::new("Docs", "https://mcp.example.com/mcp", "http", "", "token").unwrap();
+        assert!(docs.reaches().is_empty());
     }
 }

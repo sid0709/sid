@@ -5,14 +5,17 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use super::{
-    api::{Fetcher, get_spaces_body, missing, search_body},
+    api::{Fetcher, get_spaces_body, missing, search_body, sort_last_edited, sort_relevance},
     args::{optional_text, page_url},
     records::{Records, block_type, unwrap_record},
     richtext::display_title,
     time::iso,
 };
 
-const MAX_SPACES: usize = 3;
+/// The most spaces one search asks, and the most results it lists. The results are shared out among the spaces asked, so that a
+/// large space cannot take all of them: a run of 2026-12-07 never reached the space its target was in, because the first one
+/// filled the list.
+const MAX_SPACES: usize = 6;
 const MAX_RESULTS: usize = 20;
 
 struct Space {
@@ -25,39 +28,35 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
     // A search is not paged, so a cursor has nothing to continue. It is taken, not refused, so
     // that a caller that passes one back is not stopped.
     optional_text(args, "cursor", 500)?;
+    let wanted = optional_text(args, "space", 200)?
+        .map(str::trim)
+        .filter(|name| !name.is_empty());
     let response = fetcher.post("getSpaces", &get_spaces_body())?;
     let spaces = spaces_of(&response);
     if spaces.is_empty() {
         return Err(missing("getSpaces", "any space", &response));
     }
-    let mut results: Vec<Value> = Vec::new();
-    let mut seen = BTreeSet::new();
+    // One space when the request names it (the work is to be done in that space), else each of them.
+    let asked: Vec<&Space> = match wanted {
+        Some(name) => vec![chosen(&spaces, name)?],
+        None => spaces.iter().take(MAX_SPACES).collect(),
+    };
+    let mut found: Vec<Vec<Value>> = Vec::new();
     let mut warnings = Vec::new();
     let mut last_error = String::new();
-    let mut asked = 0;
-    for space in spaces.iter().take(MAX_SPACES) {
-        if results.len() >= MAX_RESULTS {
-            break;
-        }
-        asked += 1;
+    for space in &asked {
         match search_space(fetcher, query, space) {
-            Ok(found) => {
-                for item in found {
-                    let fresh = seen.insert(item["id"].as_str().unwrap_or_default().to_owned());
-                    if fresh && results.len() < MAX_RESULTS {
-                        results.push(item);
-                    }
-                }
-            }
+            Ok(items) => found.push(items),
             Err(error) => {
                 warnings.push(format!("{}: {error}", space.name));
                 last_error = error;
             }
         }
     }
-    if warnings.len() == asked {
+    if warnings.len() == asked.len() {
         return Err(last_error);
     }
+    let results = shared(found);
     let listed: Vec<Value> = spaces
         .iter()
         .map(|space| json!({ "id": space.id, "name": space.name }))
@@ -67,6 +66,81 @@ pub(super) fn run(fetcher: &Fetcher<'_>, args: &Value) -> Result<Value, String> 
         out["warnings"] = json!(warnings);
     }
     Ok(out)
+}
+
+/// The results of each space, one from each in turn, so that every space asked has its share of the list; a page found in two
+/// spaces is listed once.
+fn shared(found: Vec<Vec<Value>>) -> Vec<Value> {
+    let mut results = Vec::new();
+    let mut seen = BTreeSet::new();
+    let longest = found.iter().map(Vec::len).max().unwrap_or(0);
+    for at in 0..longest {
+        for items in &found {
+            if results.len() >= MAX_RESULTS {
+                return results;
+            }
+            if let Some(item) = items.get(at)
+                && seen.insert(item["id"].as_str().unwrap_or_default().to_owned())
+            {
+                results.push(item.clone());
+            }
+        }
+    }
+    results
+}
+
+/// A name as it is compared: the quotes and apostrophes of any style alike, the case and the spacing ignored.
+fn plain(name: &str) -> String {
+    let straight: String = name
+        .chars()
+        .map(|c| {
+            if matches!(c, '\u{2019}' | '\u{2018}' | '\u{02bc}' | '\u{00b4}' | '`') {
+                '\''
+            } else {
+                c
+            }
+        })
+        .collect();
+    straight
+        .to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The space a request names: by its ID, by its name as written, or by a name it holds or is held by when that is one space only.
+fn chosen<'a>(spaces: &'a [Space], asked: &str) -> Result<&'a Space, String> {
+    let want = plain(asked);
+    if let Some(space) = spaces
+        .iter()
+        .find(|space| space.id == asked || plain(&space.name) == want)
+    {
+        return Ok(space);
+    }
+    let near: Vec<&Space> = spaces
+        .iter()
+        .filter(|space| {
+            let name = plain(&space.name);
+            !name.is_empty() && !want.is_empty() && (name.contains(&want) || want.contains(&name))
+        })
+        .collect();
+    let names = |list: &[&Space]| {
+        list.iter()
+            .map(|space| format!("\"{}\"", space.name))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    match near.as_slice() {
+        [one] => Ok(one),
+        [] => Err(format!(
+            "No Notion space of this account is named \"{asked}\". Its spaces are: {}.",
+            names(&spaces.iter().collect::<Vec<_>>())
+        )),
+        several => Err(format!(
+            "\"{asked}\" fits more than one space: {}. Give the whole name.",
+            names(several)
+        )),
+    }
 }
 
 /// The spaces of a `getSpaces` answer: keyed by user id, each user holding a `space` table whose
@@ -101,7 +175,33 @@ fn spaces_of(response: &Value) -> Vec<Space> {
 }
 
 fn search_space(fetcher: &Fetcher<'_>, query: &str, space: &Space) -> Result<Vec<Value>, String> {
-    let response = fetcher.post("search", &search_body(query, &space.id))?;
+    // A word is searched by relevance, as the web app does. An empty query asks for what was edited last, which Notion may
+    // refuse in the form tried first (a live run had it refused); the same query by relevance is tried before giving up.
+    let sorts = if query.is_empty() {
+        vec![sort_last_edited(), sort_relevance()]
+    } else {
+        vec![sort_relevance()]
+    };
+    let mut refused = String::new();
+    let mut answered = None;
+    for sort in sorts {
+        match fetcher.post("search", &search_body(query, &space.id, &sort)) {
+            Ok(response) => {
+                answered = Some(response);
+                break;
+            }
+            Err(error) => refused = error,
+        }
+    }
+    let Some(response) = answered else {
+        // Only a refusal (an HTTP 4xx) is a refusal of the empty search; a busy Notion is not.
+        let hint = if query.is_empty() && refused.contains("HTTP 4") {
+            " An empty search may be refused: search a word of the page's title instead."
+        } else {
+            ""
+        };
+        return Err(format!("{refused}{hint}"));
+    };
     let hits = response["results"]
         .as_array()
         .ok_or_else(|| missing("search", "results", &response))?;
