@@ -89,3 +89,22 @@ extension EnvironmentValues {
         set { self[ChromeRoomKey.self] = newValue }
     }
 }
+
+
+/// The room the bars take at the top and the foot of the page. The page is drawn behind the bars (they are glass) and keeps
+/// its content out of this room, so that its first and last lines can be read and the rest shows through the glass.
+struct PageInsets: Equatable {
+    var top: CGFloat = 0
+    var bottom: CGFloat = 0
+}
+
+private struct PageInsetsKey: EnvironmentKey {
+    static let defaultValue = PageInsets()
+}
+
+extension EnvironmentValues {
+    var pageInsets: PageInsets {
+        get { self[PageInsetsKey.self] }
+        set { self[PageInsetsKey.self] = newValue }
+    }
+}

@@ -9,6 +9,8 @@ struct PageContainer: UIViewRepresentable {
     /// What shows behind the page past its ends (the screen's ground) and the pull-to-refresh spinner's colour.
     let ground: UIColor
     let accent: UIColor
+    /// The room the bars take over the page: its content stays out of it.
+    let insets: PageInsets
     /// Where the page is scrolled to: now, before, how much shows, how tall it is.
     let onScroll: (_ y: CGFloat, _ previousY: CGFloat, _ viewport: CGFloat, _ content: CGFloat) -> Void
 
@@ -20,6 +22,7 @@ struct PageContainer: UIViewRepresentable {
 
     func updateUIView(_ container: UIView, context: Context) {
         page.setLook(ground: ground, accent: accent)
+        page.setInsets(top: insets.top, bottom: insets.bottom)
         page.onScroll = onScroll
         let view = page.webView
         guard view.superview !== container else { return }

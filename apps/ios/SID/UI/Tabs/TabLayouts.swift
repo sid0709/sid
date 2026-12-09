@@ -87,7 +87,7 @@ struct TabCarousel: View {
                     ForEach(input.tabs, id: \.id) { tab in
                         input.card(tab, ratio: 1.45, swipeToClose: false)
                             .frame(width: cardWidth)
-                            .gesture(closeUp(tab.id))
+                            .simultaneousGesture(closeUp(tab.id))
                             .scrollTransition(axis: .horizontal) { card, phase in
                                 card.scaleEffect(phase.isIdentity ? 1 : 0.9).opacity(phase.isIdentity ? 1 : 0.65)
                             }

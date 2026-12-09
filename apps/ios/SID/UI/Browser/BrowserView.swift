@@ -33,6 +33,10 @@ struct BrowserView: View {
     @State private var showAgent = false
     /// The room the system keeps at the edges of the screen (the notch, the gesture bar, the keyboard).
     @State private var insets = EdgeInsets()
+    /// How tall the bars are right now (they slide away, so it changes), and the find bar over the bottom one.
+    @State private var topBarHeight: CGFloat = 0
+    @State private var bottomBarHeight: CGFloat = 0
+    @State private var findHeight: CGFloat = 0
 
     private var wide: Bool { sizeClass == .regular }
 
@@ -108,14 +112,20 @@ struct BrowserView: View {
                 wideBar(tab)
             } else if prefs.barOnTop {
                 SlideBar(visible: barsShown, onTop: true, container: editing ? sid.bg : nil, line: !editing) { phoneRow }
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { topBarHeight = $0 })
+                    .zIndex(2)
             }
             pageStack(tab: tab, barsHidden: barsHidden)
             findBar
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { findHeight = $0 })
+                .zIndex(2)
             if !wide {
                 PhoneBottomBar(
                     chrome: chrome, visible: barsShown, onTop: prefs.barOnTop, editing: editing, onTabs: openSwitcher,
                     onMenu: { showMenu = true }
                 ) { phoneRow }
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { bottomBarHeight = $0 })
+                    .zIndex(2)
             }
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
@@ -151,7 +161,11 @@ struct BrowserView: View {
     private func pageStack(tab: MobileTab?, barsHidden: Bool) -> some View {
         GeometryReader { area in
             ZStack {
+                // The page runs behind the bars and keeps its content clear of them: the bars are glass over it.
                 SwipeLayer(swipe: swipe, page: PageArea(tab: tab, chrome: chrome, onSearch: { startEditing(tab) }))
+                    .environment(\.pageInsets, pageInsets)
+                    .padding(.top, -pageInsets.top)
+                    .padding(.bottom, -pageInsets.bottom)
                 if editing { suggestionLayer }
                 MiniPill(
                     visible: barsHidden, label: pageHost(of: tab).isEmpty ? t("tabs_new_tab_title") : pageHost(of: tab),
@@ -160,6 +174,12 @@ struct BrowserView: View {
                 ChromeToastHost(chrome: chrome, bottom: 12)
             }
         }
+    }
+
+    /// The room of the bars over the page: none on a wide screen, whose bar stands above the page.
+    private var pageInsets: PageInsets {
+        guard !wide else { return PageInsets() }
+        return PageInsets(top: prefs.barOnTop ? topBarHeight : 0, bottom: bottomBarHeight + (store.find != nil ? findHeight : 0))
     }
 
     private var suggestionLayer: some View {

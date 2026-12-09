@@ -15,6 +15,7 @@ struct NewTabPage: View {
     @ObservedObject private var prefs = ChromePrefs.shared
     let isPrivate: Bool
     let onSearch: () -> Void
+    @Environment(\.pageInsets) private var pageInsets
 
     var body: some View {
         // The sites and the saved pages are read again when the library says it changed.
@@ -54,7 +55,28 @@ struct NewTabPage: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
+        .contentMargins(.top, pageInsets.top, for: .scrollContent)
+        .contentMargins(.bottom, pageInsets.bottom, for: .scrollContent)
+        .contentMargins(.bottom, pageInsets.bottom, for: .scrollIndicators)
         .background(sid.bg)
+        .onAppear(perform: seedShortcuts)
+    }
+
+    /// The first time the page is shown in an empty profile, the grid is filled with a few well-known sites, as the design's
+    /// page is, so that it is not a blank grid. They are shortcuts like any other: a long press removes one.
+    private func seedShortcuts() {
+        let key = "ntp.shortcutsSeeded"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        guard store.library.topSites(limit: 1).isEmpty else { return }
+        let sites = [
+            ("Wikipedia", "https://www.wikipedia.org/"), ("YouTube", "https://www.youtube.com/"),
+            ("GitHub", "https://github.com/"), ("Reddit", "https://www.reddit.com/"),
+            ("Hacker News", "https://news.ycombinator.com/"), ("OpenStreetMap", "https://www.openstreetmap.org/"),
+            ("Internet Archive", "https://archive.org/"),
+        ]
+        for (title, address) in sites { _ = store.library.addShortcut(title: title, address: address) }
+        store.libraryChanged()
     }
 
     @ViewBuilder

@@ -62,7 +62,6 @@ struct SlideBar<Content: View>: View {
     }
 
     var body: some View {
-        let ground = container ?? sid.chromeSolid
         SlideLayout(shown: visible ? 1 : 0, onTop: onTop) {
             VStack(spacing: 0) {
                 if line && !onTop { sid.line.frame(height: 1) }
@@ -70,8 +69,19 @@ struct SlideBar<Content: View>: View {
                 if line && onTop { sid.line.frame(height: 1) }
             }
             .frame(maxWidth: .infinity)
-            .background(ground)
-            .animation(.easeInOut(duration: 0.2), value: ground)
+            .background {
+                // The bar is the chrome colour over a blur of the page behind it (`backdrop-filter: blur(24px)`); while an
+                // address is typed it is the page's own ground, with nothing behind it to show.
+                if let container {
+                    container
+                } else {
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial)
+                        sid.chrome
+                    }
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: container != nil)
         }
         .clipped()
         .animation(.chromeEase(0.34), value: visible)

@@ -94,6 +94,18 @@ final class PageController: NSObject, ObservableObject {
         refreshControl.tintColor = accent
     }
 
+    /// The room the bars take over the page, at its top and its foot: the page's content starts below the top one and ends
+    /// above the other, and scrolls under them. A page that is at its top stays at its top as the room changes.
+    func setInsets(top: CGFloat, bottom: CGFloat) {
+        let scroll = webView.scrollView
+        let old = scroll.contentInset
+        guard abs(old.top - top) > 0.5 || abs(old.bottom - bottom) > 0.5 else { return }
+        let atTop = scroll.contentOffset.y <= -old.top + 1
+        scroll.contentInset = UIEdgeInsets(top: top, left: 0, bottom: bottom, right: 0)
+        scroll.verticalScrollIndicatorInsets = scroll.contentInset
+        if atTop { scroll.contentOffset.y = -top }
+    }
+
     private func webViewChanged() {
         if !webView.isLoading { refreshControl.endRefreshing() }
         updateProgress()
