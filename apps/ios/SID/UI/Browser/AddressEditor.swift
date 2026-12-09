@@ -7,17 +7,25 @@ import UIKit
 /// has the same (`AddressEditor.kt`).
 struct AddressEditRow: View {
     @Environment(\.sid) private var sid
+    @EnvironmentObject private var assist: AddressAssist
     @Binding var field: String
     let onSubmit: (String) -> Void
     let onStopEditing: () -> Void
 
     var body: some View {
+        VStack(spacing: 0) {
+            row
+            AddressQuickKeys()
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 6) {
             HStack(spacing: 8) {
                 SidIcon("search", size: 20, tint: sid.muted)
                 AddressTextField(
                     text: $field, placeholder: t("address_hint"), ink: UIColor(sid.ink), muted: UIColor(sid.muted),
-                    tint: UIColor(sid.brand), onSubmit: onSubmit, onEnd: onStopEditing
+                    tint: UIColor(sid.brand), assist: assist, onSubmit: onSubmit, onEnd: onStopEditing
                 )
                 .accessibilityLabel(t("ios_address_field_label"))
                 if !field.isEmpty {
@@ -54,8 +62,14 @@ struct AddressTextField: UIViewRepresentable {
     let ink: UIColor
     let muted: UIColor
     let tint: UIColor
+    let assist: AddressAssist
     let onSubmit: (String) -> Void
     let onEnd: () -> Void
+
+    /// The field takes the width it is offered and no more: a long address scrolls inside it instead of widening the row.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextField, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 200, height: max(uiView.intrinsicContentSize.height, 24))
+    }
 
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
@@ -72,6 +86,8 @@ struct AddressTextField: UIViewRepresentable {
         field.adjustsFontForContentSizeCategory = true
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        assist.field = field
         Self.focus(field)
         return field
     }
@@ -103,8 +119,23 @@ struct AddressTextField: UIViewRepresentable {
 
         init(_ parent: AddressTextField) { self.parent = parent }
 
+        private var length = 0
+
         @objc func changed(_ field: UITextField) {
-            parent.text = field.text ?? ""
+            var text = field.text ?? ""
+            // `autocomplete()`: typing at the end of a bare host offers the rest of a host seen before, selected, so that the
+            // next key replaces it.
+            if text.count > length, field.markedTextRange == nil, let end = field.selectedTextRange?.end,
+               field.offset(from: end, to: field.endOfDocument) == 0, let rest = parent.assist.complete(text) {
+                field.text = text + rest
+                if let start = field.position(from: field.endOfDocument, offset: -rest.count) {
+                    field.selectedTextRange = field.textRange(from: start, to: field.endOfDocument)
+                }
+                // The words the list is made from are the ones typed, not the offered rest.
+            }
+            length = text.count
+            text = (field.text ?? "")
+            parent.text = text
         }
 
         func textFieldDidBeginEditing(_ field: UITextField) {

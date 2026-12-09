@@ -18,6 +18,11 @@ struct BrowserView: View {
     @ObservedObject private var prefs = ChromePrefs.shared
     @StateObject private var chrome = ChromeState()
     @StateObject private var suggestions = SuggestionModel()
+    @StateObject private var assist = AddressAssist()
+    @StateObject private var sidChat = SidModel()
+    /// The address as it stood when it was opened for editing: while the field still says it, "Copy address" and "Share"
+    /// are offered (`.chips`).
+    @State private var openedWith = ""
     /// The sideways swipe of the page is read by the views that draw it, so this view holds it without watching it.
     @State private var swipe = SwipeState()
     @State private var editing = false
@@ -44,9 +49,22 @@ struct BrowserView: View {
             column(tab: tab, barsHidden: barsHidden, barsShown: barsShown)
             tabSwitcher
             OverlayHost()
+            if sidChat.lasso { SidLassoLayer().transition(.opacity) }
             sheets
             BrowserPrompts()
         }
+        .environmentObject(assist)
+        .environmentObject(sidChat)
+        .sheet(isPresented: $sidChat.open) {
+            SidChatSheet().environmentObject(sidChat).environmentObject(store)
+        }
+        .onChange(of: showMenu) { _, now in if now { sidChat.open = false; sidChat.lasso = false } }
+        .onChange(of: store.state.active?.id) { _, _ in sidChat.lasso = false }
+        .onAppear {
+            sidChat.store = store
+            sidChat.onAgentHome = { showAgent = true }
+        }
+        .onAppear { assist.complete = { [store, weak assist] typed in assist?.hostCompletion(typed: typed, store: store) } }
         .environment(\.chromeRoom, max(0, 8 - insets.bottom))
         .onChange(of: field) { _, new in if editing { suggestions.update(text: new, store: store) } }
         .onChange(of: store.state.active?.id) { _, _ in editing = false }
@@ -125,7 +143,7 @@ struct BrowserView: View {
     private var phoneRow: some View {
         PhoneRow(
             editing: editing, field: $field, swipe: swipe, onStartEditing: { startEditing(store.state.active) }, onSubmit: submit,
-            onStopEditing: { editing = false }, onTabs: openSwitcher, onSid: { showAgent = true })
+            onStopEditing: { editing = false }, onTabs: openSwitcher)
     }
 
     /// The page, with what lies over it: the suggestions while an address is typed, the little pill that stands for the bars
@@ -146,7 +164,7 @@ struct BrowserView: View {
 
     private var suggestionLayer: some View {
         SuggestionList(
-            rows: suggestions.rows,
+            rows: rowsWithChips,
             onTyped: submit,
             onPage: { address in
                 editing = false
@@ -161,11 +179,27 @@ struct BrowserView: View {
                 editing = false
                 store.copyText(answer)
             },
-            onFill: { field = $0 }
+            onFill: { field = $0 },
+            onCopyAddress: {
+                editing = false
+                if let tab = store.state.active { store.copyLink(tab.address) }
+            },
+            onShare: {
+                editing = false
+                store.sharePage()
+            }
         )
         .contentShape(Rectangle())
         // With nothing typed, a tap beside the bar puts the address away.
-        .onTapGesture { if suggestions.rows.isEmpty { editing = false } }
+        .onTapGesture { if field.isEmpty { editing = false } }
+    }
+
+    /// The rows, with the chips for the opened address at the far end of the list (the design puts them last, which is the
+    /// top of a list that grows from the bar at the bottom).
+    private var rowsWithChips: [SuggestionRow] {
+        let rows = suggestions.rows
+        guard !openedWith.isEmpty, field.isEmpty || field == openedWith else { return rows }
+        return !wide && !prefs.barOnTop ? rows + [.chips] : [.chips] + rows
     }
 
     @ViewBuilder
@@ -181,6 +215,7 @@ struct BrowserView: View {
 
     private func startEditing(_ tab: MobileTab?) {
         field = (tab == nil || tab?.isStartPage == true) ? "" : (tab?.address ?? "")
+        openedWith = field
         editing = true
         chrome.reveal()
         suggestions.update(text: field, store: store)

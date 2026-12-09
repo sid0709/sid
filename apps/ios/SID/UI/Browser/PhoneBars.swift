@@ -87,7 +87,6 @@ struct PhoneRow: View {
     let onSubmit: (String) -> Void
     let onStopEditing: () -> Void
     let onTabs: () -> Void
-    let onSid: () -> Void
 
     var body: some View {
         Group {
@@ -96,7 +95,7 @@ struct PhoneRow: View {
             } else {
                 HStack(spacing: 8) {
                     ClosedPill(swipe: swipe, wide: false, onStartEditing: onStartEditing, onSubmit: onSubmit, onTabs: onTabs)
-                    if !store.state.privateMode { SidButton(onClick: onSid) }
+                    if !store.state.privateMode { SidButton() }
                 }
             }
         }

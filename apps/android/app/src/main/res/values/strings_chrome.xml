@@ -12,6 +12,7 @@
     <string name="chrome_undo">Undo</string>
     <string name="chrome_no_earlier">No earlier page</string>
     <string name="chrome_no_later">No later page</string>
+    <string name="chrome_omni_recent">Recently visited</string>
 
     <string name="settings_hide_on_scroll">Hide bars while scrolling</string>
     <string name="settings_hide_on_scroll_summary">The bars slide away as you read and come back when you scroll up</string>

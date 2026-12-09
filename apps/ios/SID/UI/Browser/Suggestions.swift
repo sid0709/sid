@@ -12,6 +12,10 @@ enum SuggestionRow: Identifiable, Equatable {
     case tab(id: UInt64, title: String, host: String)
     /// A suggestion from the search engine.
     case search(String)
+    /// A small heading over a group of rows (`.sg-h`).
+    case head(String)
+    /// The "Copy address" and "Share" chips under an address that has just been opened for editing (`.chips`).
+    case chips
 
     var id: String {
         switch self {
@@ -20,6 +24,8 @@ enum SuggestionRow: Identifiable, Equatable {
         case let .page(_, _, address, _): return "page:\(address)"
         case let .tab(id, _, _): return "tab:\(id)"
         case let .search(text): return "search:\(text)"
+        case let .head(title): return "head:\(title)"
+        case .chips: return "chips"
         }
     }
 }
@@ -27,6 +33,19 @@ enum SuggestionRow: Identifiable, Equatable {
 enum SuggestionRows {
     /// Most rows shown at once.
     static let limit = 10
+
+    /// What shows before anything is typed (`buildRows('')` in the prototype): the bookmarks (3) and the last visited pages
+    /// (5), each group under its heading. With the bar at the bottom the list is read from the field upwards, so a heading
+    /// comes after its rows; with the bar on top it comes before them.
+    static func empty(
+        bookmarks: [SuggestionRow], history: [SuggestionRow], barOnTop: Bool, bookmarksTitle: String, historyTitle: String
+    ) -> [SuggestionRow] {
+        func group(_ title: String, _ rows: [SuggestionRow]) -> [SuggestionRow] {
+            if rows.isEmpty { return [] }
+            return barOnTop ? [.head(title)] + rows : rows + [.head(title)]
+        }
+        return group(bookmarksTitle, bookmarks) + group(historyTitle, history)
+    }
 
     /// Typed text first, then what the library knows (answers, then pages), then open tabs, then the engine's
     /// suggestions. A page is listed once; an engine suggestion that repeats the typed text or an earlier one is dropped.
@@ -65,7 +84,7 @@ final class SuggestionModel: ObservableObject {
         engine = []
         guard !query.isEmpty else {
             local = nil
-            rows = []
+            rows = Self.emptyRows(store: store)
             return
         }
         let isPrivate = store.state.privateMode
@@ -98,6 +117,20 @@ final class SuggestionModel: ObservableObject {
             self?.engine = parseSearchSuggestions(body: body)
             self?.merge()
         }
+    }
+
+    /// The bookmarks and recent pages shown while the field is empty.
+    private static func emptyRows(store: BrowserStore) -> [SuggestionRow] {
+        let marks: [SuggestionRow] = store.library.bookmarkEntries(folder: []).filter { !$0.isFolder }.prefix(3).map {
+            .page(title: $0.title, host: displayHost(address: $0.address), address: $0.address, bookmark: true)
+        }
+        var seen = Set<String>()
+        let recent: [SuggestionRow] = store.library.history(query: "", offset: 0, limit: 12).filter { seen.insert($0.address).inserted }.prefix(5).map {
+            .page(title: $0.title.isEmpty ? displayHost(address: $0.address) : $0.title, host: displayHost(address: $0.address), address: $0.address, bookmark: false)
+        }
+        return SuggestionRows.empty(
+            bookmarks: marks, history: recent, barOnTop: ChromePrefs.shared.barOnTop,
+            bookmarksTitle: t("menu_bookmarks"), historyTitle: t("chrome_omni_recent"))
     }
 
     private func merge() {

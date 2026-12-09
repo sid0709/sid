@@ -23,3 +23,11 @@ func sheetBottomInset() -> CGFloat { windowInsets().bottom }
 /// The design's `--sb`: the room kept under content for the gesture bar, 8 pt at least.
 @MainActor
 func safeBottom() -> CGFloat { max(windowInsets().bottom, 8) }
+
+/// The height of the app's window in points (the screen's, before a window is on screen).
+@MainActor
+func windowHeight() -> CGFloat {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    return scene?.keyWindow?.bounds.height ?? scene?.screen.bounds.height ?? 800
+}

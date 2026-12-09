@@ -13,12 +13,17 @@ struct SuggestionList: View {
     let onSearch: (String) -> Void
     let onAnswer: (String) -> Void
     let onFill: ((String) -> Void)?
+    /// What the two chips under an opened address do (`.chips`): copy it, share it.
+    let onCopyAddress: (() -> Void)?
+    let onShare: (() -> Void)?
 
     init(
         rows: [SuggestionRow], onTyped: @escaping (String) -> Void, onPage: @escaping (String) -> Void,
         onTab: @escaping (UInt64) -> Void, onSearch: @escaping (String) -> Void, onAnswer: @escaping (String) -> Void,
-        onFill: ((String) -> Void)? = nil
+        onFill: ((String) -> Void)? = nil, onCopyAddress: (() -> Void)? = nil, onShare: (() -> Void)? = nil
     ) {
+        self.onCopyAddress = onCopyAddress
+        self.onShare = onShare
         self.rows = rows
         self.onTyped = onTyped
         self.onPage = onPage
@@ -79,6 +84,46 @@ struct SuggestionList: View {
                 onClick: { onTab(id) })
         case let .search(text):
             SuggestionLine(icon: "search", title: text, query: query, sub: nil, best: best, onClick: { onSearch(text) }, onFill: fill(text))
+        case let .head(title):
+            // `.sg-h`: 12 pt, 700, muted, a little letter-spacing, 12 / 18 / 4 around it.
+            Text(verbatim: title)
+                .font(agFont(12, 700))
+                .tracking(0.36)
+                .foregroundStyle(sid.muted)
+                .padding(EdgeInsets(top: 12, leading: 18, bottom: 4, trailing: 18))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+        case .chips:
+            // `.chips`: two pills side by side under an opened address.
+            HStack(spacing: 8) {
+                OmniChip(icon: "copy", title: t("chrome_copy_address")) { onCopyAddress?() }
+                OmniChip(icon: "share", title: t("common_share")) { onShare?() }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// A pill under an opened address (`.chip`): 38 pt tall, the wash colour, an icon and a short label.
+private struct OmniChip: View {
+    @Environment(\.sid) private var sid
+    let icon: String
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                SidIcon(icon, size: 17, tint: sid.muted)
+                Text(verbatim: title).font(agFont(13.5, 620)).foregroundStyle(sid.ink).lineLimit(1)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 38)
+            .background(Capsule().fill(sid.wash))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }

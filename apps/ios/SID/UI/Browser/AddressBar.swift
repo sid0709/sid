@@ -49,7 +49,7 @@ struct AddressBar: View {
             if let page { PageProgressLine(page: page).id(page.tabID) }
         }
         .frame(height: 48)
-        .background(sid.pillSolid)
+        .sidGlass(Capsule(), fallback: sid.pillSolid, interactive: false)
         .clipShape(Capsule())
     }
 
