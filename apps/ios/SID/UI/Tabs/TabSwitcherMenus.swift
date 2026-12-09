@@ -66,20 +66,16 @@ struct SwitcherPop<Content: View>: View {
     /// The menu: as wide as its widest row but at least 216 pt, and as tall as its rows, or as the room there is, when it
     /// scrolls. The design's `--shadow` is one soft shadow and a hairline ring, a little different in the dark looks.
     private func panel(maxWidth: CGFloat, maxHeight: CGFloat) -> some View {
-        let rows = VStack(alignment: .leading, spacing: 0) { content() }
         let shade = sid.dark ? rgba(0, 0, 0, 0.5) : rgba(10, 20, 40, 0.16)
         let ring = sid.dark ? rgba(255, 255, 255, 0.07) : rgba(14, 22, 36, 0.06)
-        return ViewThatFits(in: .vertical) {
-            rows
-            ScrollView { rows }.scrollIndicators(.hidden)
-        }
-        .padding(6)
-        .frame(minWidth: 216, maxWidth: max(216, maxWidth), alignment: .leading)
-        .fixedSize(horizontal: true, vertical: false)
-        .frame(maxHeight: maxHeight)
-        .background { SwitcherSurface(fill: sid.sheet, radius: 20, shade: shade, blur: 30, dy: 10, ring: ring, width: 1) }
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, onDismiss)
+        // As wide as the widest row (at least 216 pt) and as tall as the rows: sized by what is in it, never by the room.
+        return VStack(alignment: .leading, spacing: 0) { content() }
+            .padding(6)
+            .frame(minWidth: 216, maxWidth: max(216, maxWidth), alignment: .leading)
+            .fixedSize()
+            .background { SwitcherSurface(fill: sid.sheet, radius: 20, shade: shade, blur: 30, dy: 10, ring: ring, width: 1) }
+            .accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape, onDismiss)
     }
 }
 

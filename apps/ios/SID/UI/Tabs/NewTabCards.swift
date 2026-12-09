@@ -14,12 +14,18 @@ struct NtpCard: View {
     let icon: String
     let title: String
     let message: String
+    var mark = false
     var onClose: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            SidIcon(icon, size: 26, tint: sid.accent)
-                .padding(.top, 1)
+            if mark {
+                // `.ntp-card` with the Sid mark, 24 x 30 and 2 pt down, instead of an icon.
+                SidMark(width: 24, tint: sid.brand).padding(.top, 2)
+            } else {
+                SidIcon(icon, size: 26, tint: sid.accent)
+                    .padding(.top, 1)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 ChromeText(title, 15.5, weight: 700, line: 1.5)
                 ChromeText(message, 13.5, color: sid.muted, line: 1.5)

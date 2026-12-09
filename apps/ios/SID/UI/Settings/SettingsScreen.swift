@@ -104,7 +104,9 @@ struct SettingsScreen: View {
             if let open {
                 content(of: open)
             } else {
-                list(selected: nil, inPane: false)
+                SettingsHome(
+                    sections: sections, clearing: clearing, onOpenSection: { openSection = $0 },
+                    onClearData: { ask(.clearData) }, onMessage: { message = SettingsMessage(text: $0) })
             }
         }
         .id(open)

@@ -31,6 +31,13 @@ struct NewTabPage: View {
                         onBookmarks: { store.overlay = .bookmarks }
                     )
                     .padding(.horizontal, 18)
+                    if prefs.sidOn && !prefs.sidTipHidden {
+                        NtpCard(
+                            icon: "", title: t("sid_tip_title"), message: t("sid_tip_body"), mark: true,
+                            onClose: { prefs.sidTipHidden = true }
+                        )
+                        .padding(.horizontal, 18)
+                    }
                     if !prefs.gestureTipHidden {
                         NtpCard(
                             icon: "hand", title: t("newtab_tip_title"), message: t("newtab_tip_body"),
@@ -166,7 +173,7 @@ private struct SiteTile: View {
             ExclusiveGesture(LongPressGesture(minimumDuration: 0.5), TapGesture()).onEnded { pressed in
                 switch pressed {
                 case .first:
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    sidHaptic(.medium)
                     menuOpen = true
                 case .second:
                     onOpen()

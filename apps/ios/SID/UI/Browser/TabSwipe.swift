@@ -47,7 +47,7 @@ final class SwipeState: ObservableObject {
             x = target
         } completion: { [self] in
             if leave {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                sidHaptic(.light)
                 go(towardNext)
             }
             guard mine == interruptions else { return }

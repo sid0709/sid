@@ -34,6 +34,24 @@
     "sid_lasso_empty": {"en": "There is no text to read in this area", "ko": "이 영역에는 읽을 글이 없어요"},
     "sid_lasso_explain": {"en": "Explain", "ko": "설명"},
     "sid_lasso_ask": {"en": "Ask", "ko": "묻기"},
-    "sid_lasso_redo": {"en": "Redo", "ko": "다시"}
+    "sid_lasso_redo": {"en": "Redo", "ko": "다시"},
+    "sid_tip_title": {"en": "Ask Sid", "ko": "Sid에게 물어보세요"},
+    "sid_tip_body": {"en": "Type a question in the address bar or tap the Sid button. Press and hold the Sid button to circle part of a page.", "ko": "주소창에 질문을 쓰거나 Sid 버튼을 눌러 보세요. Sid 버튼을 길게 누르면 영역을 골라 물을 수 있어요."},
+    "sid_set_heading": {"en": "Sid AI", "ko": "Sid AI"},
+    "sid_set_on": {"en": "Turn on Sid AI", "ko": "Sid AI 켜기"},
+    "sid_set_on_hint": {"en": "When off, the browser stays as it is", "ko": "끄면 지금 브라우저 그대로예요"},
+    "sid_set_button": {"en": "Sid button next to the address bar", "ko": "주소창 옆 Sid 버튼"},
+    "sid_set_button_hint": {"en": "When off, the address bar gets its full width back", "ko": "끄면 주소창 폭이 원래대로 돌아와요"},
+    "sid_set_haptics": {"en": "Haptic feedback", "ko": "햅틱 진동"},
+    "sid_set_haptics_hint": {"en": "Short vibrations on long presses and picks (on devices that support it)", "ko": "길게 누르기 같은 순간에 짧게 진동해요 (지원하는 기기)"},
+    "sid_set_general": {"en": "General", "ko": "일반"},
+    "sid_set_tips_again": {"en": "Show the gesture tips again", "ko": "제스처 안내 다시 보기"},
+    "sid_set_tips_back": {"en": "The tips are back on the new tab page", "ko": "새 탭 페이지에 다시 표시했어요"},
+    "tabs_view_menu": {"en": "Tab view", "ko": "탭 보기 방식"},
+    "tabs_view_title": {"en": "Choose how to view your open tabs", "ko": "열린 탭 보는 방식을 고르세요"},
+    "tabs_view_grid": {"en": "Grid", "ko": "격자"},
+    "tabs_view_list": {"en": "List", "ko": "목록"},
+    "tabs_view_stack": {"en": "Stack", "ko": "스택"},
+    "tabs_view_carousel": {"en": "Carousel", "ko": "가로 스크롤"}
   }
 }

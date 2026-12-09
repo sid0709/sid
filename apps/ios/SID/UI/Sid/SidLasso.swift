@@ -99,7 +99,7 @@ struct SidLassoLayer: View {
             phase = .framed
             framed = false
             withAnimation(.agSpring(0.42)) { framed = true }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            sidHaptic(.medium)
         }
     }
 

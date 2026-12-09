@@ -46,6 +46,8 @@ private struct SwitcherScreen: View {
     @State private var asking = false
     @State private var question = CloseAllQuestion()
     @State private var showAgent = false
+    @State private var choosingLayout = false
+    @ObservedObject private var prefs = ChromePrefs.shared
 
     var body: some View {
         let state = store.state
@@ -78,6 +80,7 @@ private struct SwitcherScreen: View {
         }
         .background(sid.bg.ignoresSafeArea())
         .sidSheet(isPresented: $asking, label: question.title) { closeAllSheet }
+        .sidSheet(isPresented: $choosingLayout, label: t("tabs_view_title")) { TabLayoutSheet() }
         .fullScreenCover(isPresented: $showAgent) { AgentDemoView(scene: .home, onClose: { showAgent = false }) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(t("ios_tabs_title"))
@@ -96,17 +99,26 @@ private struct SwitcherScreen: View {
         if shown.isEmpty {
             SwitcherEmpty(filtering: !filter.isEmpty, privateMode: state.privateMode)
         } else {
-            TabGrid(
-                tabs: shown, labels: labels, activeId: state.active?.id, previews: store.previews,
-                size: area, pageWidth: pageWidth,
-                actions: TabGridActions(
-                    select: { select($0) },
-                    close: { store.closeTab($0) },
-                    moveToStart: { moveToStart($0) },
-                    duplicate: { store.duplicateTab($0) },
-                    menu: { openCardMenu($0, $1) }
-                )
+            let actions = TabGridActions(
+                select: { select($0) },
+                close: { store.closeTab($0) },
+                moveToStart: { moveToStart($0) },
+                duplicate: { store.duplicateTab($0) },
+                menu: { openCardMenu($0, $1) }
             )
+            let input = TabLayoutInput(
+                tabs: shown, labels: labels, activeId: state.active?.id, previews: store.previews, size: area, pageWidth: pageWidth,
+                actions: actions)
+            switch prefs.tabLayout {
+            case .grid:
+                TabGrid(
+                    tabs: shown, labels: labels, activeId: state.active?.id, previews: store.previews,
+                    size: area, pageWidth: pageWidth, actions: actions
+                )
+            case .list: TabList(input: input)
+            case .stack: TabStack(input: input)
+            case .carousel: TabCarousel(input: input)
+            }
         }
     }
 
@@ -141,6 +153,11 @@ private struct SwitcherScreen: View {
     /// The menu of the round button: close all, and the tabs that were closed last.
     private func mainMenu(_ state: MobileState) -> some View {
         SwitcherPop(open: mainOpen, anchor: mainAnchor, onDismiss: { mainOpen = false }) {
+            SwitcherPopItem(label: t("tabs_view_menu"), icon: "grid") {
+                mainOpen = false
+                choosingLayout = true
+            }
+            SwitcherPopRule()
             SwitcherPopItem(
                 label: t(state.privateMode ? "switcher_close_all_private" : "tabs_close_all"),
                 icon: "trash", enabled: !state.tabs.isEmpty, danger: !state.tabs.isEmpty, count: String(state.tabs.count)

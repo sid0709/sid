@@ -121,7 +121,7 @@ private struct ToolTouch: ViewModifier {
                 guard !Task.isCancelled, touch == .pending else { return }
                 touch = .longPressed
                 pressed = false
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                sidHaptic(.medium)
                 onLongClick()
             }
         case .pending:

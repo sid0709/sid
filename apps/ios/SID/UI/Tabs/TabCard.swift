@@ -56,6 +56,9 @@ private struct CardSwipe {
 /// past 96 pt, or fast, it flies off and the tab closes; otherwise it springs back. The active card has a ring in the
 /// brand colour and is marked selected for screen readers.
 struct TabCard: View {
+    /// What a card looks like: the grid's card (a title row over a picture), or a row (a small picture, the name and the host).
+    enum Shape { case card, row }
+
     @Environment(\.sid) private var sid
     let tab: MobileTab
     let label: TabLabel
@@ -63,6 +66,11 @@ struct TabCard: View {
     let preview: UIImage?
     let pageWidth: CGFloat
     let actions: TabCardActions
+    var shape = Shape.card
+    /// How much taller than wide the picture of a card is.
+    var ratio: CGFloat = 1.3
+    /// A sideways swipe closes the card; off where a sideways swipe means something else (a row of cards to page through).
+    var swipeToClose = true
 
     private enum Mode { case idle, horizontal, ignored }
 
@@ -76,11 +84,8 @@ struct TabCard: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20)
-        ZStack(alignment: .topTrailing) {
-            VStack(spacing: 0) {
-                CardHead(label: label).switcherAnchor(head)
-                TabThumb(tab: tab, label: label, preview: preview, pageWidth: pageWidth)
-            }
+        ZStack(alignment: self.shape == .row ? .trailing : .topTrailing) {
+            face
             .background(sid.card)
             .clipShape(shape)
             .contentShape(shape)
@@ -89,8 +94,8 @@ struct TabCard: View {
             .simultaneousGesture(
                 DragGesture(minimumDistance: slop)
                     .updating($live) { _, state, _ in state = true }
-                    .onChanged { follow($0) }
-                    .onEnded { settle($0) }
+                    .onChanged { if swipeToClose { follow($0) } }
+                    .onEnded { if swipeToClose { settle($0) } }
             )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label.title)
@@ -104,8 +109,8 @@ struct TabCard: View {
                 SidIcon("x", size: 16, tint: sid.muted).frame(width: 36, height: 36)
             }
             .buttonStyle(SwitcherPress(shape: Circle(), pressed: sid.pill))
-            .padding(.top, 2)
-            .padding(.trailing, 3)
+            .padding(.top, self.shape == .row ? 0 : 2)
+            .padding(.trailing, self.shape == .row ? 8 : 3)
             .accessibilityLabel(t("tabs_close_tab", label.title))
         }
         // Resting: `0 0 0 1px line, 0 4px 14px rgba(10,20,40,.07)`. Active: `0 0 0 2.5px brand, 0 8px 20px rgba(10,20,40,.14)`.
@@ -121,6 +126,32 @@ struct TabCard: View {
         .offset(x: swipe.x)
         .opacity(swipe.alpha)
         .onChange(of: live) { _, now in if !now && mode != .idle { cancel() } }
+    }
+
+    /// The inside of the card: the grid's title row over the picture, or a row with a small picture beside the name.
+    @ViewBuilder
+    private var face: some View {
+        switch shape {
+        case .card:
+            VStack(spacing: 0) {
+                CardHead(label: label).switcherAnchor(head)
+                TabThumb(tab: tab, label: label, preview: preview, pageWidth: pageWidth, ratio: ratio)
+            }
+        case .row:
+            HStack(spacing: 12) {
+                TabThumb(tab: tab, label: label, preview: preview, pageWidth: pageWidth)
+                    .frame(width: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    SwitcherText(label.title, size: 15, weight: 650, color: sid.ink, maxLines: 1)
+                    if !label.host.isEmpty { SwitcherText(label.host, size: 12.5, color: sid.muted, maxLines: 1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .switcherAnchor(head)
+                Color.clear.frame(width: 44, height: 36)
+            }
+            .padding(8)
+        }
     }
 
     /// What a screen reader adds to the name: that the tab is private, and that it is the one in front.

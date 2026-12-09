@@ -12,10 +12,12 @@ struct TabThumb: View {
     let label: TabLabel
     let preview: UIImage?
     let pageWidth: CGFloat
+    /// How much taller than wide the picture area is.
+    var ratio: CGFloat = THUMB_HEIGHT
 
     var body: some View {
         Color.clear
-            .aspectRatio(1 / THUMB_HEIGHT, contentMode: .fit)
+            .aspectRatio(1 / ratio, contentMode: .fit)
             .overlay(alignment: .top) { picture.padding(.top, 1) }
             .background(sid.bg)
             .overlay(alignment: .top) { sid.line.frame(height: 1) }

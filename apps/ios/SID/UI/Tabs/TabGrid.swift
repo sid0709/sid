@@ -12,6 +12,33 @@ struct TabGridActions {
     let menu: (MobileTab, CGRect) -> Void
 }
 
+extension TabGridActions {
+    /// One tab's card, with what the card can do wired to these actions. Every way of laying the tabs out builds its cards here.
+    func card(
+        _ tab: MobileTab, in tabs: [MobileTab], labels: [UInt64: TabLabel], activeId: UInt64?, previews: [UInt64: UIImage],
+        pageWidth: CGFloat, shape: TabCard.Shape = .card, ratio: CGFloat = 1.3, swipeToClose: Bool = true,
+        swiping: @escaping (Bool) -> Void
+    ) -> TabCard {
+        let first = tabs.first?.id
+        return TabCard(
+            tab: tab,
+            label: labels[tab.id] ?? TabLabel(tab),
+            active: tab.id == activeId,
+            preview: previews[tab.id],
+            pageWidth: pageWidth,
+            actions: TabCardActions(
+                select: { select(tab.id) },
+                close: { close(tab.id) },
+                moveToStart: first == tab.id ? nil : { moveToStart(tab.id) },
+                duplicate: tab.isStartPage ? nil : { duplicate(tab.id) },
+                menu: { menu(tab, $0) },
+                swiping: swiping
+            ),
+            shape: shape, ratio: ratio, swipeToClose: swipeToClose
+        )
+    }
+}
+
 /// The cards (`.sw-grid`): two columns on a phone, 14 pt from the sides and 12 across, 14 between rows; as many columns as
 /// fit, 180 pt wide at least, on a wide screen. Opening the switcher shows the active card: when it is not in view, the
 /// grid starts there. The other cards glide into the place a closed one leaves (the design takes 0.34 s).
@@ -56,22 +83,9 @@ struct TabGrid: View {
     }
 
     private func card(_ tab: MobileTab) -> some View {
-        let first = tabs.first?.id
-        return TabCard(
-            tab: tab,
-            label: labels[tab.id] ?? TabLabel(tab),
-            active: tab.id == activeId,
-            preview: previews[tab.id],
-            pageWidth: pageWidth,
-            actions: TabCardActions(
-                select: { actions.select(tab.id) },
-                close: { actions.close(tab.id) },
-                moveToStart: first == tab.id ? nil : { actions.moveToStart(tab.id) },
-                duplicate: tab.isStartPage ? nil : { actions.duplicate(tab.id) },
-                menu: { actions.menu(tab, $0) },
-                swiping: { swiping = $0 }
-            )
-        )
+        actions.card(
+            tab, in: tabs, labels: labels, activeId: activeId, previews: previews, pageWidth: pageWidth,
+            swiping: { swiping = $0 })
     }
 
     /// Brings the active card into view if the foot or the screen's edge hides it: the card goes to the top.

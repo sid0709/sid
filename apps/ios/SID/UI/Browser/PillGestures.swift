@@ -60,7 +60,7 @@ private struct PillGestureModifier: ViewModifier {
                 try? await Task.sleep(for: Self.longPress)
                 guard !Task.isCancelled, touch == .pending else { return }
                 touch = .longPressed
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                sidHaptic(.medium)
                 handlers.onLongPress()
             }
         case .pending:
@@ -103,7 +103,7 @@ private struct PillGestureModifier: ViewModifier {
             handlers.onSidewaysEnd(dx, velocity.x, false)
         case .up:
             if dy < -Self.upDistance || velocity.y < -Self.upSpeed {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                sidHaptic(.light)
                 handlers.onUp()
             }
         case .idle, .longPressed, .ignored:

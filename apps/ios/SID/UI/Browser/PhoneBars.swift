@@ -80,6 +80,7 @@ struct ClosedPill: View {
 /// address is typed.
 struct PhoneRow: View {
     @EnvironmentObject private var store: BrowserStore
+    @ObservedObject private var prefs = ChromePrefs.shared
     let editing: Bool
     @Binding var field: String
     let swipe: SwipeState
@@ -95,7 +96,7 @@ struct PhoneRow: View {
             } else {
                 HStack(spacing: 8) {
                     ClosedPill(swipe: swipe, wide: false, onStartEditing: onStartEditing, onSubmit: onSubmit, onTabs: onTabs)
-                    if !store.state.privateMode { SidButton() }
+                    if !store.state.privateMode && prefs.sidOn && prefs.sidButton { SidButton() }
                 }
             }
         }

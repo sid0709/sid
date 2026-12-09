@@ -175,7 +175,7 @@ final class PageController: NSObject, ObservableObject {
             guard let self, let json = result as? String, let target = LinkHitTest.target(json, isPrivate: isPrivate) else {
                 return
             }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            sidHaptic(.medium)
             host?.longPress(self, target: target)
         }
     }
