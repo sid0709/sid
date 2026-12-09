@@ -29,7 +29,7 @@ struct SidLassoLayer: View {
                 Canvas { context, _ in stroke(context) }
                     .allowsHitTesting(false)
                 if phase == .framed { frame(in: screen.size) }
-                hint(top: screen.safeAreaInsets.top)
+                hint(top: windowInsets().top)
             }
             .frame(width: screen.size.width, height: screen.size.height, alignment: .topLeading)
         }
@@ -118,22 +118,22 @@ struct SidLassoLayer: View {
 
     private func hint(top: CGFloat) -> some View {
         HStack(spacing: 10) {
-            Text(verbatim: message).font(agFont(14, 650)).foregroundStyle(sid.paper).lineLimit(1)
+            Text(verbatim: message).font(agFont(14, 650)).foregroundStyle(Color.white).lineLimit(1)
             Button(action: cancel) {
                 Text(verbatim: t("common_cancel"))
                     .font(agFont(13, 700))
-                    .foregroundStyle(sid.paper)
+                    .foregroundStyle(Color.white)
                     .padding(.horizontal, 12)
                     .frame(height: 34)
-                    .background(Capsule().fill(sid.paper.opacity(0.18)))
+                    .background(Capsule().fill(Color.white.opacity(0.2)))
             }
             .buttonStyle(.plain)
         }
         .padding(.leading, 16)
         .padding(.trailing, 6)
         .frame(height: 44)
-        .background(Capsule().fill(sid.ink))
-        .shadow(color: .black.opacity(0.3), radius: 12, y: 8)
+        .sidGlass(Capsule(), fallback: sid.ink.opacity(0.92), tint: sid.ink.opacity(0.55), interactive: false)
+        .shadow(color: .black.opacity(0.25), radius: 12, y: 8)
         .opacity(points.count > 1 ? 0 : 1)
         .animation(.cssEase(0.2), value: points.count > 1)
         .frame(maxWidth: .infinity)
@@ -188,10 +188,7 @@ struct SidLassoLayer: View {
             }
             .padding(.horizontal, 16)
             .frame(height: 44)
-            .background(
-                Capsule().fill(ghost ? AnyShapeStyle(sid.paper.opacity(0.28)) : AnyShapeStyle(sid.paper))
-            )
-            .shadow(color: .black.opacity(ghost ? 0 : 0.3), radius: 11, y: 8)
+            .sidGlass(Capsule(), fallback: ghost ? sid.paper.opacity(0.28) : sid.paper)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
