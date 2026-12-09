@@ -27,6 +27,9 @@ final class PageController: NSObject, ObservableObject {
     /// The visit that was recorded for the page and the title it had then.
     var visitAddress: String?
     var visitTitle = ""
+    /// Told whenever the person scrolls the page: where it is now and was before, how much of it shows, how tall it is
+    /// (points from the top of the page). The screen hides its bars by it.
+    var onScroll: ((_ y: CGFloat, _ previousY: CGFloat, _ viewport: CGFloat, _ content: CGFloat) -> Void)?
 
     private var observations: [NSKeyValueObservation] = []
     private let refreshControl = UIRefreshControl()
@@ -69,7 +72,26 @@ final class PageController: NSObject, ObservableObject {
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor [weak self] in self?.updateProgress() }
             },
+            // The offset changes on the main thread, as often as the screen draws while the page is touched.
+            webView.scrollView.observe(\.contentOffset, options: [.old, .new]) { [weak self] scroll, change in
+                guard let old = change.oldValue, let new = change.newValue else { return }
+                MainActor.assumeIsolated { self?.scrolled(scroll, from: old, to: new) }
+            },
         ]
+    }
+
+    private func scrolled(_ scroll: UIScrollView, from old: CGPoint, to new: CGPoint) {
+        guard let onScroll else { return }
+        let inset = scroll.adjustedContentInset
+        let viewport = scroll.bounds.height - inset.top - inset.bottom
+        onScroll(new.y + inset.top, old.y + inset.top, viewport, scroll.contentSize.height)
+    }
+
+    /// The colours around the page: what shows behind it when it is pulled past its ends (`ground`), and the pull-to-refresh
+    /// spinner (`accent`). The screen sets them from the look in force, so they follow it.
+    func setLook(ground: UIColor, accent: UIColor) {
+        webView.underPageBackgroundColor = ground
+        refreshControl.tintColor = accent
     }
 
     private func webViewChanged() {

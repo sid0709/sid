@@ -6,20 +6,25 @@ struct SearchSettingsPage: View {
     private let engines = searchEngines()
 
     var body: some View {
-        List {
-            Section(t("settings_search_engine_heading")) {
+        let settings = store.settings
+        SettingsGroup(title: t("settings_search_engine_heading")) {
+            SettingsCard {
                 ForEach(engines, id: \.key) { engine in
-                    SettingsRadioRow(title: engine.name, selected: engine.key == store.settings.searchEngine) {
+                    SettingsRadioRow(title: engine.name, selected: engine.key == settings.searchEngine) {
                         store.changeSettings { $0.searchEngine = engine.key }
                     }
                 }
             }
-            Section {
-                SettingsToggleRow(
+        }
+        SettingsGroup {
+            SettingsCard {
+                SettingsSwitchRow(
                     title: t("settings_search_suggestions"),
                     summary: t("settings_search_suggestions_summary"),
-                    isOn: store.settingBinding(\.searchSuggestions)
-                )
+                    checked: settings.searchSuggestions
+                ) { on in
+                    store.changeSettings { $0.searchSuggestions = on }
+                }
             }
         }
     }

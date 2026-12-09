@@ -1,135 +1,188 @@
 import SwiftUI
+import UIKit
 
-/// The browser: tabs, address bar, page, bars, and whatever is drawn over them.
+/// What brings the bars back when it changes: another tab or page, the setting that hides them, or an address being typed.
+private struct RevealKey: Equatable {
+    let tab: UInt64?
+    let address: String?
+    let hideOnScroll: Bool
+    let editing: Bool
+}
+
+/// The browser: tabs, address bar, page, bars, and whatever is drawn over them. The Android app has the same
+/// (`BrowserScreen.kt`).
 struct BrowserView: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.sid) private var sid
+    @ObservedObject private var prefs = ChromePrefs.shared
+    @StateObject private var chrome = ChromeState()
     @StateObject private var suggestions = SuggestionModel()
+    /// The sideways swipe of the page is read by the views that draw it, so this view holds it without watching it.
+    @State private var swipe = SwipeState()
     @State private var editing = false
     @State private var field = ""
     @State private var showMenu = false
     @State private var showBookmarkSheet = false
-    @State private var showSendSheet = false
     @State private var showTextSize = false
-    @State private var afterMenu: (() -> Void)?
-    @State private var afterLink: (() -> Void)?
-    @State private var keyboardShown = false
+    @State private var showAgent = false
+    /// The room the system keeps at the edges of the screen (the notch, the gesture bar, the keyboard).
+    @State private var insets = EdgeInsets()
 
     private var wide: Bool { sizeClass == .regular }
 
     var body: some View {
         let tab = store.state.active
-        VStack(spacing: 0) {
-            if wide {
-                TabStrip(
-                    tabs: store.state.tabs, activeID: tab?.id,
-                    onSelect: { store.selectTab($0) }, onClose: { store.closeTab($0) },
-                    onNewTab: { store.openTab() }
-                )
-            }
-            topRow(tab)
-            LoadingBar(page: store.activePage)
-            if store.find != nil { FindBar() }
-            ZStack {
-                pageArea(tab)
-                if editing { suggestionLayer }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if !wide && !editing && !keyboardShown {
-                BottomBar(
-                    tab: tab, tabCount: store.state.tabs.count,
-                    onBack: { store.goBack() }, onForward: { store.goForward() },
-                    onNewTab: { store.openTab() }, onTabs: openSwitcher, onMenu: { showMenu = true }
-                )
-            }
+        // The bars of a phone slide away while a page is read, and give way to the find bar; typing an address, a new page
+        // or a new tab brings them back.
+        let barsHidden = !wide && chrome.collapsed && !editing && prefs.hideOnScroll
+        let barsShown = !barsHidden && (store.find == nil || editing)
+        ZStack {
+            grounds(
+                topUp: wide || (prefs.barOnTop && barsShown && !editing),
+                bottomUp: !wide && !editing && (barsShown || store.find != nil))
+            column(tab: tab, barsHidden: barsHidden, barsShown: barsShown)
+            tabSwitcher
+            OverlayHost()
+            sheets
+            BrowserPrompts()
         }
-        .background(Color(.systemBackground))
-        .overlay(alignment: .bottom) { toast }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
+        .environment(\.chromeRoom, max(0, 8 - insets.bottom))
         .onChange(of: field) { _, new in if editing { suggestions.update(text: new, store: store) } }
         .onChange(of: store.state.active?.id) { _, _ in editing = false }
         .onChange(of: store.addressFocusRequests) { _, _ in startEditing(store.state.active) }
-        .background {
-            // Each presentation hangs on a view of its own: SwiftUI shows one presentation per view.
-            Color.clear.fullScreenCover(isPresented: tabsPresented) {
-                TabSwitcher(onClose: closeSwitcher).environmentObject(store)
+        .onChange(of: store.overlay) { _, overlay in if overlay != nil { editing = false } }
+        .onChange(of: revealKey) { _, _ in chrome.reveal() }
+        .onChange(of: store.toastText) { _, text in
+            if let text { chrome.showToast(text, announce: false) }
+        }
+        .fullScreenCover(isPresented: $showAgent) {
+            AgentDemoView(scene: .home, onClose: { showAgent = false })
+        }
+    }
+
+    private var revealKey: RevealKey {
+        RevealKey(
+            tab: store.state.active?.id, address: store.state.active?.address, hideOnScroll: prefs.hideOnScroll, editing: editing)
+    }
+
+    // MARK: Layout
+
+    /// Behind the system's bars the screen carries the colour of the bar that stands next to it, and the page's ground where
+    /// there is none.
+    private func grounds(topUp: Bool, bottomUp: Bool) -> some View {
+        VStack(spacing: 0) {
+            (topUp ? sid.chromeSolid : sid.bg).frame(height: insets.top)
+            Spacer(minLength: 0)
+            (bottomUp ? sid.chromeSolid : sid.bg).frame(height: insets.bottom)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(sid.bg)
+        .animation(.easeInOut(duration: 0.25), value: topUp)
+        .animation(.easeInOut(duration: 0.25), value: bottomUp)
+        .ignoresSafeArea()
+    }
+
+    /// The bars and the page between them, with the popovers of the bars over all of it.
+    private func column(tab: MobileTab?, barsHidden: Bool, barsShown: Bool) -> some View {
+        VStack(spacing: 0) {
+            if wide {
+                wideBar(tab)
+            } else if prefs.barOnTop {
+                SlideBar(visible: barsShown, onTop: true, container: editing ? sid.bg : nil, line: !editing) { phoneRow }
             }
-            Color.clear.sheet(item: otherOverlay) { overlay in
-                overlayContent(overlay).environmentObject(store)
-            }
-            Color.clear.sheet(isPresented: $showMenu, onDismiss: runAfterMenu) {
-                PageMenu(
-                    then: { afterMenu = $0 },
-                    onBookmark: { showBookmarkSheet = true },
-                    onSendToDevice: { showSendSheet = true },
-                    onTextSize: { showTextSize = true }
-                )
-                .environmentObject(store)
-            }
-            Color.clear.sheet(isPresented: $showBookmarkSheet) { bookmarkSheet.environmentObject(store) }
-            Color.clear.sheet(isPresented: $showSendSheet) { sendSheet.environmentObject(store) }
-            Color.clear.sheet(isPresented: $showTextSize) { TextSizeSheet().environmentObject(store) }
-            Color.clear.sheet(item: $store.linkTarget, onDismiss: {
-                let next = afterLink
-                afterLink = nil
-                next?()
-            }) { target in
-                LinkSheet(target: target, then: { afterLink = $0 }).environmentObject(store)
-            }
-            Color.clear.sheet(item: permissionBinding) { ask in
-                PermissionPromptSheet(ask: ask) { allow, remember in
-                    store.answer(ask, allow: allow, remember: remember)
-                }
+            pageStack(tab: tab, barsHidden: barsHidden)
+            findBar
+            if !wide {
+                PhoneBottomBar(
+                    chrome: chrome, visible: barsShown, onTop: prefs.barOnTop, editing: editing, onTabs: openSwitcher,
+                    onMenu: { showMenu = true }
+                ) { phoneRow }
             }
         }
-        .browserAlerts(store)
+        .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
+        .overlayPreferenceValue(ChromePopoverKey.self) { ChromePopoverLayer(entries: $0) }
     }
 
-    // MARK: The row at the top
-
-    private func topRow(_ tab: MobileTab?) -> some View {
-        HStack(spacing: 4) {
-            if wide {
-                iconButton("chevron.left", t("browser_back"), enabled: tab?.canGoBack == true) { store.goBack() }
-                iconButton("chevron.right", t("browser_forward"), enabled: tab?.canGoForward == true) { store.goForward() }
-            }
-            AddressBar(
-                host: hostText(tab), security: security(of: tab), isPrivate: tab?.private == true,
-                loading: tab?.loading == true, editing: $editing, field: $field,
-                onStartEditing: { startEditing(tab) }, onSubmit: submit, onReloadOrStop: { store.reloadOrStop() }
-            )
-            if wide {
-                TabCountButton(count: store.state.tabs.count, action: openSwitcher)
-                iconButton("ellipsis", t("browser_menu"), enabled: true) { showMenu = true }
+    /// The bar of a wide screen: the tabs, and the address in its middle.
+    private func wideBar(_ tab: MobileTab?) -> some View {
+        WideBar(
+            tabs: store.state.tabs, activeId: tab?.id, canGoBack: tab?.canGoBack == true, canGoForward: tab?.canGoForward == true,
+            page: store.activePage, onSelect: { store.selectTab($0) }, onClose: { store.closeTab($0) }, onNewTab: { store.openTab() },
+            onBack: { if tab?.canGoBack == true { store.goBack() } },
+            onForward: { if tab?.canGoForward == true { store.goForward() } },
+            onTabs: openSwitcher, onMenu: { showMenu = true }
+        ) {
+            if editing {
+                AddressEditRow(field: $field, onSubmit: submit, onStopEditing: { editing = false })
+            } else {
+                ClosedPill(swipe: swipe, wide: true, onStartEditing: { startEditing(tab) }, onSubmit: submit, onTabs: openSwitcher)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
     }
 
-    private func iconButton(_ symbol: String, _ label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).frame(width: 40, height: 44) }
-            .disabled(!enabled)
-            .accessibilityLabel(label)
+    /// The row of a phone: the pill and Sid's button, or the input row.
+    private var phoneRow: some View {
+        PhoneRow(
+            editing: editing, field: $field, swipe: swipe, onStartEditing: { startEditing(store.state.active) }, onSubmit: submit,
+            onStopEditing: { editing = false }, onTabs: openSwitcher, onSid: { showAgent = true })
     }
 
-    private func hostText(_ tab: MobileTab?) -> String {
-        guard let tab, !tab.isStartPage else { return "" }
-        let host = displayHost(address: tab.address)
-        return host.isEmpty ? tab.address : host
+    /// The page, with what lies over it: the suggestions while an address is typed, the little pill that stands for the bars
+    /// while they are away, and the message.
+    private func pageStack(tab: MobileTab?, barsHidden: Bool) -> some View {
+        GeometryReader { area in
+            ZStack {
+                SwipeLayer(swipe: swipe, page: PageArea(tab: tab, chrome: chrome, onSearch: { startEditing(tab) }))
+                if editing { suggestionLayer }
+                MiniPill(
+                    visible: barsHidden, label: pageHost(of: tab).isEmpty ? t("tabs_new_tab_title") : pageHost(of: tab),
+                    icon: pillIcon(store.security(of: tab), shielded: false), onTop: prefs.barOnTop,
+                    maxWidth: area.size.width * 0.72, onClick: { chrome.reveal() })
+                ChromeToastHost(chrome: chrome, bottom: 12)
+            }
+        }
     }
 
-    /// Whether the page in front is secure: from its address, and never when its certificate was refused.
-    private func security(of tab: MobileTab?) -> MobileSecurity {
-        guard let tab, !tab.isStartPage else { return .none }
-        if store.certificateErrors.contains(tab.id) { return .notSecure }
-        return addressSecurity(address: tab.address)
+    private var suggestionLayer: some View {
+        SuggestionList(
+            rows: suggestions.rows,
+            onTyped: submit,
+            onPage: { address in
+                editing = false
+                store.openInActive(address)
+            },
+            onTab: { id in
+                editing = false
+                store.selectTab(id)
+            },
+            onSearch: submit,
+            onAnswer: { answer in
+                editing = false
+                store.copyText(answer)
+            },
+            onFill: { field = $0 }
+        )
+        .contentShape(Rectangle())
+        // With nothing typed, a tap beside the bar puts the address away.
+        .onTapGesture { if suggestions.rows.isEmpty { editing = false } }
     }
+
+    @ViewBuilder
+    private var findBar: some View {
+        if let find = store.find {
+            FindBar(
+                state: find, onQuery: { store.findQuery($0) },
+                onStep: { forward in store.findQuery(find.query, backwards: !forward) }, onClose: { store.closeFindBar() })
+        }
+    }
+
+    // MARK: Typing an address
 
     private func startEditing(_ tab: MobileTab?) {
         field = (tab == nil || tab?.isStartPage == true) ? "" : (tab?.address ?? "")
         editing = true
+        chrome.reveal()
         suggestions.update(text: field, store: store)
     }
 
@@ -138,70 +191,7 @@ struct BrowserView: View {
         store.navigate(text)
     }
 
-    // MARK: The page and what covers it
-
-    @ViewBuilder
-    private func pageArea(_ tab: MobileTab?) -> some View {
-        if let tab {
-            if tab.isStartPage && !tab.loading {
-                NewTabPage(isPrivate: tab.private) { startEditing(tab) }
-            } else if let page = store.pages[tab.id] {
-                PageContainer(page: page).id(page.tabID)
-            } else {
-                Color.clear
-            }
-        } else {
-            Color.clear
-        }
-    }
-
-    private var suggestionLayer: some View {
-        Group {
-            if suggestions.rows.isEmpty {
-                Color(.systemBackground).opacity(0.001).onTapGesture { editing = false }
-            } else {
-                SuggestionList(
-                    rows: suggestions.rows,
-                    onTyped: submit,
-                    onPage: { address in
-                        editing = false
-                        store.openInActive(address)
-                    },
-                    onTab: { id in
-                        editing = false
-                        store.selectTab(id)
-                    },
-                    onSearch: submit,
-                    onAnswer: { answer in
-                        editing = false
-                        store.copyText(answer)
-                    }
-                )
-                .background(Color(.systemBackground))
-            }
-        }
-    }
-
-    private var toast: some View {
-        Group {
-            if let text = store.toastText {
-                Text(text)
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(.regularMaterial, in: Capsule())
-                    .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
-                    .padding(.horizontal, 24)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .padding(.bottom, wide ? 24 : 70)
-        .animation(.easeInOut(duration: 0.2), value: store.toastText)
-        .allowsHitTesting(false)
-    }
-
-    // MARK: Sheets
+    // MARK: The tab switcher and the sheets
 
     private func openSwitcher() {
         editing = false
@@ -215,56 +205,46 @@ struct BrowserView: View {
         if store.state.active == nil { store.openTab("", inPrivate: store.state.privateMode) }
     }
 
-    private var tabsPresented: Binding<Bool> {
-        Binding(
-            get: { store.overlay == .tabs },
-            set: { if !$0 && store.overlay == .tabs { store.overlay = nil } }
-        )
+    /// The tab switcher: a layer over the browser that fades in and out (the design's .22 s opacity transition).
+    private var tabSwitcher: some View {
+        ZStack {
+            if store.overlay == .tabs {
+                TabSwitcher(onClose: closeSwitcher)
+                    .transition(.opacity)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape) { closeSwitcher() }
+            }
+        }
+        .animation(.cssEase(0.22), value: store.overlay == .tabs)
     }
 
-    private var otherOverlay: Binding<Overlay?> {
-        Binding(
-            get: { store.overlay == .tabs ? nil : store.overlay },
-            set: { if $0 == nil && store.overlay != .tabs { store.overlay = nil } }
-        )
-    }
-
-    /// The sheet cannot be closed except by its two buttons (`interactiveDismissDisabled`), so the binding only reads.
-    private var permissionBinding: Binding<PermissionAsk?> {
-        Binding(get: { store.permissionAsk }, set: { _ in })
-    }
-
-    private func runAfterMenu() {
-        let next = afterMenu
-        afterMenu = nil
-        next?()
-    }
-
+    /// The page menu and what it opens, each drawn at the root of the screen while it is wanted.
     @ViewBuilder
-    private func overlayContent(_ overlay: Overlay) -> some View {
-        switch overlay {
-        case .tabs: EmptyView()
-        case .bookmarks: BookmarksScreen(onOpen: { store.openInActive($0) })
-        case .history: HistoryScreen(onOpen: { store.openInActive($0) })
-        case .readingList: ReadingListScreen(onOpen: { store.openInActive($0) })
-        case .downloads: DownloadsScreen()
-        case .settings: SettingsScreen(onOpen: { store.openInActive($0) })
-        case .remoteTabs: RemoteTabsScreen(onOpen: { store.openTab($0, inPrivate: false) })
-        case .sendTab(let title, let address): SendToDeviceSheet(title: title, address: address)
+    private var sheets: some View {
+        let tab = store.state.active
+        if showMenu {
+            PageMenu(
+                onDismiss: { showMenu = false },
+                onBookmark: { showBookmarkSheet = true },
+                onSendToDevice: sendToDevice,
+                onTextSize: { showTextSize = true })
+        }
+        if showBookmarkSheet, let tab {
+            AddBookmarkSheet(
+                title: tab.title.isEmpty ? displayHost(address: tab.address) : tab.title, address: tab.address,
+                onDismiss: { showBookmarkSheet = false })
+        }
+        if showTextSize {
+            TextSizeSheet(onDismiss: { showTextSize = false })
+        }
+        if case let .sendTab(title, address) = store.overlay {
+            SendToDeviceSheet(title: title, address: address, onDismiss: { store.overlay = nil })
         }
     }
 
-    @ViewBuilder
-    private var bookmarkSheet: some View {
-        if let tab = store.state.active {
-            AddBookmarkSheet(title: tab.title.isEmpty ? displayHost(address: tab.address) : tab.title, address: tab.address)
-        }
-    }
-
-    @ViewBuilder
-    private var sendSheet: some View {
-        if let tab = store.state.active {
-            SendToDeviceSheet(title: tab.title.isEmpty ? displayHost(address: tab.address) : tab.title, address: tab.address)
-        }
+    /// Asks for the page in front to be sent to another device: the sheet is the overlay, as it is for a link.
+    private func sendToDevice() {
+        guard let tab = store.state.active, !tab.private, isWebPage(address: tab.address) else { return }
+        store.overlay = .sendTab(title: tab.title.isEmpty ? displayHost(address: tab.address) : tab.title, address: tab.address)
     }
 }

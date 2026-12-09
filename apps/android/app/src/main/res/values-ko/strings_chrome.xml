@@ -13,9 +13,6 @@
     <string name="chrome_no_earlier">이전 페이지가 없어요</string>
     <string name="chrome_no_later">앞으로 갈 페이지가 없어요</string>
 
-    <string name="settings_bar_heading">주소창</string>
-    <string name="settings_bar_bottom">아래, 버튼 위</string>
-    <string name="settings_bar_top">위</string>
     <string name="settings_hide_on_scroll">스크롤할 때 막대 숨기기</string>
     <string name="settings_hide_on_scroll_summary">읽는 동안 막대가 사라지고 위로 스크롤하면 돌아옵니다</string>
 

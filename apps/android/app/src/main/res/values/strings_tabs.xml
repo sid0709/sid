@@ -5,7 +5,6 @@
     <string name="tabs_new_tab_title">New tab</string>
     <string name="tabs_switch_regular">Tabs %1$d</string>
     <string name="tabs_switch_private">Private %1$d</string>
-    <string name="tabs_switch_agent">Agent</string>
     <string name="agent_demo_label">Sid Agent demo</string>
     <string name="tabs_close_tab">Close %1$s</string>
     <string name="tabs_move_to_start">Move to start</string>

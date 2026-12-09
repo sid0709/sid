@@ -1,25 +1,38 @@
 import Foundation
 
-/// A visit with the time to show for it.
-struct HistoryItem: Identifiable {
-    let id: Int
-    let visit: MobileVisit
-    /// The time of day ("14:05"), empty when the visit has no time.
-    let time: String
+/// A row of the history list: a day's heading, or a visit with the time to show for it.
+enum HistoryRow: Identifiable {
+    case day(key: String, label: String)
+    /// `time` is the time of day ("14:05"), empty when the visit has no time.
+    case visit(key: String, visit: MobileVisit, time: String)
+
+    var id: String {
+        switch self {
+        case .day(let key, _), .visit(let key, _, _): return key
+        }
+    }
 }
 
-/// The visits of one day, under the day's name.
-struct HistoryDay: Identifiable {
-    let id: Int
-    let title: String
-    var items: [HistoryItem]
+/// The names of the days that have one; every other day is headed by its date.
+struct DayLabels {
+    let today: String
+    let yesterday: String
+    let earlier: String
 }
 
 /// How much history "Clear history" forgets.
-enum HistoryClearRange {
+enum HistoryClearRange: CaseIterable {
     case hour
     case today
     case all
+
+    var label: String {
+        switch self {
+        case .hour: return t("library_history_clear_hour")
+        case .today: return t("library_history_clear_today")
+        case .all: return t("library_history_clear_all")
+        }
+    }
 
     /// Seconds since the Unix epoch to forget history since, or nil for all of it.
     func since(now: Date = Date(), calendar: Calendar = .current) -> UInt64? {
@@ -39,7 +52,6 @@ enum HistoryGrouping {
         let format = DateFormatter()
         format.dateStyle = .full
         format.timeStyle = .none
-        format.doesRelativeDateFormatting = true
         return format
     }()
 
@@ -50,34 +62,42 @@ enum HistoryGrouping {
         return format
     }()
 
-    /// Puts a heading before the first visit of each day (local time), "Today" and "Yesterday" for those two and the
-    /// full date for older days; visits without a time come under `earlier`. `visits` are newest first.
-    static func group(_ visits: [MobileVisit], earlier: String, calendar: Calendar = .current) -> [HistoryDay] {
-        var days: [HistoryDay] = []
-        var lastDay: Date?
-        var lastWasUndated = false
+    private enum Day: Equatable {
+        case dated(Date)
+        case undated
+    }
+
+    /// Puts a heading before the first visit of each day (local time): "Today", "Yesterday", or the full date. Visits
+    /// without a time come under `labels.earlier`. `visits` are newest first.
+    static func group(
+        _ visits: [MobileVisit], labels: DayLabels, now: Date = Date(), calendar: Calendar = .current
+    ) -> [HistoryRow] {
+        let today = calendar.startOfDay(for: now)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)
+        var rows: [HistoryRow] = []
+        rows.reserveCapacity(visits.count + 8)
+        var last: Day?
         for (index, visit) in visits.enumerated() {
-            let title: String
+            let day: Day
+            let label: String
             let time: String
-            let day: Date?
             if let seconds = visit.visitedAt {
                 let date = Date(timeIntervalSince1970: TimeInterval(seconds))
-                day = calendar.startOfDay(for: date)
-                title = dayFormat.string(from: date)
+                let start = calendar.startOfDay(for: date)
+                day = .dated(start)
+                label = start == today ? labels.today : (start == yesterday ? labels.yesterday : dayFormat.string(from: date))
                 time = timeFormat.string(from: date)
             } else {
-                day = nil
-                title = earlier
+                day = .undated
+                label = labels.earlier
                 time = ""
             }
-            let sameDay = day != nil ? day == lastDay : lastWasUndated
-            if !sameDay || days.isEmpty {
-                days.append(HistoryDay(id: index, title: title, items: []))
-                lastDay = day
-                lastWasUndated = day == nil
+            if day != last {
+                rows.append(.day(key: "d\(index)", label: label))
+                last = day
             }
-            days[days.count - 1].items.append(HistoryItem(id: index, visit: visit, time: time))
+            rows.append(.visit(key: "v\(index)", visit: visit, time: time))
         }
-        return days
+        return rows
     }
 }

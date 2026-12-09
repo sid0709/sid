@@ -1,0 +1,13 @@
+{
+  "plurals": {
+    "ios_share_cleaned": {
+      "en": {
+        "one": "Sharing without %2$d tracking parameter. The original had values like %1$s.",
+        "other": "Sharing without %2$d tracking parameters. The original had values like %1$s."
+      },
+      "ko": {
+        "other": "추적 매개변수 %2$d개를 지우고 공유해요. 원본에는 %1$s 같은 값이 붙어 있었어요."
+      }
+    }
+  }
+}

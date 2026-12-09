@@ -1,39 +1,49 @@
 import SwiftUI
 
-/// HTTPS first, the tracking protection iOS always has, and the two ways on: site permissions and clearing data.
+/// HTTPS first, the tracking protection iOS always has, and the two ways on: site permissions (another page) and
+/// clearing browsing data (a sheet the screen raises, `onClearData`; the button turns while `clearing` goes on).
 struct PrivacySettingsPage: View {
     @EnvironmentObject private var store: BrowserStore
+    @Environment(\.sid) private var sid
+    let clearing: Bool
+    let onOpenPermissions: () -> Void
+    let onClearData: () -> Void
 
     var body: some View {
-        List {
-            Section {
-                SettingsToggleRow(
+        let settings = store.settings
+        SettingsGroup {
+            SettingsCard {
+                SettingsSwitchRow(
                     title: t("settings_https_first"),
                     summary: t("settings_https_first_summary"),
-                    isOn: store.settingBinding(\.httpsOnly)
-                )
+                    checked: settings.httpsOnly
+                ) { on in
+                    store.changeSettings { $0.httpsOnly = on }
+                }
                 // Android has a switch for third-party cookies. iOS always prevents cross-site tracking, so here it is
                 // only said, and `blockThirdPartyCookies` is left as it is.
-                SettingsStaticRow(
+                SettingsRow(
                     title: t("ios_set_tracking_title"),
                     summary: t("ios_set_tracking_summary"),
-                    value: t("common_on")
+                    trailing: { SettingsText(t("common_on"), size: 15.5, color: sid.muted) }
                 )
             }
-            Section {
-                NavigationLink(value: SettingsDestination.section(.permissions)) {
-                    SettingsSummaryRow(
-                        title: t("settings_section_permissions"),
-                        summary: t("settings_site_permissions_entry_summary")
-                    )
-                }
-                NavigationLink(value: SettingsDestination.clearData) {
-                    SettingsSummaryRow(
-                        title: t("settings_clear_data_entry"),
-                        summary: t("settings_clear_data_entry_summary")
-                    )
-                }
+        }
+        SettingsGroup {
+            SettingsCard {
+                SettingsEntryRow(
+                    title: t("settings_section_permissions"),
+                    summary: t("settings_site_permissions_entry_summary"),
+                    onClick: onOpenPermissions
+                )
             }
+        }
+        SettingsGroup {
+            SettingsButton(
+                t("settings_clear_data_entry"), look: .danger, icon: "trash",
+                spinning: clearing, enabled: !clearing, action: onClearData
+            )
+            SettingsNote(t("settings_clear_data_entry_summary"))
         }
     }
 }

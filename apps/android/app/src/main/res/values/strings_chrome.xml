@@ -13,9 +13,6 @@
     <string name="chrome_no_earlier">No earlier page</string>
     <string name="chrome_no_later">No later page</string>
 
-    <string name="settings_bar_heading">Address bar</string>
-    <string name="settings_bar_bottom">At the bottom, above the buttons</string>
-    <string name="settings_bar_top">At the top</string>
     <string name="settings_hide_on_scroll">Hide bars while scrolling</string>
     <string name="settings_hide_on_scroll_summary">The bars slide away as you read and come back when you scroll up</string>
 

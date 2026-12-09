@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 extension BrowserStore {
     /// Changes some choices and saves them: copies what is set now, lets `change` edit the copy, and applies it.
@@ -6,14 +6,6 @@ extension BrowserStore {
         var next = settings
         change(&next)
         applySettings(next)
-    }
-
-    /// A binding to one choice that saves each change.
-    func settingBinding<Value>(_ keyPath: WritableKeyPath<MobileSettings, Value>) -> Binding<Value> {
-        Binding(
-            get: { self.settings[keyPath: keyPath] },
-            set: { value in self.changeSettings { $0[keyPath: keyPath] = value } }
-        )
     }
 }
 

@@ -1,122 +1,219 @@
 import SwiftUI
+import UIKit
 
-/// What a tab shows before it has a page: a search box, the sites the person visits most, and shortcuts to the
-/// library. A private tab explains what private means instead.
+/// How many tiles stand in a row.
+private let gridColumns = 4
+
+/// The page a new tab shows, as the design's `ntpPage` draws it: the Sid name, a search pill that opens the address editor,
+/// the most visited sites as tiles with the bookmarks as the last one (a long press on a site offers to remove it), then a
+/// card with the gesture tip and the reading list. A private tab shows what private browsing does instead. The Android app
+/// has the same (`NewTabPage.kt`). There is no card with what the blocker did: WebKit does not say how many requests its
+/// rules stopped.
 struct NewTabPage: View {
     @EnvironmentObject private var store: BrowserStore
+    @Environment(\.sid) private var sid
+    @ObservedObject private var prefs = ChromePrefs.shared
     let isPrivate: Bool
     let onSearch: () -> Void
 
-    private let columns = [GridItem(.adaptive(minimum: 76), spacing: 12, alignment: .top)]
-
     var body: some View {
+        // The sites and the saved pages are read again when the library says it changed.
         let _ = store.libraryVersion
         ScrollView {
-            VStack(spacing: 24) {
-                Button(action: onSearch) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                        Text(t("newtab_search_hint")).lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(.secondary)
-                    .padding(14)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("newtab_search_hint"))
+            VStack(spacing: 26) {
                 if isPrivate {
-                    privateExplanation
+                    PrivateNotes().padding(.horizontal, 18)
                 } else {
-                    sites
-                    shortcuts
+                    Brand().padding(.horizontal, 18)
+                    SearchPill(onSearch: onSearch).padding(.horizontal, 18)
+                    SiteGrid(
+                        sites: store.library.topSites(limit: 7), onOpen: { store.openInActive($0.address) }, onRemove: remove,
+                        onBookmarks: { store.overlay = .bookmarks }
+                    )
+                    .padding(.horizontal, 18)
+                    if !prefs.gestureTipHidden {
+                        NtpCard(
+                            icon: "hand", title: t("newtab_tip_title"), message: t("newtab_tip_body"),
+                            onClose: { prefs.gestureTipHidden = true }
+                        )
+                        .padding(.horizontal, 18)
+                    }
+                    readingList
                 }
             }
-            .padding(20)
             .frame(maxWidth: 640)
+            .padding(.top, 30)
+            .padding(.bottom, 14)
             .frame(maxWidth: .infinity)
         }
-        .background(isPrivate ? Color.purple.opacity(0.08) : Color(.systemBackground))
-        .scrollDismissesKeyboard(.interactively)
+        .scrollIndicators(.hidden)
+        .background(sid.bg)
     }
 
     @ViewBuilder
-    private var sites: some View {
-        let sites = store.library.topSites(limit: 8)
-        if !sites.isEmpty {
-            LazyVGrid(columns: columns, spacing: 16) {
-                ForEach(sites, id: \.address) { site in
-                    Button { store.openInActive(site.address) } label: {
-                        VStack(spacing: 6) {
-                            ZStack {
-                                Circle().fill(Color(.secondarySystemBackground))
-                                Text(initial(of: site)).font(.title3.weight(.semibold)).foregroundStyle(.secondary)
-                            }
-                            .frame(width: 54, height: 54)
-                            Text(label(of: site)).font(.caption).lineLimit(2).multilineTextAlignment(.center)
+    private var readingList: some View {
+        let saved = Array(store.library.readingList().prefix(4))
+        if !saved.isEmpty {
+            ReadingList(sites: saved, onOpen: { store.openInActive($0.address) }, onSeeAll: { store.overlay = .readingList })
+        }
+    }
+
+    /// Takes a site off the page: a shortcut goes, and a site that is only in the history is forgotten there.
+    private func remove(_ site: MobileSite) {
+        if !store.library.removeShortcut(address: site.address) {
+            _ = store.library.removeVisit(address: site.address)
+        }
+        store.libraryChanged()
+    }
+}
+
+/// The Sid mark and name (`.ntp-brand`).
+private struct Brand: View {
+    @Environment(\.sid) private var sid
+
+    var body: some View {
+        HStack(spacing: 10) {
+            SidMark(width: 30, tint: sid.brand)
+            ChromeText(t("app_name"), 32, weight: 790, spacing: -0.035)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Looks like a search field but is one button: it hands the typing to the address bar (`.ntp-search`).
+private struct SearchPill: View {
+    @Environment(\.sid) private var sid
+    let onSearch: () -> Void
+
+    var body: some View {
+        Button(action: onSearch) {
+            HStack(spacing: 10) {
+                SidIcon("search", size: 21, tint: sid.muted)
+                ChromeText(t("newtab_search_hint"), 16.5, color: sid.muted, maxLines: 1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
+            .frame(height: 54)
+            .background(Capsule().fill(sid.wash))
+            .overlay(Capsule().strokeBorder(sid.line, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(ChromeFlat())
+        .accessibilityLabel(t("newtab_search_hint"))
+    }
+}
+
+/// One cell of the grid: a site, or the bookmarks tile that ends it.
+private enum GridCell: Identifiable {
+    case site(MobileSite)
+    case bookmarks
+
+    var id: String {
+        switch self {
+        case .site(let site): return site.address
+        case .bookmarks: return "\u{0}bookmarks"
+        }
+    }
+}
+
+/// The sites in rows of four (`.ntp-grid`), then the bookmarks tile; a short last row keeps the tile width.
+private struct SiteGrid: View {
+    let sites: [MobileSite]
+    let onOpen: (MobileSite) -> Void
+    let onRemove: (MobileSite) -> Void
+    let onBookmarks: () -> Void
+
+    var body: some View {
+        let cells = sites.map(GridCell.site) + [GridCell.bookmarks]
+        let rows = stride(from: 0, to: cells.count, by: gridColumns).map { Array(cells[$0..<min($0 + gridColumns, cells.count)]) }
+        VStack(spacing: 16) {
+            ForEach(rows, id: \.first?.id) { row in
+                HStack(alignment: .top, spacing: 6) {
+                    ForEach(row) { cell in
+                        switch cell {
+                        case .site(let site): SiteTile(site: site, onOpen: { onOpen(site) }, onRemove: { onRemove(site) })
+                        case .bookmarks: BookmarksTile(onClick: onBookmarks)
                         }
-                        .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            if !store.library.removeShortcut(address: site.address) {
-                                _ = store.library.removeVisit(address: site.address)
-                            }
-                            store.libraryChanged()
-                        } label: { Label(t("common_remove"), systemImage: "trash") }
-                    }
-                    .accessibilityLabel(label(of: site))
-                    .accessibilityAction(named: t("common_remove")) {
-                        if !store.library.removeShortcut(address: site.address) {
-                            _ = store.library.removeVisit(address: site.address)
-                        }
-                        store.libraryChanged()
-                    }
+                    ForEach(0..<(gridColumns - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
                 }
             }
         }
     }
+}
 
-    private var shortcuts: some View {
-        HStack(spacing: 12) {
-            shortcut("book", t("newtab_bookmarks"), .bookmarks)
-            shortcut("clock", t("newtab_history"), .history)
-            shortcut("list.bullet", t("newtab_reading_list"), .readingList)
-            shortcut("arrow.down.circle", t("newtab_downloads"), .downloads)
-        }
-    }
+/// One site: its tile and its name under it (`.ntp-site`). A long press opens a Remove menu.
+private struct SiteTile: View {
+    let site: MobileSite
+    let onOpen: () -> Void
+    let onRemove: () -> Void
+    @State private var menuOpen = false
 
-    private func shortcut(_ symbol: String, _ title: String, _ overlay: Overlay) -> some View {
-        Button { store.overlay = overlay } label: {
-            VStack(spacing: 6) {
-                Image(systemName: symbol).font(.title3)
-                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity, minHeight: 64)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var privateExplanation: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "eyeglasses").font(.system(size: 44)).foregroundStyle(.purple)
-            Text(t("newtab_private_title")).font(.title2.weight(.semibold))
-            Text(t("newtab_private_not_saved"))
-            Text(t("newtab_private_kept"))
-            Text(t("newtab_private_visible")).foregroundStyle(.secondary)
-        }
-        .multilineTextAlignment(.center)
-        .padding(.top, 24)
-    }
-
-    private func label(of site: MobileSite) -> String {
-        site.title.isEmpty ? displayHost(address: site.address) : site.title
-    }
-
-    private func initial(of site: MobileSite) -> String {
+    var body: some View {
         let host = displayHost(address: site.address)
-        return String((host.isEmpty ? label(of: site) : host).prefix(1)).uppercased()
+        let label = site.title.isEmpty ? (host.isEmpty ? site.address : host) : site.title
+        VStack(spacing: 8) {
+            SiteFav(host: host.isEmpty ? site.address : host, label: label, size: 58, radius: 19, fontSize: 23)
+            TileLabel(text: label)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .gesture(
+            ExclusiveGesture(LongPressGesture(minimumDuration: 0.5), TapGesture()).onEnded { pressed in
+                switch pressed {
+                case .first:
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    menuOpen = true
+                case .second:
+                    onOpen()
+                }
+            }
+        )
+        .chromePopover(isPresented: $menuOpen) {
+            ChromeMenuItem(t("common_remove"), icon: "trash") {
+                menuOpen = false
+                onRemove()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, onOpen)
+        .accessibilityAction(named: t("common_remove"), onRemove)
+    }
+}
+
+/// The bookmarks tile that ends the grid: the same size as a site's, in the wash colour with an accent bookmark.
+private struct BookmarksTile: View {
+    @Environment(\.sid) private var sid
+    let onClick: () -> Void
+
+    var body: some View {
+        let label = t("newtab_bookmarks")
+        Button(action: onClick) {
+            VStack(spacing: 8) {
+                SidIcon("bm", tint: sid.accent)
+                    .frame(width: 58, height: 58)
+                    .background(RoundedRectangle(cornerRadius: 19, style: .continuous).fill(sid.wash))
+                TileLabel(text: label)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ChromeFlat())
+        .accessibilityLabel(label)
+    }
+}
+
+private struct TileLabel: View {
+    let text: String
+
+    var body: some View {
+        ChromeText(text, 12, weight: 620, maxLines: 1, align: .center)
+            .frame(maxWidth: .infinity)
     }
 }

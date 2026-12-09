@@ -22,7 +22,8 @@ struct BookmarksDocument: FileDocument {
 }
 
 /// The two ways bookmarks leave and enter: a bookmarks HTML file the person picks or creates. The screen puts
-/// `.fileImporter` and `.fileExporter` on the flags below and calls `finishImport` and `finishExport` with the result.
+/// `.fileImporter` and `.fileExporter` on the flags below and calls `finishImport` and `finishExport` with the result;
+/// `showMessage` tells the person what happened.
 @MainActor
 final class BookmarkTransfer: ObservableObject {
     @Published var importing = false
@@ -42,14 +43,14 @@ final class BookmarkTransfer: ObservableObject {
         exporting = true
     }
 
-    func finishExport(_ result: Result<URL, Error>, message: Binding<String?>) {
+    func finishExport(_ result: Result<URL, Error>, showMessage: (String) -> Void) {
         switch result {
         case .success:
-            message.wrappedValue = t("library_export_done")
+            showMessage(t("library_export_done"))
         case .failure(let error):
             // Leaving the picker without saving is not a failure.
             if (error as? CocoaError)?.code != .userCancelled {
-                message.wrappedValue = t("library_export_failed")
+                showMessage(t("library_export_failed"))
             }
         }
     }
@@ -60,10 +61,10 @@ final class BookmarkTransfer: ObservableObject {
         case done(found: Int, added: Int)
     }
 
-    func finishImport(_ result: Result<URL, Error>, store: BrowserStore, message: Binding<String?>) async {
+    func finishImport(_ result: Result<URL, Error>, store: BrowserStore, showMessage: (String) -> Void) async {
         guard case .success(let url) = result else {
             if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
-                message.wrappedValue = t("library_import_failed")
+                showMessage(t("library_import_failed"))
             }
             return
         }
@@ -85,15 +86,15 @@ final class BookmarkTransfer: ObservableObject {
         }.value
         switch outcome {
         case .unreadable:
-            message.wrappedValue = t("library_import_failed")
+            showMessage(t("library_import_failed"))
         case .notBookmarks:
-            message.wrappedValue = t("library_import_not_bookmarks")
+            showMessage(t("library_import_not_bookmarks"))
         case .done(let found, let added):
             if added > 0 {
                 store.libraryChanged()
-                message.wrappedValue = tplural("library_import_done", added, found)
+                showMessage(tplural("library_import_done", added, found))
             } else {
-                message.wrappedValue = tplural("library_import_nothing_new", found)
+                showMessage(tplural("library_import_nothing_new", found))
             }
         }
     }

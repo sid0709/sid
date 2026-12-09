@@ -1,0 +1,12 @@
+{
+  "strings": {
+    "ios_chrome_show_bars": {
+      "en": "Shows the address bar and the buttons",
+      "ko": "주소창과 버튼을 다시 보여 줍니다"
+    },
+    "ios_chrome_tabs_menu": {
+      "en": "Tab actions",
+      "ko": "탭 작업"
+    }
+  }
+}

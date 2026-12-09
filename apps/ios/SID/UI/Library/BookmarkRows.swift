@@ -1,23 +1,5 @@
 import SwiftUI
 
-/// A folder of the bookmark tree as a stop in the navigation stack: its path (empty for the top) and the name it
-/// had when it was chosen, which the screen shows until it has read the name again.
-struct BookmarkFolder: Hashable {
-    let path: [UInt32]
-    var title = ""
-}
-
-/// What the folder screens share: the words typed in the search field, the message line, how to go up a folder,
-/// how to close the whole screen and what to do with a page that was chosen.
-struct BookmarkNav {
-    let query: Binding<String>
-    let message: Binding<String?>
-    let pop: () -> Void
-    let close: () -> Void
-    let onOpen: (String) -> Void
-    let transfer: BookmarkTransfer
-}
-
 /// A bookmark that is being edited. The sheet looks it up by its address.
 struct BookmarkEditTarget: Identifiable {
     let id = UUID()
@@ -39,47 +21,148 @@ extension MobileBookmark {
     }
 }
 
-/// A folder in a list: its name and how many bookmarks it holds, with a chevron.
-struct BookmarkFolderRow: View {
-    let entry: MobileBookmarkEntry
+/// "Bookmarks > Work > Notes" as chips: each one above the last jumps up to that folder. `names` are the folders from
+/// the top; `onNavigate` is given how many of them to stay in (none for the top).
+struct BookmarkBreadcrumb: View {
+    let names: [String]
+    let onNavigate: (Int) -> Void
 
     var body: some View {
-        NavigationLink(value: BookmarkFolder(path: entry.path, title: entry.title)) {
-            HStack(spacing: 12) {
-                Image(systemName: "folder")
-                    .font(.title3)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(minWidth: 28)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.title)
-                        .font(.body)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Text(tplural("library_folder_pages", Int(entry.pageCount)))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                Crumb(label: t("library_bookmarks_title"), last: false) { onNavigate(0) }
+                ForEach(names.indices, id: \.self) { index in
+                    Crumb(label: names[index], last: index == names.count - 1) { onNavigate(index + 1) }
                 }
             }
-            .accessibilityElement(children: .combine)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+/// One chip of the breadcrumb (the design's `.chip`); the last one is where the list is and does nothing.
+private struct Crumb: View {
+    @Environment(\.sid) private var sid
+    let label: String
+    let last: Bool
+    let action: () -> Void
+
+    var body: some View {
+        if last {
+            face
+                .background(sid.wash, in: Capsule())
+                .accessibilityAddTraits(.isSelected)
+        } else {
+            Button(action: action) { face }
+                .buttonStyle(LibraryPressStyle(rest: sid.wash, held: sid.pill, shape: Capsule()))
+        }
+    }
+
+    private var face: some View {
+        HStack(spacing: 7) {
+            LibText(label, size: 13.5, color: last ? sid.accent : sid.ink, weight: 620)
+            if !last { SidIcon("chev", size: 17, tint: sid.muted) }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+    }
+}
+
+/// The row at the top of a folder that goes up to the folder around it: `label` is that folder's name.
+struct BookmarkBackRow: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        LibraryRow(onClick: action, lead: { LibraryRowTile(icon: "back") }) {
+            LibraryRowTitle(label)
         }
     }
 }
 
-/// A bookmarked page in a list.
-struct BookmarkPageRow: View {
-    let title: String
-    let address: String
-    /// "folder · host" in search results, the host in a folder.
-    let detail: String
+/// A folder in a list: its name and how many bookmarks it holds, a menu to rename or delete it, and a chevron.
+struct BookmarkFolderRow: View {
+    @Environment(\.sid) private var sid
+    let entry: MobileBookmarkEntry
     let onOpen: () -> Void
+    let onRename: () -> Void
+    let onDelete: () -> Void
 
     var body: some View {
-        Button(action: onOpen) {
-            PageRowLabel(title: title, address: address, detail: detail)
+        LibraryRow(
+            onClick: onOpen,
+            lead: { LibraryRowTile(icon: "folder") },
+            trailing: {
+                LibraryRowMenu(label: t("library_options_for", entry.title)) { close in
+                    LibraryPopItem(icon: "text", label: t("common_rename")) {
+                        close()
+                        onRename()
+                    }
+                    LibraryPopItem(icon: "trash", label: t("common_delete"), danger: true) {
+                        close()
+                        onDelete()
+                    }
+                }
+                SidIcon("chev", tint: sid.ink)
+            }
+        ) {
+            LibraryRowTitle(entry.title)
+            LibraryRowSub(tplural("library_folder_pages", Int(entry.pageCount)))
         }
-        .buttonStyle(.plain)
+    }
+}
+
+/// A bookmarked page in a list: thrown away by pulling it to the left. `detail` is the host in a folder and "folder ·
+/// host" in search results.
+struct BookmarkPageRow: View {
+    let identity: AnyHashable
+    let title: String
+    let address: String
+    let detail: String
+    let onOpen: () -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    let onMessage: (String) -> Void
+
+    var body: some View {
+        let shown = title.isEmpty ? address : title
+        LibrarySwipeRow(identity: identity, onThrown: onDelete) {
+            LibraryRow(
+                onClick: onOpen,
+                endPadding: 6,
+                lead: { SiteFav(host: hostOrAddress(address)) },
+                trailing: {
+                    LibraryRowMenu(label: t("library_options_for", shown)) { close in
+                        PageMenuItems(address: address, close: close, onMessage: onMessage)
+                        LibraryPopDivider()
+                        BookmarkEditItems(close: close, onEdit: onEdit, onDelete: onDelete)
+                    }
+                }
+            ) {
+                LibraryRowTitle(shown)
+                LibraryRowSub(detail)
+            }
+        }
+    }
+}
+
+/// Edit and delete, the two menu lines only a bookmark has.
+struct BookmarkEditItems: View {
+    let close: () -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        LibraryPopItem(icon: "bm-on", label: t("common_edit")) {
+            close()
+            onEdit()
+        }
+        LibraryPopItem(icon: "trash", label: t("common_delete"), danger: true) {
+            close()
+            onDelete()
+        }
     }
 }
 
@@ -88,64 +171,4 @@ func bookmarkResultDetail(_ bookmark: MobileBookmark) -> String {
     let host = hostOrAddress(bookmark.address)
     guard let folder = bookmark.folder else { return host }
     return t("library_result_detail", folder, host)
-}
-
-/// What a bookmarks list says when it has nothing to show.
-struct BookmarkEmptyState: View {
-    let searching: Bool
-    let noResults: Bool
-    let emptyList: Bool
-    let isTop: Bool
-
-    var body: some View {
-        if searching {
-            if noResults {
-                LibraryEmpty(title: t("library_search_no_results"), systemImage: "magnifyingglass")
-            }
-        } else if emptyList {
-            if isTop {
-                LibraryEmpty(
-                    title: t("library_bookmarks_empty_title"),
-                    message: t("library_bookmarks_empty_message"),
-                    systemImage: "star"
-                )
-            } else {
-                LibraryEmpty(
-                    title: t("library_folder_empty_title"),
-                    message: t("library_folder_empty_message"),
-                    systemImage: "folder"
-                )
-            }
-        }
-    }
-}
-
-/// The top bar of a bookmarks list: a new folder, import and export, and Done.
-struct BookmarkToolbar: ToolbarContent {
-    let nav: BookmarkNav
-    let library: MobileLibrary
-    let onNewFolder: () -> Void
-
-    var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button(action: onNewFolder) {
-                Label(t("library_new_folder"), systemImage: "folder.badge.plus")
-            }
-            Menu {
-                Button {
-                    nav.transfer.importing = true
-                } label: {
-                    Label(t("library_import_bookmarks"), systemImage: "square.and.arrow.down")
-                }
-                Button {
-                    nav.transfer.startExport(library)
-                } label: {
-                    Label(t("library_export_bookmarks"), systemImage: "square.and.arrow.up")
-                }
-            } label: {
-                Label(t("common_more_options"), systemImage: "ellipsis.circle")
-            }
-            DoneButton(action: nav.close)
-        }
-    }
 }

@@ -2,8 +2,8 @@ import SwiftUI
 
 /// One row under the address bar.
 enum SuggestionRow: Identifiable, Equatable {
-    /// What was typed: opened as an address, or searched for.
-    case typed(text: String, opensAddress: Bool)
+    /// What was typed: opened as an address, or searched for with the engine called `engineName` (empty when unknown).
+    case typed(text: String, opensAddress: Bool, engineName: String = "")
     /// The answer to a sum or a unit conversion.
     case answer(sum: String, result: String)
     /// A bookmark or a visited page.
@@ -15,7 +15,7 @@ enum SuggestionRow: Identifiable, Equatable {
 
     var id: String {
         switch self {
-        case let .typed(text, _): return "typed:\(text)"
+        case let .typed(text, _, _): return "typed:\(text)"
         case let .answer(sum, _): return "answer:\(sum)"
         case let .page(_, _, address, _): return "page:\(address)"
         case let .tab(id, _, _): return "tab:\(id)"
@@ -32,11 +32,11 @@ enum SuggestionRows {
     /// suggestions. A page is listed once; an engine suggestion that repeats the typed text or an earlier one is dropped.
     static func merge(
         typed: String, opensAddress: Bool, answers: [SuggestionRow], pages: [SuggestionRow],
-        tabs: [SuggestionRow], engine: [String], limit: Int = SuggestionRows.limit
+        tabs: [SuggestionRow], engine: [String], limit: Int = SuggestionRows.limit, engineName: String = ""
     ) -> [SuggestionRow] {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
-        var rows: [SuggestionRow] = [.typed(text: text, opensAddress: opensAddress)]
+        var rows: [SuggestionRow] = [.typed(text: text, opensAddress: opensAddress, engineName: engineName)]
         rows += answers
         var seen = Set<String>()
         for row in pages where seen.insert(row.id).inserted { rows.append(row) }
@@ -56,7 +56,7 @@ enum SuggestionRows {
 final class SuggestionModel: ObservableObject {
     @Published private(set) var rows: [SuggestionRow] = []
     private var engine: [String] = []
-    private var local: (typed: String, opens: Bool, answers: [SuggestionRow], pages: [SuggestionRow], tabs: [SuggestionRow])?
+    private var local: (typed: String, opens: Bool, engineName: String, answers: [SuggestionRow], pages: [SuggestionRow], tabs: [SuggestionRow])?
     private var fetch: Task<Void, Never>?
 
     func update(text: String, store: BrowserStore) {
@@ -70,9 +70,9 @@ final class SuggestionModel: ObservableObject {
         }
         let isPrivate = store.state.privateMode
         let address = store.library.addressFor(input: query, private: isPrivate)
-        let endpoint = searchEngines().first { $0.key == store.settings.searchEngine }?.endpoint
+        let engine = searchEngines().first { $0.key == store.settings.searchEngine }
         // Text that turned into the engine's search address is a search; anything else is an address.
-        let opens = endpoint == nil || !address.hasPrefix("\(endpoint ?? "")?q=")
+        let opens = engine == nil || !address.hasPrefix("\(engine?.endpoint ?? "")?q=")
         var answers: [SuggestionRow] = []
         var pages: [SuggestionRow] = []
         for suggestion in store.library.suggest(query: query) {
@@ -89,7 +89,7 @@ final class SuggestionModel: ObservableObject {
             let host = displayHost(address: tab.address)
             return .tab(id: tab.id, title: tab.title.isEmpty ? (host.isEmpty ? tab.address : host) : tab.title, host: host)
         }
-        local = (query, opens, answers, pages, tabs)
+        local = (query, opens, engine?.name ?? "", answers, pages, tabs)
         merge()
         guard let url = store.library.searchSuggestionUrl(query: query, private: isPrivate) else { return }
         fetch = Task { [weak self] in
@@ -104,7 +104,7 @@ final class SuggestionModel: ObservableObject {
         guard let local else { return }
         rows = SuggestionRows.merge(
             typed: local.typed, opensAddress: local.opens, answers: local.answers, pages: local.pages,
-            tabs: local.tabs, engine: engine
+            tabs: local.tabs, engine: engine, engineName: local.engineName
         )
     }
 
@@ -115,69 +115,5 @@ final class SuggestionModel: ObservableObject {
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 65_536 else { return nil }
         return String(data: data, encoding: .utf8)
-    }
-}
-
-/// The list under the address bar. Each callback gets what its row stands for.
-struct SuggestionList: View {
-    let rows: [SuggestionRow]
-    let onTyped: (String) -> Void
-    let onPage: (String) -> Void
-    let onTab: (UInt64) -> Void
-    let onSearch: (String) -> Void
-    let onAnswer: (String) -> Void
-
-    var body: some View {
-        List(rows) { row in
-            Button { choose(row) } label: { label(row) }
-                .buttonStyle(.plain)
-        }
-        .listStyle(.plain)
-        .scrollDismissesKeyboard(.never)
-    }
-
-    private func choose(_ row: SuggestionRow) {
-        switch row {
-        case let .typed(text, _): onTyped(text)
-        case let .answer(_, result): onAnswer(result)
-        case let .page(_, _, address, _): onPage(address)
-        case let .tab(id, _, _): onTab(id)
-        case let .search(text): onSearch(text)
-        }
-    }
-
-    @ViewBuilder
-    private func label(_ row: SuggestionRow) -> some View {
-        switch row {
-        case let .typed(text, opens):
-            line(opens ? "globe" : "magnifyingglass", t(opens ? "address_open_typed" : "address_search_typed", text), nil)
-        case let .answer(sum, _):
-            line("doc.on.doc", sum, t("address_copy_answer"))
-        case let .page(title, host, _, bookmark):
-            line(bookmark ? "star.fill" : "clock", title, host, label: t(bookmark ? "address_kind_bookmark" : "address_kind_history"))
-        case let .tab(_, title, host):
-            line("square.on.square", title, t("address_switch_to_tab", host))
-        case let .search(text):
-            line("magnifyingglass", text, nil)
-        }
-    }
-
-    private func line(_ symbol: String, _ title: String, _ detail: String?, label: String? = nil) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
-                .accessibilityLabel(label ?? "")
-                .accessibilityHidden(label == nil)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).lineLimit(1).truncationMode(.tail)
-                if let detail, !detail.isEmpty {
-                    Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
     }
 }
