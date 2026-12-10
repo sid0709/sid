@@ -603,7 +603,6 @@
 "sid_lasso_picked_image" = "Picked an image";
 "sid_lasso_redo" = "Redo";
 "sid_menu_agent" = "Agent home";
-"sid_menu_ask" = "Ask Sid";
 "sid_menu_lasso" = "Select an area with a lasso";
 "sid_menu_summary" = "Summarize this page in 3 lines";
 "sid_menu_voice" = "Ask by voice";

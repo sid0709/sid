@@ -603,7 +603,6 @@
 "sid_lasso_picked_image" = "이미지를 골랐어요";
 "sid_lasso_redo" = "다시";
 "sid_menu_agent" = "에이전트 홈";
-"sid_menu_ask" = "Sid에게 묻기";
 "sid_menu_lasso" = "올가미로 영역 고르기";
 "sid_menu_summary" = "이 페이지 3줄 요약";
 "sid_menu_voice" = "음성으로 묻기";
