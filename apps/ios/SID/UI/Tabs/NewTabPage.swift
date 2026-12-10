@@ -58,7 +58,7 @@ struct NewTabPage: View {
         .contentMargins(.top, pageInsets.top, for: .scrollContent)
         .contentMargins(.bottom, pageInsets.bottom, for: .scrollContent)
         .contentMargins(.bottom, pageInsets.bottom, for: .scrollIndicators)
-        .background(sid.bg)
+        .background { NewTabBackdrop() }
         .onAppear(perform: seedShortcuts)
     }
 
@@ -130,11 +130,12 @@ private struct SearchPill: View {
                 .padding(.trailing, 92)
                 .frame(maxWidth: .infinity)
                 .frame(height: 54)
-                .background(Capsule().fill(sid.wash))
-                .overlay(Capsule().strokeBorder(sid.line, lineWidth: 1))
+                .background { if !SidGlassSystem.isLiquid { Capsule().fill(sid.wash) } }
+                .overlay { if !SidGlassSystem.isLiquid { Capsule().strokeBorder(sid.line, lineWidth: 1) } }
                 .contentShape(Capsule())
             }
             .buttonStyle(ChromeFlat())
+            .sidGlass(Capsule(), fallback: .clear, interactive: true)
             .accessibilityLabel(t("newtab_search_hint"))
             InputFieldButtons()
                 .padding(.trailing, 6)
@@ -233,7 +234,7 @@ private struct BookmarksTile: View {
             VStack(spacing: 8) {
                 SidIcon("bm", tint: sid.accent)
                     .frame(width: 58, height: 58)
-                    .background(RoundedRectangle(cornerRadius: 19, style: .continuous).fill(sid.wash))
+                    .sidGlass(RoundedRectangle(cornerRadius: 19, style: .continuous), fallback: sid.wash, interactive: false)
                 TileLabel(text: label)
             }
             .frame(maxWidth: .infinity)

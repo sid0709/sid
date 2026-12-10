@@ -51,7 +51,8 @@ struct SettingsRoundButton: View {
             SidIcon(icon, size: 24)
                 .frame(width: 44, height: 44)
         }
-        .buttonStyle(SettingsPress(shape: Circle(), fill: sid.wash, pressed: sid.pill))
+        .buttonStyle(SettingsPress(shape: Circle(), fill: sid.wash.unlessLiquid, pressed: sid.pill.unlessLiquid))
+        .sidGlass(Circle(), fallback: .clear, interactive: true)
         .accessibilityLabel(description)
     }
 }
@@ -105,10 +106,11 @@ struct SettingsButton: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .background(look == .primary ? sid.accent : sid.wash, in: shape)
+            .background { if !SidGlassSystem.isLiquid { shape.fill(look == .primary ? sid.accent : sid.wash) } }
             .contentShape(shape)
         }
         .buttonStyle(SettingsDarken())
+        .sidGlass(shape, fallback: .clear, tint: look == .primary ? sid.accent.opacity(0.9) : nil, interactive: true)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
     }
@@ -136,7 +138,8 @@ struct SettingsChip: View {
                 .padding(.horizontal, 12)
                 .frame(height: 34)
         }
-        .buttonStyle(SettingsPress(shape: Capsule(), fill: sid.wash, pressed: sid.pill))
+        .buttonStyle(SettingsPress(shape: Capsule(), fill: sid.wash.unlessLiquid, pressed: sid.pill.unlessLiquid))
+        .sidGlass(Capsule(), fallback: .clear, interactive: true)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel(description ?? text)

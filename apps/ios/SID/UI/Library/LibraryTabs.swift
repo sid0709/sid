@@ -19,11 +19,14 @@ private let LIBRARY_TABS: [LibraryTab] = [
 struct LibraryTabs: View {
     let current: Overlay
     let onSelect: (Overlay) -> Void
+    @Namespace private var lens
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(LIBRARY_TABS, id: \.icon) { tab in
-                LibraryTabButton(tab: tab, selected: tab.section == current) { onSelect(tab.section) }
+        SidGlassGroup(spacing: 6) {
+            HStack(spacing: 4) {
+                ForEach(LIBRARY_TABS, id: \.icon) { tab in
+                    LibraryTabButton(tab: tab, selected: tab.section == current, lens: lens) { onSelect(tab.section) }
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -35,6 +38,8 @@ private struct LibraryTabButton: View {
     @Environment(\.sid) private var sid
     let tab: LibraryTab
     let selected: Bool
+    /// The namespace of the lens of glass that marks the open list (iOS 26).
+    let lens: Namespace.ID
     let action: () -> Void
 
     var body: some View {
@@ -47,11 +52,22 @@ private struct LibraryTabButton: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 58)
-            .background(selected ? sid.wash : sid.wash.opacity(0), in: RoundedRectangle(cornerRadius: 16))
+            .background {
+                if SidGlassSystem.isLiquid {
+                    // iOS 26: the open list is a lens of glass that flows from one tab to the next
+                    if selected {
+                        Color.clear
+                            .sidGlass(RoundedRectangle(cornerRadius: 16), fallback: .clear, tint: sid.accent.opacity(0.16), interactive: true)
+                            .sidGlassID("tab", in: lens)
+                    }
+                } else {
+                    RoundedRectangle(cornerRadius: 16).fill(selected ? sid.wash : sid.wash.opacity(0))
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
-        .animation(.libCss(0.2), value: selected)
+        .animation(SidGlassSystem.isLiquid ? Animation.sidGlass : Animation.libCss(0.2), value: selected)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

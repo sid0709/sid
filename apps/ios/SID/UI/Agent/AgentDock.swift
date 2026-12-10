@@ -3,7 +3,8 @@ import SwiftUI
 /*
  * The dock: the place you are in is wide, the other two are small. In the Sid place the wide part is the composer.
  * The glass is a real blur under the translucent dock colour (the Android version has no backdrop blur and uses a more
- * opaque colour).
+ * opaque colour). On iOS 26 the dock is one pane of Liquid Glass and the place you are in is a lens of glass that slides
+ * (AgDockLens); before that the place you are in has its flat wash.
  */
 
 private struct OrbRectKey: PreferenceKey {
@@ -18,7 +19,6 @@ struct AgentDock: View {
     @State private var orbReport: Task<Void, Never>? = nil
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 34)
         let needs = !st.attention.isEmpty
         let rightCount = needs ? st.attention.count : st.missions.filter { $0.state == .running || $0.state == .paused }.count
         let throwing = st.dragTitle != nil
@@ -27,28 +27,25 @@ struct AgentDock: View {
             // what is left inside the 6pt padding, and what the place you are in gets of it (the other two are 56 each)
             let total = geo.size.width - 12
             let activeW = total - 112 - 12
-            HStack(spacing: 6) {
-                if !wide {
-                    DockItem(w: st.pane == 0 ? activeW : 56, active: st.pane == 0, icon: "sun", label: "Today", badge: st.todayBadge, amber: false, ring: false) { st.goPane(0) }
+            ZStack(alignment: .topLeading) {
+                // iOS 26: the lens of glass behind the place you are in (nothing before that)
+                AgDockLens(pane: st.pane, wide: wide, activeW: activeW, total: total)
+                HStack(spacing: 6) {
+                    if !wide {
+                        DockItem(w: st.pane == 0 ? activeW : 56, active: st.pane == 0, icon: "sun", label: "Today", badge: st.todayBadge, amber: false, ring: false) { st.goPane(0) }
+                    }
+                    DockCenter(st: st, w: wide ? total : (st.pane == 1 ? activeW : 56), active: wide || st.pane == 1, throwing: throwing, catching: catching)
+                    if !wide {
+                        DockItem(w: st.pane == 2 ? activeW : 56, active: st.pane == 2, icon: "route", label: "Missions", badge: rightCount, amber: needs, ring: needs && st.pane != 2) { st.goPane(2) }
+                    }
                 }
-                DockCenter(st: st, w: wide ? total : (st.pane == 1 ? activeW : 56), active: wide || st.pane == 1, throwing: throwing, catching: catching)
-                if !wide {
-                    DockItem(w: st.pane == 2 ? activeW : 56, active: st.pane == 2, icon: "route", label: "Missions", badge: rightCount, amber: needs, ring: needs && st.pane != 2) { st.goPane(2) }
-                }
+                .padding(6)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
+                .animation(.agEase(0.46), value: st.pane)
             }
-            .padding(6)
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
-            .animation(.agEase(0.46), value: st.pane)
         }
         .frame(height: 68)
-        .background {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                Ag.dockBg
-            }
-        }
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(Ag.lineStrong, lineWidth: 1))
+        .modifier(AgDockSurface())
         .modifier(AgElev(20, Color.black.opacity(0.5), corner: 34))
         .onPreferenceChange(OrbRectKey.self) { rect in
             // the orb button reports itself in the home's space; a drag is judged against it
@@ -112,7 +109,8 @@ private struct DockItem: View {
             .animation(active ? AgMotion.tween(250) : AgMotion.tween(200), value: active)
         }
         .frame(width: w, height: 56)
-        .background(shape.fill(active ? Ag.wash : Color.clear).animation(AgMotion.tween(300), value: active))
+        // on iOS 26 the lens of the dock is what marks the place you are in
+        .background(shape.fill(active && !SidGlassSystem.isLiquid ? Ag.wash : Color.clear).animation(AgMotion.tween(300), value: active))
         .overlay { if ring { shape.strokeBorder(rgba(255, 176, 32, 0.55), lineWidth: 1.5) } }
         .overlay(alignment: .topTrailing) {
             if badge > 0 { DockBadge(n: badge, amber: amber).padding(.top, 5).padding(.trailing, 7) }
@@ -167,7 +165,7 @@ private struct DockCenter: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 28)
-        let bg: Color = throwing ? mix(Ag.brand, Ag.wash, 0.26) : (active ? Ag.wash : Color.clear)
+        let bg: Color = throwing ? mix(Ag.brand, Ag.wash, 0.26) : (active && !SidGlassSystem.isLiquid ? Ag.wash : Color.clear)
         let scale: CGFloat = catching ? 1.4 : (throwing ? 1.18 : 1)
         HStack(spacing: 0) {
             // the orb is the way back to the Sid place, and where a dragged to-do is dropped
@@ -215,18 +213,23 @@ private struct DockCenter: View {
                     .onSubmit { send() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            // iOS 26: both are beads of glass (the send one in the brand colour) that swap with a little pop
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 AgIcon("send", size: 20, tint: .white)
                     .frame(width: 42, height: 42)
-                    .background(Circle().fill(Ag.brand))
+                    .agPane(Circle(), fill: Ag.brand, tint: Ag.brand.opacity(0.9), interactive: true)
                     .agTap(scale: 0.92) { send() }
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             } else {
                 AgIcon("mic", size: 20, tint: listening ? .white : Ag.muted)
                     .frame(width: 42, height: 42)
-                    .background(Circle().fill(listening ? Color(hex: 0xE5484D) : Color.clear))
+                    .agPane(Circle(), fill: listening ? Color(hex: 0xE5484D) : Color.clear,
+                            tint: listening ? Color(hex: 0xE5484D).opacity(0.85) : Color.white.opacity(0.06), interactive: true)
                     .agTap(scale: 0.92) { listening.toggle() }
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
+        .animation(.agSpring(0.3), value: text.isEmpty)
         .padding(.trailing, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

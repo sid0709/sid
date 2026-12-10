@@ -24,13 +24,8 @@ struct MiniPill: View {
             .padding(.trailing, 14)
             .frame(height: 34)
             .frame(maxWidth: maxWidth)
-            .background {
-                ZStack {
-                    shape.fill(.ultraThinMaterial)
-                    shape.fill(sid.chrome)
-                }
-            }
-            .chromeShadow(shape)
+            .sidPane(shape, interactive: true, fallback: SidGlassFallback(wash: sid.chrome))
+            .sidShadowUnlessLiquid(shape)
             .contentShape(shape)
         }
         .buttonStyle(ChromeFlat())

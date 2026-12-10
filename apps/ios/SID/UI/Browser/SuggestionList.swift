@@ -95,9 +95,11 @@ struct SuggestionList: View {
                 .accessibilityAddTraits(.isHeader)
         case .chips:
             // `.chips`: two pills side by side under an opened address.
-            HStack(spacing: 8) {
-                OmniChip(icon: "copy", title: t("chrome_copy_address")) { onCopyAddress?() }
-                OmniChip(icon: "share", title: t("common_share")) { onShare?() }
+            SidGlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
+                    OmniChip(icon: "copy", title: t("chrome_copy_address")) { onCopyAddress?() }
+                    OmniChip(icon: "share", title: t("common_share")) { onShare?() }
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
@@ -121,9 +123,9 @@ private struct OmniChip: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 38)
-            .background(Capsule().fill(sid.wash))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .sidGlass(Capsule(), fallback: sid.wash, interactive: true)
     }
 }

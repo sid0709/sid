@@ -36,8 +36,9 @@ struct TodayPane: View {
                 }
                 .padding(.horizontal, 4)
                 .padding(.top, 2)
-                Digest(st: st)
-                hint
+                .agAppear()
+                Digest(st: st).agAppear(delay: 0.06)
+                hint.agAppear(delay: 0.12)
                 River(st: st)
             }
             .frame(maxWidth: .infinity)
@@ -102,9 +103,10 @@ private struct Digest: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .background(shape.fill(LinearGradient(colors: [rgba(85, 132, 251, 0.2), rgba(83, 210, 240, 0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)))
         .overlay(shape.strokeBorder(rgba(143, 173, 255, 0.24), lineWidth: 1))
         .clipShape(shape)
+        .agGradientPane(shape, LinearGradient(colors: [rgba(85, 132, 251, 0.2), rgba(83, 210, 240, 0.08)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        tint: Ag.brand.opacity(0.32), interactive: true)
         .agTap(scale: 0.98) { st.goPane(2) }
     }
 }
@@ -124,8 +126,11 @@ private struct River: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(rows(), id: \.id) { row in
-                if let item = row.item { TodayRow(st: st, item: item) } else { NowRow() }
+            ForEach(Array(rows().enumerated()), id: \.element.id) { n, row in
+                Group {
+                    if let item = row.item { TodayRow(st: st, item: item) } else { NowRow() }
+                }
+                .agAppear(delay: 0.18 + Double(min(n, 6)) * 0.06)
             }
         }
         .frame(maxWidth: .infinity)
@@ -152,7 +157,7 @@ private struct NowRow: View {
             AgText("Now \(NOW_MIN / 60):" + String(format: "%02d", NOW_MIN % 60), size: 11.5, weight: 800, color: Color(hex: 0x04202A), lh: 1.1, ls: 0.03, tnum: true)
                 .padding(.horizontal, 10)
                 .frame(height: 22)
-                .background(Capsule().fill(Ag.glow))
+                .agPane(Capsule(), fill: Ag.glow, tint: Ag.glow.opacity(0.85))
                 .modifier(AgElev(12, rgba(83, 210, 240, 0.6), corner: 11))
             Spacer(minLength: 0)
         }
@@ -238,7 +243,7 @@ private struct GoButton: View {
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, 14)
             .frame(height: 38)
-            .background(Capsule().fill(quiet ? rgba(255, 255, 255, 0.08) : mix(Ag.brand, Ag.wash, 0.30)))
+            .agPane(Capsule(), fill: quiet ? rgba(255, 255, 255, 0.08) : mix(Ag.brand, Ag.wash, 0.30), tint: quiet ? nil : Ag.brand.opacity(0.8), interactive: true)
             .overlay { if !quiet { Capsule().strokeBorder(rgba(143, 173, 255, 0.4), lineWidth: 1) } }
             .agTap(onClick)
     }

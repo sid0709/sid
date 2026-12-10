@@ -64,17 +64,19 @@ struct SlideBar<Content: View>: View {
     var body: some View {
         SlideLayout(shown: visible ? 1 : 0, onTop: onTop) {
             VStack(spacing: 0) {
-                if line && !onTop { sid.line.frame(height: 1) }
+                // (on iOS 26 the bar has no hairline: what is on it is glass)
+                if line && !onTop && !SidGlassSystem.isLiquid { sid.line.frame(height: 1) }
                 content()
-                if line && onTop { sid.line.frame(height: 1) }
+                if line && onTop && !SidGlassSystem.isLiquid { sid.line.frame(height: 1) }
             }
             .frame(maxWidth: .infinity)
             .background {
                 // The bar is the chrome colour over a blur of the page behind it (`backdrop-filter: blur(24px)`); while an
-                // address is typed it is the page's own ground, with nothing behind it to show.
+                // address is typed it is the page's own ground, with nothing behind it to show. On iOS 26 it has no ground of
+                // its own: the page runs behind it and what it holds (the address pill, the toolbar) is Liquid Glass.
                 if let container {
                     container
-                } else {
+                } else if !SidGlassSystem.isLiquid {
                     ZStack {
                         Rectangle().fill(.ultraThinMaterial)
                         sid.chrome
@@ -187,12 +189,26 @@ struct ToolButton<Content: View>: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(sid.pill)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .opacity(pressed ? 1 : 0)
-                .animation(.easeOut(duration: 0.15), value: pressed)
+            if SidGlassSystem.isLiquid {
+                // iOS 26: the patch is a lens of glass that pops under the finger and goes when it lifts
+                Group {
+                    if pressed {
+                        Color.clear
+                            .sidGlass(RoundedRectangle(cornerRadius: 14, style: .continuous), fallback: .clear, tint: sid.accent.opacity(0.22), interactive: false)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .transition(.scale(scale: 0.7).combined(with: .opacity))
+                    }
+                }
+                .animation(.chromeSpring(0.28), value: pressed)
+            } else {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(sid.pill)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .opacity(pressed ? 1 : 0)
+                    .animation(.easeOut(duration: 0.15), value: pressed)
+            }
             content()
         }
         .frame(maxWidth: .infinity)
@@ -235,6 +251,7 @@ struct TabBox: View {
 /// Back, forward, new tab, tabs and menu. A long press on back lists the pages behind it, a long press on tabs offers a
 /// new tab, a new private tab, closing this tab and bringing back a closed one.
 struct PhoneToolbar: View {
+    @Environment(\.sid) private var sid
     @Environment(\.chromeRoom) private var room
     let canGoBack: Bool
     let canGoForward: Bool
@@ -257,6 +274,22 @@ struct PhoneToolbar: View {
     @State private var reopenable = false
 
     var body: some View {
+        if SidGlassSystem.isLiquid {
+            // iOS 26: the five buttons float on a capsule of Liquid Glass over the page
+            row
+                .padding(.horizontal, 6)
+                .sidGlass(Capsule(), fallback: .clear, tint: sid.chrome.opacity(0.3), interactive: false)
+                .padding(.horizontal, 12)
+                .padding(.top, 2)
+                .padding(.bottom, room + 6)
+        } else {
+            row
+                .padding(.horizontal, 6)
+                .padding(.bottom, room)
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 0) {
             ToolButton(
                 description: t("browser_back"), dimmed: !canGoBack, onClick: onBack, longClickLabel: t("chrome_back_history"),
@@ -285,7 +318,5 @@ struct PhoneToolbar: View {
             }
             ToolButton(description: t("browser_menu"), dimmed: false, onClick: onMenu) { SidIcon("dots") }
         }
-        .padding(.horizontal, 6)
-        .padding(.bottom, room)
     }
 }

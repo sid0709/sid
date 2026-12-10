@@ -38,7 +38,7 @@ struct XrayOverlay: View {
                 .padding(.leading, 8)
                 .padding(.trailing, 14)
                 .frame(height: 40)
-                .background(RoundedRectangle(cornerRadius: 20).fill(Ag.pill))
+                .agPane(RoundedRectangle(cornerRadius: 20), fill: Ag.pill, interactive: true)
                 .agTap { st.xray = false }
                 AgText("Sid's connections", size: 16, weight: 700, lh: 1.3).frame(maxWidth: .infinity)
                 Color.clear.frame(width: 90, height: 1)
@@ -60,7 +60,7 @@ struct XrayOverlay: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 18).fill(rgba(255, 255, 255, 0.06)))
+            .agPane(RoundedRectangle(cornerRadius: 18), fill: rgba(255, 255, 255, 0.06), tint: Ag.card.opacity(0.4))
             .padding(.horizontal, 14)
             .padding(.top, 6)
             .padding(.bottom, bottom + 18)

@@ -43,7 +43,7 @@ struct AddressEditRow: View {
             .padding(.leading, 16)
             .padding(.trailing, 6)
             .frame(height: 50)
-            .background(Capsule().fill(sid.pill))
+            .sidGlass(Capsule(), fallback: sid.pill, interactive: false)
             .overlay(Capsule().strokeBorder(sid.brand.opacity(0.6), lineWidth: 2))
             Button(action: onStopEditing) {
                 ChromeText(t("common_cancel"), 14, weight: 650, color: sid.accent, maxLines: 1)

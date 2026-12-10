@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// The bar for find in page (`.findbar`): a field, previous, next and Done, on the chrome colour over a blur with a hairline
-/// above it. It slides up as the design's bar does (.32 s on the `--ease` curve) and takes the keyboard. The page's own
-/// find reports no count, so where the design shows "2/7" the field says only when nothing matched. It stands in the
-/// bottom slot, inside the safe area, where the toolbar stands while it is not there.
+/// above it; on iOS 26 there is no ground and no hairline, and the field and the buttons are Liquid Glass over the page. It
+/// slides up as the design's bar does (.32 s on the `--ease` curve) and takes the keyboard. Where the design shows "2/7" the
+/// field shows where the person is among the matches ("3/12", "1000+" when the page has more), and says so when nothing
+/// matched. It stands in the bottom slot, inside the safe area, where the toolbar stands while it is not there.
 struct FindBar: View {
     @Environment(\.sid) private var sid
     let state: FindState
@@ -24,22 +25,26 @@ struct FindBar: View {
     var body: some View {
         let hasMatches = !state.query.isEmpty && state.matched
         VStack(spacing: 0) {
-            sid.line.frame(height: 1)
-            HStack(spacing: 4) {
-                field
-                stepButton("chev-u", t("find_previous"), enabled: hasMatches) { onStep(false) }
-                stepButton("chev-d", t("find_next"), enabled: hasMatches) { onStep(true) }
-                done
+            if !SidGlassSystem.isLiquid { sid.line.frame(height: 1) }
+            SidGlassGroup(spacing: 8) {
+                HStack(spacing: 4) {
+                    field
+                    stepButton("chev-u", t("find_previous"), enabled: hasMatches) { onStep(false) }
+                    stepButton("chev-d", t("find_next"), enabled: hasMatches) { onStep(true) }
+                    done
+                }
             }
             // `calc(var(--sb) + 4px)` under the row: the bar below counts, but at least 8.
             .padding(EdgeInsets(top: 10, leading: 10, bottom: 4 + max(0, 8 - sheetBottomInset()), trailing: 10))
         }
         .background {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                sid.chrome
+            if !SidGlassSystem.isLiquid {
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial)
+                    sid.chrome
+                }
+                .ignoresSafeArea(edges: .bottom)
             }
-            .ignoresSafeArea(edges: .bottom)
         }
         .background(GeometryReader { Color.clear.preference(key: FindBarHeightKey.self, value: $0.size.height) })
         .onPreferenceChange(FindBarHeightKey.self) { measured in
@@ -87,7 +92,7 @@ struct FindBar: View {
         .padding(.leading, 14)
         .padding(.trailing, 8)
         .frame(height: 44)
-        .background(sid.pill, in: Capsule())
+        .sidGlass(Capsule(), fallback: sid.pill, interactive: false)
     }
 
     /// A round 44 pt button with an icon (`.fb`); without matches it stays, faded to .32.
@@ -96,6 +101,7 @@ struct FindBar: View {
             SidIcon(icon).frame(width: 44, height: 44)
         }
         .buttonStyle(SheetTapStyle(shape: Circle()))
+        .sidGlass(Circle(), fallback: .clear, interactive: true)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.32)
         .accessibilityLabel(description)
@@ -109,6 +115,7 @@ struct FindBar: View {
                 .frame(height: 44)
         }
         .buttonStyle(SheetTapStyle(shape: Capsule()))
+        .sidGlass(Capsule(), fallback: .clear, interactive: true)
         .accessibilityLabel(t("find_close"))
     }
 }

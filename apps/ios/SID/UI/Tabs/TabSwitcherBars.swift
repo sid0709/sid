@@ -33,16 +33,25 @@ struct SwitcherHead: View {
                     onSetPrivate: onSetPrivate, onOpenAgent: onOpenAgent
                 )
             }
-            Button { onMore(more.frame) } label: {
-                SidIcon("dots").frame(width: 44, height: 44)
-            }
-            .buttonStyle(SwitcherPress(shape: Circle(), rest: sid.wash, pressed: sid.pill))
-            .switcherAnchor(more)
-            .accessibilityLabel(t("common_more_options"))
+            moreButton
+                .switcherAnchor(more)
+                .accessibilityLabel(t("common_more_options"))
         }
         .padding(.horizontal, 14)
         .padding(.top, 12)
         .padding(.bottom, 6)
+    }
+
+    /// The round "..." button: a wash under it before iOS 26, a bead of Liquid Glass that gives under the finger on iOS 26.
+    @ViewBuilder private var moreButton: some View {
+        let button = Button { onMore(more.frame) } label: {
+            SidIcon("dots").frame(width: 44, height: 44)
+        }
+        if SidGlassSystem.isLiquid {
+            button.buttonStyle(SwitcherBare()).sidGlass(Circle(), fallback: .clear, interactive: true)
+        } else {
+            button.buttonStyle(SwitcherPress(shape: Circle(), rest: sid.wash, pressed: sid.pill))
+        }
     }
 }
 
@@ -62,16 +71,19 @@ private struct SwitcherSegments: View {
     let lockedPrivate: Bool
     let onSetPrivate: (Bool) -> Void
     let onOpenAgent: () -> Void
+    @Namespace private var lens
 
     var body: some View {
-        HStack(spacing: 2) {
-            SwitcherSegment(icon: .line("grid"), selected: !privateMode, label: t("tabs_switch_regular", normalCount)) {
-                onSetPrivate(false)
+        SidGlassGroup(spacing: 6) {
+            HStack(spacing: 2) {
+                SwitcherSegment(icon: .line("grid"), selected: !privateMode, label: t("tabs_switch_regular", normalCount), lens: lens) {
+                    onSetPrivate(false)
+                }
+                SwitcherSegment(icon: .line(lockedPrivate ? "lock" : "mask"), selected: privateMode, label: t("tabs_switch_private", privateCount), lens: lens) {
+                    onSetPrivate(true)
+                }
+                SwitcherSegment(icon: .mark, selected: false, label: t("switcher_agent_count", AGENT_TABS), lens: lens, action: onOpenAgent)
             }
-            SwitcherSegment(icon: .line(lockedPrivate ? "lock" : "mask"), selected: privateMode, label: t("tabs_switch_private", privateCount)) {
-                onSetPrivate(true)
-            }
-            SwitcherSegment(icon: .mark, selected: false, label: t("switcher_agent_count", AGENT_TABS), action: onOpenAgent)
         }
         .padding(3)
         .background(sid.wash, in: RoundedRectangle(cornerRadius: 14))
@@ -84,6 +96,8 @@ private struct SwitcherSegment: View {
     let icon: SegmentIcon
     let selected: Bool
     let label: String
+    /// The namespace of the lens of glass that marks the chosen segment (iOS 26).
+    let lens: Namespace.ID
     let action: () -> Void
 
     var body: some View {
@@ -100,14 +114,23 @@ private struct SwitcherSegment: View {
             .frame(maxWidth: .infinity)
             .frame(height: 36)
             .background {
-                RoundedRectangle(cornerRadius: 11)
-                    .fill(selected ? sid.card : sid.card.opacity(0))
-                    .shadow(color: Color.black.opacity(selected ? 0.16 : 0), radius: 1.5, x: 0, y: 1)
+                if SidGlassSystem.isLiquid {
+                    // iOS 26: the chosen segment is a lens of glass that flows from one segment to the next
+                    if selected {
+                        Color.clear
+                            .sidGlass(RoundedRectangle(cornerRadius: 11), fallback: .clear, tint: sid.accent.opacity(0.2), interactive: true)
+                            .sidGlassID("segment", in: lens)
+                    }
+                } else {
+                    RoundedRectangle(cornerRadius: 11)
+                        .fill(selected ? sid.card : sid.card.opacity(0))
+                        .shadow(color: Color.black.opacity(selected ? 0.16 : 0), radius: 1.5, x: 0, y: 1)
+                }
             }
             .contentShape(RoundedRectangle(cornerRadius: 11))
         }
         .buttonStyle(SwitcherBare())
-        .animation(.cssEase(0.2), value: selected)
+        .animation(SidGlassSystem.isLiquid ? Animation.sidGlass : Animation.cssEase(0.2), value: selected)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -146,7 +169,7 @@ private struct SwitcherSearchField: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 40)
-        .background(sid.wash, in: Capsule())
+        .sidGlass(Capsule(), fallback: sid.wash, interactive: false)
         .onAppear { DispatchQueue.main.async { focused = true } }
     }
 }
@@ -207,7 +230,8 @@ private struct SwitcherFootButton<Label: View>: View {
                 .padding(.horizontal, 14)
                 .frame(minWidth: 64, minHeight: 46)
         }
-        .buttonStyle(SwitcherPress(shape: Capsule(), pressed: sid.pill))
+        .buttonStyle(SwitcherPress(shape: Capsule(), pressed: sid.pill.unlessLiquid))
+        .sidGlass(Capsule(), fallback: .clear, interactive: true)
         if let description {
             button.accessibilityLabel(description)
         } else {
@@ -234,7 +258,11 @@ private struct SwitcherNewTab: View {
             .padding(.leading, 18)
             .padding(.trailing, 24)
             .frame(height: SwitcherFootMetrics.button)
-            .background { Capsule().fill(sid.accent).agShadow(GlowBlue, blur: 24, y: 10) }
+            .background {
+                if !SidGlassSystem.isLiquid { Capsule().fill(sid.accent).agShadow(GlowBlue, blur: 24, y: 10) }
+            }
+            // iOS 26: a button of glass tinted with the accent colour
+            .sidGlass(Capsule(), fallback: .clear, tint: sid.accent.opacity(0.9), interactive: true)
             .contentShape(Capsule())
         }
         .buttonStyle(SwitcherLift())

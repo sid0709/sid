@@ -47,7 +47,7 @@ struct NtpCard: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(sid.wash))
+        .sidGlass(RoundedRectangle(cornerRadius: 22, style: .continuous), fallback: sid.wash, interactive: false)
     }
 }
 
@@ -108,8 +108,9 @@ private struct ReadingCard: View {
             }
             .frame(width: readingCardWidth)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(shape.fill(sid.wash))
+            .background { if !SidGlassSystem.isLiquid { shape.fill(sid.wash) } }
             .clipShape(shape)
+            .sidGlass(shape, fallback: .clear, interactive: false)
             .contentShape(shape)
         }
         .buttonStyle(ChromeFlat())
@@ -124,7 +125,7 @@ struct PrivateNotes: View {
         VStack(alignment: .leading, spacing: 18) {
             SidIcon("mask", size: 34, tint: sid.accent)
                 .frame(width: 64, height: 64)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(sid.wash))
+                .sidGlass(RoundedRectangle(cornerRadius: 22, style: .continuous), fallback: sid.wash, interactive: false)
             ChromeText(t("newtab_private_title"), 30, weight: 700, spacing: -0.03, line: 1.2)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 12) {
