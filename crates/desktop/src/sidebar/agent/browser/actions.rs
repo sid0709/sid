@@ -159,6 +159,59 @@ impl TabBrowser {
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
             }
+            Kind::Forward => {
+                self.call(|reply| Event::Navigate(NavigationCommand::Forward, reply))?;
+                self.waiting_for_document = true;
+                self.wait(Duration::from_millis(320))?;
+                return Ok(String::new());
+            }
+            Kind::Reload { hard } => {
+                let command = if *hard {
+                    NavigationCommand::ReloadIgnoringCache
+                } else {
+                    NavigationCommand::Reload
+                };
+                self.call(|reply| Event::Navigate(command, reply))?;
+                self.waiting_for_document = true;
+                self.wait(Duration::from_millis(320))?;
+                return Ok(String::new());
+            }
+            Kind::Stop => {
+                self.call(|reply| Event::Navigate(NavigationCommand::Stop, reply))?;
+                return Ok(String::new());
+            }
+            Kind::Find { text, next } => {
+                self.call(|reply| {
+                    Event::Navigate(
+                        NavigationCommand::Find {
+                            text: text.clone(),
+                            forward: true,
+                            next: *next,
+                        },
+                        reply,
+                    )
+                })?;
+                return Ok(format!("Looking for {text:?}."));
+            }
+            Kind::Eval {
+                origin,
+                source,
+                write,
+            } => {
+                self.signed_in(origin)?;
+                // Read only lets a script read, whatever leave the run has for the site; the
+                // requests that can change something are held where they are asked for.
+                let write = *write && !self.read_only;
+                let answer = sid_harness::repl::run(origin, source, write, &mut |call| {
+                    self.session_fetch(call)
+                });
+                return match answer {
+                    Err(held) if self.read_only && held == sid_harness::repl::NEEDS_LEAVE => {
+                        Err(READ_ONLY_SCRIPT.into())
+                    }
+                    answer => answer,
+                };
+            }
             Kind::Search { query } => {
                 let mut url = url::Url::parse("https://www.google.com/search")
                     .map_err(|err| err.to_string())?;
@@ -347,7 +400,9 @@ impl TabBrowser {
                     .as_ref()
                     .ok_or_else(|| "No target was provided to read.".to_owned())?;
                 let read = self.evaluate(PageRequest::Read(world, target.id))?;
-                let text = read.as_str().or_else(|| read["text"].as_str())
+                let text = read
+                    .as_str()
+                    .or_else(|| read["text"].as_str())
                     .ok_or_else(|| "The text is no longer on the page.".to_owned())?;
                 return Ok(match read["href"].as_str().and_then(web_address) {
                     Some(url) => format!("{text} — destination {url}"),
@@ -368,7 +423,11 @@ impl TabBrowser {
 /// Why an action was not run in Read only mode.
 const READ_ONLY: &str = "not run: the person set the agent to Read only, so it may read, scroll, open and search pages but not click, type, choose, drag or upload";
 
-/// Whether an action could change a page or send something: Read only runs none of these.
+/// Why a script stopped in Read only mode: the requests it sent before were reads.
+const READ_ONLY_SCRIPT: &str = "stopped: the person set the agent to Read only, so a script may read (GET and HEAD requests) but not send a request that can change something";
+
+/// Whether an action could change a page or send something: Read only runs none of these. A
+/// script runs, and is held at its first request that could change something (`Kind::Eval`).
 pub(super) fn changes_page(kind: &Kind) -> bool {
     matches!(
         kind,

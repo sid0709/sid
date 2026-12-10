@@ -23,6 +23,7 @@ enum WebConfiguration {
     )
 
     /// `cookieRules` are the rules that hide cookie banners, when the person wants them hidden and WebKit has compiled them.
+    @MainActor
     static func make(
         dataStore: WKWebsiteDataStore, router: PageScriptRouter? = nil, cookieRules: WKContentRuleList? = nil
     ) -> WKWebViewConfiguration {

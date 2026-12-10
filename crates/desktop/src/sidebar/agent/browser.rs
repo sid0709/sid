@@ -1,5 +1,6 @@
 mod actions;
 mod markdown;
+mod profile;
 mod research;
 mod unattended;
 mod vault;
@@ -147,12 +148,18 @@ impl TabBrowser {
     }
 
     fn call(&self, send: impl FnOnce(Sender<PageReply>) -> Event) -> PageReply {
+        self.call_for(send, Duration::from_secs(10))
+    }
+
+    /// [`Self::call`], waiting up to `wait` for the answer: a request over the network takes longer
+    /// than a page.
+    fn call_for(&self, send: impl FnOnce(Sender<PageReply>) -> Event, wait: Duration) -> PageReply {
         self.check()?;
         let (reply, result) = mpsc::channel();
         self.events
             .send(send(reply))
             .map_err(|_| "The browser window closed.".to_owned())?;
-        let mut deadline = Instant::now() + Duration::from_secs(10);
+        let mut deadline = Instant::now() + wait;
         loop {
             deadline += self.wait_for_unpause()?;
             match result.recv_timeout(Duration::from_millis(40)) {
@@ -382,6 +389,7 @@ impl TabBrowser {
             {
                 return Err(t("The page changed during observation.").into());
             }
+            self.fill_browser(&mut observation);
             Ok(observation)
         })();
         if let Ok(look) = &result {

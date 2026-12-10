@@ -116,7 +116,11 @@ impl Model for Takes {
     }
 
     fn complete(&self, request: ModelRequest) -> Result<ModelResponse, Error> {
-        let said = request.messages.last().map(|message| message.text.clone()).unwrap_or_default();
+        let said = request
+            .messages
+            .last()
+            .map(|message| message.text.clone())
+            .unwrap_or_default();
         let long = said.len() > self.limit;
         self.asked.lock().unwrap().push(said);
         if long {
@@ -145,12 +149,22 @@ fn picked_of(text: String) -> Picked {
 fn the_picked_words_and_the_conversation_are_told_whole() {
     let words = "pong ".repeat(60_000);
     let conversation = "Person: hi\n".repeat(5_000);
-    let model = Takes { limit: usize::MAX, kind: ErrorKind::ContextWindow, asked: Mutex::default() };
-    let answer = picked_of(words.clone()).answer(&model, "Summarize it", &conversation, "").unwrap();
+    let model = Takes {
+        limit: usize::MAX,
+        kind: ErrorKind::ContextWindow,
+        asked: Mutex::default(),
+    };
+    let answer = picked_of(words.clone())
+        .answer(&model, "Summarize it", &conversation, "")
+        .unwrap();
     assert_eq!(answer, "It says pong.");
     let asked = model.asked.lock().unwrap();
     assert_eq!(asked.len(), 1);
-    assert!(asked[0].contains(words.trim()) && asked[0].contains(conversation.trim()), "{} characters", asked[0].len());
+    assert!(
+        asked[0].contains(words.trim()) && asked[0].contains(conversation.trim()),
+        "{} characters",
+        asked[0].len()
+    );
     assert!(!asked[0].contains("Cut here") && !asked[0].contains("earlier turns left out"));
 }
 
@@ -161,21 +175,43 @@ fn what_does_not_fit_is_told_less_and_said_to_be_less() {
     let total = words.trim().chars().count();
     let conversation = "Person: hi\n".repeat(5_000);
     // 300,000 characters of words do not fit, nor do 100,000 with 40,000 of conversation; 12,000 and 12,000 do.
-    let model = Takes { limit: 40_000, kind: ErrorKind::ContextWindow, asked: Mutex::default() };
-    let answer = picked_of(words).answer(&model, "Summarize it", &conversation, "").unwrap();
+    let model = Takes {
+        limit: 40_000,
+        kind: ErrorKind::ContextWindow,
+        asked: Mutex::default(),
+    };
+    let answer = picked_of(words)
+        .answer(&model, "Summarize it", &conversation, "")
+        .unwrap();
     assert_eq!(answer, "It says pong.");
     let asked = model.asked.lock().unwrap();
-    assert_eq!(asked.len(), 3, "the whole, some of it, then what was told before");
+    assert_eq!(
+        asked.len(),
+        3,
+        "the whole, some of it, then what was told before"
+    );
     let last = asked.last().unwrap();
-    assert!(last.contains(&format!("[Cut here: the first 12000 of the {total} characters are shown")), "{}", &last[last.len().saturating_sub(300)..]);
+    assert!(
+        last.contains(&format!(
+            "[Cut here: the first 12000 of the {total} characters are shown"
+        )),
+        "{}",
+        &last[last.len().saturating_sub(300)..]
+    );
     assert!(last.contains("(earlier turns left out)"));
 }
 
 /// A refusal that is not about the length is not met by telling less: it is asked once, and the answer is the refusal.
 #[test]
 fn a_refusal_that_is_not_for_the_length_is_not_met_by_telling_less() {
-    let model = Takes { limit: 10, kind: ErrorKind::BadRequest, asked: Mutex::default() };
-    let error = picked_of("pong ".repeat(100)).answer(&model, "Summarize it", "", "").unwrap_err();
+    let model = Takes {
+        limit: 10,
+        kind: ErrorKind::BadRequest,
+        asked: Mutex::default(),
+    };
+    let error = picked_of("pong ".repeat(100))
+        .answer(&model, "Summarize it", "", "")
+        .unwrap_err();
     assert!(error.contains("BadRequest"), "{error}");
     assert_eq!(model.asked.lock().unwrap().len(), 1);
 }

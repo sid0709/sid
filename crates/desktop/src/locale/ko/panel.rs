@@ -263,6 +263,11 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         // What the run does on the page.
         "Opening a page" => "페이지를 여는 중",
         "Going back" => "뒤로 가는 중",
+        "Going forward" => "앞으로 가는 중",
+        "Reloading" => "새로고침하는 중",
+        "Stopping" => "로딩을 멈추는 중",
+        "Finding in the page" => "페이지에서 찾는 중",
+        "Using the signed-in session" => "로그인된 세션을 사용하는 중",
         "Scrolling" => "스크롤하는 중",
         "Typing into the page" => "페이지에 입력하는 중",
         "Using the keyboard" => "키보드를 사용하는 중",

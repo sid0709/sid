@@ -169,6 +169,18 @@ impl ToolPort for Tools {
         matches!(self.targets.get(&tool.id), Some(Target::SiteCall))
     }
 
+    fn refusal(&self, tool: &Tool, arguments: &Value) -> Option<String> {
+        // A request of the run's own to another site than the page in view's is refused by the page: the run is told so before the
+        // person is asked to allow it, not after.
+        let events = self.site.as_ref()?;
+        matches!(
+            self.targets.get(&tool.id),
+            Some(Target::SiteRead | Target::SiteCall)
+        )
+        .then(|| site::refusal(events, arguments))
+        .flatten()
+    }
+
     fn call(&self, tool: &Tool, arguments: Value) -> Result<String, String> {
         if let Some(Target::Clock) = self.targets.get(&tool.id) {
             // It takes no arguments, and whatever the model sends with the call is left unread.

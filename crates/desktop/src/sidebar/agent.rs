@@ -2,6 +2,7 @@ mod browser;
 mod chat;
 mod conduct;
 mod decisions;
+mod event;
 mod execution;
 pub(crate) mod input;
 mod options;
@@ -17,6 +18,7 @@ mod watch;
 
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
+pub(crate) use event::{DraftNote, Event, Note, tab_state};
 pub(crate) use pictures::Picture;
 pub(crate) use scheduled::Started;
 pub(crate) use talk::Picked;
@@ -34,7 +36,6 @@ use std::{
 use browser_core::{BrowserPreferences, EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs};
 use engine_cef::{Engine, PageReply, PageRequest};
 use serde_json::{Value, json};
-use sid_harness::{action::Kind, learn::Proposal, run::Question};
 
 use crate::{agent_settings::AgentHub, vault::Kit};
 
@@ -67,63 +68,6 @@ pub(crate) enum Command {
         value: String,
     },
     Continue,
-}
-
-pub(crate) enum Event {
-    Page(PageRequest, Sender<PageReply>),
-    Navigate(NavigationCommand, Sender<PageReply>),
-    Tabs(Sender<PageReply>),
-    TabAction(Kind, Sender<PageReply>),
-    OpenResearch(Vec<String>, Sender<PageReply>),
-    ResearchPage(usize, PageRequest, Sender<PageReply>),
-    CloseResearch,
-    CursorWorld(i64),
-    Progress(String),
-    /// What the run is held up by, as the header shows it while it lasts; none when the wait is over.
-    Status(Option<String>),
-    Resources(Vec<sid_harness::resource::ResourceEvent>),
-    Plan(sid_harness::milestones::Milestones),
-    Action(String),
-    Question(Question),
-    Paused(String),
-    /// The run has nothing else left to do, and waits for the answer to this question.
-    Awaiting(String),
-    /// The wait for the person is over, and the run goes on.
-    Resumed,
-    /// Answers the run typed that the vault does not have, which the person may keep.
-    Proposals(Vec<Proposal>),
-    /// A yes-or-no question about the person that the run stopped on.
-    Fact(String),
-    Finished(Result<String, String>),
-    Picture(pictures::Picture),
-    /// A line of what the run is doing, such as what it understood of the request.
-    Note(Note),
-    /// The answer a web search drafted, while it is checked on its page.
-    Draft(DraftNote),
-    TabChanged,
-    TabPreload(TabId, String),
-    ResearchPreload(Vec<(TabId, String)>),
-    Observed,
-}
-
-pub(crate) struct Note {
-    pub text: String,
-    pub detail: String,
-}
-
-pub(crate) enum DraftNote {
-    /// The answer as the search is still writing it.
-    Writing(String),
-    /// What was shown as it was written is taken back.
-    Withdrawn,
-    /// The answer the search found, being checked on its page.
-    Checking {
-        answer: String,
-        url: String,
-        title: String,
-    },
-    /// The browser run ended; `checked` when the page confirmed the draft.
-    Settled { checked: bool },
 }
 
 pub(crate) struct Run {
@@ -337,7 +281,20 @@ impl Run {
                     .map_or_else(Vec::new, |set| set.list(tabs, self.tab));
                 let _ = reply.send(serde_json::to_value(list).map_err(|error| error.to_string()));
             }
+            Event::TabState(reply) => {
+                let state = tabs.iter().find(|tab| tab.id == self.tab).map(|tab| {
+                    json!({
+                        "address": tab.address,
+                        "title": tab.title,
+                        "canGoBack": tab.navigation.can_go_back,
+                        "canGoForward": tab.navigation.can_go_forward,
+                    })
+                });
+                let _ = reply.send(state.ok_or_else(|| "The run's tab is closed.".to_owned()));
+            }
             Event::TabAction(kind, reply) => return self.tab_action(kind, reply, engine, tabs),
+            Event::SessionFetch(request, reply) => engine.session_fetch(self.tab, request, reply),
+            Event::SessionLogin(url, reply) => engine.cookie_names(self.tab, &[url], reply),
             Event::Page(PageRequest::Frame, reply) => {
                 if let Some(reason) = self.load_failure.take() {
                     let _ = reply.send(Ok(json!({ "loadFailure": reason })));
@@ -384,13 +341,21 @@ impl Run {
                 engine.agent_request(self.tab, request, reply);
             }
             Event::Navigate(command, reply) => {
-                if matches!(command, NavigationCommand::Back)
-                    && tabs
-                        .iter()
-                        .find(|tab| tab.id == self.tab)
-                        .is_none_or(|tab| !tab.navigation.can_go_back)
-                {
-                    let _ = reply.send(Err("The tab has no page to go back to.".into()));
+                let tab = tabs.iter().find(|tab| tab.id == self.tab);
+                let blocked = match &command {
+                    NavigationCommand::Back => tab.is_none_or(|tab| !tab.navigation.can_go_back),
+                    NavigationCommand::Forward => {
+                        tab.is_none_or(|tab| !tab.navigation.can_go_forward)
+                    }
+                    _ => false,
+                };
+                if blocked {
+                    let why = if matches!(command, NavigationCommand::Forward) {
+                        "The tab has no page to go forward to."
+                    } else {
+                        "The tab has no page to go back to."
+                    };
+                    let _ = reply.send(Err(why.into()));
                     return None;
                 }
                 self.load_failure = None;
@@ -403,7 +368,12 @@ impl Run {
                     let _ = reply.send(Ok(json!({})));
                     return Some(Event::TabChanged);
                 } else {
-                    let _ = reply.send(Err("The tab has no page to go back to.".into()));
+                    let why = match &command {
+                        NavigationCommand::Forward => "The tab has no page to go forward to.",
+                        NavigationCommand::Back => "The tab has no page to go back to.",
+                        _ => "The tab could not run that browser command.",
+                    };
+                    let _ = reply.send(Err(why.into()));
                 }
             }
             Event::CursorWorld(world) => self.cursor_world = Some(world),

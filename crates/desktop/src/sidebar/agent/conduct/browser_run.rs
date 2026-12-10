@@ -17,8 +17,8 @@ use sid_harness::{
     ports::Model,
     run::{Agent, Config, Question, Step},
     task::Task,
-    tools::ToolPort,
     thread::{Carried, Via},
+    tools::ToolPort,
     trace,
 };
 
@@ -49,6 +49,9 @@ pub(in crate::sidebar::agent) struct Journey {
     drafting: Option<Drafting>,
     /// Where the run started, which a draft's page must be on to be opened.
     start_url: Option<String>,
+    /// Whether the run starts on the page the person has open, as it is (`Sheet::stays`): its start
+    /// is that page, which is not opened again.
+    pub(super) stays: bool,
     looks: u32,
     /// The last page looked at: its address and title.
     pub page: (String, String),
@@ -222,8 +225,10 @@ pub(super) fn browse(
         .as_ref()
         .map(|unattended| unattended.limits.tokens);
     // A run that goes on with the chat works on the page as it is when it already shows where the
-    // run starts: opening it again would lose what was typed on it.
+    // run starts: opening it again would lose what was typed on it. So does a run that starts on the
+    // page the person has open.
     if let Some(url) = &task.start_url
+        && !journey.stays
         && (task.conversation.trim().is_empty() || !browser.shows(url))
         && let Err(error) = browser.open(url)
     {
