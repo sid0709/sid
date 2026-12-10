@@ -2,12 +2,11 @@ import SwiftUI
 import WebKit
 
 /// Puts a tab's web view on the screen. The web view is kept by its `PageController` for as long as the tab is
-/// open; this only moves it into (and out of) the view that is on screen, and hands it the screen's own colours and
-/// the word on how the page is being scrolled.
+/// open; this only moves it into (and out of) the view that is on screen, and hands it the accent colour and the word on
+/// how the page is being scrolled. What shows past the page's ends is the page's own ground, as in Safari.
 struct PageContainer: UIViewRepresentable {
     let page: PageController
-    /// What shows behind the page past its ends (the screen's ground) and the pull-to-refresh spinner's colour.
-    let ground: UIColor
+    /// The colour of the pull-to-refresh mark.
     let accent: UIColor
     /// The room the bars take over the page: its content stays out of it.
     let insets: PageInsets
@@ -21,7 +20,7 @@ struct PageContainer: UIViewRepresentable {
     }
 
     func updateUIView(_ container: UIView, context: Context) {
-        page.setLook(ground: ground, accent: accent)
+        page.setLook(accent: accent)
         page.setInsets(top: insets.top, bottom: insets.bottom)
         page.onScroll = onScroll
         let view = page.webView

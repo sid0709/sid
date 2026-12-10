@@ -94,10 +94,19 @@ struct BrowserView: View {
     // MARK: Layout
 
     /// Behind the system's bars the screen carries the colour of the bar that stands next to it, and the page's ground where
-    /// there is none.
+    /// there is none: over a web page, the page's own (`StatusGround`), so that no band of another colour stands above it.
     private func grounds(topUp: Bool, bottomUp: Bool) -> some View {
         VStack(spacing: 0) {
-            (topUp ? sid.chromeSolid : sid.bg).frame(height: insets.top)
+            Group {
+                if topUp {
+                    sid.chromeSolid
+                } else if let page = shownWebPage {
+                    StatusGround(page: page, fallback: sid.bg)
+                } else {
+                    sid.bg
+                }
+            }
+            .frame(height: insets.top)
             Spacer(minLength: 0)
             (bottomUp ? sid.chromeSolid : sid.bg).frame(height: insets.bottom)
         }
@@ -106,6 +115,12 @@ struct BrowserView: View {
         .animation(.easeInOut(duration: 0.25), value: topUp)
         .animation(.easeInOut(duration: 0.25), value: bottomUp)
         .ignoresSafeArea()
+    }
+
+    /// The tab's web page, while it is what shows (not the new tab page).
+    private var shownWebPage: PageController? {
+        guard let tab = store.state.active, !(tab.isStartPage && !tab.loading) else { return nil }
+        return store.pages[tab.id]
     }
 
     /// The bars and the page between them, with the popovers of the bars over all of it.

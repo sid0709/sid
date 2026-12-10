@@ -13,6 +13,9 @@ final class PageController: NSObject, ObservableObject {
 
     /// 0...1 while a load is on, else 0. The loading bar watches this alone, so a load does not redraw the screen.
     @Published private(set) var progress: Double = 0
+    /// The page's own ground (`underPageBackgroundColor`, which WebKit takes from the page's <html> and <body>): what shows
+    /// past its ends, and what the screen puts behind the status bar over it.
+    @Published private(set) var groundColor: UIColor?
 
     /// The address an error page stands for, while the error page is shown.
     var errorAddress: String?
@@ -33,6 +36,8 @@ final class PageController: NSObject, ObservableObject {
 
     private var observations: [NSKeyValueObservation] = []
     private let refreshControl = UIRefreshControl()
+    /// Sid's mark in the refresh control, in place of its spinner.
+    private let refreshMark = RefreshMarkView()
     private var loadingErrorPage = false
 
     init(tabID: UInt64, isPrivate: Bool, configuration: WKWebViewConfiguration, host: PageHost) {
@@ -50,6 +55,10 @@ final class PageController: NSObject, ObservableObject {
         webView.isInspectable = true
         #endif
         refreshControl.addTarget(self, action: #selector(refreshPulled), for: .valueChanged)
+        refreshControl.tintColor = .clear
+        refreshMark.frame = refreshControl.bounds
+        refreshMark.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        refreshControl.addSubview(refreshMark)
         webView.scrollView.refreshControl = refreshControl
         let press = UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:)))
         press.minimumPressDuration = 0.5
@@ -72,6 +81,9 @@ final class PageController: NSObject, ObservableObject {
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor [weak self] in self?.updateProgress() }
             },
+            webView.observe(\.underPageBackgroundColor, options: [.initial, .new]) { [weak self] _, _ in
+                Task { @MainActor [weak self] in self?.groundChanged() }
+            },
             // The offset changes on the main thread, as often as the screen draws while the page is touched.
             webView.scrollView.observe(\.contentOffset, options: [.old, .new]) { [weak self] scroll, change in
                 guard let old = change.oldValue, let new = change.newValue else { return }
@@ -81,17 +93,22 @@ final class PageController: NSObject, ObservableObject {
     }
 
     private func scrolled(_ scroll: UIScrollView, from old: CGPoint, to new: CGPoint) {
-        guard let onScroll else { return }
         let inset = scroll.adjustedContentInset
+        refreshMark.pulled(-(new.y + inset.top))
+        guard let onScroll else { return }
         let viewport = scroll.bounds.height - inset.top - inset.bottom
         onScroll(new.y + inset.top, old.y + inset.top, viewport, scroll.contentSize.height)
     }
 
-    /// The colours around the page: what shows behind it when it is pulled past its ends (`ground`), and the pull-to-refresh
-    /// spinner (`accent`). The screen sets them from the look in force, so they follow it.
-    func setLook(ground: UIColor, accent: UIColor) {
-        webView.underPageBackgroundColor = ground
-        refreshControl.tintColor = accent
+    /// The colour of the pull-to-refresh mark (`accent`). The screen sets it from the look in force, so it follows it.
+    /// What shows past the page's ends is the page's own ground, as in Safari (`groundColor`).
+    func setLook(accent: UIColor) {
+        refreshMark.tint = accent
+    }
+
+    private func groundChanged() {
+        let color: UIColor? = webView.underPageBackgroundColor
+        if color != groundColor { groundColor = color }
     }
 
     /// The room the bars take over the page, at its top and its foot: the page's content starts below the top one and ends
@@ -107,7 +124,7 @@ final class PageController: NSObject, ObservableObject {
     }
 
     private func webViewChanged() {
-        if !webView.isLoading { refreshControl.endRefreshing() }
+        if !webView.isLoading { endRefreshing() }
         updateProgress()
         host?.pageChanged(self)
     }
@@ -142,7 +159,24 @@ final class PageController: NSObject, ObservableObject {
     }
 
     @objc private func refreshPulled() {
+        refreshMark.beginRefreshing()
         host?.reload(self)
+    }
+
+    /// Ends the pull-to-refresh. The mark stops at the end of a beat of its turning, and turns one beat at least, so that a
+    /// page that reloads from the cache at once still shows it; the page is drawn meanwhile.
+    private func endRefreshing() {
+        guard refreshControl.isRefreshing else { return }
+        let wait = refreshMark.untilRest
+        guard wait <= 0 else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                guard let self, !self.webView.isLoading else { return }
+                self.endRefreshing()
+            }
+            return
+        }
+        refreshMark.endRefreshing()
+        refreshControl.endRefreshing()
     }
 
     // MARK: Text size, find, snapshot
@@ -315,7 +349,7 @@ extension PageController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loadingErrorPage = false
-        refreshControl.endRefreshing()
+        endRefreshing()
         host?.pageFinished(self, url: webView.url?.absoluteString ?? "")
     }
 
@@ -329,7 +363,7 @@ extension PageController: WKNavigationDelegate {
 
     private func failed(_ error: Error) {
         loadingErrorPage = false
-        refreshControl.endRefreshing()
+        endRefreshing()
         let error = error as NSError
         guard !WebErrors.isCancellation(error) else {
             host?.pageChanged(self)

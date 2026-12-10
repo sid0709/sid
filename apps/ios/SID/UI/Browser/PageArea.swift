@@ -16,8 +16,8 @@ struct PageArea: View {
             if tab.isStartPage && !tab.loading {
                 NewTabPage(isPrivate: tab.private, onSearch: onSearch)
             } else if let page = store.pages[tab.id] {
-                // The pull-to-refresh spinner takes the colours of the look in force from here.
-                PageContainer(page: page, ground: UIColor(sid.bg), accent: UIColor(sid.accent), insets: pageInsets, onScroll: scrolled)
+                // The pull-to-refresh mark takes the accent of the look in force from here.
+                PageContainer(page: page, accent: UIColor(sid.accent), insets: pageInsets, onScroll: scrolled)
                     .id(page.tabID)
             } else {
                 Color.clear
