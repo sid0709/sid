@@ -20,6 +20,7 @@ struct SIDApp: App {
             } else {
                 SidThemeRoot { BrowserView() }
                     .environmentObject(store)
+                    .modifier(PageHandoff(store: store))
                     .onOpenURL { store.handleIncoming($0) }
                     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { store.handleActivity($0) }
                     .onAppear { let store = store; IntentRouter.shared.attach { store.handleIncoming($0) } }

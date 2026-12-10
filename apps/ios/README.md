@@ -70,6 +70,10 @@ Until then, "Open in Sid" in the share sheet (below) and `sid://` links are the 
 
 Other links the app opens: `sid://new-tab`, `sid://new-private-tab`, web links, and HTML files (a bookmarks export from another browser: the app asks before adding what is in it).
 
+## Handoff
+
+The page in front is offered to Handoff (`Store/PageHandoff.swift`): a Mac or an iPad signed in to the same Apple Account shows it in its Dock or app switcher and opens it there (a Mac in its default browser). Only a regular tab's `http` or `https` page is offered, never a private tab or the new tab page, and the activity follows the tab and page in front. It is offered for Handoff only, not to Spotlight or Siri suggestions. Pages handed to the iPhone the other way open in a tab (`BrowserStore.handleActivity`). Handoff needs a signed build and Handoff turned on in the system's settings on both devices.
+
 ## What is in the folders
 
 | Path | What |
@@ -145,5 +149,5 @@ On iOS 26 and later the app's own surfaces are the system's Liquid Glass (`glass
 - Geolocation: WebKit asks for it itself and keeps its own choice, so Settings > Site permissions lists only camera and microphone decisions made in Sid.
 - Text size uses the page zoom (`pageZoom`), the same meaning as desktop's zoom.
 - Private tabs share one non-persistent website data store; it is dropped when the last private tab closes. Files downloaded in a private tab are kept and listed, as on Android.
-- Not done: Home Screen and Lock Screen widgets (they need a new Xcode target), Handoff and Spotlight for the current page, a privacy manifest (`PrivacyInfo.xcprivacy`, needed for the App Store), passkeys, web extensions, and a VPN or IP hiding. Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
+- Not done: Home Screen and Lock Screen widgets (they need a new Xcode target), Spotlight for the current page, a privacy manifest (`PrivacyInfo.xcprivacy`, needed for the App Store), passkeys, web extensions, and a VPN or IP hiding. Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
 - The 1.13 features and the Liquid Glass look (1.14) were written without Xcode: they parse, but have not been built or run. Where an API is new (the Translation framework, the CSS Custom Highlight API, `glassEffect` on iOS 26) the code checks availability and falls back. The glass look needs a look on a real iOS 26 device: tints, the size of the toolbar capsule and the strength of the new tab page's colour pools are first guesses.
