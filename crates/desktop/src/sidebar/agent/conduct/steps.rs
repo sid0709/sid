@@ -2,12 +2,26 @@
 
 use super::*;
 
+/// The page the person has open as they ask, when it is a web page: its address and title, as Sid's
+/// tab strip shows them (`Event::TabState`). The sheet starts there, as it is, when the request is
+/// about it or its site.
+pub(super) fn in_view(events: &Sender<Event>) -> Option<(String, String)> {
+    let tab = super::super::tab_state(events)?;
+    let address = tab["address"].as_str()?;
+    let web = address.starts_with("https://") || address.starts_with("http://");
+    web.then(|| {
+        let title = tab["title"].as_str().unwrap_or_default();
+        (address.to_owned(), title.to_owned())
+    })
+}
+
 /// Reads the request into its sheet on a thread of its own, while the router decides.
 pub(super) fn read(
     options: &RunOptions,
     task: &Task,
     conversation: &str,
     carried: Option<&Carried>,
+    page: Option<(String, String)>,
 ) -> Receiver<Result<Sheet, String>> {
     let (sent, got) = mpsc::channel();
     let model = options.client(options.reader());
@@ -26,7 +40,7 @@ pub(super) fn read(
     let conversation = conversation.to_owned();
     let in_force = carried.map(intake::in_force).unwrap_or_default();
     thread::spawn(move || {
-        let sheet = intake::understand_with_tools(
+        let sheet = intake::understand_in_view(
             &model,
             &goal,
             &profile,
@@ -36,6 +50,8 @@ pub(super) fn read(
             autonomy,
             &language,
             &tools,
+            page.as_ref()
+                .map(|(address, title)| (address.as_str(), title.as_str())),
         )
         .map_err(|error| phrase("The request could not be understood: {}", &[&error]));
         let _ = sent.send(sheet);

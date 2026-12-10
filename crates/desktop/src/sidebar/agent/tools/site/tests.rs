@@ -97,3 +97,60 @@ fn the_site_tools_read_without_a_question_and_a_request_of_the_run_s_own_is_a_wr
     page.join().unwrap();
     assert_eq!(answer, "HTTP 201 text/plain\n\nmade");
 }
+
+/// A run sent a site a request from a page of another site, waited two minutes for the person to allow it, and the page then refused
+/// it: the address is judged against the page in view first, and such a call fails before anyone is asked.
+#[test]
+fn a_request_to_another_site_than_the_page_in_view_is_refused_before_anyone_is_asked() {
+    let (events, window) = mpsc::channel();
+    let (mut tools, _) = Tools::catalog(None).unwrap();
+    let catalog = tools.with_site(events);
+    let page = thread::spawn(move || {
+        for _ in 0..2 {
+            let Ok(Event::TabState(reply)) = window.recv() else {
+                panic!("the tab as the tab strip shows it")
+            };
+            let _ = reply.send(Ok(json!({
+                "address": "https://www.example.com/pricing?plan=1", "title": "Pricing"
+            })));
+        }
+    });
+    let other = json!({"url": "https://app.example/api/x", "method": "POST"});
+    assert_eq!(
+        tools.refusal(&catalog[2], &other).as_deref(),
+        Some(
+            "The page in view is at https://www.example.com: a request goes only to the site of the page in view. Go to a page of the site first."
+        )
+    );
+    let own = json!({"url": "https://www.example.com/api/y"});
+    assert_eq!(
+        tools.refusal(&catalog[1], &own),
+        None,
+        "the page's own site"
+    );
+    page.join().unwrap();
+    // An address written from the site's root is the page's own; the list of the page's requests names no address.
+    assert_eq!(
+        tools.refusal(&catalog[2], &json!({"url": "/api/items"})),
+        None
+    );
+    assert_eq!(tools.refusal(&catalog[0], &json!({})), None);
+}
+
+/// A tab that shows no web page (the start page) names no site to judge a request against: nothing is refused here, and the page
+/// decides, as before. Before, its address was read as the site "null".
+#[test]
+fn a_tab_with_no_web_page_refuses_nothing_before_the_page_decides() {
+    let (events, window) = mpsc::channel();
+    let (mut tools, _) = Tools::catalog(None).unwrap();
+    let catalog = tools.with_site(events);
+    let page = thread::spawn(move || {
+        let Ok(Event::TabState(reply)) = window.recv() else {
+            panic!("the tab as the tab strip shows it")
+        };
+        let _ = reply.send(Ok(json!({"address": "about:blank", "title": ""})));
+    });
+    let other = json!({"url": "https://app.example/api/x", "method": "POST"});
+    assert_eq!(tools.refusal(&catalog[2], &other), None);
+    page.join().unwrap();
+}

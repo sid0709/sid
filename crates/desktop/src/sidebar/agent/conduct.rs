@@ -14,7 +14,7 @@ pub(super) use unattended::{conduct_unattended, prepare_folder};
 
 use browser_run::{Drafting, Leg, browse};
 use history::{COMPACT_WAIT, Outcome, conversation_for_browser, run_folder, summarize};
-use steps::{check, note, read, tell, wait_for};
+use steps::{check, in_view, note, read, tell, wait_for};
 
 use std::{
     path::PathBuf,
@@ -107,8 +107,23 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     if let Some(path) = &job.grants {
         task.grants = grants::load(path);
     }
-    let reading = intake::needed(&task)
-        .then(|| read(&job.options, &task, &told.intake, told.carried.as_ref()));
+    // The page the person has open as they ask is where the sheet starts, as it is, when the request
+    // is about it or its site. A scheduled run has no person at its tab.
+    let reading = intake::needed(&task).then(|| {
+        let page = job
+            .options
+            .unattended
+            .is_none()
+            .then(|| in_view(events))
+            .flatten();
+        read(
+            &job.options,
+            &task,
+            &told.intake,
+            told.carried.as_ref(),
+            page,
+        )
+    });
 
     let router = job.options.router();
     let routing = match route::classify_asking(
@@ -265,6 +280,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
 
     // The browser: the request read into the sheet the run works from.
     let mut understood = String::new();
+    let mut stays = false;
     if let Some(reading) = reading {
         let sheet = wait_for(&reading, Duration::MAX, cancelled)?
             .ok_or_else(|| t("The request could not be understood: the reading stopped").to_owned())
@@ -274,6 +290,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
             Err(error) => return outcome.broke(error),
         };
         understood = sheet.summary.clone();
+        stays = sheet.stays;
         intake::apply(&sheet, &mut task);
         tell(events, &understood, &task);
     }
@@ -282,7 +299,9 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     // The conversation goes to the browser only when the message belongs to it.
     task.conversation = conversation_for_browser(routing.as_ref(), &told.browser);
     let gathering = route == Some(Route::Gather);
-    let homeless = task.start_url.as_deref().is_none_or(search::is_home);
+    // A run that starts on the page the person has open stays there: no page of a web search takes
+    // its place.
+    let homeless = !stays && task.start_url.as_deref().is_none_or(search::is_home);
     // The run waits a while for the search only when it needs it to start: to choose where a fact
     // starts, or to tell the model of the pages a gathering is to compare.
     let mut looking = looking;
@@ -329,10 +348,12 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
         (None, Some(waiting)) => Some(Drafting::Coming(waiting)),
         (None, None) => None,
     };
+    let mut journey = Journey::with_draft(drafting);
+    journey.stays = stays;
     let leg = Leg {
         task,
         model: job.options.driving().to_owned(),
-        journey: Journey::with_draft(drafting),
+        journey,
         by: "browser",
         carried: Some(carried),
     };

@@ -152,6 +152,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             | Event::TabChanged
             | Event::Picture(_)
             | Event::Tabs(_)
+            | Event::TabState(_)
             | Event::TabAction(_, _)
             | Event::TabPreload(_, _)
             | Event::OpenResearch(_, _)

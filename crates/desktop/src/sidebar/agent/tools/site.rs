@@ -116,6 +116,26 @@ pub(super) fn spec(arguments: &Value, read: bool) -> Result<Value, String> {
     Ok(spec)
 }
 
+/// Why a request to the address in these arguments is refused before it is sent, and before the person is asked to allow it: the
+/// address is on another origin than the page in view's, as the page itself judges it (`site_call.js`); the page's address is the
+/// one Sid's tab strip shows (`Event::TabState`). `None` when it is on the page's own origin, or when either is unknown or not a
+/// web page's: the page then decides, as before.
+pub(super) fn refusal(events: &Sender<Event>, arguments: &Value) -> Option<String> {
+    let target = url::Url::parse(arguments["url"].as_str()?).ok()?;
+    let tab = super::super::tab_state(events)?;
+    let shown = url::Url::parse(tab["address"].as_str()?)
+        .ok()
+        .filter(|shown| matches!(shown.scheme(), "http" | "https"))?;
+    (target.origin() != shown.origin()).then(|| elsewhere(&shown.origin().ascii_serialization()))
+}
+
+/// What the run is told of a request to another site than the page in view's, which the page refuses.
+fn elsewhere(site: &str) -> String {
+    format!(
+        "The page in view is at {site}: a request goes only to the site of the page in view. Go to a page of the site first."
+    )
+}
+
 /// Asks the page in view, and waits for its answer.
 pub(super) fn ask(events: &Sender<Event>, request: PageRequest) -> Result<Value, String> {
     let (reply, answer) = mpsc::channel();
@@ -131,9 +151,7 @@ pub(super) fn ask(events: &Sender<Event>, request: PageRequest) -> Result<Value,
 pub(super) fn present_call(reply: &Value) -> Result<String, String> {
     let value = reply.pointer("/result/value").unwrap_or(reply);
     if let Some(site) = value["otherSite"].as_str() {
-        return Err(format!(
-            "The page in view is at {site}: a request goes only to the site of the page in view. Go to a page of the site first."
-        ));
+        return Err(elsewhere(site));
     }
     if let Some(failed) = value["failed"].as_str() {
         return Err(format!("The request did not reach the site: {failed}"));

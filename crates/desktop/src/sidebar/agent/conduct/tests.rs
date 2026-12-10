@@ -167,3 +167,33 @@ fn a_request_read_while_the_run_went_on_is_told_to_it_and_the_question_for_its_w
     assert!(journey.apply_sheet(&agent, &id, &Writes).is_none());
     assert!(journey.sheet.is_none());
 }
+
+/// The page the person has open as they ask is the one Sid's tab strip shows, with nothing asked of
+/// the page (Chromium's history went unanswered on web pages), and only a web page counts.
+#[test]
+fn the_page_in_view_is_the_tab_strips_and_only_a_web_page_counts() {
+    let answered = |current: &str| {
+        let (events, window) = mpsc::channel();
+        let current = current.to_owned();
+        let page = thread::spawn(move || {
+            let Ok(Event::TabState(reply)) = window.recv() else {
+                panic!("the tab as the tab strip shows it")
+            };
+            let _ = reply.send(Ok(serde_json::json!({
+                "address": current, "title": "Notes | Example", "canGoBack": true, "canGoForward": false
+            })));
+        });
+        let seen = in_view(&events);
+        page.join().unwrap();
+        seen
+    };
+    assert_eq!(
+        answered("https://app.example/p/Notes-12ab?view=1"),
+        Some((
+            "https://app.example/p/Notes-12ab?view=1".to_owned(),
+            "Notes | Example".to_owned()
+        ))
+    );
+    assert_eq!(answered("about:blank"), None);
+    assert_eq!(answered("chrome://newtab/"), None);
+}
