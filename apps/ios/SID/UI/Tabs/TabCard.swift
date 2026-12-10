@@ -169,14 +169,16 @@ struct TabCard: View {
                     .overlay(alignment: .bottomLeading) {
                         if let group { TabGroupTag(badge: group).padding(8).transition(.scale.combined(with: .opacity)) }
                     }
-                    .tabZoomSource(tab.id)
+                    // The picture is the foot of the card: its lower corners are the card's.
+                    .tabZoomSource(tab.id, radii: RectangleCornerRadii(bottomLeading: 20, bottomTrailing: 20))
             }
         case .row:
             HStack(spacing: 12) {
                 TabThumb(tab: tab, label: label, preview: preview, pageWidth: pageWidth)
                     .frame(width: 64)
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                    .tabZoomSource(tab.id)
+                    .tabZoomSource(
+                        tab.id, radii: RectangleCornerRadii(topLeading: 13, bottomLeading: 13, bottomTrailing: 13, topTrailing: 13))
                 VStack(alignment: .leading, spacing: 3) {
                     SwitcherText(label.title, size: 15, weight: 650, color: sid.ink, maxLines: 1)
                     if !label.host.isEmpty { SwitcherText(label.host, size: 12.5, color: sid.muted, maxLines: 1) }

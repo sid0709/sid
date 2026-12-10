@@ -59,7 +59,8 @@ struct BrowserView: View {
             column(tab: tab, barsHidden: barsHidden, barsShown: barsShown)
             tabSwitcher
             if let zoom {
-                TabZoomHero(zoom: zoom, onDone: { withAnimation(.easeOut(duration: 0.16)) { self.zoom = nil } })
+                TabZoomHero(zoom: zoom, onDone: { endZoom(zoom.id) })
+                    .id(zoom.id)
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))
             }
             OverlayHost()
@@ -71,6 +72,7 @@ struct BrowserView: View {
         }
         .coordinateSpace(.named(TabZoomSpace.name))
         .environment(\.tabZoomFrames, zoomFrames)
+        .environment(\.tabZoomHidden, zoom?.tab.id)
         .environmentObject(assist)
         .environmentObject(sidChat)
         .sheet(isPresented: $sidChat.open) {
@@ -290,11 +292,30 @@ struct BrowserView: View {
 
     // MARK: The tab switcher and the sheets
 
+    /// The page shrinks into its card while the switcher fades in around it (a web page; else the switcher grows in).
     private func openSwitcher() {
         editing = false
-        zoom = nil
-        store.capturePreview()
+        zoom = store.capturePreview(atOnce: true) ? shrinkingZoom() : nil
         store.overlay = .tabs
+    }
+
+    /// The zoom of the page in front into its card (its picture was just taken), when motion is not reduced.
+    private func shrinkingZoom() -> TabZoom? {
+        guard !reduceMotion, let tab = store.state.active, !tab.isStartPage, store.pages[tab.id] != nil,
+              let preview = store.previews[tab.id], let page = zoomFrames.page else { return nil }
+        return TabZoom(way: .close, tab: tab, label: TabLabel(tab), preview: preview, page: page, shown: shown(of: page))
+    }
+
+    /// The part of the page that shows between the bars.
+    private func shown(of page: CGRect) -> CGRect {
+        let insets = pageInsets
+        return CGRect(x: page.minX, y: page.minY + insets.top, width: page.width, height: max(1, page.height - insets.top - insets.bottom))
+    }
+
+    /// The zoom is over its end: it fades, and the card or the page it lies over is there. (A zoom that took its place goes on.)
+    private func endZoom(_ id: UUID) {
+        guard zoom?.id == id else { return }
+        withAnimation(.easeOut(duration: 0.16)) { zoom = nil }
     }
 
     /// Done: the tab in front grows back into the page, as a tapped card does.
@@ -311,28 +332,35 @@ struct BrowserView: View {
     /// Closes the switcher, growing the picture of `id`'s card into the page when the card is in view (and motion is not
     /// reduced); else the switcher only fades.
     private func leaveSwitcher(growing id: UInt64?) {
-        if let id, !reduceMotion, let from = zoomFrames.pictures[id], let to = zoomFrames.page,
-           to.contains(CGPoint(x: from.midX, y: from.midY)), let tab = store.state.tabs.first(where: { $0.id == id }) {
-            zoom = TabZoom(tab: tab, label: TabLabel(tab), preview: store.previews[id], from: from, to: to)
+        zoom = nil
+        if let id, !reduceMotion, let card = zoomFrames.pictures[id], let page = zoomFrames.page,
+           page.contains(CGPoint(x: card.rect.midX, y: card.rect.midY)), let tab = store.state.tabs.first(where: { $0.id == id }) {
+            zoom = TabZoom(
+                way: .open, tab: tab, label: TabLabel(tab), preview: store.previews[id], page: page, shown: shown(of: page), card: card)
         }
         store.overlay = nil
         // The private set can be empty when the switcher closes: the screen never shows nothing.
         if store.state.active == nil { store.openTab("", inPrivate: store.state.privateMode) }
     }
 
-    /// The tab switcher: a layer over the browser that comes in growing out of the page as it fades in, a little larger
-    /// at first, and goes fading while a card's picture grows into the page (`TabZoomHero`). Both on the switcher's spring.
+    /// The tab switcher: a layer over the browser that fades in while the page shrinks into its card (`TabZoomHero`), or
+    /// comes in growing out of the page, a little larger at first, when there is no picture to shrink; it goes fading while
+    /// a card's picture grows into the page. All on the switcher's spring.
     private var tabSwitcher: some View {
         ZStack {
             if store.overlay == .tabs {
                 TabSwitcher(onClose: closeSwitcher, onOpen: openFromSwitcher)
-                    .transition(
-                        .asymmetric(insertion: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.06)), removal: .opacity))
+                    .transition(.asymmetric(insertion: switcherInsertion, removal: .opacity))
                     .accessibilityAddTraits(.isModal)
                     .accessibilityAction(.escape) { closeSwitcher() }
             }
         }
         .animation(.tabZoom, value: store.overlay == .tabs)
+    }
+
+    /// How the switcher comes in: fading only while the page shrinks into its card (whose place must stay still for it).
+    private var switcherInsertion: AnyTransition {
+        reduceMotion || zoom?.way == .close ? .opacity : .opacity.combined(with: .scale(scale: 1.06))
     }
 
     /// The page menu and what it opens, each drawn at the root of the screen while it is wanted.

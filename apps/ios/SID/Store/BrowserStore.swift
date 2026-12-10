@@ -260,16 +260,25 @@ final class BrowserStore: ObservableObject {
         reading.tabClosed(id)
     }
 
-    /// A small picture of the page in front, for the tab switcher.
-    func capturePreview() {
-        guard let tab = state.active, let page = pages[tab.id] else { return }
+    /// A small picture of the page in front, for the tab switcher: WebKit's snapshot, which comes in a moment, or `atOnce`
+    /// the screen as it is now (as the switcher opens, so that its card, and the page shrinking into it, show it). True
+    /// when the picture was taken at once.
+    @discardableResult
+    func capturePreview(atOnce: Bool = false) -> Bool {
+        guard let tab = state.active, let page = pages[tab.id] else { return false }
         if tab.isStartPage && !tab.loading {
             previews.removeValue(forKey: tab.id)
-            return
+            return false
+        }
+        // (WebKit's snapshot follows also when the page cannot be drawn at once.)
+        if atOnce, let image = page.screenPicture() {
+            previews[tab.id] = image
+            return true
         }
         Task {
             if let image = await page.snapshot(), pages[tab.id] === page { previews[tab.id] = image }
         }
+        return false
     }
 
     // MARK: Navigation
