@@ -31,10 +31,20 @@ struct TabCardActions {
     let close: () -> Void
     let moveToStart: (() -> Void)?
     let duplicate: (() -> Void)?
-    /// Asks for the menu, from the rectangle of the card's title row.
-    let menu: (CGRect) -> Void
+    /// What the card's menu (a long press) offers besides closing the tab.
+    let menu: TabCardMenu
     /// Tells the grid that a card is being dragged sideways (so that it stops scrolling) or has been let go.
     let swiping: (Bool) -> Void
+}
+
+/// What a card's menu offers for its tab besides closing it, each nil where it makes no sense: moving the tab to the
+/// start or the end of all the tabs, a copy of it, putting it in a group or taking it out of one.
+struct TabCardMenu {
+    var moveToStart: (() -> Void)?
+    var moveToEnd: (() -> Void)?
+    var duplicate: (() -> Void)?
+    var addToGroup: (() -> Void)?
+    var removeFromGroup: (() -> Void)?
 }
 
 /// A card dragged sideways: how far it is, and with that how much it tilts and fades (the design's `bindCard`).
@@ -52,8 +62,8 @@ private struct CardSwipe {
 }
 
 /// One card of the tab switcher (`.card`): the page's tile and name with a close button, then its picture. A tap selects
-/// the tab, a long press asks for the menu (the card's title row is then the anchor), a swipe sideways closes it: let go
-/// past 96 pt, or fast, it flies off and the tab closes; otherwise it springs back. The active card has a ring in the
+/// the tab; a long press lifts it into the system's context menu, the page made large above the menu as Safari shows a
+/// tab; a swipe sideways closes it: let go past 96 pt, or fast, it flies off and the tab closes; otherwise it springs back. The active card has a ring in the
 /// brand colour and is marked selected for screen readers.
 struct TabCard: View {
     /// What a card looks like: the grid's card (a title row over a picture), or a row (a small picture, the name and the host).
@@ -79,7 +89,6 @@ struct TabCard: View {
     @State private var swipe = CardSwipe()
     @State private var mode = Mode.idle
     @GestureState private var live = false
-    @State private var head = SwitcherAnchor()
 
     /// How far a finger goes before it is a drag (the design's `slop`).
     private let slop: CGFloat = 9
@@ -92,7 +101,13 @@ struct TabCard: View {
             .clipShape(shape)
             .contentShape(shape)
             .onTapGesture(perform: actions.select)
-            .onLongPressGesture(minimumDuration: 0.5, maximumDistance: slop) { actions.menu(head.frame) }
+            .contentShape(.contextMenuPreview, shape)
+            .contextMenu {
+                menuItems
+            } preview: {
+                // The preview is drawn apart from the switcher: it is handed the look in force.
+                CardMenuPreview(tab: tab, label: label, preview: preview, pageWidth: pageWidth).environment(\.sid, sid)
+            }
             .simultaneousGesture(
                 DragGesture(minimumDistance: slop)
                     .updating($live) { _, state, _ in state = true }
@@ -136,7 +151,7 @@ struct TabCard: View {
         switch shape {
         case .card:
             VStack(spacing: 0) {
-                CardHead(label: label).switcherAnchor(head)
+                CardHead(label: label)
                 TabThumb(tab: tab, label: label, preview: preview, pageWidth: pageWidth, ratio: ratio)
                     .overlay(alignment: .bottomLeading) {
                         if let group { TabGroupTag(badge: group).padding(8).transition(.scale.combined(with: .opacity)) }
@@ -153,10 +168,37 @@ struct TabCard: View {
                     if let group { TabGroupTag(badge: group).padding(.top, 3) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .switcherAnchor(head)
                 Color.clear.frame(width: 44, height: 36)
             }
             .padding(8)
+        }
+    }
+
+    /// The card's menu, the system's: moving the tab, a copy of it, its group, and closing it.
+    @ViewBuilder
+    private var menuItems: some View {
+        let menu = actions.menu
+        Section {
+            if let move = menu.moveToStart {
+                Button(action: move) { Label(t("tabs_move_to_start"), systemImage: "arrow.up.to.line") }
+            }
+            if let move = menu.moveToEnd {
+                Button(action: move) { Label(t("ios_tx_move_to_end"), systemImage: "arrow.down.to.line") }
+            }
+            if let copy = menu.duplicate {
+                Button(action: copy) { Label(t("ios_tabs_duplicate"), systemImage: "plus.square.on.square") }
+            }
+        }
+        Section {
+            if let add = menu.addToGroup {
+                Button(action: add) { Label(t("ios_tx_add_to_group"), systemImage: "folder.badge.plus") }
+            }
+            if let remove = menu.removeFromGroup {
+                Button(action: remove) { Label(t("ios_tx_group_remove"), systemImage: "folder.badge.minus") }
+            }
+        }
+        Section {
+            Button(role: .destructive, action: actions.close) { Label(t("common_close"), systemImage: "xmark") }
         }
     }
 
@@ -212,21 +254,42 @@ struct TabCard: View {
 }
 
 /// The title row of a card (`.card-h`, 40 high): the site's small tile and its name. The close button is drawn over the
-/// end of the row; the row leaves its place free.
+/// end of the row; the row leaves its place free (`closeRoom`).
 private struct CardHead: View {
     @Environment(\.sid) private var sid
     let label: TabLabel
+    var closeRoom = true
 
     var body: some View {
         HStack(spacing: 7) {
             SiteFav(host: label.host, label: label.host, size: 18, radius: 6, fontSize: 10)
             SwitcherText(label.title, size: 12.5, weight: 650, color: sid.ink, maxLines: 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Color.clear.frame(width: 36, height: 36)
+            if closeRoom { Color.clear.frame(width: 36, height: 36) }
         }
         .padding(.leading, 10)
-        .padding(.trailing, 3)
+        .padding(.trailing, closeRoom ? 3 : 10)
         .frame(height: 40)
+    }
+}
+
+/// What a card's menu lifts out of the switcher: the card made large, its title row over its page, as Safari shows the tab
+/// its menu acts on. As wide as fits beside the screen's edges, 320 pt at most.
+private struct CardMenuPreview: View {
+    @Environment(\.sid) private var sid
+    let tab: MobileTab
+    let label: TabLabel
+    let preview: UIImage?
+    let pageWidth: CGFloat
+
+    var body: some View {
+        let width = max(220, min(320, pageWidth - 64))
+        VStack(spacing: 0) {
+            CardHead(label: label, closeRoom: false)
+            TabThumb(tab: tab, label: label, preview: preview, pageWidth: pageWidth)
+        }
+        .frame(width: width, height: 40 + width * 1.3)
+        .background(sid.card)
     }
 }
 

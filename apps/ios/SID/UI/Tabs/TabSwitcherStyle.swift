@@ -93,19 +93,3 @@ enum SwitcherFootMetrics {
     /// From the top of the foot to the bottom of the safe area.
     static var height: CGFloat { top + button + below }
 }
-
-/// The name of the coordinate space the switcher's popovers, and the places they open from, are measured in.
-let switcherSpace = "switcher"
-
-/// Where a control is in the switcher, kept so that a popover can open from it. It is a class, and not state, so that a
-/// card that moves while the grid scrolls does not make anything draw again.
-final class SwitcherAnchor {
-    var frame = CGRect.zero
-}
-
-extension View {
-    /// Keeps `anchor` up to date with where this view sits in the switcher.
-    func switcherAnchor(_ anchor: SwitcherAnchor) -> some View {
-        onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(switcherSpace)) }, action: { anchor.frame = $0 })
-    }
-}

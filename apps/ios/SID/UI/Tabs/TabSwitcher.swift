@@ -6,12 +6,6 @@ private let MOST_CLOSED_SHOWN = 8
 /// The widest the switcher's content gets; on a wider screen it stays in the middle.
 private let CONTENT_MAX_WIDTH: CGFloat = 720
 
-/// The menu of one card, open at `anchor` (the card's title row, in the switcher's own coordinates).
-private struct CardMenu {
-    let tab: MobileTab
-    let anchor: CGRect
-}
-
 /// What the close-all sheet says. It is fixed when the sheet opens, so that it does not change as the tabs close.
 private struct CloseAllQuestion {
     var title = ""
@@ -39,8 +33,6 @@ private struct SwitcherScreen: View {
     @State private var searching = false
     @State private var query = ""
     @State private var closedTabs: [MobileClosedTab] = []
-    @State private var cardOpen = false
-    @State private var cardMenu: CardMenu?
     @State private var asking = false
     @State private var question = CloseAllQuestion()
     @State private var showAgent = false
@@ -93,9 +85,7 @@ private struct SwitcherScreen: View {
                     onNewTab: { store.openTab("", inPrivate: state.privateMode) },
                     onDone: onClose
                 )
-                cardMenuPop(state)
             }
-            .coordinateSpace(.named(switcherSpace))
         }
         .background(sid.bg.ignoresSafeArea())
         // The menu is the system's and has no moment of opening, so the closed tabs it lists are kept up to date instead.
@@ -132,7 +122,7 @@ private struct SwitcherScreen: View {
                 close: { store.closeTab($0) },
                 moveToStart: { moveToStart($0) },
                 duplicate: { store.duplicateTab($0) },
-                menu: { openCardMenu($0, $1) },
+                menu: { cardMenu(for: $0, state) },
                 group: { id in extras.group(of: id).map { TabGroupBadge(name: $0.name, color: $0.color) } },
                 reordering: rearranging && canRearrange,
                 drop: { extras.move($0, onto: $1) }
@@ -199,11 +189,6 @@ private struct SwitcherScreen: View {
 
     // MARK: the menus
 
-    private func openCardMenu(_ tab: MobileTab, _ anchor: CGRect) {
-        cardMenu = CardMenu(tab: tab, anchor: anchor)
-        cardOpen = true
-    }
-
     /// The items of the round button's menu, a system menu: how the tabs are shown, groups and the archive, close all, and
     /// the tabs that were closed last.
     @ViewBuilder
@@ -258,47 +243,21 @@ private struct SwitcherScreen: View {
         asking = true
     }
 
-    /// The menu of one card, opened by a long press on it. It is in the tree before it opens, with nothing in it.
-    private func cardMenuPop(_ state: MobileState) -> some View {
-        SwitcherPop(open: cardOpen, anchor: cardMenu?.anchor ?? .zero, onDismiss: { cardOpen = false }) {
-            if let menu = cardMenu {
-                if let first = state.tabs.first?.id, first != menu.tab.id {
-                    SwitcherPopItem(label: t("tabs_move_to_start"), icon: "fill") {
-                        cardOpen = false
-                        moveToStart(menu.tab.id)
-                    }
-                }
-                if let last = state.tabs.last?.id, last != menu.tab.id {
-                    SwitcherPopItem(label: t("ios_tx_move_to_end"), icon: "arrow-r") {
-                        cardOpen = false
-                        store.tabExtras.moveToEnd(menu.tab.id)
-                    }
-                }
-                if !menu.tab.isStartPage {
-                    SwitcherPopItem(label: t("ios_tabs_duplicate"), icon: "copy") {
-                        cardOpen = false
-                        store.duplicateTab(menu.tab.id)
-                    }
-                }
-                if !menu.tab.isStartPage && !menu.tab.private {
-                    SwitcherPopItem(label: t("ios_tx_add_to_group"), icon: "folder") {
-                        cardOpen = false
-                        grouping = menu.tab
-                        groupingOpen = true
-                    }
-                    if store.tabExtras.membership[menu.tab.id] != nil {
-                        SwitcherPopItem(label: t("ios_tx_group_remove"), icon: "x") {
-                            cardOpen = false
-                            store.tabExtras.assign(menu.tab.id, to: nil)
-                        }
-                    }
-                }
-                SwitcherPopItem(label: t("common_close"), icon: "x") {
-                    cardOpen = false
-                    store.closeTab(menu.tab.id)
-                }
+    /// What a card's menu offers for `tab` besides closing it: moving it to either end of all the tabs (of the set in
+    /// front, whatever the search or the group shown), a copy of it, and its group.
+    private func cardMenu(for tab: MobileTab, _ state: MobileState) -> TabCardMenu {
+        var menu = TabCardMenu()
+        if let first = state.tabs.first?.id, first != tab.id { menu.moveToStart = { moveToStart(tab.id) } }
+        if let last = state.tabs.last?.id, last != tab.id { menu.moveToEnd = { store.tabExtras.moveToEnd(tab.id) } }
+        if !tab.isStartPage { menu.duplicate = { store.duplicateTab(tab.id) } }
+        if !tab.isStartPage && !tab.private {
+            menu.addToGroup = {
+                grouping = tab
+                groupingOpen = true
             }
+            if store.tabExtras.membership[tab.id] != nil { menu.removeFromGroup = { store.tabExtras.assign(tab.id, to: nil) } }
         }
+        return menu
     }
 
     // MARK: the question

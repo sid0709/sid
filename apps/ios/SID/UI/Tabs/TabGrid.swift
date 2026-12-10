@@ -9,7 +9,8 @@ struct TabGridActions {
     let close: (UInt64) -> Void
     let moveToStart: (UInt64) -> Void
     let duplicate: (UInt64) -> Void
-    let menu: (MobileTab, CGRect) -> Void
+    /// What a tab's card menu offers besides closing it.
+    let menu: (MobileTab) -> TabCardMenu
     /// The group a tab is in, for the tag on its card.
     var group: (UInt64) -> TabGroupBadge? = { _ in nil }
     /// The cards are being rearranged: each can be picked up and dropped on another (`drop` is told both).
@@ -36,7 +37,7 @@ extension TabGridActions {
                 close: { close(tab.id) },
                 moveToStart: first == tab.id ? nil : { moveToStart(tab.id) },
                 duplicate: tab.isStartPage ? nil : { duplicate(tab.id) },
-                menu: { menu(tab, $0) },
+                menu: menu(tab),
                 swiping: swiping
             ),
             shape: shape, ratio: ratio, swipeToClose: swipeToClose, group: group(tab.id)
