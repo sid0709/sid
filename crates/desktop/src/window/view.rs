@@ -74,6 +74,7 @@ impl BrowserWindow {
         let tabs_moving = self.tab_transitions.sync(&self.tabs);
         // The strips drawn now say where the tabs are, for a drag of tabs to find its place by.
         self.tab_drag.begin_frame();
+        self.popup_openers.begin_frame();
         if moving || sidebar_moving || tabs_moving {
             window.request_animation_frame();
         }

@@ -2,8 +2,10 @@
 //! next run at once; the list stays open, over what the chosen model reads, writes and costs.
 
 mod details;
+mod rows;
 
-use details::{caption, facts, modalities, unlisted};
+use details::{caption, facts, modalities, plan_runs, unlisted};
+use rows::{model_row, typed_list};
 
 use std::{rc::Rc, time::Duration};
 
@@ -15,7 +17,7 @@ use gpui::{
 
 use crate::{
     address_bar::AddressBar,
-    agent_settings::{AgentHub, CatalogModel},
+    agent_settings::{AgentHub, CatalogModel, Subscription},
     icons::icon,
     lively::{ACCENT, MEDIUM, Palette},
     locale::{phrase, t},
@@ -37,6 +39,8 @@ const AFTER_TYPED: f32 = 30.;
 const SYSTEM_BLUE: u32 = 0x007aff;
 const LIST: f32 = 240.;
 const DETAIL: f32 = 280.;
+/// The row of efforts under the list, on a plan.
+const EFFORT_ROW: f32 = 34.;
 
 pub(crate) struct Picker {
     pub(crate) search: Entity<AddressBar>,
@@ -89,25 +93,49 @@ fn placeholder(listed: usize) -> String {
 }
 
 /// The models shown for what is typed, and a typed id the list does not have, which is offered
-/// as it is (a model added since the list was fetched).
+/// as it is (a model added since the list was fetched). On a plan only the models its program runs
+/// are listed or offered: the program cannot run another company's.
 fn filter(
     models: &[CatalogModel],
     search: &str,
     images_only: bool,
+    plan: Option<Subscription>,
 ) -> (Vec<usize>, Option<String>) {
     let lowered = search.to_lowercase();
     let words: Vec<&str> = lowered.split_whitespace().collect();
+    let runs = |id: &str| plan.is_none_or(|plan| plan.runs(id));
     let shown = models
         .iter()
         .enumerate()
-        .filter(|(_, model)| (!images_only || model.sees_images()) && model.matches(&words))
+        .filter(|(_, model)| {
+            runs(&model.id) && (!images_only || model.sees_images()) && model.matches(&words)
+        })
         .map(|(index, _)| index)
         .collect();
     let typed = search.trim();
     let offered = typed.contains('/')
         && !typed.contains(' ')
+        && runs(typed)
         && !models.iter().any(|model| model.id == typed);
     (shown, offered.then(|| typed.to_owned()))
+}
+
+/// How an effort is written for the person.
+pub(super) fn effort_label(effort: &str) -> &'static str {
+    Subscription::effort_title(effort)
+}
+
+/// What the composer's model chip says: the model, and on a plan the one the plan runs and how hard it thinks.
+pub(super) fn driving_label(plan: Option<Subscription>, model: &str, effort: &str) -> String {
+    let Some(plan) = plan else {
+        return super::short_name(model).to_owned();
+    };
+    let which = if plan.runs(model) {
+        super::short_name(model)
+    } else {
+        plan.standard_title().unwrap_or(plan.program_title())
+    };
+    format!("{which} · {}", effort_label(plan.effort_or_least(effort)))
 }
 
 /// The heights of the list and of the detail under it, in the room they are left.
@@ -130,11 +158,20 @@ pub(super) fn panel(
     let picker = &browser.sidebar.composer.picker;
     let hub = cx.global::<AgentHub>();
     let catalog = hub.catalog();
-    let chosen = hub.settings().driving_model().to_owned();
+    let plan = hub.plan();
+    let settings = hub.settings();
+    let driving = settings.driving_model().to_owned();
+    // On a plan, a model of another company is not the one that runs: the plan's standard is, and no row is chosen.
+    let chosen = if plan.is_some_and(|plan| !plan.runs(&driving)) {
+        String::new()
+    } else {
+        driving
+    };
     let (shown, typed) = filter(
         &catalog.models,
         picker.search.read(cx).text(),
         picker.images_only,
+        plan,
     );
     let count = shown.len();
     let failure = catalog.failure.as_ref().map(|failure| {
@@ -145,7 +182,12 @@ pub(super) fn panel(
         }
     });
     // The search, the choice under it and two lines come first, and the border round them.
-    let above = 44. + 24. + 2. + if failure.is_some() { 19. } else { 0. } + 2.;
+    let above = 44.
+        + 24.
+        + 2.
+        + if failure.is_some() { 19. } else { 0. }
+        + 2.
+        + if plan.is_some() { EFFORT_ROW } else { 0. };
     let (list, detail) = heights(room - above);
     let search = div()
         .h(px(44.))
@@ -234,6 +276,7 @@ pub(super) fn panel(
         }
     };
     let described = catalog.models.iter().find(|model| model.id == chosen);
+    let efforts = plan.map(|plan| effort_row(plan, &settings.effort, palette, cx.weak_entity()));
     div()
         .flex()
         .flex_col()
@@ -252,6 +295,7 @@ pub(super) fn panel(
         .child(line(palette))
         .child(list)
         .child(line(palette))
+        .children(efforts)
         .child(
             div()
                 // The detail of another model starts at its top.
@@ -259,11 +303,64 @@ pub(super) fn panel(
                 .h(px(detail))
                 .flex_none()
                 .overflow_y_scroll()
-                .child(match described {
-                    Some(model) => facts(model, palette, window),
-                    None => unlisted(&chosen, palette),
+                .child(match (described, plan) {
+                    (Some(model), _) => facts(model, plan, palette, window),
+                    (None, Some(plan)) if chosen.is_empty() => plan_runs(plan, palette),
+                    (None, _) => unlisted(&chosen, palette),
                 }),
         )
+}
+
+/// The efforts of the plan's program, one of which the driving model is asked to think at: a press keeps it for the next
+/// run, as a pick of a model does.
+fn effort_row(
+    plan: Subscription,
+    kept: &str,
+    palette: Palette,
+    browser: WeakEntity<BrowserWindow>,
+) -> Div {
+    let current = plan.effort_or_least(kept);
+    div()
+        .h(px(EFFORT_ROW))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .px(px(10.))
+        .text_size(px(11.))
+        .child(
+            div()
+                .id("sid-effort-label")
+                .mr(px(4.))
+                .text_color(rgb(palette.muted))
+                .child(Subscription::effort_heading())
+                .tooltip(tip(Subscription::effort_help(), palette)),
+        )
+        .children(plan.efforts().iter().map(|&effort| {
+            let browser = browser.clone();
+            div()
+                .id(SharedString::from(format!("sid-effort-{effort}")))
+                .h(px(20.))
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .rounded_full()
+                .cursor_pointer()
+                .when(effort == current, |chip| {
+                    chip.bg(palette.tint(0.12))
+                        .text_color(rgb(ACCENT))
+                        .font_weight(MEDIUM)
+                })
+                .when(effort != current, |chip| {
+                    chip.hover(|style| style.bg(rgb(palette.hover())))
+                })
+                .child(effort_label(effort))
+                .on_click(move |_, _, cx| {
+                    cx.global::<AgentHub>()
+                        .change(|settings| settings.effort = effort.to_owned());
+                    let _ = browser.update(cx, |_, cx| cx.notify());
+                })
+        }))
 }
 
 fn pick(
@@ -326,136 +423,6 @@ fn check(on: bool, palette: Palette) -> Div {
             .border(px(1.5))
             .border_color(rgb(palette.control_line()))
     }
-}
-
-/// The list while an id is typed that it does not have: the offer to use it, which is shorter
-/// than a model's row, over the models that match.
-fn typed_list(
-    typed: &str,
-    models: &[CatalogModel],
-    shown: &[usize],
-    chosen: &str,
-    height: f32,
-    browser: WeakEntity<BrowserWindow>,
-    palette: Palette,
-) -> AnyElement {
-    let offer = typed_row(typed).on_click(pick(typed.to_owned(), browser.clone()));
-    let rows = shown.iter().enumerate().map(|(index, &at)| {
-        let model = &models[at];
-        let separator = if index == 0 { AFTER_TYPED } else { 8. };
-        model_row(model, model.id == chosen, Some(separator), palette)
-            .on_click(pick(model.id.clone(), browser.clone()))
-    });
-    div()
-        // Another id starts the list at its top.
-        .id(SharedString::from(format!("sid-models-typed-{typed}")))
-        .h(px(height))
-        .flex_none()
-        .flex()
-        .flex_col()
-        .overflow_y_scroll()
-        .child(offer)
-        .children(rows)
-        .into_any_element()
-}
-
-fn typed_row(id: &str) -> Stateful<Div> {
-    div()
-        .id("sid-model-typed")
-        .h(px(TYPED_ROW))
-        .w_full()
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .pt(px(4.5))
-        .pb(px(3.5))
-        .pl(px(8.))
-        .pr(px(10.))
-        .text_size(px(13.))
-        .line_height(px(16.))
-        .child(
-            symbol("keyboard", 24., 16., SYSTEM_BLUE)
-                .h(px(10.))
-                .items_center(),
-        )
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .child(phrase("Use “{}” as the model id", &[&id])),
-        )
-}
-
-/// One model of the list, with the line that parts it from the row above, from `separator` on.
-fn model_row(
-    model: &CatalogModel,
-    chosen: bool,
-    separator: Option<f32>,
-    palette: Palette,
-) -> Stateful<Div> {
-    let line = if palette.dark {
-        rgba(0xffffff1f)
-    } else {
-        rgba(0x0000001a)
-    };
-    div()
-        .id(SharedString::from(model.id.clone()))
-        .relative()
-        .h(px(ROW))
-        .w_full()
-        .flex_none()
-        .flex()
-        .items_start()
-        .gap(px(16.))
-        .pt(px(6.))
-        .pl(px(8.))
-        .pr(px(10.))
-        .when(chosen, |row| row.bg(palette.tint(0.12)))
-        .when_some(separator, |row, from| {
-            row.child(
-                div()
-                    .absolute()
-                    .top(px(-1.))
-                    .left(px(from))
-                    .right_0()
-                    .h(px(1.))
-                    .bg(line),
-            )
-        })
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(
-                    div()
-                        .truncate()
-                        .text_size(px(13.))
-                        .line_height(px(16.))
-                        .child(model.name.clone()),
-                )
-                .child(caption(model.id.clone(), palette).truncate()),
-        )
-        .child(
-            div()
-                .flex_none()
-                .max_w(px(270.))
-                .pt(px(4.))
-                .flex()
-                .flex_col()
-                .items_end()
-                .gap(px(2.))
-                .child(modalities(&model.inputs, palette))
-                .child(
-                    caption(model.short_price.clone(), palette)
-                        .max_w_full()
-                        .truncate()
-                        .font_weight(MEDIUM),
-                ),
-        )
 }
 
 impl Sidebar {

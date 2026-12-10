@@ -1,6 +1,6 @@
 use crate::address_bar::*;
 use browser_core::BrowserShortcut;
-use gpui::{Action, App, KeyBinding, Menu, MenuItem, actions};
+use gpui::{Action, App, KeyBinding, Menu, MenuItem, OsAction, actions};
 
 use crate::{
     locale::t,
@@ -229,6 +229,7 @@ pub(crate) fn install(cx: &mut App) {
             name: t("File").into(),
             items: file_items,
         },
+        edit_menu(),
         Menu {
             name: t("Navigate").into(),
             items: vec![
@@ -268,6 +269,31 @@ pub(crate) fn install(cx: &mut App) {
             ],
         },
     ]);
+}
+
+/// The Edit menu: Cut, Copy, Paste and Select All.
+///
+/// On the Mac these four keys are not the page's own. Chromium takes ⌘X, ⌘C, ⌘V and ⌘A from the
+/// menu bar, as `cut:`, `copy:`, `paste:` and `selectAll:` sent to whatever has the keyboard, and
+/// a page of Chrome style is a window of Chromium's own over Sid's. A menu bar with no such items
+/// (Sid had none before) leaves the four keys with nothing to send to a page, a form of Settings
+/// or the tools. The fields Sid draws itself (the address bar, the panel's field) bind the keys
+/// in the keymap above and do not need the menu.
+/// These items send the Mac's own messages, which the page answers when it has the keyboard, and
+/// which GPUI turns into the field's actions (`address_bar::Copy` and the rest) when a field of
+/// Sid's has it. The keys shown beside them are those of the keymap. The page's keyboard handler
+/// (`engine-cef`, `client/keyboard.rs`) also runs the four on the page's focused frame when a key
+/// of them comes back from Chromium unhandled, so that they do not depend on the menu alone.
+fn edit_menu() -> Menu {
+    Menu {
+        name: crate::locale::t_in("menu", "Edit").into(),
+        items: vec![
+            MenuItem::os_action(t("Cut"), Cut, OsAction::Cut),
+            MenuItem::os_action(t("Copy"), Copy, OsAction::Copy),
+            MenuItem::os_action(t("Paste"), Paste, OsAction::Paste),
+            MenuItem::os_action(t("Select All"), SelectAll, OsAction::SelectAll),
+        ],
+    }
 }
 
 pub(crate) fn action_for(shortcut: BrowserShortcut) -> Box<dyn Action> {
@@ -354,4 +380,68 @@ fn custom_bindings() -> Vec<KeyBinding> {
         bindings.extend(bind(chosen, action_for(command.shortcut)));
     }
     bindings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `OsAction` is not `Debug`, so a test says which it is in words.
+    fn os_action_name(action: Option<OsAction>) -> &'static str {
+        match action {
+            Some(OsAction::Cut) => "cut",
+            Some(OsAction::Copy) => "copy",
+            Some(OsAction::Paste) => "paste",
+            Some(OsAction::SelectAll) => "select all",
+            Some(OsAction::Undo) => "undo",
+            Some(OsAction::Redo) => "redo",
+            None => "none",
+        }
+    }
+
+    #[test]
+    fn the_edit_menu_sends_the_systems_four_editing_messages() {
+        let menu = edit_menu();
+        assert_eq!(menu.name.as_ref(), "Edit");
+        let items: Vec<_> = menu
+            .items
+            .iter()
+            .map(|item| match item {
+                MenuItem::Action {
+                    name,
+                    action,
+                    os_action,
+                } => (name.to_string(), action.name(), os_action_name(*os_action)),
+                _ => panic!("the Edit menu is four items and nothing else"),
+            })
+            .collect();
+        assert_eq!(
+            items,
+            [
+                ("Cut".to_owned(), "address::Cut", "cut"),
+                ("Copy".to_owned(), "address::Copy", "copy"),
+                ("Paste".to_owned(), "address::Paste", "paste"),
+                ("Select All".to_owned(), "address::SelectAll", "select all"),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_edit_menu_is_told_in_korean_as_koreans_browsers_tell_it() {
+        let ((menu, _), missing) = crate::locale::testing::drawn_in(true, || (edit_menu(), ()));
+        assert_eq!(menu.name.as_ref(), "편집");
+        let names: Vec<_> = menu
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                MenuItem::Action { name, .. } => Some(name.to_string()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(names, ["잘라내기", "복사", "붙여넣기", "모두 선택"]);
+        assert!(
+            missing.is_empty(),
+            "no word of it lacks Korean: {missing:?}"
+        );
+    }
 }

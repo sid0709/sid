@@ -20,10 +20,14 @@ pub(crate) const COLLAPSED_WIDTH: f32 = 52.;
 /// The room between the sidebar's edge and what is in it, in every state it has.
 pub(crate) const RAIL_PAD: f32 = 8.;
 pub(crate) const PRIVATE_BADGE_WIDTH: f32 = 26.;
-pub(crate) const WORKSPACES: [(&str, &str, u32); 3] = [
-    ("Main", "home", 0x7a5af8),
-    ("Engineering", "code", 0x3d6cf5),
-    ("UI Research", "research", 0x0b7a6f),
+/// The workspace that is always there, before the ones a person makes.
+pub(crate) const MAIN_WORKSPACE: &str = "Main";
+/// The glyph and the color each workspace is drawn in, in their order, going round again after
+/// the last.
+const WORKSPACE_STYLES: [(&str, u32); 3] = [
+    ("home", 0x7a5af8),
+    ("code", 0x3d6cf5),
+    ("research", 0x0b7a6f),
 ];
 
 pub(crate) fn palette(light: bool) -> Palette {
@@ -71,8 +75,7 @@ pub(crate) fn private_badge(kind: WindowProfile, palette: Palette) -> Stateful<D
 }
 
 pub(crate) fn workspace_style(index: usize) -> (&'static str, u32) {
-    let (_, glyph, color) = WORKSPACES[index % WORKSPACES.len()];
-    (glyph, color)
+    WORKSPACE_STYLES[index % WORKSPACE_STYLES.len()]
 }
 
 pub(crate) fn canvas(palette: Palette, workspace: usize) -> gpui::Rgba {

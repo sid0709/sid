@@ -107,7 +107,7 @@ impl BrowserWindow {
 
     /// Starts a link opened in the background, so that it loads while the page in front stays
     /// there. Without a window handle or a ready engine the tab loads when it is opened.
-    pub(super) fn preload_link(&mut self, id: TabId, address: &str, window: &Window) {
+    pub(crate) fn preload_link(&mut self, id: TabId, address: &str, window: &Window) {
         let Ok(parent) = HasWindowHandle::window_handle(window) else {
             return;
         };
@@ -124,6 +124,17 @@ impl BrowserWindow {
         if let Err(error) = self.engine.preload(id, address, parent, viewport) {
             eprintln!("Sid: could not load a background tab: {error}");
         }
+    }
+
+    pub(crate) fn preload_agent_tab(
+        &mut self,
+        tab: TabId,
+        address: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.preload_link(tab, address, window);
+        self.selection_changed(window, cx);
     }
 
     /// Gives the group of a tab a new name. The group keeps its tabs, color and collapsed state.
@@ -455,7 +466,7 @@ impl BrowserWindow {
         let mut stale = self
             .tabs
             .stale_tabs(self.clock.date().to_julian_day(), days);
-        stale.retain(|id| !self.background_run_owns(*id));
+        stale.retain(|id| !self.background_run_owns(*id) && !self.foreground_run_owns(*id));
         if !stale.is_empty() && self.change_tabs(|tabs| tabs.close_tabs(&stale)) > 0 {
             self.release_tabs(&stale, window, cx);
         }

@@ -12,7 +12,7 @@ use crate::{
     icons::icon,
     lively::Palette,
     toolbar,
-    window::BrowserWindow,
+    window::{BrowserWindow, workspace_swipe},
 };
 
 use super::{
@@ -53,6 +53,7 @@ pub(crate) fn flyout(
             }),
         )
         .child(browser.tab_drag.rects.strip().absolute().size_full())
+        .child(workspace_swipe::watch(cx))
         // The cut takes in the border, which would otherwise be under the page.
         .child(
             div()

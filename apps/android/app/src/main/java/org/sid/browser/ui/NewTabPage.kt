@@ -1,10 +1,12 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalFoundationApi::class)
 
 package org.sid.browser.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,32 +15,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -48,316 +31,214 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.sid.browser.R
+import org.sid.browser.agent.SidMark
 import uniffi.sid_mobile.MobileSite
 import uniffi.sid_mobile.displayHost
 
-/** Most tiles on the page. */
-private const val MOST_SITES = 8
-
-/** A screen at least this wide (in dp) is "wide". */
-private const val WIDE_WIDTH_DP = 600
-
-/** One of the four quick links: an icon, the string resource of its label, and what it does. */
-private class NewTabQuickLink(val icon: ImageVector, val label: Int, val onClick: () -> Unit)
+/** How many tiles stand in a row. */
+private const val GRID_COLUMNS = 4
 
 /**
- * The page a new tab shows: the Sid name, a search box that opens the address editor, the most visited sites as
- * tiles (a long press offers to remove one), and quick links. A private tab shows what private browsing does
- * instead of the tiles.
+ * The page a new tab shows, as the design's `ntpPage` draws it: the Sid name, a search pill that opens the address
+ * editor, the most visited sites as tiles with the bookmarks as the last one (a long press on a site offers to remove
+ * it), then a card with the gesture tip, the reading list and a card with what the blocker did. A private tab shows
+ * what private browsing does instead.
  */
 @Composable
 internal fun NewTabPage(
     sites: List<MobileSite>,
+    readingList: List<MobileSite>,
+    blocked: Int,
     privateMode: Boolean,
+    tipHidden: Boolean,
+    onHideTip: () -> Unit,
     onSearch: () -> Unit,
     onOpenSite: (MobileSite) -> Unit,
     onRemoveSite: (MobileSite) -> Unit,
     onOpenBookmarks: () -> Unit,
-    onOpenHistory: () -> Unit,
     onOpenReadingList: () -> Unit,
-    onOpenDownloads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val wide = LocalConfiguration.current.screenWidthDp >= WIDE_WIDTH_DP
-    val links = listOf(
-        NewTabQuickLink(Icons.Filled.Bookmarks, R.string.newtab_bookmarks, onOpenBookmarks),
-        NewTabQuickLink(Icons.Filled.History, R.string.newtab_history, onOpenHistory),
-        NewTabQuickLink(Icons.AutoMirrored.Filled.List, R.string.newtab_reading_list, onOpenReadingList),
-        NewTabQuickLink(Icons.Filled.FileDownload, R.string.newtab_downloads, onOpenDownloads),
-    )
-
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Box(modifier.fillMaxSize().background(sid.bg)) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 30.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(26.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 16.dp, bottom = 24.dp)
-                        .semantics { heading() },
-                )
-                SearchBox(onSearch = onSearch)
-                Spacer(modifier = Modifier.height(24.dp))
                 if (privateMode) {
-                    PrivateCard()
-                } else if (sites.isNotEmpty()) {
-                    TopSites(
-                        sites = sites.take(MOST_SITES),
-                        columns = if (wide) 8 else 4,
-                        onOpen = onOpenSite,
-                        onRemove = onRemoveSite,
-                    )
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-                QuickLinks(links = links, perRow = if (wide) 4 else 2)
-            }
-        }
-    }
-}
-
-/** Looks like a search field but is one button: it hands the typing to the address bar. */
-@Composable
-private fun SearchBox(onSearch: () -> Unit) {
-    Surface(
-        onClick = onSearch,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = stringResource(R.string.newtab_search_hint),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** The tiles in rows of [columns]; a short last row keeps the tile size by leaving room for the missing ones. */
-@Composable
-private fun TopSites(
-    sites: List<MobileSite>,
-    columns: Int,
-    onOpen: (MobileSite) -> Unit,
-    onRemove: (MobileSite) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        sites.chunked(columns).forEach { rowSites ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                rowSites.forEach { site ->
-                    key(site.address) {
-                        SiteTile(
-                            site = site,
-                            onOpen = { onOpen(site) },
-                            onRemove = { onRemove(site) },
-                            modifier = Modifier.weight(1f),
+                    PrivateNotes(Modifier.padding(horizontal = 18.dp))
+                } else {
+                    val side = Modifier.padding(horizontal = 18.dp)
+                    Brand(side)
+                    SearchPill(onSearch, side)
+                    SiteGrid(sites, onOpenSite, onRemoveSite, onOpenBookmarks, side)
+                    if (!tipHidden) {
+                        NtpCard(
+                            icon = "hand",
+                            title = stringResource(R.string.newtab_tip_title),
+                            body = stringResource(R.string.newtab_tip_body),
+                            modifier = side,
+                            onClose = onHideTip,
                         )
                     }
+                    if (readingList.isNotEmpty()) ReadingList(readingList, onOpenSite, onOpenReadingList)
+                    NtpCard(
+                        icon = "shield",
+                        title = pluralStringResource(R.plurals.newtab_blocked_title, blocked, blocked),
+                        body = stringResource(R.string.newtab_blocked_body),
+                        modifier = side,
+                    )
                 }
-                repeat(columns - rowSites.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
     }
 }
 
-/** One site: a round tile with its first letter, and its name under it. A long press opens a Remove menu. */
+/** The Sid mark and name (`.ntp-brand`). */
 @Composable
-private fun SiteTile(
-    site: MobileSite,
-    onOpen: () -> Unit,
-    onRemove: () -> Unit,
+private fun Brand(modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(top = 6.dp).semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SidMark(width = 30.dp, tint = sid.brand)
+        ChromeText(stringResource(R.string.app_name), 32f, weight = 790, spacing = -0.035f)
+    }
+}
+
+/** Looks like a search field but is one button: it hands the typing to the address bar (`.ntp-search`). */
+@Composable
+private fun SearchPill(onSearch: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(CircleShape)
+            .background(sid.wash)
+            .border(1.dp, sid.line, CircleShape)
+            .chromeClickable(onClick = onSearch)
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SidIcon("search", size = 21.dp, tint = sid.muted)
+        ChromeText(stringResource(R.string.newtab_search_hint), 16.5f, color = sid.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The sites in rows of four (`.ntp-grid`), then the bookmarks tile; a short last row keeps the tile width. */
+@Composable
+private fun SiteGrid(
+    sites: List<MobileSite>,
+    onOpen: (MobileSite) -> Unit,
+    onRemove: (MobileSite) -> Unit,
+    onBookmarks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        (0..sites.size).chunked(GRID_COLUMNS).forEach { cells ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                cells.forEach { index ->
+                    val site = sites.getOrNull(index)
+                    if (site != null) {
+                        key(site.address) {
+                            SiteTile(site, onOpen = { onOpen(site) }, onRemove = { onRemove(site) }, modifier = Modifier.weight(1f))
+                        }
+                    } else {
+                        BookmarksTile(onBookmarks, Modifier.weight(1f))
+                    }
+                }
+                repeat(GRID_COLUMNS - cells.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** One site: its tile and its name under it (`.ntp-site`). A long press opens a Remove menu. */
+@Composable
+private fun SiteTile(site: MobileSite, onOpen: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     val host = remember(site.address) { displayHost(site.address) }
     val label = site.title.ifEmpty { host.ifEmpty { site.address } }
-    val tone = tileTone(host.ifEmpty { label })
-
-    Box(modifier = modifier) {
+    Box(modifier) {
         Column(
-            modifier = Modifier
+            Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(12.dp))
                 .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
                     onLongClickLabel = stringResource(R.string.newtab_site_options),
                     onLongClick = { menuOpen = true },
                     onClick = onOpen,
-                )
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(tone.container)
-                    .clearAndSetSemantics { },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = firstLetterOf(label),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = tone.content,
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+            SiteFav(
+                host = host.ifEmpty { site.address },
+                label = label,
+                modifier = Modifier.clearAndSetSemantics { },
+                size = 58.dp,
+                radius = 19.dp,
+                fontSize = 23.sp,
             )
+            TileLabel(label)
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.common_remove)) },
+        ChromePopover(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+            ChromeMenuItem(
+                label = stringResource(R.string.common_remove),
                 onClick = {
                     menuOpen = false
                     onRemove()
                 },
+                icon = "trash",
             )
         }
     }
 }
 
-/** A tile's colours. */
-private class NewTabTileTone(val container: Color, val content: Color)
-
-/** One of four tonal pairs, always the same one for the same text. */
+/** The bookmarks tile that ends the grid: the same size as a site's, in the wash colour with an accent bookmark. */
 @Composable
-private fun tileTone(seed: String): NewTabTileTone {
-    val scheme = MaterialTheme.colorScheme
-    return when ((seed.hashCode() and Int.MAX_VALUE) % 4) {
-        0 -> NewTabTileTone(scheme.primaryContainer, scheme.onPrimaryContainer)
-        1 -> NewTabTileTone(scheme.secondaryContainer, scheme.onSecondaryContainer)
-        2 -> NewTabTileTone(scheme.tertiaryContainer, scheme.onTertiaryContainer)
-        else -> NewTabTileTone(scheme.surfaceVariant, scheme.onSurfaceVariant)
+private fun BookmarksTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.newtab_bookmarks)
+    Column(
+        modifier.fillMaxWidth().chromeClickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier.size(58.dp).clip(RoundedCornerShape(19.dp)).background(sid.wash).clearAndSetSemantics { },
+            contentAlignment = Alignment.Center,
+        ) { SidIcon("bm", tint = sid.accent) }
+        TileLabel(label)
     }
 }
 
-/** The first letter or digit of a text, upper case; empty when it has none. */
-private fun firstLetterOf(text: String): String {
-    val letter = text.firstOrNull { it.isLetterOrDigit() } ?: return ""
-    return letter.uppercaseChar().toString()
-}
-
-/** What private browsing does, in place of the tiles. */
 @Composable
-private fun PrivateCard() {
-    Card(
+private fun TileLabel(label: String) {
+    ChromeText(
+        text = label,
+        size = 12f,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.newtab_private_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-            PrivateLine(icon = Icons.Filled.VisibilityOff, text = R.string.newtab_private_not_saved)
-            PrivateLine(icon = Icons.Filled.FileDownload, text = R.string.newtab_private_kept)
-            PrivateLine(icon = Icons.Filled.Visibility, text = R.string.newtab_private_visible)
-        }
-    }
-}
-
-@Composable
-private fun PrivateLine(icon: ImageVector, text: Int) {
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = stringResource(text),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-/** The quick links in rows of [perRow] equal cards. */
-@Composable
-private fun QuickLinks(links: List<NewTabQuickLink>, perRow: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        links.chunked(perRow).forEach { rowLinks ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                rowLinks.forEach { link -> QuickLinkCard(link = link, modifier = Modifier.weight(1f)) }
-                repeat(perRow - rowLinks.size) { Spacer(modifier = Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickLinkCard(link: NewTabQuickLink, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = link.onClick,
-        modifier = modifier.heightIn(min = 56.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = link.icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = stringResource(link.label),
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+        weight = 620,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        align = TextAlign.Center,
+    )
 }

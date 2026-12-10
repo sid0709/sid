@@ -1,8 +1,13 @@
+mod media;
+#[cfg(test)]
+mod tests;
+
 use browser_core::{EditCommand, NEW_TAB, NavigationCommand, TabId, web_address};
 use gpui::{ClipboardItem, Context, Focusable as _, Window};
 
 use crate::{address_bar, chrome::popup::Popup, window::BrowserWindow};
 
+use media::{lens_search, media_entries};
 use super::{Entry, Entry::Separator};
 
 pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
@@ -434,87 +439,4 @@ pub(super) fn navigation_history(browser: &BrowserWindow, tab: TabId) -> Vec<Ent
         }),
     ]);
     entries
-}
-
-/// Google Lens's search for a web image, by its address: the image's address goes to Google
-/// only when the person chooses this.
-fn lens_search(image: &str) -> Option<String> {
-    let image = web_address(image)?;
-    let mut lens = url::Url::parse("https://lens.google.com/uploadbyurl").ok()?;
-    lens.query_pairs_mut().append_pair("url", &image);
-    Some(lens.into())
-}
-
-/// Play, mute, loop, controls and picture-in-picture for the video or audio under the menu,
-/// and its address.
-fn media_entries(media: &browser_core::PageMedia, id: TabId, x: i32, y: i32) -> Vec<Entry> {
-    let act = |label: &'static str, action: &'static str| {
-        Entry::item(label, move |view, window, cx| {
-            view.close_popup(window, cx);
-            view.control_media(id, x, y, action, window, cx);
-        })
-    };
-    let noun = if media.video { "Video" } else { "Audio" };
-    let mut entries = vec![
-        if media.paused {
-            act("Play", "play")
-        } else {
-            act("Pause", "pause")
-        },
-        act(if media.muted { "Unmute" } else { "Mute" }, "mute").enabled(media.has_audio),
-        act("Loop", "loop")
-            .checked(media.looping)
-            .enabled(media.can_loop),
-        act("Show Controls", "controls")
-            .checked(media.controls)
-            .enabled(media.can_toggle_controls),
-    ];
-    if media.video {
-        entries.push(
-            act("Picture in Picture", "pip")
-                .checked(media.in_picture_in_picture)
-                .enabled(media.can_picture_in_picture),
-        );
-    }
-    if let Some(source) = &media.source {
-        let (open, save) = (source.clone(), source.clone());
-        entries.extend([
-            Separator,
-            Entry::item(
-                format!("Open {noun} in New Tab"),
-                move |view, window, cx| {
-                    view.open_bookmark_tabs(vec![open.clone()], None, window, cx);
-                },
-            ),
-            Entry::item(format!("Save {noun} As..."), move |view, window, cx| {
-                view.save_page_context(id, save.clone(), window, cx)
-            }),
-            copy(
-                if media.video {
-                    "Copy Video Address"
-                } else {
-                    "Copy Audio Address"
-                },
-                source.clone(),
-            ),
-        ]);
-    }
-    entries.push(Separator);
-    entries
-}
-
-#[cfg(test)]
-mod tests {
-    use super::lens_search;
-
-    #[test]
-    fn lens_searches_web_images_only() {
-        assert_eq!(
-            lens_search("https://images.example/cat.png?size=2").as_deref(),
-            Some(
-                "https://lens.google.com/uploadbyurl?url=https%3A%2F%2Fimages.example%2Fcat.png%3Fsize%3D2"
-            )
-        );
-        assert_eq!(lens_search("data:image/png;base64,AAAA"), None);
-    }
 }

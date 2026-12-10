@@ -185,11 +185,11 @@ sid.wait()
 // sid launch --cdp -- node my-test.js     (SID_CDP_URL is set)
 import { chromium } from "playwright-core";             // the library only; no browser download needed
 const browser = await chromium.connectOverCDP(process.env.SID_CDP_URL);
-const page = browser.contexts()[0].pages()[0] ?? (await browser.contexts()[0].newPage());
+const page = browser.contexts()[0].pages()[0];     // Sid always has a tab; context.newPage() is not supported, see webdriver.md
 await page.goto("https://example.com");
 ```
 
-`playwright-core` is enough: set `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` when installing so nothing but Sid is ever on disk. Puppeteer: `puppeteer.connect({ browserURL: process.env.SID_CDP_URL })` with `puppeteer-core`. Selenium: see [webdriver.md](webdriver.md). An attached client gets what Chromium's DevTools protocol offers on Sid; commands that need the client to have launched the browser are not available.
+`playwright-core` is enough: set `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` when installing so nothing but Sid is ever on disk. Puppeteer: `puppeteer.connect({ browserURL: process.env.SID_CDP_URL })` with `puppeteer-core`. Selenium: see [webdriver.md](webdriver.md). An attached client gets what Chromium's DevTools protocol offers on Sid; commands that need the client to have launched the browser are not available, and `context.newPage()` fails with a clear message (a blank tab is Sid's Start Page, not a web page): open tabs with `sid open <address> --new-tab`, which the client sees as a `page` event. What works, and why, is in [webdriver.md](webdriver.md#what-works-when-attached).
 
 **AI agents (MCP).** `sid mcp --config` prints the entry for an MCP client. For a clean browser per agent run, put `sid launch --detach --json` before the run, set `SID_DATA_DIR` in the MCP entry's `env`, and `sid quit` after:
 

@@ -1,33 +1,134 @@
 import SwiftUI
 
-/// A site asks for the camera or the microphone.
-struct PermissionPromptSheet: View {
-    let ask: PermissionAsk
-    let decide: (Bool, Bool) -> Void
-    @State private var remember = false
+/// The questions that wait for an answer, drawn as the design's confirm sheet (`confirmSheet`): a site's permission
+/// request, a risky download, a bookmarks file another app handed over, and the menu of a link. Put it at the root of the
+/// screen, over everything; each question is a sheet while the store holds it.
+struct BrowserPrompts: View {
+    @EnvironmentObject private var store: BrowserStore
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text(t("prompt_permission_title")).font(.headline)
-            Text(message).multilineTextAlignment(.center)
-            if ask.canRemember {
-                Toggle(t("prompt_permission_remember"), isOn: $remember).padding(.horizontal)
+        ZStack {
+            if let ask = store.permissionAsk {
+                PermissionPromptSheet(ask: ask).id(ask.id)
             }
-            HStack(spacing: 12) {
-                Button { decide(false, remember) } label: { Text(t("common_block")).frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                Button { decide(true, remember) } label: { Text(t("common_allow")).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
+            if let pending = store.pendingDownload {
+                DownloadWarningSheet(pending: pending).id(pending.id)
             }
-            .controlSize(.large)
+            if let pending = store.pendingImport {
+                ImportBookmarksSheet(pending: pending).id(pending.id)
+            }
+            if let target = store.linkTarget {
+                LinkSheet(target: target, onDismiss: { store.linkTarget = nil }).id(target.id)
+            }
         }
-        .padding(24)
-        .presentationDetents([.height(ask.canRemember ? 300 : 240)])
-        .interactiveDismissDisabled()
+    }
+}
+
+/// The design's confirm sheet: a title, the words in `message`, then the button that does it and one that does not.
+/// Closing the sheet any other way (scrim, a drag) calls `onDismiss`. Whichever button is pressed, the sheet slides away
+/// first and then its callback runs. `danger` draws the first button in the warning colour.
+struct PromptConfirmSheet<Message: View>: View {
+    let title: String
+    let okLabel: String
+    let onOk: () -> Void
+    let noLabel: String
+    let onNo: () -> Void
+    let onDismiss: () -> Void
+    let danger: Bool
+    let message: Message
+
+    init(
+        title: String, okLabel: String, onOk: @escaping () -> Void, noLabel: String, onNo: @escaping () -> Void,
+        onDismiss: @escaping () -> Void, danger: Bool = false, @ViewBuilder message: () -> Message
+    ) {
+        self.title = title
+        self.okLabel = okLabel
+        self.onOk = onOk
+        self.noLabel = noLabel
+        self.onNo = onNo
+        self.onDismiss = onDismiss
+        self.danger = danger
+        self.message = message()
     }
 
+    var body: some View {
+        SidSheet(onDismiss: onDismiss, label: title) {
+            ConfirmBody(title: title, okLabel: okLabel, onOk: onOk, noLabel: noLabel, onNo: onNo, danger: danger) { message }
+        }
+    }
+}
+
+private struct ConfirmBody<Message: View>: View {
+    @Environment(\.sheetDismiss) private var dismiss
+    let title: String
+    let okLabel: String
+    let onOk: () -> Void
+    let noLabel: String
+    let onNo: () -> Void
+    let danger: Bool
+    @ViewBuilder let message: () -> Message
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SheetText(title, size: 20, weight: 700, spacing: -0.02)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) { message() }
+                .padding(.top, 6)
+        }
+        .padding(EdgeInsets(top: 4, leading: 4, bottom: 6, trailing: 4))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 10) {
+            SheetButton(okLabel, kind: danger ? .danger : .primary) { dismiss(then: onOk) }
+            SheetButton(noLabel) { dismiss(then: onNo) }
+        }
+        .padding(.top, 16)
+    }
+}
+
+/// The words of a confirm sheet: muted, with the design's loose line spacing.
+private struct ConfirmText: View {
+    @Environment(\.sid) private var sid
+    let text: String
+    var danger = false
+
+    var body: some View {
+        SheetText(text, size: 14, color: danger ? sid.danger : sid.muted, lineHeight: 1.55)
+    }
+}
+
+// MARK: - permission
+
+/// "example.org wants to use your camera": Allow or Block, and, when the answer can be kept (never in a private tab), a
+/// switch to keep it for the site. Closing the sheet any other way counts as Block, not remembered.
+struct PermissionPromptSheet: View {
+    @EnvironmentObject private var store: BrowserStore
+    let ask: PermissionAsk
+    @State private var rememberChoice = false
+
+    var body: some View {
+        let keep = ask.canRemember && rememberChoice
+        PromptConfirmSheet(
+            title: t("prompt_permission_title"),
+            okLabel: t("common_allow"),
+            onOk: { store.answer(ask, allow: true, remember: keep) },
+            noLabel: t("common_block"),
+            onNo: { store.answer(ask, allow: false, remember: keep) },
+            onDismiss: { store.answer(ask, allow: false, remember: false) }
+        ) {
+            ConfirmText(text: message)
+            if ask.canRemember {
+                SheetList {
+                    SheetSwitchRow(t("prompt_permission_remember"), checked: rememberChoice) { rememberChoice.toggle() }
+                }
+                .padding(.top, 14)
+            }
+        }
+    }
+
+    /// "example.org wants to use your camera and microphone." The names are joined the way the language does it.
     private var message: String {
-        let names = ask.permissions.map { permission -> String in
+        let order: [MobilePermission] = [.camera, .microphone, .location]
+        let names = order.filter { ask.permissions.contains($0) }.map { permission -> String in
             switch permission {
             case .camera: return t("prompt_permission_camera")
             case .microphone: return t("prompt_permission_microphone")
@@ -43,105 +144,48 @@ struct PermissionPromptSheet: View {
     }
 }
 
-/// The long-press menu of a link or an image.
-struct LinkSheet: View {
+// MARK: - download and import
+
+/// Asks before a download that desktop browsers also ask about. A dangerous file draws the Download button in the warning
+/// colour and the warning in it too.
+struct DownloadWarningSheet: View {
     @EnvironmentObject private var store: BrowserStore
-    @Environment(\.dismiss) private var dismiss
-    let target: LinkTarget
-    /// Runs after the sheet has closed (the share sheet cannot open over a sheet that is going away).
-    let then: (@escaping () -> Void) -> Void
+    let pending: PendingDownload
 
     var body: some View {
-        NavigationStack {
-            List {
-                if let link = target.link {
-                    Section {
-                        Text(link).font(.footnote).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
-                        action("plus.square", t("common_open_in_new_tab")) {
-                            store.openTab(link, inPrivate: store.state.privateMode, background: true)
-                            store.toast(t("browser_opened_new_tab"))
-                        }
-                        if !target.isPrivate {
-                            action("eyeglasses", t("common_open_in_private_tab")) {
-                                store.openTab(link, inPrivate: true, background: true)
-                                store.toast(t("browser_opened_private_tab"))
-                            }
-                        }
-                        action("doc.on.doc", t("common_copy_link")) { store.copyLink(link) }
-                        action("square.and.arrow.up", t("link_share_link")) { store.shareLink(link) }
-                        if !target.isPrivate && syncEnabled() && isWebPage(address: link) {
-                            action("paperplane", t("menu_send_to_device")) {
-                                store.overlay = .sendTab(title: target.text, address: link)
-                            }
-                        }
-                    } header: { Text(t("link_section_link")) }
-                }
-                if let image = target.image {
-                    Section {
-                        if target.link == nil {
-                            Text(image).font(.footnote).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
-                        }
-                        action("photo", t("link_open_image_in_new_tab")) {
-                            store.openTab(image, inPrivate: store.state.privateMode, background: true)
-                            store.toast(t("browser_opened_new_tab"))
-                        }
-                        action("photo.badge.arrow.down", t("ios_link_save_to_photos")) { store.saveImageToPhotos(image) }
-                        action("arrow.down.circle", t("link_download_image")) { store.downloadImage(image) }
-                        action("doc.on.doc", t("ios_link_copy_image_address")) { store.copyText(image) }
-                    } header: { Text(t("link_section_image")) }
-                }
-            }
-            .navigationTitle(target.text.isEmpty ? t("browser_link_label") : target.text)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("common_close")) { dismiss() } } }
+        let dangerous = pending.warning == .dangerous
+        PromptConfirmSheet(
+            title: t("prompt_download_title"),
+            okLabel: t("prompt_download_confirm"),
+            onOk: { store.answerDownload(pending, accepted: true) },
+            noLabel: t("common_cancel"),
+            onNo: { store.answerDownload(pending, accepted: false) },
+            onDismiss: { store.dismissDownloadPrompt() },
+            danger: dangerous
+        ) {
+            SheetText(pending.fileName, size: 14, weight: 700, lineHeight: 1.55, maxLines: 2)
+            if !pending.host.isEmpty { ConfirmText(text: t("prompt_download_from", pending.host)) }
+            ConfirmText(text: t(dangerous ? "prompt_download_dangerous" : "prompt_download_insecure"), danger: dangerous)
+                .padding(.top, 8)
         }
-        .presentationDetents([.medium, .large])
-    }
-
-    private func action(_ symbol: String, _ title: String, _ run: @escaping () -> Void) -> some View {
-        Button {
-            then(run)
-            dismiss()
-        } label: { Label(title, systemImage: symbol) }
-            .foregroundStyle(.primary)
     }
 }
 
-extension View {
-    /// The questions that wait for an answer: a risky download, a bookmarks file. A button is told which question it
-    /// answers (not looked up later), because SwiftUI may close the alert before it runs the button.
-    func browserAlerts(_ store: BrowserStore) -> some View {
-        self
-            .alert(
-                t("prompt_download_title"),
-                isPresented: Binding(
-                    get: { store.pendingDownload != nil },
-                    set: { shown in if !shown { Task { @MainActor in store.dismissDownloadPrompt() } } }
-                ),
-                presenting: store.pendingDownload
-            ) { pending in
-                Button(t("prompt_download_confirm"), role: .destructive) { store.answerDownload(pending, accepted: true) }
-                Button(t("common_cancel"), role: .cancel) { store.answerDownload(pending, accepted: false) }
-            } message: { pending in
-                Text("\(pending.fileName)\n" + t("prompt_download_from", pending.host) + "\n"
-                    + (pending.warning == .dangerous ? t("prompt_download_dangerous") : t("prompt_download_insecure")))
-            }
-            .alert(
-                t("browser_import_title"),
-                isPresented: Binding(
-                    get: { store.pendingImport != nil },
-                    set: { shown in
-                        if !shown, let pending = store.pendingImport {
-                            Task { @MainActor in store.cancelImport(pending) }
-                        }
-                    }
-                ),
-                presenting: store.pendingImport
-            ) { pending in
-                Button(t("browser_import_confirm")) { store.confirmImport(pending) }
-                Button(t("common_cancel"), role: .cancel) { store.cancelImport(pending) }
-            } message: { pending in
-                Text(t("browser_import_message", pending.name))
-            }
+/// Asks before the bookmarks of a file another app handed over are added.
+struct ImportBookmarksSheet: View {
+    @EnvironmentObject private var store: BrowserStore
+    let pending: PendingImport
+
+    var body: some View {
+        PromptConfirmSheet(
+            title: t("browser_import_title"),
+            okLabel: t("browser_import_confirm"),
+            onOk: { store.confirmImport(pending) },
+            noLabel: t("common_cancel"),
+            onNo: { store.cancelImport(pending) },
+            onDismiss: { store.cancelImport(pending) }
+        ) {
+            ConfirmText(text: t("browser_import_message", pending.name))
+        }
     }
 }

@@ -35,7 +35,7 @@ fn a_run_adds_stop_and_drops_the_chevrons() {
 #[test]
 fn what_the_controls_say_is_told_in_korean() {
     let (said, missing) = crate::locale::testing::drawn_in(true, || {
-        ([BLIND, ASKS, DECIDES, READS].map(t), model_help(None))
+        ([BLIND, ASKS, DECIDES, READS].map(t), model_help(None, None))
     });
     assert!(missing.is_empty(), "no Korean for {missing:?}");
     let korean = |text: &str| {
@@ -43,4 +43,23 @@ fn what_the_controls_say_is_told_in_korean() {
             .any(|letter| ('\u{ac00}'..='\u{d7a3}').contains(&letter))
     };
     assert!(said.0.into_iter().all(korean) && korean(&said.1));
+}
+
+#[test]
+fn the_model_button_names_a_price_per_token_except_on_a_plan() {
+    let model = CatalogModel {
+        id: "openai/gpt-6-luna".into(),
+        short_price: "$0.10 in · $0.50 out".into(),
+        ..CatalogModel::default()
+    };
+    assert!(
+        model_help(Some(&model), None).contains("It costs $0.10 in · $0.50 out per 1M tokens.")
+    );
+    // A plan is not paid for by the token, and what it runs is not the model of the list that was named.
+    let on_a_plan = model_help(Some(&model), Some(Subscription::Claude));
+    assert!(
+        on_a_plan.contains("no price per token") && !on_a_plan.contains("It costs"),
+        "{on_a_plan}"
+    );
+    assert!(model_help(None, Some(Subscription::Claude)).contains("no price per token"));
 }

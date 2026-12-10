@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 디자인의 시트와 목록: 페이지 메뉴 타일, 사이트 정보, 공유, 링크 시트, 주소 추천, 북마크와 보내기 시트. -->
+<resources>
+    <!-- 페이지 메뉴 -->
+    <string name="sheets_menu_site_info">사이트 정보</string>
+    <string name="sheets_menu_block_site">이 사이트 차단</string>
+    <string name="sheets_text_smaller">글자 작게</string>
+    <string name="sheets_text_larger">글자 크게</string>
+    <string name="sheets_text_minus">A−</string>
+    <string name="sheets_text_plus">A+</string>
+
+    <!-- 사이트 정보 -->
+    <string name="sheets_site_not_secure">안전하지 않음 · 보안 연결이 아니에요</string>
+    <string name="sheets_site_blocked">차단한 요청</string>
+    <string name="sheets_site_switch_note">꺼도 다른 사이트에는 영향이 없어요</string>
+    <string name="sheets_site_lists_hint">EasyList, EasyPrivacy, 쿠키 알림 목록을 쓰고, 하루에 한 번까지만 갱신해요.</string>
+
+    <!-- 공유와 링크 시트 -->
+    <string name="sheets_share_other_apps">다른 앱으로 공유</string>
+    <string name="sheets_share_other_device">다른 기기로 보내기</string>
+    <plurals name="sheets_share_cleaned">
+        <item quantity="other">추적 매개변수 %1$d개를 지우고 공유해요. 원본에는 %2$s 같은 값이 붙어 있었어요.</item>
+    </plurals>
+    <plurals name="sheets_link_copy_cleaned">
+        <item quantity="other">추적 매개변수 %1$d개를 제거하고 복사해요</item>
+    </plurals>
+
+    <!-- 주소 추천 -->
+    <string name="sheets_suggest_search_with">%1$s에서 찾기</string>
+    <string name="sheets_suggest_kind_host">%1$s · %2$s</string>
+    <string name="sheets_suggest_fill">입력창에 채우기</string>
+</resources>

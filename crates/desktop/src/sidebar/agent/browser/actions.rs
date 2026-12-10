@@ -1,3 +1,7 @@
+mod port;
+#[cfg(test)]
+mod tests;
+
 use crate::locale::phrase;
 
 use super::*;
@@ -61,11 +65,28 @@ impl TabBrowser {
     ) -> Result<(f64, f64), String> {
         if let Some(target) = &action.target {
             let point = self.evaluate(PageRequest::Target(world, target.id, true))?;
-            if let (Some(x), Some(y)) = (point["x"].as_f64(), point["y"].as_f64()) {
-                let role = point["role"].as_str().unwrap_or_default();
-                let name = point["name"].as_str().unwrap_or_default();
-                if role == target.role && (target.name.is_empty() || name == target.name) {
+            let role = point["role"].as_str().unwrap_or_default();
+            let name = point["name"].as_str().unwrap_or_default();
+            if role == target.role && (target.name.is_empty() || name == target.name) {
+                if let (Some(x), Some(y)) = (point["x"].as_f64(), point["y"].as_f64()) {
                     return self.in_viewport(x, y);
+                }
+                if point["covered"].as_bool() == Some(true) {
+                    if role == "link"
+                        && !name.is_empty()
+                        && matches!(&action.kind, Kind::Click { modifiers, .. } if modifiers.is_empty())
+                        && !action.commits
+                        && action.commit == sid_harness::action::Commit::None
+                        && let Some(href) = point["href"]
+                            .as_str()
+                            .filter(|href| href.len() <= 2048)
+                            .and_then(web_address)
+                    {
+                        return Err(format!(
+                            "The link is covered on the live page. Its verified destination is {href:?}. If the task only needs to read that page, open this address directly. Otherwise uncover the control first."
+                        ));
+                    }
+                    return Err("The control is covered on the live page. Scroll to uncover it or use a different control.".into());
                 }
             }
             // "seen" entries come from a picture and have no live DOM node.
@@ -98,7 +119,20 @@ impl TabBrowser {
     }
 
     fn act_one(&mut self, action: &Action) -> Result<String, String> {
+        if action.kind.is_tab() {
+            if !self.tabs {
+                return Err("Tab actions are unavailable in this run.".into());
+            }
+            self.release_pickers();
+            self.hide_cursor();
+            let result = self.call(|reply| Event::TabAction(action.kind.clone(), reply))?;
+            if result["switched"].as_bool() == Some(true) {
+                self.reset_page();
+            }
+            return Ok(String::new());
+        }
         match &action.kind {
+            Kind::ReadPages { urls } => return self.read_pages(urls),
             Kind::Wait { ms } => {
                 self.wait(Duration::from_millis((*ms).min(10_000)))?;
                 return Ok(String::new());
@@ -124,6 +158,59 @@ impl TabBrowser {
                 self.waiting_for_document = true;
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
+            }
+            Kind::Forward => {
+                self.call(|reply| Event::Navigate(NavigationCommand::Forward, reply))?;
+                self.waiting_for_document = true;
+                self.wait(Duration::from_millis(320))?;
+                return Ok(String::new());
+            }
+            Kind::Reload { hard } => {
+                let command = if *hard {
+                    NavigationCommand::ReloadIgnoringCache
+                } else {
+                    NavigationCommand::Reload
+                };
+                self.call(|reply| Event::Navigate(command, reply))?;
+                self.waiting_for_document = true;
+                self.wait(Duration::from_millis(320))?;
+                return Ok(String::new());
+            }
+            Kind::Stop => {
+                self.call(|reply| Event::Navigate(NavigationCommand::Stop, reply))?;
+                return Ok(String::new());
+            }
+            Kind::Find { text, next } => {
+                self.call(|reply| {
+                    Event::Navigate(
+                        NavigationCommand::Find {
+                            text: text.clone(),
+                            forward: true,
+                            next: *next,
+                        },
+                        reply,
+                    )
+                })?;
+                return Ok(format!("Looking for {text:?}."));
+            }
+            Kind::Eval {
+                origin,
+                source,
+                write,
+            } => {
+                self.signed_in(origin)?;
+                // Read only lets a script read, whatever leave the run has for the site; the
+                // requests that can change something are held where they are asked for.
+                let write = *write && !self.read_only;
+                let answer = sid_harness::repl::run(origin, source, write, &mut |call| {
+                    self.session_fetch(call)
+                });
+                return match answer {
+                    Err(held) if self.read_only && held == sid_harness::repl::NEEDS_LEAVE => {
+                        Err(READ_ONLY_SCRIPT.into())
+                    }
+                    answer => answer,
+                };
             }
             Kind::Search { query } => {
                 let mut url = url::Url::parse("https://www.google.com/search")
@@ -223,6 +310,47 @@ impl TabBrowser {
                 vault: Some(key), ..
             } => self.type_detail(key, &state)?,
             Kind::Type { text, secret, .. } => self.type_text(text, *secret, &state)?,
+            Kind::Paste {
+                text,
+                table,
+                replace,
+                find,
+            } => {
+                if !self.tabs || (*replace && action.target.is_none()) {
+                    return Err("This insertion needs an available editor and a target when replacing text.".into());
+                }
+                if let Some(target) = &action.target {
+                    let point = self.point(action, world, (0.0, 0.0))?;
+                    if target.role == "seen" {
+                        return Err("Use an editor identified by the page map.".into());
+                    }
+                    self.click(world, point, "left", 1, 0)?;
+                }
+                // The Markdown as the editor's own blocks: the HTML it is given, and the words of each block and the cells of
+                // each table, which the page reads back. A whole field takes the text as it is.
+                let mut written = if *replace {
+                    super::markdown::Written::default()
+                } else {
+                    super::markdown::written(text)
+                };
+                if !table.is_empty() {
+                    super::markdown::push_table(table, &mut written);
+                }
+                let inserted = self.evaluate(PageRequest::Paste(
+                    world,
+                    json!({
+                        "target": action.target, "text": text, "table": table, "replace": replace, "find": find,
+                        "html": written.html, "pieces": written.pieces, "tables": written.tables,
+                    }),
+                ))?;
+                if inserted["ok"].as_bool() != Some(true) {
+                    return Err(inserted["error"]
+                        .as_str()
+                        .unwrap_or("The insertion could not be verified.")
+                        .to_owned());
+                }
+                return Ok("The browser verified the inserted content in the editor.".into());
+            }
             Kind::Upload { x, y, resource, .. } => {
                 return self.upload(action, world, resource, (*x, *y));
             }
@@ -271,11 +399,15 @@ impl TabBrowser {
                     .target
                     .as_ref()
                     .ok_or_else(|| "No target was provided to read.".to_owned())?;
-                let text = self.evaluate(PageRequest::Read(world, target.id))?;
-                return text
+                let read = self.evaluate(PageRequest::Read(world, target.id))?;
+                let text = read
                     .as_str()
-                    .map(str::to_owned)
-                    .ok_or_else(|| "The text is no longer on the page.".into());
+                    .or_else(|| read["text"].as_str())
+                    .ok_or_else(|| "The text is no longer on the page.".to_owned())?;
+                return Ok(match read["href"].as_str().and_then(web_address) {
+                    Some(url) => format!("{text} — destination {url}"),
+                    None => text.to_owned(),
+                });
             }
             Kind::Choose { option, .. } => {
                 let result = self.evaluate(PageRequest::Choose(world, option.clone()))?;
@@ -287,158 +419,15 @@ impl TabBrowser {
     }
 }
 
-impl Browser for TabBrowser {
-    fn observe(&mut self, survey: bool) -> Result<Observation, Error> {
-        let started = Instant::now();
-        let mut announced = false;
-        loop {
-            match self.observe_once(survey) {
-                Ok(mut observation) => {
-                    self.observation = Some((observation.url.clone(), observation.viewport));
-                    // The page may show what was typed on it: the model is told none of it.
-                    self.kit.secrets.scrub(&mut observation);
-                    self.event(Event::Observed);
-                    return Ok(observation);
-                }
-                Err(ObservationError::LoadFailed(reason)) => {
-                    return Err(browser_error(phrase(
-                        "Chromium could not open the page ({}).",
-                        &[&reason],
-                    )));
-                }
-                Err(ObservationError::Retry(error))
-                    if started.elapsed() >= Duration::from_secs(20) =>
-                {
-                    return Err(browser_error(phrase(
-                        "Timed out waiting for a readable page. {}",
-                        &[&error],
-                    )));
-                }
-                Err(ObservationError::Retry(_)) => {}
-            }
-            if !announced && started.elapsed() >= Duration::from_secs(1) {
-                self.event(Event::Progress(t("Waiting for the page to load").into()));
-                announced = true;
-            }
-            self.wait(Duration::from_millis(250))
-                .map_err(browser_error)?;
-        }
-    }
-
-    fn act(&mut self, actions: &[Action]) -> Result<Vec<ActionResult>, Error> {
-        let mut results = Vec::with_capacity(actions.len());
-        let mut fresh_look = false;
-        let mut layout_changed = false;
-        // Why an action that types a private detail the run was not handed was not run: nothing
-        // after it runs either.
-        let mut stopped: Option<String> = None;
-        if !actions.is_empty() {
-            self.hold_pickers();
-        }
-        for action in actions {
-            self.check().map_err(browser_error)?;
-            let mut result = ActionResult {
-                id: action.id.clone(),
-                ..ActionResult::default()
-            };
-            if let Some(why) = &stopped {
-                result.error = format!("not run: {why}");
-                results.push(result);
-                continue;
-            }
-            if self.read_only && changes_page(&action.kind) {
-                result.error = READ_ONLY.into();
-                results.push(result);
-                continue;
-            }
-            // A scheduled task's run does alone only what the policy lets it.
-            match self.gate_action(action) {
-                Ok(None) => {}
-                Ok(Some(error)) => {
-                    result.error = error;
-                    results.push(result);
-                    continue;
-                }
-                Err(error) => return Err(browser_error(error)),
-            }
-            if let Some(why) = self.missing_detail(action) {
-                result.error.clone_from(&why);
-                stopped = Some(why);
-                results.push(result);
-                continue;
-            }
-            if action.hold_on_change
-                && !fresh_look
-                && !layout_changed
-                && let Some(world) = self.world
-                && let Ok(state) = self.measured(world)
-            {
-                layout_changed = state["revision"]
-                    .as_u64()
-                    .is_some_and(|revision| revision != self.layout_revision);
-            }
-            if layout_changed {
-                result.held = true;
-                result.effect = "The page controls changed since the last look.".into();
-            } else if fresh_look {
-                result.skipped = true;
-                result.error = "A fresh look is needed before any more actions.".into();
-            } else {
-                let label = match &action.kind {
-                    Kind::Navigate { .. } => t("Opening a page"),
-                    Kind::Back => t("Going back"),
-                    Kind::Scroll { .. } => t("Scrolling"),
-                    Kind::Type { .. } => t("Typing into the page"),
-                    Kind::Key { .. } => t("Using the keyboard"),
-                    Kind::Wait { .. } => t("Waiting for the page"),
-                    Kind::Search { .. } => t("Opening search results"),
-                    Kind::Read => t("Reading the page"),
-                    Kind::Choose { .. } => t("Choosing an option"),
-                    Kind::Upload { .. } => t("Attaching a file"),
-                    Kind::Drag { .. } => t("Dragging"),
-                    Kind::Hover { .. } => t("Moving the pointer"),
-                    _ => t("Interacting with the page"),
-                };
-                self.event(Event::Action(
-                    if action.label.is_empty() || matches!(action.kind, Kind::Type { .. }) {
-                        label.into()
-                    } else {
-                        format!("{label} · {}", action.label)
-                    },
-                ));
-                let started = Instant::now();
-                match self.act_one(action) {
-                    Ok(detail) => {
-                        result.ok = true;
-                        result.detail = detail;
-                        if may_open_picker(&action.kind) && self.opened_picker() {
-                            result.opened = Some(Opened::FilePicker);
-                        }
-                    }
-                    Err(error) => {
-                        result.unreached = error == "No editable field has focus.";
-                        result.error = error;
-                    }
-                }
-                result.ms = started.elapsed().as_millis() as u64;
-                fresh_look = !result.ok
-                    || matches!(
-                        action.kind,
-                        Kind::Navigate { .. } | Kind::Back | Kind::Search { .. }
-                    );
-            }
-            results.push(result);
-        }
-        self.kit.secrets.scrub_results(&mut results);
-        Ok(results)
-    }
-}
-
 /// Whether an action is one a page may answer by opening its file picker.
 /// Why an action was not run in Read only mode.
 const READ_ONLY: &str = "not run: the person set the agent to Read only, so it may read, scroll, open and search pages but not click, type, choose, drag or upload";
 
-/// Whether an action could change a page or send something: Read only runs none of these.
+/// Why a script stopped in Read only mode: the requests it sent before were reads.
+const READ_ONLY_SCRIPT: &str = "stopped: the person set the agent to Read only, so a script may read (GET and HEAD requests) but not send a request that can change something";
+
+/// Whether an action could change a page or send something: Read only runs none of these. A
+/// script runs, and is held at its first request that could change something (`Kind::Eval`).
 pub(super) fn changes_page(kind: &Kind) -> bool {
     matches!(
         kind,
@@ -448,6 +437,7 @@ pub(super) fn changes_page(kind: &Kind) -> bool {
             | Kind::RightClick { .. }
             | Kind::Drag { .. }
             | Kind::Type { .. }
+            | Kind::Paste { .. }
             | Kind::Key { .. }
             | Kind::Upload { .. }
             | Kind::Choose { .. }
@@ -467,31 +457,4 @@ fn may_open_picker(kind: &Kind) -> bool {
 
 fn browser_error(message: String) -> Error {
     Error::new(ErrorKind::Browser, message)
-}
-
-#[cfg(test)]
-mod tests {
-    use sid_harness::action::Kind;
-
-    use super::changes_page;
-
-    #[test]
-    fn read_only_runs_reading_and_moving_but_no_keys() {
-        assert!(changes_page(&Kind::Key {
-            keys: "Enter".into()
-        }));
-        for reading in [
-            Kind::Navigate {
-                url: "https://example.org/".into(),
-            },
-            Kind::Back,
-            Kind::Read,
-            Kind::Search {
-                query: "rust".into(),
-            },
-            Kind::Wait { ms: 10 },
-        ] {
-            assert!(!changes_page(&reading));
-        }
-    }
 }

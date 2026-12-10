@@ -5,6 +5,8 @@ mod bookmarks;
 mod settings;
 pub(super) mod store;
 mod vault;
+mod links;
+mod tabs;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -24,6 +26,10 @@ pub(crate) use profile_sync::{title, web_url};
 use serde::{Deserialize, Serialize};
 
 use store::File;
+
+use links::{history, reading_list, visit_records};
+pub(crate) use tabs::capture_window;
+use tabs::{tab_windows, tabs_record};
 
 pub(crate) const CHOICES: &[(Collection, &str)] = &[
     (Collection::Bookmarks, "Bookmarks"),
@@ -309,90 +315,6 @@ pub(super) fn remember(account: &Account, folder: &Path, applied: Applied) -> ac
     file.save(&store)
 }
 
-fn tabs_record(
-    session: &account::SessionState,
-    windows: &[TabWindow],
-    now: u64,
-) -> account::Result<PlainRecord> {
-    let mut tabs = Vec::new();
-    let mut ranges = Vec::new();
-    for window in windows {
-        let remain = account::schema::MAX_SHARED_TABS.saturating_sub(tabs.len());
-        let before = tabs.len();
-        tabs.extend(
-            window
-                .tabs
-                .iter()
-                .filter(|tab| web_url(&tab.url))
-                .take(remain)
-                .cloned(),
-        );
-        if tabs.len() > before {
-            ranges.push(RemoteTabWindow {
-                name: title(&window.name),
-                tab_count: (tabs.len() - before) as u16,
-            });
-        }
-    }
-    let mut record = TabsRecord::of(&session.device_name, &session.platform, tabs, 0);
-    record.windows = ranges;
-    record.to_record(&session.device_id, now)
-}
-
-fn tab_windows(record: TabsRecord) -> Vec<TabWindow> {
-    let mut tabs = record
-        .tabs
-        .into_iter()
-        .take(account::schema::MAX_SHARED_TABS);
-    let mut windows = Vec::new();
-    for window in record
-        .windows
-        .into_iter()
-        .take(account::schema::MAX_SHARED_TABS)
-    {
-        let pages: Vec<_> = tabs
-            .by_ref()
-            .take(window.tab_count.into())
-            .filter(|tab| web_url(&tab.url))
-            .collect();
-        if !pages.is_empty() {
-            windows.push(TabWindow {
-                name: title(&window.name),
-                tabs: pages,
-            });
-        }
-    }
-    let rest: Vec<_> = tabs.filter(|tab| web_url(&tab.url)).collect();
-    if !rest.is_empty() {
-        windows.push(TabWindow {
-            name: String::new(),
-            tabs: rest,
-        });
-    }
-    windows
-}
-
-pub(crate) fn capture_window(tabs: &browser_core::Tabs) -> TabWindow {
-    TabWindow {
-        name: title(tabs.window_name()),
-        tabs: open_tabs(tabs)
-            .take(account::schema::MAX_SHARED_TABS)
-            .collect(),
-    }
-}
-
-fn open_tabs(tabs: &browser_core::Tabs) -> impl Iterator<Item = RemoteTab> {
-    tabs.iter()
-        .filter(|tab| web_url(&tab.address))
-        .map(|tab| RemoteTab {
-            title: title(tab.label()),
-            url: tab.address.clone(),
-            pinned: tab.pinned,
-            last_used: None,
-            group: tab.group.as_deref().map(title),
-        })
-}
-
 fn ms_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -401,131 +323,6 @@ fn ms_now() -> u64 {
         })
 }
 
-fn excluded(profile: &Profile, address: &str) -> bool {
-    browser_core::shield_host(address)
-        .is_some_and(|host| profile.preferences.history_text.excludes(&host))
-}
-
-fn visit_records(profile: &Profile, ids: &RecordIds) -> Vec<PlainRecord> {
-    let mut seen = HashSet::new();
-    profile
-        .history
-        .iter()
-        .filter_map(|entry| {
-            if !web_url(&entry.url) || excluded(profile, &entry.url) || !seen.insert(&entry.url) {
-                return None;
-            }
-            let last_visit = entry.visited_at.unwrap_or_default().saturating_mul(1000);
-            HistoryRecord {
-                url: entry.url.clone(),
-                title: title(&entry.title),
-                last_visit,
-                visits: 1,
-            }
-            .to_record(
-                ids.keyed(Collection::History, &entry.url),
-                last_visit.max(1),
-            )
-            .ok()
-        })
-        .take(HISTORY_LIMIT)
-        .collect()
-}
-
-fn history(records: &[PlainRecord], profile: &Profile) -> Vec<Link> {
-    let local = &profile.history;
-    let mut result = links(records, local, |record| {
-        let visit = HistoryRecord::from_record(record).ok()?;
-        if excluded(profile, &visit.url) {
-            return None;
-        }
-        Some((visit.url, visit.title, visit.last_visit))
-    });
-    result.extend(
-        local
-            .iter()
-            .filter(|entry| !web_url(&entry.url) || excluded(profile, &entry.url))
-            .cloned(),
-    );
-    result.sort_by_key(|entry| std::cmp::Reverse(entry.visited_at));
-    result.truncate(HISTORY_LIMIT);
-    result
-}
-
-fn reading_list(records: &[PlainRecord], local: &[Link]) -> Vec<Link> {
-    links(records, local, |record| {
-        let item = ReadingListRecord::from_record(record).ok()?;
-        Some((item.url, item.title, item.added_at))
-    })
-}
-
-fn links(
-    records: &[PlainRecord],
-    local: &[Link],
-    fields: impl Fn(&PlainRecord) -> Option<(String, String, u64)>,
-) -> Vec<Link> {
-    let mut records: Vec<_> = records.iter().collect();
-    records.sort_by(|a, b| {
-        b.updated_at
-            .cmp(&a.updated_at)
-            .then_with(|| a.id.cmp(&b.id))
-    });
-    let local: HashMap<_, _> = local.iter().map(|link| (link.url.as_str(), link)).collect();
-    let mut seen = HashSet::new();
-    records
-        .into_iter()
-        .filter_map(|record| {
-            let (url, label, epoch_ms) = fields(record)?;
-            if !web_url(&url) || !seen.insert(url.clone()) {
-                return None;
-            }
-            let mut link = local
-                .get(url.as_str())
-                .map_or_else(|| Link::new(&label, &url), |link| (*link).clone());
-            link.title = title(&label);
-            link.visited_at = (epoch_ms > 0).then_some(epoch_ms / 1000);
-            Some(link)
-        })
-        .collect()
-}
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::app::account::tests::sample_account;
-
-    #[test]
-    fn window_ranges_round_trip_and_older_flat_snapshots_still_open() {
-        let account = sample_account();
-        let state = account.session_state().unwrap();
-        let tab = |path: &str| RemoteTab {
-            title: path.into(),
-            url: format!("https://example.org/{path}"),
-            pinned: false,
-            last_used: None,
-            group: None,
-        };
-        let windows = vec![
-            TabWindow {
-                name: "Work".into(),
-                tabs: vec![tab("work"), tab("more")],
-            },
-            TabWindow {
-                name: "Reference".into(),
-                tabs: vec![tab("reference")],
-            },
-        ];
-        let wire = tabs_record(&state, &windows, 1).unwrap();
-        let record = TabsRecord::from_record(&wire).unwrap();
-        let taken = tab_windows(record);
-        assert_eq!(taken[0].name, "Work");
-        assert_eq!(taken[0].tabs, windows[0].tabs);
-        assert_eq!(taken[1].name, "Reference");
-        assert_eq!(taken[1].tabs, windows[1].tabs);
-
-        let older = TabsRecord::of("Phone", "android", vec![tab("from-phone")], 0);
-        let taken = tab_windows(older);
-        assert_eq!(taken.len(), 1);
-        assert_eq!(taken[0].tabs, [tab("from-phone")]);
-    }
-}
+mod tests;

@@ -19,6 +19,7 @@ use super::{
     Command, Event, Note,
     browser::TabBrowser,
     conduct::{DraftPage, Journey},
+    watch::run_failure,
 };
 
 /// How long a page the closing actions went to is given to draw before the screen is looked at.
@@ -55,6 +56,10 @@ pub(super) fn run(
         while let Ok(command) = commands.try_recv() {
             apply(agent, id, command, &mut asked, tools, browser, journey)?;
         }
+        // The request, read while the run went on, is told to the run when it is read; the question for what it writes comes with it.
+        if let Some(offer) = journey.apply_sheet(agent, id, tools) {
+            browser.event(Event::Question(offer));
+        }
         browser.survey_focus.clone_from(&focus);
         let mut observation = match browser.observe(survey) {
             Ok(observation) => observation,
@@ -88,7 +93,7 @@ pub(super) fn run(
             }
             None => agent
                 .step(id, observation)
-                .map_err(|error| error.to_string())?,
+                .map_err(|error| run_failure(&error))?,
         };
         browser.check()?;
         // A scheduled run has a number of tokens to use, summed over its steps.
@@ -109,6 +114,16 @@ pub(super) fn run(
         }
         if step.status == Status::Working && !step.message.trim().is_empty() {
             browser.event(Event::Progress(step.message.clone()));
+        }
+        if step.waiting_for_tool
+            && let Some(question) = step.questions.iter().find(|question| question.tool)
+            && agent
+                .resolve_approved_read(id, &question.id, tools, |event| {
+                    browser.event(Event::Resources(vec![event.clone()]));
+                })
+                .map_err(|error| error.to_string())?
+        {
+            continue;
         }
         for question in step.questions.iter().filter(|q| q.answer.is_none()) {
             if question.tool {

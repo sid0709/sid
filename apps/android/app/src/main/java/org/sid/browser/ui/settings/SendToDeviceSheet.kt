@@ -2,19 +2,9 @@ package org.sid.browser.ui.settings
 
 import android.widget.Toast
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,21 +14,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.sid.browser.BrowserStore
 import org.sid.browser.R
+import org.sid.browser.ui.SheetHeader
+import org.sid.browser.ui.SheetList
+import org.sid.browser.ui.SheetRow
+import org.sid.browser.ui.SheetSpinner
+import org.sid.browser.ui.SheetText
+import org.sid.browser.ui.SidSheet
+import org.sid.browser.ui.SiteFav
+import org.sid.browser.ui.rememberSheetState
+import org.sid.browser.ui.sid
 import uniffi.sid_mobile.MobileDevice
 import uniffi.sid_mobile.SyncException
 import uniffi.sid_mobile.displayHost
@@ -93,7 +88,6 @@ private fun failureText(result: SendResult): Int = when (result) {
 }
 
 /** "Send to device": pick one of the person's other devices and send it the page. Only when sync is on. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SendToDeviceSheet(store: BrowserStore, title: String, address: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -103,6 +97,7 @@ internal fun SendToDeviceSheet(store: BrowserStore, title: String, address: Stri
     }
     var sendingTo by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<SendResult?>(null) }
+    val sheet = rememberSheetState()
 
     val send: (MobileDevice) -> Unit = { device ->
         if (sendingTo == null) {
@@ -115,7 +110,7 @@ internal fun SendToDeviceSheet(store: BrowserStore, title: String, address: Stri
                 sendingTo = null
                 if (result == SendResult.Sent) {
                     Toast.makeText(context, sentMessage, Toast.LENGTH_SHORT).show()
-                    onDismiss()
+                    sheet.dismiss()
                 } else {
                     failure = result
                 }
@@ -123,81 +118,63 @@ internal fun SendToDeviceSheet(store: BrowserStore, title: String, address: Stri
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Text(
-                text = stringResource(R.string.sync_send_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .semantics { heading() },
-            )
-            Text(
-                text = title.ifEmpty { displayHost(address).ifEmpty { address } },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            when (val state = devices) {
-                DevicesState.Loading -> Box(
-                    Modifier.fillMaxWidth().padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator() }
-                DevicesState.SignedOut -> Explanation(stringResource(R.string.sync_send_not_signed_in))
-                is DevicesState.Ready ->
-                    if (state.devices.isEmpty()) {
-                        Explanation(stringResource(R.string.sync_send_no_devices))
-                    } else {
+    val host = displayHost(address)
+    val page = title.ifEmpty { host.ifEmpty { address } }
+    val heading = stringResource(R.string.sync_send_title)
+    SidSheet(onDismiss = onDismiss, label = heading, state = sheet) {
+        SheetHeader(title = heading, subtitle = page, leading = { SiteFav(host = host, label = page) })
+        when (val state = devices) {
+            DevicesState.Loading -> Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                SheetSpinner(size = 24.dp)
+            }
+            DevicesState.SignedOut -> Explanation(stringResource(R.string.sync_send_not_signed_in))
+            is DevicesState.Ready ->
+                if (state.devices.isEmpty()) {
+                    Explanation(stringResource(R.string.sync_send_no_devices))
+                } else {
+                    SheetList {
                         state.devices.forEach { device ->
-                            DeviceRow(
-                                device = device,
-                                sending = sendingTo == device.id,
-                                enabled = sendingTo == null,
-                                onClick = { send(device) },
-                            )
+                            row {
+                                DeviceRow(
+                                    device = device,
+                                    sending = sendingTo == device.id,
+                                    enabled = sendingTo == null || sendingTo == device.id,
+                                    onClick = { send(device) },
+                                )
+                            }
                         }
                     }
-            }
-            failure?.let { result ->
-                Text(
-                    text = stringResource(failureText(result)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
+                }
+        }
+        failure?.let { result ->
+            SheetText(
+                text = stringResource(failureText(result)),
+                size = 13f,
+                modifier = Modifier.padding(start = 4.dp, top = 10.dp, end = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                color = sid.danger,
+                lineHeight = 1.5f,
+            )
         }
     }
 }
 
+/** What the sheet says when there is nothing to pick: not signed in, or no other device. */
 @Composable
 private fun Explanation(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-    )
+    SheetText(text, 14f, Modifier.padding(horizontal = 4.dp, vertical = 8.dp), color = sid.muted, lineHeight = 1.55f)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** A device of the list: its name, what kind it is under it, and a turning ring while the page goes to it. */
 @Composable
 private fun DeviceRow(device: MobileDevice, sending: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val kind = kindLabel(device.kind)
     val unknownName = stringResource(R.string.sync_device_unknown_name)
-    val name = device.name.ifEmpty { unknownName }
-    val kindText: @Composable () -> Unit = { if (kind != null) Text(stringResource(kind)) }
-    val progress: @Composable () -> Unit = {
-        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-    }
-    ListItem(
-        headlineContent = { Text(name) },
-        supportingContent = if (kind == null) null else kindText,
-        trailingContent = if (sending) progress else null,
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+    SheetRow(
+        label = device.name.ifEmpty { unknownName },
+        icon = if (device.kind == "desktop") "desktop" else "phone",
+        small = kind?.let { stringResource(it) },
+        enabled = enabled,
+        trailing = if (sending) ({ SheetSpinner() }) else null,
+        onClick = onClick,
     )
 }

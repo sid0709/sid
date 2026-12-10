@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 다시 그린 설정 화면이 더한 낱말: 주소창, 테마, 글자 크기에 대한 디자인의 표현. 모든 이름은 settings_ui_로 시작한다. -->
+<resources>
+    <string name="settings_ui_theme_system">시스템</string>
+
+    <string name="settings_ui_bar_heading">주소창 위치</string>
+    <string name="settings_ui_bar_bottom">하단 (추천)</string>
+    <string name="settings_ui_bar_top">상단</string>
+    <string name="settings_ui_bar_hint">한 손으로 쓸 때 엄지가 닿는 아래쪽이 편해요. 입력창이 아래에 있으면 제안 목록도 아래에서 위로 쌓여요.</string>
+    <string name="settings_ui_screen_heading">화면</string>
+
+    <string name="settings_ui_text_size_default">글자 크기 기본값</string>
+    <string name="settings_ui_text_smaller">작게</string>
+    <string name="settings_ui_text_larger">크게</string>
+    <string name="settings_ui_step_smaller">A−</string>
+    <string name="settings_ui_step_larger">A+</string>
+</resources>

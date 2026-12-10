@@ -2,11 +2,14 @@ package org.sid.browser
 
 /** One row under the address bar. Plain Kotlin so the ordering can be tested on the JVM. */
 internal sealed interface SuggestionRow {
-    /** What was typed: opened as an address, or searched for. */
-    data class Typed(val text: String, val opensAddress: Boolean) : SuggestionRow
+    /** What was typed: opened as an address, or searched for with the engine called [engineName] (empty when unknown). */
+    data class Typed(val text: String, val opensAddress: Boolean, val engineName: String = "") : SuggestionRow
 
-    /** The answer to a sum or a unit conversion. */
-    data class Answer(val sum: String, val result: String) : SuggestionRow
+    /** The answer to a sum or a unit conversion: [sum] reads "2+2 = 4" and [result] is "4". */
+    data class Answer(val sum: String, val result: String) : SuggestionRow {
+        /** The sum without its answer, "2+2 =", the line above the answer. */
+        val question: String get() = sum.removeSuffix(result).trimEnd()
+    }
 
     /** A bookmark or a visited page. */
     data class Page(val title: String, val host: String, val address: String, val bookmark: Boolean) : SuggestionRow
@@ -35,11 +38,12 @@ internal object SuggestionRows {
         tabs: List<SuggestionRow.Tab>,
         engine: List<String>,
         limit: Int = LIMIT,
+        engineName: String = "",
     ): List<SuggestionRow> {
         val text = typed.trim()
         if (text.isEmpty()) return emptyList()
         val rows = ArrayList<SuggestionRow>()
-        rows += SuggestionRow.Typed(text, opensAddress)
+        rows += SuggestionRow.Typed(text, opensAddress, engineName)
         rows += answers
         val seenPages = HashSet<String>()
         for (page in pages) if (seenPages.add(page.address)) rows += page

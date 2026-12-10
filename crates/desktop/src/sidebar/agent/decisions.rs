@@ -32,6 +32,10 @@ const OPENAI_MODEL: &str = "gpt-6-luna";
 const PICTURE_SIDE: u32 = 1200;
 const SMALLER_PICTURE_SIDE: u32 = 1024;
 const MAX_ERROR_TEXT: usize = 300;
+/// How long one request of a check of the screen is waited for. A check answers in about a second; one that has
+/// waited this long is not slow but stuck, and the run goes on without it (the harness turns its checks off after a
+/// failure) in place of waiting out the transport's two minutes, as many times as it tries.
+const CHECK_LIMIT: Duration = Duration::from_secs(30);
 
 /// A second request is sent when the first has not answered by `hedge_after`, and the call is
 /// given up at `deadline`.
@@ -74,7 +78,7 @@ impl Decisions {
             },
             bearer: provider.bearer(),
             model: model.into(),
-            transport: Arc::new(UreqTransport::default()),
+            transport: Arc::new(UreqTransport::with_timeout(CHECK_LIMIT)),
             bound: None,
         }
     }
@@ -136,7 +140,8 @@ impl Decisions {
             Some(bound) => self.hedged(bound, body),
             None => {
                 let mut attempts = 0;
-                let got = recover::with_retries(
+                let got = recover::with_retries_unless_slow(
+                    recover::SLOW_ATTEMPT,
                     || {
                         attempts += 1;
                         self.one_try(&body)

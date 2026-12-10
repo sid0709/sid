@@ -135,6 +135,13 @@ const SHAPES: &[(&str, (f32, &str))] = &[
             r#"<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>"#,
         ),
     ),
+    (
+        "timer",
+        (
+            2.,
+            r#"<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3.5h5"/>"#,
+        ),
+    ),
     ("external", (2.4, r#"<path d="M8 16L16 8M9.5 8H16v6.5"/>"#)),
     (
         "arrow-up-right-bold",

@@ -23,6 +23,7 @@
     <key>UIBackgroundModes</key>
     <array>
         <string>fetch</string>
+        <string>audio</string>
     </array>
     <key>CFBundleURLTypes</key>
     <array>
@@ -64,9 +65,13 @@
     <key>LSSupportsOpeningDocumentsInPlace</key>
     <true/>
     <key>NSCameraUsageDescription</key>
-    <string>Websites you allow can use the camera.</string>
+    <string>Websites you allow, and Sid's code scanner, can use the camera.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Websites you allow can use the microphone.</string>
+    <string>Websites you allow, and Sid's voice search, can use the microphone.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Sid turns what you say into the words of a search.</string>
+    <key>NSFaceIDUsageDescription</key>
+    <string>Sid uses Face ID to open locked private tabs and to fill in saved passwords, addresses and cards.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>Websites you allow can use your location.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Shown for a moment before the first Compose frame. The in-app theme (system, light, dark) is applied by Compose. -->
-    <color name="sid_window_background">#FFFBFE</color>
+    <color name="sid_window_background">#EEF1F7</color>
 
     <!-- A platform theme: no Material Components library is used. Bar colours are transparent because the
          activity draws edge to edge (enableEdgeToEdge sets the icon colours of the bars). -->

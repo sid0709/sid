@@ -1,0 +1,164 @@
+{
+  "strings": {
+    "ios_rd_enter": {
+      "en": "Reader view",
+      "ko": "리더 보기"
+    },
+    "ios_rd_exit": {
+      "en": "Exit reader view",
+      "ko": "리더 보기 끝내기"
+    },
+    "ios_rd_unavailable": {
+      "en": "Reader view isn't available for this page.",
+      "ko": "이 페이지는 리더 보기를 사용할 수 없습니다."
+    },
+    "ios_rd_looks": {
+      "en": "Text and colours",
+      "ko": "글자와 색상"
+    },
+    "ios_rd_close": {
+      "en": "Close reader view",
+      "ko": "리더 보기 닫기"
+    },
+    "ios_rd_settings_heading": {
+      "en": "Reading",
+      "ko": "읽기"
+    },
+    "ios_rd_theme": {
+      "en": "Reader colours",
+      "ko": "리더 색상"
+    },
+    "ios_rd_theme_auto": {
+      "en": "Auto",
+      "ko": "자동"
+    },
+    "ios_rd_theme_light": {
+      "en": "Light",
+      "ko": "밝게"
+    },
+    "ios_rd_theme_sepia": {
+      "en": "Sepia",
+      "ko": "세피아"
+    },
+    "ios_rd_theme_dark": {
+      "en": "Dark",
+      "ko": "어둡게"
+    },
+    "ios_rd_font": {
+      "en": "Reader letters",
+      "ko": "리더 글꼴"
+    },
+    "ios_rd_font_sans": {
+      "en": "Sans",
+      "ko": "고딕"
+    },
+    "ios_rd_font_serif": {
+      "en": "Serif",
+      "ko": "명조"
+    },
+    "ios_rd_size": {
+      "en": "Reader text size",
+      "ko": "리더 글자 크기"
+    },
+    "ios_ra_start": {
+      "en": "Read aloud",
+      "ko": "소리 내어 읽기"
+    },
+    "ios_ra_stop": {
+      "en": "Stop reading",
+      "ko": "읽기 중지"
+    },
+    "ios_ra_play": {
+      "en": "Play",
+      "ko": "재생"
+    },
+    "ios_ra_pause": {
+      "en": "Pause",
+      "ko": "일시정지"
+    },
+    "ios_ra_previous": {
+      "en": "Previous paragraph",
+      "ko": "이전 문단"
+    },
+    "ios_ra_next": {
+      "en": "Next paragraph",
+      "ko": "다음 문단"
+    },
+    "ios_ra_speed": {
+      "en": "Speed %1$s",
+      "ko": "속도 %1$s"
+    },
+    "ios_ra_unavailable": {
+      "en": "There is no text to read on this page.",
+      "ko": "이 페이지에는 읽을 텍스트가 없습니다."
+    },
+    "ios_tr_translate": {
+      "en": "Translate page",
+      "ko": "페이지 번역"
+    },
+    "ios_tr_show_original": {
+      "en": "Show original",
+      "ko": "원문 보기"
+    },
+    "ios_tr_unknown": {
+      "en": "Sid couldn't tell what language this page is in.",
+      "ko": "이 페이지의 언어를 알 수 없습니다."
+    },
+    "ios_tr_same": {
+      "en": "This page is already in %1$s.",
+      "ko": "이 페이지는 이미 %1$s입니다."
+    },
+    "ios_tr_failed": {
+      "en": "The page couldn't be translated.",
+      "ko": "페이지를 번역하지 못했습니다."
+    },
+    "ios_tr_offer": {
+      "en": "Translate this page to %1$s?",
+      "ko": "이 페이지를 %1$s(으)로 번역할까요?"
+    },
+    "ios_tr_translate_short": {
+      "en": "Translate",
+      "ko": "번역"
+    },
+    "ios_tr_working": {
+      "en": "Translating…",
+      "ko": "번역 중…"
+    },
+    "ios_tr_done": {
+      "en": "Translated from %1$s",
+      "ko": "%1$s에서 번역됨"
+    },
+    "ios_tr_original": {
+      "en": "Original",
+      "ko": "원문"
+    },
+    "ios_tr_not_now": {
+      "en": "Not now",
+      "ko": "나중에"
+    },
+    "ios_tr_never_site": {
+      "en": "Never offer for this site",
+      "ko": "이 사이트에서는 묻지 않기"
+    },
+    "ios_tr_more": {
+      "en": "More",
+      "ko": "더 보기"
+    },
+    "ios_tr_offer_title": {
+      "en": "Offer to translate pages",
+      "ko": "페이지 번역 제안"
+    },
+    "ios_tr_offer_summary": {
+      "en": "Asks when a page is in a language other than your device's. Translation happens on your device.",
+      "ko": "페이지가 기기의 언어와 다르면 번역할지 묻습니다. 번역은 기기에서 이루어집니다."
+    },
+    "ios_tr_never_title": {
+      "en": "Sites without offers",
+      "ko": "번역을 제안하지 않는 사이트"
+    },
+    "ios_tr_never_summary": {
+      "en": "Sites: %1$d · Tap to offer translation on them again",
+      "ko": "사이트 %1$d개 · 눌러서 다시 제안받기"
+    }
+  }
+}

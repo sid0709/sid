@@ -88,6 +88,7 @@ pub struct Profile {
     pub history: Vec<Link>,
     pub reading_list: Vec<Link>,
     pub shortcuts: Vec<Link>,
+    /// The workspaces after the built-in Main, which is always there, in order.
     pub workspaces: Vec<String>,
     pub horizontal_tabs: bool,
     pub show_full_urls: bool,
@@ -138,7 +139,7 @@ impl Default for Profile {
             reading_list: Vec::new(),
             shortcuts: Vec::new(),
             workspaces: Vec::new(),
-            horizontal_tabs: false,
+            horizontal_tabs: true,
             show_full_urls: false,
             hide_tabs: false,
             collapse_tabs: false,

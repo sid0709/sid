@@ -100,5 +100,17 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- The agent home as a design demo (sample data, no logic). It opens from the Agent chip of the tab switcher,
+             or with `adb shell am start -n org.sid.browser/.agent.AgentDemoActivity`. It has no launcher icon, so
+             running the app (from Android Studio too) always starts the browser. -->
+        <activity
+            android:name=".agent.AgentDemoActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|locale|layoutDirection|fontScale|colorMode"
+            android:exported="true"
+            android:label="@string/agent_demo_label"
+            android:taskAffinity="org.sid.browser.agentdemo"
+            android:theme="@style/Theme.Sid"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

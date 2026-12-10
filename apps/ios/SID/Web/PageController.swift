@@ -27,6 +27,9 @@ final class PageController: NSObject, ObservableObject {
     /// The visit that was recorded for the page and the title it had then.
     var visitAddress: String?
     var visitTitle = ""
+    /// Told whenever the person scrolls the page: where it is now and was before, how much of it shows, how tall it is
+    /// (points from the top of the page). The screen hides its bars by it.
+    var onScroll: ((_ y: CGFloat, _ previousY: CGFloat, _ viewport: CGFloat, _ content: CGFloat) -> Void)?
 
     private var observations: [NSKeyValueObservation] = []
     private let refreshControl = UIRefreshControl()
@@ -69,7 +72,38 @@ final class PageController: NSObject, ObservableObject {
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor [weak self] in self?.updateProgress() }
             },
+            // The offset changes on the main thread, as often as the screen draws while the page is touched.
+            webView.scrollView.observe(\.contentOffset, options: [.old, .new]) { [weak self] scroll, change in
+                guard let old = change.oldValue, let new = change.newValue else { return }
+                MainActor.assumeIsolated { self?.scrolled(scroll, from: old, to: new) }
+            },
         ]
+    }
+
+    private func scrolled(_ scroll: UIScrollView, from old: CGPoint, to new: CGPoint) {
+        guard let onScroll else { return }
+        let inset = scroll.adjustedContentInset
+        let viewport = scroll.bounds.height - inset.top - inset.bottom
+        onScroll(new.y + inset.top, old.y + inset.top, viewport, scroll.contentSize.height)
+    }
+
+    /// The colours around the page: what shows behind it when it is pulled past its ends (`ground`), and the pull-to-refresh
+    /// spinner (`accent`). The screen sets them from the look in force, so they follow it.
+    func setLook(ground: UIColor, accent: UIColor) {
+        webView.underPageBackgroundColor = ground
+        refreshControl.tintColor = accent
+    }
+
+    /// The room the bars take over the page, at its top and its foot: the page's content starts below the top one and ends
+    /// above the other, and scrolls under them. A page that is at its top stays at its top as the room changes.
+    func setInsets(top: CGFloat, bottom: CGFloat) {
+        let scroll = webView.scrollView
+        let old = scroll.contentInset
+        guard abs(old.top - top) > 0.5 || abs(old.bottom - bottom) > 0.5 else { return }
+        let atTop = scroll.contentOffset.y <= -old.top + 1
+        scroll.contentInset = UIEdgeInsets(top: top, left: 0, bottom: bottom, right: 0)
+        scroll.verticalScrollIndicatorInsets = scroll.contentInset
+        if atTop { scroll.contentOffset.y = -top }
     }
 
     private func webViewChanged() {
@@ -153,7 +187,7 @@ final class PageController: NSObject, ObservableObject {
             guard let self, let json = result as? String, let target = LinkHitTest.target(json, isPrivate: isPrivate) else {
                 return
             }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            sidHaptic(.medium)
             host?.longPress(self, target: target)
         }
     }
@@ -206,6 +240,12 @@ extension PageController: WKNavigationDelegate {
         }
         if scheme == "about" {
             decisionHandler(address == "about:blank" ? .allow : .cancel, preferences)
+            return
+        }
+        // A link with a name to a file the page made itself (`blob:`, `data:`) is a download, where the page's own script
+        // (see `BlobScript`) did not take it first.
+        if scheme == "blob" || scheme == "data", action.shouldPerformDownload {
+            decisionHandler(.download, preferences)
             return
         }
         guard scheme == "http" || scheme == "https" else {

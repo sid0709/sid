@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words only the restyled library pages use, next to strings_library.xml. Names start with library_. -->
+<resources>
+    <!-- History: the two days that have a name; every other day is headed by its date. -->
+    <string name="library_history_today">Today</string>
+    <string name="library_history_yesterday">Yesterday</string>
+</resources>

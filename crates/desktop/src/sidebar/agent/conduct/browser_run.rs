@@ -2,27 +2,35 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::Ordering,
-        mpsc::{Receiver, RecvTimeoutError},
+        mpsc::{Receiver, RecvTimeoutError, TryRecvError},
     },
     time::{Duration, SystemTime},
 };
 
 use sid_harness::{
-    grants, kept,
+    grants,
+    intake::Sheet,
+    kept,
     lookup::{Draft, Online},
     milestones::Milestones,
     observe::without_fragment,
-    run::{Agent, Config, Step},
+    ports::Model,
+    run::{Agent, Config, Question, Step},
     task::Task,
     thread::{Carried, Via},
+    tools::ToolPort,
     trace,
 };
 
 use crate::locale::phrase;
 
+use crate::agent_settings::Engine;
+
 use super::super::{
     browser::TabBrowser,
     search::{self, DRAFT_WAIT},
+    tools::has_connected,
+    watch::{Watch, Watched},
 };
 use super::history::{Outcome, history_budget};
 use super::{Chat, DraftNote, Event, Job, RunOptions, Window, allowed_phrase, check, run};
@@ -41,6 +49,9 @@ pub(in crate::sidebar::agent) struct Journey {
     drafting: Option<Drafting>,
     /// Where the run started, which a draft's page must be on to be opened.
     start_url: Option<String>,
+    /// Whether the run starts on the page the person has open, as it is (`Sheet::stays`): its start
+    /// is that page, which is not opened again.
+    pub(super) stays: bool,
     looks: u32,
     /// The last page looked at: its address and title.
     pub page: (String, String),
@@ -54,6 +65,10 @@ pub(in crate::sidebar::agent) struct Journey {
     keeping: Option<(PathBuf, String)>,
     /// The tokens a scheduled run may still use, when it is one.
     pub tokens_left: Option<u64>,
+    /// The request being read into what it asks for, on a thread of its own, for a run that did not wait for it (the run on the connected
+    /// apps: a model that thinks takes 15 to 35 seconds, and the run has work to begin on): it is told to the run when it is read
+    /// (`apply_sheet`).
+    pub(in crate::sidebar::agent) sheet: Option<Receiver<Result<Sheet, String>>>,
 }
 
 impl Journey {
@@ -62,6 +77,32 @@ impl Journey {
             drafting,
             ..Self::default()
         }
+    }
+
+    /// Takes the request's sheet when it is read (`sheet`) and tells it to the run, as what its end is checked against; and gives the question
+    /// for the writes the request asks for, when it asks for any: asked once, as the run goes on reading. Nothing while the request is
+    /// still being read.
+    pub(in crate::sidebar::agent) fn apply_sheet(
+        &mut self,
+        agent: &Agent,
+        run: &str,
+        tools: &dyn ToolPort,
+    ) -> Option<Question> {
+        let read = match self.sheet.as_ref()?.try_recv() {
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => {
+                self.sheet = None;
+                return None;
+            }
+            Ok(read) => read,
+        };
+        self.sheet = None;
+        if let Ok(sheet) = read
+            && agent.apply_checks(run, &sheet).is_err()
+        {
+            return None;
+        }
+        agent.offer_tool_grant(run, tools).ok().flatten()
     }
 
     /// Keeps each yes the person gave to a question that asked leave, for the next run on its
@@ -169,6 +210,7 @@ pub(super) fn browse(
     } = leg;
     let cancelled = &*window.cancelled;
     let mut browser = TabBrowser::new(window.events.clone(), window.cancelled.clone())
+        .with_tabs(task.tabs)
         .with_vault(job.kit.clone())
         .reading_only(job.options.settings.read_only)
         .with_gate(
@@ -183,8 +225,10 @@ pub(super) fn browse(
         .as_ref()
         .map(|unattended| unattended.limits.tokens);
     // A run that goes on with the chat works on the page as it is when it already shows where the
-    // run starts: opening it again would lose what was typed on it.
+    // run starts: opening it again would lose what was typed on it. So does a run that starts on the
+    // page the person has open.
     if let Some(url) = &task.start_url
+        && !journey.stays
         && (task.conversation.trim().is_empty() || !browser.shows(url))
         && let Err(error) = browser.open(url)
     {
@@ -197,11 +241,23 @@ pub(super) fn browse(
     if !task.milestones.is_empty() {
         let _ = window.events.send(Event::Plan(Milestones::with_tools(
             &task.milestones,
-            !task.tools.is_empty(),
+            has_connected(&task.tools),
         )));
     }
-    let agent = agent(&job.options, &model, folder);
+    let watch = Watch {
+        events: window.events.clone(),
+        cancelled: window.cancelled.clone(),
+    };
+    let agent = agent(&job.options, &model, folder, &watch);
     let id = agent.start(task, job.options.profile.clone());
+    // What the request writes with the connected tools is asked once, now, and not at the first write: the run goes on reading while the
+    // card waits, and by the time it writes the person has most likely answered (a run was held 15 minutes at its first write, with nothing
+    // left to read, for a person who was at another task). A run that nobody watches is not asked: its calls wait as they did.
+    if job.options.unattended.is_none()
+        && let Ok(Some(offer)) = agent.offer_tool_grant(&id, &job.tools)
+    {
+        let _ = window.events.send(Event::Question(offer));
+    }
     let result = run(
         &agent,
         &id,
@@ -234,7 +290,7 @@ pub(super) fn browse(
 }
 
 /// The harness as the reference runner sets it up, with the models chosen in Settings.
-fn agent(options: &RunOptions, model: &str, folder: &Path) -> Agent {
+fn agent(options: &RunOptions, model: &str, folder: &Path, watch: &Watch) -> Agent {
     let config = Config {
         history_tokens: history_budget(model),
         // Nobody is there to answer a scheduled run's question for a detail; and it has a clock.
@@ -245,7 +301,11 @@ fn agent(options: &RunOptions, model: &str, folder: &Path) -> Agent {
             .map(|unattended| Duration::from_secs(unattended.limits.minutes * 60)),
         ..Config::default()
     };
-    let mut agent = Agent::new(config, Box::new(options.client(model)))
+    // The models that plan a step are the ones the run waits on: the panel says how long they take, and a Stop is heard
+    // while they are asked (`watch.rs`).
+    let watched =
+        |engine: Engine| -> Box<dyn Model + Send + Sync> { Box::new(Watched::new(engine, watch)) };
+    let mut agent = Agent::new(config, watched(options.driver(model)))
         .with_trace_dir(folder)
         .with_decider(options.decider());
     if let Some(writer) = options.summary().filter(|writer| *writer != model) {
@@ -255,7 +315,7 @@ fn agent(options: &RunOptions, model: &str, folder: &Path) -> Agent {
         agent = agent.with_planner(Box::new(options.client(planner)));
     }
     if let Some(stronger) = options.escalation().filter(|stronger| stronger != model) {
-        agent = agent.with_escalation(Box::new(options.client(&stronger)));
+        agent = agent.with_escalation(watched(options.client(&stronger)));
     }
     agent
 }

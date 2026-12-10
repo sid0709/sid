@@ -102,6 +102,7 @@ impl Runtime {
             host::macos::install_quit_handler()?;
         }
 
+        let bridge = crate::cdp_bridge::Bridge::new();
         let ready = Arc::new(AtomicBool::new(false));
         let default_network = ProfileNetwork::default();
         let mut app = SidApp::new(ready.clone(), preferences, default_network.clone());
@@ -115,16 +116,10 @@ impl Runtime {
             external_message_pump: i32::from(cfg!(target_os = "macos")),
             command_line_args_disabled: 1,
             persist_session_cookies: 1,
-            // Off unless Sid was started with SID_REMOTE_DEBUGGING_PORT; Chromium listens on the
-            // loopback only.
-            remote_debugging_port: browser_core::remote_debugging_port().map_or(0, i32::from),
+            // Off unless Sid was started with SID_REMOTE_DEBUGGING_PORT; on the loopback only.
+            remote_debugging_port: bridge.chromium_port(),
             ..Default::default()
         };
-        if let Some(port @ 1..) = browser_core::remote_debugging_port() {
-            eprintln!(
-                "Sid: remote debugging is on at 127.0.0.1:{port} (SID_REMOTE_DEBUGGING_PORT)"
-            );
-        }
         if initialize(
             Some(args.main.as_main_args()),
             Some(&settings),
@@ -139,6 +134,7 @@ impl Runtime {
         }
         #[cfg(target_os = "macos")]
         host::macos::arm_quit();
+        bridge.serve();
         Ok(Self(Rc::new(RuntimeState {
             ready,
             root,
@@ -363,7 +359,7 @@ wrap_app! {
             };
             append_automation_switches(command_line);
             // Only the command-line setting distinguishes an ephemeral port from disabled.
-            if browser_core::remote_debugging_port() == Some(0) {
+            if browser_core::remote_debugging_port() == Some(0) && crate::cdp_bridge::raw() {
                 command_line.append_switch_with_value(
                     Some(&CefString::from("remote-debugging-port")),
                     Some(&CefString::from("0")),

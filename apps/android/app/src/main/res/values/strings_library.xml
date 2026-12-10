@@ -50,7 +50,6 @@
     <string name="library_history_empty_message">Pages you visit show up here. Private tabs are never saved.</string>
     <string name="library_history_no_results">No matching pages</string>
     <string name="library_history_earlier">Earlier</string>
-    <string name="library_history_detail">%1$s · %2$s</string>
     <string name="library_history_clear">Clear history</string>
     <string name="library_history_clear_message">Visits in the time range you choose are removed from this device.</string>
     <string name="library_history_clear_hour">Last hour</string>

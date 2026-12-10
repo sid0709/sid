@@ -35,6 +35,7 @@ extension BrowserStore: PageHost {
         page.visitAddress = nil
         page.visitTitle = ""
         if url != page.errorAddress { clearCertificateRefusal(page.tabID) }
+        reading.pageStarted(page)
         pageChanged(page)
     }
 
@@ -42,6 +43,7 @@ extension BrowserStore: PageHost {
         guard live(page) else { return }
         page.lastUpgrade = nil
         pageChanged(page)
+        reading.pageFinished(page)
         let address = page.webView.url?.absoluteString ?? url
         // A private tab leaves no visit, and an error page is not one.
         guard !page.isPrivate, page.errorAddress == nil, isWebPage(address: address) else { return }
@@ -77,6 +79,7 @@ extension BrowserStore: PageHost {
         let controller = page.webView.configuration.userContentController
         controller.removeAllContentRuleLists()
         if wanted { ruleLists.forEach { controller.add($0) } }
+        tools.addCookieRules(to: controller)
         page.blockingApplied = wanted
         page.rulesRevision = currentRuleRevision
     }

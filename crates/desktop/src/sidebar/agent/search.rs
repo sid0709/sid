@@ -10,7 +10,6 @@ use std::{
 
 use sid_harness::{
     lookup::{self, Online},
-    model::clip_text,
     openrouter::OpenRouter,
     page::squeeze,
     ports::Hit,
@@ -25,8 +24,6 @@ pub(super) const SEARCH_WAIT: Duration = Duration::from_secs(8);
 pub(super) const DRAFT_WAIT: Duration = Duration::from_secs(8);
 /// The least time between two showings of the answer as it is written.
 const STREAM_EVERY: Duration = Duration::from_millis(100);
-/// The most characters of a page's text one line of the search's results keeps.
-const RESULT_TEXT_CHARS: usize = 300;
 /// The search engines a run may begin on, as how their addresses take a query.
 const ENGINES: &[(&str, &str)] = &[
     ("google.", "/search"),
@@ -128,9 +125,10 @@ fn searched(pages: Vec<(String, String)>) -> super::Note {
     super::Note { text, detail }
 }
 
-/// One page the search found, as the model is told of it.
+/// One page the search found, as the model is told of it: the text the search took from the page, whole (a line kept the first 300
+/// characters of it, which left out what the search had found there).
 pub(super) fn result_line(hit: &Hit) -> String {
-    let words = clip_text(&squeeze(&hit.text), RESULT_TEXT_CHARS);
+    let words = squeeze(&hit.text);
     let title = match hit.title.trim() {
         "" => "(no title)",
         title => title,
@@ -272,6 +270,27 @@ mod tests {
             result_line(&hits[0]),
             "t (https://reviews.example/library): some words"
         );
+    }
+
+    #[test]
+    fn what_the_search_found_in_a_page_is_told_whole() {
+        let long = hit("https://a.example/page");
+        let words = "price 1299 ".repeat(400);
+        let long = Hit {
+            text: format!("  {words}\n\n end "),
+            ..long
+        };
+        let told = result_line(&long);
+        assert!(
+            told.starts_with("t (https://a.example/page): price 1299"),
+            "{told}"
+        );
+        assert!(
+            told.ends_with("price 1299 end"),
+            "{}",
+            &told[told.len() - 40..]
+        );
+        assert!(told.chars().count() > 4000);
     }
 
     #[test]

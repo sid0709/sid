@@ -18,6 +18,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         }
         "Summarize the key facts on this page." => "이 페이지의 핵심 내용을 요약해 주세요.",
         "No previous chats" => "이전 대화가 없습니다",
+        "That chat could not be read." => "그 대화를 읽을 수 없습니다.",
+        "Saving the agent’s logs to Downloads…" => {
+            "에이전트 로그를 다운로드 폴더에 저장하는 중…"
+        }
+        "Logs saved to {}" => "로그를 {}에 저장했습니다",
+        "The logs could not be saved: {}" => "로그를 저장할 수 없습니다: {}",
         "Continue" => "계속",
         // What it asks before it does something.
         "Allow this call" => "이번 호출 허용",
@@ -257,6 +263,11 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         // What the run does on the page.
         "Opening a page" => "페이지를 여는 중",
         "Going back" => "뒤로 가는 중",
+        "Going forward" => "앞으로 가는 중",
+        "Reloading" => "새로고침하는 중",
+        "Stopping" => "로딩을 멈추는 중",
+        "Finding in the page" => "페이지에서 찾는 중",
+        "Using the signed-in session" => "로그인된 세션을 사용하는 중",
         "Scrolling" => "스크롤하는 중",
         "Typing into the page" => "페이지에 입력하는 중",
         "Using the keyboard" => "키보드를 사용하는 중",
@@ -281,6 +292,53 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "The page is still loading." => "페이지를 아직 로드하는 중입니다.",
         "Chromium reported an empty viewport." => "Chromium이 빈 뷰포트를 보고했습니다.",
         "The page changed during observation." => "관찰하는 동안 페이지가 바뀌었습니다.",
+        // A model that is slow to answer or does not: the panel's header while it is waited for, the line that says it
+        // failed, and what the person is told when the run ends on it.
+        "Waiting for {} · {} s" => "{} 모델 응답 대기 중 · {}초",
+        "{} did not answer in time." => "{} 모델이 제때 응답하지 않았습니다.",
+        "{} could not be reached. Check the network." => {
+            "{} 모델에 연결할 수 없습니다. 네트워크를 확인하세요."
+        }
+        "The provider of {} asked Sid to slow down." => {
+            "{} 모델의 제공자가 요청 속도를 늦춰 달라고 했습니다."
+        }
+        "The provider of {} failed on its side." => "{} 모델의 제공자 쪽에서 오류가 발생했습니다.",
+        "The conversation is too long for {}." => "대화가 {} 모델이 처리하기에 너무 깁니다.",
+        "{} could not answer: {}" => "{} 모델이 응답할 수 없습니다: {}",
+        "The model did not answer in time, so the run stopped. The page is as the run left it: ask again to go on, or choose another model in Settings." => {
+            "모델이 제때 응답하지 않아 실행이 중지되었습니다. 페이지는 실행이 남긴 상태 그대로입니다. 다시 요청하면 이어서 진행하고, 설정에서 다른 모델을 고를 수도 있습니다."
+        }
+        "The model could not be reached, so the run stopped. Check the network, then ask again to go on." => {
+            "모델에 연결할 수 없어 실행이 중지되었습니다. 네트워크를 확인한 뒤 다시 요청하면 이어서 진행합니다."
+        }
+        "The model's provider is limiting requests, so the run stopped. Wait a little, then ask again to go on." => {
+            "모델 제공자가 요청을 제한하고 있어 실행이 중지되었습니다. 잠시 기다린 뒤 다시 요청하면 이어서 진행합니다."
+        }
+        // The model list of a plan: its efforts, and what it runs.
+        "Thinking effort" => "추론 강도",
+        "The agent's models run on your {} plan. Your {} key, {}, checks the screen, and runs everything when you stop using the plan." => {
+            "에이전트의 모델은 {} 플랜으로 실행됩니다. {} 키({})는 화면을 확인하는 데 쓰이고, 플랜 사용을 멈추면 모든 호출에 쓰입니다."
+        }
+        "How much the model thinks before each step. More is slower and uses more of your plan." => {
+            "각 단계 전에 모델이 얼마나 깊이 생각할지 정합니다. 높을수록 느리고 플랜 사용량이 늘어납니다."
+        }
+        "Low" => "낮음",
+        "Medium" => "보통",
+        "High" => "높음",
+        "Extra high" => "매우 높음",
+        "Max" => "최대",
+        "Runs on your {} plan: no price per token." => {
+            "{} 플랜으로 실행됩니다. 토큰당 요금이 없습니다."
+        }
+        "Your {} plan runs {} until you pick one of its models above." => {
+            "{} 플랜은 위에서 모델을 고르기 전까지 {} 모델을 사용합니다."
+        }
+        "Your {} plan runs the model {} is set to until you pick one of its models above." => {
+            "{} 플랜은 위에서 모델을 고르기 전까지 {}에 설정된 모델을 사용합니다."
+        }
+        "The model's answer could not be read, so the run stopped. Ask again to go on, or choose another model in Settings." => {
+            "모델의 응답을 읽을 수 없어 실행이 중지되었습니다. 다시 요청하면 이어서 진행하고, 설정에서 다른 모델을 고를 수도 있습니다."
+        }
         // Said into the panel by code outside it (the windows' own stops, the tabs it is given,
         // the title of a picture it is asked to describe).
         "Describe image" => "이미지 설명",

@@ -27,6 +27,66 @@
       <key>other</key><string>Show tabs, %1$lld tabs open</string>
     </dict>
   </dict>
+  <key>ios_share_cleaned</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Sharing without %2$lld tracking parameter. The original had values like %1$@.</string>
+      <key>other</key><string>Sharing without %2$lld tracking parameters. The original had values like %1$@.</string>
+    </dict>
+  </dict>
+  <key>ios_tx_archive_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%1$lld archived tab</string>
+      <key>other</key><string>%1$lld archived tabs</string>
+    </dict>
+  </dict>
+  <key>ios_tx_archived_toast</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Closed %1$lld tab you had not used for a while. It is in the archive.</string>
+      <key>other</key><string>Closed %1$lld tabs you had not used for a while. They are in the archive.</string>
+    </dict>
+  </dict>
+  <key>ios_tx_group_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%1$lld tab</string>
+      <key>other</key><string>%1$lld tabs</string>
+    </dict>
+  </dict>
+  <key>ios_vault_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%1$lld saved</string>
+      <key>other</key><string>%1$lld saved</string>
+    </dict>
+  </dict>
   <key>library_downloads_clear_message</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -99,6 +159,18 @@
       <key>other</key><string>%1$lld requests blocked on this page</string>
     </dict>
   </dict>
+  <key>newtab_blocked_title</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>%1$lld thing blocked this session</string>
+      <key>other</key><string>%1$lld things blocked this session</string>
+    </dict>
+  </dict>
   <key>settings_shields_lists</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -121,6 +193,30 @@
       <key>NSStringFormatValueTypeKey</key><string>lld</string>
       <key>one</key><string>%lld saved decision</string>
       <key>other</key><string>%lld saved decisions</string>
+    </dict>
+  </dict>
+  <key>sheets_link_copy_cleaned</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Removes %1$lld tracking parameter when copying</string>
+      <key>other</key><string>Removes %1$lld tracking parameters when copying</string>
+    </dict>
+  </dict>
+  <key>sheets_share_cleaned</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>one</key><string>Sharing without %1$lld tracking parameter. The original had values like %2$@.</string>
+      <key>other</key><string>Sharing without %1$lld tracking parameters. The original had values like %2$@.</string>
     </dict>
   </dict>
   <key>tabs_close_all_message</key>

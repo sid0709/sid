@@ -34,6 +34,19 @@ pub(crate) struct Ending {
 }
 
 impl Chat {
+    /// The lines of the thread so far, for a file or a log.
+    pub(crate) fn snapshot(&self) -> Vec<Line> {
+        self.lock().lines.clone()
+    }
+
+    /// A chat taken up again from the lines a file kept.
+    pub(crate) fn restored(lines: Vec<Line>) -> Self {
+        Self(Arc::new(Mutex::new(Thread {
+            lines,
+            ..Thread::default()
+        })))
+    }
+
     pub(crate) fn render(&self) -> Rendered {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)

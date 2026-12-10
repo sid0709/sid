@@ -2,12 +2,14 @@ mod bookmark_editor;
 mod context;
 mod lasso;
 mod menus;
+mod openers;
 mod site;
 mod task_manager;
 use bookmark_editor::bookmark_editor;
 pub(crate) mod native;
 pub(crate) mod toolbar;
 
+pub(crate) use openers::Openers;
 pub(crate) use site::SitePage;
 
 use std::time::Duration;
@@ -63,6 +65,8 @@ pub(crate) enum Popup {
     AddFolder,
     AddFavorite,
     AddWorkspace,
+    /// Renames the workspace at this place in the list.
+    RenameWorkspace(usize),
     GroupTab(TabId),
     /// Renames the group the tab is in.
     RenameGroup(TabId),
@@ -105,6 +109,7 @@ impl Popup {
                 | Self::History
                 | Self::AddFavorite
                 | Self::AddWorkspace
+                | Self::RenameWorkspace(_)
                 | Self::GroupTab(_)
                 | Self::RenameGroup(_)
                 | Self::TabSearch
@@ -116,6 +121,15 @@ impl Popup {
     /// from them; the others open from the footer and sit above it.
     pub(crate) fn hangs_from_top(self) -> bool {
         matches!(self, Self::TabSearch | Self::TabGroups)
+    }
+
+    /// The panels of the sidebar that close when the window is pressed anywhere outside them,
+    /// which the others, with a button of their own to close them, do not yet.
+    pub(crate) fn closes_on_outside_press(self) -> bool {
+        matches!(
+            self,
+            Self::Workspaces | Self::AddWorkspace | Self::RenameWorkspace(_)
+        )
     }
 
     pub(crate) fn at_pointer(self) -> bool {
@@ -190,6 +204,9 @@ pub(crate) fn panel(
             Popup::RenameBookmark(..) => input(browser, "Rename Bookmark", "Save", palette, cx),
             Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
             Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
+            Popup::RenameWorkspace(_) => {
+                input(browser, "Rename Workspace", "Rename Workspace", palette, cx)
+            }
             Popup::GroupTab(_) => input(browser, "Tab Group", "Group Tab", palette, cx),
             Popup::RenameGroup(_) => input(browser, "Tab Group", "Rename Group", palette, cx),
             Popup::AddFavorite => input(browser, "Pin a Favorite", "Pin Address", palette, cx),
@@ -229,10 +246,11 @@ pub(crate) fn panel(
         })
         .on_mouse_down_out(
             cx.listener(move |view, event: &gpui::MouseDownEvent, window, cx| {
-                if popup.at_pointer()
-                    && event.button == gpui::MouseButton::Left
-                    && view.popup == Some(popup)
-                {
+                // A press on the button that opened a panel is that button's click, which closes it.
+                let outside = popup.at_pointer()
+                    || (popup.closes_on_outside_press()
+                        && !view.popup_openers.on(popup, event.position));
+                if outside && event.button == gpui::MouseButton::Left && view.popup == Some(popup) {
                     view.close_popup(window, cx);
                 }
             }),

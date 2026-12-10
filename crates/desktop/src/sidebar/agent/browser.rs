@@ -1,4 +1,7 @@
 mod actions;
+mod markdown;
+mod profile;
+mod research;
 mod unattended;
 mod vault;
 
@@ -50,6 +53,9 @@ pub(super) struct TabBrowser {
     last_document: Option<(String, String)>,
     waiting_for_document: bool,
     layout_revision: u64,
+    tabs: bool,
+    pages_read: Vec<sid_harness::observe::ReadPage>,
+    started: time::OffsetDateTime,
     pub(super) survey_focus: Vec<f64>,
     /// What the run was handed of the person's vault.
     kit: Kit,
@@ -72,12 +78,29 @@ impl TabBrowser {
             last_document: None,
             waiting_for_document: false,
             layout_revision: 0,
+            tabs: false,
+            pages_read: Vec::new(),
+            started: time::OffsetDateTime::now_utc(),
             survey_focus: Vec::new(),
             kit: Kit::default(),
             holding: false,
             read_only: false,
             gate: None,
         }
+    }
+
+    pub(super) fn with_tabs(mut self, tabs: bool) -> Self {
+        self.tabs = tabs;
+        self
+    }
+
+    fn reset_page(&mut self) {
+        self.world = None;
+        self.observation = None;
+        self.last_cursor = None;
+        self.last_document = None;
+        self.waiting_for_document = false;
+        self.layout_revision = 0;
     }
 
     /// Runs only actions that read: no click, typing, key, choice, drag or upload.
@@ -125,12 +148,18 @@ impl TabBrowser {
     }
 
     fn call(&self, send: impl FnOnce(Sender<PageReply>) -> Event) -> PageReply {
+        self.call_for(send, Duration::from_secs(10))
+    }
+
+    /// [`Self::call`], waiting up to `wait` for the answer: a request over the network takes longer
+    /// than a page.
+    fn call_for(&self, send: impl FnOnce(Sender<PageReply>) -> Event, wait: Duration) -> PageReply {
         self.check()?;
         let (reply, result) = mpsc::channel();
         self.events
             .send(send(reply))
             .map_err(|_| "The browser window closed.".to_owned())?;
-        let mut deadline = Instant::now() + Duration::from_secs(10);
+        let mut deadline = Instant::now() + wait;
         loop {
             deadline += self.wait_for_unpause()?;
             match result.recv_timeout(Duration::from_millis(40)) {
@@ -360,6 +389,7 @@ impl TabBrowser {
             {
                 return Err(t("The page changed during observation.").into());
             }
+            self.fill_browser(&mut observation);
             Ok(observation)
         })();
         if let Ok(look) = &result {

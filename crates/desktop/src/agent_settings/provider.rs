@@ -44,6 +44,10 @@ pub(crate) struct ProviderConfig {
     server: Option<String>,
     /// A plan of the person's, run through its own program in place of a key.
     subscription: Option<Subscription>,
+    /// The key the person keeps beside the plan. The plan's program runs the models that drive and answer; this key serves
+    /// what a key's provider is made for: the decision model that checks the screen, which answers in a second and is asked
+    /// at every step, where a program that starts for each call takes seconds and spends the plan's allowance.
+    keyed: Option<Box<ProviderConfig>>,
 }
 
 impl ProviderConfig {
@@ -72,6 +76,7 @@ impl ProviderConfig {
                 key,
                 server: None,
                 subscription: None,
+                keyed: None,
             })
         })
     }
@@ -83,7 +88,21 @@ impl ProviderConfig {
             key: Zeroizing::new(String::new()),
             server: None,
             subscription: Some(subscription),
+            keyed: None,
         }
+    }
+
+    /// The same, with the key the person keeps beside the plan, when there is one.
+    pub(crate) fn with_key(mut self, keyed: Option<ProviderConfig>) -> Self {
+        self.keyed = keyed
+            .filter(|keyed| keyed.subscription.is_none() && keyed.server.is_none())
+            .map(Box::new);
+        self
+    }
+
+    /// The key kept beside the plan, for what only a key serves.
+    pub(crate) fn keyed(&self) -> Option<&ProviderConfig> {
+        self.keyed.as_deref()
     }
 
     /// The plan the calls run on, when they run on one and not on a key.
@@ -113,6 +132,7 @@ impl ProviderConfig {
             key: Zeroizing::new(key),
             server: Some(url.as_str().trim_end_matches('/').to_owned()),
             subscription: None,
+            keyed: None,
         })
     }
 
@@ -207,6 +227,42 @@ mod tests {
         assert_eq!(found.bearer().as_str(), "Bearer sk-env");
         let found = ProviderConfig::choose(&kept, |_| Some("  ".to_owned())).unwrap();
         assert_eq!(found.bearer().as_str(), "Bearer sk-file-openai");
+    }
+
+    #[test]
+    fn a_plan_keeps_the_key_beside_it_for_what_a_key_serves() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join(".env");
+        model_key::keep(Some("sk-or-kept"), KeyProvider::OpenRouter, &file).unwrap();
+        let kept = model_key::kept(&file);
+        let key = ProviderConfig::choose(&kept, |_| None);
+        let plan = ProviderConfig::plan(Subscription::Claude).with_key(key);
+        // The plan runs the models, and the key is there beside it.
+        assert_eq!(plan.subscription(), Some(Subscription::Claude));
+        assert_eq!(
+            plan.keyed().map(|keyed| keyed.provider),
+            Some(KeyProvider::OpenRouter)
+        );
+        assert_eq!(
+            plan.keyed().map(|keyed| keyed.bearer().to_string()),
+            Some("Bearer sk-or-kept".to_owned())
+        );
+        // No key kept, none beside the plan; a plan or a server is never taken for one.
+        assert!(ProviderConfig::plan(Subscription::Claude).keyed().is_none());
+        let not_a_key = ProviderConfig::plan(Subscription::ChatGpt);
+        assert!(
+            ProviderConfig::plan(Subscription::Claude)
+                .with_key(Some(not_a_key))
+                .keyed()
+                .is_none()
+        );
+        let server = ProviderConfig::local("http://localhost:11434/v1").unwrap();
+        assert!(
+            ProviderConfig::plan(Subscription::Claude)
+                .with_key(Some(server))
+                .keyed()
+                .is_none()
+        );
     }
 
     #[test]

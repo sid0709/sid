@@ -285,3 +285,15 @@ fn a_place_selects_tabs_as_the_strip_shows_them() {
     assert!(tabs.activate_place(2));
     assert_eq!(tabs.active().unwrap().id, first);
 }
+
+#[test]
+fn tabs_of_a_workspace_that_is_gone_go_to_the_first() {
+    let mut tabs = Tabs::default();
+    let first = tabs.open("https://example.org/".into());
+    tabs.switch_workspace(2);
+    let second = tabs.open("https://example.com/".into());
+    tabs.fit_workspaces(1);
+    assert_eq!(tabs.workspace(), 0);
+    assert!(tabs.visible().any(|tab| tab.id == first));
+    assert!(tabs.visible().any(|tab| tab.id == second));
+}

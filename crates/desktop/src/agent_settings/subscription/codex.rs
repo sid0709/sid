@@ -179,6 +179,10 @@ fn failure(said: &str) -> Error {
         );
     }
     let text = clip(said);
+    // A prompt that is too long for the model is a kind of its own: the run shortens it and asks again (`run::model_step`).
+    if Error::says_prompt_too_long(said) {
+        return Error::new(ErrorKind::ContextWindow, text);
+    }
     if has(&["usage limit", "limit reached", "rate limit", "quota"]) {
         return Error::new(
             ErrorKind::BadRequest,
@@ -272,6 +276,13 @@ mod tests {
         assert_eq!(error.kind, ErrorKind::Server);
         let error = reply(&done("", "boom: 503", false), None).err().unwrap();
         assert!(error.is_retryable());
+    }
+
+    #[test]
+    fn a_context_that_is_too_long_is_a_kind_of_failure_of_its_own() {
+        let stream = r#"{"type":"turn.failed","error":{"message":"Codex ran out of room in the model's context window. Start a new thread or clear earlier history."}}"#;
+        let error = reply(&done(stream, "", false), None).err().unwrap();
+        assert_eq!(error.kind, ErrorKind::ContextWindow, "{error}");
     }
 
     #[test]

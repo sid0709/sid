@@ -16,14 +16,14 @@ use super::{
     status::{Login, Status},
 };
 
-/// How the harness's reasoning setting is asked of the program. It has no way to ask for none,
-/// so the least is asked, which is the nearest.
+/// How the harness's reasoning setting is asked of the program: any of the efforts it takes (`--effort`). It has no
+/// way to ask for none, so the least is asked, which is the nearest.
 pub(super) fn effort(reasoning: &str) -> &'static str {
-    match reasoning.trim() {
-        "medium" => "medium",
-        "high" => "high",
-        _ => "low",
-    }
+    let asked = reasoning.trim();
+    ["medium", "high", "xhigh", "max"]
+        .into_iter()
+        .find(|effort| *effort == asked)
+        .unwrap_or("low")
 }
 
 pub(super) fn arguments(model: Option<&str>, effort: &str, system_file: &Path) -> Vec<OsString> {
@@ -41,6 +41,8 @@ pub(super) fn arguments(model: Option<&str>, effort: &str, system_file: &Path) -
         "--output-format",
         "stream-json",
         "--verbose",
+        // The answer as it streams, many lines a second: a call that stops writing is seen to have stopped (`process::run`).
+        "--include-partial-messages",
         "--effort",
     ]
     .map(OsString::from)
@@ -71,6 +73,12 @@ pub(super) fn input(pieces: &[Piece]) -> Vec<u8> {
         json!({"type": "user", "message": {"role": "user", "content": content}}).to_string();
     line.push('\n');
     line.into_bytes()
+}
+
+/// Whether a line the program wrote is its `result` event: the answer is whole, and what it does
+/// after that is no part of the call (`process::run`).
+pub(super) fn answered(line: &str) -> bool {
+    serde_json::from_str::<Value>(line.trim()).is_ok_and(|event| event["type"] == "result")
 }
 
 /// Reads what the program wrote: its last `result` event.
@@ -158,6 +166,10 @@ fn failure(said: &str, status: Option<u64>) -> Error {
         );
     }
     let text = clip(said.trim());
+    // A prompt that is too long for the model is a kind of its own: the run shortens it and asks again (`run::model_step`).
+    if Error::says_prompt_too_long(said) {
+        return Error::new(ErrorKind::ContextWindow, text);
+    }
     if status == Some(429) || has(&["usage limit", "limit reached", "rate limit", "quota"]) {
         return Error::new(
             ErrorKind::BadRequest,
@@ -244,6 +256,16 @@ mod tests {
 "#;
 
     #[test]
+    fn only_the_result_event_says_the_program_has_answered() {
+        let lines: Vec<bool> = ANSWERED.lines().map(answered).collect();
+        assert_eq!(lines, [false, false, false, true]);
+        assert!(
+            !answered("{\"type\":\"result\""),
+            "a line cut short is not the answer"
+        );
+    }
+
+    #[test]
     fn the_answer_and_what_it_took_are_read_from_the_result() {
         let reply = reply(&done(ANSWERED, "", true)).unwrap();
         assert_eq!(reply.text, "```json\n{\"color\":\"red\"}\n```");
@@ -288,6 +310,21 @@ mod tests {
         assert!(reply(&done(busy, "", false)).err().unwrap().is_retryable());
     }
 
+    /// A prompt that is too long for the model was a failed request with nothing to be done, and so were the fold of the history and the
+    /// cut of an answer too long to take in, which a run does when the provider says so.
+    #[test]
+    fn a_prompt_that_is_too_long_is_a_kind_of_failure_of_its_own() {
+        let long = r#"{"type":"result","is_error":true,"api_error_status":400,"result":"Prompt is too long"}"#;
+        let error = reply(&done(long, "", true)).err().unwrap();
+        assert_eq!(error.kind, ErrorKind::ContextWindow, "{error}");
+        assert!(!error.is_retryable());
+        let api = r#"{"type":"result","is_error":true,"api_error_status":400,"result":"API Error: 400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 215000 tokens > 200000 maximum\"}}"}"#;
+        assert_eq!(reply(&done(api, "", true)).err().unwrap().kind, ErrorKind::ContextWindow);
+        // A refusal for another reason, and a plan's limit, are what they were.
+        let other = r#"{"type":"result","is_error":true,"api_error_status":400,"result":"Invalid request"}"#;
+        assert_eq!(reply(&done(other, "", true)).err().unwrap().kind, ErrorKind::BadRequest);
+    }
+
     #[test]
     fn a_program_that_wrote_no_result_is_read_by_its_error_stream() {
         let error = reply(&done("", "", false)).err().unwrap();
@@ -314,6 +351,7 @@ mod tests {
             "--disable-slash-commands",
             "--strict-mcp-config",
             "stream-json",
+            "--include-partial-messages",
         ] {
             assert!(
                 args.iter().any(|arg| arg == flag),
@@ -340,6 +378,9 @@ mod tests {
         assert_eq!(effort(""), "low");
         assert_eq!(effort("medium"), "medium");
         assert_eq!(effort("high"), "high");
+        assert_eq!(effort("xhigh"), "xhigh");
+        assert_eq!(effort(" max "), "max");
+        assert_eq!(effort("maximum"), "low");
     }
 
     #[test]

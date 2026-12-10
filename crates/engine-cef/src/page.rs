@@ -97,6 +97,15 @@ impl Page {
         reply: std::sync::mpsc::Sender<crate::PageReply>,
     ) {
         self.resume();
+        // While an agent works in the page, the requests its own scripts make of its site are kept (`automation::traffic`).
+        if let Some(host) = self.host() {
+            if self.dev_tools.is_none() {
+                self.dev_tools = crate::automation::DevTools::attach(&host);
+            }
+            if let Some(dev_tools) = &self.dev_tools {
+                dev_tools.watch(&host, &self.protocol_id);
+            }
+        }
         self.devtools(request, reply);
     }
 

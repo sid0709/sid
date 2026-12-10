@@ -64,6 +64,42 @@ pub(super) struct Fact {
     saved: String,
 }
 
+impl Ask {
+    /// The card as a line for the log: what was asked and whether it was answered. The answer
+    /// itself is the person's, and stays out.
+    pub(super) fn log_text(&self) -> String {
+        let state = match &self.state {
+            State::Open => "waiting for the person",
+            State::Answered(_) => "answered",
+            State::Skipped => "skipped",
+        };
+        format!("Question ({state}): {}", self.question.text)
+    }
+}
+
+impl Offer {
+    pub(super) fn log_text(&self) -> String {
+        format!(
+            "Offered to keep {} answer(s) in the vault",
+            self.answers.len()
+        )
+    }
+}
+
+impl Fact {
+    pub(super) fn log_text(&self) -> String {
+        format!(
+            "Yes or no ({}): {}",
+            if self.pressed {
+                "answered"
+            } else {
+                "waiting for the person"
+            },
+            self.question
+        )
+    }
+}
+
 /// Whether a question asks for a detail of the person's, which has a card with a box of its own.
 pub(super) fn asks_detail(question: &Question) -> bool {
     !question.about.is_empty() && !question.needs_decision()

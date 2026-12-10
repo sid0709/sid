@@ -78,6 +78,13 @@
 .check input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2px; }
 .picker-failure { flex: none; padding: 0 10px 6px; color: var(--amber); font-size: 10px; line-height: 13px; }
 .picker-line { flex: none; height: 1px; background: var(--line); }
+.picker-effort { display: flex; flex: none; align-items: center; gap: 4px; height: 34px; padding: 0 10px; font-size: 11px; }
+.picker-effort[hidden] { display: none; }
+.picker-effort .label { margin-right: 4px; color: var(--muted); }
+.picker-effort button { height: 20px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.picker-effort button:hover { background: var(--control); }
+.picker-effort button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-strong); font-weight: 500; }
+.picker-effort button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .picker-list { flex: 0 1 240px; height: 240px; min-height: 86px; overflow: auto; }
 .picker-row { position: relative; display: flex; gap: 16px; height: 43px; padding: 6px 10px 4px 8px; cursor: default; }
 .picker-row + .picker-row::before { content: ""; position: absolute; z-index: 1; top: -1px; right: 0; left: 8px; height: 1px; background: #0000001a; }

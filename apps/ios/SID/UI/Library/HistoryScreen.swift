@@ -1,21 +1,20 @@
 import SwiftUI
 
-/// The pages visited, newest first, grouped by day, with a search and a way to clear them. `onOpen` gets the address
-/// of the page that was chosen; the presenter closes the screen.
+/// The pages visited, newest first, grouped by day, with a search and a way to clear them. A visit is thrown away by
+/// pulling its row to the left, as in the design. `onOpen` gets the address of the page that was chosen; the presenter
+/// closes the screen.
 struct HistoryScreen: View {
     let onOpen: (String) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: BrowserStore
+    @StateObject private var overlays = LibraryOverlays()
     @State private var query = ""
     @State private var visits: [MobileVisit] = []
     /// `visits` under their days; made again whenever `visits` changes.
-    @State private var days: [HistoryDay] = []
+    @State private var rows: [HistoryRow] = []
     @State private var hasMore = false
     /// The query the rows on screen answer; nil until the first load is done.
     @State private var loadedQuery: String?
-    @State private var clearing = false
-    @State private var message: String?
 
     /// Rows read from the bridge at a time: the history holds up to 10,000 visits.
     private static let pageSize = 100
@@ -24,7 +23,7 @@ struct HistoryScreen: View {
 
     private struct LoadKey: Hashable {
         let version: Int
-        let query: String
+        let words: String
     }
 
     private var words: String {
@@ -32,111 +31,84 @@ struct HistoryScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                ForEach(days) { day in
-                    Section {
-                        ForEach(day.items) { item in
-                            row(item)
-                        }
-                    } header: {
-                        Text(day.title)
+        LibraryPage(
+            section: .history,
+            title: t("library_history_title"),
+            overlays: overlays,
+            search: LibrarySearch(text: $query, placeholder: t("library_history_search"))
+        ) {
+            LibraryHeaderButton(icon: "trash", label: t("library_history_clear"), action: askClear)
+        } content: {
+            content
+        }
+        .task(id: LoadKey(version: store.libraryVersion, words: words)) { await reload() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if rows.isEmpty {
+            if loadedQuery == words {
+                if words.isEmpty {
+                    LibraryEmpty(
+                        icon: "clock", title: t("library_history_empty_title"), message: t("library_history_empty_message")
+                    )
+                } else {
+                    LibraryEmpty(icon: "search", title: t("library_history_no_results"))
+                }
+            }
+        } else {
+            LibraryList {
+                ForEach(rows) { row in
+                    switch row {
+                    case .day(_, let label):
+                        LibraryDayHeading(label: label)
+                    case .visit(_, let visit, let time):
+                        VisitRow(
+                            visit: visit,
+                            time: time,
+                            onOpen: { onOpen(visit.address) },
+                            onDelete: {
+                                if store.library.removeVisit(address: visit.address) { store.libraryChanged() }
+                            },
+                            onMessage: overlays.showToast
+                        )
                     }
                 }
                 if hasMore {
                     // Shown only at the end of the list: reaching it loads the next page.
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                        Spacer()
-                    }
-                    .listRowSeparator(.hidden)
-                    .onAppear { loadMore() }
+                    LibraryLoadingMore()
+                        .onAppear { loadMore() }
                 }
-            }
-            .listStyle(.plain)
-            .overlay { emptyState }
-            .navigationTitle(t("library_history_title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: t("library_history_search"))
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        clearing = true
-                    } label: {
-                        Label(t("library_history_clear"), systemImage: "trash")
-                    }
-                    DoneButton { dismiss() }
-                }
-            }
-            .task(id: LoadKey(version: store.libraryVersion, query: words)) { await reload() }
-            .confirmationDialog(t("library_history_clear"), isPresented: $clearing, titleVisibility: .visible) {
-                Button(t("library_history_clear_hour"), role: .destructive) { clear(.hour) }
-                Button(t("library_history_clear_today"), role: .destructive) { clear(.today) }
-                Button(t("library_history_clear_all"), role: .destructive) { clear(.all) }
-                Button(t("common_cancel"), role: .cancel) {}
-            } message: {
-                Text(t("library_history_clear_message"))
-            }
-        }
-        .libraryMessage($message)
-    }
-
-    private func row(_ item: HistoryItem) -> some View {
-        let address = item.visit.address
-        let host = hostOrAddress(address)
-        return Button {
-            onOpen(address)
-        } label: {
-            PageRowLabel(
-                title: item.visit.title,
-                address: address,
-                detail: item.time.isEmpty ? host : t("library_history_detail", host, item.time),
-                systemImage: "clock"
-            )
-        }
-        .buttonStyle(.plain)
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button(role: .destructive) {
-                remove(address)
-            } label: {
-                Label(t("common_delete"), systemImage: "trash")
-            }
-        }
-        .contextMenu {
-            PageMenuItems(address: address, message: $message)
-            Divider()
-            Button(role: .destructive) {
-                remove(address)
-            } label: {
-                Label(t("common_delete"), systemImage: "trash")
             }
         }
     }
 
-    @ViewBuilder
-    private var emptyState: some View {
-        if visits.isEmpty && loadedQuery == words {
-            if words.isEmpty {
-                LibraryEmpty(
-                    title: t("library_history_empty_title"),
-                    message: t("library_history_empty_message"),
-                    systemImage: "clock"
+    // MARK: Clearing
+
+    /// Last hour, today or all of it: one choice, then Clear.
+    private func askClear() {
+        let title = t("library_history_clear")
+        overlays.open(
+            LibrarySheet(label: title) { close in
+                AnyView(
+                    ClearHistoryBody(title: title, message: t("library_history_clear_message"), close: close) { range in
+                        store.library.clearHistory(since: range.since())
+                        store.libraryChanged()
+                        overlays.showToast(t("library_history_cleared"))
+                    }
                 )
-            } else {
-                LibraryEmpty(title: t("library_history_no_results"), systemImage: "magnifyingglass")
             }
-        }
+        )
     }
 
-    // MARK: Loading and changes
+    // MARK: Loading
 
     /// Starts again from the newest visit when the words or the library change, keeping as many rows as were loaded.
+    /// Typing waits a moment before it searches; a change in the library under the words on screen shows at once, so
+    /// a visit thrown away does not come back for a moment.
     private func reload() async {
         let current = words
-        if !current.isEmpty {
+        if !current.isEmpty && loadedQuery != current {
             try? await Task.sleep(for: Self.searchDelay)
             if Task.isCancelled { return }
         }
@@ -157,16 +129,72 @@ struct HistoryScreen: View {
 
     private func show(_ list: [MobileVisit]) {
         visits = list
-        days = HistoryGrouping.group(list, earlier: t("library_history_earlier"))
+        let labels = DayLabels(
+            today: t("library_history_today"), yesterday: t("library_history_yesterday"), earlier: t("library_history_earlier")
+        )
+        rows = HistoryGrouping.group(list, labels: labels)
     }
+}
 
-    private func remove(_ address: String) {
-        if store.library.removeVisit(address: address) { store.libraryChanged() }
+private struct VisitRow: View {
+    let visit: MobileVisit
+    let time: String
+    let onOpen: () -> Void
+    let onDelete: () -> Void
+    let onMessage: (String) -> Void
+
+    var body: some View {
+        let title = visit.title.isEmpty ? visit.address : visit.title
+        let host = hostOrAddress(visit.address)
+        LibrarySwipeRow(identity: visit, onThrown: onDelete) {
+            LibraryRow(
+                onClick: onOpen,
+                endPadding: 6,
+                lead: { SiteFav(host: host) },
+                trailing: {
+                    if !time.isEmpty { LibraryRowMeta(time) }
+                    LibraryRowMenu(label: t("library_options_for", title)) { close in
+                        PageMenuItems(address: visit.address, close: close, onMessage: onMessage)
+                        LibraryPopDivider()
+                        LibraryPopItem(icon: "trash", label: t("common_delete"), danger: true) {
+                            close()
+                            onDelete()
+                        }
+                    }
+                }
+            ) {
+                LibraryRowTitle(title)
+                LibraryRowSub(host)
+            }
+        }
     }
+}
 
-    private func clear(_ range: HistoryClearRange) {
-        store.library.clearHistory(since: range.since())
-        store.libraryChanged()
-        message = t("library_history_cleared")
+/// What the clear-history sheet holds: the heading, the three ranges and the buttons. `onClear` gets the range once
+/// the sheet is on its way out.
+private struct ClearHistoryBody: View {
+    let title: String
+    let message: String
+    let close: () -> Void
+    let onClear: (HistoryClearRange) -> Void
+    @State private var range = HistoryClearRange.hour
+
+    var body: some View {
+        let ranges = HistoryClearRange.allCases
+        VStack(spacing: 0) {
+            LibrarySheetHeading(title: title, message: message)
+            LibraryChoiceList(
+                labels: ranges.map(\.label), selected: ranges.firstIndex(of: range) ?? 0
+            ) { range = ranges[$0] }
+            LibrarySheetButtons(
+                ok: t("common_clear"),
+                onOk: {
+                    close()
+                    onClear(range)
+                },
+                onCancel: close,
+                danger: true
+            )
+        }
     }
 }

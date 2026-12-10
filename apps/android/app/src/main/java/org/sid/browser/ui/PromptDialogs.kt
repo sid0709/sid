@@ -1,47 +1,66 @@
 package org.sid.browser.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.sid.browser.R
 import uniffi.sid_mobile.MobileDownloadWarning
 import uniffi.sid_mobile.MobilePermission
 
 /**
- * "example.org wants to use your camera": Allow or Block, and, when [canRemember] (never in a private tab),
- * a checkbox to keep the answer for the site. Closing the dialog any other way calls [onDismiss]; the caller
- * treats that as Block without remembering.
+ * The design's confirm sheet (`confirmSheet`): a title, the words in [body], then the button that does it and one that
+ * does not. Closing the sheet any other way (scrim, back button, a drag) calls [onDismiss]. Whichever button is pressed,
+ * the sheet slides away first and then its callback runs. [danger] draws the first button in the warning colour.
+ */
+@Composable
+internal fun ConfirmSheet(
+    title: String,
+    okLabel: String,
+    onOk: () -> Unit,
+    noLabel: String,
+    onNo: () -> Unit,
+    onDismiss: () -> Unit,
+    danger: Boolean = false,
+    body: @Composable ColumnScope.() -> Unit,
+) {
+    val sheet = rememberSheetState()
+    SidSheet(onDismiss = onDismiss, label = title, state = sheet) {
+        Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 6.dp)) {
+            SheetText(title, 20f, Modifier.semantics { heading() }, weight = 700, spacing = -.02f)
+            Spacer(Modifier.height(6.dp))
+            body()
+        }
+        Spacer(Modifier.height(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetButton(okLabel, onClick = { sheet.dismiss(then = onOk) }, kind = if (danger) SheetButtonKind.Danger else SheetButtonKind.Primary)
+            SheetButton(noLabel, onClick = { sheet.dismiss(then = onNo) })
+        }
+    }
+}
+
+/** The words of a confirm sheet: muted, with the design's loose line spacing. */
+@Composable
+private fun ConfirmText(text: String, danger: Boolean = false) {
+    SheetText(text, 14f, color = if (danger) sid.danger else sid.muted, lineHeight = 1.55f)
+}
+
+/**
+ * "example.org wants to use your camera": Allow or Block, and, when [canRemember] (never in a private tab), a switch to keep
+ * the answer for the site. Closing the sheet any other way calls [onDismiss]; the caller treats that as Block without
+ * remembering.
  */
 @Composable
 internal fun PermissionPromptDialog(
@@ -55,53 +74,28 @@ internal fun PermissionPromptDialog(
     val ordered = permissions.distinct().sortedBy { it.ordinal }
     val keep = canRemember && rememberChoice
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            val first = ordered.firstOrNull()
-            if (first != null) {
-                Icon(imageVector = permissionIcon(first), contentDescription = null)
-            }
-        },
-        title = { Text(stringResource(R.string.prompt_permission_title)) },
-        text = {
-            Column {
-                Text(text = permissionMessage(host, ordered), style = MaterialTheme.typography.bodyLarge)
-                if (canRemember) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .toggleable(
-                                value = rememberChoice,
-                                role = Role.Checkbox,
-                                onValueChange = { rememberChoice = it },
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = rememberChoice, onCheckedChange = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.prompt_permission_remember),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+    ConfirmSheet(
+        title = stringResource(R.string.prompt_permission_title),
+        okLabel = stringResource(R.string.common_allow),
+        onOk = { onDecision(true, keep) },
+        noLabel = stringResource(R.string.common_block),
+        onNo = { onDecision(false, keep) },
+        onDismiss = onDismiss,
+    ) {
+        ConfirmText(permissionMessage(host, ordered))
+        if (canRemember) {
+            Spacer(Modifier.height(14.dp))
+            SheetList {
+                row {
+                    SheetSwitchRow(
+                        label = stringResource(R.string.prompt_permission_remember),
+                        checked = rememberChoice,
+                        onToggle = { rememberChoice = !rememberChoice },
+                    )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onDecision(true, keep) }) { Text(stringResource(R.string.common_allow)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { onDecision(false, keep) }) { Text(stringResource(R.string.common_block)) }
-        },
-    )
-}
-
-private fun permissionIcon(permission: MobilePermission): ImageVector = when (permission) {
-    MobilePermission.CAMERA -> Icons.Filled.CameraAlt
-    MobilePermission.MICROPHONE -> Icons.Filled.Mic
-    MobilePermission.LOCATION -> Icons.Filled.LocationOn
+        }
+    }
 }
 
 private fun permissionName(permission: MobilePermission): Int = when (permission) {
@@ -124,8 +118,8 @@ private fun permissionMessage(host: String, permissions: List<MobilePermission>)
 }
 
 /**
- * Asks before a download that desktop browsers also ask about. The safe choice, Cancel, is the filled button; for a
- * dangerous file the Download button is drawn in the error colour.
+ * Asks before a download that desktop browsers also ask about. A dangerous file draws the Download button in the warning
+ * colour and the warning in it too.
  */
 @Composable
 internal fun DownloadWarningDialog(
@@ -140,44 +134,33 @@ internal fun DownloadWarningDialog(
         MobileDownloadWarning.DANGEROUS -> R.string.prompt_download_dangerous
         MobileDownloadWarning.INSECURE -> R.string.prompt_download_insecure
     }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        icon = { Icon(imageVector = Icons.Filled.Warning, contentDescription = null) },
-        title = { Text(stringResource(R.string.prompt_download_title)) },
-        text = {
-            Column {
-                Text(
-                    text = fileName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (host.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.prompt_download_from, host),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(text = stringResource(message), style = MaterialTheme.typography.bodyMedium)
-            }
-        },
-        confirmButton = {
-            Button(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDownload,
-                colors = if (dangerous) {
-                    ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                } else {
-                    ButtonDefaults.textButtonColors()
-                },
-            ) { Text(stringResource(R.string.prompt_download_confirm)) }
-        },
-    )
+    ConfirmSheet(
+        title = stringResource(R.string.prompt_download_title),
+        okLabel = stringResource(R.string.prompt_download_confirm),
+        onOk = onDownload,
+        noLabel = stringResource(R.string.common_cancel),
+        onNo = onCancel,
+        onDismiss = onCancel,
+        danger = dangerous,
+    ) {
+        SheetText(fileName, 14f, weight = 700, lineHeight = 1.55f, maxLines = 2)
+        if (host.isNotEmpty()) ConfirmText(stringResource(R.string.prompt_download_from, host))
+        Spacer(Modifier.height(8.dp))
+        ConfirmText(stringResource(message), danger = dangerous)
+    }
+}
+
+/** Asks before the bookmarks of a file another app handed over are added. */
+@Composable
+internal fun ImportBookmarksSheet(name: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    ConfirmSheet(
+        title = stringResource(R.string.browser_import_title),
+        okLabel = stringResource(R.string.browser_import_confirm),
+        onOk = onConfirm,
+        noLabel = stringResource(R.string.common_cancel),
+        onNo = onCancel,
+        onDismiss = onCancel,
+    ) {
+        ConfirmText(stringResource(R.string.browser_import_message, name))
+    }
 }

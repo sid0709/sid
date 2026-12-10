@@ -247,6 +247,12 @@ impl BrowserWindow {
             };
             match event {
                 Event::TabChanged => self.selection_changed(window, cx),
+                Event::TabPreload(tab, address) => self.preload_agent_tab(tab, &address, window, cx),
+                Event::ResearchPreload(pages) => {
+                    for (tab, address) in pages {
+                        self.preload_link(tab, &address, window);
+                    }
+                }
                 Event::Progress(text) | Event::Action(text) => {
                     if let Some(home) = &self.agent {
                         home.update(cx, |home, cx| home.live_progress(text, cx));
@@ -349,6 +355,9 @@ impl BrowserWindow {
                     self.finish_full_agent(result, window, cx);
                     break;
                 }
+                // A slow model call. The sidebar shows this in its header. The mission
+                // already says what it is doing, and this must not abort the app.
+                Event::Status(_) => {}
                 _ => unreachable!("browser events are handled by the run"),
             }
         }
@@ -363,7 +372,7 @@ impl BrowserWindow {
         if let Some(run) = self.full_run.take() {
             let elapsed = run.elapsed();
             let tab = run.tab;
-            run.cleanup(&mut self.engine);
+            run.cleanup(&mut self.engine, &mut self.tabs);
             self.engine.release_background(tab);
             let outcome = match &result {
                 Ok(_) => browser_core::RunOutcome::Completed,

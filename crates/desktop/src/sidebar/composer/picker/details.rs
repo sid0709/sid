@@ -1,7 +1,7 @@
 use gpui::{Div, FontWeight, SharedString, Window, div, prelude::*, px, rgb};
 
 use crate::{
-    agent_settings::CatalogModel,
+    agent_settings::{CatalogModel, Subscription},
     icons::icon,
     lively::Palette,
     locale::{phrase, t},
@@ -36,14 +36,23 @@ pub(super) fn modalities(inputs: &[String], palette: Palette) -> Div {
     )
 }
 
-/// Everything known about one model: what it reads and writes, its size, and each price.
-pub(super) fn facts(model: &CatalogModel, palette: Palette, window: &Window) -> Div {
+/// Everything known about one model: what it reads and writes, its size, and each price. On a plan the efforts are those
+/// the plan's program takes (not those the provider lists for the model), and there is no price per token.
+pub(super) fn facts(
+    model: &CatalogModel,
+    plan: Option<Subscription>,
+    palette: Palette,
+    window: &Window,
+) -> Div {
     let yes = |on: bool| if on { t("yes") } else { t("no") };
     let inputs = model.inputs.join(", ");
     let outputs = model.outputs.join(", ");
     let context = fact_value(&model.context);
     let max_output = fact_value(&model.max_output);
-    let reasoning = fact_value(&model.reasoning);
+    let reasoning = match plan {
+        Some(plan) => plan.efforts().join(", "),
+        None => fact_value(&model.reasoning),
+    };
     let rows = [
         (t("Reads"), inputs.as_str()),
         (t("Writes"), outputs.as_str()),
@@ -80,19 +89,24 @@ pub(super) fn facts(model: &CatalogModel, palette: Palette, window: &Window) -> 
                     ),
             )
         })
-        .child(grid(&rows, palette, window))
-        .child(
-            div()
-                .text_size(px(11.))
-                .line_height(px(14.))
-                .font_weight(FontWeight::BOLD)
-                .child(t("Price")),
-        )
-        .child(priced(&model.prices));
-    for (threshold, prices) in &model.tiers {
+        .child(grid(&rows, palette, window));
+    if let Some(plan) = plan {
+        detail = detail.child(caption(plan.price_note(), palette));
+    } else {
         detail = detail
-            .child(caption(threshold_words(threshold), palette).font_weight(FontWeight::BOLD))
-            .child(priced(prices));
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .line_height(px(14.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(t("Price")),
+            )
+            .child(priced(&model.prices));
+        for (threshold, prices) in &model.tiers {
+            detail = detail
+                .child(caption(threshold_words(threshold), palette).font_weight(FontWeight::BOLD))
+                .child(priced(prices));
+        }
     }
     detail.when(!model.summary.is_empty(), |detail| {
         detail.child(caption(model.summary.clone(), palette))
@@ -129,6 +143,11 @@ fn threshold_words(text: &str) -> String {
 
 pub(super) fn unlisted(id: &str, palette: Palette) -> Div {
     detail().child(headline(id, t(UNLISTED), 4., palette))
+}
+
+/// What a plan runs while the model the settings name is of another company, as the picker says it under the list.
+pub(super) fn plan_runs(plan: Subscription, palette: Palette) -> Div {
+    detail().child(caption(plan.standard_note(), palette))
 }
 
 fn detail() -> Div {

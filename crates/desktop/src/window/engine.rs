@@ -98,6 +98,9 @@ impl BrowserWindow {
                 }
                 EngineEvent::PageMenu(id, menu) => self.page_menu_event(id, menu, window, cx),
                 EngineEvent::OpenTab(source, address) => {
+                    if !self.tabs.iter().any(|tab| tab.id == source) {
+                        continue;
+                    }
                     if self.parallel_popup(source, None, &address)
                         || self.scheduled_popup(source, None, &address)
                     {
@@ -117,6 +120,9 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::OpenLink(source, address, target) => {
+                    if !self.tabs.iter().any(|tab| tab.id == source) {
+                        continue;
+                    }
                     if !self.parallel_popup(source, None, &address)
                         && !self.scheduled_popup(source, None, &address)
                     {
@@ -243,6 +249,7 @@ impl BrowserWindow {
         self.poll_page_bridge(window, cx);
         self.poll_download_drag(window, cx);
         self.poll_gestures(window, cx);
+        self.close_panel_for_page_press(window, cx);
         self.check_private_lock(cx);
         let hide_primary = self.full_agent
             || self.private_lock.locked()
@@ -327,6 +334,10 @@ impl BrowserWindow {
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
                 runs.owns(id)
+                    || self.sidebar.owns_tab(id)
+                    || self.sidebar.research_owns(id)
+                    || self.full_run.as_ref().is_some_and(|run| run.owns(id))
+                    || self.full_run.as_ref().is_some_and(|run| run.research_owns(id))
                     || self
                         .tabs
                         .iter()
@@ -341,6 +352,9 @@ impl BrowserWindow {
         self.poll_scheduled(window, cx);
         self.poll_parallel_runs(cx);
         self.poll_agent(window, cx);
+        if self.sidebar.tick() {
+            cx.notify();
+        }
         self.sync_lasso_watch(window, cx);
         #[cfg(target_os = "linux")]
         {

@@ -26,13 +26,15 @@ internal class AccountHttp : MobileAccountTransport {
 
     private val local = remote.newBuilder()
         .proxy(Proxy.NO_PROXY)
-        .dns { host ->
-            if (isLocalName(host)) {
-                listOf(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), InetAddress.getLoopbackAddress()).distinct()
-            } else {
-                Dns.SYSTEM.lookup(host)
-            }
-        }
+        // OkHttp 4's Dns is a plain interface (a fun interface only from 5.0), so a lambda does not convert.
+        .dns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> =
+                if (isLocalName(hostname)) {
+                    listOf(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), InetAddress.getLoopbackAddress()).distinct()
+                } else {
+                    Dns.SYSTEM.lookup(hostname)
+                }
+        })
         .build()
 
     override fun request(request: MobileAccountRequest): MobileAccountResponse {
