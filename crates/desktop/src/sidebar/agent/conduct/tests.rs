@@ -106,7 +106,8 @@ impl sid_harness::ports::Model for Quiet {
 /// long to wait for before beginning: the run begins, and the request is told to it when it is read, with the question for what it writes
 /// asked then and only once.
 #[test]
-fn a_request_read_while_the_run_went_on_is_told_to_it_and_the_question_for_its_writes_is_asked_once() {
+fn a_request_read_while_the_run_went_on_is_told_to_it_and_the_question_for_its_writes_is_asked_once()
+ {
     let (sent, got) = mpsc::channel();
     let mut journey = Journey::default();
     journey.sheet = Some(got);

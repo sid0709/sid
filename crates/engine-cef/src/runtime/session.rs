@@ -22,4 +22,20 @@ impl Engine {
             }
         }
     }
+
+    /// The profile's cookies for a session script, values included. The tab needs no page: its
+    /// container is enough, and the profile's own storage when it has none.
+    pub fn session_cookies(&mut self, id: TabId, reply: Sender<PageReply>) {
+        match self.page_context(id) {
+            Ok(Some((context, _))) => crate::cookies::session(&context, reply),
+            Ok(None) => {
+                let _ = reply.send(Err("The browser is still starting.".into()));
+            }
+            Err(error) => {
+                let _ = reply.send(Err(format!(
+                    "The profile's cookie store is not reachable. {error}"
+                )));
+            }
+        }
+    }
 }

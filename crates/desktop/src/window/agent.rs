@@ -355,6 +355,9 @@ impl BrowserWindow {
                     self.finish_full_agent(result, window, cx);
                     break;
                 }
+                // A slow model call. The sidebar shows this in its header. The mission
+                // already says what it is doing, and this must not abort the app.
+                Event::Status(_) => {}
                 _ => unreachable!("browser events are handled by the run"),
             }
         }

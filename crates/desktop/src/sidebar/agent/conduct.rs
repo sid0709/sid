@@ -13,8 +13,8 @@ pub(super) use browser_run::{DraftPage, Journey};
 pub(super) use unattended::{conduct_unattended, prepare_folder};
 
 use browser_run::{Drafting, Leg, browse};
-use steps::{check, note, read, tell, wait_for};
 use history::{COMPACT_WAIT, Outcome, conversation_for_browser, run_folder, summarize};
+use steps::{check, note, read, tell, wait_for};
 
 use std::{
     path::PathBuf,

@@ -170,7 +170,16 @@ fn step_of<'a>(action: &'a Action, address: Option<&'a str>) -> Option<Step<'a>>
         Kind::Scroll { .. } => Step::Scroll,
         Kind::Hover { .. } => Step::Hover,
         Kind::Read => Step::Read,
-        Kind::Back => Step::Back,
+        Kind::Back | Kind::Forward | Kind::Reload { .. } | Kind::Stop | Kind::Find { .. } => {
+            Step::Read
+        }
+        Kind::Eval { source, .. } => {
+            if sid_harness::repl::writes(source) {
+                Step::Type
+            } else {
+                Step::Read
+            }
+        }
         Kind::Navigate { url } => Step::Navigate {
             url: address.unwrap_or(url),
         },

@@ -71,6 +71,8 @@ pub(crate) enum Command {
 
 pub(crate) enum Event {
     Page(PageRequest, Sender<PageReply>),
+    /// The profile's cookies for a session script. The tab in front needs no page.
+    SessionCookies(Sender<PageReply>),
     Navigate(NavigationCommand, Sender<PageReply>),
     Tabs(Sender<PageReply>),
     TabAction(Kind, Sender<PageReply>),
@@ -338,6 +340,7 @@ impl Run {
                 let _ = reply.send(serde_json::to_value(list).map_err(|error| error.to_string()));
             }
             Event::TabAction(kind, reply) => return self.tab_action(kind, reply, engine, tabs),
+            Event::SessionCookies(reply) => engine.session_cookies(self.tab, reply),
             Event::Page(PageRequest::Frame, reply) => {
                 if let Some(reason) = self.load_failure.take() {
                     let _ = reply.send(Ok(json!({ "loadFailure": reason })));
@@ -384,13 +387,21 @@ impl Run {
                 engine.agent_request(self.tab, request, reply);
             }
             Event::Navigate(command, reply) => {
-                if matches!(command, NavigationCommand::Back)
-                    && tabs
-                        .iter()
-                        .find(|tab| tab.id == self.tab)
-                        .is_none_or(|tab| !tab.navigation.can_go_back)
-                {
-                    let _ = reply.send(Err("The tab has no page to go back to.".into()));
+                let tab = tabs.iter().find(|tab| tab.id == self.tab);
+                let blocked = match &command {
+                    NavigationCommand::Back => tab.is_none_or(|tab| !tab.navigation.can_go_back),
+                    NavigationCommand::Forward => {
+                        tab.is_none_or(|tab| !tab.navigation.can_go_forward)
+                    }
+                    _ => false,
+                };
+                if blocked {
+                    let why = if matches!(command, NavigationCommand::Forward) {
+                        "The tab has no page to go forward to."
+                    } else {
+                        "The tab has no page to go back to."
+                    };
+                    let _ = reply.send(Err(why.into()));
                     return None;
                 }
                 self.load_failure = None;
@@ -403,7 +414,12 @@ impl Run {
                     let _ = reply.send(Ok(json!({})));
                     return Some(Event::TabChanged);
                 } else {
-                    let _ = reply.send(Err("The tab has no page to go back to.".into()));
+                    let why = match &command {
+                        NavigationCommand::Forward => "The tab has no page to go forward to.",
+                        NavigationCommand::Back => "The tab has no page to go back to.",
+                        _ => "The tab could not run that browser command.",
+                    };
+                    let _ = reply.send(Err(why.into()));
                 }
             }
             Event::CursorWorld(world) => self.cursor_world = Some(world),

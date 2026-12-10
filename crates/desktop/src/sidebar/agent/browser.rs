@@ -1,5 +1,6 @@
 mod actions;
 mod markdown;
+mod profile;
 mod research;
 mod unattended;
 mod vault;
@@ -319,7 +320,7 @@ impl TabBrowser {
                 page_height: 600.,
                 ..Viewport::default()
             };
-            return Ok(Observation {
+            let mut observation = Observation {
                 url: NEW_TAB.into(),
                 title: "Sid start page".into(),
                 viewport,
@@ -331,7 +332,9 @@ impl TabBrowser {
                         x: 10., y: 45., w: 450., h: 30., ..PageNode::default() },
                 ] }),
                 ..Observation::default()
-            });
+            };
+            self.fill_browser(&mut observation);
+            return Ok(observation);
         }
         let loader = frame["frameTree"]["frame"]["loaderId"]
             .as_str()
@@ -382,6 +385,7 @@ impl TabBrowser {
             {
                 return Err(t("The page changed during observation.").into());
             }
+            self.fill_browser(&mut observation);
             Ok(observation)
         })();
         if let Ok(look) = &result {

@@ -281,8 +281,15 @@ mod tests {
             ..long
         };
         let told = result_line(&long);
-        assert!(told.starts_with("t (https://a.example/page): price 1299"), "{told}");
-        assert!(told.ends_with("price 1299 end"), "{}", &told[told.len() - 40..]);
+        assert!(
+            told.starts_with("t (https://a.example/page): price 1299"),
+            "{told}"
+        );
+        assert!(
+            told.ends_with("price 1299 end"),
+            "{}",
+            &told[told.len() - 40..]
+        );
         assert!(told.chars().count() > 4000);
     }
 

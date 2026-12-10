@@ -17,8 +17,8 @@ use sid_harness::{
     ports::Model,
     run::{Agent, Config, Question, Step},
     task::Task,
-    tools::ToolPort,
     thread::{Carried, Via},
+    tools::ToolPort,
     trace,
 };
 

@@ -159,6 +159,44 @@ impl TabBrowser {
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
             }
+            Kind::Forward => {
+                self.call(|reply| Event::Navigate(NavigationCommand::Forward, reply))?;
+                self.waiting_for_document = true;
+                self.wait(Duration::from_millis(320))?;
+                return Ok(String::new());
+            }
+            Kind::Reload { hard } => {
+                let command = if *hard {
+                    NavigationCommand::ReloadIgnoringCache
+                } else {
+                    NavigationCommand::Reload
+                };
+                self.call(|reply| Event::Navigate(command, reply))?;
+                self.waiting_for_document = true;
+                self.wait(Duration::from_millis(320))?;
+                return Ok(String::new());
+            }
+            Kind::Stop => {
+                self.call(|reply| Event::Navigate(NavigationCommand::Stop, reply))?;
+                return Ok(String::new());
+            }
+            Kind::Find { text, next } => {
+                self.call(|reply| {
+                    Event::Navigate(
+                        NavigationCommand::Find {
+                            text: text.clone(),
+                            forward: true,
+                            next: *next,
+                        },
+                        reply,
+                    )
+                })?;
+                return Ok(format!("Looking for {text:?}."));
+            }
+            Kind::Eval { origin, source } => {
+                let cookies = self.profile_cookies()?;
+                return sid_harness::repl::run(origin, source, &cookies);
+            }
             Kind::Search { query } => {
                 let mut url = url::Url::parse("https://www.google.com/search")
                     .map_err(|err| err.to_string())?;
@@ -347,7 +385,9 @@ impl TabBrowser {
                     .as_ref()
                     .ok_or_else(|| "No target was provided to read.".to_owned())?;
                 let read = self.evaluate(PageRequest::Read(world, target.id))?;
-                let text = read.as_str().or_else(|| read["text"].as_str())
+                let text = read
+                    .as_str()
+                    .or_else(|| read["text"].as_str())
                     .ok_or_else(|| "The text is no longer on the page.".to_owned())?;
                 return Ok(match read["href"].as_str().and_then(web_address) {
                     Some(url) => format!("{text} — destination {url}"),
@@ -370,6 +410,9 @@ const READ_ONLY: &str = "not run: the person set the agent to Read only, so it m
 
 /// Whether an action could change a page or send something: Read only runs none of these.
 pub(super) fn changes_page(kind: &Kind) -> bool {
+    if let Kind::Eval { source, .. } = kind {
+        return sid_harness::repl::writes(source);
+    }
     matches!(
         kind,
         Kind::Click { .. }

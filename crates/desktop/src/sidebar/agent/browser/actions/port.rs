@@ -122,6 +122,11 @@ impl Browser for TabBrowser {
                 let label = match &action.kind {
                     Kind::Navigate { .. } => t("Opening a page"),
                     Kind::Back => t("Going back"),
+                    Kind::Forward => t("Going forward"),
+                    Kind::Reload { .. } => t("Reloading"),
+                    Kind::Stop => t("Stopping"),
+                    Kind::Find { .. } => t("Finding in the page"),
+                    Kind::Eval { .. } => t("Using the signed-in session"),
                     Kind::Scroll { .. } => t("Scrolling"),
                     Kind::Type { .. } => t("Typing into the page"),
                     Kind::Key { .. } => t("Using the keyboard"),
@@ -163,7 +168,12 @@ impl Browser for TabBrowser {
                     || action.kind.needs_fresh_look()
                     || matches!(
                         action.kind,
-                        Kind::Navigate { .. } | Kind::Back | Kind::Search { .. }
+                        Kind::Navigate { .. }
+                            | Kind::Back
+                            | Kind::Forward
+                            | Kind::Reload { .. }
+                            | Kind::Eval { .. }
+                            | Kind::Search { .. }
                     );
             }
             results.push(result);
