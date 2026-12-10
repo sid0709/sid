@@ -36,7 +36,7 @@ extension BrowserStore {
     func goBy(_ offset: Int) {
         guard let page = activePage, let item = page.webView.backForwardList.item(at: offset) else { return }
         page.historyAsked()
-        sidHaptic(.light)
+        sidHaptic(.medium)
         page.webView.go(to: item)
     }
 

@@ -76,9 +76,15 @@ final class ChromePrefs: ObservableObject {
 
 import UIKit
 
-/// A short vibration, unless the person turned haptics off in Settings.
+/// A short vibration, unless the person turned haptics off in Settings. One generator of each strength is kept for the
+/// life of the app, rather than made and dropped at each tap, so that the Taptic Engine is never asked by an object that is
+/// already gone.
 @MainActor
 func sidHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .medium) {
     guard ChromePrefs.shared.haptics else { return }
-    UIImpactFeedbackGenerator(style: style).impactOccurred()
+    let generator = hapticGenerators[style] ?? UIImpactFeedbackGenerator(style: style)
+    hapticGenerators[style] = generator
+    generator.impactOccurred()
 }
+
+@MainActor private var hapticGenerators: [UIImpactFeedbackGenerator.FeedbackStyle: UIImpactFeedbackGenerator] = [:]

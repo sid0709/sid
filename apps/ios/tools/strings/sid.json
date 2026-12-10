@@ -1,5 +1,6 @@
 {
   "strings": {
+    "sid_menu_ask": {"en": "Ask Sid", "ko": "Sid에게 묻기"},
     "sid_menu_lasso": {"en": "Select an area with a lasso", "ko": "올가미로 영역 고르기"},
     "sid_menu_summary": {"en": "Summarize this page in 3 lines", "ko": "이 페이지 3줄 요약"},
     "sid_menu_voice": {"en": "Ask by voice", "ko": "음성으로 묻기"},

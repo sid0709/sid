@@ -142,7 +142,7 @@ final class RefreshMarkView: UIView {
         settling = false
         shown = 1
         show(1, animated: true)
-        sidHaptic(.light)
+        sidHaptic(.medium)
         spinBegan = CACurrentMediaTime()
 
         let bounce = CASpringAnimation(keyPath: "transform.scale")

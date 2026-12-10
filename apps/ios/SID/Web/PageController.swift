@@ -266,7 +266,7 @@ extension PageController: WKNavigationDelegate {
             return
         }
         // The swipe from the screen's edge went back or forward: the same tap as the buttons give.
-        if action.navigationType == .backForward, Date().timeIntervalSince(historyAskedAt) > 1 { sidHaptic(.light) }
+        if action.navigationType == .backForward, Date().timeIntervalSince(historyAskedAt) > 1 { sidHaptic(.medium) }
         let address = url.absoluteString
         let scheme = url.scheme?.lowercased() ?? ""
         if loadingErrorPage {
