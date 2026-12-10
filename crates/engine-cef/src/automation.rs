@@ -1,6 +1,7 @@
 //! In-process CEF DevTools transport. No port or additional browser process is opened.
 
 mod annotate;
+mod answers;
 mod interaction;
 mod limits;
 mod traffic;
@@ -280,6 +281,7 @@ pub(crate) struct DevTools {
     pending: Pending,
     chooser: Chooser,
     traffic: Rc<RefCell<traffic::Traffic>>,
+    early: Rc<RefCell<answers::Early>>,
 }
 
 /// The script of a request of the agent's own (`PageRequest::SiteCall`).
@@ -293,12 +295,19 @@ impl DevTools {
         let pending = Pending::default();
         let chooser = Chooser::default();
         let traffic = Rc::new(RefCell::new(traffic::Traffic::default()));
-        let mut observer = Observer::new(pending.clone(), chooser.clone(), traffic.clone());
+        let early = Rc::new(RefCell::new(answers::Early::default()));
+        let mut observer = Observer::new(
+            pending.clone(),
+            chooser.clone(),
+            traffic.clone(),
+            early.clone(),
+        );
         Some(Self {
             _registration: host.add_dev_tools_message_observer(Some(&mut observer))?,
             pending,
             chooser,
             traffic,
+            early,
         })
     }
 
@@ -394,11 +403,15 @@ impl DevTools {
             )));
             return;
         };
-        // CEF assigns an ID synchronously and delivers its result on the UI thread asynchronously.
+        // CEF assigns the ID synchronously and delivers the result on the UI thread: later, or, for a method Chromium answers in its
+        // own process, during this call, before the ID is known here. That answer is kept for this caller (`answers::Early`).
         let id =
             host.execute_dev_tools_method(id, Some(&CefString::from(method)), Some(&mut params));
+        let early = self.early.borrow_mut().take(id);
         if id == 0 {
             let _ = reply.send(Err(format!("Chromium could not start {method}.")));
+        } else if let Some((success, result)) = early {
+            let _ = reply.send(answers::reply(success, result.as_deref()));
         } else {
             let mut pending = self.pending.borrow_mut();
             pending.retain(|_, (at, _)| at.elapsed() < Duration::from_secs(40));
@@ -408,7 +421,7 @@ impl DevTools {
 }
 
 wrap_dev_tools_message_observer! {
-    struct Observer { pending: Pending, chooser: Chooser, traffic: Rc<RefCell<traffic::Traffic>> }
+    struct Observer { pending: Pending, chooser: Chooser, traffic: Rc<RefCell<traffic::Traffic>>, early: Rc<RefCell<answers::Early>> }
 
     impl DevToolsMessageObserver {
         fn on_dev_tools_event(
@@ -427,7 +440,10 @@ wrap_dev_tools_message_observer! {
                     let parsed = parse_json_buffer(Some(encoded.as_bytes()), JsonParserOptions::RFC);
                     if let Some(mut params) = parsed.as_ref().and_then(ImplValue::dictionary) {
                         let id = host.execute_dev_tools_method(0, Some(&CefString::from("Network.getResponseBody")), Some(&mut params));
-                        if id != 0 {
+                        let early = self.early.borrow_mut().take(id);
+                        if let Some((success, result)) = early {
+                            answers::keep_body(&self.traffic, &request, success, result.as_deref());
+                        } else if id != 0 {
                             self.traffic.borrow_mut().bodies.insert(id, request);
                         }
                     }
@@ -448,26 +464,15 @@ wrap_dev_tools_message_observer! {
         ) {
             let body_of = self.traffic.borrow_mut().bodies.remove(&id);
             if let Some(request) = body_of {
-                let value = result.and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok());
-                if let (true, Some(value)) = (success != 0, value) {
-                    self.traffic.borrow_mut().body(&request, &value);
-                }
+                answers::keep_body(&self.traffic, &request, success, result);
                 return;
             }
-            let Some((_, reply)) = self.pending.borrow_mut().remove(&id) else { return; };
-            let result = result.filter(|bytes| !bytes.is_empty())
-                .map_or(Ok(Value::Null), serde_json::from_slice)
-                .map_err(|error| error.to_string())
-                .and_then(|value| {
-                    if success == 0 {
-                        Err(value["message"].as_str().unwrap_or("Chromium rejected the page request.").to_owned())
-                    } else if value.get("exceptionDetails").is_some() {
-                        Err("The page changed or could not complete the requested operation.".into())
-                    } else {
-                        Ok(value)
-                    }
-                });
-            let _ = reply.send(result);
+            let waiting = self.pending.borrow_mut().remove(&id);
+            match waiting {
+                Some((_, reply)) => { let _ = reply.send(answers::reply(success, result)); }
+                // Answered while its request was still being sent: its caller takes it when the call returns.
+                None => self.early.borrow_mut().keep(id, success, result),
+            }
         }
 
         fn on_dev_tools_agent_detached(&self, _browser: Option<&mut Browser>) {
