@@ -22,7 +22,7 @@ enum WebConfiguration {
         forMainFrameOnly: false
     )
 
-    static func make(dataStore: WKWebsiteDataStore) -> WKWebViewConfiguration {
+    static func make(dataStore: WKWebsiteDataStore, router: PageScriptRouter? = nil) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
         configuration.applicationNameForUserAgent = applicationName
@@ -32,6 +32,7 @@ enum WebConfiguration {
         configuration.preferences.isFraudulentWebsiteWarningEnabled = true
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.userContentController.addUserScript(calloutScript)
+        configuration.userContentController.install(ScriptRegistry.all, router: router)
         return configuration
     }
 }

@@ -56,6 +56,7 @@ struct BrowserView: View {
             if sidChat.lasso { SidLassoLayer().transition(.opacity) }
             sheets
             BrowserPrompts()
+            TabLockLayer()
         }
         .environmentObject(assist)
         .environmentObject(sidChat)
@@ -172,6 +173,9 @@ struct BrowserView: View {
                     icon: pillIcon(store.security(of: tab), shielded: false), onTop: prefs.barOnTop,
                     maxWidth: area.size.width * 0.72, onClick: { chrome.reveal() })
                 ChromeToastHost(chrome: chrome, bottom: 12)
+                ReadingToolsLayer()
+                PageToolsLayer()
+                VaultLayer()
             }
         }
     }

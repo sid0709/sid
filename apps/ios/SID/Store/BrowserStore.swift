@@ -63,6 +63,19 @@ final class BrowserStore: ObservableObject {
     private(set) lazy var downloads = DownloadsController(list: downloadList, store: self)
     private lazy var updater = ShieldsUpdater(shields: shields, store: self)
 
+    /// What page scripts post to their channels (`PageScripts.swift`).
+    let scriptRouter = PageScriptRouter()
+    /// The reading tools: find with a count, reader mode, translation, read aloud (`UI/ReadingTools`).
+    private(set) lazy var reading = ReadingTools(store: self)
+    /// The page tools: print and PDF, full-page screenshots, link previews, downloads of `blob:` files, cookie banners, the
+    /// warning about dangerous sites (`UI/PageTools`).
+    private(set) lazy var tools = PageTools(store: self)
+    /// What the tabs remember besides Rust's model: groups, when each was last used, archived tabs, the lock of the private
+    /// set (`Store/TabExtras`).
+    private(set) lazy var tabExtras = TabExtras(store: self)
+    /// Saved passwords, addresses and cards, behind Face ID (`Store/Vault`).
+    private(set) lazy var vault = Vault(store: self)
+
     init() {
         let support = Self.supportDirectory()
         let session = UserDefaults.standard.string(forKey: Self.sessionKey) ?? ""
@@ -78,6 +91,7 @@ final class BrowserStore: ObservableObject {
         state = browser.state()
         settings = library.settings()
         savedSession = session
+        scriptRouter.onMessage = { [weak self] message in self?.receive(message) }
         refresh()
         updater.start()
     }
@@ -144,7 +158,7 @@ final class BrowserStore: ObservableObject {
     }
 
     func makePage(id: UInt64, isPrivate: Bool, configuration: WKWebViewConfiguration?) -> PageController {
-        let configuration = configuration ?? WebConfiguration.make(dataStore: dataStore(isPrivate: isPrivate))
+        let configuration = configuration ?? WebConfiguration.make(dataStore: dataStore(isPrivate: isPrivate), router: scriptRouter)
         let page = PageController(tabID: id, isPrivate: isPrivate, configuration: configuration, host: self)
         pages[id] = page
         return page

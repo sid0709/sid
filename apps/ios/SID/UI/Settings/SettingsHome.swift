@@ -66,6 +66,7 @@ struct SettingsHome: View {
             )
             .padding(.top, 12)
         }
+        SettingsExtraGroups()
         SettingsGroup(title: t("sid_set_heading")) {
             SettingsCard {
                 SettingsSwitchRow(title: t("sid_set_on"), summary: t("sid_set_on_hint"), checked: chrome.sidOn) { chrome.sidOn = $0 }
