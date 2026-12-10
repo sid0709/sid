@@ -14,6 +14,8 @@ struct SwitcherHead: View {
     let privateMode: Bool
     let normalCount: Int
     let privateCount: Int
+    /// The private tabs are locked behind Face ID: their segment wears a lock.
+    var lockedPrivate = false
     let onSetPrivate: (Bool) -> Void
     let onOpenAgent: () -> Void
     /// Opens the menu, from the rectangle of the "..." button.
@@ -27,7 +29,7 @@ struct SwitcherHead: View {
                 SwitcherSearchField(query: $query)
             } else {
                 SwitcherSegments(
-                    privateMode: privateMode, normalCount: normalCount, privateCount: privateCount,
+                    privateMode: privateMode, normalCount: normalCount, privateCount: privateCount, lockedPrivate: lockedPrivate,
                     onSetPrivate: onSetPrivate, onOpenAgent: onOpenAgent
                 )
             }
@@ -57,6 +59,7 @@ private struct SwitcherSegments: View {
     let privateMode: Bool
     let normalCount: Int
     let privateCount: Int
+    let lockedPrivate: Bool
     let onSetPrivate: (Bool) -> Void
     let onOpenAgent: () -> Void
 
@@ -65,7 +68,7 @@ private struct SwitcherSegments: View {
             SwitcherSegment(icon: .line("grid"), selected: !privateMode, label: t("tabs_switch_regular", normalCount)) {
                 onSetPrivate(false)
             }
-            SwitcherSegment(icon: .line("mask"), selected: privateMode, label: t("tabs_switch_private", privateCount)) {
+            SwitcherSegment(icon: .line(lockedPrivate ? "lock" : "mask"), selected: privateMode, label: t("tabs_switch_private", privateCount)) {
                 onSetPrivate(true)
             }
             SwitcherSegment(icon: .mark, selected: false, label: t("switcher_agent_count", AGENT_TABS), action: onOpenAgent)

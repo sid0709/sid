@@ -73,6 +73,15 @@ struct FindBar: View {
             if !state.query.isEmpty && !state.matched {
                 SheetText(t("find_none"), size: 12.5, color: sid.muted, maxLines: 1, tabular: true)
                     .padding(.trailing, 6)
+            } else if state.total > 0 {
+                // "3/12": where the person is among the matches (the page counts up to 1000).
+                SheetText(
+                    "\(state.index)/\(state.total)\(state.capped ? "+" : "")", size: 12.5, color: sid.muted, weight: 600, maxLines: 1,
+                    tabular: true
+                )
+                .padding(.trailing, 6)
+                .contentTransition(.numericText())
+                .animation(.sidGlassQuick, value: state.index)
             }
         }
         .padding(.leading, 14)

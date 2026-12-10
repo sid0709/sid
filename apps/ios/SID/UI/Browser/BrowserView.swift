@@ -56,6 +56,7 @@ struct BrowserView: View {
             if sidChat.lasso { SidLassoLayer().transition(.opacity) }
             sheets
             BrowserPrompts()
+            InputLayer()
             TabLockLayer()
         }
         .environmentObject(assist)

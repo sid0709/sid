@@ -10,6 +10,11 @@ struct TabGridActions {
     let moveToStart: (UInt64) -> Void
     let duplicate: (UInt64) -> Void
     let menu: (MobileTab, CGRect) -> Void
+    /// The group a tab is in, for the tag on its card.
+    var group: (UInt64) -> TabGroupBadge? = { _ in nil }
+    /// The cards are being rearranged: each can be picked up and dropped on another (`drop` is told both).
+    var reordering = false
+    var drop: (UInt64, UInt64) -> Void = { _, _ in }
 }
 
 extension TabGridActions {
@@ -34,7 +39,7 @@ extension TabGridActions {
                 menu: { menu(tab, $0) },
                 swiping: swiping
             ),
-            shape: shape, ratio: ratio, swipeToClose: swipeToClose
+            shape: shape, ratio: ratio, swipeToClose: swipeToClose, group: group(tab.id)
         )
     }
 }
@@ -85,7 +90,11 @@ struct TabGrid: View {
     private func card(_ tab: MobileTab) -> some View {
         actions.card(
             tab, in: tabs, labels: labels, activeId: activeId, previews: previews, pageWidth: pageWidth,
-            swiping: { swiping = $0 })
+            swiping: { swiping = $0 }
+        )
+        .tabReorderable(
+            tab: tab.id, label: labels[tab.id] ?? TabLabel(tab), picture: previews[tab.id], on: actions.reordering,
+            drop: actions.drop)
     }
 
     /// Brings the active card into view if the foot or the screen's edge hides it: the card goes to the top.

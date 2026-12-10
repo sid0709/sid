@@ -75,6 +75,8 @@ final class BrowserStore: ObservableObject {
     private(set) lazy var tabExtras = TabExtras(store: self)
     /// Saved passwords, addresses and cards, behind Face ID (`Store/Vault`).
     private(set) lazy var vault = Vault(store: self)
+    /// Voice search and the code scanner (`UI/Input`).
+    private(set) lazy var input = InputTools(store: self)
 
     init() {
         let support = Self.supportDirectory()
@@ -94,6 +96,7 @@ final class BrowserStore: ObservableObject {
         scriptRouter.onMessage = { [weak self] message in self?.receive(message) }
         refresh()
         updater.start()
+        tools.start()
     }
 
     /// Where the library, the blocker's lists and the downloads list are kept.
@@ -140,6 +143,7 @@ final class BrowserStore: ObservableObject {
             savedSession = session
             UserDefaults.standard.set(session, forKey: Self.sessionKey)
         }
+        tabExtras.stateChanged()
     }
 
     @discardableResult
@@ -158,7 +162,8 @@ final class BrowserStore: ObservableObject {
     }
 
     func makePage(id: UInt64, isPrivate: Bool, configuration: WKWebViewConfiguration?) -> PageController {
-        let configuration = configuration ?? WebConfiguration.make(dataStore: dataStore(isPrivate: isPrivate), router: scriptRouter)
+        let configuration = configuration ?? WebConfiguration.make(
+            dataStore: dataStore(isPrivate: isPrivate), router: scriptRouter, cookieRules: tools.cookieRulesForNewPage)
         let page = PageController(tabID: id, isPrivate: isPrivate, configuration: configuration, host: self)
         pages[id] = page
         return page
@@ -252,6 +257,7 @@ final class BrowserStore: ObservableObject {
         previews.removeValue(forKey: id)
         certificateErrors.remove(id)
         https.forgetTab(tab: id)
+        reading.tabClosed(id)
     }
 
     /// A small picture of the page in front, for the tab switcher.
@@ -310,27 +316,11 @@ final class BrowserStore: ObservableObject {
         }
     }
 
-    // MARK: Finding in the page
+    // MARK: Finding in the page (the reading tools do the work)
 
-    func openFind() {
-        guard activePage != nil else { return }
-        find = FindState()
-    }
-
-    func findQuery(_ text: String, backwards: Bool = false) {
-        guard let page = activePage else { return }
-        find = FindState(query: text, matched: true)
-        Task {
-            let matched = await page.find(text, backwards: backwards)
-            if find?.query == text { find = FindState(query: text, matched: matched || text.isEmpty) }
-        }
-    }
-
-    func closeFindBar() {
-        guard find != nil else { return }
-        find = nil
-        activePage?.clearFind()
-    }
+    func openFind() { reading.openFind() }
+    func findQuery(_ text: String, backwards: Bool = false) { reading.findQuery(text, backwards: backwards) }
+    func closeFindBar() { reading.closeFindBar() }
 
     // MARK: Small things the views call
 
@@ -435,6 +425,7 @@ final class BrowserStore: ObservableObject {
         updater.updateIfDue()
         sceneIsActive = true
         refreshAccountForeground()
+        tabExtras.sceneBecameActive()
     }
 
     private func refreshAccountForeground() {
@@ -466,5 +457,7 @@ final class BrowserStore: ObservableObject {
         account.stop()
         capturePreview()
         refresh()
+        tabExtras.sceneLeftForeground()
+        vault.lock()
     }
 }

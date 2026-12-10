@@ -27,6 +27,10 @@
     "ios_set_default_share_tip": {
       "en": "Until then, share a page from any app and choose Open in Sid.",
       "ko": "그때까지는 다른 앱에서 페이지를 공유하고 ‘Sid에서 열기’를 선택하세요."
+    },
+    "settings_default_browser_summary": {
+      "en": "Open links from other apps in Sid",
+      "ko": "다른 앱의 링크를 Sid에서 열기"
     }
   }
 }

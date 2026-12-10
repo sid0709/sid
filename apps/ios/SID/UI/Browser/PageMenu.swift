@@ -118,6 +118,7 @@ private struct MenuBody: View {
                 .padding(.top, 12)
             ReadingToolsMenuGroup(onPage: onPage)
             PageToolsMenuGroup(onPage: onPage)
+            InputMenuGroup()
             SheetList { tabAndLibraryRows }
                 .padding(.top, 12)
             if sync || onPage {

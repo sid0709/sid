@@ -36,6 +36,8 @@ struct AddressEditRow: View {
                     }
                     .buttonStyle(ChromeFlat())
                     .accessibilityLabel(t("address_clear"))
+                } else {
+                    InputFieldButtons(onSpoken: { onSubmit($0) })
                 }
             }
             .padding(.leading, 16)
