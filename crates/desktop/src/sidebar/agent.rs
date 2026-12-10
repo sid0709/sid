@@ -71,8 +71,10 @@ pub(crate) enum Command {
 
 pub(crate) enum Event {
     Page(PageRequest, Sender<PageReply>),
-    /// The profile's cookies for a session script. The tab in front needs no page.
-    SessionCookies(Sender<PageReply>),
+    /// A session script's request, sent by Chromium with the run's tab's storage and no page.
+    SessionFetch(engine_cef::SessionRequest, Sender<PageReply>),
+    /// The names (never the values) of the cookies the run's tab would send to this address.
+    SessionLogin(String, Sender<PageReply>),
     Navigate(NavigationCommand, Sender<PageReply>),
     Tabs(Sender<PageReply>),
     TabAction(Kind, Sender<PageReply>),
@@ -340,7 +342,8 @@ impl Run {
                 let _ = reply.send(serde_json::to_value(list).map_err(|error| error.to_string()));
             }
             Event::TabAction(kind, reply) => return self.tab_action(kind, reply, engine, tabs),
-            Event::SessionCookies(reply) => engine.session_cookies(self.tab, reply),
+            Event::SessionFetch(request, reply) => engine.session_fetch(self.tab, request, reply),
+            Event::SessionLogin(url, reply) => engine.cookie_names(self.tab, &[url], reply),
             Event::Page(PageRequest::Frame, reply) => {
                 if let Some(reason) = self.load_failure.take() {
                     let _ = reply.send(Ok(json!({ "loadFailure": reason })));

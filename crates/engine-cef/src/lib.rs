@@ -15,6 +15,7 @@ mod popups;
 mod runtime;
 mod runtime_style;
 mod scheme;
+mod session_fetch;
 pub mod shields;
 pub mod sid_engine;
 pub mod threats;
@@ -48,6 +49,7 @@ pub use runtime::{
 };
 pub use runtime_style::chrome_style_active;
 pub use scheme::{Extension, InternalPage, InternalRequest};
+pub use session_fetch::SessionRequest;
 pub use sid_engine::actions::{ActionSnapshot, ExtensionAction, RunOutcome};
 
 #[cfg(target_os = "linux")]

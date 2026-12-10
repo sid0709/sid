@@ -173,13 +173,9 @@ fn step_of<'a>(action: &'a Action, address: Option<&'a str>) -> Option<Step<'a>>
         Kind::Back | Kind::Forward | Kind::Reload { .. } | Kind::Stop | Kind::Find { .. } => {
             Step::Read
         }
-        Kind::Eval { source, .. } => {
-            if sid_harness::repl::writes(source) {
-                Step::Type
-            } else {
-                Step::Read
-            }
-        }
+        // A script reaches its origin as opening it would, so it is held to the task's sites; its
+        // requests that could change something wait for the person's leave (`Kind::Eval::write`).
+        Kind::Eval { origin, .. } => Step::Navigate { url: origin },
         Kind::Navigate { url } => Step::Navigate {
             url: address.unwrap_or(url),
         },

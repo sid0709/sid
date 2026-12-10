@@ -1,12 +1,20 @@
-//! The browser's own buttons, and the profile's login, for one look. Cookie values stay here
-//! until a session script sends them, and are not put on the look the model reads.
+//! The browser's own buttons for one look, and the profile's login for a session script
+//! (`sid_harness::repl`). Each request of a script goes out through Chromium with the storage of
+//! the run's tab, so no cookie value ever reaches the agent: it is told only whether a login
+//! exists, by the names of the cookies.
 
-use engine_cef::PageRequest;
+use std::time::Duration;
+
+use engine_cef::{PageRequest, SessionRequest};
 use sid_harness::observe::{Observation, Shell};
-use sid_harness::repl::{self, SessionCookie};
+use sid_harness::repl::{FetchCall, FetchReply};
 
 use super::super::Event;
 use super::TabBrowser;
+
+/// How long a request of a script is waited for: Chromium gives it up after 30 seconds
+/// (`engine_cef::session_fetch`), and the answer has the way back to make.
+const FETCH_WAIT: Duration = Duration::from_secs(45);
 
 impl TabBrowser {
     pub(super) fn fill_browser(&self, observation: &mut Observation) {
@@ -22,27 +30,41 @@ impl TabBrowser {
             .as_ref()
             .is_some_and(|load| !load.idle && load.open > 0);
         observation.shell = Some(shell);
-        if let Ok(cookies) = self.profile_cookies() {
-            observation.sessions = repl::origins(&cookies);
+    }
+
+    /// Whether the run's tab holds a login for `origin`, by the names of the cookies its storage
+    /// would send there.
+    pub(super) fn signed_in(&self, origin: &str) -> Result<(), String> {
+        let listed = self.call(|reply| Event::SessionLogin(format!("{origin}/"), reply))?;
+        if listed["cookies"]
+            .as_array()
+            .is_some_and(|cookies| !cookies.is_empty())
+        {
+            Ok(())
+        } else {
+            Err(format!(
+                "The profile has no login for {origin}: it keeps no cookie of that site. Try the site's other address if a skill names one; otherwise tell the person to sign in to it in Sid."
+            ))
         }
     }
 
-    pub(super) fn profile_cookies(&self) -> Result<Vec<SessionCookie>, String> {
-        // The profile's store, not the page in front: a start page has no document.
-        let listed = self.call(|reply| Event::SessionCookies(reply))?;
-        let Some(cookies) = listed["cookies"].as_array() else {
-            return Err("Chromium did not list the profile's login.".into());
+    /// Sends one request of a script through Chromium, and waits for the answer.
+    pub(super) fn session_fetch(&self, call: &FetchCall) -> Result<FetchReply, String> {
+        let request = SessionRequest {
+            url: call.url.clone(),
+            method: call.method.clone(),
+            body: call.body.clone(),
+            headers: call.headers.clone(),
         };
-        Ok(cookies
-            .iter()
-            .filter_map(|cookie| {
-                Some(SessionCookie {
-                    name: cookie["name"].as_str()?.to_owned(),
-                    value: cookie["value"].as_str()?.to_owned(),
-                    domain: cookie["domain"].as_str().unwrap_or_default().to_owned(),
-                    path: cookie["path"].as_str().unwrap_or("/").to_owned(),
-                })
-            })
-            .collect())
+        let answer = self.call_for(|reply| Event::SessionFetch(request, reply), FETCH_WAIT)?;
+        let status = answer["status"]
+            .as_u64()
+            .and_then(|status| u16::try_from(status).ok())
+            .ok_or("Chromium gave no status for the request.")?;
+        Ok(FetchReply {
+            status,
+            text: answer["text"].as_str().unwrap_or_default().to_owned(),
+            cut: answer["cut"].as_bool().unwrap_or(false),
+        })
     }
 }

@@ -193,9 +193,24 @@ impl TabBrowser {
                 })?;
                 return Ok(format!("Looking for {text:?}."));
             }
-            Kind::Eval { origin, source } => {
-                let cookies = self.profile_cookies()?;
-                return sid_harness::repl::run(origin, source, &cookies);
+            Kind::Eval {
+                origin,
+                source,
+                write,
+            } => {
+                self.signed_in(origin)?;
+                // Read only lets a script read, whatever leave the run has for the site; the
+                // requests that can change something are held where they are asked for.
+                let write = *write && !self.read_only;
+                let answer = sid_harness::repl::run(origin, source, write, &mut |call| {
+                    self.session_fetch(call)
+                });
+                return match answer {
+                    Err(held) if self.read_only && held == sid_harness::repl::NEEDS_LEAVE => {
+                        Err(READ_ONLY_SCRIPT.into())
+                    }
+                    answer => answer,
+                };
             }
             Kind::Search { query } => {
                 let mut url = url::Url::parse("https://www.google.com/search")
@@ -408,11 +423,12 @@ impl TabBrowser {
 /// Why an action was not run in Read only mode.
 const READ_ONLY: &str = "not run: the person set the agent to Read only, so it may read, scroll, open and search pages but not click, type, choose, drag or upload";
 
-/// Whether an action could change a page or send something: Read only runs none of these.
+/// Why a script stopped in Read only mode: the requests it sent before were reads.
+const READ_ONLY_SCRIPT: &str = "stopped: the person set the agent to Read only, so a script may read (GET and HEAD requests) but not send a request that can change something";
+
+/// Whether an action could change a page or send something: Read only runs none of these. A
+/// script runs, and is held at its first request that could change something (`Kind::Eval`).
 pub(super) fn changes_page(kind: &Kind) -> bool {
-    if let Kind::Eval { source, .. } = kind {
-        return sid_harness::repl::writes(source);
-    }
     matches!(
         kind,
         Kind::Click { .. }
