@@ -46,29 +46,33 @@ struct AddressQuickKeys: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
-                ForEach(["www.", ".com", ".kr", "/"], id: \.self) { key in
-                    Button { assist.insert(key) } label: {
-                        Text(verbatim: key)
-                            .font(agFont(14.5, 620))
-                            .foregroundStyle(sid.ink)
-                            .padding(.horizontal, 13)
-                            .frame(minWidth: 48)
-                            .frame(height: 38)
-                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(sid.wash))
-                            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(sid.line, lineWidth: 1))
-                            .contentShape(Rectangle())
+            // On iOS 26 each key is a small piece of Liquid Glass; before that, a wash with a hairline.
+            SidGlassGroup(spacing: 7) {
+                HStack(spacing: 7) {
+                    ForEach(["www.", ".com", ".kr", "/"], id: \.self) { key in
+                        Button { assist.insert(key) } label: {
+                            Text(verbatim: key)
+                                .font(agFont(14.5, 620))
+                                .foregroundStyle(sid.ink)
+                                .padding(.horizontal, 13)
+                                .frame(minWidth: 48)
+                                .frame(height: 38)
+                                .background { if !SidGlassSystem.isLiquid { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(sid.wash) } }
+                                .overlay { if !SidGlassSystem.isLiquid { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(sid.line, lineWidth: 1) } }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .sidGlass(RoundedRectangle(cornerRadius: 11, style: .continuous), fallback: .clear, interactive: true)
+                        .accessibilityLabel(key)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(key)
+                    PasteButton(payloadType: String.self) { strings in
+                        if let text = strings.first { assist.replaceAll(text) }
+                    }
+                    .labelStyle(.titleOnly)
+                    .buttonBorderShape(.roundedRectangle(radius: 11))
+                    .tint(sid.accent)
+                    .frame(height: 38)
                 }
-                PasteButton(payloadType: String.self) { strings in
-                    if let text = strings.first { assist.replaceAll(text) }
-                }
-                .labelStyle(.titleOnly)
-                .buttonBorderShape(.roundedRectangle(radius: 11))
-                .tint(sid.accent)
-                .frame(height: 38)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)

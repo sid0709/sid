@@ -156,7 +156,8 @@ struct LockScreen: View {
         .padding(.leading, 12)
         .padding(.trailing, 18)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 22).fill(rgba(255, 255, 255, 0.14)))
+        .agPane(RoundedRectangle(cornerRadius: 22), fill: rgba(255, 255, 255, 0.14), tint: Color.white.opacity(0.12))
+        .agAppear(delay: 0.08)
         .padding(.top, 14)
     }
 
@@ -181,14 +182,17 @@ struct LockScreen: View {
                     }
                     .padding(.top, 8)
                 }
+                .agAppear(delay: 0.18)
                 .transition(noteLeave)
             }
             if !gone.contains(2) {
                 LockNote(amber: false, title: "Done", text: "Dawn News · summarized the private-mode article in 3 lines", time: "3 min ago") {}
+                    .agAppear(delay: 0.26)
                     .transition(noteLeave)
             }
             if !gone.contains(3) {
                 LockNote(amber: false, title: "Your turn to choose", text: "Compared 3 dinner options", time: "12 min ago") {}
+                    .agAppear(delay: 0.34)
                     .transition(noteLeave)
             }
         }
@@ -206,12 +210,13 @@ struct LockScreen: View {
         .padding(.horizontal, 38)
         .padding(.top, 4)
         .padding(.bottom, 8)
+        .agAppear(delay: 0.4)
     }
 
     private func shortcut(_ name: String) -> some View {
         AgIcon(name, size: 22, tint: .white)
             .frame(width: 48, height: 48)
-            .background(Circle().fill(rgba(255, 255, 255, 0.14)))
+            .agPane(Circle(), fill: rgba(255, 255, 255, 0.14), tint: Color.white.opacity(0.12))
     }
 
     private var homeBar: some View {
@@ -268,7 +273,7 @@ private struct LockNote<Actions: View>: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(shape.fill(rgba(40, 48, 80, 0.78)))
+        .agPane(shape, fill: rgba(40, 48, 80, 0.78), tint: amber ? Ag.amber.opacity(0.22) : rgba(40, 48, 80, 0.5))
         .overlay(shape.strokeBorder(amber ? rgba(255, 176, 32, 0.6) : rgba(255, 255, 255, 0.12), lineWidth: amber ? 1.5 : 1))
     }
 }
@@ -282,7 +287,7 @@ private struct LockNoteBtn: View {
         AgText(label, size: 14, weight: 700, color: .white, lh: 1.2)
             .frame(maxWidth: .infinity)
             .frame(height: 40)
-            .background(RoundedRectangle(cornerRadius: 20).fill(primary ? Color(hex: 0x5584FB) : rgba(255, 255, 255, 0.16)))
+            .agPane(RoundedRectangle(cornerRadius: 20), fill: primary ? Color(hex: 0x5584FB) : rgba(255, 255, 255, 0.16), tint: primary ? Ag.brand.opacity(0.9) : nil, interactive: true)
             .agTap(onClick)
     }
 }

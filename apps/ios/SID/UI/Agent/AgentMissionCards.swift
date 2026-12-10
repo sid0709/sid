@@ -254,9 +254,10 @@ private struct OptCard: View {
         }
         .padding(10)
         .frame(width: w, alignment: .leading)
-        .background(shape.fill(Ag.wash))
         .clipShape(shape)
         .overlay(shape.strokeBorder(o.primary ? rgba(143, 173, 255, 0.75) : Ag.line, lineWidth: o.primary ? 1.8 : 1))
+        // iOS 26: a pane of glass, with a breath of brand blue in the one Sid suggests
+        .agPane(shape, fill: Ag.wash, tint: o.primary ? Ag.brand.opacity(0.3) : nil)
         .modifier(AgElev(o.primary ? 12 : 0, o.primary ? rgba(85, 132, 251, 0.24) : .clear, corner: 22))
     }
 
@@ -267,7 +268,7 @@ private struct OptCard: View {
                 AgText(o.badge, size: 11.5, weight: 760, color: .white, lh: 1.1)
                     .padding(.horizontal, 10)
                     .frame(height: 24)
-                    .background(Capsule().fill(rgba(6, 10, 20, 0.7)))
+                    .agPane(Capsule(), fill: rgba(6, 10, 20, 0.7), tint: Color.black.opacity(0.25))
                     .padding(8)
             }
         }

@@ -208,18 +208,10 @@ extension View {
             .buttonStyle(AgPress(scale: scale))
     }
 
-    /// The card surface of the home: the card colour with a faint top sheen and a 1pt inset line.
+    /// The card surface of the home: the card colour with a faint top sheen and a 1pt inset line; on iOS 26 it is Liquid Glass
+    /// tinted with the card colour (see AgCardSurface in AgentGlass.swift).
     func agCard(radius: CGFloat = 22, bg: Color = Ag.card, line: Color = Ag.line, lineWidth: CGFloat = 1) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius)
-        return self
-            .background {
-                ZStack {
-                    shape.fill(bg)
-                    shape.fill(LinearGradient(stops: [.init(color: .white.opacity(0.04), location: 0), .init(color: .white.opacity(0), location: 0.5), .init(color: .white.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))
-                }
-            }
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(line, lineWidth: lineWidth))
+        modifier(AgCardSurface(radius: radius, bg: bg, line: line, lineWidth: lineWidth))
     }
 
     /// A drop shadow like `box-shadow: 0 y blur colour` (blur is the CSS blur radius).
@@ -242,8 +234,7 @@ struct AgSwitch: View {
     var body: some View {
         ZStack(alignment: .leading) {
             Capsule().fill(on ? Ag.accent : Ag.muted.opacity(0.38))
-            Circle().fill(.white).frame(width: 27, height: 27)
-                .shadow(color: .black.opacity(0.3), radius: 2.5, y: 2)
+            AgKnob()
                 .offset(x: on ? 22 : 2)
         }
         .frame(width: 51, height: 31)

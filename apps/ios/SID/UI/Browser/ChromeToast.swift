@@ -10,7 +10,12 @@ private struct ToastColors {
     let accent: Color
 
     init(_ sid: SidPalette) {
-        if sid.isPrivate {
+        if SidGlassSystem.isLiquid {
+            // on iOS 26 the toast is glass: it wears the colours of the look, not their opposite
+            ground = .clear
+            ink = sid.ink
+            accent = sid.accent
+        } else if sid.isPrivate {
             ground = Color(hex: 0xE7DEFF)
             ink = Color(hex: 0x1B1433)
             accent = Color(hex: 0x4B2FBF)
@@ -87,9 +92,9 @@ struct ChromeToastHost: View {
             }
         }
         .padding(.init(top: 12, leading: 16, bottom: 12, trailing: 14))
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(colors.ground))
-        // `box-shadow: 0 14px 34px rgba(0,0,0,.3)`
-        .shadow(color: .black.opacity(0.3), radius: 17, x: 0, y: 14)
+        .sidGlass(RoundedRectangle(cornerRadius: 16, style: .continuous), fallback: colors.ground, tint: sid.chrome.opacity(0.5), interactive: false)
+        // `box-shadow: 0 14px 34px rgba(0,0,0,.3)` (the glass of iOS 26 has a shadow of its own, so a lighter one)
+        .shadow(color: .black.opacity(SidGlassSystem.isLiquid ? 0.16 : 0.3), radius: 17, x: 0, y: 14)
         .accessibilityElement(children: .contain)
     }
 }

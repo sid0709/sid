@@ -93,8 +93,7 @@ struct ChromePopoverLayer: View {
         return entry.content
             .frame(minWidth: 216, maxWidth: max(216, widest))
             .padding(6)
-            .background(shape.fill(sid.sheet))
-            .chromeShadow(shape)
+            .sidSurface(shape, fill: sid.sheet)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape) { entry.dismiss() }

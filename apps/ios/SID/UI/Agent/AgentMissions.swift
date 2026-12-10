@@ -18,8 +18,8 @@ struct MissionsPane: View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
-                    title(needs: needs.count, run: run.count)
-                    MsSection(title: "Your turn", count: needs.count) {
+                    title(needs: needs.count, run: run.count).agAppear()
+                    MsSection(title: "Your turn", count: needs.count, delay: 0.06) {
                         if needs.isEmpty { EmptyRow("check", title: "Nothing is waiting for you", sub: "Anything that needs a check shows up here first") }
                         ForEach(needs) { m in
                             if m.state == .needs && !m.options.isEmpty {
@@ -31,17 +31,17 @@ struct MissionsPane: View {
                             }
                         }
                     }
-                    MsSection(title: "In progress", count: run.count) {
+                    MsSection(title: "In progress", count: run.count, delay: 0.12) {
                         if run.isEmpty { EmptyRow("route", title: "No missions in progress", sub: "Drag something from Today, or tell Sid") }
                         ForEach(run) { RunCard(st: st, m: $0) }
                     }
-                    MsSection(title: "Scheduled & watching", count: st.sched.count) {
+                    MsSection(title: "Scheduled & watching", count: st.sched.count, delay: 0.18) {
                         if st.sched.isEmpty { EmptyRow("clock", title: "Nothing scheduled", sub: "Pick “Daily” or “When it changes” on a mission pass and it gathers here") }
                         ForEach(st.sched) { SchedCard(st: st, s: $0) }
                     }
                     // scrolled to 8pt under the title, so the id sits 8pt above the section (and the layout is put back)
                     .padding(.top, 8).id("sched").padding(.top, -8)
-                    MsSection(title: "Finished", count: total) {
+                    MsSection(title: "Finished", count: total, delay: 0.24) {
                         if total >= 3 { SearchField(value: $query) }
                         ForEach(fin.filter { q.isEmpty || ($0.title + " " + resText($0.res)).lowercased().contains(q) }) { DoneCard(st: st, m: $0) }
                         ForEach(st.hist.filter { q.isEmpty || ($0.title + " " + $0.res).lowercased().contains(q) }) { HistCard(st: st, h: $0) }
@@ -79,6 +79,8 @@ struct MissionsPane: View {
 private struct MsSection<Content: View>: View {
     let title: String
     let count: Int
+    /// How late the section comes in when the pane opens (the sections follow one another).
+    var delay: Double = 0
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -87,6 +89,7 @@ private struct MsSection<Content: View>: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .agAppear(delay: delay)
     }
 }
 
@@ -110,6 +113,6 @@ private struct SearchField: View {
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity)
         .frame(height: 42)
-        .background(Capsule().fill(Ag.pill))
+        .agPane(Capsule(), fill: Ag.pill)
     }
 }

@@ -238,22 +238,34 @@ struct SheetButton: View {
         }
     }
 
+    private var face: some View {
+        HStack(spacing: 8) {
+            if let icon { SidIcon(icon, tint: ink) }
+            Text(title)
+                .font(agFont(14, 700))
+                .foregroundStyle(ink)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 50)
+    }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 15)
-        Button(action: action) {
-            HStack(spacing: 8) {
-                if let icon { SidIcon(icon, tint: ink) }
-                Text(title)
-                    .font(agFont(14, 700))
-                    .foregroundStyle(ink)
-                    .lineLimit(1)
+        if SidGlassSystem.isLiquid {
+            // iOS 26: a button of glass that gives under the finger, in the accent colour for the main one
+            Button(action: action) { face.contentShape(shape) }
+                .buttonStyle(ChromeFlat())
+                .sidGlass(shape, fallback: .clear, tint: kind == .primary ? sid.accent.opacity(0.9) : sid.wash.opacity(0.5), interactive: true)
+                .opacity(enabled ? 1 : 0.4)
+        } else {
+            Button(action: action) {
+                face
+                    .background(kind == .primary ? sid.accent : sid.wash, in: shape)
+                    .contentShape(shape)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 50)
-            .background(kind == .primary ? sid.accent : sid.wash, in: shape)
-            .contentShape(shape)
+            .buttonStyle(SheetPress())
+            .opacity(enabled ? 1 : 0.4)
         }
-        .buttonStyle(SheetPress())
-        .opacity(enabled ? 1 : 0.4)
     }
 }

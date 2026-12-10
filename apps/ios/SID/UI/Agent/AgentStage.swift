@@ -134,7 +134,7 @@ private struct Hero: View {
         .padding(.leading, 10)
         .padding(.trailing, 12)
         .frame(height: 32)
-        .background(Capsule().fill(Ag.pill))
+        .agPane(Capsule(), fill: Ag.pill, interactive: true)
         .agTap { if !focus { st.xray = true } }
         .offset(y: -6)
         .opacity(focus ? 0 : 1)
@@ -206,7 +206,7 @@ private struct Stt: View {
                 .padding(.leading, 10)
                 .padding(.trailing, 12)
                 .frame(minHeight: 32)
-                .background(RoundedRectangle(cornerRadius: 16).fill(rgba(255, 176, 32, 0.14)))
+                .agPane(RoundedRectangle(cornerRadius: 16), fill: rgba(255, 176, 32, 0.14), tint: Ag.amber.opacity(0.32), interactive: onClick != nil)
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(rgba(255, 176, 32, 0.4), lineWidth: 1))
             if let onClick { pill.agTap(onClick) } else { pill }
         } else {
@@ -226,7 +226,9 @@ private struct ThreadList: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(st.thread.enumerated()), id: \.offset) { i, th in
+                        // each card comes in with a spring, the first few one after the other
                         ThreadItem(st: st, i: i, th: th)
+                            .agAppear(delay: i < 5 ? Double(i) * 0.07 : 0)
                     }
                 }
                 .frame(maxWidth: .infinity)

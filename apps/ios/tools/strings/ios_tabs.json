@@ -1,0 +1,229 @@
+{
+  "strings": {
+    "ios_tx_add_to_group": {
+      "en": "Add to group",
+      "ko": "그룹에 추가"
+    },
+    "ios_tx_all_tabs": {
+      "en": "All",
+      "ko": "전체"
+    },
+    "ios_tx_archive_clear": {
+      "en": "Clear",
+      "ko": "비우기"
+    },
+    "ios_tx_archive_empty": {
+      "en": "Nothing here yet. Tabs that are closed for resting too long wait here.",
+      "ko": "아직 비어 있어요. 오래 쓰지 않아 닫힌 탭이 여기에 보관돼요."
+    },
+    "ios_tx_archive_forget": {
+      "en": "Forget this tab",
+      "ko": "이 탭 지우기"
+    },
+    "ios_tx_archive_hint": {
+      "en": "Tabs that were closed because you had not used them for a while.",
+      "ko": "한동안 쓰지 않아 자동으로 닫힌 탭이에요."
+    },
+    "ios_tx_archive_none": {
+      "en": "No archived tabs",
+      "ko": "보관된 탭 없음"
+    },
+    "ios_tx_archive_open_all": {
+      "en": "Open all",
+      "ko": "모두 열기"
+    },
+    "ios_tx_archive_open_hint": {
+      "en": "Opens the tab again",
+      "ko": "탭을 다시 열어요"
+    },
+    "ios_tx_archive_title": {
+      "en": "Archived tabs",
+      "ko": "보관된 탭"
+    },
+    "ios_tx_close_heading": {
+      "en": "Close tabs you don't use",
+      "ko": "쓰지 않는 탭 닫기"
+    },
+    "ios_tx_close_note": {
+      "en": "A tab that was not in front for this long is closed when Sid opens, and kept in the archive. Tabs in a group stay open.",
+      "ko": "이 기간 동안 열어 보지 않은 탭은 Sid를 열 때 닫혀서 보관함으로 옮겨져요. 그룹에 있는 탭은 그대로 둬요."
+    },
+    "ios_tx_close_never": {
+      "en": "Never",
+      "ko": "닫지 않음"
+    },
+    "ios_tx_close_day": {
+      "en": "After one day",
+      "ko": "1일 후"
+    },
+    "ios_tx_close_week": {
+      "en": "After one week",
+      "ko": "1주일 후"
+    },
+    "ios_tx_close_month": {
+      "en": "After one month",
+      "ko": "1개월 후"
+    },
+    "ios_tx_color_blue": {
+      "en": "Blue",
+      "ko": "파랑"
+    },
+    "ios_tx_color_red": {
+      "en": "Red",
+      "ko": "빨강"
+    },
+    "ios_tx_color_orange": {
+      "en": "Orange",
+      "ko": "주황"
+    },
+    "ios_tx_color_yellow": {
+      "en": "Yellow",
+      "ko": "노랑"
+    },
+    "ios_tx_color_green": {
+      "en": "Green",
+      "ko": "초록"
+    },
+    "ios_tx_color_teal": {
+      "en": "Teal",
+      "ko": "청록"
+    },
+    "ios_tx_color_purple": {
+      "en": "Purple",
+      "ko": "보라"
+    },
+    "ios_tx_color_pink": {
+      "en": "Pink",
+      "ko": "분홍"
+    },
+    "ios_tx_group_close": {
+      "en": "Close tabs in group",
+      "ko": "그룹의 탭 닫기"
+    },
+    "ios_tx_group_create": {
+      "en": "Create group",
+      "ko": "그룹 만들기"
+    },
+    "ios_tx_group_default": {
+      "en": "Group %1$d",
+      "ko": "그룹 %1$d"
+    },
+    "ios_tx_group_edit": {
+      "en": "Edit group",
+      "ko": "그룹 편집"
+    },
+    "ios_tx_group_name": {
+      "en": "Group name",
+      "ko": "그룹 이름"
+    },
+    "ios_tx_group_new": {
+      "en": "New group",
+      "ko": "새 그룹"
+    },
+    "ios_tx_group_remove": {
+      "en": "Remove from group",
+      "ko": "그룹에서 빼기"
+    },
+    "ios_tx_group_sheet_title": {
+      "en": "Add to group",
+      "ko": "그룹에 추가"
+    },
+    "ios_tx_group_ungroup": {
+      "en": "Ungroup",
+      "ko": "그룹 해제"
+    },
+    "ios_tx_lock_leave": {
+      "en": "Back to regular tabs",
+      "ko": "일반 탭으로 돌아가기"
+    },
+    "ios_tx_lock_message": {
+      "en": "Unlock with Face ID, Touch ID or your passcode to see them.",
+      "ko": "Face ID, Touch ID 또는 암호로 잠금을 풀어야 볼 수 있어요."
+    },
+    "ios_tx_lock_needs_passcode": {
+      "en": "Set a passcode on this device first.",
+      "ko": "먼저 이 기기에 암호를 설정해 주세요."
+    },
+    "ios_tx_lock_reason": {
+      "en": "Unlock your private tabs",
+      "ko": "비공개 탭의 잠금을 풀어요"
+    },
+    "ios_tx_lock_reason_off": {
+      "en": "Turn off the lock for private tabs",
+      "ko": "비공개 탭 잠금을 꺼요"
+    },
+    "ios_tx_lock_reason_on": {
+      "en": "Turn on the lock for private tabs",
+      "ko": "비공개 탭 잠금을 켜요"
+    },
+    "ios_tx_lock_setting_summary": {
+      "en": "Ask for Face ID, Touch ID or your passcode before private tabs open again after you leave Sid.",
+      "ko": "Sid를 나갔다 오면 Face ID, Touch ID 또는 암호로 확인한 뒤에 비공개 탭을 열어요."
+    },
+    "ios_tx_lock_setting_title": {
+      "en": "Lock private tabs",
+      "ko": "비공개 탭 잠금"
+    },
+    "ios_tx_lock_title": {
+      "en": "Private tabs are locked",
+      "ko": "비공개 탭이 잠겨 있어요"
+    },
+    "ios_tx_lock_unlock": {
+      "en": "Unlock",
+      "ko": "잠금 풀기"
+    },
+    "ios_tx_move_to_end": {
+      "en": "Move to end",
+      "ko": "맨 뒤로 보내기"
+    },
+    "ios_tx_new_group": {
+      "en": "New tab group",
+      "ko": "새 탭 그룹"
+    },
+    "ios_tx_rearrange": {
+      "en": "Rearrange tabs",
+      "ko": "탭 순서 바꾸기"
+    },
+    "ios_tx_reorder_a11y": {
+      "en": "Drag onto another tab to move it there",
+      "ko": "다른 탭 위로 끌어서 옮겨요"
+    },
+    "ios_tx_reorder_hint": {
+      "en": "Drag a tab onto another to rearrange.",
+      "ko": "탭을 다른 탭 위로 끌어서 순서를 바꿔요."
+    },
+    "ios_tx_settings_heading": {
+      "en": "Tabs",
+      "ko": "탭"
+    }
+  },
+  "plurals": {
+    "ios_tx_archive_count": {
+      "en": {
+        "one": "%1$d archived tab",
+        "other": "%1$d archived tabs"
+      },
+      "ko": {
+        "other": "보관된 탭 %1$d개"
+      }
+    },
+    "ios_tx_archived_toast": {
+      "en": {
+        "one": "Closed %1$d tab you had not used for a while. It is in the archive.",
+        "other": "Closed %1$d tabs you had not used for a while. They are in the archive."
+      },
+      "ko": {
+        "other": "한동안 쓰지 않은 탭 %1$d개를 닫고 보관했어요"
+      }
+    },
+    "ios_tx_group_count": {
+      "en": {
+        "one": "%1$d tab",
+        "other": "%1$d tabs"
+      },
+      "ko": {
+        "other": "탭 %1$d개"
+      }
+    }
+  }
+}

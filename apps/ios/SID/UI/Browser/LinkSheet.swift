@@ -62,6 +62,7 @@ private struct LinkPages: View {
 private struct LinkBody: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.sheetDismiss) private var dismiss
+    @ObservedObject private var pagePrefs = PageToolsPrefs.shared
     let target: LinkTarget
     let share: () -> Void
 
@@ -77,6 +78,9 @@ private struct LinkBody: View {
                 title: text.isEmpty ? (host.isEmpty ? shown : host) : text,
                 subtitle: shown.isEmpty || shown == text ? nil : shown
             ) { SiteFav(host: host) }
+            if let link, pagePrefs.previewLinks, image == nil, link.lowercased().hasPrefix("https://") {
+                LinkPreviewCard(address: link).padding(.bottom, 12)
+            }
             if let link {
                 if image != nil { SheetCaption(t("link_section_link")) }
                 linkRows(link)

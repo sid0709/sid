@@ -22,16 +22,21 @@ enum WebConfiguration {
         forMainFrameOnly: false
     )
 
-    static func make(dataStore: WKWebsiteDataStore) -> WKWebViewConfiguration {
+    /// `cookieRules` are the rules that hide cookie banners, when the person wants them hidden and WebKit has compiled them.
+    static func make(
+        dataStore: WKWebsiteDataStore, router: PageScriptRouter? = nil, cookieRules: WKContentRuleList? = nil
+    ) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
         configuration.applicationNameForUserAgent = applicationName
         configuration.allowsInlineMediaPlayback = true
         configuration.allowsPictureInPictureMediaPlayback = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
-        configuration.preferences.isFraudulentWebsiteWarningEnabled = true
+        configuration.preferences.isFraudulentWebsiteWarningEnabled = PageToolsPrefs.shared.warnDangerousSites
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.userContentController.addUserScript(calloutScript)
+        configuration.userContentController.install(ScriptRegistry.all, router: router)
+        if let cookieRules { configuration.userContentController.add(cookieRules) }
         return configuration
     }
 }

@@ -116,7 +116,7 @@ private struct SceneIndex: View {
             // there is no Back key on an iPhone: this closes the demo
             AgIcon("x", size: 18, tint: Ag.ink)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(Ag.pill))
+                .agPane(Circle(), fill: Ag.pill, interactive: true)
                 .agTap(onClose)
         }
     }

@@ -71,6 +71,8 @@ struct TabCard: View {
     var ratio: CGFloat = 1.3
     /// A sideways swipe closes the card; off where a sideways swipe means something else (a row of cards to page through).
     var swipeToClose = true
+    /// The group the tab is in: its tag lies on the picture (on the grid's card) or under the name (in a row).
+    var group: TabGroupBadge?
 
     private enum Mode { case idle, horizontal, ignored }
 
@@ -136,6 +138,9 @@ struct TabCard: View {
             VStack(spacing: 0) {
                 CardHead(label: label).switcherAnchor(head)
                 TabThumb(tab: tab, label: label, preview: preview, pageWidth: pageWidth, ratio: ratio)
+                    .overlay(alignment: .bottomLeading) {
+                        if let group { TabGroupTag(badge: group).padding(8).transition(.scale.combined(with: .opacity)) }
+                    }
             }
         case .row:
             HStack(spacing: 12) {
@@ -145,6 +150,7 @@ struct TabCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     SwitcherText(label.title, size: 15, weight: 650, color: sid.ink, maxLines: 1)
                     if !label.host.isEmpty { SwitcherText(label.host, size: 12.5, color: sid.muted, maxLines: 1) }
+                    if let group { TabGroupTag(badge: group).padding(.top, 3) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .switcherAnchor(head)
@@ -156,7 +162,7 @@ struct TabCard: View {
 
     /// What a screen reader adds to the name: that the tab is private, and that it is the one in front.
     private var spokenState: String {
-        [tab.private ? t("ios_tab_card_private") : nil, active ? t("ios_tab_card_selected") : nil]
+        [tab.private ? t("ios_tab_card_private") : nil, group?.name, active ? t("ios_tab_card_selected") : nil]
             .compactMap { $0 }
             .joined(separator: ", ")
     }

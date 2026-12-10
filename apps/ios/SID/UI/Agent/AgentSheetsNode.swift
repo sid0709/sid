@@ -89,7 +89,7 @@ private struct NodeHead: View {
             AgText(kindLabel, size: 12, weight: 700, color: Ag.muted, lh: 1.1)
                 .padding(.horizontal, 10)
                 .frame(height: 24)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Ag.wash))
+                .agPlate(RoundedRectangle(cornerRadius: 12), fill: Ag.wash)
         }
     }
 
@@ -158,7 +158,7 @@ struct MemorySheet: View {
         .padding(.trailing, 8)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Ag.wash))
+        .agPlate(RoundedRectangle(cornerRadius: 18), fill: Ag.wash)
     }
 
     private func forget(_ i: Int, _ m: AgMem) {

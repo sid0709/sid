@@ -72,4 +72,9 @@ struct FindState: Equatable {
     var query = ""
     /// False after a search that found nothing.
     var matched = true
+    /// Which match the person is at (1...`total`) and how many there are, when the page can count them; 0 when it cannot.
+    var index = 0
+    var total = 0
+    /// There are more matches than the count goes to.
+    var capped = false
 }

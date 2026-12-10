@@ -44,15 +44,15 @@ struct SidChatSheet: View {
             .padding(.leading, 8)
             .padding(.trailing, 14)
             .frame(height: 38)
-            .background(Capsule().fill(sid.wash))
+            .sidGlass(Capsule(), fallback: sid.wash, interactive: false)
             Spacer(minLength: 0)
             Button { model.open = false } label: {
                 SidIcon("x", size: 18, tint: sid.ink)
                     .frame(width: 38, height: 38)
-                    .background(Circle().fill(sid.wash))
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .sidGlass(Circle(), fallback: sid.wash, interactive: true)
             .accessibilityLabel(t("sid_close"))
         }
         .padding(.leading, 14)
@@ -181,11 +181,13 @@ struct SidChatSheet: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 38)
-            .background(Capsule().fill(primary ? sid.brand.opacity(0.16) : sid.wash))
-            .overlay(Capsule().strokeBorder(primary ? sid.brand.opacity(0.4) : sid.line, lineWidth: 1))
+            .overlay { if !SidGlassSystem.isLiquid { Capsule().strokeBorder(primary ? sid.brand.opacity(0.4) : sid.line, lineWidth: 1) } }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .sidGlass(
+            Capsule(), fallback: primary ? sid.brand.opacity(0.16) : sid.wash, tint: primary ? sid.brand.opacity(0.4) : nil,
+            interactive: true)
     }
 
     @ViewBuilder
@@ -236,16 +238,17 @@ struct SidChatSheet: View {
                 .onSubmit(send)
                 .padding(.horizontal, 16)
                 .frame(height: 48)
-                .background(Capsule().fill(sid.pill))
+                .sidGlass(Capsule(), fallback: sid.pill, interactive: false)
                 .overlay(Capsule().strokeBorder(sid.brand.opacity(focused ? 0.65 : 0), lineWidth: 2))
                 .accessibilityLabel(t("sid_title"))
             Button(action: send) {
                 SidIcon("send", size: 21, tint: sid.onAccent)
                     .frame(width: 48, height: 48)
-                    .background(Circle().fill(sid.accent))
+                    .background { if !SidGlassSystem.isLiquid { Circle().fill(sid.accent) } }
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .sidGlass(Circle(), fallback: .clear, tint: sid.accent.opacity(0.9), interactive: true)
             .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
             .opacity(draft.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
             .accessibilityLabel(t("sid_send"))

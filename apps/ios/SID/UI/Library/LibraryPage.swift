@@ -95,7 +95,8 @@ struct LibraryHeaderButton: View {
             SidIcon(icon)
                 .frame(width: 44, height: 44)
         }
-        .buttonStyle(LibraryPressStyle(rest: sid.wash, held: sid.pill, shape: Circle()))
+        .buttonStyle(LibraryPressStyle(rest: sid.wash.unlessLiquid, held: sid.pill.unlessLiquid, shape: Circle()))
+        .sidGlass(Circle(), fallback: .clear, interactive: true)
         .opacity(enabled ? 1 : 0.4)
         .disabled(!enabled)
         .accessibilityLabel(label)

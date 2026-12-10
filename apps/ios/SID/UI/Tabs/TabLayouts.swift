@@ -30,7 +30,12 @@ struct TabList: View {
         ScrollView {
             VStack(spacing: 10) {
                 ForEach(input.tabs, id: \.id) { tab in
-                    input.card(tab, shape: .row, swiping: { swiping = $0 }).transition(.identity)
+                    input.card(tab, shape: .row, swiping: { swiping = $0 })
+                        .tabReorderable(
+                            tab: tab.id, label: input.labels[tab.id] ?? TabLabel(tab), picture: input.previews[tab.id],
+                            on: input.actions.reordering, drop: input.actions.drop
+                        )
+                        .transition(.identity)
                 }
             }
             .padding(EdgeInsets(top: 10, leading: 14, bottom: SwitcherFootMetrics.height + 34, trailing: 14))

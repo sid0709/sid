@@ -1,0 +1,275 @@
+{
+  "strings": {
+    "ios_vault_add": {
+      "en": "Add",
+      "ko": "추가"
+    },
+    "ios_vault_addresses": {
+      "en": "Addresses",
+      "ko": "주소"
+    },
+    "ios_vault_addresses_empty": {
+      "en": "No saved addresses yet. Add one to fill checkout forms in a tap.",
+      "ko": "저장된 주소가 없어요. 주소를 추가하면 결제 양식을 한 번에 채울 수 있어요."
+    },
+    "ios_vault_addresses_hint": {
+      "en": "Filled into forms that ask for a name, an address, a phone number or an e-mail.",
+      "ko": "이름, 주소, 전화번호, 이메일을 묻는 양식에 입력돼요."
+    },
+    "ios_vault_autofill_summary": {
+      "en": "Show saved passwords, addresses and cards over the keyboard. Face ID confirms each fill.",
+      "ko": "키보드 위에 저장된 비밀번호, 주소, 카드를 보여줘요. 입력할 때마다 Face ID로 확인해요."
+    },
+    "ios_vault_autofill_title": {
+      "en": "Offer to fill forms",
+      "ko": "양식 자동 입력 제안"
+    },
+    "ios_vault_back": {
+      "en": "Back",
+      "ko": "뒤로"
+    },
+    "ios_vault_card_holder": {
+      "en": "Name on card",
+      "ko": "카드에 적힌 이름"
+    },
+    "ios_vault_card_month": {
+      "en": "Expires (month)",
+      "ko": "만료 (월)"
+    },
+    "ios_vault_card_note": {
+      "en": "The security code (CVC) is never saved. You type it for each payment.",
+      "ko": "보안 코드(CVC)는 저장하지 않아요. 결제할 때마다 직접 입력해 주세요."
+    },
+    "ios_vault_card_number": {
+      "en": "Card number",
+      "ko": "카드 번호"
+    },
+    "ios_vault_card_year": {
+      "en": "Expires (year)",
+      "ko": "만료 (년)"
+    },
+    "ios_vault_cards": {
+      "en": "Payment cards",
+      "ko": "결제 카드"
+    },
+    "ios_vault_cards_empty": {
+      "en": "No saved cards yet. Add one to fill payment forms in a tap.",
+      "ko": "저장된 카드가 없어요. 카드를 추가하면 결제 양식을 한 번에 채울 수 있어요."
+    },
+    "ios_vault_cards_hint": {
+      "en": "Filled into payment forms after Face ID. You type the security code yourself.",
+      "ko": "Face ID 확인 후 결제 양식에 입력돼요. 보안 코드는 직접 입력해요."
+    },
+    "ios_vault_city": {
+      "en": "City",
+      "ko": "시/군/구"
+    },
+    "ios_vault_country": {
+      "en": "Country or region",
+      "ko": "국가 또는 지역"
+    },
+    "ios_vault_delete": {
+      "en": "Delete",
+      "ko": "삭제"
+    },
+    "ios_vault_delete_confirm": {
+      "en": "Tap again to delete",
+      "ko": "한 번 더 누르면 삭제돼요"
+    },
+    "ios_vault_email": {
+      "en": "E-mail",
+      "ko": "이메일"
+    },
+    "ios_vault_fill_hint": {
+      "en": "Fills the form after Face ID",
+      "ko": "Face ID 확인 후 양식을 채워요"
+    },
+    "ios_vault_generate": {
+      "en": "Make a strong password",
+      "ko": "강력한 비밀번호 만들기"
+    },
+    "ios_vault_hide": {
+      "en": "Hide",
+      "ko": "숨기기"
+    },
+    "ios_vault_label": {
+      "en": "Label (for example Home)",
+      "ko": "이름표 (예: 집)"
+    },
+    "ios_vault_name": {
+      "en": "Full name",
+      "ko": "이름"
+    },
+    "ios_vault_needs_passcode": {
+      "en": "Set a passcode for this iPhone first. Without one nothing can be kept safely.",
+      "ko": "먼저 이 iPhone에 암호를 설정해 주세요. 암호가 없으면 안전하게 보관할 수 없어요."
+    },
+    "ios_vault_never": {
+      "en": "Never for this site",
+      "ko": "이 사이트는 저장 안 함"
+    },
+    "ios_vault_never_done": {
+      "en": "Passwords for %1$s will not be offered",
+      "ko": "%1$s 비밀번호는 더 이상 저장을 묻지 않아요"
+    },
+    "ios_vault_never_heading": {
+      "en": "Never offered for",
+      "ko": "저장을 묻지 않는 사이트"
+    },
+    "ios_vault_never_remove": {
+      "en": "Offer again for %1$s",
+      "ko": "%1$s 다시 묻기"
+    },
+    "ios_vault_new_address": {
+      "en": "New address",
+      "ko": "새 주소"
+    },
+    "ios_vault_new_card": {
+      "en": "New card",
+      "ko": "새 카드"
+    },
+    "ios_vault_new_password": {
+      "en": "New password",
+      "ko": "새 비밀번호"
+    },
+    "ios_vault_no_username": {
+      "en": "No user name",
+      "ko": "사용자 이름 없음"
+    },
+    "ios_vault_none": {
+      "en": "None saved",
+      "ko": "저장된 항목 없음"
+    },
+    "ios_vault_not_now": {
+      "en": "Not now",
+      "ko": "나중에"
+    },
+    "ios_vault_offer_summary": {
+      "en": "After you sign in, ask whether to keep the password. Never in private tabs.",
+      "ko": "로그인한 뒤 비밀번호를 저장할지 물어봐요. 비공개 탭에서는 묻지 않아요."
+    },
+    "ios_vault_offer_title": {
+      "en": "Offer to save passwords",
+      "ko": "비밀번호 저장 제안"
+    },
+    "ios_vault_organization": {
+      "en": "Company",
+      "ko": "회사"
+    },
+    "ios_vault_password": {
+      "en": "Password",
+      "ko": "비밀번호"
+    },
+    "ios_vault_passwords": {
+      "en": "Passwords",
+      "ko": "비밀번호"
+    },
+    "ios_vault_passwords_empty": {
+      "en": "No saved passwords yet. They appear here after you sign in to a site.",
+      "ko": "저장된 비밀번호가 없어요. 사이트에 로그인하면 여기에 나타나요."
+    },
+    "ios_vault_passwords_hint": {
+      "en": "Passwords are filled in only on the site they were saved for.",
+      "ko": "비밀번호는 저장한 사이트에서만 입력돼요."
+    },
+    "ios_vault_phone": {
+      "en": "Phone",
+      "ko": "전화번호"
+    },
+    "ios_vault_postal": {
+      "en": "Postal code",
+      "ko": "우편번호"
+    },
+    "ios_vault_reason_fill": {
+      "en": "Fill this form with your saved information",
+      "ko": "저장된 정보로 이 양식 채우기"
+    },
+    "ios_vault_reason_open": {
+      "en": "Open your saved passwords, addresses and cards",
+      "ko": "저장된 비밀번호, 주소, 카드 열기"
+    },
+    "ios_vault_region": {
+      "en": "State or province",
+      "ko": "시/도"
+    },
+    "ios_vault_save": {
+      "en": "Save password",
+      "ko": "비밀번호 저장"
+    },
+    "ios_vault_save_button": {
+      "en": "Save",
+      "ko": "저장"
+    },
+    "ios_vault_save_failed": {
+      "en": "Could not save. Is the iPhone unlocked?",
+      "ko": "저장하지 못했어요. iPhone이 잠금 해제되어 있나요?"
+    },
+    "ios_vault_save_hint": {
+      "en": "It is kept on this iPhone only and filled in with Face ID.",
+      "ko": "이 iPhone에만 보관되고 Face ID로 입력돼요."
+    },
+    "ios_vault_save_title": {
+      "en": "Save password?",
+      "ko": "비밀번호를 저장할까요?"
+    },
+    "ios_vault_saved": {
+      "en": "Password saved",
+      "ko": "비밀번호를 저장했어요"
+    },
+    "ios_vault_search": {
+      "en": "Search",
+      "ko": "검색"
+    },
+    "ios_vault_settings_heading": {
+      "en": "Passwords & autofill",
+      "ko": "비밀번호 및 자동 완성"
+    },
+    "ios_vault_settings_note": {
+      "en": "Everything is kept in the Keychain of this iPhone, opened with Face ID, and never leaves it. A card's security code is never saved.",
+      "ko": "모든 항목은 이 iPhone의 키체인에 보관되고 Face ID로 열려요. 기기 밖으로 나가지 않으며 카드 보안 코드는 저장하지 않아요."
+    },
+    "ios_vault_show": {
+      "en": "Show",
+      "ko": "보기"
+    },
+    "ios_vault_street": {
+      "en": "Street address",
+      "ko": "주소"
+    },
+    "ios_vault_street2": {
+      "en": "Apartment, suite, unit",
+      "ko": "상세 주소"
+    },
+    "ios_vault_update": {
+      "en": "Update password",
+      "ko": "비밀번호 업데이트"
+    },
+    "ios_vault_update_title": {
+      "en": "Update password?",
+      "ko": "비밀번호를 업데이트할까요?"
+    },
+    "ios_vault_updated": {
+      "en": "Password updated",
+      "ko": "비밀번호를 업데이트했어요"
+    },
+    "ios_vault_username": {
+      "en": "User name",
+      "ko": "사용자 이름"
+    },
+    "ios_vault_website": {
+      "en": "Website",
+      "ko": "웹사이트"
+    }
+  },
+  "plurals": {
+    "ios_vault_count": {
+      "en": {
+        "one": "%1$d saved",
+        "other": "%1$d saved"
+      },
+      "ko": {
+        "other": "%1$d개 저장됨"
+      }
+    }
+  }
+}

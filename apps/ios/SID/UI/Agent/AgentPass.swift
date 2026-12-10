@@ -190,7 +190,7 @@ struct PassCard: View {
         .padding(.leading, 10)
         .padding(.trailing, 9)
         .frame(height: 32)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Ag.white08))
+        .agPane(RoundedRectangle(cornerRadius: 16), fill: Ag.white08, interactive: true)
         .agTap(onSet)
     }
 

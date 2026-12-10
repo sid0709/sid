@@ -81,7 +81,8 @@ struct AgChip: View {
         }
         .padding(.horizontal, 15)
         .frame(height: 40)
-        .background(shape.fill(primary ? mix(Ag.brand, Ag.wash, 0.30) : Ag.wash))
+        // iOS 26: a chip of glass, the brand colour in the main one
+        .agPane(shape, fill: primary ? mix(Ag.brand, Ag.wash, 0.30) : Ag.wash, tint: primary ? Ag.brand.opacity(0.75) : nil, interactive: true)
         .overlay(shape.strokeBorder(primary ? rgba(143, 173, 255, 0.5) : Ag.line, lineWidth: 1))
         .agTap(action)
     }
@@ -209,7 +210,7 @@ struct UserBubble: View {
                 .agWrapFull()
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .background(shape.fill(rgba(85, 132, 251, 0.24)))
+                .agPane(shape, fill: rgba(85, 132, 251, 0.24), tint: Ag.brand.opacity(0.55))
                 .overlay(shape.strokeBorder(rgba(143, 173, 255, 0.28), lineWidth: 1))
         }
     }

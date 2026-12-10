@@ -152,6 +152,8 @@ extension BrowserStore {
             case "search": if let words = value("q") { openExternalText(words) }
             case "new-tab": overlay = nil; openTab("", inPrivate: false)
             case "new-private-tab": overlay = nil; openTab("", inPrivate: true)
+            case "scan": overlay = nil; input.startScan()
+            case "voice": overlay = nil; input.startVoice()
             default: break
             }
         case "file":

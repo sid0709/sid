@@ -47,15 +47,18 @@ struct BrowserView: View {
         let barsHidden = !wide && chrome.collapsed && !editing && prefs.hideOnScroll
         let barsShown = !barsHidden && (store.find == nil || editing)
         ZStack {
+            // (on iOS 26 the phone's bars are glass over the page, so what lies behind the system's bars is the page's ground)
             grounds(
-                topUp: wide || (prefs.barOnTop && barsShown && !editing),
-                bottomUp: !wide && !editing && (barsShown || store.find != nil))
+                topUp: wide || (!SidGlassSystem.isLiquid && prefs.barOnTop && barsShown && !editing),
+                bottomUp: !wide && !SidGlassSystem.isLiquid && !editing && (barsShown || store.find != nil))
             column(tab: tab, barsHidden: barsHidden, barsShown: barsShown)
             tabSwitcher
             OverlayHost()
             if sidChat.lasso { SidLassoLayer().transition(.opacity) }
             sheets
             BrowserPrompts()
+            InputLayer()
+            TabLockLayer()
         }
         .environmentObject(assist)
         .environmentObject(sidChat)
@@ -172,6 +175,9 @@ struct BrowserView: View {
                     icon: pillIcon(store.security(of: tab), shielded: false), onTop: prefs.barOnTop,
                     maxWidth: area.size.width * 0.72, onClick: { chrome.reveal() })
                 ChromeToastHost(chrome: chrome, bottom: 12)
+                ReadingToolsLayer()
+                PageToolsLayer()
+                VaultLayer()
             }
         }
     }
