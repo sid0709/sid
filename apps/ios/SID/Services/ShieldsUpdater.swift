@@ -10,6 +10,10 @@ final class ShieldsUpdater {
     private let shields: MobileShields
     private unowned let store: BrowserStore
     private var running = false
+    /// The blocking engine (`MobileShields.shouldBlock` answers only while it is at work). WebKit blocks with the compiled
+    /// rules alone; the engine is loaded only when it is first asked for (the count of blocked requests in the site info),
+    /// and then kept up to date with the lists.
+    private var engine: Task<Bool, Never>?
 
     init(shields: MobileShields, store: BrowserStore) {
         self.shields = shields
@@ -31,10 +35,28 @@ final class ShieldsUpdater {
         store.setListsUpdating(true)
         Task {
             if buildFirst { await install(await build()) }
-            if await refresh(force: force) { await install(await build()) }
+            if await refresh(force: force) {
+                await install(await build())
+                if engine != nil {
+                    let shields = shields
+                    engine = Task.detached(priority: .utility) { shields.rebuildEngine() }
+                }
+            }
             running = false
             store.setListsUpdating(false)
         }
+    }
+
+    /// Puts the blocking engine to work, off the main thread, the first time it is asked for: the one kept on disk, or one
+    /// built from the lists. Whether it is at work; false while there are no lists yet (it is tried again next time).
+    func engineReady() async -> Bool {
+        if let engine { return await engine.value }
+        let shields = shields
+        let loading = Task.detached(priority: .userInitiated) { shields.loadEngine() }
+        engine = loading
+        let ready = await loading.value
+        if !ready, engine == loading { engine = nil }
+        return ready
     }
 
     private func build() async -> [MobileRuleList] {

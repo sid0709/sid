@@ -424,6 +424,9 @@ final class BrowserStore: ObservableObject {
 
     func updateShieldsNow() { updater.updateNow() }
 
+    /// Whether the blocking engine is at work, loading it the first time (`BrowserStore+Blocked.swift`).
+    func blockingEngineReady() async -> Bool { await updater.engineReady() }
+
     // MARK: Scene
 
     func sceneBecameActive() {
