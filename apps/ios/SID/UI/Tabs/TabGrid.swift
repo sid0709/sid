@@ -23,7 +23,7 @@ extension TabGridActions {
     func card(
         _ tab: MobileTab, in tabs: [MobileTab], labels: [UInt64: TabLabel], activeId: UInt64?, previews: [UInt64: UIImage],
         pageWidth: CGFloat, shape: TabCard.Shape = .card, ratio: CGFloat = 1.3, swipeToClose: Bool = true,
-        swiping: @escaping (Bool) -> Void
+        closeAxis: Axis = .horizontal, swiping: @escaping (Bool) -> Void
     ) -> TabCard {
         let first = tabs.first?.id
         return TabCard(
@@ -40,14 +40,14 @@ extension TabGridActions {
                 menu: menu(tab),
                 swiping: swiping
             ),
-            shape: shape, ratio: ratio, swipeToClose: swipeToClose, group: group(tab.id)
+            shape: shape, ratio: ratio, swipeToClose: swipeToClose, closeAxis: closeAxis, group: group(tab.id)
         )
     }
 }
 
 /// The cards (`.sw-grid`): two columns on a phone, 14 pt from the sides and 12 across, 14 between rows; as many columns as
 /// fit, 180 pt wide at least, on a wide screen. Opening the switcher shows the active card: when it is not in view, the
-/// grid starts there. The other cards glide into the place a closed one leaves (the design takes 0.34 s).
+/// grid starts there. A card comes and goes growing and fading, and the others glide on a spring into the place it leaves.
 struct TabGrid: View {
     let tabs: [MobileTab]
     let labels: [UInt64: TabLabel]
@@ -74,12 +74,12 @@ struct TabGrid: View {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(tabs, id: \.id) { tab in
-                        card(tab).transition(.identity)
+                        card(tab).transition(.tabCard)
                     }
                 }
                 // The foot lies over the last row, and the row may be scrolled clear of it, 34 pt over.
                 .padding(EdgeInsets(top: 10, leading: 14, bottom: SwitcherFootMetrics.height + 34, trailing: 14))
-                .animation(.agEase(0.34), value: tabs.map(\.id))
+                .animation(.tabReflow, value: tabs.map(\.id))
             }
             .scrollIndicators(.hidden)
             .scrollDisabled(swiping)

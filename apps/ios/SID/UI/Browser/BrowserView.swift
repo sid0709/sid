@@ -32,6 +32,10 @@ struct BrowserView: View {
     @State private var showTextSize = false
     @State private var showAgent = false
     @State private var showConnection = false
+    /// Where the switcher's card pictures and the page are, for the zoom that opens a tab, and the zoom in flight.
+    @State private var zoomFrames = TabZoomFrames()
+    @State private var zoom: TabZoom?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The room the system keeps at the edges of the screen (the notch, the gesture bar, the keyboard).
     @State private var insets = EdgeInsets()
     /// How tall the bars are right now (they slide away, so it changes), and the find bar over the bottom one.
@@ -54,6 +58,10 @@ struct BrowserView: View {
                 bottomUp: !wide && !SidGlassSystem.isLiquid && !editing && (barsShown || store.find != nil))
             column(tab: tab, barsHidden: barsHidden, barsShown: barsShown)
             tabSwitcher
+            if let zoom {
+                TabZoomHero(zoom: zoom, onDone: { withAnimation(.easeOut(duration: 0.16)) { self.zoom = nil } })
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            }
             OverlayHost()
             if sidChat.lasso { SidLassoLayer().transition(.opacity) }
             sheets
@@ -61,6 +69,8 @@ struct BrowserView: View {
             InputLayer()
             TabLockLayer()
         }
+        .coordinateSpace(.named(TabZoomSpace.name))
+        .environment(\.tabZoomFrames, zoomFrames)
         .environmentObject(assist)
         .environmentObject(sidChat)
         .sheet(isPresented: $sidChat.open) {
@@ -194,6 +204,7 @@ struct BrowserView: View {
                     .environment(\.pageInsets, pageInsets)
                     .padding(.top, -pageInsets.top)
                     .padding(.bottom, -pageInsets.bottom)
+                    .tabZoomPage(zoomFrames)
                 if editing { suggestionLayer }
                 MiniPill(
                     visible: barsHidden, label: pageHost(of: tab).isEmpty ? t("tabs_new_tab_title") : pageHost(of: tab),
@@ -281,27 +292,47 @@ struct BrowserView: View {
 
     private func openSwitcher() {
         editing = false
+        zoom = nil
         store.capturePreview()
         store.overlay = .tabs
     }
 
+    /// Done: the tab in front grows back into the page, as a tapped card does.
     private func closeSwitcher() {
+        leaveSwitcher(growing: store.state.active?.id)
+    }
+
+    /// A card was tapped: its tab comes in front, and its picture grows into the page while the switcher fades.
+    private func openFromSwitcher(_ id: UInt64) {
+        store.selectTab(id)
+        leaveSwitcher(growing: id)
+    }
+
+    /// Closes the switcher, growing the picture of `id`'s card into the page when the card is in view (and motion is not
+    /// reduced); else the switcher only fades.
+    private func leaveSwitcher(growing id: UInt64?) {
+        if let id, !reduceMotion, let from = zoomFrames.pictures[id], let to = zoomFrames.page,
+           to.contains(CGPoint(x: from.midX, y: from.midY)), let tab = store.state.tabs.first(where: { $0.id == id }) {
+            zoom = TabZoom(tab: tab, label: TabLabel(tab), preview: store.previews[id], from: from, to: to)
+        }
         store.overlay = nil
         // The private set can be empty when the switcher closes: the screen never shows nothing.
         if store.state.active == nil { store.openTab("", inPrivate: store.state.privateMode) }
     }
 
-    /// The tab switcher: a layer over the browser that fades in and out (the design's .22 s opacity transition).
+    /// The tab switcher: a layer over the browser that comes in growing out of the page as it fades in, a little larger
+    /// at first, and goes fading while a card's picture grows into the page (`TabZoomHero`). Both on the switcher's spring.
     private var tabSwitcher: some View {
         ZStack {
             if store.overlay == .tabs {
-                TabSwitcher(onClose: closeSwitcher)
-                    .transition(.opacity)
+                TabSwitcher(onClose: closeSwitcher, onOpen: openFromSwitcher)
+                    .transition(
+                        .asymmetric(insertion: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.06)), removal: .opacity))
                     .accessibilityAddTraits(.isModal)
                     .accessibilityAction(.escape) { closeSwitcher() }
             }
         }
-        .animation(.cssEase(0.22), value: store.overlay == .tabs)
+        .animation(.tabZoom, value: store.overlay == .tabs)
     }
 
     /// The page menu and what it opens, each drawn at the root of the screen while it is wanted.

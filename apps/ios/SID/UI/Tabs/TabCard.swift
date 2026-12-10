@@ -47,24 +47,33 @@ struct TabCardMenu {
     var removeFromGroup: (() -> Void)?
 }
 
-/// A card dragged sideways: how far it is, and with that how much it tilts and fades (the design's `bindCard`).
+/// A card dragged to close: how far it is, and with that how much it tilts and fades (the design's `bindCard`).
 private struct CardSwipe {
     var x: CGFloat = 0
+    var y: CGFloat = 0
     var tilt: CGFloat = 0
     var alpha: CGFloat = 1
 
-    /// Puts the card `dx` pt from where it rests: it tilts a degree for every 36 pt and fades out over 240 pt.
+    /// Puts the card `dx` pt sideways from where it rests: it tilts a degree for every 36 pt and fades out over 240 pt.
     mutating func follow(_ dx: CGFloat) {
         x = dx
         tilt = dx / 36
         alpha = 1 - min(0.85, abs(dx) / 240)
     }
+
+    /// Puts the card `dy` pt above (or below) where it rests: it fades out over 260 pt.
+    mutating func lift(_ dy: CGFloat) {
+        y = dy
+        alpha = 1 - min(0.85, abs(dy) / 260)
+    }
 }
 
 /// One card of the tab switcher (`.card`): the page's tile and name with a close button, then its picture. A tap selects
 /// the tab; a long press lifts it into the system's context menu, the page made large above the menu as Safari shows a
-/// tab; a swipe sideways closes it: let go past 96 pt, or fast, it flies off and the tab closes; otherwise it springs back. The active card has a ring in the
-/// brand colour and is marked selected for screen readers.
+/// tab; a swipe sideways (up, in the row of big cards) closes it. Past the point where letting go closes it a light tap
+/// says so; let go there, or flick it, and it flies off at the finger's speed and the tab closes; otherwise it springs
+/// back, with the speed it was let go at. The active card has a ring in the brand colour and is marked selected for screen
+/// readers.
 struct TabCard: View {
     /// What a card looks like: the grid's card (a title row over a picture), or a row (a small picture, the name and the host).
     enum Shape { case card, row }
@@ -79,15 +88,19 @@ struct TabCard: View {
     var shape = Shape.card
     /// How much taller than wide the picture of a card is.
     var ratio: CGFloat = 1.3
-    /// A sideways swipe closes the card; off where a sideways swipe means something else (a row of cards to page through).
+    /// A swipe closes the card; off where the swipe means something else.
     var swipeToClose = true
+    /// The way a swipe closes the card: sideways, or up in a row of cards that pages sideways.
+    var closeAxis = Axis.horizontal
     /// The group the tab is in: its tag lies on the picture (on the grid's card) or under the name (in a row).
     var group: TabGroupBadge?
 
-    private enum Mode { case idle, horizontal, ignored }
+    private enum Mode { case idle, closing, ignored }
 
     @State private var swipe = CardSwipe()
     @State private var mode = Mode.idle
+    /// The card is past the point where letting go closes it.
+    @State private var armed = false
     @GestureState private var live = false
 
     /// How far a finger goes before it is a drag (the design's `slop`).
@@ -138,9 +151,9 @@ struct TabCard: View {
                 ring: active ? sid.brand : sid.line, width: active ? 2.5 : 1
             )
         }
-        .animation(.cssEase(0.2), value: active)
+        .animation(.tabSettle, value: active)
         .rotationEffect(.degrees(swipe.tilt))
-        .offset(x: swipe.x)
+        .offset(x: swipe.x, y: swipe.y)
         .opacity(swipe.alpha)
         .onChange(of: live) { _, now in if !now && mode != .idle { cancel() } }
     }
@@ -156,12 +169,14 @@ struct TabCard: View {
                     .overlay(alignment: .bottomLeading) {
                         if let group { TabGroupTag(badge: group).padding(8).transition(.scale.combined(with: .opacity)) }
                     }
+                    .tabZoomSource(tab.id)
             }
         case .row:
             HStack(spacing: 12) {
                 TabThumb(tab: tab, label: label, preview: preview, pageWidth: pageWidth)
                     .frame(width: 64)
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .tabZoomSource(tab.id)
                 VStack(alignment: .leading, spacing: 3) {
                     SwitcherText(label.title, size: 15, weight: 650, color: sid.ink, maxLines: 1)
                     if !label.host.isEmpty { SwitcherText(label.host, size: 12.5, color: sid.muted, maxLines: 1) }
@@ -211,45 +226,89 @@ struct TabCard: View {
 
     // MARK: swiping
 
+    /// How far a card must have gone for letting go slowly to close it.
+    private var closeDistance: CGFloat { closeAxis == .horizontal ? 96 : 110 }
+
     /// The drag without the slop, so that the card starts to move from where the slop was crossed.
-    private func past(_ dx: CGFloat) -> CGFloat { dx > 0 ? max(0, dx - slop) : min(0, dx + slop) }
+    private func past(_ d: CGFloat) -> CGFloat { d > 0 ? max(0, d - slop) : min(0, d + slop) }
 
     private func follow(_ drag: DragGesture.Value) {
+        let across = drag.translation.width
+        let along = drag.translation.height
         if mode == .idle {
-            // Decided once per drag: sideways (the design's `axis`), or left to the grid's scrolling.
-            let across = abs(drag.translation.width)
-            mode = across > abs(drag.translation.height) * 1.15 ? .horizontal : .ignored
-            if mode == .horizontal { actions.swiping(true) }
+            // Decided once per drag (the design's `axis`): the way that closes the card, or left to the scrolling around it.
+            let mine = closeAxis == .horizontal
+                ? abs(across) > abs(along) * 1.15
+                : along < 0 && abs(along) > abs(across) * 1.15
+            mode = mine ? .closing : .ignored
+            if mode == .closing { actions.swiping(true) }
         }
-        guard mode == .horizontal else { return }
-        swipe.follow(past(drag.translation.width))
+        guard mode == .closing else { return }
+        if closeAxis == .horizontal {
+            swipe.follow(past(across))
+        } else {
+            // Up, the card follows the finger; down, it gives a little and holds back.
+            let dy = past(along)
+            swipe.lift(dy < 0 ? dy : dy * 0.2)
+        }
+        let beyond = closeAxis == .horizontal ? abs(swipe.x) > closeDistance : -swipe.y > closeDistance
+        if beyond != armed {
+            armed = beyond
+            if beyond { sidHaptic(.soft) }
+        }
     }
 
     private func settle(_ drag: DragGesture.Value) {
-        defer { mode = .idle }
-        guard mode == .horizontal else { return }
+        defer {
+            mode = .idle
+            armed = false
+        }
+        guard mode == .closing else { return }
         actions.swiping(false)
-        // The finger's speed in pt a second: the drag predicts where it would stop a quarter of a second on.
-        let speed = (drag.predictedEndTranslation.width - drag.translation.width) * 4
-        if abs(swipe.x) <= 96 && abs(speed) <= 550 {
-            withAnimation(.agSpring(0.3)) { swipe = CardSwipe() }
+        let horizontal = closeAxis == .horizontal
+        let offset = horizontal ? swipe.x : swipe.y
+        // The finger's speed in pt a second, along the way the card closes.
+        let speed = horizontal ? drag.velocity.width : drag.velocity.height
+        let far = horizontal ? abs(offset) > closeDistance : -offset > closeDistance
+        let flicked = horizontal ? abs(speed) > 650 && (speed > 0) == (offset > 0) : speed < -650
+        guard far || flicked else {
+            withAnimation(.interpolatingSpring(duration: 0.42, bounce: 0.18, initialVelocity: share(speed, from: offset, to: 0))) {
+                swipe = CardSwipe()
+            }
             return
         }
-        let side: CGFloat = swipe.x > 0 ? 1 : -1
-        withAnimation(.switcherEaseIn(0.22), completionCriteria: .logicallyComplete) {
-            swipe.x = side * 340
-            swipe.tilt = side * 14
+        let side: CGFloat = offset > 0 ? 1 : -1
+        let end: CGFloat = horizontal ? side * 460 : -1000
+        withAnimation(
+            .interpolatingSpring(duration: 0.34, bounce: 0, initialVelocity: share(speed, from: offset, to: end)),
+            completionCriteria: .logicallyComplete
+        ) {
+            if horizontal {
+                swipe.x = end
+                swipe.tilt = side * 14
+            } else {
+                swipe.y = end
+            }
             swipe.alpha = 0
         } completion: {
             actions.close()
         }
     }
 
+    /// The finger's speed as a spring takes it: the share of the way still to go that it covers in a second (held within
+    /// bounds, so that a flick from almost nowhere does not throw the card far past its rest).
+    private func share(_ speed: CGFloat, from: CGFloat, to: CGFloat) -> Double {
+        let way = to - from
+        guard abs(way) >= 1 else { return 0 }
+        return min(20, max(-20, Double(speed / way)))
+    }
+
     /// The drag was taken away from the card (the grid started to scroll, or the touch was cancelled): back to rest.
     private func cancel() {
         mode = .idle
+        armed = false
         actions.swiping(false)
-        withAnimation(.agSpring(0.3)) { swipe = CardSwipe() }
+        withAnimation(.tabSettle) { swipe = CardSwipe() }
     }
 }
 

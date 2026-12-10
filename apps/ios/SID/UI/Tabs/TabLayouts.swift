@@ -14,10 +14,13 @@ struct TabLayoutInput {
     let pageWidth: CGFloat
     let actions: TabGridActions
 
-    func card(_ tab: MobileTab, shape: TabCard.Shape = .card, ratio: CGFloat = 1.3, swipeToClose: Bool = true, swiping: @escaping (Bool) -> Void = { _ in }) -> TabCard {
+    func card(
+        _ tab: MobileTab, shape: TabCard.Shape = .card, ratio: CGFloat = 1.3, swipeToClose: Bool = true,
+        closeAxis: Axis = .horizontal, swiping: @escaping (Bool) -> Void = { _ in }
+    ) -> TabCard {
         actions.card(
             tab, in: tabs, labels: labels, activeId: activeId, previews: previews, pageWidth: pageWidth, shape: shape, ratio: ratio,
-            swipeToClose: swipeToClose, swiping: swiping)
+            swipeToClose: swipeToClose, closeAxis: closeAxis, swiping: swiping)
     }
 }
 
@@ -35,11 +38,11 @@ struct TabList: View {
                             tab: tab.id, label: input.labels[tab.id] ?? TabLabel(tab), picture: input.previews[tab.id],
                             on: input.actions.reordering, drop: input.actions.drop
                         )
-                        .transition(.identity)
+                        .transition(.tabCard)
                 }
             }
             .padding(EdgeInsets(top: 10, leading: 14, bottom: SwitcherFootMetrics.height + 34, trailing: 14))
-            .animation(.agEase(0.34), value: input.tabs.map(\.id))
+            .animation(.tabReflow, value: input.tabs.map(\.id))
         }
         .scrollIndicators(.hidden)
         .scrollDisabled(swiping)
@@ -47,8 +50,10 @@ struct TabList: View {
 }
 
 /// The tabs as a stack: every card but the last shows only its title row, 56 pt of it, and the next card lies over the rest;
-/// the last one is whole. It scrolls up and down; a tap on a card opens it, a swipe sideways closes it.
+/// the last one is whole. It scrolls up and down; a tap on a card opens it, a swipe sideways closes it. A card going out at
+/// the top shrinks a little and leans back, as the cards of a deck do, so that the stack has depth as it moves.
 struct TabStack: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
     let input: TabLayoutInput
     @State private var swiping = false
 
@@ -62,12 +67,20 @@ struct TabStack: View {
             VStack(spacing: peek - cardHeight) {
                 ForEach(Array(input.tabs.enumerated()), id: \.element.id) { index, tab in
                     input.card(tab, ratio: ratio, swiping: { swiping = $0 })
+                        .visualEffect { [calm] card, proxy in
+                            // 0 while the card's top is in view, 1 once it is 220 pt above the top of the stack (always 0
+                            // when motion is reduced).
+                            let gone = calm ? 0 : min(max(-proxy.frame(in: .scrollView).minY / 220, 0), 1)
+                            return card
+                                .scaleEffect(1 - gone * 0.07, anchor: .bottom)
+                                .rotation3DEffect(.degrees(gone * 12), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.6)
+                        }
                         .zIndex(Double(index))
-                        .transition(.identity)
+                        .transition(.tabCard)
                 }
             }
             .padding(EdgeInsets(top: 12, leading: 14, bottom: SwitcherFootMetrics.height + 34, trailing: 14))
-            .animation(.agEase(0.34), value: input.tabs.map(\.id))
+            .animation(.tabReflow, value: input.tabs.map(\.id))
         }
         .scrollIndicators(.hidden)
         .scrollDisabled(swiping)
@@ -76,11 +89,14 @@ struct TabStack: View {
 }
 
 /// Big cards in a row, one in the middle with its neighbours showing at the edges; a swipe sideways pages to the next, a
-/// swipe up closes the one in the middle. Under the row the tabs are small pictures, the one in the middle ringed.
+/// swipe up closes the one in the middle (it follows the finger, as the cards of the grid do sideways). Under the row the
+/// tabs are small pictures, the one in the middle ringed; the strip keeps it in view, and each card that comes to the
+/// middle ticks, as the wheels of a picker do.
 struct TabCarousel: View {
     @Environment(\.sid) private var sid
     let input: TabLayoutInput
     @State private var current: UInt64?
+    @State private var swiping = false
 
     private var cardWidth: CGFloat { min(input.size.width * 0.72, 340) }
 
@@ -90,12 +106,12 @@ struct TabCarousel: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 14) {
                     ForEach(input.tabs, id: \.id) { tab in
-                        input.card(tab, ratio: 1.45, swipeToClose: false)
+                        input.card(tab, ratio: 1.45, closeAxis: .vertical, swiping: { swiping = $0 })
                             .frame(width: cardWidth)
-                            .simultaneousGesture(closeUp(tab.id))
                             .scrollTransition(axis: .horizontal) { card, phase in
                                 card.scaleEffect(phase.isIdentity ? 1 : 0.9).opacity(phase.isIdentity ? 1 : 0.65)
                             }
+                            .transition(.tabCard)
                             .id(tab.id)
                     }
                 }
@@ -106,46 +122,53 @@ struct TabCarousel: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $current)
             .scrollIndicators(.hidden)
+            .scrollDisabled(swiping)
+            // A card swiped up leaves the row's bounds on its way out: the row does not cut it off.
+            .scrollClipDisabled()
             .frame(height: 40 + cardWidth * 1.45 + 12)
             strip.padding(.top, 22)
             Spacer(minLength: 0)
             Color.clear.frame(height: SwitcherFootMetrics.height + 10)
         }
         .onAppear { current = input.activeId ?? input.tabs.first?.id }
-        .animation(.agEase(0.34), value: input.tabs.map(\.id))
+        .animation(.tabReflow, value: input.tabs.map(\.id))
+        .sensoryFeedback(.selection, trigger: current) { old, new in old != nil && new != nil }
     }
 
-    /// A flick up on the middle card closes it, as a flick on a card of the grid does sideways.
-    private func closeUp(_ id: UInt64) -> some Gesture {
-        DragGesture(minimumDistance: 24).onEnded { drag in
-            guard drag.translation.height < -90, abs(drag.translation.width) < abs(drag.translation.height) else { return }
-            input.actions.close(id)
-        }
-    }
-
-    /// The tabs as pictures, 30 by 44, the one in the middle ringed; a tap brings one to the middle.
+    /// The tabs as pictures, 30 by 44, the one in the middle ringed; a tap brings one to the middle. The strip scrolls along
+    /// to keep the ringed one in view.
     private var strip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(input.tabs, id: \.id) { tab in
-                    let on = tab.id == (current ?? input.activeId)
-                    Button {
-                        withAnimation(.agEase(0.34)) { current = tab.id }
-                    } label: {
-                        mini(tab)
-                            .frame(width: 30, height: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(on ? sid.brand : sid.line, lineWidth: on ? 2 : 1))
-                            .scaleEffect(on ? 1.08 : 1)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(input.tabs, id: \.id) { tab in
+                        let on = tab.id == (current ?? input.activeId)
+                        Button {
+                            withAnimation(.tabReflow) { current = tab.id }
+                        } label: {
+                            mini(tab)
+                                .frame(width: 30, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(on ? sid.brand : sid.line, lineWidth: on ? 2 : 1))
+                                .scaleEffect(on ? 1.08 : 1)
+                                .animation(.tabSettle, value: on)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel((input.labels[tab.id] ?? TabLabel(tab)).title)
+                        .id(tab.id)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel((input.labels[tab.id] ?? TabLabel(tab)).title)
                 }
+                .padding(.horizontal, 20)
+                .frame(minWidth: input.size.width)
             }
-            .padding(.horizontal, 20)
-            .frame(minWidth: input.size.width)
+            .frame(height: 52)
+            .onChange(of: current) { _, id in
+                guard let id else { return }
+                withAnimation(.tabReflow) { reader.scrollTo(id, anchor: .center) }
+            }
         }
-        .frame(height: 52)
     }
 
     @ViewBuilder

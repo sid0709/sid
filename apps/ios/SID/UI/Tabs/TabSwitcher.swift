@@ -18,10 +18,12 @@ private struct CloseAllQuestion {
 /// private set is in front, the colours are the private ones.
 struct TabSwitcher: View {
     let onClose: () -> Void
+    /// A card was tapped: its tab is opened (the browser grows the card's picture into the page).
+    let onOpen: (UInt64) -> Void
 
     var body: some View {
         // A presentation does not always carry the colours of the app's root, so the switcher sets them itself.
-        SidThemeRoot { SwitcherScreen(onClose: onClose) }
+        SidThemeRoot { SwitcherScreen(onClose: onClose, onOpen: onOpen) }
     }
 }
 
@@ -29,6 +31,7 @@ private struct SwitcherScreen: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.sid) private var sid
     let onClose: () -> Void
+    let onOpen: (UInt64) -> Void
 
     @State private var searching = false
     @State private var query = ""
@@ -61,7 +64,8 @@ private struct SwitcherScreen: View {
                     SwitcherHead(
                         searching: searching, query: $query, privateMode: state.privateMode,
                         normalCount: Int(state.normalCount), privateCount: Int(state.privateCount),
-                        onSetPrivate: { store.setPrivateMode($0) }, onOpenAgent: { showAgent = true },
+                        onSetPrivate: { mode in withAnimation(.tabReflow) { store.setPrivateMode(mode) } },
+                        onOpenAgent: { showAgent = true },
                         menuItems: { mainMenuItems(state) }
                     )
                     if !state.privateMode && !extras.groups.isEmpty {
@@ -73,6 +77,8 @@ private struct SwitcherScreen: View {
                     }
                     GeometryReader { area in
                         content(state, labels, area.size, pageWidth: root.size.width + root.safeAreaInsets.leading + root.safeAreaInsets.trailing)
+                            // Another way of laying the cards out comes in as the last one fades.
+                            .animation(.tabReflow, value: prefs.tabLayout)
                     }
                 }
                 .frame(maxWidth: CONTENT_MAX_WIDTH)
@@ -167,8 +173,7 @@ private struct SwitcherScreen: View {
     }
 
     private func select(_ id: UInt64) {
-        store.selectTab(id)
-        onClose()
+        onOpen(id)
     }
 
     private func edit(_ group: TabGroup) {

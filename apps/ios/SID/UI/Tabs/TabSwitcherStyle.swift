@@ -1,13 +1,8 @@
 import SwiftUI
 
-// What the tab switcher's files share: the curve of the design that no other screen has, its text as the CSS writes it,
+// What the tab switcher's files share (its springs are in `TabMotion.swift`): its text as the CSS writes it,
 // the press fill of a button, the CSS box-shadow and ring, the size of the foot, and where a control is so that a popover
 // can open from it. Every number in the switcher comes from the prototype's `overlays.css`.
-
-extension Animation {
-    /// The design's `--ease-in` (`tokens.css`): a card leaving.
-    static func switcherEaseIn(_ seconds: Double) -> Animation { .timingCurve(0.4, 0, 1, 1, duration: seconds) }
-}
 
 /// Text as the CSS writes it: `size` in points, `weight` as a number, `spacing` as a fraction of the size (`-.012em` is
 /// -0.012) and `line` as a multiple of the size (the design's body is 1.45). One line ends in an ellipsis, more wrap.
@@ -52,12 +47,12 @@ struct SwitcherPress<S: Shape>: ButtonStyle {
     }
 }
 
-/// A button that gets a little smaller while pressed (`.fab:active`: `scale(.95)` over .15 s).
+/// A button that gets a little smaller while pressed (`.fab:active`: `scale(.95)`), on a spring as the system's buttons do.
 struct SwitcherLift: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.agEase(0.15), value: configuration.isPressed)
+            .animation(.tabSettle, value: configuration.isPressed)
     }
 }
 
