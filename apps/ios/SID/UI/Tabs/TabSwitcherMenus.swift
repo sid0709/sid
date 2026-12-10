@@ -107,28 +107,3 @@ struct SwitcherPopItem: View {
         .opacity(enabled ? 1 : 0.4)
     }
 }
-
-/// A small heading inside a popover (`.pop-h`).
-struct SwitcherPopHeading: View {
-    @Environment(\.sid) private var sid
-    let text: String
-
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        SwitcherText(text, size: 12, weight: 700, color: sid.muted, maxLines: 1)
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// A hairline between groups of a popover (`.pop hr`).
-struct SwitcherPopRule: View {
-    @Environment(\.sid) private var sid
-
-    var body: some View {
-        Rectangle().fill(sid.line).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 4)
-    }
-}

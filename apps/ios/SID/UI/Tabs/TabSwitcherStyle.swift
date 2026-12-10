@@ -52,11 +52,6 @@ struct SwitcherPress<S: Shape>: ButtonStyle {
     }
 }
 
-/// A button that shows nothing of its own while a finger is on it (the design's `.seg button` has no `:active`).
-struct SwitcherBare: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
-}
-
 /// A button that gets a little smaller while pressed (`.fab:active`: `scale(.95)` over .15 s).
 struct SwitcherLift: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

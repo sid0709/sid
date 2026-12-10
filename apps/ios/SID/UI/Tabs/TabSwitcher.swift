@@ -38,8 +38,6 @@ private struct SwitcherScreen: View {
 
     @State private var searching = false
     @State private var query = ""
-    @State private var mainOpen = false
-    @State private var mainAnchor = CGRect.zero
     @State private var closedTabs: [MobileClosedTab] = []
     @State private var cardOpen = false
     @State private var cardMenu: CardMenu?
@@ -71,9 +69,8 @@ private struct SwitcherScreen: View {
                     SwitcherHead(
                         searching: searching, query: $query, privateMode: state.privateMode,
                         normalCount: Int(state.normalCount), privateCount: Int(state.privateCount),
-                        lockedPrivate: extras.privateLocked,
                         onSetPrivate: { store.setPrivateMode($0) }, onOpenAgent: { showAgent = true },
-                        onMore: { openMainMenu($0) }
+                        menuItems: { mainMenuItems(state) }
                     )
                     if !state.privateMode && !extras.groups.isEmpty {
                         TabGroupBar(extras: extras, selection: $groupFilter, total: state.tabs.count, onEdit: { edit($0) })
@@ -96,12 +93,15 @@ private struct SwitcherScreen: View {
                     onNewTab: { store.openTab("", inPrivate: state.privateMode) },
                     onDone: onClose
                 )
-                mainMenu(state)
                 cardMenuPop(state)
             }
             .coordinateSpace(.named(switcherSpace))
         }
         .background(sid.bg.ignoresSafeArea())
+        // The menu is the system's and has no moment of opening, so the closed tabs it lists are kept up to date instead.
+        .onAppear { closedTabs = store.browser.recentlyClosed() }
+        .onChange(of: store.state.tabs.map(\.id)) { _, _ in closedTabs = store.browser.recentlyClosed() }
+        .onChange(of: store.state.privateMode) { _, _ in closedTabs = store.browser.recentlyClosed() }
         .sidSheet(isPresented: $asking, label: question.title) { closeAllSheet }
         .sidSheet(isPresented: $choosingLayout, label: t("tabs_view_title")) { TabLayoutSheet() }
         .sidSheet(isPresented: $groupingOpen, label: t("ios_tx_group_sheet_title")) {
@@ -199,67 +199,63 @@ private struct SwitcherScreen: View {
 
     // MARK: the menus
 
-    private func openMainMenu(_ anchor: CGRect) {
-        mainAnchor = anchor
-        closedTabs = store.browser.recentlyClosed()
-        mainOpen = true
-    }
-
     private func openCardMenu(_ tab: MobileTab, _ anchor: CGRect) {
         cardMenu = CardMenu(tab: tab, anchor: anchor)
         cardOpen = true
     }
 
-    /// The menu of the round button: close all, and the tabs that were closed last.
-    private func mainMenu(_ state: MobileState) -> some View {
-        SwitcherPop(open: mainOpen, anchor: mainAnchor, onDismiss: { mainOpen = false }) {
-            SwitcherPopItem(label: t("tabs_view_menu"), icon: "grid") {
-                mainOpen = false
-                choosingLayout = true
+    /// The items of the round button's menu, a system menu: how the tabs are shown, groups and the archive, close all, and
+    /// the tabs that were closed last.
+    @ViewBuilder
+    private func mainMenuItems(_ state: MobileState) -> some View {
+        Section {
+            Button { choosingLayout = true } label: {
+                Label(t("tabs_view_menu"), systemImage: "square.grid.2x2")
             }
             if canRearrange && state.tabs.count > 1 {
-                SwitcherPopItem(label: t("ios_tx_rearrange"), icon: "grip") {
-                    mainOpen = false
-                    withAnimation(.sidGlass) { rearranging = true }
+                Button { withAnimation(.sidGlass) { rearranging = true } } label: {
+                    Label(t("ios_tx_rearrange"), systemImage: "arrow.up.and.down.and.arrow.left.and.right")
                 }
             }
             if !state.privateMode {
-                SwitcherPopItem(label: t("ios_tx_new_group"), icon: "folder") {
-                    mainOpen = false
-                    newGroup()
+                Button { newGroup() } label: {
+                    Label(t("ios_tx_new_group"), systemImage: "folder.badge.plus")
                 }
-                SwitcherPopItem(
-                    label: t("ios_tx_archive_title"), icon: "archive",
-                    count: store.tabExtras.archive.isEmpty ? nil : String(store.tabExtras.archive.count)
-                ) {
-                    mainOpen = false
-                    showArchive = true
+                Button { showArchive = true } label: {
+                    Label(t("ios_tx_archive_title"), systemImage: "archivebox")
                 }
+                .badge(store.tabExtras.archive.count)
             }
-            SwitcherPopRule()
-            SwitcherPopItem(
-                label: t(state.privateMode ? "switcher_close_all_private" : "tabs_close_all"),
-                icon: "trash", enabled: !state.tabs.isEmpty, danger: !state.tabs.isEmpty, count: String(state.tabs.count)
-            ) {
-                mainOpen = false
-                question = CloseAllQuestion(
-                    title: t(state.privateMode ? "tabs_close_all_private_title" : "tabs_close_all_title"),
-                    message: tplural(state.privateMode ? "tabs_close_all_private_message" : "tabs_close_all_message", state.tabs.count)
-                )
-                asking = true
+        }
+        Section {
+            Button(role: .destructive) { askCloseAll(state) } label: {
+                Label(t(state.privateMode ? "switcher_close_all_private" : "tabs_close_all"), systemImage: "trash")
             }
-            if !closedTabs.isEmpty {
-                SwitcherPopRule()
-                SwitcherPopHeading(t("tabs_reopen_closed"))
+            .badge(state.tabs.count)
+            .disabled(state.tabs.isEmpty)
+        }
+        if !closedTabs.isEmpty {
+            Section(t("tabs_reopen_closed")) {
                 ForEach(Array(closedTabs.prefix(MOST_CLOSED_SHOWN)), id: \.index) { closed in
-                    SwitcherPopItem(label: closed.title.isEmpty ? closed.address : closed.title, icon: "undo") {
-                        mainOpen = false
+                    Button {
                         store.reopenClosedTab(index: closed.index)
                         onClose()
+                    } label: {
+                        Label(closed.title.isEmpty ? closed.address : closed.title, systemImage: "arrow.uturn.backward")
                     }
                 }
             }
         }
+    }
+
+    /// Asks before closing every tab of the set in front. What the question says is fixed now, so it does not change as
+    /// the tabs close.
+    private func askCloseAll(_ state: MobileState) {
+        question = CloseAllQuestion(
+            title: t(state.privateMode ? "tabs_close_all_private_title" : "tabs_close_all_title"),
+            message: tplural(state.privateMode ? "tabs_close_all_private_message" : "tabs_close_all_message", state.tabs.count)
+        )
+        asking = true
     }
 
     /// The menu of one card, opened by a long press on it. It is in the tree before it opens, with nothing in it.
