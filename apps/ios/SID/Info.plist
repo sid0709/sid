@@ -76,5 +76,7 @@
     <string>Websites you allow can use your location.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>Sid saves images you choose to your photo library.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Sid connects to devices on your local network when you open a page on one, or use a proxy there.</string>
 </dict>
 </plist>

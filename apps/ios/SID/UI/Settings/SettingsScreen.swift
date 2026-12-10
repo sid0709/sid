@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The pages of Settings, in the order they are listed.
 enum SettingsSection: CaseIterable, Hashable {
-    case account, search, appearance, privacy, shields, permissions, defaultBrowser, about
+    case account, search, appearance, privacy, shields, proxy, permissions, defaultBrowser, about
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum SettingsSection: CaseIterable, Hashable {
         case .appearance: return t("settings_section_appearance")
         case .privacy: return t("settings_section_privacy")
         case .shields: return t("settings_section_shields")
+        case .proxy: return t("ios_proxy_title")
         case .permissions: return t("settings_section_permissions")
         case .defaultBrowser: return t("settings_section_default_browser")
         case .about: return t("settings_section_about")

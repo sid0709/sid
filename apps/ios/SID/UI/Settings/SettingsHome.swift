@@ -8,6 +8,7 @@ struct SettingsHome: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.sid) private var sid
     @ObservedObject private var chrome = ChromePrefs.shared
+    @ObservedObject private var proxy = ProxyPrefs.shared
     let sections: [SettingsSection]
     let clearing: Bool
     let onOpenSection: (SettingsSection) -> Void
@@ -55,6 +56,7 @@ struct SettingsHome: View {
             }
             SettingsCard {
                 SettingsEntryRow(title: SettingsSection.shields.title, summary: nil) { onOpenSection(.shields) }
+                SettingsEntryRow(title: SettingsSection.proxy.title, summary: proxy.summary) { onOpenSection(.proxy) }
                 SettingsEntryRow(
                     title: t("settings_section_permissions"), summary: t("settings_site_permissions_entry_summary")
                 ) { onOpenSection(.permissions) }
@@ -80,7 +82,7 @@ struct SettingsHome: View {
         SettingsGroup(title: t("sid_set_general")) {
             SettingsCard {
                 TextSizeRows()
-                ForEach(sections.filter { $0 != .shields && $0 != .permissions && $0 != .appearance && $0 != .privacy }, id: \.self) { section in
+                ForEach(sections.filter { ![.shields, .proxy, .permissions, .appearance, .privacy].contains($0) }, id: \.self) { section in
                     SettingsEntryRow(title: section.title, summary: summary(of: section)) { onOpenSection(section) }
                 }
                 SettingsEntryRow(title: t("sid_set_tips_again"), summary: nil) {

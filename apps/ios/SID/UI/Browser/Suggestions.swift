@@ -145,7 +145,8 @@ final class SuggestionModel: ObservableObject {
         guard let url = URL(string: address), url.scheme == "https" else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        let session = await ProxyPrefs.shared.session
+        guard let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 65_536 else { return nil }
         return String(data: data, encoding: .utf8)
     }

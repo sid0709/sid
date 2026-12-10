@@ -85,7 +85,7 @@ final class DownloadsController: NSObject {
             }
             for (name, value) in HTTPCookie.requestHeaderFields(with: matching) { request.setValue(value, forHTTPHeaderField: name) }
         }
-        let session = URLSession(configuration: .ephemeral)
+        let session = URLSession(configuration: ProxyPrefs.shared.routed(.ephemeral))
         defer { session.finishTasksAndInvalidate() }
         return try await session.download(for: request)
     }

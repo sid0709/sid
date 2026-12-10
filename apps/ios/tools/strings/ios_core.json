@@ -113,6 +113,10 @@
     "NSPhotoLibraryAddUsageDescription": {
       "en": "Sid saves images you choose to your photo library.",
       "ko": "선택한 이미지를 사진 보관함에 저장합니다."
+    },
+    "NSLocalNetworkUsageDescription": {
+      "en": "Sid connects to devices on your local network when you open a page on one, or use a proxy there.",
+      "ko": "로컬 네트워크에 있는 기기의 페이지를 열거나 그곳의 프록시를 사용할 때 Sid가 그 기기에 연결합니다."
     }
   }
 }

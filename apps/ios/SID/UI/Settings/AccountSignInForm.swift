@@ -83,8 +83,9 @@ struct AccountSignInForm: View {
     }
 }
 
-/// One field of the form: its label in small muted type over the text; a tap anywhere in the row types in it.
-private struct SettingsField: View {
+/// One field of a form in Settings: its label in small muted type over the text (and the `prompt` in the field while it is
+/// empty); a tap anywhere in the row types in it. The account's sign-in and the proxy use it.
+struct SettingsField: View {
     @Environment(\.sid) private var sid
     @FocusState private var focused: Bool
     let label: String
@@ -93,6 +94,7 @@ private struct SettingsField: View {
     var secret = false
     var keyboard = UIKeyboardType.default
     var contentType: UITextContentType?
+    var prompt: String?
 
     var body: some View {
         SettingsStaticRow(minHeight: 60, dimmed: !enabled) {
@@ -110,9 +112,9 @@ private struct SettingsField: View {
     private var field: some View {
         Group {
             if secret {
-                SecureField("", text: $text)
+                SecureField("", text: $text, prompt: prompt.map { Text($0).foregroundStyle(sid.muted) })
             } else {
-                TextField("", text: $text)
+                TextField("", text: $text, prompt: prompt.map { Text($0).foregroundStyle(sid.muted) })
             }
         }
         .focused($focused)

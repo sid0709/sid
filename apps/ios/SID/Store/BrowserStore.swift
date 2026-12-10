@@ -170,9 +170,9 @@ final class BrowserStore: ObservableObject {
     }
 
     private func dataStore(isPrivate: Bool) -> WKWebsiteDataStore {
-        guard isPrivate else { return .default() }
+        guard isPrivate else { return ProxyPrefs.shared.attached(.default()) }
         if let store = privateStore { return store }
-        let store = WKWebsiteDataStore.nonPersistent()
+        let store = ProxyPrefs.shared.attached(WKWebsiteDataStore.nonPersistent())
         privateStore = store
         return store
     }
