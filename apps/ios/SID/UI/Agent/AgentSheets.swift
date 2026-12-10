@@ -23,6 +23,8 @@ struct SheetHost: View {
             let open = st.sheet != nil
             let lift = max(0, geo.frame(in: .global).maxY - keyboardTop)
             let cap = min(geo.size.height * (wide ? 0.84 : 0.88), geo.size.height - lift - 24)
+            // the glass sheet of iOS 26 rises with a spring; before that it slides as it always did
+            let rise: Animation = SidGlassSystem.isLiquid ? Animation.spring(response: 0.5, dampingFraction: 0.86) : Animation.agEase(0.42)
             ZStack(alignment: .bottom) {
                 if let kind = st.sheet {
                     SheetPanel(st: st, kind: kind, wide: wide, navBottom: navBottom, maxHeight: cap, maxWidth: geo.size.width, lift: lift)
@@ -30,7 +32,7 @@ struct SheetHost: View {
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
-            .animation(open ? .agEase(0.42) : .agEase(0.32), value: open)
+            .animation(open ? rise : Animation.agEase(0.32), value: open)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             guard let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
@@ -81,15 +83,11 @@ private struct SheetPanel: View {
             .animation(nil, value: contentHeight)
             .onPreferenceChange(SheetHeightKey.self) { contentHeight = $0 }
         }
+        // what is inside is over a pane of glass on iOS 26: its cards are frosted plates, not glass again
+        .environment(\.agOnGlass, true)
         .frame(maxWidth: wide ? min(520, maxWidth) : .infinity)
         .clipShape(shape)
-        .background {
-            ZStack(alignment: .top) {
-                shape.fill(Ag.sheet)
-                Rectangle().fill(rgba(150, 180, 255, 0.22)).frame(height: 1).padding(.horizontal, 24)
-            }
-            .agShadow(Color.black.opacity(0.55), blur: 44, y: -12)
-        }
+        .modifier(AgSheetSurface(shape: shape))
         .offset(y: drag)
         .padding(.bottom, (wide ? 18 : 0) + lift)
     }
@@ -297,7 +295,7 @@ struct Rad: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .background(shape.fill(on ? mix(Ag.brand, Ag.wash, 0.18) : Ag.wash))
+        .agPlate(shape, fill: on ? mix(Ag.brand, Ag.wash, 0.18) : Ag.wash)
         .overlay(shape.strokeBorder(on ? rgba(143, 173, 255, 0.75) : Ag.line, lineWidth: on ? 1.8 : 1))
         .opacity(dis ? 0.5 : 1)
         .agTap(scale: 0.98, onClick)
@@ -339,7 +337,7 @@ struct SwitchRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Ag.wash))
+        .agPlate(RoundedRectangle(cornerRadius: 18), fill: Ag.wash)
     }
 }
 

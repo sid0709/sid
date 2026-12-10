@@ -91,12 +91,20 @@
       "ko": "Sid"
     },
     "NSCameraUsageDescription": {
-      "en": "Websites you allow can use the camera.",
-      "ko": "허용한 웹사이트에서 카메라를 사용할 수 있습니다."
+      "en": "Websites you allow, and Sid's code scanner, can use the camera.",
+      "ko": "허용한 웹사이트와 Sid의 코드 스캐너에서 카메라를 사용할 수 있습니다."
     },
     "NSMicrophoneUsageDescription": {
-      "en": "Websites you allow can use the microphone.",
-      "ko": "허용한 웹사이트에서 마이크를 사용할 수 있습니다."
+      "en": "Websites you allow, and Sid's voice search, can use the microphone.",
+      "ko": "허용한 웹사이트와 Sid의 음성 검색에서 마이크를 사용할 수 있습니다."
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "en": "Sid turns what you say into the words of a search.",
+      "ko": "음성 검색에서 말한 내용을 검색어로 바꿉니다."
+    },
+    "NSFaceIDUsageDescription": {
+      "en": "Sid uses Face ID to open locked private tabs and to fill in saved passwords, addresses and cards.",
+      "ko": "잠긴 비공개 탭을 열고 저장된 비밀번호, 주소, 카드를 입력할 때 Face ID를 사용합니다."
     },
     "NSLocationWhenInUseUsageDescription": {
       "en": "Websites you allow can use your location.",

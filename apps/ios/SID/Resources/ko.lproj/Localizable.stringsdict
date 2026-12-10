@@ -36,6 +36,50 @@
       <key>other</key><string>추적 매개변수 %2$lld개를 지우고 공유해요. 원본에는 %1$@ 같은 값이 붙어 있었어요.</string>
     </dict>
   </dict>
+  <key>ios_tx_archive_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>other</key><string>보관된 탭 %1$lld개</string>
+    </dict>
+  </dict>
+  <key>ios_tx_archived_toast</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>other</key><string>한동안 쓰지 않은 탭 %1$lld개를 닫고 보관했어요</string>
+    </dict>
+  </dict>
+  <key>ios_tx_group_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>other</key><string>탭 %1$lld개</string>
+    </dict>
+  </dict>
+  <key>ios_vault_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>other</key><string>%1$lld개 저장됨</string>
+    </dict>
+  </dict>
   <key>library_downloads_clear_message</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

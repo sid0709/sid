@@ -116,6 +116,9 @@ private struct MenuBody: View {
             tileGrid(tab: tab, address: address, onPage: onPage, blocking: blocking)
             SheetList { textSizeRow(address: address, onPage: onPage) }
                 .padding(.top, 12)
+            ReadingToolsMenuGroup(onPage: onPage)
+            PageToolsMenuGroup(onPage: onPage)
+            InputMenuGroup()
             SheetList { tabAndLibraryRows }
                 .padding(.top, 12)
             if sync || onPage {

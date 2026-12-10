@@ -97,7 +97,7 @@ struct HelpSheet: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 18).fill(Ag.wash))
+                .agPlate(RoundedRectangle(cornerRadius: 18), fill: Ag.wash)
             }
         }
         Fine(icon: "hand", text: "If dragging is hard, turn on “Buttons instead of sliding” in Settings. Every gesture has a button.")

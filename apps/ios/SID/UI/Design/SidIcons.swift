@@ -39,7 +39,7 @@ struct SidIcon: View {
     }
 
     var body: some View {
-        let spec = BROWSER_ICONS[name] ?? ICONS[name] ?? ICONS["x"]!
+        let spec = BROWSER_ICONS[name] ?? MORE_ICONS[name] ?? ICONS[name] ?? ICONS["x"]!
         let color = tint ?? sid.ink
         Canvas { ctx, sz in
             let k = sz.width / 24

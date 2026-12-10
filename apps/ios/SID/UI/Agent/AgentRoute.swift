@@ -245,15 +245,25 @@ struct SlideConfirm: View {
     private func thumb(_ maxPx: CGFloat) -> some View {
         let colors: [Color] = done ? [Color(hex: 0x8CF0C0), Ag.mint] : [Color(hex: 0xA9C0FF), Ag.brand]
         return ZStack {
-            Circle().fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+            thumbFill(colors)
             AgIcon(done ? "check" : "arrow-r", size: 22, tint: .white, stroke: 2.2)
         }
         .frame(width: 48, height: 48)
-        .shadow(color: rgba(85, 132, 251, 0.6), radius: 4, y: 3)
+        // the bead of glass has its own shadow
+        .shadow(color: SidGlassSystem.isLiquid ? Color.clear : rgba(85, 132, 251, 0.6), radius: 4, y: 3)
         .contentShape(Circle())
         .gesture(drag(maxPx), including: done ? .none : .all)
         .padding(4)
         .offset(x: x)
+    }
+
+    /// The thumb's disc: the gradient before iOS 26, a bead of tinted glass on iOS 26 that gives under the finger.
+    @ViewBuilder private func thumbFill(_ colors: [Color]) -> some View {
+        if SidGlassSystem.isLiquid {
+            Color.clear.agGlassOnly(Circle(), tint: (done ? Ag.mint : Ag.brand).opacity(0.85), interactive: true)
+        } else {
+            Circle().fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
     }
 
     private func drag(_ maxPx: CGFloat) -> some Gesture {

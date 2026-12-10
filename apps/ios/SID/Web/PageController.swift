@@ -242,6 +242,12 @@ extension PageController: WKNavigationDelegate {
             decisionHandler(address == "about:blank" ? .allow : .cancel, preferences)
             return
         }
+        // A link with a name to a file the page made itself (`blob:`, `data:`) is a download, where the page's own script
+        // (see `BlobScript`) did not take it first.
+        if scheme == "blob" || scheme == "data", action.shouldPerformDownload {
+            decisionHandler(.download, preferences)
+            return
+        }
         guard scheme == "http" || scheme == "https" else {
             // mailto:, tel:, other apps' links: only when a person asked for it by touching.
             if !Self.neverOutside.contains(scheme), action.navigationType == .linkActivated {

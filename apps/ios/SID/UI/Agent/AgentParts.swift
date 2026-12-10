@@ -136,7 +136,8 @@ struct AgBtn: View {
         .padding(.horizontal, padH)
         .frame(maxWidth: fill ? .infinity : nil)
         .frame(height: height)
-        .background(RoundedRectangle(cornerRadius: radius).fill(fillColor))
+        // iOS 26: a glass button, the brand colour strong for the main one
+        .agPane(RoundedRectangle(cornerRadius: radius), fill: fillColor, tint: kind == .primary && bg == nil ? Ag.brand.opacity(0.9) : nil, interactive: true)
         .agTap(action)
     }
 }
@@ -160,10 +161,7 @@ struct Seg3: View {
             let n = CGFloat(labels.count)
             let cell = (geo.size.width - 6 - 2 * (n - 1)) / n
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 13)
-                    .fill(LinearGradient(colors: [Color(hex: 0x3A60DA), Ag.brand], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: cell, height: 42)
-                    .shadow(color: rgba(85, 132, 251, 0.5), radius: 4, y: 3)
+                Seg3Knob(width: cell)
                     .offset(x: 3 + (cell + 2) * CGFloat(selected), y: 3)
                     .animation(.agSpring(0.45), value: selected)
                 HStack(spacing: 2) {
@@ -184,6 +182,25 @@ struct Seg3: View {
         }
         .frame(height: 48)
         .background(RoundedRectangle(cornerRadius: 16).fill(Ag.white07))
+    }
+}
+
+/// The knob of Seg3: the brand gradient before iOS 26, a bead of brand-tinted glass on iOS 26.
+private struct Seg3Knob: View {
+    let width: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 13)
+        if SidGlassSystem.isLiquid {
+            Color.clear
+                .frame(width: width, height: 42)
+                .agGlassOnly(shape, tint: Ag.brand.opacity(0.85))
+        } else {
+            shape
+                .fill(LinearGradient(colors: [Color(hex: 0x3A60DA), Ag.brand], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: width, height: 42)
+                .shadow(color: rgba(85, 132, 251, 0.5), radius: 4, y: 3)
+        }
     }
 }
 
@@ -269,7 +286,7 @@ struct EmptyRow: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20).fill(rgba(255, 255, 255, 0.03)))
+        .agPane(RoundedRectangle(cornerRadius: 20), fill: rgba(255, 255, 255, 0.03), tint: Ag.card.opacity(0.35))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Ag.line, lineWidth: 1))
     }
 }

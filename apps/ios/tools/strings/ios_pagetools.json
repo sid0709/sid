@@ -1,0 +1,28 @@
+{
+  "strings": {
+    "ios_pt_print": {"en": "Print", "ko": "인쇄"},
+    "ios_pt_save_pdf": {"en": "Save as PDF", "ko": "PDF로 저장"},
+    "ios_pt_full_screenshot": {"en": "Full-page screenshot", "ko": "전체 페이지 스크린샷"},
+    "ios_pt_pdf_making": {"en": "Making the PDF…", "ko": "PDF를 만드는 중…"},
+    "ios_pt_shot_making": {"en": "Capturing the whole page…", "ko": "페이지 전체를 캡처하는 중…"},
+    "ios_pt_failed": {"en": "That didn't work. Try again.", "ko": "처리하지 못했습니다. 다시 시도해 주세요."},
+    "ios_pt_settings_heading": {"en": "Pages", "ko": "페이지"},
+    "ios_pt_cookies_title": {"en": "Hide cookie banners", "ko": "쿠키 배너 숨기기"},
+    "ios_pt_cookies_summary": {
+      "en": "Hides pop-ups that ask about cookies and lets the page scroll again. Sid never presses a button on them. Applies to pages you open next.",
+      "ko": "쿠키에 대해 묻는 팝업을 숨기고 페이지를 다시 스크롤할 수 있게 합니다. Sid는 팝업의 버튼을 대신 누르지 않습니다. 이후에 여는 페이지부터 적용됩니다."
+    },
+    "ios_pt_dangerous_title": {"en": "Warn about dangerous sites", "ko": "위험한 사이트 경고"},
+    "ios_pt_dangerous_summary": {
+      "en": "Shows a warning before a site that is known to trick people. Applies to tabs you open next.",
+      "ko": "사람을 속이는 것으로 알려진 사이트를 열기 전에 경고를 표시합니다. 이후에 여는 탭부터 적용됩니다."
+    },
+    "ios_pt_preview_title": {"en": "Preview links", "ko": "링크 미리보기"},
+    "ios_pt_preview_summary": {
+      "en": "Press and hold a link to see what is behind it. The preview keeps no cookies and runs no scripts.",
+      "ko": "링크를 길게 눌러 내용을 미리 봅니다. 미리보기는 쿠키를 남기지 않고 스크립트를 실행하지 않습니다."
+    },
+    "ios_pt_preview_label": {"en": "Preview of %1$s", "ko": "%1$s 미리보기"},
+    "ios_pt_preview_failed": {"en": "This page can't be previewed.", "ko": "이 페이지는 미리 볼 수 없습니다."}
+  }
+}

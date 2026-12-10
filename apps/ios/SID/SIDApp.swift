@@ -22,6 +22,7 @@ struct SIDApp: App {
                     .environmentObject(store)
                     .onOpenURL { store.handleIncoming($0) }
                     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { store.handleActivity($0) }
+                    .onAppear { let store = store; IntentRouter.shared.attach { store.handleIncoming($0) } }
             }
         }
         .commands { BrowserCommands(store: store) }

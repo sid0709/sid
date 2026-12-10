@@ -80,6 +80,7 @@ struct SettingsSectionContent: View {
                 onOpenPermissions: { onOpenSection(.permissions) },
                 onClearData: { onAsk(.clearData) }
             )
+            SettingsExtraGroups()
         case .shields:
             ShieldsSettingsPage()
         case .permissions:

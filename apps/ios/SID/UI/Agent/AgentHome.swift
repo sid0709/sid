@@ -277,143 +277,6 @@ private struct AgPager<Content: View>: View {
     }
 }
 
-// MARK: - the top bar
-
-private struct TopBar: View {
-    @ObservedObject var st: AgentState
-    let backText: String
-    let onBack: () -> Void
-    let top: CGFloat
-    let backMax: CGFloat
-
-    var body: some View {
-        HStack(spacing: 8) {
-            AgCapWidth(max: backMax) {
-                HStack(spacing: 6) {
-                    AgIcon("back", size: 18, tint: Ag.ink)
-                    SidMark(width: 10, tint: Ag.brand)
-                        .frame(width: 18, height: 18)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Ag.wash))
-                    AgText(backText, size: 13.5, weight: 650, lh: 1.2, maxLines: 1)
-                }
-                .padding(.leading, 8)
-                .padding(.trailing, 14)
-            }
-            .frame(height: 40)
-            .background(Capsule().fill(Ag.pill))
-            .agTap(onBack)
-            .layoutPriority(1)
-            ModeLabel(st: st)
-            HStack(spacing: 6) {
-                AgIcon("shield", size: 17, tint: Ag.accent)
-                AgText(LEASH[st.leash].0, size: 13.5, weight: 720, color: Ag.accent, lh: 1.2, maxLines: 1)
-            }
-            .padding(.leading, 10)
-            .padding(.trailing, 14)
-            .frame(height: 40)
-            .background(Capsule().fill(Ag.pill))
-            .agTap { st.leashPop.toggle() }
-            .layoutPriority(1)
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, 12)
-        .padding(.top, top + 10)
-        .padding(.bottom, 6)
-    }
-}
-
-/// The "Agent" label: a tap opens the three modes. (A long press goes back to the index of screens of the demo.)
-private struct ModeLabel: View {
-    @ObservedObject var st: AgentState
-    @Environment(\.agOpenIndex) private var openIndex
-
-    var body: some View {
-        HStack(spacing: 8) {
-            glow
-            AgText(st.amnesia ? "Agent · not remembering" : "Agent", size: 14, weight: 740, lh: 1.2, ls: 0.01, maxLines: 1)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 40)
-        .contentShape(Rectangle())
-        .gesture(
-            LongPressGesture(minimumDuration: 0.6).onEnded { _ in openIndex?() }
-                .exclusively(before: TapGesture().onEnded { st.sheet = .modes })
-        )
-        .accessibilityAddTraits(.isButton)
-    }
-
-    @ViewBuilder private var glow: some View {
-        if st.amnesia {
-            ZStack {
-                Circle().fill(rgba(147, 162, 194, 0.2)).frame(width: 15, height: 15)
-                Circle().fill(Ag.muted).frame(width: 9, height: 9)
-            }
-            .frame(width: 9, height: 9)
-        } else {
-            TimelineView(.animation) { tl in
-                let p = 1 - 0.55 * AgLoop.reverse(tl.date.timeIntervalSinceReferenceDate, 1.2)
-                ZStack {
-                    Circle().fill(RadialGradient(colors: [rgba(83, 210, 240, 0.9 * p), rgba(83, 210, 240, 0)], center: .center, startRadius: 0, endRadius: 14))
-                        .frame(width: 28, height: 28)
-                    Circle().fill(rgba(83, 210, 240, 0.2)).frame(width: 15, height: 15)
-                    Circle().fill(Ag.glow).frame(width: 9, height: 9)
-                }
-                .frame(width: 9, height: 9)
-            }
-        }
-    }
-}
-
-// MARK: - how much to hand over
-
-private struct LeashPop: View {
-    @ObservedObject var st: AgentState
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 24)
-        VStack(alignment: .leading, spacing: 12) {
-            AgText("How much should Sid do on its own?", size: 16, weight: 700, lh: 1.3, ls: -0.01)
-            Seg3(labels: LEASH.map { $0.0 }, selected: st.leash, icons: LEASH.map { $0.1 }, onSelect: { st.leash = $0 })
-            AgText(LEASH[st.leash].2, size: 13, color: Ag.softText, lh: 1.5)
-                .frame(minHeight: 20, alignment: .topLeading)
-            HStack(alignment: .top, spacing: 9) {
-                AgIcon("lock", size: 16, tint: Color(hex: 0xFFA99C)).padding(.top, 2)
-                Lead("Things that can't be undone", " like submitting, paying or deleting are always asked first, whichever you pick. Payments and passwords are never used.",
-                     size: 12.5, color: Ag.muted, lh: 1.5)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14).fill(rgba(255, 139, 123, 0.08)))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(rgba(255, 139, 123, 0.2), lineWidth: 1))
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 0) {
-                    AgText("Don't remember this time", size: 14.5, weight: 700, lh: 1.4)
-                    AgText("I won't use or save memories", size: 12.5, color: Ag.muted, lh: 1.4)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                AgSwitch(on: st.amnesia) { st.amnesia = $0 }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Ag.wash))
-            AgText("See the gesture guide", size: 13, weight: 700, color: Ag.accent, lh: 1.2, align: .center)
-                .padding(.vertical, 4)
-                .padding(.horizontal, 2)
-                .agTap(scale: 0.96) { st.leashPop = false; st.sheet = .help }
-                .frame(maxWidth: .infinity)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(shape.fill(Ag.sheet))
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(Ag.line, lineWidth: 1))
-        .modifier(AgElev(24, Color.black.opacity(0.6), corner: 24))
-    }
-}
-
 // MARK: - the flying to-do, the toast
 
 private struct FlyChip: View {
@@ -431,7 +294,7 @@ private struct FlyChip: View {
                 .padding(.trailing, 16)
             }
             .frame(height: 48)
-            .background(shape.fill(LinearGradient(colors: [Color(hex: 0x3B63DB), Color(hex: 0x5584FB)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .agGradientPane(shape, LinearGradient(colors: [Color(hex: 0x3B63DB), Color(hex: 0x5584FB)], startPoint: .topLeading, endPoint: .bottomTrailing), tint: Ag.brand.opacity(0.8))
             .overlay(shape.strokeBorder(Color.white.opacity(0.35), lineWidth: 1.5))
             .modifier(AgElev(18, rgba(20, 40, 140, 0.6), corner: 24))
             .scaleEffect(1.04)
@@ -467,14 +330,16 @@ private struct ToastHost: View {
     }
 
     private var card: some View {
-        let ink = Color(hex: 0x101521)
+        // on iOS 26 the toast is glass over the night, so its words are light; before that it is the pale card with dark words
+        let glass = SidGlassSystem.isLiquid
+        let ink = glass ? Ag.ink : Color(hex: 0x101521)
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 AgText(st.toastMsg, size: 14, color: ink, lh: 1.35)
                 if !st.toastSub.isEmpty { AgText(st.toastSub, size: 12.5, color: ink.opacity(0.75), lh: 1.35) }
             }
             if let label = st.toastLabel {
-                AgText(label, size: 14, weight: 750, color: Color(hex: 0x2750D6), lh: 1.2, maxLines: 1)
+                AgText(label, size: 14, weight: 750, color: glass ? Ag.accent : Color(hex: 0x2750D6), lh: 1.2, maxLines: 1)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 6)
                     .agTap(scale: 0.95) { st.toastFn?(); visible = false }
@@ -483,7 +348,7 @@ private struct ToastHost: View {
         .padding(.leading, 16)
         .padding(.trailing, 14)
         .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0xE9EDF5)))
+        .agPane(RoundedRectangle(cornerRadius: 16), fill: Color(hex: 0xE9EDF5), tint: Ag.sheet.opacity(0.6))
         .modifier(AgElev(16, Color.black.opacity(0.3), corner: 16))
     }
 }

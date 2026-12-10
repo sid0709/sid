@@ -47,10 +47,23 @@ private struct SwitcherScreen: View {
     @State private var question = CloseAllQuestion()
     @State private var showAgent = false
     @State private var choosingLayout = false
+    /// The group whose cards are shown (nil: all), the tab being put in a group, the group being edited, and the other sheets.
+    @State private var groupFilter: UUID?
+    @State private var grouping: MobileTab?
+    @State private var groupingOpen = false
+    @State private var editedGroup: TabGroup?
+    @State private var editingGroup = false
+    @State private var showArchive = false
+    /// The cards wiggle and can be dragged onto one another.
+    @State private var rearranging = false
     @ObservedObject private var prefs = ChromePrefs.shared
+
+    /// The grid and the list can be rearranged; the stack and the carousel have no room to drop a card on another.
+    private var canRearrange: Bool { prefs.tabLayout == .grid || prefs.tabLayout == .list }
 
     var body: some View {
         let state = store.state
+        let extras = store.tabExtras
         let labels = Dictionary(state.tabs.map { ($0.id, TabLabel($0)) }, uniquingKeysWith: { first, _ in first })
         GeometryReader { root in
             ZStack(alignment: .bottom) {
@@ -58,15 +71,25 @@ private struct SwitcherScreen: View {
                     SwitcherHead(
                         searching: searching, query: $query, privateMode: state.privateMode,
                         normalCount: Int(state.normalCount), privateCount: Int(state.privateCount),
+                        lockedPrivate: extras.privateLocked,
                         onSetPrivate: { store.setPrivateMode($0) }, onOpenAgent: { showAgent = true },
                         onMore: { openMainMenu($0) }
                     )
+                    if !state.privateMode && !extras.groups.isEmpty {
+                        TabGroupBar(extras: extras, selection: $groupFilter, total: state.tabs.count, onEdit: { edit($0) })
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    if rearranging && canRearrange {
+                        TabReorderBanner { withAnimation(.sidGlass) { rearranging = false } }
+                    }
                     GeometryReader { area in
                         content(state, labels, area.size, pageWidth: root.size.width + root.safeAreaInsets.leading + root.safeAreaInsets.trailing)
                     }
                 }
                 .frame(maxWidth: CONTENT_MAX_WIDTH)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .animation(.sidGlass, value: extras.groups.isEmpty)
+                .animation(.sidGlass, value: rearranging)
                 SwitcherFoot(
                     privateMode: state.privateMode,
                     onSearch: toggleSearch,
@@ -81,6 +104,13 @@ private struct SwitcherScreen: View {
         .background(sid.bg.ignoresSafeArea())
         .sidSheet(isPresented: $asking, label: question.title) { closeAllSheet }
         .sidSheet(isPresented: $choosingLayout, label: t("tabs_view_title")) { TabLayoutSheet() }
+        .sidSheet(isPresented: $groupingOpen, label: t("ios_tx_group_sheet_title")) {
+            if let tab = grouping { TabGroupSheet(extras: store.tabExtras, tab: tab) }
+        }
+        .sidSheet(isPresented: $editingGroup, label: t("ios_tx_group_edit")) {
+            if let group = editedGroup { TabGroupEditSheet(extras: store.tabExtras, group: group) }
+        }
+        .sidSheet(isPresented: $showArchive, label: t("ios_tx_archive_title")) { TabArchiveSheet(extras: store.tabExtras) }
         .fullScreenCover(isPresented: $showAgent) { AgentDemoView(scene: .home, onClose: { showAgent = false }) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(t("ios_tabs_title"))
@@ -91,20 +121,21 @@ private struct SwitcherScreen: View {
     /// The grid, or what stands in its place when there is no card to show.
     @ViewBuilder
     private func content(_ state: MobileState, _ labels: [UInt64: TabLabel], _ area: CGSize, pageWidth: CGFloat) -> some View {
-        let filter = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let shown = filter.isEmpty ? state.tabs : state.tabs.filter { tab in
-            guard let name = labels[tab.id] else { return false }
-            return "\(name.title) \(name.host)".lowercased().contains(filter)
-        }
+        let extras = store.tabExtras
+        let filtering = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || shownGroup(state) != nil
+        let shown = visibleTabs(state, labels)
         if shown.isEmpty {
-            SwitcherEmpty(filtering: !filter.isEmpty, privateMode: state.privateMode)
+            SwitcherEmpty(filtering: filtering, privateMode: state.privateMode)
         } else {
             let actions = TabGridActions(
                 select: { select($0) },
                 close: { store.closeTab($0) },
                 moveToStart: { moveToStart($0) },
                 duplicate: { store.duplicateTab($0) },
-                menu: { openCardMenu($0, $1) }
+                menu: { openCardMenu($0, $1) },
+                group: { id in extras.group(of: id).map { TabGroupBadge(name: $0.name, color: $0.color) } },
+                reordering: rearranging && canRearrange,
+                drop: { extras.move($0, onto: $1) }
             )
             let input = TabLayoutInput(
                 tabs: shown, labels: labels, activeId: state.active?.id, previews: store.previews, size: area, pageWidth: pageWidth,
@@ -122,9 +153,38 @@ private struct SwitcherScreen: View {
         }
     }
 
+    /// The cards to show: those the search finds and, with a group chosen, those of the group.
+    private func visibleTabs(_ state: MobileState, _ labels: [UInt64: TabLabel]) -> [MobileTab] {
+        let filter = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var tabs = filter.isEmpty ? state.tabs : state.tabs.filter { tab in
+            guard let name = labels[tab.id] else { return false }
+            return "\(name.title) \(name.host)".lowercased().contains(filter)
+        }
+        if let group = shownGroup(state) { tabs = tabs.filter { store.tabExtras.membership[$0.id] == group } }
+        return tabs
+    }
+
+    /// The group whose cards are shown: the one chosen, if it is still there (regular tabs only).
+    private func shownGroup(_ state: MobileState) -> UUID? {
+        guard !state.privateMode, let id = groupFilter, store.tabExtras.groups.contains(where: { $0.id == id }) else { return nil }
+        return id
+    }
+
     private func select(_ id: UInt64) {
         store.selectTab(id)
         onClose()
+    }
+
+    private func edit(_ group: TabGroup) {
+        editedGroup = group
+        editingGroup = true
+    }
+
+    /// A new group with the next colour, ready to be named.
+    private func newGroup() {
+        let extras = store.tabExtras
+        let colors = TabGroupColor.allCases
+        edit(extras.createGroup(name: "", color: colors[extras.groups.count % colors.count]))
     }
 
     private func moveToStart(_ id: UInt64) {
@@ -156,6 +216,25 @@ private struct SwitcherScreen: View {
             SwitcherPopItem(label: t("tabs_view_menu"), icon: "grid") {
                 mainOpen = false
                 choosingLayout = true
+            }
+            if canRearrange && state.tabs.count > 1 {
+                SwitcherPopItem(label: t("ios_tx_rearrange"), icon: "grip") {
+                    mainOpen = false
+                    withAnimation(.sidGlass) { rearranging = true }
+                }
+            }
+            if !state.privateMode {
+                SwitcherPopItem(label: t("ios_tx_new_group"), icon: "folder") {
+                    mainOpen = false
+                    newGroup()
+                }
+                SwitcherPopItem(
+                    label: t("ios_tx_archive_title"), icon: "archive",
+                    count: store.tabExtras.archive.isEmpty ? nil : String(store.tabExtras.archive.count)
+                ) {
+                    mainOpen = false
+                    showArchive = true
+                }
             }
             SwitcherPopRule()
             SwitcherPopItem(
@@ -193,10 +272,29 @@ private struct SwitcherScreen: View {
                         moveToStart(menu.tab.id)
                     }
                 }
+                if let last = state.tabs.last?.id, last != menu.tab.id {
+                    SwitcherPopItem(label: t("ios_tx_move_to_end"), icon: "arrow-r") {
+                        cardOpen = false
+                        store.tabExtras.moveToEnd(menu.tab.id)
+                    }
+                }
                 if !menu.tab.isStartPage {
                     SwitcherPopItem(label: t("ios_tabs_duplicate"), icon: "copy") {
                         cardOpen = false
                         store.duplicateTab(menu.tab.id)
+                    }
+                }
+                if !menu.tab.isStartPage && !menu.tab.private {
+                    SwitcherPopItem(label: t("ios_tx_add_to_group"), icon: "folder") {
+                        cardOpen = false
+                        grouping = menu.tab
+                        groupingOpen = true
+                    }
+                    if store.tabExtras.membership[menu.tab.id] != nil {
+                        SwitcherPopItem(label: t("ios_tx_group_remove"), icon: "x") {
+                            cardOpen = false
+                            store.tabExtras.assign(menu.tab.id, to: nil)
+                        }
                     }
                 }
                 SwitcherPopItem(label: t("common_close"), icon: "x") {

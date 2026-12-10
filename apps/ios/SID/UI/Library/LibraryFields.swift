@@ -32,7 +32,7 @@ struct LibraryPillFrame<Field: View, End: View>: View {
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity)
         .frame(height: 42)
-        .background(sid.wash, in: Capsule())
+        .sidGlass(Capsule(), fallback: sid.wash, interactive: false)
     }
 }
 
