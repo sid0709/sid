@@ -3,7 +3,7 @@ import SwiftUI
 /// The inside of the site info sheet (the design's `siteHtml`): whether the connection is secure, how many requests were
 /// blocked on the page (counted as `BrowserStore.blockedRequests` tells, since WebKit blocks without a word), and the
 /// switch that turns blocking off for this site only. It has no window of its own: the page menu shows it in its sheet,
-/// and so does the shield at the left of the address (`SiteInfoSheet`).
+/// from the shield of its head. The button at the left of the address opens the connection alone (`ConnectionSheet`).
 struct SiteInfoSheetBody: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.sid) private var sid
@@ -38,26 +38,3 @@ struct SiteInfoSheetBody: View {
     }
 }
 
-/// The site info on its own, as the shield (or the lock, or the warning) at the left of the address opens it.
-struct SiteInfoSheet: View {
-    let onDismiss: () -> Void
-
-    var body: some View {
-        SidSheet(onDismiss: onDismiss, label: t("sheets_menu_site_info")) {
-            VStack(spacing: 0) { SiteInfoSheetBody() }
-        }
-    }
-}
-
-private struct SiteInfoActionKey: EnvironmentKey {
-    static let defaultValue: (() -> Void)? = nil
-}
-
-extension EnvironmentValues {
-    /// Opens the site info of the page in front: what the button at the left of the address does on a web page. Nil where
-    /// there is none to open; the button then starts typing an address, as the rest of the pill does.
-    var openSiteInfo: (() -> Void)? {
-        get { self[SiteInfoActionKey.self] }
-        set { self[SiteInfoActionKey.self] = newValue }
-    }
-}

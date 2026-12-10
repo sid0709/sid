@@ -31,7 +31,7 @@ struct BrowserView: View {
     @State private var showBookmarkSheet = false
     @State private var showTextSize = false
     @State private var showAgent = false
-    @State private var showSiteInfo = false
+    @State private var showConnection = false
     /// The room the system keeps at the edges of the screen (the notch, the gesture bar, the keyboard).
     @State private var insets = EdgeInsets()
     /// How tall the bars are right now (they slide away, so it changes), and the find bar over the bottom one.
@@ -149,8 +149,8 @@ struct BrowserView: View {
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
         .overlayPreferenceValue(ChromePopoverKey.self) { ChromePopoverLayer(entries: $0) }
-        // The shield (or lock, or warning) at the left of the address opens the site info.
-        .environment(\.openSiteInfo, { showSiteInfo = true })
+        // The lock (or shield, or warning) at the left of the address opens the connection security.
+        .environment(\.openConnectionInfo, { showConnection = true })
     }
 
     /// The bar of a wide screen: the tabs, and the address in its middle.
@@ -323,8 +323,8 @@ struct BrowserView: View {
         if showTextSize {
             TextSizeSheet(onDismiss: { showTextSize = false })
         }
-        if showSiteInfo {
-            SiteInfoSheet(onDismiss: { showSiteInfo = false })
+        if showConnection {
+            ConnectionSheet(onDismiss: { showConnection = false })
         }
         if case let .sendTab(title, address) = store.overlay {
             SendToDeviceSheet(title: title, address: address, onDismiss: { store.overlay = nil })

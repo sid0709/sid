@@ -122,6 +122,13 @@
 "ios_auth_username" = "User name";
 "ios_chrome_show_bars" = "Shows the address bar and the buttons";
 "ios_chrome_tabs_menu" = "Tab actions";
+"ios_conn_insecure_detail" = "This page comes over a connection that isn't encrypted. Others on the network could see or change it, so don't enter passwords or card numbers here.";
+"ios_conn_issued_by" = "Issued by";
+"ios_conn_issued_to" = "Issued to";
+"ios_conn_refused_detail" = "This site's security certificate isn't trusted, and you chose to go on. Someone may be trying to steal your information.";
+"ios_conn_secure_detail" = "Sid's connection to this site is encrypted (HTTPS). What you send, like passwords or card numbers, can't be read or changed on the way.";
+"ios_conn_title" = "Connection security";
+"ios_conn_valid_until" = "Valid until";
 "ios_download_image_failed" = "Could not download the image";
 "ios_download_saved" = "Saved %1$@";
 "ios_find_next_hint" = "Finds the next match on the page";

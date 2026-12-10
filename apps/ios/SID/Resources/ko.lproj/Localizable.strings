@@ -122,6 +122,13 @@
 "ios_auth_username" = "사용자 이름";
 "ios_chrome_show_bars" = "주소창과 버튼을 다시 보여 줍니다";
 "ios_chrome_tabs_menu" = "탭 작업";
+"ios_conn_insecure_detail" = "이 페이지는 암호화되지 않은 연결로 전송됩니다. 같은 네트워크의 다른 사람이 내용을 보거나 바꿀 수 있으니 비밀번호나 카드 번호를 입력하지 마세요.";
+"ios_conn_issued_by" = "발급 기관";
+"ios_conn_issued_to" = "발급 대상";
+"ios_conn_refused_detail" = "이 사이트의 보안 인증서를 신뢰할 수 없는데도 계속 진행하셨습니다. 누군가 정보를 빼내려 하고 있을 수 있습니다.";
+"ios_conn_secure_detail" = "이 사이트와의 연결은 암호화되어 있습니다(HTTPS). 비밀번호나 카드 번호처럼 보내는 정보를 중간에서 읽거나 바꿀 수 없습니다.";
+"ios_conn_title" = "연결 보안";
+"ios_conn_valid_until" = "만료일";
 "ios_download_image_failed" = "이미지를 다운로드할 수 없습니다";
 "ios_download_saved" = "%1$@ 저장됨";
 "ios_find_next_hint" = "페이지에서 다음 결과를 찾습니다";
