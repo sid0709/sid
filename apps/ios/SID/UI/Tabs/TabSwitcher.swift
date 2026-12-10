@@ -47,8 +47,9 @@ private struct SwitcherScreen: View {
     @State private var editedGroup: TabGroup?
     @State private var editingGroup = false
     @State private var showArchive = false
-    /// The cards wiggle and can be dragged onto one another.
+    /// The cards wiggle and can be carried over one another; the one being carried.
     @State private var rearranging = false
+    @State private var carried: UInt64?
     @ObservedObject private var prefs = ChromePrefs.shared
 
     /// The grid and the list can be rearranged; the stack and the carousel have no room to drop a card on another.
@@ -73,7 +74,10 @@ private struct SwitcherScreen: View {
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                     if rearranging && canRearrange {
-                        TabReorderBanner { withAnimation(.sidGlass) { rearranging = false } }
+                        TabReorderBanner {
+                            withAnimation(.sidGlass) { rearranging = false }
+                            carried = nil
+                        }
                     }
                     GeometryReader { area in
                         content(state, labels, area.size, pageWidth: root.size.width + root.safeAreaInsets.leading + root.safeAreaInsets.trailing)
@@ -97,6 +101,8 @@ private struct SwitcherScreen: View {
             }
         }
         .background(sid.bg.ignoresSafeArea())
+        // A carried card let go anywhere but on a card stays where it was last put.
+        .onDrop(of: [.json], delegate: TabReorderRest(putDown: { carried = nil }))
         // The menu is the system's and has no moment of opening, so the closed tabs it lists are kept up to date instead.
         .onAppear { closedTabs = store.browser.recentlyClosed() }
         .onChange(of: store.state.tabs.map(\.id)) { _, _ in closedTabs = store.browser.recentlyClosed() }
@@ -137,7 +143,13 @@ private struct SwitcherScreen: View {
                 menu: { cardMenu(for: $0, state) },
                 group: { id in extras.group(of: id).map { TabGroupBadge(name: $0.name, color: $0.color) } },
                 reordering: rearranging && canRearrange,
-                drop: { extras.move($0, onto: $1) }
+                carried: carried,
+                pickUp: { carried = $0 },
+                carry: { moving, target in
+                    sidHaptic(.soft)
+                    withAnimation(.tabReflow) { extras.move(moving, onto: target) }
+                },
+                putDown: { carried = nil }
             )
             let input = TabLayoutInput(
                 tabs: shown, labels: labels, activeId: state.active?.id, previews: store.previews, size: area, pageWidth: pageWidth,

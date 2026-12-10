@@ -13,9 +13,14 @@ struct TabGridActions {
     let menu: (MobileTab) -> TabCardMenu
     /// The group a tab is in, for the tag on its card.
     var group: (UInt64) -> TabGroupBadge? = { _ in nil }
-    /// The cards are being rearranged: each can be picked up and dropped on another (`drop` is told both).
+    /// The cards are being rearranged: each can be picked up (`pickUp`) and carried over the others, taking the place of each
+    /// it comes over (`carry` is told the carried tab and the other), until it is let go (`putDown`).
     var reordering = false
-    var drop: (UInt64, UInt64) -> Void = { _, _ in }
+    /// The tab whose card is being carried.
+    var carried: UInt64? = nil
+    var pickUp: (UInt64) -> Void = { _ in }
+    var carry: (UInt64, UInt64) -> Void = { _, _ in }
+    var putDown: () -> Void = {}
 }
 
 extension TabGridActions {
@@ -93,9 +98,7 @@ struct TabGrid: View {
             tab, in: tabs, labels: labels, activeId: activeId, previews: previews, pageWidth: pageWidth,
             swiping: { swiping = $0 }
         )
-        .tabReorderable(
-            tab: tab.id, label: labels[tab.id] ?? TabLabel(tab), picture: previews[tab.id], on: actions.reordering,
-            drop: actions.drop)
+        .tabReorderable(tab: tab.id, label: labels[tab.id] ?? TabLabel(tab), picture: previews[tab.id], actions: actions)
     }
 
     /// Brings the active card into view if the foot or the screen's edge hides it: the card goes to the top.

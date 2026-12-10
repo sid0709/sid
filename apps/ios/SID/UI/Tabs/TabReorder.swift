@@ -2,59 +2,61 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // Rearranging the tabs. "Rearrange tabs" in the switcher's menu puts the cards in a mode like the Home Screen's: they wiggle,
-// a touch picks one up instead of opening it, and dropping it on another card puts it in that card's place (the model keeps
-// the order: `TabExtras.move`). The mode is separate from the card's own touches on purpose, so that a long press (the
-// card's menu) and a drag never fight over the same finger.
+// a touch picks one up instead of opening it, and as it is carried over the others it takes their places at once, the others
+// gliding aside to make room (the model keeps the order: `TabExtras.move`); its own place stays faint until it is let go.
+// The mode is separate from the card's own touches on purpose, so that a long press (the card's menu) and a drag never
+// fight over the same finger.
 
-/// What is carried while a card is dragged: the tab's id. It never leaves the app's own window.
-struct TabDragItem: Codable, Transferable {
+/// What is carried while a card is dragged: the tab's id. It never leaves the app.
+struct TabDragItem: Codable {
     let id: UInt64
 
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: .json)
+    var provider: NSItemProvider {
+        let provider = NSItemProvider()
+        let data = try? JSONEncoder().encode(self)
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.json.identifier, visibility: .ownProcess) { done in
+            done(data, nil)
+            return nil
+        }
+        return provider
     }
 }
 
-/// Makes a card rearrangeable while `on`: the card wiggles, cannot be tapped, can be picked up, and takes a drop.
+/// Makes a card rearrangeable while the cards are being rearranged: the card wiggles, cannot be tapped, can be picked up,
+/// and gives its place to a card carried over it.
 private struct TabReorderable: ViewModifier {
     @Environment(\.sid) private var sid
     @Environment(\.accessibilityReduceMotion) private var calm
     let tab: UInt64
     let label: TabLabel
     let picture: UIImage?
-    let on: Bool
-    let drop: (UInt64, UInt64) -> Void
-    @State private var targeted = false
+    let actions: TabGridActions
     @State private var tilt = false
 
     func body(content: Content) -> some View {
+        let on = actions.reordering
+        let carried = on && actions.carried == tab
         content
             .allowsHitTesting(!on)
             .overlay {
                 if on {
                     Color.clear
                         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .draggable(TabDragItem(id: tab)) { preview }
-                        .dropDestination(for: TabDragItem.self) { items, _ in
-                            guard let dragged = items.first?.id else { return false }
-                            drop(dragged, tab)
-                            return true
-                        } isTargeted: { targeted = $0 }
+                        .onDrag {
+                            actions.pickUp(tab)
+                            return TabDragItem(id: tab).provider
+                        } preview: {
+                            preview
+                        }
+                        .onDrop(of: [.json], delegate: TabReorderDrop(tab: tab, actions: actions))
                         .accessibilityLabel(label.title)
                         .accessibilityHint(t("ios_tx_reorder_a11y"))
                 }
             }
-            .overlay {
-                if on && targeted {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(sid.brand, lineWidth: 3)
-                        .padding(-2)
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-                }
-            }
-            .scaleEffect(targeted ? 0.96 : 1)
-            .animation(.sidGlassQuick, value: targeted)
+            // The place of the card being carried: faint and a little smaller, where it lands when it is let go.
+            .opacity(carried ? 0.3 : 1)
+            .scaleEffect(carried ? 0.94 : 1)
+            .animation(.tabSettle, value: carried)
             .rotationEffect(.degrees(on && !calm ? (tilt ? 1.1 : -1.1) : 0))
             .animation(
                 on && !calm ? .easeInOut(duration: 0.14 + Double(tab % 5) * 0.012).repeatForever(autoreverses: true) : .default,
@@ -78,13 +80,46 @@ private struct TabReorderable: ViewModifier {
     }
 }
 
+/// A card that a carried card comes over: the carried card takes its place at once, and the cards between glide aside. The
+/// drag shows a move, not a copy.
+private struct TabReorderDrop: DropDelegate {
+    let tab: UInt64
+    let actions: TabGridActions
+
+    func dropEntered(info: DropInfo) {
+        guard let carried = actions.carried, carried != tab else { return }
+        actions.carry(carried, tab)
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        actions.putDown()
+        return true
+    }
+}
+
+/// Wherever else in the switcher a carried card is let go (the head, the foot, between the cards), it stays in the place it
+/// was last given.
+struct TabReorderRest: DropDelegate {
+    let putDown: () -> Void
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        putDown()
+        return true
+    }
+}
+
 extension View {
-    /// Lets a card of the switcher be picked up and dropped on another while `on`. `drop` gets the tab that was dragged and
-    /// the one it was dropped on.
-    func tabReorderable(
-        tab: UInt64, label: TabLabel, picture: UIImage?, on: Bool, drop: @escaping (UInt64, UInt64) -> Void
-    ) -> some View {
-        modifier(TabReorderable(tab: tab, label: label, picture: picture, on: on, drop: drop))
+    /// Lets a card of the switcher be picked up and carried over the others while `actions.reordering`.
+    func tabReorderable(tab: UInt64, label: TabLabel, picture: UIImage?, actions: TabGridActions) -> some View {
+        modifier(TabReorderable(tab: tab, label: label, picture: picture, actions: actions))
     }
 }
 

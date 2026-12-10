@@ -36,8 +36,7 @@ struct TabList: View {
                     input.card(tab, shape: .row, swiping: { swiping = $0 })
                         .tabReorderable(
                             tab: tab.id, label: input.labels[tab.id] ?? TabLabel(tab), picture: input.previews[tab.id],
-                            on: input.actions.reordering, drop: input.actions.drop
-                        )
+                            actions: input.actions)
                         .transition(.tabCard)
                 }
             }
