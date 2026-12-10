@@ -1,8 +1,8 @@
 import SwiftUI
 
-// The other ways to lay the open tabs out, besides the grid: a list of rows, a stack of overlapping cards that scrolls
-// up and down (as Samsung Internet shows tabs), and a row of big cards to swipe through, with the tabs as small pictures
-// under it (as Opera shows them). They are given what the grid is given and build their cards the same way.
+// The other ways to lay the open tabs out, besides the grid: a list of rows, a deck of cards to page up and down
+// (`TabStack.swift`), and a row of big cards to swipe through, with the tabs as small pictures under it (as Opera shows
+// them). They are given what the grid is given and build their cards the same way.
 
 /// What every layout is handed.
 struct TabLayoutInput {
@@ -45,45 +45,6 @@ struct TabList: View {
         }
         .scrollIndicators(.hidden)
         .scrollDisabled(swiping)
-    }
-}
-
-/// The tabs as a stack: every card but the last shows only its title row, 56 pt of it, and the next card lies over the rest;
-/// the last one is whole. It scrolls up and down; a tap on a card opens it, a swipe sideways closes it. A card going out at
-/// the top shrinks a little and leans back, as the cards of a deck do, so that the stack has depth as it moves.
-struct TabStack: View {
-    @Environment(\.accessibilityReduceMotion) private var calm
-    let input: TabLayoutInput
-    @State private var swiping = false
-
-    private let peek: CGFloat = 56
-    private let ratio: CGFloat = 0.95
-
-    var body: some View {
-        let width = input.size.width - 28
-        let cardHeight = 40 + width * ratio
-        ScrollView {
-            VStack(spacing: peek - cardHeight) {
-                ForEach(Array(input.tabs.enumerated()), id: \.element.id) { index, tab in
-                    input.card(tab, ratio: ratio, swiping: { swiping = $0 })
-                        .visualEffect { [calm] card, proxy in
-                            // 0 while the card's top is in view, 1 once it is 220 pt above the top of the stack (always 0
-                            // when motion is reduced).
-                            let gone = calm ? 0 : min(max(-proxy.frame(in: .scrollView).minY / 220, 0), 1)
-                            return card
-                                .scaleEffect(1 - gone * 0.07, anchor: .bottom)
-                                .rotation3DEffect(.degrees(gone * 12), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.6)
-                        }
-                        .zIndex(Double(index))
-                        .transition(.tabCard)
-                }
-            }
-            .padding(EdgeInsets(top: 12, leading: 14, bottom: SwitcherFootMetrics.height + 34, trailing: 14))
-            .animation(.tabReflow, value: input.tabs.map(\.id))
-        }
-        .scrollIndicators(.hidden)
-        .scrollDisabled(swiping)
-        .defaultScrollAnchor(.bottom)
     }
 }
 

@@ -70,7 +70,7 @@ private struct CardSwipe {
 
 /// One card of the tab switcher (`.card`): the page's tile and name with a close button, then its picture. A tap selects
 /// the tab; a long press lifts it into the system's context menu, the page made large above the menu as Safari shows a
-/// tab; a swipe sideways (up, in the row of big cards) closes it (`cardDrag`). Past the point where letting go closes it a
+/// tab; a swipe sideways (up, in the row of big cards) closes it (`tabDrag`). Past the point where letting go closes it a
 /// light tap says so; let go there, or flick it, and it flies off at the finger's speed and the tab closes as it goes;
 /// otherwise it springs back, with the speed it was let go at. The active card has a ring in the brand colour and is
 /// marked selected for screen readers.
@@ -114,8 +114,9 @@ struct TabCard: View {
                 // The preview is drawn apart from the switcher: it is handed the look in force.
                 CardMenuPreview(tab: tab, label: label, preview: preview, pageWidth: pageWidth).environment(\.sid, sid)
             }
-            .cardDrag(
-                enabled: swipeToClose, axis: closeAxis, swiping: actions.swiping, moved: follow, ended: settle, cancelled: cancel)
+            .tabDrag(
+                enabled: swipeToClose, way: closeAxis == .horizontal ? .sideways : .up, swiping: actions.swiping, moved: follow,
+                ended: settle, cancelled: cancel)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label.title)
             .accessibilityValue(spokenState)
