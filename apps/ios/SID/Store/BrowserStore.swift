@@ -297,17 +297,22 @@ final class BrowserStore: ObservableObject {
     }
 
     func goBack() {
-        guard let view = activePage?.webView, view.canGoBack else { return }
-        view.goBack()
+        guard let page = activePage, page.webView.canGoBack else { return }
+        page.historyAsked()
+        sidHaptic(.light)
+        page.webView.goBack()
     }
 
     func goForward() {
-        guard let view = activePage?.webView, view.canGoForward else { return }
-        view.goForward()
+        guard let page = activePage, page.webView.canGoForward else { return }
+        page.historyAsked()
+        sidHaptic(.light)
+        page.webView.goForward()
     }
 
     func reloadOrStop() {
         guard let tab = state.active, let page = pages[tab.id] else { return }
+        sidHaptic(.light)
         if tab.loading {
             page.webView.stopLoading()
             pageChanged(page)

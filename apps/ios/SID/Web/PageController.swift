@@ -35,6 +35,9 @@ final class PageController: NSObject, ObservableObject {
     var onScroll: ((_ y: CGFloat, _ previousY: CGFloat, _ viewport: CGFloat, _ content: CGFloat) -> Void)?
 
     private var observations: [NSKeyValueObservation] = []
+    /// When Sid's own buttons last asked for a step back or forward. A step WebKit takes on its own (the swipe from the
+    /// screen's edge) gets the same tap of the Taptic Engine as the buttons give; a button's step is not tapped twice.
+    private var historyAskedAt = Date.distantPast
     private let refreshControl = UIRefreshControl()
     /// Sid's mark in the refresh control, in place of its spinner.
     private let refreshMark = RefreshMarkView()
@@ -179,6 +182,11 @@ final class PageController: NSObject, ObservableObject {
         refreshControl.endRefreshing()
     }
 
+    /// Sid's own buttons are about to step back or forward in the page's history (they give the tap themselves).
+    func historyAsked() {
+        historyAskedAt = Date()
+    }
+
     // MARK: Text size, find, snapshot
 
     func setTextSize(percent: UInt32) {
@@ -257,6 +265,8 @@ extension PageController: WKNavigationDelegate {
             decisionHandler(.allow, preferences)
             return
         }
+        // The swipe from the screen's edge went back or forward: the same tap as the buttons give.
+        if action.navigationType == .backForward, Date().timeIntervalSince(historyAskedAt) > 1 { sidHaptic(.light) }
         let address = url.absoluteString
         let scheme = url.scheme?.lowercased() ?? ""
         if loadingErrorPage {

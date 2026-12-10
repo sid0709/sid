@@ -82,7 +82,10 @@ private struct SwitcherScreen: View {
                 SwitcherFoot(
                     privateMode: state.privateMode,
                     onSearch: toggleSearch,
-                    onNewTab: { store.openTab("", inPrivate: state.privateMode) },
+                    onNewTab: {
+                        sidHaptic(.light)
+                        store.openTab("", inPrivate: state.privateMode)
+                    },
                     onDone: onClose
                 )
             }
@@ -119,7 +122,10 @@ private struct SwitcherScreen: View {
         } else {
             let actions = TabGridActions(
                 select: { select($0) },
-                close: { store.closeTab($0) },
+                close: { id in
+                    sidHaptic(.light)
+                    store.closeTab(id)
+                },
                 moveToStart: { moveToStart($0) },
                 duplicate: { store.duplicateTab($0) },
                 menu: { cardMenu(for: $0, state) },
@@ -273,6 +279,7 @@ private struct SwitcherScreen: View {
             .padding(EdgeInsets(top: 4, leading: 4, bottom: 6, trailing: 4))
             SheetButton(t("tabs_close_all"), kind: .danger) {
                 asking = false
+                sidHaptic(.medium)
                 store.closeAllTabs()
             }
             .padding(.top, 16)

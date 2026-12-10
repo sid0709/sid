@@ -154,10 +154,17 @@ struct BrowserView: View {
     private func wideBar(_ tab: MobileTab?) -> some View {
         WideBar(
             tabs: store.state.tabs, activeId: tab?.id, canGoBack: tab?.canGoBack == true, canGoForward: tab?.canGoForward == true,
-            page: store.activePage, onSelect: { store.selectTab($0) }, onClose: { store.closeTab($0) }, onNewTab: { store.openTab() },
+            page: store.activePage, onSelect: { store.selectTab($0) }, onClose: { id in
+                sidHaptic(.light)
+                store.closeTab(id)
+            }, onNewTab: {
+                sidHaptic(.light)
+                store.openTab()
+            },
             onBack: { if tab?.canGoBack == true { store.goBack() } },
             onForward: { if tab?.canGoForward == true { store.goForward() } },
-            onTabs: openSwitcher, onMenu: { showMenu = true }
+            onTabs: openSwitcher, onMenu: { showMenu = true },
+            showSid: !store.state.privateMode && prefs.sidOn && prefs.sidButton
         ) {
             if editing {
                 AddressEditRow(field: $field, onSubmit: submit, onStopEditing: { editing = false })

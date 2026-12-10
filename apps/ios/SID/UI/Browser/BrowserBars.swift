@@ -28,6 +28,8 @@ struct WideBar<Address: View>: View {
     let onForward: () -> Void
     let onTabs: () -> Void
     let onMenu: () -> Void
+    /// Sid's button stands after the address, as on a phone (not in a private tab, and not when it is turned off).
+    var showSid = false
     @ViewBuilder let address: () -> Address
 
     var body: some View {
@@ -41,6 +43,7 @@ struct WideBar<Address: View>: View {
                 address()
                     .padding(.horizontal, 4)
                     .frame(maxWidth: .infinity)
+                if showSid { SidButton().fixedSize().padding(.trailing, 4) }
                 TabCountButton(count: tabs.count, onClick: onTabs)
                 ToolButton(description: t("browser_menu"), dimmed: false, onClick: onMenu) { SidIcon("dots") }
                     .frame(width: 52)

@@ -96,7 +96,8 @@ struct PhoneRow: View {
             } else {
                 HStack(spacing: 8) {
                     ClosedPill(swipe: swipe, wide: false, onStartEditing: onStartEditing, onSubmit: onSubmit, onTabs: onTabs)
-                    if !store.state.privateMode && prefs.sidOn && prefs.sidButton { SidButton() }
+                    // Its own size always: the pill gives way, never the button.
+                    if !store.state.privateMode && prefs.sidOn && prefs.sidButton { SidButton().fixedSize().layoutPriority(1) }
                 }
             }
         }
@@ -141,18 +142,25 @@ struct PhoneBottomBar<Address: View>: View {
             history: { store.backStops() },
             onBack: { if tab?.canGoBack == true { store.goBack() } else { chrome.showToast(t("chrome_no_earlier")) } },
             onForward: { if tab?.canGoForward == true { store.goForward() } else { chrome.showToast(t("chrome_no_later")) } },
-            onNewTab: { store.openTab() },
+            onNewTab: {
+                sidHaptic(.light)
+                store.openTab()
+            },
             onTabs: onTabs,
             onMenu: onMenu,
             onGoTo: { store.goBy($0) },
             onNoHistory: { chrome.showToast(t("chrome_no_earlier")) },
-            onNewPrivateTab: { store.openTab("", inPrivate: true) },
+            onNewPrivateTab: {
+                sidHaptic(.light)
+                store.openTab("", inPrivate: true)
+            },
             onCloseTab: { if let tab { closeTab(tab) } },
             onReopenTab: { store.reopenLastClosedTab() })
     }
 
     /// Closes the tab and offers to bring it back.
     private func closeTab(_ tab: MobileTab) {
+        sidHaptic(.light)
         store.closeTab(tab.id)
         // The private set can be empty after this: the screen never shows nothing.
         if store.state.active == nil { store.openTab("", inPrivate: store.state.privateMode) }
