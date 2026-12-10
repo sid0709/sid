@@ -198,8 +198,10 @@ extension SettingsRow where Trailing == EmptyView {
     }
 }
 
-/// A row with a switch at its end.
+/// A row with the system switch at its end. The switch is what is pressed, as in the iOS Settings app, and VoiceOver
+/// reads the row's words as the switch's label.
 struct SettingsSwitchRow: View {
+    @Environment(\.sid) private var sid
     let title: String
     var summary: String?
     let checked: Bool
@@ -207,15 +209,18 @@ struct SettingsSwitchRow: View {
     let onChange: (Bool) -> Void
 
     var body: some View {
-        RowButton(
-            minHeight: tallRow, enabled: enabled, traits: .isToggle, value: t(checked ? "common_on" : "common_off"),
-            action: { onChange(!checked) }
-        ) {
-            HStack(spacing: 14) {
+        RowFrame(minHeight: tallRow) {
+            Toggle(isOn: Binding(get: { checked }, set: { onChange($0) })) {
                 SettingsSummaryRow(title: title, summary: summary)
-                SettingsSwitch(checked: checked)
+                    .padding(.trailing, 6)
             }
+            .toggleStyle(.switch)
+            .tint(sid.accent)
+            .disabled(!enabled)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
         }
+        .opacity(enabled ? 1 : 0.4)
     }
 }
 
