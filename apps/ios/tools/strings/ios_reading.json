@@ -159,6 +159,30 @@
     "ios_tr_never_summary": {
       "en": "Sites: %1$d · Tap to offer translation on them again",
       "ko": "사이트 %1$d개 · 눌러서 다시 제안받기"
+    },
+    "ios_tr_into": {
+      "en": "Translate into",
+      "ko": "번역할 언어"
+    },
+    "ios_tr_into_more": {
+      "en": "Translate into…",
+      "ko": "다른 언어로 번역…"
+    },
+    "ios_tr_device": {
+      "en": "Device language (%1$s)",
+      "ko": "기기 언어(%1$s)"
+    },
+    "ios_tr_suggested": {
+      "en": "Suggested",
+      "ko": "추천"
+    },
+    "ios_tr_all": {
+      "en": "All languages",
+      "ko": "모든 언어"
+    },
+    "ios_tr_unavailable": {
+      "en": "Translating from %1$s into %2$s isn't available.",
+      "ko": "%1$s에서 %2$s(으)로는 번역할 수 없습니다."
     }
   }
 }

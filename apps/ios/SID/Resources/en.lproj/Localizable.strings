@@ -226,8 +226,12 @@
 "ios_tabs_duplicate" = "Duplicate tab";
 "ios_tabs_new_private_hint" = "Opens a tab that saves nothing";
 "ios_tabs_title" = "Tabs";
+"ios_tr_all" = "All languages";
+"ios_tr_device" = "Device language (%1$@)";
 "ios_tr_done" = "Translated from %1$@";
 "ios_tr_failed" = "The page couldn't be translated.";
+"ios_tr_into" = "Translate into";
+"ios_tr_into_more" = "Translate into…";
 "ios_tr_more" = "More";
 "ios_tr_never_site" = "Never offer for this site";
 "ios_tr_never_summary" = "Sites: %1$lld · Tap to offer translation on them again";
@@ -239,8 +243,10 @@
 "ios_tr_original" = "Original";
 "ios_tr_same" = "This page is already in %1$@.";
 "ios_tr_show_original" = "Show original";
+"ios_tr_suggested" = "Suggested";
 "ios_tr_translate" = "Translate page";
 "ios_tr_translate_short" = "Translate";
+"ios_tr_unavailable" = "Translating from %1$@ into %2$@ isn't available.";
 "ios_tr_unknown" = "Sid couldn't tell what language this page is in.";
 "ios_tr_working" = "Translating…";
 "ios_tx_add_to_group" = "Add to group";

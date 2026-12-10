@@ -17,6 +17,10 @@ final class ReadingTools: ObservableObject {
     @Published var readerPanelOpen = false
     /// The tab that the player of read aloud belongs to.
     @Published private(set) var speakingTab: UInt64?
+    /// The choice of the language to translate into is up; `languageNote` says why when it opened on its own (the page
+    /// was already in the language chosen before).
+    @Published var choosingLanguage = false
+    var languageNote: String?
 
     private var findTask: Task<Void, Never>?
 

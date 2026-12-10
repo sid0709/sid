@@ -20,7 +20,7 @@ struct TranslateBanner: View {
                         SidIcon("translate", size: 20, tint: sid.accent)
                         SheetText(t("ios_tr_offer", PageTranslator.name(of: PageTranslator.target)), size: 14, weight: 620, maxLines: 1)
                         action(t("ios_tr_translate_short"), prominent: true) { reading.translatePage() }
-                        menu
+                        menu(offer: true)
                     }
                 case .working:
                     pill {
@@ -32,6 +32,7 @@ struct TranslateBanner: View {
                         SidIcon("translate", size: 20, tint: sid.accent)
                         SheetText(t("ios_tr_done", PageTranslator.name(of: source)), size: 14, weight: 620, maxLines: 1)
                         action(t("ios_tr_original"), prominent: false) { reading.showOriginal() }
+                        menu(offer: false)
                     }
                 }
             }
@@ -61,11 +62,15 @@ struct TranslateBanner: View {
         .sidGlassTouch(scale: 0.92)
     }
 
-    /// Not now, or never for this site.
-    private var menu: some View {
+    /// Another language to translate into; on the offer, also not now, or never for this site.
+    private func menu(offer: Bool) -> some View {
         Menu {
-            Button(t("ios_tr_not_now")) { reading.dismissOffer() }
-            Button(t("ios_tr_never_site"), role: .destructive) { reading.dismissOffer(never: true) }
+            Button { reading.chooseLanguage() } label: { Label(t("ios_tr_into_more"), systemImage: "globe") }
+            if offer {
+                Divider()
+                Button(t("ios_tr_not_now")) { reading.dismissOffer() }
+                Button(t("ios_tr_never_site"), role: .destructive) { reading.dismissOffer(never: true) }
+            }
         } label: {
             SidIcon("dots", size: 20, tint: sid.muted)
                 .frame(width: 32, height: 32)

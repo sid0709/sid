@@ -226,8 +226,12 @@
 "ios_tabs_duplicate" = "탭 복제";
 "ios_tabs_new_private_hint" = "아무것도 저장하지 않는 탭을 엽니다";
 "ios_tabs_title" = "탭";
+"ios_tr_all" = "모든 언어";
+"ios_tr_device" = "기기 언어(%1$@)";
 "ios_tr_done" = "%1$@에서 번역됨";
 "ios_tr_failed" = "페이지를 번역하지 못했습니다.";
+"ios_tr_into" = "번역할 언어";
+"ios_tr_into_more" = "다른 언어로 번역…";
 "ios_tr_more" = "더 보기";
 "ios_tr_never_site" = "이 사이트에서는 묻지 않기";
 "ios_tr_never_summary" = "사이트 %1$lld개 · 눌러서 다시 제안받기";
@@ -239,8 +243,10 @@
 "ios_tr_original" = "원문";
 "ios_tr_same" = "이 페이지는 이미 %1$@입니다.";
 "ios_tr_show_original" = "원문 보기";
+"ios_tr_suggested" = "추천";
 "ios_tr_translate" = "페이지 번역";
 "ios_tr_translate_short" = "번역";
+"ios_tr_unavailable" = "%1$@에서 %2$@(으)로는 번역할 수 없습니다.";
 "ios_tr_unknown" = "이 페이지의 언어를 알 수 없습니다.";
 "ios_tr_working" = "번역 중…";
 "ios_tx_add_to_group" = "그룹에 추가";

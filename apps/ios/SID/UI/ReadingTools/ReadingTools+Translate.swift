@@ -10,20 +10,37 @@ extension ReadingTools {
         return false
     }
 
-    /// Translates the page in front into the device's language (the menu row, and the banner's button).
-    func translatePage() {
+    /// Opens the choice of the language to translate the page in front into (the menu row, and the banner's menu).
+    func chooseLanguage(note: String? = nil) {
+        languageNote = note
+        choosingLanguage = true
+    }
+
+    /// Translates the page in front into `language`, which is kept for the next pages, or into the language chosen
+    /// before (the device's, unless one was picked): the banner's button. A page that is in that language already opens
+    /// the choice of languages, so that another can be picked.
+    func translatePage(into language: Locale.Language? = nil) {
         guard let page = store.activePage, isWebPage(address: page.webView.url?.absoluteString ?? "") else { return }
+        if let language { TranslatePrefs.shared.target = language.maximalIdentifier }
         Task {
             let sample = await page.call(TranslateScript.source + TranslateScript.sample) as? [String: Any]
             let text = sample?["text"] as? String ?? ""
             let declared = sample?["lang"] as? String ?? ""
-            guard let source = PageTranslator.detect(text: text, declared: declared) else {
+            guard let detected = PageTranslator.detect(text: text, declared: declared) else {
                 store.toast(t("ios_tr_unknown"))
                 return
             }
-            let target = PageTranslator.target
+            let supported = await translator.loadLanguages()
+            let source = PageTranslator.fitted(detected, among: supported)
+            let target = PageTranslator.fitted(PageTranslator.target, among: supported)
             if PageTranslator.sameLanguage(source, target) {
-                store.toast(t("ios_tr_same", PageTranslator.name(of: target)))
+                let same = t("ios_tr_same", PageTranslator.name(of: target))
+                // Picked just now from the list: say so. From the banner: offer the list, to pick another.
+                if language == nil { chooseLanguage(note: same) } else { store.toast(same) }
+                return
+            }
+            if #available(iOS 18, *), await LanguageAvailability().status(from: source, to: target) == .unsupported {
+                store.toast(t("ios_tr_unavailable", PageTranslator.name(of: source), PageTranslator.name(of: target)))
                 return
             }
             translator.begin(TranslationJob(tab: page.tabID, source: source, target: target))
@@ -44,8 +61,8 @@ extension ReadingTools {
         translator.setPhase(.idle, for: page.tabID)
     }
 
-    /// A page finished loading: when it says it is in another language than the device's, and a pair of that language is
-    /// available, the banner offers to translate it.
+    /// A page finished loading: when it says it is in another language than the one pages are translated into, and the
+    /// pair is available, the banner offers to translate it.
     func pageFinished(_ page: PageController) {
         guard #available(iOS 18, *), TranslatePrefs.shared.offer, store.activePage === page,
               let address = page.webView.url?.absoluteString, isWebPage(address: address), page.errorAddress == nil,
@@ -53,8 +70,9 @@ extension ReadingTools {
         Task {
             let declared = await page.call("return document.documentElement.lang || ''") as? String ?? ""
             guard !declared.isEmpty else { return }
-            let source = Locale.Language(identifier: declared)
-            let target = PageTranslator.target
+            let supported = await translator.loadLanguages()
+            let source = PageTranslator.fitted(Locale.Language(identifier: declared), among: supported)
+            let target = PageTranslator.fitted(PageTranslator.target, among: supported)
             guard !PageTranslator.sameLanguage(source, target) else { return }
             let status = await LanguageAvailability().status(from: source, to: target)
             guard status != .unsupported, store.activePage === page, translator.phase(of: page.tabID) == .idle else { return }
