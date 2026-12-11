@@ -44,6 +44,14 @@ SID_BUNDLE_ID = com.example.sid
 
 `SID_BUNDLE_ID` is the app's bundle id (the share extension adds `.share`, the widgets `.widgets`). The widget target carries no team in the project file, so it signs with the team in `Local.xcconfig`. Change it when `org.sid.browser` is not yours to register.
 
+`SID_CAPABILITIES`, set in the same file, says what the team may sign, and the app reads it back (`SidCapabilities`), so it never offers what its signature lacks:
+
+- `none` (the default): no entitlements, for a free personal team;
+- `push`: `Signing/Push.entitlements`, for a paid team: a tab sent from another device arrives as a notification (see Sync);
+- `browser`: `Signing/Browser.entitlements`, once Apple has granted the team the default-browser entitlement: push too, Sid can be the default browser, and passkeys work.
+
+`Build.xcconfig` picks the entitlements file by it; a build that asks for an entitlement the team or its profile lacks fails to sign. The steps from here to the App Store (the team and bundle id to choose, the APNs key, Apple's entitlement request, the App Store Connect record, the privacy answers, icons and screenshots) are in `docs/ios-app-store.md`.
+
 For a release from CI, pass the same two settings on the command line, so that no secret is stored in the repository:
 
 ```sh
@@ -53,14 +61,20 @@ xcodebuild archive -project apps/ios/SID.xcodeproj -scheme SID -configuration Re
   -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 ```
 
-Without a team the same command with `CODE_SIGNING_ALLOWED=NO` still compiles, which is what the unsigned builds do. Set the version in `Common.xcconfig` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`); there is no app icon yet.
+Without a team the same command with `CODE_SIGNING_ALLOWED=NO` still compiles, which is what the unsigned builds do. Set the version in `Common.xcconfig` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`); the app icon is still a placeholder.
+
+`tools/archive.sh` does the whole release build: it builds the device library, archives with `SID_IOS_TEAM`, `SID_IOS_BUNDLE_ID` and `SID_IOS_CAPABILITIES` (push by default) and exports `target/ios/<version>-<build>/SID.ipa` with `Signing/ExportOptions.plist` (App Store Connect, automatic signing). It uploads nothing unless it is given `--upload`.
 
 ## Default browser
 
-iOS lets a person pick a default browser (Settings > Apps > Default Apps > Browser App), but only for apps that carry Apple's `com.apple.developer.web-browser` entitlement, which Apple grants to a developer team on request. The app already declares the `http` and `https` URL schemes and opens any web link it is handed (`BrowserStore.handleIncoming`); the entitlement is the one thing missing. When Apple approves your team:
+iOS lets a person pick a default browser (Settings > Apps > Default Apps > Browser App), but only for apps that carry Apple's `com.apple.developer.web-browser` entitlement, which Apple grants to a developer team on request (the form and how Sid meets Apple's criteria: `docs/ios-app-store.md`, section 4). The app already declares the `http` and `https` URL schemes and opens any web link it is handed (`BrowserStore.handleIncoming`); the entitlement is the one thing missing. When Apple approves your team:
 
 1. Make sure the app's bundle id is yours (`SID_BUNDLE_ID`) and that the approved entitlement is on its provisioning profile.
-2. In `apps/ios/Build.xcconfig` remove the `//` before `CODE_SIGN_ENTITLEMENTS = Signing/Browser.entitlements`. The file is not used before that, because a signed build with an entitlement the team does not have fails.
+2. Set `SID_CAPABILITIES = browser` in `Local.xcconfig`. Before that `Signing/Browser.entitlements` is not used, because a signed build with an entitlement the team does not have fails.
+
+Settings > Default browser says "Sid is your default browser" when iOS 18.2 or later says so (`UIApplication.isDefault`).
+
+The same entitlement brings passkeys: Apple's separate passkey entitlement is for macOS browsers, and on iOS WKWebView answers WebAuthn (passkeys and security keys) for any site once the app has this one. Sid adds nothing in the way. In a build without it, WebKit refuses every passkey request, so a page-world script (`UI/Vault/PasskeyNotice.swift`, only in such builds) reports a page's request (not the passkey autofill a page asks for on load) and Sid says why it cannot answer; Settings > Passwords and autofill has a Passkeys row that says which.
 
 Until then, "Open in Sid" in the share sheet (below) and `sid://` links are the way other apps hand pages to Sid. Settings > Default browser says the same in the app's words.
 
@@ -103,13 +117,17 @@ Every tap opens a `sid://` link that the app already carries out (`sid://new-tab
 Each bundle carries a `PrivacyInfo.xcprivacy` (in `SID/`, `ShareExtension/` and `Widgets/`; the synchronized folders copy them in):
 
 - **No tracking** and no tracking domains, in all three.
-- **Collected data (the app):** the email address of a Sid account, linked to the person, for app functionality, and only when they sign in to a sync server. What syncs is sealed on the device before it leaves (`crates/account`: end-to-end encrypted), so the server cannot read tabs, bookmarks, history, the reading list or sent tabs. If the published app never offers a server of its own, the App Store's privacy details may say nothing is collected; keep the manifest and those details the same.
+- **Collected data (the app):** only with a Sid account, for app functionality, linked to the person, never for tracking: the email address, the account's id (User ID), and the device's id in the account with its push token (Device ID). What syncs is sealed on the device before it leaves (`crates/account`: end-to-end encrypted), so the server cannot read tabs, bookmarks, history, the reading list or sent tabs, and Apple does not count data that is not kept in a readable form. Keep the manifest and the App Store's privacy details the same (a draft of those answers: `docs/ios-app-store.md`, section 6).
 - **Required-reason APIs (the app):** `UserDefaults` (`CA92.1`, the app's own settings); file timestamps (`C617.1`: the Rust core reads its own files' metadata with `stat`, `fstat`, `lstat` and `fstatat`, all inside the app's container); disk space (`E174.1`: the core's temporary-file code links `fstatfs` and `fstatvfs`). Check again with `nm -u` on the built binary when the Rust dependencies change.
 - **The extensions** collect nothing and use none of those APIs, so their manifests are empty.
 
 ## Pull down for actions (optional)
 
 Settings > (the screen's group) > Pull down for actions, off by default, turns the pull at the top of a page into Chrome's picker (`UI/Browser/PullActions.swift`): pull down and three round buttons show in the room the pull opens (new tab, reload, close tab); slide left for a new tab or right to close the tab, straight down for reload, and let go to do it (pushing back up first does nothing). A tap of the Taptic Engine marks the ready point and each change of choice. A new tab from a private tab is private. While the setting is on, the page's `UIRefreshControl` is taken off; while it is off nothing of the picker is made, and the pull is Sid's own pull-to-refresh (`RefreshMarkView`) exactly as before.
+
+## Sid's gestures and the address bar
+
+Besides its button and the button's menu, Sid's summary of the page comes with a shake of the phone or a two-finger pinch in on a page that is at its smallest zoom (`UI/Sid/SidGestures.swift`; WebKit's own pinch still zooms an enlarged page). Each has a switch under Settings > Sid AI, on by default. Neither works in a private tab, on the new tab page, while an address is typed or the keyboard is up, or while a menu, a sheet or the lasso is open. Words typed in the address field over a web page also offer "Ask Sid about this page" under the search row, which opens Sid's chat with them. The answers are the ones Sid's sheet gives: sentences picked from the page, with no model.
 
 ## Handoff
 
@@ -168,7 +186,11 @@ Open **Settings > Sid Account** in a regular tab and enter the HTTPS address of 
 
 Open tabs, bookmarks, visit history and the reading list each have an opt-in switch. Other devices' tabs appear in the page menu. **Send to device** is available from that menu, the share sheet, and a link's long-press menu. Received tabs are listed under Sid Account. Opening or dismissing one acknowledges it. Local notifications require the separate switch and iOS permission.
 
-While a regular tab is in front, a server-sent event prompts a refresh. The app also polls every 30 seconds and asks iOS for periodic background refreshes. iOS chooses when those background jobs run. The foreground stream stops in private mode and when the app goes to the background. APNs wake-ups require server and release configuration and are not part of this build. Mobile sync covers the four collections above.
+While a regular tab is in front, a server-sent event prompts a refresh. The app also polls every 30 seconds and asks iOS for periodic background refreshes. iOS chooses when those background jobs run. The foreground stream stops in private mode and when the app goes to the background. Mobile sync covers the four collections above.
+
+The server field starts with the build's `SID_SERVER_URL` (Common.xcconfig: `https://browser.acornapply.com`, the server the Mac's release offers). Create account takes an invite code for a server that asks for one. Delete account (signed in) asks for the password and deletes the account and everything its server holds; what is on the phone stays.
+
+**Push for sent tabs** (builds with `SID_CAPABILITIES` push or browser, `Store/AccountPush.swift`, `SIDAppDelegate.swift`). While signed in with "notify me of received tabs" on, the app asks APNs for a token and hands it to the server; with the switch off it takes it back. A tab sent here then makes the server send a push in the app's own words (`ios_push_title`, `ios_push_body`, named by key) with nothing of the tab in it, so it shows even when Sid is not running. When iOS also wakes Sid for it (`content-available`, the `remote-notification` background mode), the account reads its inbox and puts a notification with the page's title and host in place of the plain one. A tap on either opens the tab. The server needs the team's APNs key (`sid-server/docs/deploy.md`, section 7).
 
 ## Reading, page tools, tabs, input and the vault
 
@@ -193,5 +215,5 @@ On iOS 26 and later the app's own surfaces are the system's Liquid Glass (`glass
 - Geolocation: WebKit asks for it itself and keeps its own choice, so Settings > Site permissions lists only camera and microphone decisions made in Sid.
 - Text size uses the page zoom (`pageZoom`), the same meaning as desktop's zoom.
 - Private tabs share one non-persistent website data store; it is dropped when the last private tab closes. Files downloaded in a private tab are kept and listed, as on Android.
-- Not done: Spotlight for the current page, Control Center controls, passkeys, and a VPN or IP hiding. Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
+- Not done: Spotlight for the current page, Control Center controls, and a VPN or IP hiding. Passkeys wait for Apple's browser entitlement (see Default browser). Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
 - The 1.13 features and the Liquid Glass look (1.14) were written without Xcode: they parse, but have not been built or run. Where an API is new (the Translation framework, the CSS Custom Highlight API, `glassEffect` on iOS 26) the code checks availability and falls back. The glass look needs a look on a real iOS 26 device: tints, the size of the toolbar capsule and the strength of the new tab page's colour pools are first guesses.
