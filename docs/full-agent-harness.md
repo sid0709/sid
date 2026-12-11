@@ -522,6 +522,10 @@ This needs a check by the owner: run a Full Agent mission and read the run folde
 *Done when:* at least 95% of looks have a picture while Full Agent covers the window, or the cause is written down.
 
 **WP0.4 History and skills diet (M, harness and app).**
+- Found on 12-11: the harness counts the system prompt inside the history budget (`Memory::budget_used`; `fold_count` adds only the pages kept past folds on top).
+  - Sid's system prompt is about 22k tokens with its skills, so Claude's 40k (`history_budget()`, a fifth of the window) leaves the turns about 18k: a fold every few steps.
+  - Each fold rewrites the folded text at the front of the history, so the cache of everything after it is lost.
+  - Raise the budget (two fifths of the window, at most 80k) only after the owner's run shows the history cached (WP0.5a). Without the cache, a larger history is sent fresh at every step.
 - H2's first half: newest look whole, older turns compact.
 - Set the budget from the window minus the fixed prompt, and check that the fixed prompt sits first and stays stable.
 - H3: at most 5 skills per run.
@@ -532,7 +536,7 @@ Measure with the WP0.1 script on a golden replay (WP4.1, or by hand from a recor
 **WP0.5 Faster plan transport (M).**
 - **Keep the harness's cache marks (C2), first.** Send the conversation to the plan's program as content blocks, one for each message, with the marks the harness set. Then check, in the owner's run, whether `cachedTokens` grows past the system prompt.
   - If the program drops the marks, measure the other ways before choosing one. Moving the stable history into the system prompt file would be cached, but it would give page text the system prompt's weight, which is a prompt-injection risk. Do not do it without the owner's decision.
-- The warm spare program.
+- The warm spare program. Deferred on 12-11: `claude --version` starts in 0.1 s, a small part of a 7 to 11 s call. Take it up again if a run's trace shows the time to the first byte is mostly start-up.
 - Adaptive effort.
 - Driving-first slots.
 - The 90 s deadline with escalation or Stalled.
