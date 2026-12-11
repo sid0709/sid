@@ -148,7 +148,9 @@ impl BrowserWindow {
             full_chat: Default::default(),
             page_focus: cx.focus_handle(),
         };
-        browser.tabs.fit_workspaces(browser.workspace_names().count());
+        browser
+            .tabs
+            .fit_workspaces(browser.workspace_names().count());
         // A restored tab keeps its container, which the engine must know before it loads the page.
         let containers: Vec<_> = browser
             .tabs

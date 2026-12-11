@@ -60,7 +60,10 @@ pub(super) fn runnable_copies(root: &Path) -> Vec<PathBuf> {
         }
         prepared.push(program.clone());
         if let Err(error) = codesign::prepare(program) {
-            eprintln!("Sid: Tor at {} could not be made to run: {error}", program.display());
+            eprintln!(
+                "Sid: Tor at {} could not be made to run: {error}",
+                program.display()
+            );
         }
     }
     copies

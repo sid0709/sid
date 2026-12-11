@@ -3,11 +3,7 @@
 use std::{
     collections::HashMap,
     path::PathBuf,
-    sync::{
-        Arc, Mutex,
-        atomic::Ordering,
-        mpsc::Receiver,
-    },
+    sync::{Arc, Mutex, atomic::Ordering, mpsc::Receiver},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };

@@ -164,7 +164,10 @@ fn site_access_held_for_a_click_and_the_sites_let_in_are_read() {
             "scriptable_host": ["https://*.docs.example/*"]
         }
     });
-    assert_eq!(granted_sites(&entry), ["*.docs.example", "mail.example.org"]);
+    assert_eq!(
+        granted_sites(&entry),
+        ["*.docs.example", "mail.example.org"]
+    );
     let everywhere = json!({ "runtime_granted_permissions": { "explicit_host": ["<all_urls>"] } });
     assert_eq!(granted_sites(&everywhere), ["*"]);
     assert!(granted_sites(&json!({})).is_empty());

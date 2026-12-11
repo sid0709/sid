@@ -35,7 +35,6 @@ pub use automation::{
 pub use client::set_custom_shortcuts;
 pub use devtools::DevToolsPanel;
 pub use diagnostics::line as diagnostic;
-pub use key_record::record_next_shortcut;
 pub use downloads::{Download, DownloadAction, DownloadProgress, DownloadQuestion, DownloadState};
 pub use extensions::{
     extension_page, is_extension_id, permission_texts as extension_permission_texts,
@@ -45,6 +44,7 @@ pub use host::capture::CapturePolicy;
 #[cfg(target_os = "macos")]
 pub use host::macos::capture::set_window_capture_excluded;
 pub use host::{OverlayRect, Viewport};
+pub use key_record::record_next_shortcut;
 pub use page_bridge::{FillField, PageEvent};
 pub use policy::{allows_sync, set_managed_policy};
 pub use runtime::{

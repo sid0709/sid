@@ -1,6 +1,4 @@
-use browser_core::{
-    CONTAINERS, ClosedEntry, NEW_TAB, NavigationCommand, TabId, web_address,
-};
+use browser_core::{CONTAINERS, ClosedEntry, NEW_TAB, NavigationCommand, TabId, web_address};
 use gpui::Window;
 
 use crate::window::{BrowserWindow, context_tabs::site};

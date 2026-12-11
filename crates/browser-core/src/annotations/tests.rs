@@ -300,8 +300,7 @@ fn the_same_words_are_told_apart_by_what_is_around_them() {
 
 #[test]
 fn text_that_changed_a_little_is_still_found_and_text_that_changed_a_lot_is_not() {
-    let text =
-        utf16("Intro. The quick brown foxes jump over the lazy dogs near the river. Outro.");
+    let text = utf16("Intro. The quick brown foxes jump over the lazy dogs near the river. Outro.");
     let note = annotation(
         "The quick brown fox jumps over the lazy dog",
         "Intro. ",

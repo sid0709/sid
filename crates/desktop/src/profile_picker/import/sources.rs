@@ -15,9 +15,9 @@ use browser_core::{Bookmark, Link};
 use rusqlite::{Connection, OpenFlags};
 use serde_json::Value;
 
-pub(crate) use discover::discover;
 use bookmarks::{DEEPEST, folder, read_bookmarks};
 use database::{firefox_bookmarks, open_json, read_history, snapshot};
+pub(crate) use discover::discover;
 
 #[derive(Clone, Copy)]
 pub(super) enum Format {

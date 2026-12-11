@@ -150,7 +150,9 @@ fn tor(english: &str) -> Option<&'static str> {
         "In a Tor window, press Test in a page: check.torproject.org should say that the browser is configured to use Tor. The same page in a regular window says that you are not using Tor, and shows your own address." => {
             "Tor 창에서 페이지로 확인을 누르세요. check.torproject.org가 이 브라우저가 Tor를 쓰도록 설정되어 있다고 말해야 합니다. 같은 페이지를 일반 창에서 열면 Tor를 쓰고 있지 않다고 하고 내 실제 주소를 보여 줍니다."
         }
-        "Connecting to Tor… {}% · Step {} of 4: {}" => "Tor에 연결 중… {}% · 4단계 중 {}단계: {}",
+        "Connecting to Tor… {}% · Step {} of 4: {}" => {
+            "Tor에 연결 중… {}% · 4단계 중 {}단계: {}"
+        }
         "Checked through Tor" => "Tor 경유 확인",
         "Built into Sid: Tor {}" => "Sid에 내장됨: Tor {}",
         "Sid's copy of Tor does not run on this computer." => {

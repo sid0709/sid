@@ -1,7 +1,11 @@
 use super::*;
 
 impl BrowserWindow {
-    pub(in crate::window) fn request_suggestions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::window) fn request_suggestions(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // Typed text may be completed inline. That completion is an edit as well, so it is
         // looked at once more, and then only the typed part is searched for.
         if self.address.update(cx, |input, _| input.take_typed())

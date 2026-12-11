@@ -14,9 +14,6 @@ use std::{
 use gpui::{App, Global, PromptLevel, WindowHandle};
 use serde_json::{Value, json};
 
-#[allow(unused_imports)]
-pub(crate) use requests::{tab_name, web_address};
-use requests::{front_window, handle};
 use super::{Profiles, request_quit};
 use crate::{
     control::{
@@ -27,6 +24,9 @@ use crate::{
     },
     window::BrowserWindow,
 };
+use requests::{front_window, handle};
+#[allow(unused_imports)]
+pub(crate) use requests::{tab_name, web_address};
 
 /// The approvals, shared with the server's threads, which check them for each new connection.
 #[derive(Default)]

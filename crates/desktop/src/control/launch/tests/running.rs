@@ -95,8 +95,7 @@ fn sid_quit_waits_for_the_process_and_deletes_only_a_marked_folder() {
 fn a_sid_the_person_runs_is_never_quit_from_the_command_line() {
     let folder = tempfile::tempdir().unwrap();
     let (events, incoming) = mpsc::channel();
-    let _server =
-        Server::start(&socket_path(folder.path()), events, Arc::new(|_| true)).unwrap();
+    let _server = Server::start(&socket_path(folder.path()), events, Arc::new(|_| true)).unwrap();
     thread::spawn(move || {
         while let Ok(event) = incoming.recv() {
             if let Event::Request { request, reply } = event {

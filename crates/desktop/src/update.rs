@@ -14,17 +14,15 @@ mod tests;
 mod install;
 mod release;
 
-pub(crate) use record::{Notice, Record};
-pub(crate) use rollback::{previous_copy, roll_back_on_exit};
 pub(crate) use install::updates_dir;
 use install::{
     Swap, bundle_string, extract, installed_copy, only_entry, swap_on_exit, verify_root,
 };
+pub(crate) use record::{Notice, Record};
 #[cfg(test)]
 use release::{archive_name, asset, get};
-use release::{
-    checksum_for, download_to, latest_release, package_for, read_bytes, sha256_file,
-};
+use release::{checksum_for, download_to, latest_release, package_for, read_bytes, sha256_file};
+pub(crate) use rollback::{previous_copy, roll_back_on_exit};
 
 use std::{
     env, fs,

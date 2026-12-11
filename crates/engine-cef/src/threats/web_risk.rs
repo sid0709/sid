@@ -23,7 +23,6 @@ use crate::ProxyRoute;
 use protocol::List;
 use provider::{Lookup, Provider, Shared};
 
-
 type Hash = [u8; 32];
 type Candidate = (ThreatType, Vec<u8>, Hash);
 const MAX_CACHE_ENTRIES: usize = 4096;

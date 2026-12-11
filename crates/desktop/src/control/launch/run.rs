@@ -32,7 +32,11 @@ pub(crate) fn run(args: &[String]) -> u8 {
 }
 
 /// Starts Sid from `program` and sees the launch through; the exit code of the command.
-pub(super) fn launch(options: &Options, program: PathBuf, signal: &dyn Fn() -> i32) -> Result<i32, Failure> {
+pub(super) fn launch(
+    options: &Options,
+    program: PathBuf,
+    signal: &dyn Fn() -> i32,
+) -> Result<i32, Failure> {
     let folder = Folder::prepare(options)?;
     let plan = Plan::new(options, program, &folder)?;
     see_through(options, folder, &plan, signal, GRACE)

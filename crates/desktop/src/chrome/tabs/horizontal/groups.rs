@@ -178,7 +178,11 @@ mod tests {
                 .collect()
         };
         let items = layout(&[], &pages, &tabs);
-        let ids = |ids: &[TabId]| ids.iter().map(|id| id.value().to_string()).collect::<Vec<_>>();
+        let ids = |ids: &[TabId]| {
+            ids.iter()
+                .map(|id| id.value().to_string())
+                .collect::<Vec<_>>()
+        };
         let mut expected = ids(&[alone]);
         expected.push("[Trip 2]".into());
         expected.extend(ids(&[first, second, front]));

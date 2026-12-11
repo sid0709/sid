@@ -3,7 +3,10 @@
 use super::*;
 
 /// A warning when the driving model cannot read images and the agent will send it screenshots.
-pub(super) fn model_warning(model: Option<&CatalogModel>, view: AgentViewMode) -> Option<&'static str> {
+pub(super) fn model_warning(
+    model: Option<&CatalogModel>,
+    view: AgentViewMode,
+) -> Option<&'static str> {
     (model.is_some_and(|model| !model.sees_images()) && view != AgentViewMode::Dom)
         .then(|| t(BLIND))
 }

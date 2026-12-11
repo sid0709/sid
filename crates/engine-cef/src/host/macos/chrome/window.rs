@@ -1,11 +1,6 @@
 //! The Views window of one page, and how it is kept over the page.
 
-use std::{
-    cell::Cell,
-    io,
-    ptr::null_mut,
-    rc::Rc,
-};
+use std::{cell::Cell, io, ptr::null_mut, rc::Rc};
 
 use cef::*;
 use cocoa::{
@@ -16,11 +11,11 @@ use objc::{class, msg_send, sel, sel_impl};
 
 use crate::{OverlayRect, Viewport, popups::PopupLink};
 
+use super::geometry::{as_tuple, hole_in, ignores_mouse, on_whole_points, same_rect};
 use super::{
     ANIMATION_NONE, FULL_SCREEN_AUXILIARY, PageView, PageWindow, STYLE_BORDERLESS, STYLE_TITLED,
     Shared, WINDOW_ABOVE,
 };
-use super::geometry::{as_tuple, hole_in, ignores_mouse, on_whole_points, same_rect};
 
 /// The Views window of one page, and how it is kept over the page.
 pub(crate) struct ChromeWindow {
@@ -399,4 +394,3 @@ unsafe extern "C" {
     );
     fn CGPathRelease(path: *mut std::ffi::c_void);
 }
-

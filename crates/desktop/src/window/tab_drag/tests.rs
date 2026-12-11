@@ -1,7 +1,6 @@
 use browser_core::Tabs;
 use gpui::{
-    AnyElement, Bounds, Context, Render, TestAppContext, Window, div, point, prelude::*, px,
-    size,
+    AnyElement, Bounds, Context, Render, TestAppContext, Window, div, point, prelude::*, px, size,
 };
 
 use super::*;

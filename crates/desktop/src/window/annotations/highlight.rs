@@ -3,7 +3,11 @@ use super::*;
 impl BrowserWindow {
     /// Paints the highlights of the page that is open, once for each page and tab: called as
     /// often as the window polls, and quick when there is nothing to do.
-    pub(in crate::window) fn sync_annotations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::window) fn sync_annotations(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.kind.is_private() || self.full_agent {
             return;
         }

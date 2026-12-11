@@ -255,7 +255,9 @@ impl BrowserWindow {
             };
             match event {
                 Event::TabChanged => self.selection_changed(window, cx),
-                Event::TabPreload(tab, address) => self.preload_agent_tab(tab, &address, window, cx),
+                Event::TabPreload(tab, address) => {
+                    self.preload_agent_tab(tab, &address, window, cx)
+                }
                 Event::ResearchPreload(pages) => {
                     for (tab, address) in pages {
                         self.preload_link(tab, &address, window);

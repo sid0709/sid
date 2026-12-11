@@ -30,7 +30,9 @@ impl BrowserWindow {
     fn add_bookmark(&mut self, title: &str, url: &str) -> PageReply {
         let address = web_address(url)
             .filter(|address| address.starts_with("http"))
-            .ok_or_else(|| "Only a web page (an http or https address) can be bookmarked.".to_owned())?;
+            .ok_or_else(|| {
+                "Only a web page (an http or https address) can be bookmarked.".to_owned()
+            })?;
         if self.profile.is_bookmarked(&address) {
             return Ok(json!({"added": false, "already": true, "url": address}));
         }
@@ -136,17 +138,33 @@ mod tests {
     #[test]
     fn the_visits_that_hold_every_word_come_newest_first_with_when() {
         let links = [
-            visit("Electric kettles compared", "https://shop.example/kettles", 1_796_900_000),
+            visit(
+                "Electric kettles compared",
+                "https://shop.example/kettles",
+                1_796_900_000,
+            ),
             visit("News", "https://news.example/", 1_796_800_000),
-            visit("Kettle descaling", "https://help.example/kettle", 1_796_700_000),
+            visit(
+                "Kettle descaling",
+                "https://help.example/kettle",
+                1_796_700_000,
+            ),
         ];
         let found = history(&links, "Kettle", time::UtcOffset::UTC);
         let visits = found["visits"].as_array().unwrap();
         assert_eq!(visits.len(), 2);
         assert_eq!(visits[0]["url"], "https://shop.example/kettles");
-        assert!(visits[0]["visited"].as_str().unwrap().starts_with("2026-12-"));
+        assert!(
+            visits[0]["visited"]
+                .as_str()
+                .unwrap()
+                .starts_with("2026-12-")
+        );
         assert_eq!(
-            history(&links, "", time::UtcOffset::UTC)["visits"].as_array().unwrap().len(),
+            history(&links, "", time::UtcOffset::UTC)["visits"]
+                .as_array()
+                .unwrap()
+                .len(),
             3
         );
         assert!(

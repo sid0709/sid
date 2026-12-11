@@ -365,7 +365,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "자동 재생 설정은 Sid를 다시 시작하면 적용됩니다."
         }
         "The shortcut changes when Sid starts again." => "단축키는 Sid를 다시 시작하면 변경됩니다.",
-        "The new shortcut works now, in pages too." => "새 단축키가 바로 적용됩니다. 페이지 안에서도 작동합니다.",
+        "The new shortcut works now, in pages too." => {
+            "새 단축키가 바로 적용됩니다. 페이지 안에서도 작동합니다."
+        }
         "Keyboard shortcuts are back to their defaults." => "단축키가 기본값으로 돌아갔습니다.",
         "Keyboard shortcuts go back to their defaults when Sid starts again." => {
             "키보드 단축키는 Sid를 다시 시작하면 기본값으로 돌아갑니다."

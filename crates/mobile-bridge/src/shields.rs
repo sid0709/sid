@@ -35,11 +35,11 @@ use browser_core::ShieldPreferences;
 use serde::{Deserialize, Serialize};
 
 use crate::files;
-use state::now;
 #[cfg(test)]
 use blocking::style_script;
 #[cfg(test)]
 use rules::{convert, fit};
+use state::now;
 
 /// One of the lists to subscribe to. The same four as desktop, downloaded and never shipped.
 struct List {

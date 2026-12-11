@@ -69,7 +69,11 @@ impl BrowserWindow {
 
     /// Parks the Full Agent mission's page when it is not shown: behind the Full Agent, or while
     /// the person is in another tab. What went wrong, when it could not be.
-    pub(super) fn park_full_run(&mut self, window: &Window, shown: &[Option<TabId>]) -> Option<String> {
+    pub(super) fn park_full_run(
+        &mut self,
+        window: &Window,
+        shown: &[Option<TabId>],
+    ) -> Option<String> {
         let id = self
             .full_run
             .as_ref()

@@ -156,8 +156,9 @@ impl Tabs {
             return;
         };
         // Every tab before the first member is not one, so the members go back in at its place.
-        let (members, mut pages): (Vec<Tab>, Vec<Tab>) =
-            std::mem::take(&mut self.pages).into_iter().partition(member);
+        let (members, mut pages): (Vec<Tab>, Vec<Tab>) = std::mem::take(&mut self.pages)
+            .into_iter()
+            .partition(member);
         let at = first.min(pages.len());
         pages.splice(at..at, members);
         self.pages = pages;

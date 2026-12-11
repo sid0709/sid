@@ -98,8 +98,8 @@ fn inside_flatpak_the_registration_says_where_to_go_instead() {
 /// agree on what Sid handles and which actions it has.
 #[test]
 fn the_packaged_desktop_file_agrees_with_the_generated_one() {
-    let packaged = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../packaging/linux/org.sid.browser.desktop");
+    let packaged =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging/linux/org.sid.browser.desktop");
     let Ok(packaged) = std::fs::read_to_string(&packaged) else {
         eprintln!("skipped: {} does not exist yet", packaged.display());
         return;

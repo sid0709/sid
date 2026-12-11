@@ -31,7 +31,11 @@ pub(super) fn read(reply: &Value) -> Option<Read> {
 }
 
 /// The payload that paints the annotations found in the text.
-pub(super) fn painting(version: u64, annotations: &[Annotation], found: &[(u64, AnnotationFound)]) -> Value {
+pub(super) fn painting(
+    version: u64,
+    annotations: &[Annotation],
+    found: &[(u64, AnnotationFound)],
+) -> Value {
     let items: Vec<Value> = found
         .iter()
         .filter_map(|(id, place)| {

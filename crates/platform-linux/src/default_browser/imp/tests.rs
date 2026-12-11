@@ -1,8 +1,7 @@
 use super::*;
 
 pub(in super::super) fn scratch(name: &str) -> PathBuf {
-    let path =
-        env::temp_dir().join(format!("sid-platform-linux-{name}-{}", std::process::id()));
+    let path = env::temp_dir().join(format!("sid-platform-linux-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&path);
     fs::create_dir_all(&path).unwrap();
     path
@@ -22,8 +21,7 @@ fn files_are_written_where_the_desktop_looks() {
         },
     ];
     write_files(&data, Path::new("/opt/sid app/sid"), &icons).unwrap();
-    let entry =
-        fs::read_to_string(data.join("applications/org.sid.browser.desktop")).unwrap();
+    let entry = fs::read_to_string(data.join("applications/org.sid.browser.desktop")).unwrap();
     assert!(entry.contains("Exec=\"/opt/sid app/sid\" %U\n"));
     assert_eq!(
         fs::read(data.join("icons/hicolor/256x256/apps/org.sid.browser.png")).unwrap(),
@@ -41,8 +39,7 @@ fn files_are_written_where_the_desktop_looks() {
     assert_eq!(leftovers, ["org.sid.browser.desktop"]);
     // A second registration replaces the first.
     write_files(&data, Path::new("/usr/bin/sid"), &[]).unwrap();
-    let entry =
-        fs::read_to_string(data.join("applications/org.sid.browser.desktop")).unwrap();
+    let entry = fs::read_to_string(data.join("applications/org.sid.browser.desktop")).unwrap();
     assert!(entry.contains("Exec=\"/usr/bin/sid\" %U\n"));
     let _ = fs::remove_dir_all(&data);
 }

@@ -136,8 +136,7 @@ fn live_claude_reads_a_picture_and_answers_in_json() {
             messages: vec![
                 Message {
                     role: Role::System,
-                    text: "You answer with only one JSON object, like {\"color\":\"blue\"}."
-                        .into(),
+                    text: "You answer with only one JSON object, like {\"color\":\"blue\"}.".into(),
                     ..Message::default()
                 },
                 Message {
@@ -185,7 +184,11 @@ exec sleep 30"#,
         .with_program(&stand_in);
     let error = model.complete(request()).err().unwrap();
     assert_eq!(error.kind, ErrorKind::Transport);
-    assert!(error.message.contains("did not answer within 2 seconds"), "{}", error.message);
+    assert!(
+        error.message.contains("did not answer within 2 seconds"),
+        "{}",
+        error.message
+    );
     assert!(
         error.message.contains(
             "It had written: system:init, system:api_retry (attempt 2/10, status 529, wait 4000 ms); on its error stream: \"overloaded, waiting\"."

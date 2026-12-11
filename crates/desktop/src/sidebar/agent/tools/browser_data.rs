@@ -54,7 +54,13 @@ pub(super) fn catalog() -> Vec<Tool> {
 
 /// What the tool `id` asks, from the model's arguments.
 pub(super) fn request(id: &str, arguments: &Value) -> Result<DataAsk, String> {
-    let text = |key: &str| arguments[key].as_str().unwrap_or_default().trim().to_owned();
+    let text = |key: &str| {
+        arguments[key]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
+    };
     match id {
         HISTORY => Ok(DataAsk::History(text("words"))),
         BOOKMARKS => Ok(DataAsk::Bookmarks(text("words"))),
@@ -101,7 +107,10 @@ mod tests {
             Ok(DataAsk::Bookmarks(String::new()))
         );
         assert_eq!(
-            request(ADD_BOOKMARK, &json!({"url": "https://example.com/", "title": "Example"})),
+            request(
+                ADD_BOOKMARK,
+                &json!({"url": "https://example.com/", "title": "Example"})
+            ),
             Ok(DataAsk::AddBookmark {
                 title: "Example".into(),
                 url: "https://example.com/".into()

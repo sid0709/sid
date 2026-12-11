@@ -21,8 +21,8 @@ use crate::{
     window::BrowserWindow,
 };
 
-use parts::{chevron, entry, header, link, page_title, shell};
 use super::{detail, separator};
+use parts::{chevron, entry, header, link, page_title, shell};
 
 /// The page of the panel that is shown: the panel itself, or one of the pages it opens.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

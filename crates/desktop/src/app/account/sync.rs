@@ -2,11 +2,11 @@
 //! app thread, against the snapshot they were based on, through the ordinary profile commit.
 
 mod bookmarks;
+mod links;
 mod settings;
 pub(super) mod store;
-mod vault;
-mod links;
 mod tabs;
+mod vault;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -322,7 +322,6 @@ fn ms_now() -> u64 {
             elapsed.as_millis().try_into().unwrap_or(u64::MAX)
         })
 }
-
 
 #[cfg(test)]
 mod tests;

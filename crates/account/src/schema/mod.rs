@@ -10,20 +10,23 @@
 //!   [`RecordIds::keyed`], so two devices that never met agree on it. Items without one get a random id.
 //! - Nothing that reveals a secret of the device leaves it: [`is_synced_setting`] is an allow-list, not a deny-list.
 
-
 mod bookmarks;
 mod credentials;
+mod extensions;
 mod settings;
 mod tabs;
-mod extensions;
 #[cfg(test)]
 mod tests;
 
 pub use bookmarks::{BookmarkKind, BookmarkRecord, HistoryRecord};
 pub use credentials::{AddressRecord, PasswordRecord};
-pub use extensions::{AnnotationRecord, CollectionRecord, ExtensionRecord, ReadingListRecord, is_extension_id};
+pub use extensions::{
+    AnnotationRecord, CollectionRecord, ExtensionRecord, ReadingListRecord, is_extension_id,
+};
 pub use settings::{SYNCED_SETTINGS, SettingRecord, is_synced_setting};
-pub use tabs::{MAX_SHARED_TABS, RemoteDevice, RemoteTab, RemoteTabWindow, TabsRecord, remote_devices};
+pub use tabs::{
+    MAX_SHARED_TABS, RemoteDevice, RemoteTab, RemoteTabWindow, TabsRecord, remote_devices,
+};
 
 use std::{collections::BTreeMap, fmt};
 

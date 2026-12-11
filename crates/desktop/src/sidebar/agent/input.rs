@@ -121,13 +121,28 @@ mod tests {
             let (held, key) = chord.rsplit_once('+').unwrap_or(("", chord));
             mac_commands(modifiers(held), key)
         };
-        assert_eq!(commands("Meta+Shift+ArrowDown"), ["MoveToEndOfDocumentAndModifySelection"]);
+        assert_eq!(
+            commands("Meta+Shift+ArrowDown"),
+            ["MoveToEndOfDocumentAndModifySelection"]
+        );
         assert_eq!(commands("Meta+ArrowDown"), ["MoveToEndOfDocument"]);
         assert_eq!(commands("Meta+z"), ["Undo"]);
         assert_eq!(commands("Meta+Shift+z"), ["Redo"]);
-        assert_eq!(commands("Alt+Shift+ArrowLeft"), ["MoveWordLeftAndModifySelection"]);
+        assert_eq!(
+            commands("Alt+Shift+ArrowLeft"),
+            ["MoveWordLeftAndModifySelection"]
+        );
         assert_eq!(commands("Alt+Backspace"), ["DeleteWordBackward"]);
-        for chord in ["Meta+c", "Meta+x", "Meta+v", "Control+End", "End", "Shift+Home", "Backspace", "Meta+a"] {
+        for chord in [
+            "Meta+c",
+            "Meta+x",
+            "Meta+v",
+            "Control+End",
+            "End",
+            "Shift+Home",
+            "Backspace",
+            "Meta+a",
+        ] {
             assert!(commands(chord).is_empty(), "{chord}");
         }
     }
@@ -138,7 +153,10 @@ mod tests {
         assert_eq!(params["commands"], json!(["SelectAll"]));
         let params = key("Meta+Shift+ArrowDown").unwrap();
         if cfg!(target_os = "macos") {
-            assert_eq!(params["commands"], json!(["MoveToEndOfDocumentAndModifySelection"]));
+            assert_eq!(
+                params["commands"],
+                json!(["MoveToEndOfDocumentAndModifySelection"])
+            );
         } else {
             assert!(params.get("commands").is_none());
         }

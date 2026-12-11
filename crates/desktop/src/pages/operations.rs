@@ -18,8 +18,8 @@ mod transfer;
 pub(crate) use routines::RoutineAction;
 pub(crate) use scheduled::{ScheduleAction, date_text, time_text};
 pub(crate) use transfer::Transfer;
-mod web;
 mod apply;
+mod web;
 
 use std::{borrow::Cow, collections::HashMap, path::PathBuf};
 

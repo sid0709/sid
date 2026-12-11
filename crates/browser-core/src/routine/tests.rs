@@ -215,8 +215,7 @@ fn a_file_that_calls_a_password_field_ordinary_is_not_believed() {
 fn export_then_import_round_trips_and_gives_a_fresh_id() {
     let routine = login_routine();
     let exported = routine.export();
-    let imported =
-        Routine::import(&exported, now(), std::slice::from_ref(&routine.id)).unwrap();
+    let imported = Routine::import(&exported, now(), std::slice::from_ref(&routine.id)).unwrap();
     assert_ne!(imported.id, routine.id);
     assert_eq!(imported.name, routine.name);
     assert_eq!(imported.steps, routine.steps);

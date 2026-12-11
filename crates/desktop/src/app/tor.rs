@@ -38,9 +38,9 @@ mod install;
 pub(crate) mod stage;
 
 pub(crate) use check::{CHECK_PAGE, Check};
-use copies::{built_in_folder, runnable_copies};
 #[cfg(test)]
 use copies::own_copies;
+use copies::{built_in_folder, runnable_copies};
 pub(crate) use install::install_into;
 use install::{Step, install};
 

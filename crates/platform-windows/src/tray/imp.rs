@@ -14,25 +14,24 @@ use windows::{
     Win32::{
         Foundation::{E_OUTOFMEMORY, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM},
         Graphics::Gdi::{
-            BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateBitmap, CreateDIBSection,
-            DIB_RGB_COLORS, DeleteObject, HGDIOBJ, RGBQUAD,
+            BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateBitmap, CreateDIBSection, DIB_RGB_COLORS,
+            DeleteObject, HGDIOBJ, RGBQUAD,
         },
         System::LibraryLoader::GetModuleHandleW,
         UI::{
             Shell::{
-                NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE,
-                NIM_SETVERSION, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
+                NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_SETVERSION,
+                NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
             },
             WindowsAndMessaging::{
-                AppendMenuW, CREATESTRUCTW, CreateIconIndirect, CreatePopupMenu,
-                CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu, DestroyWindow,
-                DispatchMessageW, EndMenu, GWLP_USERDATA, GetCursorPos, GetMessageW,
-                GetWindowLongPtrW, HICON, ICONINFO, MENU_ITEM_FLAGS, MF_GRAYED, MF_SEPARATOR,
-                MF_STRING, MSG, PostMessageW, PostQuitMessage, RegisterClassW,
-                RegisterWindowMessageW, SetForegroundWindow, SetWindowLongPtrW,
-                TPM_BOTTOMALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
-                TranslateMessage, WM_CLOSE, WM_DESTROY, WM_NCCREATE, WM_NCDESTROY, WM_NULL,
-                WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
+                AppendMenuW, CREATESTRUCTW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW,
+                DefWindowProcW, DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, EndMenu,
+                GWLP_USERDATA, GetCursorPos, GetMessageW, GetWindowLongPtrW, HICON, ICONINFO,
+                MENU_ITEM_FLAGS, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, PostMessageW,
+                PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetForegroundWindow,
+                SetWindowLongPtrW, TPM_BOTTOMALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+                TrackPopupMenu, TranslateMessage, WM_CLOSE, WM_DESTROY, WM_NCCREATE, WM_NCDESTROY,
+                WM_NULL, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
             },
         },
     },
@@ -157,8 +156,8 @@ fn run(config: Config, events: Sender<Event>, ready: mpsc::SyncSender<Result<isi
 /// Makes the icon, the window and the notification; answers the window and the state that it
 /// points to (a leaked box, reclaimed by `run`).
 fn create(config: Config, events: Sender<Event>) -> Result<(HWND, *mut State)> {
-    let icon = icon_from_rgba(&config.icon)
-        .map_err(|error| native::os("CreateIconIndirect", &error))?;
+    let icon =
+        icon_from_rgba(&config.icon).map_err(|error| native::os("CreateIconIndirect", &error))?;
     let mut tooltip = [0_u16; 128];
     let units = tooltip_units(&config.tooltip);
     tooltip[..units.len()].copy_from_slice(&units);
@@ -182,8 +181,8 @@ fn create(config: Config, events: Sender<Event>) -> Result<(HWND, *mut State)> {
             let _ = DestroyIcon(state.icon);
             error
         };
-        let module = GetModuleHandleW(None)
-            .map_err(|error| fail(native::os("GetModuleHandleW", &error)))?;
+        let module =
+            GetModuleHandleW(None).map_err(|error| fail(native::os("GetModuleHandleW", &error)))?;
         let instance = HINSTANCE(module.0);
         let class = WNDCLASSW {
             lpfnWndProc: Some(procedure),

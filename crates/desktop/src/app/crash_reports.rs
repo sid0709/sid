@@ -1,8 +1,8 @@
 //! Crash capture is local. One app-wide queue holds only dumps from known regular launches.
 mod dumps;
-mod upload;
 mod run;
 mod store;
+mod upload;
 
 use std::{
     fs, io,
@@ -17,8 +17,8 @@ use zeroize::Zeroizing;
 use crate::window::BrowserWindow;
 use dumps::Dump;
 
-pub(super) use store::CrashStore;
 use run::{publish, tick};
+pub(super) use store::CrashStore;
 
 const CONTENTS: &str = "A report includes a minidump, product version, and system information. The minidump may contain page addresses, text, or other fragments of memory.";
 const POLL: Duration = Duration::from_secs(15);

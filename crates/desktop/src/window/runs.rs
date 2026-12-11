@@ -35,8 +35,8 @@ use crate::{
     sidebar::agent::{Command, Event, Request, Run, Started},
 };
 
-pub(crate) use self::result::{Ending, SavedResult};
 pub(super) use self::manager::{approval_is_current, next_background_event};
+pub(crate) use self::result::{Ending, SavedResult};
 use self::{background::*, manager::*, result::*};
 
 const MAX_ACTIVE: usize = 3;

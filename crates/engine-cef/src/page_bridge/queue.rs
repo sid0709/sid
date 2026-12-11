@@ -1,10 +1,6 @@
 //! The queue of reports that wait for the window that holds the page.
 
-use std::{
-    cell::RefCell,
-    collections::HashMap,
-    time::Instant,
-};
+use std::{cell::RefCell, collections::HashMap, time::Instant};
 
 use browser_core::TabId;
 use cef::*;
@@ -71,7 +67,10 @@ impl Queue {
         }
     }
 
-    pub(super) fn take(&mut self, tab_for: impl Fn(i32) -> Option<TabId>) -> Vec<(TabId, PageEvent)> {
+    pub(super) fn take(
+        &mut self,
+        tab_for: impl Fn(i32) -> Option<TabId>,
+    ) -> Vec<(TabId, PageEvent)> {
         if self.pending.is_empty() {
             return Vec::new();
         }

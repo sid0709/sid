@@ -13,7 +13,12 @@ pub(super) fn lens_search(image: &str) -> Option<String> {
 
 /// Play, mute, loop, controls and picture-in-picture for the video or audio under the menu,
 /// and its address.
-pub(super) fn media_entries(media: &browser_core::PageMedia, id: TabId, x: i32, y: i32) -> Vec<Entry> {
+pub(super) fn media_entries(
+    media: &browser_core::PageMedia,
+    id: TabId,
+    x: i32,
+    y: i32,
+) -> Vec<Entry> {
     let act = |label: &'static str, action: &'static str| {
         Entry::item(label, move |view, window, cx| {
             view.close_popup(window, cx);

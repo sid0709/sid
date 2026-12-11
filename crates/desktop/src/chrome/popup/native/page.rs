@@ -7,8 +7,8 @@ use gpui::{ClipboardItem, Context, Focusable as _, Window};
 
 use crate::{address_bar, chrome::popup::Popup, window::BrowserWindow};
 
-use media::{lens_search, media_entries};
 use super::{Entry, Entry::Separator};
+use media::{lens_search, media_entries};
 
 pub(super) fn web_page(browser: &BrowserWindow) -> Vec<Entry> {
     let Some(tab) = browser.tabs.active() else {

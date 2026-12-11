@@ -170,7 +170,9 @@ impl Sidebar {
 
     /// The chat ids of the waiting chats, which the list of earlier chats leaves out.
     pub(super) fn parked_chat_ids(&self) -> impl Iterator<Item = &str> {
-        self.parked.iter().filter_map(|chat| chat.chat_id.as_deref())
+        self.parked
+            .iter()
+            .filter_map(|chat| chat.chat_id.as_deref())
     }
 
     /// Every run of the window's chats, the one on screen first.
@@ -218,9 +220,7 @@ impl Sidebar {
         let open = |tab: &TabId, tabs: &browser_core::Tabs| tabs.iter().any(|page| page.id == *tab);
         let mut index = 0;
         while index < self.parked.len() {
-            self.parked[index]
-                .belongs
-                .retain(|tab| open(tab, tabs));
+            self.parked[index].belongs.retain(|tab| open(tab, tabs));
             let chat = &self.parked[index];
             let alive = !chat.belongs.is_empty()
                 || chat
@@ -232,7 +232,11 @@ impl Sidebar {
                 continue;
             }
             self.swap_parked(index);
-            self.stop(engine, tabs, crate::locale::t("Stopped because its tab closed."));
+            self.stop(
+                engine,
+                tabs,
+                crate::locale::t("Stopped because its tab closed."),
+            );
             self.swap_parked(index);
             self.parked.swap_remove(index);
         }
@@ -244,7 +248,11 @@ impl Sidebar {
                 .as_ref()
                 .is_some_and(|run| tabs.iter().any(|page| run.owns(page.id)));
         if had_tabs && !alive {
-            self.stop(engine, tabs, crate::locale::t("Stopped because its tab closed."));
+            self.stop(
+                engine,
+                tabs,
+                crate::locale::t("Stopped because its tab closed."),
+            );
             self.keep();
             self.next_serial += 1;
             let mut fresh = Conversation {
@@ -300,7 +308,11 @@ impl Sidebar {
 impl BrowserWindow {
     /// Runs `f` with the chat numbered `serial` on screen, and puts back the chat that was there.
     /// Nothing when that chat is gone. `f` does not change which chats there are.
-    pub(crate) fn with_chat<R>(&mut self, serial: u64, f: impl FnOnce(&mut Self) -> R) -> Option<R> {
+    pub(crate) fn with_chat<R>(
+        &mut self,
+        serial: u64,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> Option<R> {
         if self.sidebar.serial == serial {
             return Some(f(self));
         }

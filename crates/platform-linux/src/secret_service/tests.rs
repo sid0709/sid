@@ -4,12 +4,7 @@
 
 mod mock;
 
-use std::{
-    collections::HashMap,
-    os::unix::net::UnixStream,
-    thread,
-    time::Duration,
-};
+use std::{collections::HashMap, os::unix::net::UnixStream, thread, time::Duration};
 
 use zbus::{
     Guid,
