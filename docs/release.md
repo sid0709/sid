@@ -130,7 +130,7 @@ The Apple Developer Program costs 99 USD a year (an organization also needs a D-
 
 ### The day you have a Developer ID
 
-Set the five or six secrets of steps 4 and 5 and cut a release. The `package` job imports the certificate into a temporary keychain (`packaging/macos/ci_keychain.py`), signs inside out, notarizes the app, staples it, makes the disk image, signs, notarizes and staples that too, and deletes the keychain. `README-FIRST.txt` then says only "drag to Applications". The code, the entitlements and the workflow are the same as for the ad-hoc build. The Homebrew cask can then go to the official tap.
+Sid's own releases do not use these secrets: they are built on the maintainer's Mac, where the certificate and the notary profile (step 6) already are, with the patched CEF ([release-runner.md](release-runner.md)). Steps 4 and 5 are for a pipeline on GitHub-hosted runners, which builds with CEF's own engine unless `SID_CEF_DIST` points at one it can reach: set the five or six secrets and start the `package` job of `ci.yml` by hand. It imports the certificate into a temporary keychain (`packaging/macos/ci_keychain.py`), signs inside out, notarizes the app, staples it, makes the disk image, signs, notarizes and staples that too, and deletes the keychain. `README-FIRST.txt` then says only "drag to Applications". The code, the entitlements and the workflow are the same as for the ad-hoc build. The Homebrew cask can then go to the official tap.
 
 ### Homebrew cask
 
