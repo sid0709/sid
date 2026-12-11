@@ -212,6 +212,7 @@ impl BrowserWindow {
                 }
                 EngineEvent::Closed(id) => {
                     self.forget_gestures(id);
+                    self.forget_tab_overview(id);
                     self.history_text_tasks.remove(&id);
                     self.favicons.remove(id, window);
                     self.forget_translation(id);
@@ -286,7 +287,9 @@ impl BrowserWindow {
         self.poll_gestures(window, cx);
         self.close_panel_for_page_press(window, cx);
         self.check_private_lock(cx);
+        self.poll_tab_overview(window, cx);
         let hide_primary = self.full_agent
+            || self.tab_overview.is_open()
             || self.private_lock.locked()
             || self.shows_start_page()
             || self.shows_renderer_exit_page();
@@ -333,10 +336,9 @@ impl BrowserWindow {
         self.sync_split(window);
         self.sync_devtools(window, cx);
         // An extension's side panel goes over the column the last layout drew for it.
-        let panel = self
-            .viewport
-            .extension_panel_bounds()
-            .filter(|_| !self.private_lock.locked() && !self.full_agent);
+        let panel = self.viewport.extension_panel_bounds().filter(|_| {
+            !self.private_lock.locked() && !self.full_agent && !self.tab_overview.is_open()
+        });
         self.engine.place_extension_panel(panel);
         if let Some(error) = self.park_full_run(window, &shown) {
             self.finish_full_agent(Err(error), window, cx);
@@ -444,6 +446,7 @@ impl BrowserWindow {
                     self.gesture_event(tab, &phase, far, &points, gpui_window, cx)
                 }
                 PageEvent::Peek { address } => self.peek_link(tab, address, gpui_window, cx),
+                PageEvent::Zoom { zoomed } => self.page_zoomed(tab, zoomed),
             }
         }
         // The media button goes when the last page with media does; its menu goes with it.

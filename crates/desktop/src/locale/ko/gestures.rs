@@ -1,5 +1,5 @@
-//! Korean for the pointer and key gestures of the Mac: links held to preview them, and ⌘Q held
-//! to quit.
+//! Korean for the pointer and key gestures of the Mac: links held to preview them, ⌘Q held to
+//! quit, and the tab overview a pinch opens.
 
 pub(super) fn word(english: &str) -> Option<&'static str> {
     Some(match english {
@@ -15,6 +15,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sid quits only when ⌘Q is held down for a moment, so a stray press does not close every window. Quit Sid in the menu still quits at once." => {
             "⌘Q를 잠시 길게 누르고 있을 때만 Sid를 종료하므로, 실수로 눌러도 모든 창이 닫히지 않습니다. 메뉴의 ‘Sid 종료’는 바로 종료합니다."
         }
+        "Show All Tabs" => "모든 탭 보기",
+        "1 Tab" => "탭 1개",
+        "{} Tabs" => "탭 {}개",
         _ => return None,
     })
 }

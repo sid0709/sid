@@ -99,7 +99,7 @@ impl BrowserWindow {
             return;
         };
         let bounds = ViewportState::docked_tab(self)
-            .filter(|docked| *docked == id)
+            .filter(|docked| *docked == id && !self.tab_overview.is_open())
             .and_then(|_| self.viewport.devtools_bounds());
         let placed = self.engine.place_devtools(id, bounds);
         if placed.is_err() {

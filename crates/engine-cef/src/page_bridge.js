@@ -354,6 +354,19 @@
     }, true);
   }
 
+  // Whether the person has pinched into the page: a pinch on a zoomed page zooms it out, and is
+  // not the browser's to open its tab overview with.
+  if (window.top === window && globalThis.visualViewport) {
+    const viewport = globalThis.visualViewport;
+    let zoomed = false;
+    viewport.addEventListener("resize", () => {
+      const now = viewport.scale > 1.01;
+      if (now === zoomed) return;
+      zoomed = now;
+      report({ kind: "zoom", zoomed });
+    });
+  }
+
   // Sign-ins, on HTTPS pages only: the user name and password the page sends, for the browser
   // to offer to save, and a new password's field taking the keyboard, for it to offer a strong
   // password. The browser takes the page's origin from the frame, not from here.

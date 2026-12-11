@@ -1,5 +1,5 @@
 use browser_core::NavigationCommand;
-use gpui::{AnyElement, Context, Div, ExternalPaths, Render, Window, div, prelude::*, px, rgb};
+use gpui::{Context, Div, ExternalPaths, Render, Window, div, prelude::*, px, rgb};
 
 use crate::{
     address_bar::{NextSuggestion, PreviousSuggestion},
@@ -10,6 +10,10 @@ use crate::{
 
 use super::{BrowserWindow, rail_peek::flyout_shown};
 
+mod banner;
+
+use banner::{debugging_banner, with_debugging_banner};
+
 impl Render for BrowserWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
         self.publish_internal_pages(cx);
@@ -18,6 +22,7 @@ impl Render for BrowserWindow {
         if self.private_lock.locked()
             || self.web_app.is_some()
             || (self.full_agent && self.agent.is_some())
+            || self.tab_overview.is_open()
         {
             self.menu_panel.sync(None, window, cx);
         }
@@ -31,6 +36,9 @@ impl Render for BrowserWindow {
             && let Some(agent) = &self.agent
         {
             return with_debugging_banner(agent.clone());
+        }
+        if self.tab_overview.is_open() {
+            return with_debugging_banner(self.tab_overview_view(cx));
         }
         self.browser_view(window, cx).into_any_element()
     }
@@ -333,35 +341,6 @@ impl BrowserWindow {
     }
 }
 
-fn with_debugging_banner(content: impl IntoElement) -> AnyElement {
-    let Some(banner) = debugging_banner() else {
-        return content.into_any_element();
-    };
-    div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .child(banner)
-        .child(div().flex_1().min_h_0().child(content))
-        .into_any_element()
-}
-
-fn debugging_banner() -> Option<Div> {
-    browser_core::remote_debugging_port()?;
-    Some(
-        div()
-            .flex_shrink_0()
-            .px(px(12.))
-            .py(px(4.))
-            .text_size(px(12.))
-            .text_color(rgb(0x513700))
-            .bg(rgb(0xffe4a5))
-            .child(crate::locale::t(
-                "Remote debugging is on. Programs on this computer can control Sid.",
-            )),
-    )
-}
-
 impl BrowserWindow {
     pub(super) fn key_handlers(&self, cx: &Context<Self>) -> Div {
         div()
@@ -395,6 +374,9 @@ impl BrowserWindow {
             .on_action(cx.listener(|view, _: &ReopenTab, window, cx| view.reopen_tab(window, cx)))
             .on_action(cx.listener(|view, _: &SearchTabs, window, cx| {
                 view.begin_input(popup::Popup::TabSearch, "", window, cx);
+            }))
+            .on_action(cx.listener(|view, _: &ShowTabOverview, window, cx| {
+                view.toggle_tab_overview(window, cx);
             }))
             .on_action(cx.listener(|view, _: &NextTab, window, cx| view.cycle(false, window, cx)))
             .on_action(

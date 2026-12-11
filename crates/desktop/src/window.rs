@@ -26,6 +26,7 @@ mod lasso;
 mod menu;
 mod tab_actions;
 pub(crate) mod tab_drag;
+mod tab_overview;
 mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
@@ -125,6 +126,7 @@ pub(crate) struct BrowserWindow {
     /// The downloads under way when the window was last drawn, and when (`window/engine.rs`).
     downloads_drawn: (engine_cef::DownloadProgress, std::time::Instant),
     tab_previews: tab_previews::TabPreviews,
+    pub(crate) tab_overview: tab_overview::TabOverview,
     history_text_tasks: std::collections::HashMap<TabId, gpui::Task<()>>,
     address_new_tab: bool,
     default_browser_status: Option<bool>,

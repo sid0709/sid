@@ -57,7 +57,8 @@ actions!(
         SelectTab6,
         SelectTab7,
         SelectTab8,
-        SelectLastTab
+        SelectLastTab,
+        ShowTabOverview
     ]
 );
 
@@ -138,6 +139,8 @@ pub(crate) fn install(cx: &mut App) {
         KeyBinding::new(&format!("{primary}-7"), SelectTab7, None),
         KeyBinding::new(&format!("{primary}-8"), SelectTab8, None),
         KeyBinding::new(&format!("{primary}-9"), SelectLastTab, None),
+        // Safari's key for its tab overview.
+        KeyBinding::new(&format!("{primary}-shift-\\"), ShowTabOverview, None),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "ctrl-cmd-s"
@@ -282,6 +285,8 @@ pub(crate) fn set_menus(cx: &mut App) {
                 MenuItem::action(t("Zoom In"), ZoomIn),
                 MenuItem::action(t("Zoom Out"), ZoomOut),
                 MenuItem::action(t("Actual Size"), ResetZoom),
+                MenuItem::separator(),
+                MenuItem::action(t("Show All Tabs"), ShowTabOverview),
                 MenuItem::separator(),
                 MenuItem::action(t("View Page Source"), ViewSource),
                 MenuItem::submenu(Menu {

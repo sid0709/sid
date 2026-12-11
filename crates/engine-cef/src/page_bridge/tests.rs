@@ -202,3 +202,19 @@ fn only_the_latest_held_link_of_a_page_waits() {
     assert_eq!(taken.len(), 1);
     assert!(matches!(&taken[0].1, PageEvent::Peek { address } if address == "https://b.example/"));
 }
+
+#[test]
+fn a_page_says_whether_it_is_pinch_zoomed_and_only_the_latest_waits() {
+    let event: PageEvent = serde_json::from_str(r#"{"kind":"zoom","zoomed":true}"#).unwrap();
+    assert_eq!(event, PageEvent::Zoom { zoomed: true });
+    let mut queue = Queue::default();
+    let now = Instant::now();
+    for zoomed in [true, false] {
+        queue.push(6, PageEvent::Zoom { zoomed }, now);
+    }
+    assert_eq!(queue.pending.len(), 1);
+    assert!(matches!(
+        queue.pending[0].event,
+        PageEvent::Zoom { zoomed: false }
+    ));
+}

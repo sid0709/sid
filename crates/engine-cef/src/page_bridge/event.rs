@@ -71,6 +71,11 @@ pub enum PageEvent {
         #[serde(default)]
         address: String,
     },
+    /// The page was pinch-zoomed in, or back out to its own size.
+    Zoom {
+        #[serde(default)]
+        zoomed: bool,
+    },
 }
 
 /// What kind of form a focused field belongs to.
@@ -120,6 +125,10 @@ impl std::fmt::Debug for PageEvent {
                 .field("field", field)
                 .finish(),
             Self::Peek { .. } => formatter.debug_struct("Peek").finish_non_exhaustive(),
+            Self::Zoom { zoomed } => formatter
+                .debug_struct("Zoom")
+                .field("zoomed", zoomed)
+                .finish(),
         }
     }
 }
@@ -137,7 +146,10 @@ impl PageEvent {
             Self::Media { title, .. } => clip(title, MAX_TITLE),
             Self::Login { user, .. } => clip(user, MAX_USER),
             Self::Peek { address } => clip(address, MAX_ADDRESS),
-            Self::NewPassword { .. } | Self::FillField { .. } | Self::Gesture { .. } => {}
+            Self::NewPassword { .. }
+            | Self::FillField { .. }
+            | Self::Gesture { .. }
+            | Self::Zoom { .. } => {}
         }
     }
 }

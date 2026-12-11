@@ -55,6 +55,11 @@ impl Queue {
             PageEvent::Peek { .. } => self.pending.retain(|item| {
                 item.browser != browser || !matches!(item.event, PageEvent::Peek { .. })
             }),
+            // Only the zoom the page is at now matters, but its order with the other reports
+            // does not: the latest replaces any still waiting.
+            PageEvent::Zoom { .. } => self.pending.retain(|item| {
+                item.browser != browser || !matches!(item.event, PageEvent::Zoom { .. })
+            }),
         }
         if self
             .pending
@@ -147,6 +152,7 @@ pub(crate) fn receive(browser: &Browser, frame: &Frame, message: &ProcessMessage
             Some(link) => *address = link,
             None => return true,
         },
+        PageEvent::Zoom { .. } => {}
     }
     event.clip();
     let id = browser.identifier();

@@ -125,7 +125,7 @@ pub(crate) fn site(address: &str) -> Option<String> {
 
 impl BrowserWindow {
     pub(super) fn visible_split_partner(&self) -> Option<TabId> {
-        if self.full_agent {
+        if self.full_agent || self.tab_overview.is_open() {
             return None;
         }
         self.tabs.split_partner(self.tabs.active()?.id)
