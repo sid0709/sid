@@ -76,6 +76,33 @@ impl MobileAccount {
         })
     }
 
+    /// Creates an account on a server that may ask for an invite code (a closed beta). A blank
+    /// code is the same as none. Returns a recovery key to show once. Call off the UI thread.
+    pub fn register_with_invite(
+        &self,
+        server: String,
+        email: String,
+        password: String,
+        invite: String,
+    ) -> Result<String, SyncError> {
+        let password = Zeroizing::new(password);
+        let invite = invite_code(&invite);
+        self.authenticate(&server, |mut config| {
+            config.invite = invite;
+            Account::register(config, &email, &password)
+                .map(|result| (result.account, result.recovery_key))
+        })
+    }
+
+    /// Hands the server this device's push token (`provider` is `apns` on iPhone and iPad), so
+    /// that a tab sent here can wake the app. Call off the UI thread.
+    pub fn set_push_token(&self, provider: String, token: String) -> Result<(), SyncError> {
+        let token = push_token(&token).ok_or_else(|| SyncError::Failed {
+            reason: "invalid push token".into(),
+        })?;
+        self.operate(|device| device.sync.account().set_push_token(&provider, &token))
+    }
+
     /// Resets a password with a recovery key. Call off the UI thread.
     pub fn recover(
         &self,

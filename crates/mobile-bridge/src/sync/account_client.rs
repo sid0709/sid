@@ -27,7 +27,10 @@ use url::{Host, Url};
 use zeroize::Zeroizing;
 
 use super::{MobileDevice, MobileRemoteTab, SyncError, SyncProvider, sync_enabled};
-use platform::{PlatformTransport, error, lock, now_ms, safe_title, server_address, valid_page};
+use platform::{
+    PlatformTransport, error, invite_code, lock, now_ms, push_token, safe_title, server_address,
+    valid_page,
+};
 
 #[derive(uniffi::Record)]
 pub struct MobileAccountRequest {
