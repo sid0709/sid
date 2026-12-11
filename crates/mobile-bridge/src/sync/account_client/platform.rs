@@ -65,7 +65,13 @@ pub(super) fn server_address(value: &str) -> Option<String> {
 /// An invite code as typed: trimmed, and none when blank.
 pub(super) fn invite_code(value: &str) -> Option<String> {
     let value = value.trim();
-    (!value.is_empty()).then(|| value.chars().filter(|c| !c.is_control()).take(200).collect())
+    (!value.is_empty()).then(|| {
+        value
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(200)
+            .collect()
+    })
 }
 
 /// A push token as the platform gave it (APNs: hex), lowercased; none when it is not one.
@@ -130,7 +136,10 @@ mod tests {
         assert_eq!(invite_code("  beta-123 \n"), Some("beta-123".into()));
         assert_eq!(invite_code(" \t "), None);
         assert_eq!(invite_code("a\u{7}b"), Some("ab".into()));
-        assert_eq!(invite_code(&"x".repeat(300)).map(|code| code.len()), Some(200));
+        assert_eq!(
+            invite_code(&"x".repeat(300)).map(|code| code.len()),
+            Some(200)
+        );
     }
 
     #[test]
@@ -156,6 +165,10 @@ mod tests {
         assert!(matches!(
             account.set_push_token("apns".into(), "not hex".into()),
             Err(SyncError::Failed { .. })
+        ));
+        assert!(matches!(
+            account.clear_push_token(),
+            Err(SyncError::NotSignedIn | SyncError::Unavailable)
         ));
     }
 }

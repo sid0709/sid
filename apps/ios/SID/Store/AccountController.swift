@@ -59,7 +59,9 @@ final class AccountController: ObservableObject {
     private var loaded = false
     private var refreshing = false
     private var lastNotification: Date?
-    private var announced: Set<String> = []
+    /// The received tabs already announced, kept across launches (a push can wake a new process for the same inbox).
+    private var announced = Set(UserDefaults.standard.stringArray(forKey: AccountController.announcedKey) ?? [])
+    private var observers: [NSObjectProtocol] = []
 
     private struct Foreground {
         let library: MobileLibrary
@@ -79,6 +81,8 @@ final class AccountController: ObservableObject {
                 .compactMap(LibraryCollection.init(rawValue:))
         )
         notifications = UserDefaults.standard.bool(forKey: "sid.account.notifications")
+        AccountPush.shared.attach(self)
+        observeNotificationTaps()
     }
 
     func start(
@@ -168,6 +172,7 @@ final class AccountController: ObservableObject {
         let resumed: Void? = await Task.detached { try? account.resume() }.value
         loaded = resumed != nil
         view = account.view()
+        if loaded { updatePush() }
     }
 
     func authenticate(
@@ -199,6 +204,7 @@ final class AccountController: ObservableObject {
             recoveryKey = key
             view = account.view()
             startEventsIfSignedIn()
+            updatePush()
             await refresh(tabs: [], inboxOnly: true)
         } catch {
             failure = Self.message(error)
@@ -214,9 +220,11 @@ final class AccountController: ObservableObject {
         do {
             try await Task.detached { try account.signOut() }.value
             inbox = []
-            announced.removeAll()
+            remember(announced: [])
             recoveryKey = nil
             view = account.view()
+            // The server forgot the device, and its push token with it.
+            UserDefaults.standard.removeObject(forKey: Self.pushSentKey)
         } catch {
             failure = Self.message(error)
             view = account.view()
@@ -296,6 +304,7 @@ final class AccountController: ObservableObject {
             notifications = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) == true
         }
         UserDefaults.standard.set(notifications, forKey: "sid.account.notifications")
+        updatePush()
     }
 
     func acknowledge(_ id: String) async {
@@ -326,14 +335,94 @@ final class AccountController: ObservableObject {
     private func announce(_ tabs: [MobileInboxTab]) async {
         guard lastNotification.map({ Date.now.timeIntervalSince($0) >= 60 }) ?? true,
               let latest = tabs.first(where: { !announced.contains($0.id) }) else { return }
-        announced.insert(latest.id)
+        remember(announced: announced.union([latest.id]).intersection(tabs.map(\.id) + [latest.id]))
         lastNotification = .now
         let content = UNMutableNotificationContent()
-        content.title = t("ios_account_received")
-        content.body = displayHost(address: latest.address)
+        content.title = t("ios_push_title")
+        let host = displayHost(address: latest.address)
+        content.body = latest.title.isEmpty ? host : latest.title + "\n" + host
+        content.threadIdentifier = "sid.account"
+        content.userInfo = [Self.tabIdKey: latest.id, Self.tabAddressKey: latest.address]
         try? await UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: "sid.account." + latest.id, content: content, trigger: nil)
         )
+        await AccountPush.removePlainNotifications()
+    }
+
+    private func remember(announced ids: Set<String>) {
+        announced = ids
+        UserDefaults.standard.set(Array(ids.prefix(200)), forKey: Self.announcedKey)
+    }
+
+    // MARK: push for sent tabs (AccountPush)
+
+    private static let announcedKey = "sid.account.announced"
+    /// The server, account and token last handed over, so that a launch does not hand the same again.
+    private static let pushSentKey = "sid.account.pushSent"
+    nonisolated static let tabIdKey = "sid.account.id"
+    nonisolated static let tabAddressKey = "sid.account.address"
+
+    /// This device gets pushes: a build that may, signed in, and received tabs announced.
+    private var wantsPush: Bool { SidCapabilities.push && notifications && view.email != nil }
+
+    /// Asks for a token, or takes it back from the server, as `wantsPush` says. At each start and whenever the person
+    /// signs in or turns the switch.
+    func updatePush() {
+        if wantsPush {
+            if AccountPush.shared.token != nil { pushTokenArrived() }
+            AccountPush.shared.register()
+        } else if view.email != nil, UserDefaults.standard.string(forKey: Self.pushSentKey) != nil {
+            let account = self.account
+            Task {
+                let cleared: Void? = try? await Task.detached { try account.clearPushToken() }.value
+                if cleared != nil { UserDefaults.standard.removeObject(forKey: Self.pushSentKey) }
+            }
+        }
+    }
+
+    func pushTokenArrived() {
+        guard wantsPush, let token = AccountPush.shared.token, let email = view.email else { return }
+        let sent = [view.server ?? "", email, token].joined(separator: "|")
+        guard UserDefaults.standard.string(forKey: Self.pushSentKey) != sent else { return }
+        let account = self.account
+        Task {
+            let done: Void? = try? await Task.detached { try account.setPushToken(provider: "apns", token: token) }.value
+            if done != nil { UserDefaults.standard.set(sent, forKey: Self.pushSentKey) }
+        }
+    }
+
+    /// A push woke the app: the inbox is read, and what came is announced by name (`refresh` does, with the switch on).
+    func pushWake() async -> Bool {
+        await resume()
+        let before = Set(inbox.map(\.id))
+        await refresh(tabs: [], inboxOnly: true)
+        return inbox.contains { !before.contains($0.id) }
+    }
+
+    /// A tap on a notification: a named tab opens and is acknowledged; the server's plain one opens the newest tab.
+    private func observeNotificationTaps() {
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: Self.tabOpened, object: nil, queue: .main) { [weak self] note in
+                guard let id = note.object as? String else { return }
+                Task { @MainActor in await self?.acknowledge(id) }
+            },
+            center.addObserver(forName: Self.plainPushOpened, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in await self?.openNewest() }
+            },
+        ]
+    }
+
+    nonisolated static let tabOpened = Notification.Name("sid.account.tabOpened")
+    nonisolated static let plainPushOpened = Notification.Name("sid.account.plainPushOpened")
+
+    private func openNewest() async {
+        await resume()
+        await refresh(tabs: [], inboxOnly: true)
+        await AccountPush.removePlainNotifications()
+        guard let newest = inbox.first else { return }
+        IntentRouter.shared.send(host: "open", query: ["url": newest.address])
+        await acknowledge(newest.id)
     }
 
     private static func message(_ error: Error) -> String {

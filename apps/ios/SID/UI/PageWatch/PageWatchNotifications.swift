@@ -3,7 +3,8 @@ import UserNotifications
 
 /// The notifications of watched pages, and the app's notification delegate. A tap on one opens the page in a regular tab
 /// (through `IntentRouter`, which waits while the app starts). Only these notifications show while Sid is in front; the
-/// others (a tab sent from another device) keep the system's default, which is to show nothing then, as before.
+/// others (a tab sent from another device) keep the system's default, which is to show nothing then, as before. A tap on a
+/// sent tab's notification opens it too: the one Sid wrote names the tab, the server's plain push opens the newest.
 final class WatchNotifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = WatchNotifications()
     /// Posted with the watch's id when its notification is opened.
@@ -52,7 +53,15 @@ final class WatchNotifications: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let info = response.notification.request.content.userInfo
-        if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let address = info[Self.addressKey] as? String {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let address = info[AccountController.tabAddressKey] as? String {
+            let id = info[AccountController.tabIdKey] as? String
+            Task { @MainActor in
+                if let id { NotificationCenter.default.post(name: AccountController.tabOpened, object: id) }
+                IntentRouter.shared.send(host: "open", query: ["url": address])
+            }
+        } else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, AccountPush.isSentTab(info) {
+            Task { @MainActor in NotificationCenter.default.post(name: AccountController.plainPushOpened, object: nil) }
+        } else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let address = info[Self.addressKey] as? String {
             let id = (info[Self.idKey] as? String).flatMap(UUID.init(uuidString:))
             Task { @MainActor in
                 if let id { NotificationCenter.default.post(name: Self.opened, object: id) }

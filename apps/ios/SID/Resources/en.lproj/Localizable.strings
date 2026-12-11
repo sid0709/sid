@@ -252,6 +252,8 @@
 "ios_pull_reload" = "Reload";
 "ios_pull_setting" = "Pull down for actions";
 "ios_pull_setting_summary" = "Pull the page down, slide left for a new tab or right to close the tab, and let go. Straight down reloads. Off: pulling down reloads, as before.";
+"ios_push_body" = "A tab was sent to this device. Open it in Sid.";
+"ios_push_title" = "Tab received";
 "ios_ra_next" = "Next paragraph";
 "ios_ra_pause" = "Pause";
 "ios_ra_play" = "Play";

@@ -103,6 +103,12 @@ impl MobileAccount {
         self.operate(|device| device.sync.account().set_push_token(&provider, &token))
     }
 
+    /// Takes this device's push token back from the server, so that a sent tab no longer wakes the
+    /// app. Call off the UI thread.
+    pub fn clear_push_token(&self) -> Result<(), SyncError> {
+        self.operate(|device| device.sync.account().clear_push_token())
+    }
+
     /// Resets a password with a recovery key. Call off the UI thread.
     pub fn recover(
         &self,

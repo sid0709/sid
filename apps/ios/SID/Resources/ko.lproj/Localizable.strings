@@ -252,6 +252,8 @@
 "ios_pull_reload" = "새로고침";
 "ios_pull_setting" = "당겨서 동작 고르기";
 "ios_pull_setting_summary" = "페이지를 아래로 당긴 채 왼쪽으로 밀면 새 탭, 오른쪽으로 밀면 탭 닫기, 손을 떼면 실행돼요. 곧게 당기면 새로고침이에요. 끄면 예전처럼 당겨서 새로고침만 해요.";
+"ios_push_body" = "이 기기로 탭이 전송되었습니다. Sid에서 열어 보세요.";
+"ios_push_title" = "탭을 받았습니다";
 "ios_ra_next" = "다음 문단";
 "ios_ra_pause" = "일시정지";
 "ios_ra_play" = "재생";

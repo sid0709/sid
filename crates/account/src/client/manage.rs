@@ -176,6 +176,17 @@ impl Account {
         )
     }
 
+    /// Takes this device's push token back from the server: send-tab no longer wakes it (the person turned notifications
+    /// off). Its sent tabs still arrive at the next sync.
+    pub fn clear_push_token(&self) -> Result<()> {
+        let device_id = self.device_id()?;
+        self.authed_empty(
+            Method::Delete,
+            &format!("/v1/devices/{device_id}/push"),
+            None::<&()>,
+        )
+    }
+
     /// A token for another service of the same account (aliases, relay), with only the scopes that service needs.
     pub fn scoped_access_token(&self, scopes: &[&str]) -> Result<SessionTokensView> {
         // Asking with the refresh token rotates it, so it goes through the normal path and the new pair is kept.

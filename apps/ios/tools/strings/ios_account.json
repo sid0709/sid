@@ -9,6 +9,8 @@
     "ios_account_received": {"en": "Received tabs", "ko": "받은 탭"},
     "ios_account_failed": {"en": "Check your account details and try again.", "ko": "계정 정보를 확인하고 다시 시도하세요."},
     "ios_account_invite": {"en": "Invite code (only if the server asks for one)", "ko": "초대 코드(서버가 요구할 때만)"},
-    "ios_account_closed": {"en": "This account server is closed to new accounts, or the invite code is wrong.", "ko": "이 계정 서버에서는 새 계정을 만들 수 없거나 초대 코드가 틀렸습니다."}
+    "ios_account_closed": {"en": "This account server is closed to new accounts, or the invite code is wrong.", "ko": "이 계정 서버에서는 새 계정을 만들 수 없거나 초대 코드가 틀렸습니다."},
+    "ios_push_title": {"en": "Tab received", "ko": "탭을 받았습니다"},
+    "ios_push_body": {"en": "A tab was sent to this device. Open it in Sid.", "ko": "이 기기로 탭이 전송되었습니다. Sid에서 열어 보세요."}
   }
 }
