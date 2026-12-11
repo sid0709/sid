@@ -43,7 +43,7 @@ The price: the Mac has to be on and logged in when a release starts (signing nee
 
 ## Cutting a release
 
-1. Bump the version as `AGENTS.md` says (`Cargo.toml`, Android, iOS) and commit.
+1. Bump the version as `AGENTS.md` says (`Cargo.toml` and `cargo update --workspace --offline`, Android, iOS), run `python3 packaging/third_party.py` so `THIRD_PARTY.md` follows `Cargo.lock`, and commit. `check` refuses notices that are older than the lock: the archive would carry text the tag does not hold.
 2. Optional dry run: Actions > Release > Run workflow, "publish" off. It builds, signs, notarizes and verifies, and leaves the files in `target/dist/<version>/`.
 3. `git tag v<version> && git push origin v<version>`. The job builds, verifies and publishes. A release that already exists is never replaced; bump the version instead.
 4. By hand, in a terminal, the same thing: `python3 packaging/release.py all --yes` (`all` alone is a dry run that stops before publishing).
@@ -61,7 +61,7 @@ The price: the Mac has to be on and logged in when a release starts (signing nee
 
 | Message | Meaning |
 |---|---|
-| `Not ready: …` | A version file disagrees with the tag, an identity or profile is missing, or tracked files differ from the commit. It says which. |
+| `Not ready: …` | A version file disagrees with the tag, `THIRD_PARTY.md` is older than `Cargo.lock`, an identity, profile or key is missing, or tracked files differ from the commit. It says which. |
 | `Gatekeeper does not accept the notarized app` | Apple rejected the notarization; the build prints Apple's log (usually a binary that is not signed with the hardened runtime and a timestamp). |
 | `FAIL … the engine is Sid's patched CEF` | The bundle was built with CEF's own build: `SID_CEF_DIST` is wrong. |
 | `… IS PUBLISHED, BUT: …` | The release went up and the check of what GitHub serves failed. The message has the command that takes it back. |
