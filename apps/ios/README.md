@@ -107,6 +107,10 @@ Each bundle carries a `PrivacyInfo.xcprivacy` (in `SID/`, `ShareExtension/` and 
 - **Required-reason APIs (the app):** `UserDefaults` (`CA92.1`, the app's own settings); file timestamps (`C617.1`: the Rust core reads its own files' metadata with `stat`, `fstat`, `lstat` and `fstatat`, all inside the app's container); disk space (`E174.1`: the core's temporary-file code links `fstatfs` and `fstatvfs`). Check again with `nm -u` on the built binary when the Rust dependencies change.
 - **The extensions** collect nothing and use none of those APIs, so their manifests are empty.
 
+## Pull down for actions (optional)
+
+Settings > (the screen's group) > Pull down for actions, off by default, turns the pull at the top of a page into Chrome's picker (`UI/Browser/PullActions.swift`): pull down and three round buttons show in the room the pull opens (new tab, reload, close tab); slide left for a new tab or right to close the tab, straight down for reload, and let go to do it (pushing back up first does nothing). A tap of the Taptic Engine marks the ready point and each change of choice. A new tab from a private tab is private. While the setting is on, the page's `UIRefreshControl` is taken off; while it is off nothing of the picker is made, and the pull is Sid's own pull-to-refresh (`RefreshMarkView`) exactly as before.
+
 ## Handoff
 
 The page in front is offered to Handoff (`Store/PageHandoff.swift`): a Mac or an iPad signed in to the same Apple Account shows it in its Dock or app switcher and opens it there (a Mac in its default browser). Only a regular tab's `http` or `https` page is offered, never a private tab or the new tab page, and the activity follows the tab and page in front. It is offered for Handoff only, not to Spotlight or Siri suggestions. Pages handed to the iPhone the other way open in a tab (`BrowserStore.handleActivity`). Handoff needs a signed build and Handoff turned on in the system's settings on both devices.

@@ -38,6 +38,9 @@ struct SettingsHome: View {
                     title: t("settings_hide_on_scroll"), summary: t("settings_hide_on_scroll_summary"), checked: chrome.hideOnScroll
                 ) { chrome.hideOnScroll = $0 }
                 SettingsSwitchRow(
+                    title: t("ios_pull_setting"), summary: t("ios_pull_setting_summary"), checked: chrome.pullActions
+                ) { chrome.pullActions = $0 }
+                SettingsSwitchRow(
                     title: t("sid_set_haptics"), summary: t("sid_set_haptics_hint"), checked: chrome.haptics
                 ) { chrome.haptics = $0 }
             }

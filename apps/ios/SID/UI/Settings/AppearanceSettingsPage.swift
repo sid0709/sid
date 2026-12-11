@@ -36,6 +36,9 @@ struct AppearanceSettingsPage: View {
                     summary: t("settings_hide_on_scroll_summary"),
                     checked: chrome.hideOnScroll
                 ) { chrome.hideOnScroll = $0 }
+                SettingsSwitchRow(
+                    title: t("ios_pull_setting"), summary: t("ios_pull_setting_summary"), checked: chrome.pullActions
+                ) { chrome.pullActions = $0 }
             }
         }
         SettingsGroup(title: t("settings_text_size_heading")) {

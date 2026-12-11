@@ -38,9 +38,13 @@ final class PageController: NSObject, ObservableObject {
     /// When Sid's own buttons last asked for a step back or forward. A step WebKit takes on its own (the swipe from the
     /// screen's edge) gets the same tap of the Taptic Engine as the buttons give; a button's step is not tapped twice.
     private var historyAskedAt = Date.distantPast
-    private let refreshControl = UIRefreshControl()
+    let refreshControl = UIRefreshControl()
     /// Sid's mark in the refresh control, in place of its spinner.
     private let refreshMark = RefreshMarkView()
+    /// Chrome's pull-down action picker, while its setting is on (`PullActions.swift`), and the look's accent for it.
+    var pullActions: PullActions?
+    var pullSetting: AnyCancellable?
+    private(set) var lookAccent: UIColor = .tintColor
     private var loadingErrorPage = false
 
     init(tabID: UInt64, isPrivate: Bool, configuration: WKWebViewConfiguration, host: PageHost) {
@@ -69,6 +73,7 @@ final class PageController: NSObject, ObservableObject {
         press.delegate = self
         webView.addGestureRecognizer(press)
         observe()
+        watchPullSetting()
     }
 
     // MARK: Observing the web view
@@ -98,6 +103,7 @@ final class PageController: NSObject, ObservableObject {
     private func scrolled(_ scroll: UIScrollView, from old: CGPoint, to new: CGPoint) {
         let inset = scroll.adjustedContentInset
         refreshMark.pulled(-(new.y + inset.top))
+        pullActions?.pulled(scroll)
         guard let onScroll else { return }
         let viewport = scroll.bounds.height - inset.top - inset.bottom
         onScroll(new.y + inset.top, old.y + inset.top, viewport, scroll.contentSize.height)
@@ -107,6 +113,8 @@ final class PageController: NSObject, ObservableObject {
     /// What shows past the page's ends is the page's own ground, as in Safari (`groundColor`).
     func setLook(accent: UIColor) {
         refreshMark.tint = accent
+        lookAccent = accent
+        pullActions?.tint = accent
     }
 
     private func groundChanged() {

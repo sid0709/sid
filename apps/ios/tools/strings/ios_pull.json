@@ -1,0 +1,24 @@
+{
+  "strings": {
+    "ios_pull_setting": {
+      "en": "Pull down for actions",
+      "ko": "당겨서 동작 고르기"
+    },
+    "ios_pull_setting_summary": {
+      "en": "Pull the page down, slide left for a new tab or right to close the tab, and let go. Straight down reloads. Off: pulling down reloads, as before.",
+      "ko": "페이지를 아래로 당긴 채 왼쪽으로 밀면 새 탭, 오른쪽으로 밀면 탭 닫기, 손을 떼면 실행돼요. 곧게 당기면 새로고침이에요. 끄면 예전처럼 당겨서 새로고침만 해요."
+    },
+    "ios_pull_new_tab": {
+      "en": "New tab",
+      "ko": "새 탭"
+    },
+    "ios_pull_reload": {
+      "en": "Reload",
+      "ko": "새로고침"
+    },
+    "ios_pull_close": {
+      "en": "Close tab",
+      "ko": "탭 닫기"
+    }
+  }
+}
