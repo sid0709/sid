@@ -4,12 +4,14 @@
 
 ## 0. In one page
 
+**The principle (the owner's, 2026-12-11).** Full Agent and the agent panel are **one agent with two views**. In both, the engine, harness, behavior, actions, tools, questions, permissions, memory, thread and missions are the same; only the UI differs. Today that holds only at the bottom. Both views start the same `Run` (`Run::start` → `conduct` → `sid-harness`), but everything above it is written twice, and the two copies have drifted (C5). Every part of this plan serves this rule. §3.0 lists what the two views may and may not do differently.
+
 **The problem.** Full Agent is slow, a third of its runs end with no end recorded (stopped, closed, lost or crashed, with no way to take them up again), it works half-blind whenever its page is not on screen, and its window is a demo shell around one chat stream: the Today panel exists only with `SID_DEMO=1`, every question is a row of chips in the chat, and one mission runs at a time.
 
 **The plan has three parts.**
 
 1. **Stabilize the loop (Phase 0).** Make each step fast and cheap (model transport, context budget, skills), give the agent its screenshots back on parked pages, remove the crash paths, and measure every run.
-2. **One mission core (Phases 1 and 2).** A `Mission` that lives outside the window. It is event-sourced, saved and resumable, and one `RunHost` runs it for every kind of run: Full Agent, the panel's chats, scheduled tasks and background runs. A typed **Ask protocol v2** turns every question the agent asks into a card with recommended options, an "Other" field to type in, and a clear answer path.
+2. **One mission core (Phases 1 and 2).** A `Mission` that lives outside the window. It is event-sourced, saved and resumable, and one `RunHost` runs it for every kind of run: Full Agent, the panel's chats, scheduled tasks and background runs. Full Agent and the panel become two views of the same missions. A typed **Ask protocol v2** turns every question the agent asks into a card with recommended options, an "Other" field to type in, and a clear answer path.
 3. **The workspace (Phase 3).** Three panes:
    - **Left, Today:** Needs you, Running, Upcoming, Reminders and Routines.
    - **Center, Mission:** the transcript and a composer that steers or queues.
@@ -58,14 +60,22 @@ They come from the runs folder. Appendix A says how each was measured.
 
 **C4. The agent is blind when its page is not on screen.** `Run::dispatch` (`sidebar/agent.rs`) refuses `PageRequest::Screenshot` when the page is not `visible`, and `poll_full_agent` (`window/agent.rs`) computes `visible = !self.full_agent && front`. While the Full Agent view covers the window, or the person is on another tab, every look is map-only ("Chromium could only provide the page map for this look"), although the run is in `hybrid` mode. Yet the parked page is still laid out and painted (`engine-cef/src/runtime/pages.rs` `prepare_background`, plus the anti-throttling switches in `runtime/startup.rs`). The refusal came with the live agent on 12-03 (ebc1363), before parking existed, so it is probably no longer needed. WP0.3 proves this either way.
 
-**C5. Four event pumps for one kind of run.** The same `Event` enum is translated by hand in four places:
+**C5. Two agents where there should be one.** Full Agent and the panel share the bottom: `Run::start` in `sidebar/submit.rs` and in `window/agent.rs` starts the same thread, `conduct` and harness. Above that they split:
 
-- `sidebar/events.rs` (`poll_chat_run`)
-- `window/agent.rs` (`poll_full_agent`)
-- `window/scheduled/poll.rs` (`poll_one_scheduled`)
-- `window/runs/background.rs` (`poll`)
+| Layer | Panel | Full Agent |
+|---|---|---|
+| Thread (what the next run is told) | `sidebar.chat`, one per tab's chat | `full_chat`, its own (`window.rs`) |
+| Where a run starts | The current tab, plus the tabs given as reference (`tab_context`) | A blank tab (`window/agent.rs`) |
+| Event translation | `poll_chat_run` (`sidebar/events.rs`) | `poll_full_agent` (`window/agent.rs`) |
+| Questions | Its own cards: a detail card with its own field, approval buttons, offers, yes or no (`sidebar/ask.rs`, `ask/cards.rs`) | Chips in the chat (`agent-home/src/home/live/questions.rs`) |
+| Keeping an answer in the vault | `sidebar/ask.rs` | `keep_full_answer` (`window/agent.rs`) |
+| Typed text while a question is open | Answers the first question, or says "Use the approval buttons" (`sidebar/submit.rs`) | Answers the first question, or says "Choose Allow…" (`submit_live`) |
+| Status of a slow call, plan, drafts | Shows `Status` and every `Draft`; drops `Plan` | Drops `Status` and most of `Draft`; shows `Plan` |
+| Runs at once | One per chat; the others are parked | One |
 
-They have drifted: Full Agent drops `Status` and most of `Draft`, and the panel drops `Plan`. A fix in one does not reach the others. `poll_full_agent` ends in `_ => unreachable!(…)`, which aborts the whole browser if `dispatch` ever returns an event it does not list.
+The two views also lock each other out. While a Full Agent mission runs, the panel answers every message with "Open Full Agent to reply to or stop its active mission." (`sidebar/submit.rs`), and it starts no waiting task.
+
+Scheduled and background runs add two more pumps (`window/scheduled/poll.rs`, `window/runs/background.rs`). In all, the same `Event` is translated by hand in four places, and a fix in one reaches none of the others. `poll_full_agent` ends in `_ => unreachable!(…)`, which aborts the whole browser if `dispatch` ever returns an event it does not list.
 
 **C6. One question surface for six kinds of question.** `live_question` (`agent-home/src/home/live/questions.rs`) turns every question into a chat card with chips, whether it is a reply, a permission, a tool permission, a private detail, a vault detail or a yes/no. Typed text goes to "the first open question" (`submit_live`), so while a question is open the person cannot message the run without answering it. A card has no recommended answer, no reason and no preview, and allows only one choice. A question the run goes on without looks the same as one it waits for. The harness's `Question` and the model's `Asking` (`sid-harness/src/engine/run/question.rs`, `llm/model.rs`) carry only plain option strings.
 
@@ -79,6 +89,25 @@ They have drifted: Full Agent drops `Status` and most of `Draft`, and the panel 
 **C8. The harness has no green baseline.** `cargo test --lib` in `sid-harness` has 17 long-standing failures, so a new failure cannot be told from an old one.
 
 ## 3. Target: what the person sees
+
+### 3.0 One agent, two views
+
+The panel and Full Agent show the same missions:
+
+- A mission started in the panel is listed in Full Agent.
+- A mission started in Full Agent is the chat in its tab's panel.
+- Either view can answer the mission's questions, steer it or stop it.
+- **Open in Full Agent** and **Show beside its page** switch between the views without touching the run.
+
+| The views may differ in | The views may never differ in |
+|---|---|
+| Layout and density: the panel is one column beside the page; Full Agent has three panes | The mission, its state, its thread and its history |
+| Where the cards sit: inline under the panel's chat, or in Full Agent's right pane. Both draw the same card components (§4.12) | The questions: their kinds, options, recommendation and Other, and how an answer is routed and kept |
+| Previews: only Full Agent shows them, since the panel sits next to the page | The engine, the harness, the models and their settings, the tools, the skills and the vault |
+| Default context: the panel attaches its tab as a removable chip, as Aside's side panel does. Full Agent attaches nothing and starts on a blank tab. Both take `@` to attach tabs | Permissions and grants; Stop, Steer and Queue; the watchdog; resume |
+| The Today rail exists only in Full Agent | Notifications and Needs you |
+
+The default context is an input the person can see and change, not a branch in the code. A test holds the rule: the same scripted mission, driven through the intents of either view, must give the same commands (§7).
 
 ### 3.1 Layout (wide window, 1200 pt and up)
 
@@ -180,6 +209,7 @@ Option limits: label at most 60 characters, detail at most 140, at most 4 option
 
 | Aside | Sid after this plan | Different on purpose |
 |---|---|---|
+| The side panel (Ask Aside) and the full-page New task composer create the same Tasks, listed in one sidebar | The panel and Full Agent are views of the same missions (§3.0) | — |
 | Agent Tabs, live previews with cursor | Agent Tabs group (exists: `tabs.rs` `RunTabs`), right-pane previews (§4.7) | Previews reuse the run's own screenshots first: no extra capture cost |
 | Interactive cards: question, approval, handoff, secure form, vault, draft | Ask kinds §3.5 | Secrets never reach the model (existing vault design) |
 | Steer and queue (default: queue) | Steer and Queue (default: **Steer**; see §10) | Sid's run already takes messages mid-step |
@@ -218,11 +248,12 @@ Option limits: label at most 60 characters, detail at most 140, at most 4 option
 
 The rules that make it stable:
 
-1. **One owner of mission state.** The supervisor owns it, and views only render snapshots. A window hosts a mission's tabs but does not own the mission.
-2. **One translation of run events,** in the RunHost. Each consumer (Full Agent, panel chat, Runs panel, Settings > Scheduled) renders the same snapshot its own way.
-3. **Everything is numbered and saved.** Each `RunEvent` has a sequence number, the store appends it before it is shown, and a restart rebuilds the snapshot from the log.
-4. **No panics on the event path.** An unknown event is logged and ignored. A panic in the run thread becomes `Finished(Err)` with a crash note in the run folder.
-5. **Questions are data, not chat rows.** An ask has an id, a kind and a state. Answers are matched by id and never by "the first open one".
+1. **One agent, two views.** Nothing below the views branches on which view started a mission or shows it (§3.0). The views send the same `UserIntent`s and render the same snapshots.
+2. **One owner of mission state.** The supervisor owns it, and views only render snapshots. A window hosts a mission's tabs but does not own the mission.
+3. **One translation of run events,** in the RunHost. Each consumer (Full Agent, the panel, the Runs panel, Settings > Scheduled) renders the same snapshot its own way.
+4. **Everything is numbered and saved.** Each `RunEvent` has a sequence number, the store appends it before it is shown, and a restart rebuilds the snapshot from the log.
+5. **No panics on the event path.** An unknown event is logged and ignored. A panic in the run thread becomes `Finished(Err)` with a crash note in the run folder.
+6. **Questions are data, not chat rows.** An ask has an id, a kind and a state. Answers are matched by id and never by "the first open one".
 
 ### 4.2 Mission model and lifecycle
 
@@ -232,7 +263,10 @@ pub(crate) struct Mission {
     pub id: MissionId,            // "m-20261211-122122-161f"
     pub title: String,            // first line of the goal, ≤ 100 chars
     pub goal: String,
-    pub origin: Origin,           // FullAgent | PanelChat(serial) | Schedule(id) | Reminder(id) | Background
+    pub trigger: Trigger,         // Person | Schedule(id) | Reminder(id) | Background
+    pub started_in: View,         // Panel | FullAgent: shown in lists, never branched on (§3.0)
+    pub thread: Chat,             // the one thread both views add to (today: sidebar.chat and full_chat)
+    pub context: Vec<Attachment>, // what the person attached: the panel's tab chip, @tabs
     pub state: MissionState,
     pub host: Option<WindowRef>,  // the window whose engine holds its tabs
     pub tabs: Vec<TabId>,         // the run's tab group (RunTabs)
@@ -304,6 +338,11 @@ pub(crate) enum RunEvent {                     // UI-agnostic, numbered by the h
 - `Run::dispatch` stays: it answers page, tab, session and research requests against the window's engine.
 - `translate(Event) -> Option<RunEvent>` is written once (`agent/host/translate.rs`) and covers every variant, with a test that fails when a new `Event` variant is added without a mapping.
 - The four pumps go, one at a time (WP1.2): Full Agent first, then the panel's chats, then scheduled, then background. Each step keeps today's behavior and tests, for example `sidebar/agent/tests.rs` `full_agent_streams_resource_events_and_waits_for_tool_approval`.
+- **Views.**
+  - The panel shows the mission of the tab in front; today `follow_active_chat` picks that tab's chat.
+  - Full Agent shows the mission selected in its switcher.
+  - Both start missions through the same `UserIntent::Start { goal, context }` (the panel's tab chip is one `Attachment`), and both answer, steer, queue and stop through the same intents.
+  - The lock-out ("Open Full Agent to reply…" in `sidebar/submit.rs`) goes away.
 - **Slots.** Today each window has `MAX_ACTIVE = 3` (`window/runs.rs`), shared by every run kind. That becomes a profile budget with priorities: person-facing missions first, then scheduled, then background. The plan transport's program slots (`MAX_RUNNING = 4`) get the same priority, so a mission's driving call never waits behind another run's summary.
 
 ### 4.5 Ask protocol v2 (harness ↔ app ↔ cards)
@@ -433,7 +472,11 @@ crates/desktop/src/sidebar/agent/tools/agenda.rs  the agent's reminder/routine t
 crates/agent-home/src/workspace.rs + workspace/{snapshot,intent}.rs       plain data in, intents out
 crates/agent-home/src/workspace/left/{today,needs_you,running,upcoming,reminders,routines}.rs
 crates/agent-home/src/workspace/center/{switcher,stream,step_group,composer}.rs
-crates/agent-home/src/workspace/right/{context,ask_card,options,approval,handoff,previews,result}.rs
+crates/agent-home/src/workspace/right/{context,previews,result}.rs
+crates/agent-home/src/cards.rs + cards/{ask_card,options,approval,handoff,secret,keep,assumption,style}.rs
+                                  one set of cards, drawn by both views with a CardStyle from each
+                                  view's palette; replaces sidebar/ask/cards.rs and the chips of
+                                  home/live/questions.rs
 crates/browser-core/src/schedule/{repeat,state}.rs  + Schedule::kind (Reminder)
 sid-harness: llm/model.rs, llm/model/schema.rs, engine/run/question.rs, act/ask/validate.rs,
              history/{memory,fold}.rs, engine/{state,session}.rs, src/testing.rs, tests/replay.rs
@@ -506,6 +549,15 @@ Tests with a fake program (the `process/tests.rs` pattern).
 **WP1.4 Several missions and the slot budget (M).** Remove the one-mission guard, add the profile budget with priorities (§4.4) and a mission switcher in today's AgentHome (temporary, until WP3.5).
 *Done when:* two Full Agent missions run at once in their own tab groups, and a third waits as Queued.
 
+**WP1.5 One agent, two views (M).** The panel and Full Agent become two views of the same missions (§3.0):
+- one thread per mission: `full_chat` and the panel's per-tab chats become `Mission::thread`;
+- the panel shows the mission of its tab, Full Agent lists every mission, and **Open in Full Agent** and **Show beside its page** switch between them;
+- the lock-out goes ("Open Full Agent to reply…", and `start_waiting_task`'s refusal while a Full Agent mission runs);
+- one rule for typed text in both composers (§3.3: it never answers a question by itself);
+- the default context becomes an attachment the person sees: the panel's tab chip, and `@` tabs in both views.
+
+*Done when:* the parity test passes (§7), `full_chat` is gone, and a mission started in either view can be answered and stopped from the other.
+
 ### Phase 2: Ask protocol v2 and the cards
 
 **WP2.1 Harness: Question v2 (M).** H4: the schema, `Asking` v2 with compatibility, `validate.rs` and the prompt guidance (§4.5 "Ask early, once"), plus tests for old and new replies.
@@ -514,7 +566,7 @@ Tests with a fake program (the `process/tests.rs` pattern).
 **WP2.2 Ask broker (M).** Ask lifecycle in the supervisor: open, answered, skipped, expired or closed by the run. Map `AskAnswer` to commands. Raise Assumption cards from `Reply::assumed`. Crop option previews from `node`. Retire `submit_live`'s first-open-question routing.
 *Done when:* unit tests map each kind of §3.5 to the right `Command`, and an answer to an ask the run already closed is refused with a note.
 
-**WP2.3 Card UI (L).** `workspace/right/{ask_card,options,approval,handoff}.rs`: every kind of §3.5, the keys, the "1 of n" stack, Other with an inline field, the masked Secret field, and the scopes for Approval. GPUI `TestAppContext` tests: render each kind from fixture snapshots, click and type, assert the emitted `UserIntent`.
+**WP2.3 Card UI (L).** `agent-home/src/cards/*`, one set for both views (§4.12): every kind of §3.5, the keys, the "1 of n" stack, Other with an inline field, the masked Secret field, and the scopes for Approval. The panel draws the cards under its chat in place of `sidebar/ask/cards.rs`, and Full Agent draws them in its right pane. GPUI `TestAppContext` tests: render each kind from fixture snapshots in both styles, click and type, assert the emitted `UserIntent`.
 *Done when:* all kinds render in English and Korean, and the intent tests pass.
 
 **WP2.4 Needs-you notifications (S).** A notification when a blocking ask opens while the window is not key, plus the badge on the Full Agent button and the Dock, using `app/notifications`. Clicking it opens the mission with the card.
@@ -552,7 +604,8 @@ Tests with a fake program (the `process/tests.rs` pattern).
 ```
 Phase 0:  WP0.1  WP0.2  WP0.3  WP0.4  WP0.5  WP0.6      (all independent)
 Phase 1:  WP1.1 ──▶ WP1.2 ──▶ WP1.3
-                 └──▶ WP1.4
+                 ├──▶ WP1.4
+                 └──▶ WP1.5 (one agent, two views)
 Phase 2:  WP2.1 (harness, any time) ──▶ WP2.2 (needs WP1.1) ──▶ WP2.3 ──▶ WP2.4
 Phase 3:  WP3.1 (needs the snapshot types of WP1.1) ──▶ WP3.2, WP3.5, WP3.6
           WP3.3 ──▶ WP3.4 ──▶ WP3.2
@@ -564,9 +617,9 @@ Lanes that touch disjoint files, for sessions working side by side:
 | Lane | Packages | Main files |
 |---|---|---|
 | A, harness | WP0.4 (harness half), WP0.6, WP2.1, H5, H6, WP4.1, WP4.2 | `../sid-harness/src/**` |
-| B, run core | WP0.2, WP0.3, WP1.1 to WP1.4, WP2.2 | `desktop/src/agent/**`, `sidebar/agent.rs`, `sidebar/events.rs`, `window/{agent,agent_pages,scheduled,runs}/**` |
+| B, run core | WP0.2, WP0.3, WP1.1 to WP1.5, WP2.2 | `desktop/src/agent/**`, `sidebar/agent.rs`, `sidebar/events.rs`, `sidebar/submit.rs`, `window/{agent,agent_pages,scheduled,runs}/**` |
 | C, transport | WP0.1, WP0.5 | `desktop/src/agent_settings/subscription/**`, `sidebar/agent/watch.rs`, `pages/agent*` |
-| D, workspace UI | WP2.3, WP3.1, WP3.2, WP3.5, WP3.6 (views) | `agent-home/src/workspace/**`, `agent-home/src/home/view.rs` |
+| D, workspace UI | WP2.3, WP3.1, WP3.2, WP3.5, WP3.6 (views) | `agent-home/src/{workspace,cards}/**`, `agent-home/src/home/view.rs`, the panel's card drawing in `sidebar/ask*` |
 | E, agenda | WP3.3, WP3.4, WP2.4 | `browser-core/src/schedule/**`, `desktop/src/agent/agenda/**`, `sidebar/agent/tools/agenda.rs` |
 
 Lane D starts as soon as WP1.1 has merged its snapshot types, and builds against fixture snapshots until the supervisor feeds it.
@@ -579,6 +632,7 @@ Rules for every lane:
 
 ## 7. How it is tested (no app control)
 
+- **View parity** (the rule of §3.0): one scripted mission, driven once through the panel's intents and once through Full Agent's, must give the same `Command`s and the same mission snapshot, apart from `started_in`.
 - **Pure units:** `reduce`, `translate` (variant coverage), ask validation and mapping, the agenda merge, the reminder due math and snooze, slot priority, the watchdog limits, and the transport's arguments and warm spare (fake program).
 - **GPUI tests** (`gpui` `test-support` is already a dev-dependency of `desktop`): the workspace drawn from fixture snapshots at three widths, and each card kind, click and type to the emitted intent.
 - **Harness:** golden replays (WP4.1), the existing `browser_tasks` Chromium tests (manual where Chrome is missing), and the green `--lib` baseline.
@@ -596,6 +650,7 @@ Rules for every lane:
 | Input tokens per step, median | 37k | 25k or less |
 | Looks with a picture while the mission's page is off screen (Full Agent shown, or another tab in front) | 8 of 27 in the last run | 95% or more |
 | Blocking question shown as a card after its event | as a chat row | under 300 ms, in the right pane, with a recommendation when there are options |
+| Behavior that depends on the view (panel or Full Agent) | thread, start, questions, typed-text rule and event handling differ (C5) | none; the parity test passes |
 | Panics on the event path | `unreachable!` in one pump | none; a run's panic ends only that run |
 | Left rail without `SID_DEMO` | empty (hidden) | live: Needs you, Running, Upcoming, Reminders, Routines |
 
