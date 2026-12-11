@@ -172,11 +172,10 @@ impl BrowserWindow {
                     background,
                 } => self.adopt_popup(opener, tab, address, background, window, cx),
                 EngineEvent::Favicon { tab, address, png } => {
-                    if self
-                        .tabs
-                        .iter()
-                        .any(|item| item.id == tab && item.address == address)
-                        && self.favicons.update(tab, address, &png, window)
+                    // Taken while the tab is still on the site the icon came from.
+                    if self.tabs.iter().any(|item| {
+                        item.id == tab && super::favicons::same_site(&item.address, &address)
+                    }) && self.favicons.update(tab, address, &png, window)
                     {
                         cx.notify();
                     }
