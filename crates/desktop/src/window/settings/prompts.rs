@@ -68,6 +68,10 @@ impl BrowserWindow {
 
     pub(crate) fn request_quit(&self, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
+        // ⌘Q held to quit (macOS): the hold is the question, so none is asked after it.
+        if crate::app::hold_quit::take(!self.profile.preferences.quit_at_once, cx) {
+            return;
+        }
         if !self.profile.preferences.warn_on_quit {
             crate::app::request_quit(cx);
             return;
