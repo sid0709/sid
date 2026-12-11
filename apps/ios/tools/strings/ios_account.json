@@ -7,6 +7,8 @@
     "ios_account_connection": {"en": "Sid uses this server to connect your devices.", "ko": "Sid는 이 서버를 사용해 기기를 연결합니다."},
     "ios_account_tab_privacy": {"en": "Sync shares regular tabs with your signed-in devices. Private tabs stay on this device.", "ko": "일반 탭만 로그인한 기기와 공유합니다. 시크릿 탭은 이 기기에 남습니다."},
     "ios_account_received": {"en": "Received tabs", "ko": "받은 탭"},
-    "ios_account_failed": {"en": "Check your account details and try again.", "ko": "계정 정보를 확인하고 다시 시도하세요."}
+    "ios_account_failed": {"en": "Check your account details and try again.", "ko": "계정 정보를 확인하고 다시 시도하세요."},
+    "ios_account_invite": {"en": "Invite code (only if the server asks for one)", "ko": "초대 코드(서버가 요구할 때만)"},
+    "ios_account_closed": {"en": "This account server is closed to new accounts, or the invite code is wrong.", "ko": "이 계정 서버에서는 새 계정을 만들 수 없거나 초대 코드가 틀렸습니다."}
   }
 }

@@ -107,8 +107,10 @@
 "find_next" = "Next match";
 "find_none" = "No matches";
 "find_previous" = "Previous match";
+"ios_account_closed" = "This account server is closed to new accounts, or the invite code is wrong.";
 "ios_account_connection" = "Sid uses this server to connect your devices.";
 "ios_account_failed" = "Check your account details and try again.";
+"ios_account_invite" = "Invite code (only if the server asks for one)";
 "ios_account_received" = "Received tabs";
 "ios_account_recover" = "Recover account";
 "ios_account_register" = "Create account";

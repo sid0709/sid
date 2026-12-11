@@ -15,11 +15,11 @@ struct AccountSettingsPage: View {
             if let email = account.view.email {
                 signedIn(email)
             } else {
-                AccountSignInForm(defaultServer: account.view.server ?? "", busy: account.busy) {
-                    mode, server, email, password, recovery in
+                AccountSignInForm(defaultServer: account.view.server ?? AccountController.defaultServer, busy: account.busy) {
+                    mode, server, email, password, recovery, invite in
                     Task {
                         await account.authenticate(
-                            mode: mode, server: server, email: email, password: password, recovery: recovery
+                            mode: mode, server: server, email: email, password: password, recovery: recovery, invite: invite
                         )
                     }
                 }

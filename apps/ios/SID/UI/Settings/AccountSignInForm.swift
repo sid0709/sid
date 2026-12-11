@@ -3,23 +3,25 @@ import UIKit
 
 /// The form of a signed-out account: the fields as rows of a card, the main button under it and, under that, the other
 /// things the person can do (create an account, recover one, or go back to signing in). The password and the key are
-/// handed over once and cleared from the form. `defaultServer` is what the server field says until it is changed.
+/// handed over once and cleared from the form. `defaultServer` is what the server field says until it is changed. A new
+/// account can carry an invite code, for a server that asks for one (the Mac's form has the same field).
 struct AccountSignInForm: View {
     typealias Mode = AccountController.AuthMode
 
     let defaultServer: String
     let busy: Bool
-    let onSubmit: (_ mode: Mode, _ server: String, _ email: String, _ password: String, _ recovery: String) -> Void
+    let onSubmit: (_ mode: Mode, _ server: String, _ email: String, _ password: String, _ recovery: String, _ invite: String) -> Void
     @State private var mode = Mode.signIn
     @State private var server: String
     @State private var email = ""
     @State private var password = ""
     @State private var recovery = ""
+    @State private var invite = ""
 
     init(
         defaultServer: String,
         busy: Bool,
-        onSubmit: @escaping (Mode, String, String, String, String) -> Void
+        onSubmit: @escaping (Mode, String, String, String, String, String) -> Void
     ) {
         self.defaultServer = defaultServer
         self.busy = busy
@@ -46,6 +48,9 @@ struct AccountSignInForm: View {
                     label: t(mode == .recover ? "sync_new_password" : "sync_password"), text: $password,
                     enabled: !busy, secret: true, contentType: mode == .signIn ? .password : .newPassword
                 )
+                if mode == .register {
+                    SettingsField(label: t("ios_account_invite"), text: $invite, enabled: !busy, contentType: .oneTimeCode)
+                }
             }
             SettingsNote(t("ios_account_connection"))
         }
@@ -79,7 +84,7 @@ struct AccountSignInForm: View {
         let (password, recovery) = (self.password, self.recovery)
         self.password = ""
         self.recovery = ""
-        onSubmit(mode, server, email, password, recovery)
+        onSubmit(mode, server, email, password, recovery, mode == .register ? invite : "")
     }
 }
 

@@ -9,6 +9,8 @@
         <string>en</string>
         <string>ko</string>
     </array>
+    <key>SIDServerURL</key>
+    <string>$(SID_SERVER_URL)</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>NSAppTransportSecurity</key>

@@ -39,6 +39,13 @@ final class AccountController: ObservableObject {
     @Published var shareTabs: Bool
     @Published var notifications: Bool
 
+    /// The account server the form offers until one is typed: the build's `SID_SERVER_URL` (Common.xcconfig, the hosted
+    /// server the Mac's release offers too), or nothing.
+    static var defaultServer: String {
+        (Bundle.main.object(forInfoDictionaryKey: "SIDServerURL") as? String)?
+            .trimmingCharacters(in: .whitespaces) ?? ""
+    }
+
     static var backgroundIdentifier: String {
         (Bundle.main.bundleIdentifier ?? "org.sid.browser") + ".account-refresh"
     }
@@ -163,7 +170,9 @@ final class AccountController: ObservableObject {
         view = account.view()
     }
 
-    func authenticate(mode: AuthMode, server: String, email: String, password: String, recovery: String) async {
+    func authenticate(
+        mode: AuthMode, server: String, email: String, password: String, recovery: String, invite: String = ""
+    ) async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
@@ -177,7 +186,7 @@ final class AccountController: ObservableObject {
                     try account.signIn(server: server, email: email, password: password)
                     return nil as String?
                 case .register:
-                    return try account.register(server: server, email: email, password: password)
+                    return try account.registerWithInvite(server: server, email: email, password: password, invite: invite)
                 case .recover:
                     try account.recover(server: server, email: email, recoveryKey: recovery, password: password)
                     return nil as String?
@@ -331,6 +340,7 @@ final class AccountController: ObservableObject {
         switch error as? SyncError {
         case .some(.Unavailable): t("sync_send_error_unavailable")
         case .some(.NotSignedIn): t("sync_send_error_not_signed_in")
+        case let .some(.Failed(reason)) where reason == "RegistrationClosed": t("ios_account_closed")
         default: t("ios_account_failed")
         }
     }

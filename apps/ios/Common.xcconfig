@@ -4,9 +4,12 @@
 //     DEVELOPMENT_TEAM = ABCDE12345
 //     SID_BUNDLE_ID = com.example.sid
 SID_BUNDLE_ID = org.sid.browser
+// The account server the sign-in form offers until another is typed (Info.plist SIDServerURL). The $() keeps the two
+// slashes from starting a comment; Local.xcconfig or the command line may set another, or none.
+SID_SERVER_URL = https:/$()/browser.acornapply.com
 
-MARKETING_VERSION = 1.28.1
-CURRENT_PROJECT_VERSION = 165
+MARKETING_VERSION = 1.28.2
+CURRENT_PROJECT_VERSION = 166
 SDKROOT = iphoneos
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 IPHONEOS_DEPLOYMENT_TARGET = 17.0

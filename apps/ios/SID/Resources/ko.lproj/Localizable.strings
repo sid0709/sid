@@ -107,8 +107,10 @@
 "find_next" = "다음 결과";
 "find_none" = "결과 없음";
 "find_previous" = "이전 결과";
+"ios_account_closed" = "이 계정 서버에서는 새 계정을 만들 수 없거나 초대 코드가 틀렸습니다.";
 "ios_account_connection" = "Sid는 이 서버를 사용해 기기를 연결합니다.";
 "ios_account_failed" = "계정 정보를 확인하고 다시 시도하세요.";
+"ios_account_invite" = "초대 코드(서버가 요구할 때만)";
 "ios_account_received" = "받은 탭";
 "ios_account_recover" = "계정 복구";
 "ios_account_register" = "계정 만들기";
