@@ -8,3 +8,5 @@ agent.toml
 /apps/android/local.properties
 /apps/android/**/build/
 logs/
+.env
+secrets/
