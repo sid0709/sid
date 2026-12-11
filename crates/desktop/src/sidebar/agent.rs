@@ -82,6 +82,9 @@ pub(crate) struct Run {
     navigating: bool,
     /// The web pages the run's tab went to, oldest first, for the answer's sources.
     visited: Vec<String>,
+    /// The person is not looking at the run's page: what it does with its tabs leaves the tab in
+    /// front where it is.
+    in_background: bool,
     pub events: Receiver<Event>,
     commands: Sender<Command>,
     cancelled: Arc<AtomicBool>,
@@ -132,10 +135,16 @@ impl Run {
             load_failure: None,
             navigating: false,
             visited: Vec::new(),
+            in_background: false,
             events: events_rx,
             commands,
             cancelled,
         })
+    }
+
+    /// Whether the person is looking at another page than the run's, as the window last saw.
+    pub(crate) fn set_in_background(&mut self, in_background: bool) {
+        self.in_background = in_background;
     }
 
     pub(crate) fn elapsed(&self) -> u64 {

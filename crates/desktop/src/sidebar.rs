@@ -1,6 +1,7 @@
 pub(crate) mod agent;
 mod ask;
 pub(crate) mod composer;
+mod conversations;
 mod copy;
 mod draft;
 mod events;
@@ -123,6 +124,13 @@ pub(crate) struct Sidebar {
     timer: timer::TaskTimer,
     /// The message whose copy button was pressed last, for the moment it says so.
     copied: Option<copy::Copied>,
+    /// The number of the chat on screen (`conversations`), and the last number given to one.
+    serial: u64,
+    next_serial: u64,
+    /// The tabs the chat on screen belongs to: the one it began in, and those its runs went to.
+    belongs: Vec<TabId>,
+    /// The chats of the window's other tabs, their runs going on out of sight.
+    parked: Vec<conversations::Conversation>,
 }
 
 impl Sidebar {
@@ -158,6 +166,10 @@ impl Sidebar {
             words: words::Words::new(cx),
             timer: timer::TaskTimer::default(),
             copied: None,
+            serial: 0,
+            next_serial: 0,
+            belongs: Vec::new(),
+            parked: Vec::new(),
         }
     }
 
@@ -240,12 +252,13 @@ impl Sidebar {
         self.refresh_history();
     }
 
-    /// Reads the list of earlier chats again, without the one on screen.
+    /// Reads the list of earlier chats again, without the one on screen or those of other tabs.
     fn refresh_history(&mut self) {
         self.history = match &self.chats {
             Some(folder) => saved::list(folder)
                 .into_iter()
                 .filter(|chat| Some(&chat.id) != self.chat_id.as_ref())
+                .filter(|chat| !self.parked_chat_ids().any(|id| id == chat.id))
                 .collect(),
             None => Vec::new(),
         };
@@ -348,28 +361,33 @@ impl Sidebar {
         }
     }
 
+    // What follows asks the runs of every chat of the window, on screen or not.
+
     pub(crate) fn report_load_failure(&mut self, tab: TabId, reason: &str) {
-        if let Some(run) = &mut self.run {
+        for run in self.every_run_mut() {
             run.report_load_failure(tab, reason);
         }
     }
 
     /// A tab went to `address`: the run on it keeps it as a source.
     pub(crate) fn note_visit(&mut self, tab: TabId, address: &str) {
-        if let Some(run) = &mut self.run {
+        for run in self.every_run_mut() {
             run.note_visit(tab, address);
         }
     }
 
+    /// Whether a run that is not held up just made the page of `tab` open a popup.
     pub(crate) fn follows_popup(&self, tab: TabId) -> bool {
-        !self.waiting && self.run.as_ref().is_some_and(|run| run.follows_popup(tab))
+        // A run that waits for the person said so in its chat, on screen or not.
+        (!self.waiting && self.run.as_ref().is_some_and(|run| run.follows_popup(tab)))
+            || self.parked_follows_popup(tab)
     }
 
     pub(crate) fn owns_tab(&self, tab: TabId) -> bool {
-        self.run.as_ref().is_some_and(|run| run.owns(tab))
+        self.every_run().any(|run| run.owns(tab))
     }
 
     pub(crate) fn research_owns(&self, tab: TabId) -> bool {
-        self.run.as_ref().is_some_and(|run| run.research_owns(tab))
+        self.every_run().any(|run| run.research_owns(tab))
     }
 }

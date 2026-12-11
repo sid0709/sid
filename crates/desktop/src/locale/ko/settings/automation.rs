@@ -93,6 +93,12 @@ fn tor(english: &str) -> Option<&'static str> {
         }
         // Messages.
         "Sid has no copy of Tor to start." => "Sid가 시작할 Tor가 없습니다.",
+        "Sid's copy of Tor does not run on this computer." => {
+            "Sid에 설치된 Tor가 이 컴퓨터에서 실행되지 않습니다."
+        }
+        "Tor was installed but does not run on this computer." => {
+            "Tor를 설치했지만 이 컴퓨터에서 실행되지 않습니다."
+        }
         "Tor could not be started: {}" => "Tor를 시작할 수 없습니다: {}",
         "The Tor Project makes no bundle for this computer." => {
             "Tor 프로젝트는 이 컴퓨터용 번들을 만들지 않습니다."

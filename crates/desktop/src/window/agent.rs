@@ -81,7 +81,11 @@ impl BrowserWindow {
                 let existing = self
                     .tabs
                     .active()
-                    .filter(|tab| tab.address == NEW_TAB && !self.background_run_owns(tab.id))
+                    .filter(|tab| {
+                        tab.address == NEW_TAB
+                            && !self.background_run_owns(tab.id)
+                            && !self.sidebar.owns_tab(tab.id)
+                    })
                     .map(|tab| tab.id);
                 let tab = existing.unwrap_or_else(|| self.tabs.open(NEW_TAB.into()));
                 let kit = self.vault_kit(cx);
@@ -219,15 +223,20 @@ impl BrowserWindow {
     }
 
     pub(super) fn poll_full_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        while let Some(run) = &mut self.full_run {
-            if self.tabs.active().is_none_or(|tab| tab.id != run.tab) {
-                self.finish_full_agent(
-                    Err("The mission stopped when the active tab changed.".into()),
-                    window,
-                    cx,
-                );
-                break;
+        // The mission goes on in its tab when the person goes to another one: it sees its page
+        // only while the browser shows it, and leaves the tab in front where it is otherwise.
+        let active = self.tabs.active().map(|tab| tab.id);
+        let (visible, in_background) = match &self.full_run {
+            Some(run) => {
+                let front = active == Some(run.tab);
+                (!self.full_agent && front, !self.full_agent && !front)
             }
+            None => (false, false),
+        };
+        if let Some(run) = &mut self.full_run {
+            run.set_in_background(in_background);
+        }
+        while let Some(run) = &mut self.full_run {
             let event = match run.events.try_recv() {
                 Ok(event) => event,
                 Err(TryRecvError::Empty) => break,
@@ -240,9 +249,7 @@ impl BrowserWindow {
                     break;
                 }
             };
-            let Some(event) =
-                run.dispatch(event, &mut self.engine, &mut self.tabs, !self.full_agent)
-            else {
+            let Some(event) = run.dispatch(event, &mut self.engine, &mut self.tabs, visible) else {
                 continue;
             };
             match event {

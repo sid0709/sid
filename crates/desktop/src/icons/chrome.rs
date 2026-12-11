@@ -464,10 +464,19 @@ mod tests {
 
     #[test]
     fn the_apps_own_pages_are_told_from_the_web() {
-        for address in ["chrome://extensions/", "sid://extensions", "chrome://extensions/?id=a"] {
+        for address in [
+            "chrome://extensions/",
+            "sid://extensions",
+            "chrome://extensions/?id=a",
+        ] {
             assert!(is_internal_address(address), "{address}");
         }
-        for address in ["https://chromewebstore.google.com/", "about:blank", "sid://", ""] {
+        for address in [
+            "https://chromewebstore.google.com/",
+            "about:blank",
+            "sid://",
+            "",
+        ] {
             assert!(!is_internal_address(address), "{address}");
         }
     }

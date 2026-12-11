@@ -19,7 +19,7 @@ use std::{
 };
 
 use gpui::{App, Global, Timer};
-use tor_host::{Phase, Tor, bundle, discover, release};
+use tor_host::{Phase, Tor, bundle, codesign, discover, release};
 
 use super::{Profiles, WindowProfile, new_browser_window, open_browser};
 use crate::{
@@ -159,8 +159,27 @@ fn own_copies(root: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Sid's own copies, each made runnable on this computer the first time a run of Sid sees it: on a
+/// Mac the bundle's `tor` does not run as it comes (`tor_host::codesign`), and copies installed by
+/// an earlier Sid were never signed again.
+fn runnable_copies(root: &Path) -> Vec<PathBuf> {
+    static PREPARED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+    let copies = own_copies(root);
+    let mut prepared = PREPARED.lock().unwrap_or_else(|error| error.into_inner());
+    for program in &copies {
+        if prepared.contains(program) {
+            continue;
+        }
+        prepared.push(program.clone());
+        if let Err(error) = codesign::prepare(program) {
+            eprintln!("Sid: Tor at {} could not be made to run: {error}", program.display());
+        }
+    }
+    copies
+}
+
 fn refresh_found(cx: &App) {
-    let found = discover::find(&own_copies(&root(cx))).map(|found| {
+    let found = discover::find(&runnable_copies(&root(cx))).map(|found| {
         (
             found.path.display().to_string(),
             format!(
@@ -193,6 +212,7 @@ fn tor_windows(cx: &App) -> usize {
 /// Looks at Tor, the download and the windows: routes the windows once Tor is ready, closes the
 /// way out when it is not, and stops Tor when the last Tor window is gone.
 fn tick(cx: &mut App) {
+    let before = published();
     let runtime = cx.global::<Profiles>().runtime.clone();
     let windows = tor_windows(cx);
     let mut installed = None;
@@ -204,7 +224,13 @@ fn tick(cx: &mut App) {
                     Step::Note(note) => publish(|view| view.install = Install::Working(note)),
                     Step::Done(Ok(version)) => {
                         installed = Some(version.clone());
-                        publish(|view| view.install = Install::Done(version));
+                        publish(|view| {
+                            view.install = Install::Done(version);
+                            // "No Tor to start" is no longer so.
+                            if matches!(view.status, Status::Failed(_)) {
+                                view.status = Status::Off;
+                            }
+                        });
                     }
                     Step::Done(Err(why)) => publish(|view| view.install = Install::Failed(why)),
                 }
@@ -249,6 +275,16 @@ fn tick(cx: &mut App) {
     if installed.is_some() {
         refresh_found(cx);
     }
+    if published() != before {
+        // The bar of each Tor window and Settings > Tor show it.
+        for window in cx
+            .windows()
+            .into_iter()
+            .filter_map(|window| window.downcast::<BrowserWindow>())
+        {
+            let _ = window.update(cx, |browser, _, cx| browser.tor_changed(cx));
+        }
+    }
 }
 
 /// Makes sure Tor runs, for a window about to open. Why not, in words, when it cannot.
@@ -257,9 +293,14 @@ fn ensure_running(cx: &mut App) -> Result<(), String> {
         return Ok(());
     }
     let root = root(cx);
-    let own = own_copies(&root);
-    let found =
-        discover::find(&own).ok_or_else(|| t("Sid has no copy of Tor to start.").to_owned())?;
+    let own = runnable_copies(&root);
+    let found = discover::find(&own).ok_or_else(|| {
+        if own.is_empty() {
+            t("Sid has no copy of Tor to start.").to_owned()
+        } else {
+            t("Sid's copy of Tor does not run on this computer.").to_owned()
+        }
+    })?;
     // A bundle's geoip files are beside its program.
     let geoip = found
         .path
@@ -396,8 +437,11 @@ fn download_and_install(
         )
     })?;
     let _ = send.send(Step::Note(t("Installing")));
-    bundle::install(&bytes, &folder.join(&version))
+    let installed = bundle::install(&bytes, &folder.join(&version))
         .map_err(|error| phrase("The download could not be installed: {}", &[&error]))?;
+    if discover::version_of(&installed.tor).is_none() {
+        return Err(t("Tor was installed but does not run on this computer.").to_owned());
+    }
     Ok(version)
 }
 

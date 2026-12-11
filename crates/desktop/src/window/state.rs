@@ -25,7 +25,7 @@ impl BrowserWindow {
             self.closing = true;
             self.sidebar.cancel_voice();
             self.sidebar
-                .stop(&mut self.engine, &mut self.tabs, "Browser window closed.");
+                .stop_all(&mut self.engine, &mut self.tabs, "Browser window closed.");
             self.runs.stop(&mut self.engine, &mut self.tabs);
             self.stop_scheduled_on_close(cx);
             if let Some(run) = self.full_run.take() {
@@ -43,6 +43,8 @@ impl BrowserWindow {
     }
 
     pub(crate) fn selection_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The agent panel shows the chat of the tab now in front.
+        self.follow_active_chat(cx);
         self.hide_tab_preview(cx);
         self.hide_find();
         self.start_customize = false;

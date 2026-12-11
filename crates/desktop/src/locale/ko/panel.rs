@@ -211,6 +211,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sid’s connection to the task closed." => "작업과의 연결이 끊어졌습니다.",
         "Stopped." => "중지했습니다.",
         "Stopped because the active tab changed." => "활성 탭이 바뀌어서 중지했습니다.",
+        "Stopped because its tab closed." => "탭이 닫혀서 중지했습니다.",
         "Opened" => "열림",
         "Running" => "실행 중",
         "Succeeded" => "성공",

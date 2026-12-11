@@ -6,16 +6,25 @@ use super::{Entry, Event, ask, sources};
 use crate::window::BrowserWindow;
 
 impl BrowserWindow {
+    /// Hears the runs of the window's chats. The panel shows the chat of the tab in front; its run
+    /// sees its page when that page is in front. The runs of other tabs' chats go on out of sight,
+    /// whatever tab the person goes to, and their chats hear them.
     pub(crate) fn poll_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(tab_id) = self.sidebar.run.as_ref().map(|run| run.tab) else {
-            return;
-        };
-        if self.full_agent || self.tabs.active().is_none_or(|tab| tab.id != tab_id) {
-            self.stop_agent(
-                crate::locale::t("Stopped because the active tab changed."),
-                cx,
-            );
-            return;
+        self.follow_active_chat(cx);
+        if let Some(tab_id) = self.sidebar.run.as_ref().map(|run| run.tab) {
+            let visible =
+                !self.full_agent && self.tabs.active().is_some_and(|tab| tab.id == tab_id);
+            self.poll_chat_run(visible, window, cx);
+        }
+        for serial in self.sidebar.parked_runs() {
+            self.with_chat(serial, |browser| browser.poll_chat_run(false, window, cx));
+        }
+    }
+
+    /// Hears the run of the chat on screen, whose page is in front when `visible`.
+    fn poll_chat_run(&mut self, visible: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(run) = &mut self.sidebar.run {
+            run.set_in_background(!visible);
         }
         let mut updated = false;
         while let Some(run) = &mut self.sidebar.run {
@@ -27,7 +36,7 @@ impl BrowserWindow {
                     break;
                 }
             };
-            match run.dispatch(event, &mut self.engine, &mut self.tabs, true) {
+            match run.dispatch(event, &mut self.engine, &mut self.tabs, visible) {
                 None => {}
                 Some(Event::TabChanged) => self.selection_changed(window, cx),
                 Some(Event::TabPreload(tab, address)) => {

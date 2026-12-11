@@ -95,6 +95,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Task Manager" => "작업 관리자",
         // Context menus.
         "Add Folder..." => "폴더 추가...",
+        // The dialog that makes a bookmark folder.
+        "Inside “{}”" => "“{}” 폴더 안에",
+        "At the top of your bookmarks" => "북마크 맨 위에",
         "Add to Dictionary" => "사전에 추가",
         "No Spelling Suggestions" => "추천 단어 없음",
         "Add Page..." => "페이지 추가...",

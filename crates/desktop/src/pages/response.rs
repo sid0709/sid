@@ -55,7 +55,9 @@ impl Pages {
                     // The shortcut recorder asks the engine to give it the next chord pressed, which
                     // a page cannot see for itself (`engine_cef::record_next_shortcut`).
                     if action == "record-shortcut" {
-                        engine_cef::record_next_shortcut(form_value(&form).as_deref() == Some("on"));
+                        engine_cef::record_next_shortcut(
+                            form_value(&form).as_deref() == Some("on"),
+                        );
                         return unchanged();
                     }
                     if action == "drag-download" {

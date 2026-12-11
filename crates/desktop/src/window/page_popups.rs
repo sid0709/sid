@@ -35,12 +35,12 @@ impl BrowserWindow {
         {
             return;
         }
-        let followed = (self.sidebar.follows_popup(opener)
+        // A run's page, in front or out of sight, goes where its popup would have.
+        let followed = self.sidebar.follows_popup(opener)
             || self
                 .full_run
                 .as_ref()
-                .is_some_and(|run| run.follows_popup(opener)))
-            && self.tabs.active().is_some_and(|active| active.id == opener);
+                .is_some_and(|run| run.follows_popup(opener));
         if followed {
             self.engine.refuse_popup(tab);
             if let Some(address) = browser_core::web_address(&address) {

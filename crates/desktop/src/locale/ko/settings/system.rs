@@ -131,18 +131,27 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Print" => "인쇄",
         "Reset every keyboard shortcut?" => "모든 단축키를 초기화할까요?",
         "Reset all shortcuts" => "모든 단축키 초기화",
-        "Click a shortcut, then press the keys you want. Sid says when they are already used. Changes take effect when Sid starts again, in pages too." => {
-            "단축키를 클릭한 다음 원하는 키를 누르세요. 이미 사용 중인 키는 Sid가 알려 줍니다. 변경 사항은 Sid를 다시 시작하면 적용되며, 페이지 안에서도 적용됩니다."
+        "Press Change, then the keys you want. Changes take effect when Sid starts again, in pages too." => {
+            "변경을 누른 뒤 원하는 키를 누르세요. 변경 사항은 Sid를 다시 시작하면 적용되며, 페이지 안에서도 적용됩니다."
         }
-        "Press the new keys…" => "새 단축키를 누르세요…",
+        "Changed from {}" => "{}에서 변경됨",
+        "Shortcut for {}" => "{} 단축키",
+        "Press the keys you want. Sid holds them here, so they do nothing else while this is open." => {
+            "원하는 키를 누르세요. 이 창이 열려 있는 동안 누른 키는 다른 동작을 하지 않습니다."
+        }
+        "Listening for keys…" => "키 입력을 기다리는 중…",
+        "Default shortcut" => "기본 단축키",
+        "Keys the system keeps for itself never reach Sid." => {
+            "시스템이 직접 쓰는 키는 Sid에 전달되지 않습니다."
+        }
         "Hold Command, Control or Option with a key, or use a function key." => {
             "Command, Control 또는 Option 키와 함께 누르거나 기능 키를 사용하세요."
         }
         "Already used by {}." => "이미 {}에 사용 중입니다.",
         "This is the default." => "기본 단축키입니다.",
-        "Press Set to use these keys." => "이 키를 쓰려면 ‘지정’을 누르세요.",
+        "This is the shortcut now." => "지금 쓰고 있는 단축키입니다.",
+        "Press Save to use these keys." => "이 키를 쓰려면 ‘저장’을 누르세요.",
         "Sid cannot use this key." => "Sid에서 사용할 수 없는 키입니다.",
-        "Default: {}" => "기본값: {}",
         "“{}” is already used by {}." => "“{}” 단축키는 이미 {}에 사용 중입니다.",
         "Focus the address bar" => "주소창 선택",
         "Fill the page" => "페이지 자동 완성",

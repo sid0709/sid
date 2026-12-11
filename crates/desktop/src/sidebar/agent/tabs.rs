@@ -182,7 +182,17 @@ impl Run {
         tabs: &mut Tabs,
     ) -> Option<Event> {
         let previous = self.tab;
+        // Out of sight, the run moves among its own tabs without bringing one to the front.
+        let front = self
+            .in_background
+            .then(|| tabs.active().map(|tab| tab.id))
+            .flatten();
         let result = self.change_run_tabs(kind, engine, tabs);
+        if let Some(front) = front
+            && tabs.active().is_none_or(|tab| tab.id != front)
+        {
+            tabs.activate_any(front);
+        }
         match result {
             Ok((tab, event)) => {
                 if tab != previous {

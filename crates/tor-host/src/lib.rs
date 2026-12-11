@@ -13,11 +13,13 @@
 //! * `openpgp`: reads just enough OpenPGP to check a detached RSA signature against a pinned key.
 //! * `release`: where the official bundle is, which file is ours, and the check of a download.
 //! * `bundle`: unpacks a checked download into a folder of Sid's own.
+//! * `codesign`: signs a checked bundle's program again where a Mac would not run it as it comes.
 
 #![forbid(unsafe_code)]
 
 pub mod bootstrap;
 pub mod bundle;
+pub mod codesign;
 pub mod control;
 pub mod discover;
 pub mod openpgp;

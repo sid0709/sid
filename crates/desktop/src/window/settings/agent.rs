@@ -8,7 +8,7 @@ use crate::{agent_settings::AgentHub, pages::AgentRequest, window::BrowserWindow
 impl BrowserWindow {
     /// Whether a run is on in this window, in the panel or in the Full Agent.
     pub(crate) fn agent_running(&self) -> bool {
-        self.full_run.is_some() || self.sidebar.has_run()
+        self.full_run.is_some() || self.sidebar.any_task()
     }
 
     pub(crate) fn sync_agent_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {

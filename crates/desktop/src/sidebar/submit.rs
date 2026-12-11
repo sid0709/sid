@@ -8,6 +8,8 @@ impl BrowserWindow {
     }
 
     pub(crate) fn submit_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // What is sent goes to the chat of the tab in front.
+        self.follow_active_chat(cx);
         let text = self.sidebar.input.read(cx).text().trim().to_owned();
         if text.is_empty() || self.sidebar.selection.is_some() || !self.uses_ai() {
             return;
@@ -48,6 +50,7 @@ impl BrowserWindow {
 
     /// Sends a task that waited for a model key.
     pub(super) fn start_waiting_task(&mut self, task: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow_active_chat(cx);
         if self.sidebar.has_run() || self.full_run.is_some() {
             return;
         }

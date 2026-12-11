@@ -1,5 +1,6 @@
 mod address_actions;
 mod agent;
+mod agent_pages;
 mod ai_groups;
 mod ai_switch;
 mod annotations;

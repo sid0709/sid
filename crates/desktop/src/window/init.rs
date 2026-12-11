@@ -206,7 +206,7 @@ impl BrowserWindow {
         )
         .detach();
         cx.observe(&browser.popup_input, |view, _, cx| {
-            if view.popup == Some(Popup::TabSearch) {
+            if matches!(view.popup, Some(Popup::TabSearch | Popup::AddFolder(_))) {
                 cx.notify();
             }
         })

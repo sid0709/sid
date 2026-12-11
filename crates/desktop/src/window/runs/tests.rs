@@ -2,10 +2,12 @@ use super::*;
 
 #[test]
 fn scheduled_and_foreground_runs_use_the_same_three_slots() {
-    assert!(in_use(2, 0, false) < MAX_ACTIVE);
-    assert_eq!(in_use(2, 1, false), MAX_ACTIVE);
-    assert_eq!(in_use(0, 3, false), MAX_ACTIVE);
-    assert_eq!(in_use(1, 1, true), MAX_ACTIVE);
+    assert!(in_use(2, 0, 0) < MAX_ACTIVE);
+    assert_eq!(in_use(2, 1, 0), MAX_ACTIVE);
+    assert_eq!(in_use(0, 3, 0), MAX_ACTIVE);
+    assert_eq!(in_use(1, 1, 1), MAX_ACTIVE);
+    // Chats of two tabs, each with a run going on, take two slots.
+    assert_eq!(in_use(1, 0, 2), MAX_ACTIVE);
 }
 
 #[test]

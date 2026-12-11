@@ -1,5 +1,6 @@
 mod bookmark_editor;
 mod context;
+pub(crate) mod folder_dialog;
 mod lasso;
 mod menus;
 mod openers;
@@ -62,7 +63,8 @@ pub(crate) enum Popup {
     BookmarkItem(usize, Option<usize>),
     MoveBookmark(usize, Option<usize>),
     RenameBookmark(usize, Option<usize>),
-    AddFolder,
+    /// Makes a bookmark folder: inside the top-level folder at this index, or at the top.
+    AddFolder(Option<usize>),
     AddFavorite,
     AddWorkspace,
     /// Renames the workspace at this place in the list.
@@ -202,7 +204,10 @@ pub(crate) fn panel(
                 bookmarks::destinations(browser, index, child, palette, cx)
             }
             Popup::RenameBookmark(..) => input(browser, "Rename Bookmark", "Save", palette, cx),
-            Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
+            // Drawn as a dialog of its own (`folder_dialog`); this is what a panel would show.
+            Popup::AddFolder(_) => {
+                input(browser, "New Bookmark Folder", "Create Folder", palette, cx)
+            }
             Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
             Popup::RenameWorkspace(_) => {
                 input(browser, "Rename Workspace", "Rename Workspace", palette, cx)

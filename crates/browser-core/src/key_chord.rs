@@ -117,7 +117,9 @@ fn code(key: &str) -> Option<i32> {
 /// The name of a virtual-key code in the keymap's writing: the inverse of `code`.
 fn key_name(code: i32) -> Option<String> {
     let named = match code {
-        0x41..=0x5a | 0x30..=0x39 => return char::from_u32(code as u32).map(|c| c.to_ascii_lowercase().to_string()),
+        0x41..=0x5a | 0x30..=0x39 => {
+            return char::from_u32(code as u32).map(|c| c.to_ascii_lowercase().to_string());
+        }
         0xbc => ",",
         0xbe => ".",
         0xbd => "-",
@@ -349,7 +351,15 @@ mod tests {
 
     #[test]
     fn chords_write_one_way_and_read_back() {
-        for text in ["cmd-shift-y", "ctrl-alt-5", "f6", "alt--", "ctrl-,", "cmd-pageup", "ctrl-\\"] {
+        for text in [
+            "cmd-shift-y",
+            "ctrl-alt-5",
+            "f6",
+            "alt--",
+            "ctrl-,",
+            "cmd-pageup",
+            "ctrl-\\",
+        ] {
             let chord = KeyChord::parse(text).unwrap();
             let written = chord.canonical().unwrap();
             assert_eq!(KeyChord::parse(&written), Some(chord), "{text}");

@@ -245,6 +245,16 @@ impl BrowserWindow {
                         cx,
                     )
                     .into_any_element()
+                } else if let popup::Popup::AddFolder(parent) = popup {
+                    popup::folder_dialog::overlay(
+                        self,
+                        parent,
+                        (width, size.height.to_f64() as f32),
+                        palette,
+                        window,
+                        cx,
+                    )
+                    .into_any_element()
                 } else {
                     page_overlay(
                         self,

@@ -164,120 +164,123 @@ onSettingsContent(root => {
   }
 });
 
-// Keyboard shortcuts are chosen by pressing them. The browser takes the keys it binds before a page
-// sees them, so the page asks it to hand over the next chord (record-shortcut) and the browser
-// gives the chord back as `window.sidShortcutRecorded` (see key_record.rs).
+// Keyboard shortcuts are changed in a dialog. A page cannot see the keys the browser binds (⌘T,
+// ⌘W...), so while the dialog is open the browser holds every key pressed in this page and hands
+// each chord to `window.sidShortcutRecorded` (see key_record.rs). The dialog shows the chord, says
+// what already has it, and keeps it only when Save is pressed; Escape cancels, Enter saves.
 const isMac = /Mac/.test(navigator.platform);
-function prettyChord(keys) {
+function keyParts(keys) {
   let rest = keys;
-  const marks = [];
+  const parts = [];
   for (let found = /^(ctrl|alt|shift|cmd)-/.exec(rest); found; found = /^(ctrl|alt|shift|cmd)-/.exec(rest)) {
     const word = found[1];
-    marks.push(isMac ? {ctrl: '⌃', alt: '⌥', shift: '⇧', cmd: '⌘'}[word] : {ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', cmd: 'Win'}[word]);
+    parts.push(isMac ? {ctrl: '⌃', alt: '⌥', shift: '⇧', cmd: '⌘'}[word] : {ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', cmd: 'Win'}[word]);
     rest = rest.slice(found[0].length);
   }
   const named = {escape: 'Esc', enter: 'Enter', backspace: 'Backspace', delete: 'Delete', pageup: 'Page Up', pagedown: 'Page Down', left: '←', right: '→', up: '↑', down: '↓'};
-  marks.push(named[rest] ?? (rest.length === 1 ? rest.toUpperCase() : rest[0].toUpperCase() + rest.slice(1)));
-  return marks.join(isMac ? '' : '+');
+  if (rest) parts.push(named[rest] ?? (rest.length === 1 ? rest.toUpperCase() : rest[0].toUpperCase() + rest.slice(1)));
+  return parts;
+}
+function showKeys(holder, keys) {
+  holder.replaceChildren(...keyParts(keys).map(part => {
+    const cap = document.createElement('kbd');
+    cap.className = 'keycap';
+    cap.textContent = part;
+    return cap;
+  }));
 }
 
-onSettingsContent(root => {
-  const holder = root.querySelector('[data-shortcut-taken]');
-  if (!holder) return;
-  const taken = JSON.parse(holder.dataset.shortcutTaken);
-  const say = name => holder.dataset['msg' + name[0].toUpperCase() + name.slice(1)] ?? '';
-  let recording = null;
+// One dialog for every command; its buttons and the page's Change buttons are found when pressed,
+// so that the page drawn again in place (inplace.js) keeps working without setting them up again.
+const shortcutDialog = () => document.querySelector('[data-shortcut-dialog]');
+let shortcutFor = null;
+function shortcutRecord(on) {
+  const token = shortcutDialog()?.querySelector('input[name="sid_form_token"]')?.value;
+  if (!token) return;
+  fetch('sid://settings/apply/record-shortcut', {
+    method: 'POST',
+    body: new URLSearchParams({value: on ? 'on' : 'off', sid_form_token: token}),
+  }).catch(() => {});
+}
+function shortcutSay(dialog, name) {
+  return dialog.dataset['msg' + name[0].toUpperCase() + name.slice(1)] ?? '';
+}
+function shortcutState(dialog, name, message = '') {
+  dialog.querySelector('[data-shortcut-stage]').dataset.state = name;
+  const status = dialog.querySelector('[data-shortcut-status]');
+  status.dataset.state = name;
+  status.textContent = message;
+}
+function openShortcut(button) {
+  const dialog = shortcutDialog();
+  if (!dialog) return;
+  shortcutFor = {...button.dataset};
+  dialog.querySelector('[data-shortcut-title]').textContent = shortcutSay(dialog, 'title').replace('{}', shortcutFor.label);
+  showKeys(dialog.querySelector('[data-shortcut-preview]'), shortcutFor.current);
+  showKeys(dialog.querySelector('[data-shortcut-default-keys]'), shortcutFor.default);
+  dialog.querySelector('[data-shortcut-reset]').hidden = shortcutFor.current === shortcutFor.default;
+  const form = dialog.querySelector('form');
+  form.elements.name.value = shortcutFor.command;
+  form.elements.keys.value = '';
+  dialog.querySelector('[data-shortcut-save]').disabled = true;
+  shortcutState(dialog, 'listening');
+  dialog.showModal();
+  shortcutRecord(true);
+}
+function closeShortcut() {
+  if (!shortcutFor) return;
+  shortcutFor = null;
+  shortcutRecord(false);
+  const dialog = shortcutDialog();
+  if (dialog?.open) dialog.close();
+}
+function saveShortcut(keys) {
+  const dialog = shortcutDialog();
+  if (!dialog || !shortcutFor) return;
+  const form = dialog.querySelector('form');
+  form.elements.keys.value = keys;
+  closeShortcut();
+  form.requestSubmit();
+}
 
-  const request = (button, on) => {
-    const token = button.closest('.row').querySelector('input[name="sid_form_token"]')?.value;
-    if (!token) return;
-    fetch('sid://settings/apply/record-shortcut', {
-      method: 'POST',
-      body: new URLSearchParams({value: on ? 'on' : 'off', sid_form_token: token}),
-    }).catch(() => {});
-  };
-  const show = (button, note, state = '') => {
-    const row = button.closest('.row');
-    row.querySelector('[data-shortcut-note]').textContent = note;
-    row.querySelector('[data-shortcut-note]').dataset.state = state;
-  };
-  const finish = (button, ask) => {
-    if (recording !== button) return;
-    recording = null;
-    button.setAttribute('aria-pressed', 'false');
-    if (ask) request(button, false);
-  };
-
-  for (const button of root.querySelectorAll('[data-shortcut-capture]')) {
-    const form = button.form;
-    const set = form.querySelector('button[type="submit"]');
-    const value = form.elements.keys;
-    set.disabled = true;
-    button.addEventListener('click', () => {
-      if (recording === button) {
-        finish(button, true);
-        button.textContent = prettyChord(button.dataset.shown ?? button.dataset.current);
-        show(button, '');
-        return;
-      }
-      if (recording) finish(recording, true);
-      recording = button;
-      button.setAttribute('aria-pressed', 'true');
-      button.textContent = say('press');
-      show(button, '');
-      request(button, true);
-    });
-    button.addEventListener('blur', () => {
-      if (recording !== button) return;
-      finish(button, true);
-      button.textContent = prettyChord(button.dataset.shown ?? button.dataset.current);
-    });
-    form.querySelector('[data-shortcut-default]')?.addEventListener('click', () => {
-      value.value = '';
-      form.requestSubmit();
-    });
-  }
-
-  window.sidShortcutRecorded = ({keys, usable}) => {
-    const button = recording;
-    if (!button) return;
-    finish(button, false);
-    const form = button.form;
-    const set = form.querySelector('button[type="submit"]');
-    const shown = button.dataset.shown ?? button.dataset.current;
-    // Escape on its own leaves the shortcut as it was.
-    if (keys === 'escape') {
-      button.textContent = prettyChord(shown);
-      show(button, '');
-      return;
-    }
-    if (!keys) {
-      button.textContent = prettyChord(shown);
-      set.disabled = true;
-      show(button, say('unknown'), 'unknown');
-      return;
-    }
-    button.textContent = prettyChord(keys);
-    if (!usable) {
-      set.disabled = true;
-      show(button, say('need'), 'need');
-      return;
-    }
-    const owner = taken.find(([chord, , command]) => chord === keys && command !== button.dataset.command);
-    if (owner) {
-      set.disabled = true;
-      show(button, say('taken').replace('{}', owner[1]), 'taken');
-      return;
-    }
-    button.dataset.shown = keys;
-    // The command's own default is stored as no choice at all.
-    form.elements.keys.value = keys === button.dataset.default ? '' : keys;
-    set.disabled = keys === button.dataset.current;
-    const isDefault = keys === button.dataset.default;
-    show(button, isDefault ? say('default') : say('ready'), isDefault ? 'default' : 'ready');
-  };
-  settingsLife.signal.addEventListener('abort', () => {
-    if (recording) request(recording, false);
-    delete window.sidShortcutRecorded;
-  });
+document.addEventListener('click', event => {
+  const change = event.target.closest('[data-shortcut-change]');
+  if (change) openShortcut(change);
+  else if (event.target.closest('[data-shortcut-cancel]')) closeShortcut();
+  else if (event.target.closest('[data-shortcut-reset]')) saveShortcut('');
 });
+// The dialog closed some other way (Escape while the browser was not holding the keys, or the page
+// drawn again): the keys are the page's again. `close` does not bubble.
+document.addEventListener('close', event => {
+  if (event.target.matches?.('[data-shortcut-dialog]')) closeShortcut();
+}, true);
+document.addEventListener('submit', event => {
+  if (event.target.closest('[data-shortcut-dialog]')) closeShortcut();
+}, true);
+addEventListener('pagehide', closeShortcut);
+
+window.sidShortcutRecorded = ({keys, usable}) => {
+  const dialog = shortcutDialog();
+  if (!shortcutFor || !dialog?.open) return;
+  const save = dialog.querySelector('[data-shortcut-save]');
+  const form = dialog.querySelector('form');
+  if (keys === 'escape') { closeShortcut(); return; }
+  if (keys === 'enter') {
+    if (!save.disabled) saveShortcut(form.elements.keys.value);
+    return;
+  }
+  if (!keys) { shortcutState(dialog, 'unknown', shortcutSay(dialog, 'unknown')); return; }
+  showKeys(dialog.querySelector('[data-shortcut-preview]'), keys);
+  save.disabled = true;
+  if (!usable) { shortcutState(dialog, 'need', shortcutSay(dialog, 'need')); return; }
+  if (keys === shortcutFor.current) { shortcutState(dialog, 'current', shortcutSay(dialog, 'current')); return; }
+  // The keys in use as the page was last drawn.
+  const taken = JSON.parse(dialog.dataset.shortcutTaken);
+  const owner = taken.find(([chord, , name]) => chord === keys && name !== shortcutFor.command);
+  if (owner) { shortcutState(dialog, 'taken', shortcutSay(dialog, 'taken').replace('{}', owner[1])); return; }
+  // The command's own default is kept as no choice at all.
+  form.elements.keys.value = keys === shortcutFor.default ? '' : keys;
+  save.disabled = false;
+  if (keys === shortcutFor.default) shortcutState(dialog, 'default', shortcutSay(dialog, 'default'));
+  else shortcutState(dialog, 'ready', shortcutSay(dialog, 'ready'));
+};

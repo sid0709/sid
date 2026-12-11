@@ -44,7 +44,7 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
-        if self.full_run.is_some() || self.sidebar.has_run() || self.runs.has_background() {
+        if self.full_run.is_some() || self.sidebar.any_task() || self.runs.has_background() {
             let _ = self.engine.take_completed_downloads();
         } else if window.is_window_active() && !self.full_agent {
             let (show, files) = self.engine.take_completed_downloads();
@@ -105,13 +105,13 @@ impl BrowserWindow {
                         || self.scheduled_popup(source, None, &address)
                     {
                         // A background run's page opened it: handled there.
-                    } else if (self.sidebar.follows_popup(source)
+                    } else if self.sidebar.follows_popup(source)
                         || self
                             .full_run
                             .as_ref()
-                            .is_some_and(|run| run.follows_popup(source)))
-                        && self.tabs.active().is_some_and(|tab| tab.id == source)
+                            .is_some_and(|run| run.follows_popup(source))
                     {
+                        // A run's page, in front or out of sight, goes there itself.
                         self.engine
                             .command(source, NavigationCommand::Load(address));
                     } else {
@@ -265,6 +265,7 @@ impl BrowserWindow {
         ];
         self.park_scheduled(window, &shown);
         self.park_parallel_runs(window, &shown);
+        self.park_agent_runs(window, &shown);
         if hide_primary {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
@@ -296,40 +297,17 @@ impl BrowserWindow {
         }
         self.sync_split(window);
         self.sync_devtools(window, cx);
-        if self.full_agent
-            && let (Some(run), Some(tab), Ok(parent)) = (
-                &self.full_run,
-                self.tabs.active(),
-                HasWindowHandle::window_handle(window),
-            )
-            && run.tab == tab.id
-            && (tab.address != NEW_TAB || self.engine.has_page(tab.id))
-        {
-            let viewport = self.viewport.bounds().unwrap_or_else(|| {
-                let size = window.viewport_size();
-                Viewport {
-                    x: 0,
-                    y: 0,
-                    width: (size.width.to_f64() as i32).max(1),
-                    height: (size.height.to_f64() as i32).max(1),
-                    scale: window.scale_factor(),
-                }
-            });
-            if let Err(error) =
-                self.engine
-                    .prepare_background(tab.id, &tab.address, parent, viewport)
-            {
-                self.finish_full_agent(Err(error.to_string()), window, cx);
-            }
+        if let Some(error) = self.park_full_run(window, &shown) {
+            self.finish_full_agent(Err(error), window, cx);
         }
-        let full = self
-            .full_run
-            .as_ref()
-            .filter(|_| self.full_agent)
-            .map(|run| run.tab);
+        // The pages of runs that are not in front keep painting out of sight; a page that is
+        // shown again left the background when it was shown.
+        let full = self.full_run.as_ref().map(|run| run.tab);
+        let agent_pages = self.sidebar.run_pages();
         let runs = &self.runs;
-        self.engine
-            .retain_background(|tab| Some(tab) == full || runs.owns(tab));
+        self.engine.retain_background(|tab| {
+            Some(tab) == full || runs.owns(tab) || agent_pages.contains(&tab)
+        });
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {

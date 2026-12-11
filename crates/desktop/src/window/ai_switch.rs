@@ -10,8 +10,8 @@ impl BrowserWindow {
         if self.uses_ai() || self.kind.is_private() {
             return;
         }
-        if self.sidebar.has_run() {
-            self.stop_agent("Stopped: AI features are off for this profile.", cx);
+        if self.sidebar.any_task() {
+            self.stop_every_agent("Stopped: AI features are off for this profile.", cx);
         }
         if self.full_run.is_some() {
             self.finish_full_agent(Err("Stopped.".into()), window, cx);

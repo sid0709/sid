@@ -38,6 +38,7 @@ mod schedules;
 mod search;
 mod sections;
 mod shields;
+mod shortcuts;
 mod start_page;
 mod system;
 mod tasks;

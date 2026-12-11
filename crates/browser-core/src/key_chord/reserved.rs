@@ -36,8 +36,16 @@ pub const RESERVED: [Reserved; 42] = [
     reserved("Quit", "{p}-q", None),
     reserved("Task Manager", "shift-escape", None),
     reserved("Caret browsing", "f7", None),
-    reserved("Show Tabs Vertically or Horizontally", "ctrl-cmd-s", Some(true)),
-    reserved("Show Tabs Vertically or Horizontally", "ctrl-shift-s", Some(false)),
+    reserved(
+        "Show Tabs Vertically or Horizontally",
+        "ctrl-cmd-s",
+        Some(true),
+    ),
+    reserved(
+        "Show Tabs Vertically or Horizontally",
+        "ctrl-shift-s",
+        Some(false),
+    ),
     reserved("Developer Tools", "alt-cmd-i", Some(true)),
     reserved("JavaScript Console", "alt-cmd-j", Some(true)),
     reserved("Inspect Elements", "alt-cmd-c", Some(true)),
@@ -84,8 +92,12 @@ pub fn taken_keys(
             taken.push((text, command.label, Some(command.name)));
         }
     }
-    for key in RESERVED.iter().filter(|key| key.mac.is_none_or(|only| only == mac)) {
-        if let Some(text) = KeyChord::parse_any(&key.keys(mac)).and_then(|chord| chord.canonical()) {
+    for key in RESERVED
+        .iter()
+        .filter(|key| key.mac.is_none_or(|only| only == mac))
+    {
+        if let Some(text) = KeyChord::parse_any(&key.keys(mac)).and_then(|chord| chord.canonical())
+        {
             taken.push((text, key.label, None));
         }
     }
@@ -116,11 +128,18 @@ mod tests {
         let none = BTreeMap::new();
         for mac in [true, false] {
             for key in &RESERVED {
-                assert!(KeyChord::parse_any(&key.keys(mac)).is_some(), "{}", key.keys);
+                assert!(
+                    KeyChord::parse_any(&key.keys(mac)).is_some(),
+                    "{}",
+                    key.keys
+                );
             }
             let taken = taken_keys(&none, mac);
             for command in &REMAPPABLE {
-                let default = KeyChord::parse(&command.default_keys(mac)).unwrap().canonical().unwrap();
+                let default = KeyChord::parse(&command.default_keys(mac))
+                    .unwrap()
+                    .canonical()
+                    .unwrap();
                 let owners: Vec<_> = taken.iter().filter(|(text, ..)| *text == default).collect();
                 assert_eq!(owners.len(), 1, "{} shares its default keys", command.name);
             }
@@ -131,18 +150,33 @@ mod tests {
     fn a_chord_that_belongs_to_another_command_is_named() {
         let mut chosen = BTreeMap::new();
         // Another changeable command's default, a key of Sid's, a key of editing.
-        assert_eq!(taken_by("close-tab", "cmd-t", &chosen, true), Some("New Tab"));
-        assert_eq!(taken_by("close-tab", "cmd-l", &chosen, true), Some("Focus the address bar"));
-        assert_eq!(taken_by("close-tab", "ctrl-c", &chosen, false), Some("Copy"));
+        assert_eq!(
+            taken_by("close-tab", "cmd-t", &chosen, true),
+            Some("New Tab")
+        );
+        assert_eq!(
+            taken_by("close-tab", "cmd-l", &chosen, true),
+            Some("Focus the address bar")
+        );
+        assert_eq!(
+            taken_by("close-tab", "ctrl-c", &chosen, false),
+            Some("Copy")
+        );
         // Its own keys and its default are not a conflict, and nor are keys no one has.
         assert_eq!(taken_by("new-tab", "cmd-t", &chosen, true), None);
         assert_eq!(taken_by("new-tab", "cmd-shift-y", &chosen, true), None);
         // A default that was moved away is free; the keys it moved to are not.
         chosen.insert("new-tab".into(), "cmd-shift-y".into());
         assert_eq!(taken_by("close-tab", "cmd-t", &chosen, true), None);
-        assert_eq!(taken_by("close-tab", "shift-cmd-y", &chosen, true), Some("New Tab"));
+        assert_eq!(
+            taken_by("close-tab", "shift-cmd-y", &chosen, true),
+            Some("New Tab")
+        );
         // The Mac's own keys do not bind the other systems.
         assert_eq!(taken_by("close-tab", "alt-cmd-i", &chosen, false), None);
-        assert_eq!(taken_by("close-tab", "alt-cmd-i", &chosen, true), Some("Developer Tools"));
+        assert_eq!(
+            taken_by("close-tab", "alt-cmd-i", &chosen, true),
+            Some("Developer Tools")
+        );
     }
 }
