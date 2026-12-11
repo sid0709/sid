@@ -55,6 +55,7 @@ pub use omnibox::{
     search_address, web_address,
 };
 pub use preferences::AccountPreferences;
+pub use preferences::AskAnywhere;
 pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
     AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DiaryEntry,

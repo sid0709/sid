@@ -31,6 +31,9 @@ pub(super) async fn poll_engine(
         }
         // CEF may deliver AppKit callbacks while pumping, outside the GPUI borrow.
         pump.run();
+        if super::ask_anywhere::pressed() {
+            let _ = cx.update(super::ask_anywhere::toggle);
+        }
         // An address of Sid's own that a launcher of a web app hands over (macOS) is the app to
         // open and its profile; the rest are links to open as tabs.
         let mut apps = Vec::new();

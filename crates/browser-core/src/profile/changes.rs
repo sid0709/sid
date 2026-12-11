@@ -101,6 +101,7 @@ impl Profile {
             preferences.agent.routines,
             preferences.warn_on_quit,
             preferences.quit_at_once,
+            preferences.ask_anywhere,
             preferences.auto_check_updates,
             preferences.default_browser_dismissed,
             preferences.autofill.logins,

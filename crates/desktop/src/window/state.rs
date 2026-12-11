@@ -113,6 +113,12 @@ impl BrowserWindow {
 
     /// Whether the window offers AI features: not in a private window, and not when the
     /// profile turned them off.
+    /// Whether a question asked from any app may go to this window's agent panel: a regular window
+    /// that uses AI, not one that closes (`app::ask_anywhere`).
+    pub(crate) fn takes_questions_from_anywhere(&self) -> bool {
+        !self.kind.is_private() && self.web_app.is_none() && !self.closing && self.uses_ai()
+    }
+
     pub(crate) fn uses_ai(&self) -> bool {
         !self.kind.is_private()
             && !self.profile.preferences.ai_off

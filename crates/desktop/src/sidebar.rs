@@ -6,6 +6,7 @@ mod conversations;
 mod copy;
 mod draft;
 mod events;
+mod glance;
 mod key_card;
 mod logs;
 mod saved;
@@ -26,6 +27,7 @@ use sid_harness::run::Question;
 use crate::{address_bar::AddressBar, agent_settings::AgentHub, window::BrowserWindow};
 
 use agent::{Chat, Command, Event, Run};
+pub(crate) use glance::Glance;
 use draft::Draft;
 
 /// What the empty field asks for, and while a run is on.

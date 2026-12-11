@@ -2,6 +2,7 @@
 
 mod account;
 mod aliases;
+mod ask_anywhere;
 mod copy_and_time;
 mod crash_reports;
 mod devtools;
@@ -354,7 +355,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| copy_and_time::word(english))
                 .or_else(|| downloads::word(english))
                 .or_else(|| gestures::word(english))
-                .or_else(|| run_history::word(english));
+                .or_else(|| run_history::word(english))
+                .or_else(|| ask_anywhere::word(english));
         }
     })
 }

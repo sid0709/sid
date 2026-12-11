@@ -288,6 +288,15 @@ impl BrowserWindow {
         self.close_panel_for_page_press(window, cx);
         self.check_private_lock(cx);
         self.poll_tab_overview(window, cx);
+        // The window in front says which keys ask Sid from any app.
+        if window.is_window_active() && !self.kind.is_private() {
+            let keys = if self.uses_ai() {
+                self.profile.preferences.ask_anywhere
+            } else {
+                browser_core::AskAnywhere::Off
+            };
+            crate::app::ask_anywhere::want(keys, cx);
+        }
         let hide_primary = self.full_agent
             || self.tab_overview.is_open()
             || self.private_lock.locked()

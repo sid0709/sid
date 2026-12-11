@@ -130,6 +130,12 @@ impl PageSnapshot {
                 };
                 prefs.auto_check_updates = enabled;
             }
+            "ask-anywhere" => {
+                let Some(keys) = browser_core::AskAnywhere::from_key(value) else {
+                    return false;
+                };
+                prefs.ask_anywhere = keys;
+            }
             "hold-to-quit" => {
                 let Some(enabled) = toggle(value) else {
                     return false;

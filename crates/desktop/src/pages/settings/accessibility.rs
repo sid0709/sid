@@ -68,5 +68,33 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         "Panels and tabs appear without sliding, and the start page does not spin. Sid also follows your system’s Reduce motion setting.",
         &switch("reduce-motion", BACK, "Reduce motion", snap.reduce_motion),
     ));
-    caret + &focus + &motion + &super::shortcuts::keyboard_shortcuts() + &card(&links)
+    caret
+        + &focus
+        + &motion
+        + &ask_anywhere(snap)
+        + &super::shortcuts::keyboard_shortcuts()
+        + &card(&links)
+}
+
+/// The keys that ask Sid from any app (macOS only, and only where the agent is on).
+fn ask_anywhere(snap: &PageSnapshot) -> String {
+    if !cfg!(target_os = "macos") || snap.preferences.ai_off || snap.guest {
+        return String::new();
+    }
+    let choices: Vec<(&str, &str)> = browser_core::AskAnywhere::CHOICES
+        .iter()
+        .map(|choice| (choice.key(), choice.label()))
+        .collect();
+    card(&row(
+        "Ask Sid from any app",
+        "Press these keys in any app to open a small box, ask a question and read the answer there. It runs in the agent panel of your Sid window, which stays behind.",
+        &segment(
+            "ask-anywhere",
+            BACK,
+            "Ask Sid from any app",
+            &choices,
+            snap.preferences.ask_anywhere.key(),
+            false,
+        ),
+    ))
 }
