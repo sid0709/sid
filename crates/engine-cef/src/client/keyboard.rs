@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::{PoisonError, RwLock};
 
 use browser_core::{BrowserShortcut, EngineEvent, KeyChord};
 use cef::{
@@ -51,19 +51,23 @@ pub(crate) fn forwarded_from_devtools(shortcut: BrowserShortcut) -> bool {
     )
 }
 
-/// The keys the person chose for commands, set once at launch.
-static CUSTOM: OnceLock<Vec<(KeyChord, BrowserShortcut)>> = OnceLock::new();
+/// The keys the person chose for commands: set at launch, and again whenever they change in
+/// Settings, so that a page follows the change at once.
+static CUSTOM: RwLock<Vec<(KeyChord, BrowserShortcut)>> = RwLock::new(Vec::new());
 
-/// Sets the person's keys for commands in pages until Sid quits. A changed command no longer
+/// Sets the person's keys for commands in pages, from now on. A changed command no longer
 /// answers its default keys there.
 pub fn set_custom_shortcuts(custom: Vec<(KeyChord, BrowserShortcut)>) {
-    let _ = CUSTOM.set(custom);
+    *CUSTOM.write().unwrap_or_else(PoisonError::into_inner) = custom;
 }
 
 /// The command the person's own keys give, or `None` when the press is not one of them, and
 /// whether the default command of this press was moved to other keys.
 fn custom(event: &KeyEvent, default: Option<BrowserShortcut>) -> Option<Option<BrowserShortcut>> {
-    let custom = CUSTOM.get()?;
+    let custom = CUSTOM.read().unwrap_or_else(PoisonError::into_inner);
+    if custom.is_empty() {
+        return None;
+    }
     let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
     let pressed = KeyChord {
         code: event.windows_key_code,
@@ -94,6 +98,9 @@ wrap_keyboard_handler! {
             _is_keyboard_shortcut: Option<&mut i32>,
         ) -> i32 {
             let (Some(browser), Some(event)) = (browser, event) else { return 0 };
+            if let Some(taken) = recording(browser, event) {
+                return taken;
+            }
             let loading = browser.is_loading() == 1;
             let default = shortcut(event, loading, cfg!(target_os = "macos"));
             let chosen = if matches!(event.type_, KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN) {
@@ -130,6 +137,36 @@ wrap_keyboard_handler! {
                 Editing::Redo => frame.redo(),
             }
             1
+        }
+    }
+}
+
+/// While Settings records a shortcut (`key_record.rs`), the chord pressed goes to the page as
+/// text and is not run. `Some(1)` when the press was taken, `Some(0)` for a modifier that the
+/// page may have, `None` when nothing is recorded.
+fn recording(browser: &mut Browser, event: &KeyEvent) -> Option<i32> {
+    if !matches!(
+        event.type_,
+        KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN
+    ) {
+        return None;
+    }
+    let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
+    let chord = KeyChord {
+        code: event.windows_key_code,
+        command: down(Flags::EVENTFLAG_COMMAND_DOWN),
+        control: down(Flags::EVENTFLAG_CONTROL_DOWN),
+        alt: down(Flags::EVENTFLAG_ALT_DOWN),
+        shift: down(Flags::EVENTFLAG_SHIFT_DOWN),
+    };
+    let frame = browser.main_frame()?;
+    let address = cef::CefString::from(&frame.url()).to_string();
+    match crate::key_record::capture(chord, &address)? {
+        crate::key_record::Recorded::Modifier => Some(0),
+        crate::key_record::Recorded::Chord { keys, usable } => {
+            let script = crate::key_record::script(&keys, usable);
+            frame.execute_java_script(Some(&cef::CefString::from(script.as_str())), None, 0);
+            Some(1)
         }
     }
 }

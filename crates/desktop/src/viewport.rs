@@ -1,4 +1,5 @@
 mod devtools;
+mod extension_panel;
 mod split;
 mod start_page;
 
@@ -43,6 +44,8 @@ pub(crate) struct ViewportState {
     overlay: Rc<Cell<Option<OverlayRect>>>,
     /// Developer Tools docked beside the page: each tab's width for them, and where they are.
     devtools: devtools::DevToolsLayout,
+    /// An extension's side panel at the right of the page: its width, and where it is.
+    extension_panel: extension_panel::PanelLayout,
     #[cfg(target_os = "linux")]
     frames: offscreen::ViewFrames,
     #[cfg(target_os = "linux")]

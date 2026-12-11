@@ -52,3 +52,12 @@ fn only_a_page_wholly_left_of_the_window_is_parked() {
     assert!(!is_parked(at(0)));
     assert!(!is_parked(at(240)));
 }
+
+#[test]
+fn the_page_takes_the_mouse_only_when_shown_with_nothing_of_sids_over_it() {
+    assert!(!ignores_mouse(false, false));
+    // A form or menu of Sid's over the page: its clicks are Sid's, not the page's.
+    assert!(ignores_mouse(false, true));
+    assert!(ignores_mouse(true, false));
+    assert!(ignores_mouse(true, true));
+}

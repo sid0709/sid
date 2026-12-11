@@ -1,6 +1,7 @@
 mod customize;
 mod masthead;
 mod shortcuts;
+mod tor;
 
 use gpui::{Context, Focusable as _, ObjectFit, Window, div, prelude::*, px, rgb, rgba};
 
@@ -32,6 +33,8 @@ pub(super) fn render(
         .clamp(92., 170.)
         * 1.15;
     let open = browser.start_customize;
+    // A Tor window's start page says where Tor stands instead of greeting.
+    let tor = matches!(browser.kind, crate::app::WindowProfile::Tor);
     div()
         .id("sid-start")
         .absolute()
@@ -45,7 +48,7 @@ pub(super) fn render(
         .pt(px(if height < 520. { 12. } else { 28. }))
         .pb(px(36.))
         .px(px(24.))
-        .bg(rgb(palette.ground))
+        .bg(rgb(if tor { tor::GROUND } else { palette.ground }))
         .text_color(rgb(palette.ink))
         .child(
             embedded("vignette.svg")
@@ -55,20 +58,23 @@ pub(super) fn render(
                 .object_fit(ObjectFit::Fill)
                 .opacity(if palette.dark { 1. } else { 0.24 }),
         )
-        .child(masthead::render(browser, width, height, palette, cx))
-        .child(masthead::mark(
-            mark_height,
-            color,
-            height,
-            browser.start_spin,
-            focused,
-            browser.profile.preferences.start_motion,
-        ))
+        .when(tor, |page| page.child(tor::render(palette, cx)))
+        .when(!tor, |page| {
+            page.child(masthead::render(browser, width, height, palette, cx))
+                .child(masthead::mark(
+                    mark_height,
+                    color,
+                    height,
+                    browser.start_spin,
+                    focused,
+                    browser.profile.preferences.start_motion,
+                ))
+        })
         .child(search(browser, palette, focused, color, cx))
         .when(asks_agent(browser), |page| {
             page.child(ask(palette, color, cx))
         })
-        .when(browser.profile.start_shortcuts, |page| {
+        .when(browser.profile.start_shortcuts && !tor, |page| {
             page.child(shortcuts::render(
                 browser, width, height, palette, color, cx,
             ))

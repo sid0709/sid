@@ -101,7 +101,12 @@ extern "C" fn receive(id: u64, kind: i32, text: *const c_char) {
         },
         4 => Event::PermissionDenied,
         5 => Event::Unavailable,
-        6 => Event::Failed,
+        6 => {
+            // Why, as the system said it, for the diagnostics log: the panel says it stopped.
+            engine_cef::diagnostic("voice", &format!("voice input failed: {}", text()));
+            Event::Failed
+        }
+        7 => Event::DictationOff,
         _ => return,
     };
     if let Ok(active) = EVENTS.lock()

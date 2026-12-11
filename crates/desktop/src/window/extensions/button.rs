@@ -134,6 +134,12 @@ impl BrowserWindow {
             return;
         };
         let (enabled, has_popup) = (extension.enabled, extension.popup.is_some());
+        // Its side panel. Chrome opens it before the popup when the extension asked for that
+        // (`openPanelOnActionClick`, `ExtensionActionRunner::RunAction`).
+        let has_panel = extension.side_panel.is_some();
+        let panel_first = has_panel && extension.panel_on_click;
+        // Whether Sid's own engine ran the press and said what to show.
+        let mut answered = false;
         // Where Sid's own engine runs the button as Chrome does, it is pressed that way: the
         // extension gets `activeTab` on the page, and one with no popup gets `onClicked`. One with
         // a popup says so, and the popup is opened below as it always was.
@@ -151,14 +157,34 @@ impl BrowserWindow {
                 return;
             }
             match self.engine.run_extension_action(tab, &id) {
-                RunOutcome::Done | RunOutcome::ToggleSidePanel => {
+                RunOutcome::ToggleSidePanel => {
+                    self.toggle_extension_panel(&id, window, cx);
+                    return;
+                }
+                RunOutcome::Done => {
+                    // `onClicked` went to an extension that shows nothing but its side panel: it
+                    // asks for the panel there (`chrome.sidePanel.open`), which only a window of
+                    // Chrome's own can give, so Sid opens it as the extension meant.
+                    if has_panel && !has_popup {
+                        self.toggle_extension_panel(&id, window, cx);
+                        return;
+                    }
                     // Nothing for Sid to show; the extension may have changed its badge.
                     cx.notify();
                     return;
                 }
-                RunOutcome::ShowPopup => popup = has_popup,
+                RunOutcome::ShowPopup => {
+                    popup = has_popup;
+                    answered = true;
+                }
                 RunOutcome::Failed => {}
             }
+        }
+        if enabled && !answered && has_panel && (panel_first || !has_popup) {
+            // The press was not run by Chromium (stock CEF, or no page under it): the side panel
+            // opens where Chrome would open it, and where it is all the extension shows.
+            self.toggle_extension_panel(&id, window, cx);
+            return;
         }
         if !popup {
             self.open_extensions(engine_cef::ExtensionsPage::Details(id), window, cx);
@@ -184,6 +210,29 @@ impl BrowserWindow {
                 ));
             }
         }
+    }
+
+    /// Opens the side panel of the extension `id` at the right of the page, or closes it when it
+    /// is the one open (`viewport/extension_panel.rs`).
+    pub(crate) fn toggle_extension_panel(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Ok(parent) = HasWindowHandle::window_handle(window) else {
+            return;
+        };
+        if let Err(error) = self.engine.toggle_extension_panel(id, parent) {
+            drop(window.prompt(
+                gpui::PromptLevel::Warning,
+                crate::locale::t("Could not open the side panel"),
+                Some(&error.to_string()),
+                &[crate::locale::t("OK")],
+                cx,
+            ));
+        }
+        cx.notify();
     }
 
     /// Closes the extension popup that is open, if one is.

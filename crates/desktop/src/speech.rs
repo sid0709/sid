@@ -43,6 +43,9 @@ pub(crate) enum Event {
     PermissionDenied,
     Unavailable,
     Failed,
+    /// Siri and Dictation are off in the system's settings, which the system's recognition needs.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    DictationOff,
 }
 
 pub(crate) struct Session {

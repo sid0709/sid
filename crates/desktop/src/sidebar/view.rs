@@ -255,6 +255,17 @@ impl Sidebar {
                             browser.sidebar.input.update(cx, |input, cx| input.set_text(goal, cx));
                             window.focus(&browser.sidebar.input.read(cx).focus_handle(cx));
                         }))
+                ))
+                // The browsing history is asked with `@history`, as the History page asks it.
+                .when(!browser.kind.is_private(), |flow| flow.child(
+                    palette.card().id("sid-suggestion-history").p(px(10.)).flex().items_center()
+                        .gap(px(10.)).cursor_pointer().hover(|style| style.bg(rgb(palette.wash)))
+                        .child(div().flex_none().child(icon("history", 16., ACCENT)))
+                        .child(crate::locale::t("Find a page you visited before: start with @history"))
+                        .on_click(cx.listener(|browser, _, window, cx| {
+                            browser.sidebar.input.update(cx, |input, cx| input.set_text("@history ", cx));
+                            window.focus(&browser.sidebar.input.read(cx).focus_handle(cx));
+                        }))
                 ));
         }
 

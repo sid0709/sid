@@ -7,8 +7,10 @@ mod annotations;
 mod bookmarks;
 mod collections;
 mod extension_items;
+mod extension_menu;
 mod page;
 mod send_tabs;
+mod tab_groups;
 mod tabs;
 mod web_app;
 
@@ -109,6 +111,7 @@ fn entries(
 ) -> Option<Vec<Entry>> {
     Some(match popup {
         Popup::Tab(id) => tabs::tab(browser, id, window),
+        Popup::GroupMenu(id) => tab_groups::group_menu(browser, id),
         Popup::TabBar => tabs::bar(browser, window),
         Popup::BookmarkItem(index, child) => bookmarks::item(browser, index, child, cx),
         Popup::BookmarkBar => bookmarks::bar(browser, cx),
@@ -117,6 +120,7 @@ fn entries(
         Popup::Share => send_tabs::sharing(browser),
         Popup::StartPage => page::start_page(),
         Popup::NavigationHistory(tab) => page::navigation_history(browser, tab),
+        Popup::ExtensionMenu(index) => extension_menu::entries(browser, index),
         _ => return None,
     })
 }
@@ -149,7 +153,18 @@ pub(crate) fn show(
         let page_menu = popup == Popup::Page;
         // AppKit tracks menus in a nested event loop. Release GPUI's window borrow first.
         cx.spawn_in(window, async move |view, cx| {
+            let shown = std::time::Instant::now();
             let chosen = anchor.show(entries);
+            if page_menu {
+                engine_cef::diagnostic(
+                    "menu",
+                    &format!(
+                        "the page menu closed after {} ms, an entry was chosen: {}",
+                        shown.elapsed().as_millis(),
+                        chosen.is_some()
+                    ),
+                );
+            }
             if let Some(action) = chosen {
                 let _ = view.update_in(cx, |browser, window, cx| {
                     if browser.full_agent {

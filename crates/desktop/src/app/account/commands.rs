@@ -22,6 +22,8 @@ pub(crate) struct Authentication {
     pub(super) email: String,
     pub(super) device_name: String,
     pub(super) password: Zeroizing<String>,
+    /// The invite code of a closed beta, when the server asks for one (only a registration sends it).
+    pub(super) invite: Option<String>,
 }
 
 pub(super) enum AuthenticationKind {
@@ -49,6 +51,11 @@ impl Command {
                 if email.is_empty() || email.len() > 254 {
                     return None;
                 }
+                let invite = field("invite");
+                let invite = invite.trim();
+                if invite.len() > 128 || invite.chars().any(char::is_control) {
+                    return None;
+                }
                 let kind = match action {
                     "account-register" => AuthenticationKind::Register,
                     "account-recover" => AuthenticationKind::Recover(secret("recovery")?),
@@ -60,6 +67,8 @@ impl Command {
                     email: email.to_owned(),
                     device_name,
                     password: secret("password")?,
+                    invite: (action == "account-register" && !invite.is_empty())
+                        .then(|| invite.to_owned()),
                 })
             }
             "account-refresh-devices" if exact("refresh") => Self::RefreshDevices,

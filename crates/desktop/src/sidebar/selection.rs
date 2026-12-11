@@ -51,6 +51,12 @@ impl BrowserWindow {
             i64::from(now.offset().whole_seconds()),
         );
         if digest.is_empty() {
+            self.ask_about_page(window, cx);
+            self.follow_active_chat(cx);
+            self.sidebar.say(crate::locale::t(
+                "There is no browsing history to look in yet.",
+            ));
+            cx.notify();
             return;
         }
         let preferences = self.profile.preferences.history_text.clone();
@@ -136,6 +142,8 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         self.ask_about_page(window, cx);
+        // The question goes to the chat of the tab it was asked on.
+        self.follow_active_chat(cx);
         if self.sidebar.has_run() || self.full_run.is_some() {
             self.sidebar.append(Entry::Activity(
                 crate::locale::t("Finish or stop the active run before using a shortcut.").into(),
@@ -183,29 +191,34 @@ impl BrowserWindow {
             agent::ask_picked(&hub, &chat, &picked, &prompt, language)
         });
         self.sidebar.begin_task();
+        let serial = self.sidebar.serial();
         self.sidebar.selection = Some(cx.spawn_in(window, async move |view, cx| {
             let result = work.await;
             let _ = view.update_in(cx, |browser, _, cx| {
-                browser.sidebar.selection.take();
-                let how = if result.is_ok() {
-                    super::timer::How::Done
-                } else {
-                    super::timer::How::Failed
-                };
-                match result {
-                    Ok(reply) => {
-                        if copy {
-                            let value = first_code_block(&reply).unwrap_or_else(|| reply.clone());
-                            cx.write_to_clipboard(ClipboardItem::new_string(value));
+                // The answer goes to the chat that asked, on screen or not.
+                browser.with_chat(serial, |browser| {
+                    browser.sidebar.selection.take();
+                    let how = if result.is_ok() {
+                        super::timer::How::Done
+                    } else {
+                        super::timer::How::Failed
+                    };
+                    match result {
+                        Ok(reply) => {
+                            if copy {
+                                let value =
+                                    first_code_block(&reply).unwrap_or_else(|| reply.clone());
+                                cx.write_to_clipboard(ClipboardItem::new_string(value));
+                            }
+                            browser.sidebar.append(Entry::Reply(reply));
+                            if !cited.is_empty() {
+                                browser.sidebar.append(Entry::Sources(cited));
+                            }
                         }
-                        browser.sidebar.append(Entry::Reply(reply));
-                        if !cited.is_empty() {
-                            browser.sidebar.append(Entry::Sources(cited));
-                        }
+                        Err(error) => browser.sidebar.append(Entry::Reply(error)),
                     }
-                    Err(error) => browser.sidebar.append(Entry::Reply(error)),
-                }
-                browser.sidebar.end_task(how);
+                    browser.sidebar.end_task(how);
+                });
                 cx.notify();
             });
         }));

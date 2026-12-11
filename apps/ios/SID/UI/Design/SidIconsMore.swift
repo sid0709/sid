@@ -34,4 +34,8 @@ let MORE_ICONS: [String: IconSpec] = [
     "rewind": IconSpec(paths: ["M11 7l-6 5 6 5zM19 7l-6 5 6 5z"], fill: true),
     "forward": IconSpec(paths: ["M13 7l6 5-6 5zM5 7l6 5-6 5z"], fill: true),
     "flip": IconSpec(paths: ["M4 8h13l-3-3M20 16H7l3 3"]),
+    "puzzle": IconSpec(paths: [
+        "M5.5 6.5h3.2a2 2 0 1 1 3.6 0h3.2a1 1 0 0 1 1 1v3.2a2 2 0 1 1 0 3.6v3.2a1 1 0 0 1-1 1h-3.2a2 2 0 1 0-3.6 0H5.5a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z",
+    ]),
+    "bell": IconSpec(paths: ["M7 10.5a5 5 0 0 1 10 0v3.2l1.6 2.6a.6.6 0 0 1-.5.9H5.9a.6.6 0 0 1-.5-.9L7 13.7z", "M10 19.5a2 2 0 0 0 4 0"]),
 ]

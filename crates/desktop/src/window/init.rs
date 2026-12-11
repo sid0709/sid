@@ -72,6 +72,7 @@ impl BrowserWindow {
             suggestions: Default::default(),
             favicons: Default::default(),
             recent_downloads: false,
+            downloads_drawn: (Default::default(), std::time::Instant::now()),
             tab_previews: Default::default(),
             history_text_tasks: Default::default(),
             address_new_tab: false,
@@ -206,7 +207,7 @@ impl BrowserWindow {
         )
         .detach();
         cx.observe(&browser.popup_input, |view, _, cx| {
-            if view.popup == Some(Popup::TabSearch) {
+            if matches!(view.popup, Some(Popup::TabSearch | Popup::AddFolder(_))) {
                 cx.notify();
             }
         })

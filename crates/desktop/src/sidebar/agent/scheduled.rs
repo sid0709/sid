@@ -125,6 +125,7 @@ impl Run {
             load_failure: None,
             navigating: false,
             visited: Vec::new(),
+            in_background: true,
             events: events_rx,
             commands,
             cancelled,

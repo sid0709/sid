@@ -17,7 +17,7 @@ impl BrowserWindow {
         in_use(
             self.runs.active.len(),
             self.runs.scheduled.len(),
-            self.sidebar.has_run() || self.full_run.is_some(),
+            self.sidebar.tasks_on() + usize::from(self.full_run.is_some()),
         )
     }
 

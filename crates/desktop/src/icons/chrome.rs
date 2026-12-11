@@ -391,6 +391,11 @@ pub(crate) fn site_icon(address: &str, size: f32, ink: u32, dark: bool) -> AnyEl
         };
         return icon(glyph, size, ink).into_any_element();
     }
+    // A page of the app itself that has no glyph of its own above (`chrome://extensions`, which
+    // Chromium makes and Sid shows as `sid://extensions`) wears Sid's mark, never a globe.
+    if is_internal_address(address) {
+        return icon("sid-mark", size, ink).flex_none().into_any_element();
+    }
     let host = Url::parse(address)
         .ok()
         .and_then(|url| url.host_str().map(str::to_owned));
@@ -417,6 +422,20 @@ pub(crate) fn site_icon(address: &str, size: f32, ink: u32, dark: bool) -> AnyEl
     }
 }
 
+/// Whether `address` is one of the app's own pages: `sid://` and the `chrome://` names that
+/// Sid shows as its own, but not the start page or `about:blank`.
+fn is_internal_address(address: &str) -> bool {
+    let Some((scheme, rest)) = address.split_once(':') else {
+        return false;
+    };
+    match scheme.to_ascii_lowercase().as_str() {
+        "sid" | "chrome" | "chrome-untrusted" | "devtools" => {
+            !rest.trim_start_matches('/').is_empty()
+        }
+        _ => false,
+    }
+}
+
 fn letter(label: &'static str, size: f32, fill: u32, color: u32) -> AnyElement {
     let letter = div()
         .size(px(size))
@@ -437,4 +456,28 @@ fn letter(label: &'static str, size: f32, fill: u32, color: u32) -> AnyElement {
         letter
     }
     .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_internal_address;
+
+    #[test]
+    fn the_apps_own_pages_are_told_from_the_web() {
+        for address in [
+            "chrome://extensions/",
+            "sid://extensions",
+            "chrome://extensions/?id=a",
+        ] {
+            assert!(is_internal_address(address), "{address}");
+        }
+        for address in [
+            "https://chromewebstore.google.com/",
+            "about:blank",
+            "sid://",
+            "",
+        ] {
+            assert!(!is_internal_address(address), "{address}");
+        }
+    }
 }

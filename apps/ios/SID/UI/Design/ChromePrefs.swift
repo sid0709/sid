@@ -49,6 +49,11 @@ final class ChromePrefs: ObservableObject {
         didSet { defaults.set(tabLayout.rawValue, forKey: Keys.tabLayout) }
     }
 
+    /// Pulling the page down offers new tab, reload and close tab (Chrome's picker) instead of reloading. Off by default.
+    @Published var pullActions: Bool {
+        didSet { defaults.set(pullActions, forKey: Keys.pullActions) }
+    }
+
     private let defaults = UserDefaults.standard
 
     private enum Keys {
@@ -60,6 +65,7 @@ final class ChromePrefs: ObservableObject {
         static let sidTipHidden = "chrome.sidTipHidden"
         static let haptics = "chrome.haptics"
         static let tabLayout = "chrome.tabLayout"
+        static let pullActions = "chrome.pullActions"
     }
 
     private init() {
@@ -71,14 +77,21 @@ final class ChromePrefs: ObservableObject {
         sidTipHidden = defaults.bool(forKey: Keys.sidTipHidden)
         haptics = defaults.object(forKey: Keys.haptics) as? Bool ?? true
         tabLayout = defaults.string(forKey: Keys.tabLayout).flatMap(TabLayout.init(rawValue:)) ?? .grid
+        pullActions = defaults.bool(forKey: Keys.pullActions)
     }
 }
 
 import UIKit
 
-/// A short vibration, unless the person turned haptics off in Settings.
+/// A short vibration, unless the person turned haptics off in Settings. One generator of each strength is kept for the
+/// life of the app, rather than made and dropped at each tap, so that the Taptic Engine is never asked by an object that is
+/// already gone.
 @MainActor
 func sidHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .medium) {
     guard ChromePrefs.shared.haptics else { return }
-    UIImpactFeedbackGenerator(style: style).impactOccurred()
+    let generator = hapticGenerators[style] ?? UIImpactFeedbackGenerator(style: style)
+    hapticGenerators[style] = generator
+    generator.impactOccurred()
 }
+
+@MainActor private var hapticGenerators: [UIImpactFeedbackGenerator.FeedbackStyle: UIImpactFeedbackGenerator] = [:]

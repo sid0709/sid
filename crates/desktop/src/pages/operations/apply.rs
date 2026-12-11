@@ -293,6 +293,9 @@ impl State {
             ("tor-retry", "retry") if !self.snapshot.guest => {
                 Operation::Tor(crate::app::tor::Action::Retry)
             }
+            ("tor-check", "check") if !self.snapshot.guest => {
+                Operation::Tor(crate::app::tor::Action::Check)
+            }
             ("cli-install", "install") => Operation::InstallCommand,
             ("secure-dns", key) if !self.snapshot.guest && self.snapshot.secure_dns.is_some() => {
                 let Some((mode, _, _)) = browser_core::SecureDns::OPTIONS

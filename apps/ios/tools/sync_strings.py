@@ -7,7 +7,9 @@ iOS has in `tools/strings/*.json`. Run it after changing either source:
 
     python3 apps/ios/tools/sync_strings.py
 
-It writes `apps/ios/SID/Resources/{en,ko}.lproj/{Localizable.strings,Localizable.stringsdict,InfoPlist.strings}`.
+It writes `apps/ios/SID/Resources/{en,ko}.lproj/{Localizable.strings,Localizable.stringsdict,InfoPlist.strings}`,
+and the `ios_widget_` strings again to `apps/ios/Widgets/Resources/{en,ko}.lproj/Localizable.strings` (the widget
+extension's own bundle).
 Format of a `tools/strings/*.json` file (all three sections are optional):
 
     {"strings":  {"key": {"en": "...", "ko": "..."}},
@@ -29,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 IOS = os.path.dirname(HERE)
 RES = os.environ.get("SID_ANDROID_RES") or os.path.join(IOS, "..", "android", "app", "src", "main", "res")
 OUT = os.path.join(IOS, "SID", "Resources")
+WIDGET_OUT = os.path.join(IOS, "Widgets", "Resources")
 LANGS = {"en": "values", "ko": "values-ko"}
 
 # Android-only wording that has no iOS meaning (the iOS pages have their own keys).
@@ -187,6 +190,12 @@ def main():
         write_strings(os.path.join(folder, "Localizable.strings"), strings, "Sid strings.")
         write_dict(os.path.join(folder, "Localizable.stringsdict"), plurals)
         write_strings(os.path.join(folder, "InfoPlist.strings"), infoplist[lang], "Sid Info.plist strings.")
+    # The widget extension has a bundle of its own: it gets the `ios_widget_` strings only.
+    for lang in LANGS:
+        folder = os.path.join(WIDGET_OUT, f"{lang}.lproj")
+        os.makedirs(folder, exist_ok=True)
+        widget = {key: text for key, text in tables[lang][0].items() if key.startswith("ios_widget_")}
+        write_strings(os.path.join(folder, "Localizable.strings"), widget, "Sid widget strings.")
     print(f"{len(english_strings)} strings, {len(english_plurals)} plurals, {len(infoplist['en'])} Info.plist strings")
     for problem in problems:
         print("PROBLEM:", problem)

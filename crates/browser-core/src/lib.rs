@@ -49,7 +49,7 @@ pub use history_digest::history_digest;
 pub use internal::{
     BuiltinGroup, BuiltinPage, CHROMIUM_EMBEDDED_PAGES, InternalUrl, Route, builtin_pages, route,
 };
-pub use key_chord::{KeyChord, REMAPPABLE, Remappable};
+pub use key_chord::{KeyChord, REMAPPABLE, RESERVED, Remappable, Reserved, taken_by, taken_keys};
 pub use omnibox::{
     NEW_TAB, navigation_address, resolve_address, resolve_address_with_search, resolve_web_address,
     search_address, web_address,

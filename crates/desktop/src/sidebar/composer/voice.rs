@@ -327,6 +327,11 @@ impl BrowserWindow {
                 Ok(Event::Unavailable) => {
                     break Some(t("Voice input is unavailable for this language or device."));
                 }
+                Ok(Event::DictationOff) => {
+                    break Some(t(
+                        "Voice input needs Dictation: turn it on in System Settings > Keyboard > Dictation, then try again.",
+                    ));
+                }
                 Ok(Event::Failed) | Err(TryRecvError::Disconnected) => {
                     break Some(t("Voice input stopped. Try again."));
                 }

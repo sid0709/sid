@@ -62,6 +62,21 @@ fn buttons(browser: &BrowserWindow) -> Vec<Button> {
     buttons
 }
 
+/// How far the download button's middle is from the menu button's, in points, for the list of
+/// downloads to hang from it: the buttons after it, and the private badge, stand between.
+pub(crate) fn downloads_offset(browser: &BrowserWindow, horizontal: bool) -> Option<f32> {
+    let buttons = buttons(browser);
+    let at = buttons
+        .iter()
+        .position(|button| *button == Button::Downloads)?;
+    let badge = if browser.kind.is_private() && horizontal {
+        PRIVATE_BADGE_WIDTH + MENU_BUTTON_GAP
+    } else {
+        0.
+    };
+    Some((buttons.len() - at) as f32 * (MENU_BUTTON_SIZE + MENU_BUTTON_GAP) + badge)
+}
+
 fn shows_agent(browser: &BrowserWindow) -> bool {
     browser.uses_ai() && browser.profile.preferences.toolbar.agent
 }
@@ -140,7 +155,7 @@ pub(super) fn render(
                 Button::Extension(index) => {
                     return crate::window::extensions::button(browser, index, palette, cx);
                 }
-                Button::Downloads => ("download-circle", "sid://settings/downloads/history"),
+                Button::Downloads => return super::download_ring::button(browser, palette, cx),
                 Button::Bookmarks => ("bookmarks-stack", "sid://settings/bookmarks"),
                 Button::History => ("history", "sid://settings/history"),
                 Button::Share => ("external", ""),

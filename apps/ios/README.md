@@ -2,7 +2,7 @@
 
 A browser for iOS and iPadOS written in SwiftUI. Pages are drawn by `WKWebView`. Tabs, bookmarks, history, the reading list, settings, ad and tracker blocking, HTTPS-first and the download list live in the same Rust core as Sid for desktop (`crates/mobile-bridge`, reached through UniFFI). The Android app (`apps/android`) is built on the same bridge and has the same screens and words.
 
-Bundle id `org.sid.browser` (the share extension is `org.sid.browser.share`), iOS and iPadOS 17.0 or later, one universal target. English and Korean.
+Bundle id `org.sid.browser` (the share extension is `org.sid.browser.share`, the widgets `org.sid.browser.widgets`), iOS and iPadOS 17.0 or later, one universal target. English and Korean.
 
 **Status.** Nothing in `apps/ios` has been run. It compiles and links with Xcode 27.2 for the iPhone SDK and for the Simulator SDK (`xcodebuild build`, no signing). No simulator was booted and no device was used while writing it, so treat the manual list in `docs/browser-comparison/progress/mobile-ios.md` as the first real test.
 
@@ -35,14 +35,14 @@ The Simulator builds need the Simulator library and the device builds need the d
 
 ## Signing and your own bundle id
 
-Everything builds and runs in the Simulator unsigned. A device needs a signing team, set on **both** targets (`SID` and `SIDShare`, Signing & Capabilities), or once for both in a git-ignored file `apps/ios/Local.xcconfig` next to `Build.xcconfig`:
+Everything builds and runs in the Simulator unsigned. A device needs a signing team, set on **every** target (`SID`, `SIDShare` and `SIDWidgets`, Signing & Capabilities), or once for all of them in a git-ignored file `apps/ios/Local.xcconfig` next to `Build.xcconfig`:
 
 ```
 DEVELOPMENT_TEAM = ABCDE12345
 SID_BUNDLE_ID = com.example.sid
 ```
 
-`SID_BUNDLE_ID` is the app's bundle id (the share extension adds `.share`). Change it when `org.sid.browser` is not yours to register.
+`SID_BUNDLE_ID` is the app's bundle id (the share extension adds `.share`, the widgets `.widgets`). The widget target carries no team in the project file, so it signs with the team in `Local.xcconfig`. Change it when `org.sid.browser` is not yours to register.
 
 For a release from CI, pass the same two settings on the command line, so that no secret is stored in the repository:
 
@@ -70,6 +70,51 @@ Until then, "Open in Sid" in the share sheet (below) and `sid://` links are the 
 
 Other links the app opens: `sid://new-tab`, `sid://new-private-tab`, web links, and HTML files (a bookmarks export from another browser: the app asks before adding what is in it).
 
+## Widgets
+
+`Widgets/` is a WidgetKit extension (`SIDWidgets`, its settings in `Widgets.xcconfig`, its words the `ios_widget_` strings of `tools/strings/ios_widgets.json`, written into `Widgets/Resources` by `sync_strings.py`).
+
+- **Search**: on the Home Screen a small square (the Sid mark and a search pill) or a medium one (the search pill and four buttons: new tab, private tab, scan a code, voice search); on the Lock Screen a search pill, a round search button or a line over the clock.
+- **Quick action**: one thing chosen with Edit Widget (search, new tab, new private tab, scan a code, voice search), small on the Home Screen, round or a line on the Lock Screen.
+
+Every tap opens a `sid://` link that the app already carries out (`sid://new-tab`, `sid://new-private-tab`, `sid://scan`, `sid://voice`); an empty `sid://search?q=` opens the start page (or a new regular tab) with the address field ready for typing. The widgets read nothing of the app's, so there is no App Group and nothing to keep up to date.
+
+## Watching pages for changes
+
+`UI/PageWatch` is Safari's Notify Me without AI. The page menu offers "Watch this page for changes" and, for text selected on the page first, "Watch the selected text for changes"; a watched page offers "Stop watching this page". Never in a private tab.
+
+- **What is compared.** The page is read with one request, as a browser asks for it but without its scripts, cookies or cache (an ephemeral `URLSession`, through Sid's proxy when one is set, with the browser's own user agent). Its readable text (no head, scripts, styles, comments or SVG; character references decoded) is taken with every space removed, so a new layout or new line breaks is no change, and its SHA-256 is kept (`PageWatchText.swift`). For a part, the selected words are found in that text, with up to 32 characters before and after them as anchors; a check compares what stands between the anchors now.
+- **Setting up.** The page is read twice a second apart: a page (or part) that differs each time it loads is refused with a word on why, and words that the site draws by script (not in its HTML) are refused too.
+- **When it checks.** When the app comes forward (pages last read over 30 minutes ago) and in a `BGAppRefreshTask` (`<bundle id>.page-watch`, asked for an hour ahead). iOS decides when, and whether, background refreshes run; Settings says so in those words. Four pages are read at a time, the longest waiting first.
+- **Changes.** A changed page gets a notification (asked for the first time a page is watched); a tap opens it in a regular tab. Only these notifications show while Sid is in front (`WatchNotifications`, the app's notification delegate). Settings > Watched pages lists every watch with its state (changed, last checked, stopped); a tap opens the page, Stop ends the watch.
+- **Ending.** A watch with no change for 30 days stops by itself and stays listed, with Remove, until the person takes it away. The list is `page-watch.json` next to the library.
+
+## Web extensions
+
+`UI/Extensions` loads web extensions with WebKit's `WKWebExtension` API, on iOS 18.4 and later (below that, Settings says they need a newer iOS and nothing else changes).
+
+- **Adding.** Settings > Extensions > Add an extension takes a folder from Files that holds an unpacked extension (its `manifest.json`), or a `.zip` of one, which WebKit reads as it is. The files are copied to `Application Support/SID/Extensions`. Before it is added, a question lists the permissions and sites it asks for and offers "Allow on every site it asks for" or "Only on sites I choose". The list and the person's choices are in `extensions.json`; WebKit keeps what each extension stores, under the context's fixed unique identifier and `webkit-extension://<id>/` base URL.
+- **Running.** One persistent `WKWebExtensionController` is put on every regular tab's web view (`BrowserStore.makePage`), never on a private tab's. Its permissions are what the extension asks for; its sites are all it asks for, or only the hosts the person allowed. The regular tabs are told to WebKit as they open, change address, title or load state, come forward and close (`ExtensionTabs.swift`, from the store's published state); while the private set is in front nothing is told.
+- **Using.** The page menu lists the extensions that are on: a switch allows one on the site in front (when it acts on chosen sites and asks for that site), and its button runs the extension's action; a popup opens as a sheet. Settings lists each extension with a switch; a tap shows its version, words, permissions, where it may act (the allowed sites can be swiped away), its own settings page and Remove (which deletes its files and what it stored). When an extension asks for more at run time, the system alert asks the person, and a yes is kept.
+- **Limits.** One window of tabs; no pinned, muted or reader-mode state for the extensions; no native messaging; no keyboard commands or context-menu items from extensions; extensions never run in private tabs. Open pages pick up a new extension when they load again.
+
+## Privacy manifests
+
+Each bundle carries a `PrivacyInfo.xcprivacy` (in `SID/`, `ShareExtension/` and `Widgets/`; the synchronized folders copy them in):
+
+- **No tracking** and no tracking domains, in all three.
+- **Collected data (the app):** the email address of a Sid account, linked to the person, for app functionality, and only when they sign in to a sync server. What syncs is sealed on the device before it leaves (`crates/account`: end-to-end encrypted), so the server cannot read tabs, bookmarks, history, the reading list or sent tabs. If the published app never offers a server of its own, the App Store's privacy details may say nothing is collected; keep the manifest and those details the same.
+- **Required-reason APIs (the app):** `UserDefaults` (`CA92.1`, the app's own settings); file timestamps (`C617.1`: the Rust core reads its own files' metadata with `stat`, `fstat`, `lstat` and `fstatat`, all inside the app's container); disk space (`E174.1`: the core's temporary-file code links `fstatfs` and `fstatvfs`). Check again with `nm -u` on the built binary when the Rust dependencies change.
+- **The extensions** collect nothing and use none of those APIs, so their manifests are empty.
+
+## Pull down for actions (optional)
+
+Settings > (the screen's group) > Pull down for actions, off by default, turns the pull at the top of a page into Chrome's picker (`UI/Browser/PullActions.swift`): pull down and three round buttons show in the room the pull opens (new tab, reload, close tab); slide left for a new tab or right to close the tab, straight down for reload, and let go to do it (pushing back up first does nothing). A tap of the Taptic Engine marks the ready point and each change of choice. A new tab from a private tab is private. While the setting is on, the page's `UIRefreshControl` is taken off; while it is off nothing of the picker is made, and the pull is Sid's own pull-to-refresh (`RefreshMarkView`) exactly as before.
+
+## Handoff
+
+The page in front is offered to Handoff (`Store/PageHandoff.swift`): a Mac or an iPad signed in to the same Apple Account shows it in its Dock or app switcher and opens it there (a Mac in its default browser). Only a regular tab's `http` or `https` page is offered, never a private tab or the new tab page, and the activity follows the tab and page in front. It is offered for Handoff only, not to Spotlight or Siri suggestions. Pages handed to the iPhone the other way open in a tab (`BrowserStore.handleActivity`). Handoff needs a signed build and Handoff turned on in the system's settings on both devices.
+
 ## What is in the folders
 
 | Path | What |
@@ -79,17 +124,20 @@ Other links the app opens: `sid://new-tab`, `sid://new-private-tab`, web links, 
 | `SID/Services` | the blocker's list updater, downloads (`WKDownload`), the network monitor |
 | `SID/UI/Browser`, `Tabs` | the browser screen, address bar, suggestions, menus, find bar, tab switcher, new tab page, prompts |
 | `SID/UI/ReadingTools`, `PageTools`, `Input`, `Vault`, `SID/Intents` | the features added in 1.13 (next section): reading tools, page tools, voice search and the code scanner, saved passwords, addresses and cards, App Shortcuts |
+| `SID/UI/Extensions` | web extensions (`WKWebExtension`, iOS 18.4 and later): adding, the controller and its tabs, the menu rows and Settings |
+| `SID/UI/PageWatch` | watching pages for changes: the menu rows, the Settings list, the checks and their notifications |
 | `SID/UI/Library`, `Settings` | bookmarks, history, reading list, downloads, Settings, and the sync screens (hidden while `syncEnabled()` is false) |
 | `SID/UI/Design`, `Agent`, `Sid` | the palette, icons and sheets, and the Liquid Glass helpers (`SidGlass*.swift`, `SidSurface.swift`); the Agent mode demo (night colours, `AgentGlass.swift`); Sid's page chat and the lasso |
 | `SID/Resources`, `SID/Assets.xcassets` | `en.lproj` and `ko.lproj`: `Localizable.strings`, `.stringsdict` (plurals) and `InfoPlist.strings` (generated, see below); the app icon (a placeholder) |
 | `ShareExtension` | the "Open in Sid" extension |
+| `Widgets` | the Home Screen and Lock Screen widgets |
 | `SIDTests` | unit tests, hosted by the app (see Tests) |
 | `Generated` | UniFFI output and the Rust libraries (git-ignored) |
 | `tools` | `sync_strings.py` and the iOS-only strings |
 | `Signing` | the default-browser entitlement, ready to switch on |
-| `Common.xcconfig`, `Build.xcconfig`, `Share.xcconfig` | build settings (shared, app, extension) |
+| `Common.xcconfig`, `Build.xcconfig`, `Share.xcconfig`, `Widgets.xcconfig` | build settings (shared, app, share extension, widgets) |
 
-`SID.xcodeproj` uses synchronized folders for `SID/` and `ShareExtension/`: a new Swift file or resource in those folders is part of the target without editing the project.
+`SID.xcodeproj` uses synchronized folders for `SID/`, `ShareExtension/` and `Widgets/`: a new Swift file or resource in those folders is part of the target without editing the project.
 
 ## Tests
 
@@ -145,5 +193,5 @@ On iOS 26 and later the app's own surfaces are the system's Liquid Glass (`glass
 - Geolocation: WebKit asks for it itself and keeps its own choice, so Settings > Site permissions lists only camera and microphone decisions made in Sid.
 - Text size uses the page zoom (`pageZoom`), the same meaning as desktop's zoom.
 - Private tabs share one non-persistent website data store; it is dropped when the last private tab closes. Files downloaded in a private tab are kept and listed, as on Android.
-- Not done: Home Screen and Lock Screen widgets (they need a new Xcode target), Handoff and Spotlight for the current page, a privacy manifest (`PrivacyInfo.xcprivacy`, needed for the App Store), passkeys, web extensions, and a VPN or IP hiding. Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
+- Not done: Spotlight for the current page, Control Center controls, passkeys, and a VPN or IP hiding. Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
 - The 1.13 features and the Liquid Glass look (1.14) were written without Xcode: they parse, but have not been built or run. Where an API is new (the Translation framework, the CSS Custom Highlight API, `glassEffect` on iOS 26) the code checks availability and falls back. The glass look needs a look on a real iOS 26 device: tints, the size of the toolbar capsule and the strength of the new tab page's colour pools are first guesses.

@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// The inside of the site info sheet (the design's `siteHtml`): whether the connection is secure and the switch that turns
-/// blocking off for this site only. The design's count of blocked requests is left out: WebKit blocks silently, so the app
-/// has no number to show. It has no window of its own: the page menu shows it in its sheet.
+/// The inside of the site info sheet (the design's `siteHtml`): whether the connection is secure, how many requests were
+/// blocked on the page (counted as `BrowserStore.blockedRequests` tells, since WebKit blocks without a word), and the
+/// switch that turns blocking off for this site only. It has no window of its own: the page menu shows it in its sheet,
+/// from the shield of its head. The button at the left of the address opens the connection alone (`ConnectionSheet`).
 struct SiteInfoSheetBody: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.sid) private var sid
+    /// The count of blocked requests, once it is made (nil while it is, or when it cannot be told).
+    @State private var blocked: Int?
 
     var body: some View {
         if let tab = store.state.active {
@@ -17,13 +20,21 @@ struct SiteInfoSheetBody: View {
             SheetHeader(title: host, subtitle: t(secure ? "address_secure" : "sheets_site_not_secure")) {
                 SheetIconTile(secure ? "lock" : "warn", tint: secure ? sid.brand : sid.warn)
             }
+            SheetStat(value: blocking ? (blocked.map(String.init) ?? "–") : "0", label: t("sheets_site_blocked"))
+                .task(id: "\(tab.id) \(address) \(blocking) \(store.settingsVersion)") {
+                    blocked = nil
+                    guard blocking, let page = store.pages[tab.id] else { return }
+                    blocked = await store.blockedRequests(on: page)
+                }
             SheetList {
                 SheetSwitchRow(
                     t("menu_shields_site"), checked: blocking,
                     small: t(shieldsOn ? "sheets_site_switch_note" : "menu_shields_off_global"), enabled: shieldsOn
                 ) { store.setSiteBlocking(address, blocks: !blocking) }
             }
+            .padding(.top, 12)
             SheetHint(t("sheets_site_lists_hint"))
         }
     }
 }
+

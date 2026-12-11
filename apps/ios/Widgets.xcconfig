@@ -1,0 +1,11 @@
+// The Home Screen and Lock Screen widgets (a WidgetKit extension). Common settings are in Common.xcconfig, which also reads
+// the git-ignored Local.xcconfig: the signing team set there applies to this target as to the app.
+#include "Common.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(SID_BUNDLE_ID).widgets
+PRODUCT_NAME = SIDWidgets
+INFOPLIST_FILE = Widgets/Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Sid
+SKIP_INSTALL = YES
+APPLICATION_EXTENSION_API_ONLY = YES
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks

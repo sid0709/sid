@@ -54,12 +54,7 @@ pub(super) fn draw(
     folder: &Path,
     cancelled: &AtomicBool,
 ) -> Result<Drawing, String> {
-    if provider.subscription().is_some() {
-        return Err(
-            "A plan draws no pictures. Pictures need an OpenRouter or OpenAI key, or a model server of your own."
-                .into(),
-        );
-    }
+    let provider = drawing_provider(provider)?;
     let drawn = if provider.provider == KeyProvider::OpenAi {
         // OpenAI names its models without the vendor OpenRouter puts first.
         let model = model.strip_prefix("openai/").unwrap_or(model);
@@ -88,6 +83,18 @@ pub(super) fn draw(
     };
     let picture = shown(&drawn.bytes).map(|image| Picture { image, path });
     Ok(Drawing { answer, picture })
+}
+
+/// Who draws: the provider itself, or, while the agent runs on a plan, the key the person keeps
+/// beside it (the Settings page offers any picture model for that reason). A plan alone draws none.
+fn drawing_provider(provider: &ProviderConfig) -> Result<&ProviderConfig, String> {
+    match provider.subscription() {
+        None => Ok(provider),
+        Some(_) => provider.keyed().ok_or_else(|| {
+            "A plan draws no pictures. Pictures need an OpenRouter or OpenAI key, or a model server of your own."
+                .into()
+        }),
+    }
 }
 
 /// One call to the provider's `path`, and its answer.
@@ -225,6 +232,26 @@ fn shown(bytes: &[u8]) -> Option<Arc<RenderImage>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn on_a_plan_the_key_kept_beside_it_draws_and_a_plan_alone_draws_nothing() {
+        use crate::agent_settings::Subscription;
+        let folder = tempfile::tempdir().unwrap();
+        let env = folder.path().join(".env");
+        std::fs::write(&env, "OPENROUTER_API_KEY=sk-or-test\n").unwrap();
+        let keyed = ProviderConfig::find(&env).unwrap();
+        let plan = ProviderConfig::plan(Subscription::Claude).with_key(Some(keyed));
+        let drawer = drawing_provider(&plan).unwrap();
+        assert!(drawer.subscription().is_none());
+        let alone = ProviderConfig::plan(Subscription::Claude);
+        assert!(
+            drawing_provider(&alone)
+                .err()
+                .is_some_and(|why| why.contains("A plan draws no pictures"))
+        );
+        let server = ProviderConfig::local("http://localhost:11434/v1").unwrap();
+        assert!(drawing_provider(&server).is_ok());
+    }
 
     #[test]
     fn a_picture_is_read_from_either_shape_of_the_answer() {

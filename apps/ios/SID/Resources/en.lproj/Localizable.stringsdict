@@ -27,6 +27,19 @@
       <key>other</key><string>Show tabs, %1$lld tabs open</string>
     </dict>
   </dict>
+  <key>ios_ext_sites_count</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key><string>lld</string>
+      <key>zero</key><string>No sites yet</string>
+      <key>one</key><string>%lld site</string>
+      <key>other</key><string>%lld sites</string>
+    </dict>
+  </dict>
   <key>ios_share_cleaned</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

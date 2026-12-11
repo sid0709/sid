@@ -13,7 +13,7 @@ final class LinkPreviewModel: NSObject, ObservableObject, WKNavigationDelegate {
 
     init(rules: [WKContentRuleList]) {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
+        configuration.websiteDataStore = ProxyPrefs.shared.attached(.nonPersistent())
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.applicationNameForUserAgent = WebConfiguration.applicationName
         configuration.mediaTypesRequiringUserActionForPlayback = .all

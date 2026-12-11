@@ -187,20 +187,26 @@ impl BrowserWindow {
                     cx.notify();
                 }
                 Operation::SetShortcut(name, keys) => {
+                    let before = crate::shortcuts::current();
                     match crate::shortcuts::set(&name, &keys) {
-                        Ok(()) => self
-                            .internal_pages
-                            .status("The shortcut changes when Sid starts again.", false),
+                        Ok(()) => {
+                            // At once, in Sid's windows and in pages: no restart.
+                            crate::shortcuts::apply(&before, cx);
+                            self.internal_pages
+                                .status("The new shortcut works now, in pages too.", false)
+                        }
                         Err(error) => self.internal_pages.status(error, true),
                     }
                     self.refresh_settings_page();
                 }
                 Operation::ResetKeyShortcuts => {
+                    let before = crate::shortcuts::current();
                     match crate::shortcuts::reset() {
-                        Ok(()) => self.internal_pages.status(
-                            "Keyboard shortcuts go back to their defaults when Sid starts again.",
-                            false,
-                        ),
+                        Ok(()) => {
+                            crate::shortcuts::apply(&before, cx);
+                            self.internal_pages
+                                .status("Keyboard shortcuts are back to their defaults.", false)
+                        }
                         Err(error) => self.internal_pages.status(error, true),
                     }
                     self.refresh_settings_page();

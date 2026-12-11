@@ -5,7 +5,7 @@ impl BrowserWindow {
         if !self.uses_ai() {
             return;
         }
-        self.stop_agent("Stopped when leaving the browser.", cx);
+        // The panel's runs go on out of sight, each in its own tab, and their chats with them.
         self.dismiss_popup();
         if self.agent.is_none() {
             let agent = cx.new(AgentHome::new);

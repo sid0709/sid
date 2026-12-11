@@ -145,6 +145,7 @@ impl Worker {
         if !credentials.device_name.is_empty() {
             config.device.name = credentials.device_name;
         }
+        config.invite = credentials.invite;
         let (account, key) = match credentials.kind {
             commands::AuthenticationKind::Register => {
                 let registration =

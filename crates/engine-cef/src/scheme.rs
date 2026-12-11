@@ -56,6 +56,13 @@ pub struct Extension {
     pub popup: Option<String>,
     /// The file of its icon.
     pub icon: Option<std::path::PathBuf>,
+    /// Its site access waits for a click, except on `granted_sites` (`*`: every site).
+    pub withheld: bool,
+    pub granted_sites: Vec<String>,
+    /// Its options and side panel pages, in its folder; whether its button opens the panel.
+    pub options: Option<String>,
+    pub side_panel: Option<String>,
+    pub panel_on_click: bool,
 }
 
 pub(crate) type PageProvider = Arc<dyn Fn(InternalRequest) -> InternalPage + Send + Sync>;

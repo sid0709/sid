@@ -37,7 +37,7 @@ private struct ReadingMenuRows: View {
             }
             if ReadingTools.canTranslate {
                 SheetRow(t(translated ? "ios_tr_show_original" : "ios_tr_translate"), icon: "translate") {
-                    dismiss(then: { translated ? reading.showOriginal() : reading.translatePage() })
+                    dismiss(then: { translated ? reading.showOriginal() : reading.chooseLanguage() })
                 }
             }
         }
@@ -92,6 +92,9 @@ private struct ReadingOverlay: View {
             translationHost
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(isPresented: $reading.choosingLanguage) {
+            TranslateLanguageSheet(translator: translator, note: reading.languageNote) { reading.translatePage(into: $0) }
+        }
         // A tab that is not in front takes its panel with it.
         .onChange(of: tab) { _, _ in reading.readerPanelOpen = false }
     }
@@ -104,26 +107,35 @@ private struct ReadingOverlay: View {
     }
 }
 
-/// Holds the session of the Translation framework while a translation runs. It draws nothing: the framework gives the session
-/// to the view, and `ReadingTools.runTranslation` does the work with it.
+/// Holds the session of the Translation framework while a translation runs. It draws next to nothing (a point, so that the
+/// framework has a view in the window to ask from, the first time a language is downloaded); the framework gives the
+/// session to the view, and `ReadingTools.runTranslation` does the work with it. The configuration is kept between
+/// translations: a new pair of languages replaces it, the same pair again is invalidated, either of which starts the task.
 @available(iOS 18.0, *)
 private struct TranslationHost: View {
     let reading: ReadingTools
     @ObservedObject var translator: PageTranslator
-    @State private var running: (configuration: TranslationSession.Configuration, job: TranslationJob)?
+    @State private var configuration: TranslationSession.Configuration?
+    @State private var job: TranslationJob?
 
     var body: some View {
         Color.clear
-            .frame(width: 0, height: 0)
+            .frame(width: 1, height: 1)
             .allowsHitTesting(false)
-            .translationTask(running?.configuration) { session in
-                guard let job = running?.job else { return }
-                await reading.runTranslation(session, job: job)
-                running = nil
+            .accessibilityHidden(true)
+            .translationTask(configuration) { session in
+                guard let running = job else { return }
+                await reading.runTranslation(session, job: running)
+                if job == running { job = nil }
             }
-            .onChange(of: translator.job) { _, job in
-                guard let job else { return }
-                running = (TranslationSession.Configuration(source: job.source, target: job.target), job)
+            .onChange(of: translator.job) { _, next in
+                guard let next else { return }
+                job = next
+                if configuration?.source == next.source && configuration?.target == next.target {
+                    configuration?.invalidate()
+                } else {
+                    configuration = TranslationSession.Configuration(source: next.source, target: next.target)
+                }
             }
     }
 }
@@ -167,6 +179,7 @@ struct ReadingToolsSettingsGroup: View {
                         onLarger: reader.canGrow ? { reader.sizeStep += 1 } : nil)
                 }
                 if ReadingTools.canTranslate {
+                    TranslateTargetRow(translator: store.reading.translator)
                     SettingsSwitchRow(
                         title: t("ios_tr_offer_title"), summary: t("ios_tr_offer_summary"), checked: translate.offer
                     ) { translate.offer = $0 }

@@ -9,14 +9,39 @@ use super::Events;
 
 /// Takes a link the user opened with a modifier key or a middle click, and hands it to the
 /// shell. Returns 1 when taken, so that the page itself does not navigate away. Pop-ups and
-/// navigations without a user gesture are left to Chromium as before, returning 0.
+/// navigations without a user gesture are left to Chromium as before, returning 0. A file dropped
+/// on the page is taken with no gesture: Chromium opens what is dropped in a tab of its own
+/// (the first in front, the others behind), and a page that is not told how would open it
+/// itself, in the tab it fell on or in one nobody sees.
 pub(crate) fn open_from_tab(
     events: &Events,
     target_url: Option<&CefString>,
     disposition: WindowOpenDisposition,
     user_gesture: c_int,
 ) -> c_int {
+    let url = target_url.map(ToString::to_string).unwrap_or_default();
+    if events.opens_dropped_file(&url, disposition) {
+        crate::diagnostics::line(
+            "drop",
+            &format!("a dropped file opens in a tab ({disposition:?})"),
+        );
+        return 1;
+    }
     if user_gesture == 0 {
+        // What a drop that was not taken looks like, by its scheme only (`about` is an address
+        // Chromium refused to the page).
+        if matches!(
+            disposition,
+            WindowOpenDisposition::NEW_FOREGROUND_TAB | WindowOpenDisposition::NEW_BACKGROUND_TAB
+        ) {
+            let scheme = url.split(':').next().unwrap_or_default();
+            crate::diagnostics::line(
+                "drop",
+                &format!(
+                    "a tab asked for with no gesture, left to Chromium: {scheme} ({disposition:?})"
+                ),
+            );
+        }
         return 0;
     }
     let target = match disposition {

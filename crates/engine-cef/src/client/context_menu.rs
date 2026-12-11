@@ -58,6 +58,15 @@ wrap_context_menu_handler! {
                 // entries extensions added stay in the model and in `extensions`.
                 extensions: items::carry_extension_items(model),
             };
+            crate::diagnostics::line(
+                "menu",
+                &format!(
+                    "Chromium made a page menu: {} entries of extensions kept, link {}, selection {}",
+                    menu.extensions.len(),
+                    menu.link.is_some(),
+                    menu.has_selection
+                ),
+            );
             self.events.send(EngineEvent::PageMenu(self.events.id(), menu));
         }
 
@@ -76,6 +85,7 @@ wrap_context_menu_handler! {
             if model.count() == 0 {
                 return 0;
             }
+            crate::diagnostics::line("menu", "Chromium waits for an entry of an extension");
             self.events.hold_menu(callback.clone());
             1
         }

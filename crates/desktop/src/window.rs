@@ -1,5 +1,6 @@
 mod address_actions;
 mod agent;
+mod agent_pages;
 mod ai_groups;
 mod ai_switch;
 mod annotations;
@@ -45,6 +46,7 @@ mod control;
 #[cfg(unix)]
 mod control_bar;
 mod describe_image;
+mod file_drop;
 mod gestures;
 mod hide_elements;
 mod https_fallback;
@@ -65,7 +67,7 @@ mod sign_in_bar;
 mod site_search;
 pub(crate) mod suggestions;
 mod tab_context;
-mod tor;
+pub(crate) mod tor;
 mod translation;
 mod view;
 mod outside_press;
@@ -120,6 +122,8 @@ pub(crate) struct BrowserWindow {
     suggestions: suggestions::Suggestions,
     favicons: favicons::Favicons,
     recent_downloads: bool,
+    /// The downloads under way when the window was last drawn, and when (`window/engine.rs`).
+    downloads_drawn: (engine_cef::DownloadProgress, std::time::Instant),
     tab_previews: tab_previews::TabPreviews,
     history_text_tasks: std::collections::HashMap<TabId, gpui::Task<()>>,
     address_new_tab: bool,

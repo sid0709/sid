@@ -45,7 +45,7 @@ pub(crate) fn manager(
         .when(!browser.kind.is_private(), |menu| {
             menu.child(
                 popup::row("new-folder", "plus", "New Folder…", palette).on_click(cx.listener(
-                    |view, _, window, cx| view.begin_input(Popup::AddFolder, "", window, cx),
+                    |view, _, window, cx| view.begin_input(Popup::AddFolder(None), "", window, cx),
                 )),
             )
         })

@@ -1,0 +1,108 @@
+{
+  "strings": {
+    "ios_watch_page": {
+      "en": "Watch this page for changes",
+      "ko": "이 페이지 변경 감시"
+    },
+    "ios_watch_part": {
+      "en": "Watch the selected text for changes",
+      "ko": "선택한 부분 변경 감시"
+    },
+    "ios_watch_stop": {
+      "en": "Stop watching this page",
+      "ko": "이 페이지 감시 중지"
+    },
+    "ios_watch_stop_short": {
+      "en": "Stop",
+      "ko": "중지"
+    },
+    "ios_watch_remove": {
+      "en": "Remove",
+      "ko": "삭제"
+    },
+    "ios_watch_heading": {
+      "en": "Watched pages",
+      "ko": "감시 중인 페이지"
+    },
+    "ios_watch_none": {
+      "en": "No watched pages",
+      "ko": "감시 중인 페이지 없음"
+    },
+    "ios_watch_none_hint": {
+      "en": "Open a page and choose Watch this page for changes in its menu, or select some text on it first to watch only that.",
+      "ko": "페이지를 열고 메뉴에서 ‘이 페이지 변경 감시’를 고르세요. 먼저 글자를 선택하면 그 부분만 감시할 수 있어요."
+    },
+    "ios_watch_note": {
+      "en": "Sid reads watched pages again when you open it, and in the background when iOS lets it. iOS decides when background checks run, so a change can show up hours later, or only when you next open Sid. Pages are read without their scripts and without your sign-ins. A page that has not changed for 30 days stops being watched.",
+      "ko": "Sid는 앱을 열 때, 그리고 iOS가 허락할 때 백그라운드에서 감시 중인 페이지를 다시 읽어요. 백그라운드 확인 시점은 iOS가 정하므로 변경이 몇 시간 뒤에, 또는 다음에 Sid를 열 때에야 보일 수 있어요. 페이지는 스크립트와 로그인 정보 없이 읽어요. 30일 동안 바뀌지 않은 페이지는 감시가 자동으로 멈춰요."
+    },
+    "ios_watch_notifications_off": {
+      "en": "Notifications are off for Sid, so changes show only in this list. Turn them on in the Settings app.",
+      "ko": "Sid 알림이 꺼져 있어 변경 사항은 이 목록에만 표시돼요. 설정 앱에서 알림을 켜 주세요."
+    },
+    "ios_watch_changed": {
+      "en": "Changed %1$s",
+      "ko": "%1$s 바뀜"
+    },
+    "ios_watch_checked": {
+      "en": "No change · checked %1$s",
+      "ko": "변경 없음 · %1$s 확인"
+    },
+    "ios_watch_not_checked": {
+      "en": "Not checked yet",
+      "ko": "아직 확인하지 않음"
+    },
+    "ios_watch_stopped": {
+      "en": "Stopped: no change in 30 days",
+      "ko": "중지됨: 30일 동안 변경 없음"
+    },
+    "ios_watch_part_summary": {
+      "en": "“%1$s” · %2$s",
+      "ko": "“%1$s” · %2$s"
+    },
+    "ios_watch_started": {
+      "en": "Watching this page. iOS decides when Sid can check it in the background.",
+      "ko": "이 페이지를 감시해요. 백그라운드 확인 시점은 iOS가 정해요."
+    },
+    "ios_watch_started_part": {
+      "en": "Watching the selected text. iOS decides when Sid can check it in the background.",
+      "ko": "선택한 부분을 감시해요. 백그라운드 확인 시점은 iOS가 정해요."
+    },
+    "ios_watch_stopped_toast": {
+      "en": "Stopped watching this page",
+      "ko": "이 페이지 감시를 멈췄어요"
+    },
+    "ios_watch_select_first": {
+      "en": "Select the text to watch first: press and hold it on the page.",
+      "ko": "먼저 감시할 글자를 페이지에서 길게 눌러 선택하세요."
+    },
+    "ios_watch_part_missing": {
+      "en": "Sid can't find that text in the page without its scripts. Watch the whole page instead.",
+      "ko": "스크립트 없이 읽은 페이지에서 그 글자를 찾지 못했어요. 페이지 전체를 감시해 보세요."
+    },
+    "ios_watch_unstable": {
+      "en": "This page is different every time it loads. Select the part you care about and watch that instead.",
+      "ko": "이 페이지는 불러올 때마다 달라져요. 관심 있는 부분을 선택해 그 부분만 감시해 보세요."
+    },
+    "ios_watch_unstable_part": {
+      "en": "That text is different every time the page loads, so Sid can't watch it.",
+      "ko": "그 부분은 페이지를 불러올 때마다 달라져서 감시할 수 없어요."
+    },
+    "ios_watch_failed": {
+      "en": "Sid couldn't read this page to watch it.",
+      "ko": "감시하려고 페이지를 읽지 못했어요."
+    },
+    "ios_watch_notify_title": {
+      "en": "A page you watch changed",
+      "ko": "감시 중인 페이지가 바뀌었어요"
+    },
+    "ios_watch_notify_page": {
+      "en": "%1$s has changed.",
+      "ko": "%1$s 페이지가 바뀌었어요."
+    },
+    "ios_watch_notify_part": {
+      "en": "“%1$s” on %2$s has changed.",
+      "ko": "%2$s의 “%1$s” 부분이 바뀌었어요."
+    }
+  }
+}

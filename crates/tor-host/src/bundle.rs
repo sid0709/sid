@@ -58,7 +58,11 @@ pub fn install(bundle: &[u8], folder: &Path) -> io::Result<Installed> {
     }
     fs::create_dir_all(&working)?;
     let result = unpack(bundle, &working).and_then(|()| {
-        installed_in(&working).ok_or_else(|| io::Error::other("the bundle holds no tor program"))
+        let installed = installed_in(&working)
+            .ok_or_else(|| io::Error::other("the bundle holds no tor program"))?;
+        // On a Mac the program would not run as it comes (see `codesign`).
+        crate::codesign::prepare(&installed.tor)?;
+        Ok(installed)
     });
     if let Err(error) = result {
         let _ = fs::remove_dir_all(&working);

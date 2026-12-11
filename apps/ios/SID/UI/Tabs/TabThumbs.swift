@@ -18,7 +18,9 @@ struct TabThumb: View {
     var body: some View {
         Color.clear
             .aspectRatio(1 / ratio, contentMode: .fit)
-            .overlay(alignment: .top) { picture.padding(.top, 1) }
+            .overlay(alignment: .top) {
+                TabPicture(tab: tab, label: label, preview: preview, pageWidth: pageWidth).padding(.top, 1)
+            }
             .background(sid.bg)
             .overlay(alignment: .top) { sid.line.frame(height: 1) }
             .clipped()
@@ -26,9 +28,17 @@ struct TabThumb: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
+}
 
-    @ViewBuilder
-    private var picture: some View {
+/// What the picture area of a card shows, filling the room it is given: the page from its top, the new tab page, a mask for
+/// a private tab, or the site's tile while there is no picture of the page. The zoom that opens a tab draws the same.
+struct TabPicture: View {
+    let tab: MobileTab
+    let label: TabLabel
+    let preview: UIImage?
+    let pageWidth: CGFloat
+
+    var body: some View {
         if tab.private {
             PrivateThumb()
         } else if tab.isStartPage {

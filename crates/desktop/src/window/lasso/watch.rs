@@ -111,7 +111,7 @@ impl BrowserWindow {
             (self.lasso_watch.key.take(), self.lasso_watch.world.take())
         {
             let (send, _) = mpsc::channel();
-            self.engine.agent_request(
+            self.engine.page_request(
                 key.tab,
                 PageRequest::Interact(Request::StopLassoWatch { world }),
                 send,

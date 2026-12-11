@@ -18,7 +18,7 @@ mod watch;
 
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
-pub(crate) use event::{DraftNote, Event, Note, tab_state};
+pub(crate) use event::{DataAsk, DraftNote, Event, Note, tab_state};
 pub(crate) use pictures::Picture;
 pub(crate) use scheduled::Started;
 pub(crate) use talk::Picked;
@@ -82,6 +82,9 @@ pub(crate) struct Run {
     navigating: bool,
     /// The web pages the run's tab went to, oldest first, for the answer's sources.
     visited: Vec<String>,
+    /// The person is not looking at the run's page: what it does with its tabs leaves the tab in
+    /// front where it is.
+    in_background: bool,
     pub events: Receiver<Event>,
     commands: Sender<Command>,
     cancelled: Arc<AtomicBool>,
@@ -132,10 +135,23 @@ impl Run {
             load_failure: None,
             navigating: false,
             visited: Vec::new(),
+            in_background: false,
             events: events_rx,
             commands,
             cancelled,
         })
+    }
+
+    /// Puts the tabs the run works in into a tab group of its own while it works (`tabs.rs`).
+    pub(crate) fn group_tabs(&mut self, tabs: &mut Tabs) {
+        if let Some(set) = &mut self.tab_set {
+            set.start_group(tabs);
+        }
+    }
+
+    /// Whether the person is looking at another page than the run's, as the window last saw.
+    pub(crate) fn set_in_background(&mut self, in_background: bool) {
+        self.in_background = in_background;
     }
 
     pub(crate) fn elapsed(&self) -> u64 {
@@ -179,6 +195,8 @@ impl Run {
         let Some(mut set) = self.tab_set.take() else {
             return;
         };
+        // The run's tabs leave its group, back to the groups they were in.
+        set.release_group(tabs);
         let closing = set.drain_temporary();
         if closing.is_empty() {
             return;
@@ -275,10 +293,11 @@ impl Run {
             }
             Event::CloseResearch => self.close_research(engine),
             Event::Tabs(reply) => {
+                let current = self.tab;
                 let list = self
                     .tab_set
-                    .as_ref()
-                    .map_or_else(Vec::new, |set| set.list(tabs, self.tab));
+                    .as_mut()
+                    .map_or_else(Vec::new, |set| set.list(tabs, current));
                 let _ = reply.send(serde_json::to_value(list).map_err(|error| error.to_string()));
             }
             Event::TabState(reply) => {

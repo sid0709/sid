@@ -146,8 +146,17 @@ impl ViewportState {
         let page = self.render_page(browser, page_width, palette, window, cx);
         let Some(tab) = Self::docked_tab(browser) else {
             self.devtools.bounds.set(None);
-            return page.into_any_element();
+            return self.with_extension_panel(
+                browser,
+                page.into_any_element(),
+                page_width,
+                palette,
+                window,
+                cx,
+            );
         };
+        // The tools take the place of an extension's side panel while they are docked.
+        self.extension_panel_hidden();
         self.devtools
             .retain(|id| browser.tabs.iter().any(|open| open.id == id));
         let width = self.devtools.width_for(tab, page_width);

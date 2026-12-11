@@ -93,6 +93,72 @@ fn tor(english: &str) -> Option<&'static str> {
         }
         // Messages.
         "Sid has no copy of Tor to start." => "Sid가 시작할 Tor가 없습니다.",
+        // The bar and the start page of a Tor window, and the check through Tor.
+        "Connected through Tor" => "Tor를 통해 연결됨",
+        "Asking check.torproject.org whether pages go out through Tor…" => {
+            "페이지가 Tor를 거쳐 나가는지 check.torproject.org에 확인하는 중…"
+        }
+        "Verified by check.torproject.org: pages go out through Tor." => {
+            "check.torproject.org에서 확인됨: 페이지가 Tor를 거쳐 나갑니다."
+        }
+        "Verified by check.torproject.org: sites see the Tor address {}, not yours." => {
+            "check.torproject.org에서 확인됨: 사이트에는 내 주소가 아니라 Tor 주소 {}가 보입니다."
+        }
+        "check.torproject.org says this request did not come through Tor. Do not use this window." => {
+            "check.torproject.org에 따르면 이 요청은 Tor를 거치지 않았습니다. 이 창을 쓰지 마세요."
+        }
+        "The check could not be done: {}" => "확인하지 못했습니다: {}",
+        "Step {} of 4: {}" => "4단계 중 {}단계: {}",
+        "Nothing this window loads leaves your computer until Tor is connected." => {
+            "Tor가 연결되기 전까지 이 창에서 여는 것은 아무것도 이 컴퓨터 밖으로 나가지 않습니다."
+        }
+        "Test in a page" => "페이지로 확인",
+        "Reach the Tor network" => "Tor 네트워크에 닿기",
+        "Get the list of relays" => "중계 서버 목록 받기",
+        "Learn about the relays" => "중계 서버 정보 읽기",
+        "Build a private path" => "비공개 경로 만들기",
+        "Sid's Tor is reaching a first relay of the Tor network." => {
+            "Sid의 Tor가 Tor 네트워크의 첫 중계 서버에 연결하고 있습니다."
+        }
+        "Tor is downloading the signed list of the network's relays." => {
+            "Tor가 네트워크 중계 서버들의 서명된 목록을 내려받고 있습니다."
+        }
+        "Tor is reading what each relay offers, so that it can choose among them." => {
+            "Tor가 경로에 쓸 중계 서버를 고르려고 각 서버의 정보를 읽고 있습니다."
+        }
+        "Tor is building an encrypted path through three relays. Sites will see the last relay's address, not yours." => {
+            "Tor가 중계 서버 세 곳을 거치는 암호화된 경로를 만들고 있습니다. 사이트에는 내 주소가 아니라 마지막 중계 서버의 주소가 보입니다."
+        }
+        "Each page this window opens goes through three Tor relays, and sites see the last one's address, not yours." => {
+            "이 창에서 여는 모든 페이지는 Tor 중계 서버 세 곳을 거치고, 사이트에는 내 주소가 아니라 마지막 서버의 주소가 보입니다."
+        }
+        "Pages in this window go out through the Tor network." => {
+            "이 창의 페이지는 Tor 네트워크를 거쳐 나갑니다."
+        }
+        "How Tor works here" => "여기서 Tor가 하는 일",
+        // Settings > Tor Window: how to tell that Tor works.
+        "How to tell that Tor works" => "Tor가 제대로 동작하는지 확인하는 법",
+        "Connecting" => "연결",
+        "Checked by Sid" => "Sid의 자동 확인",
+        "See it yourself" => "직접 확인하기",
+        "Tor first reaches a relay, downloads the signed list of the network's relays, reads what they offer, and builds an encrypted path through three of them. The bar of a Tor window fills as it goes, and nothing the window loads leaves this computer before it is done." => {
+            "Tor는 먼저 중계 서버 하나에 닿고, 네트워크 중계 서버들의 서명된 목록을 받고, 각 서버의 정보를 읽은 뒤, 그중 세 곳을 거치는 암호화된 경로를 만듭니다. 그동안 Tor 창의 막대가 차오르며, 끝나기 전에는 창에서 여는 것이 이 컴퓨터 밖으로 나가지 않습니다."
+        }
+        "As soon as Tor is connected, Sid asks the Tor Project's check.torproject.org, through Tor, whether the request came from the Tor network. The answer, with the address sites see, shows in the bar and on the Tor window's start page." => {
+            "Tor가 연결되면 Sid가 곧바로 Tor를 거쳐 Tor 프로젝트의 check.torproject.org에 요청이 Tor 네트워크에서 왔는지 묻습니다. 그 답과 사이트에 보이는 주소가 Tor 창의 막대와 시작 페이지에 나옵니다."
+        }
+        "In a Tor window, press Test in a page: check.torproject.org should say that the browser is configured to use Tor. The same page in a regular window says that you are not using Tor, and shows your own address." => {
+            "Tor 창에서 페이지로 확인을 누르세요. check.torproject.org가 이 브라우저가 Tor를 쓰도록 설정되어 있다고 말해야 합니다. 같은 페이지를 일반 창에서 열면 Tor를 쓰고 있지 않다고 하고 내 실제 주소를 보여 줍니다."
+        }
+        "Connecting to Tor… {}% · Step {} of 4: {}" => "Tor에 연결 중… {}% · 4단계 중 {}단계: {}",
+        "Checked through Tor" => "Tor 경유 확인",
+        "Built into Sid: Tor {}" => "Sid에 내장됨: Tor {}",
+        "Sid's copy of Tor does not run on this computer." => {
+            "Sid에 설치된 Tor가 이 컴퓨터에서 실행되지 않습니다."
+        }
+        "Tor was installed but does not run on this computer." => {
+            "Tor를 설치했지만 이 컴퓨터에서 실행되지 않습니다."
+        }
         "Tor could not be started: {}" => "Tor를 시작할 수 없습니다: {}",
         "The Tor Project makes no bundle for this computer." => {
             "Tor 프로젝트는 이 컴퓨터용 번들을 만들지 않습니다."

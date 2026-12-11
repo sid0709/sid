@@ -1,5 +1,6 @@
 mod bookmark_editor;
 mod context;
+pub(crate) mod folder_dialog;
 mod lasso;
 mod menus;
 mod openers;
@@ -53,8 +54,12 @@ pub(crate) enum Popup {
     Shields,
     Proxy,
     Extensions,
+    /// The downloads of the last day, under the toolbar's download button (Chrome's bubble).
+    Downloads,
     Profile,
     Tab(TabId),
+    /// The menu of an extension of the puzzle piece's menu (its ⋮), by its place in the list.
+    ExtensionMenu(usize),
     Workspaces,
     Bookmarks,
     History,
@@ -62,7 +67,8 @@ pub(crate) enum Popup {
     BookmarkItem(usize, Option<usize>),
     MoveBookmark(usize, Option<usize>),
     RenameBookmark(usize, Option<usize>),
-    AddFolder,
+    /// Makes a bookmark folder: inside the top-level folder at this index, or at the top.
+    AddFolder(Option<usize>),
     AddFavorite,
     AddWorkspace,
     /// Renames the workspace at this place in the list.
@@ -70,6 +76,8 @@ pub(crate) enum Popup {
     GroupTab(TabId),
     /// Renames the group the tab is in.
     RenameGroup(TabId),
+    /// The menu of the group the tab is in, from the group's label in the strip of tabs.
+    GroupMenu(TabId),
     AddShortcut,
     /// The pages back or forward of the tab's page, from a long press or right click on Back
     /// or Forward.
@@ -93,6 +101,7 @@ impl Popup {
                 | Self::Shields
                 | Self::Proxy
                 | Self::Extensions
+                | Self::Downloads
                 | Self::ReadingList
                 | Self::Media
                 | Self::TranslateLanguages
@@ -141,10 +150,12 @@ impl Popup {
                 | Self::Address
                 | Self::StartPage
                 | Self::Tab(_)
+                | Self::GroupMenu(_)
                 | Self::TabBar
                 | Self::BookmarkBar
                 | Self::BookmarkItem(..)
                 | Self::NavigationHistory(_)
+                | Self::ExtensionMenu(_)
         )
     }
 }
@@ -172,8 +183,10 @@ pub(crate) fn panel(
             | Popup::TabBar
             | Popup::BookmarkBar
             | Popup::Tab(_)
+            | Popup::GroupMenu(_)
             | Popup::BookmarkItem(..)
             | Popup::NavigationHistory(_)
+            | Popup::ExtensionMenu(_)
             | Popup::SidOptions
             | Popup::SidAutonomy
             | Popup::SidModel => div(),
@@ -193,6 +206,7 @@ pub(crate) fn panel(
             Popup::Shields => toolbar::shields(browser, palette, cx),
             Popup::Proxy => toolbar::proxy(browser, palette, cx),
             Popup::Extensions => toolbar::extensions(browser, palette, cx),
+            Popup::Downloads => toolbar::downloads(browser, palette, cx),
             Popup::Profile => toolbar::profile(browser, palette, cx),
             Popup::Workspaces => menus::workspaces(browser, palette, cx),
             Popup::Bookmarks => bookmarks::manager(browser, palette, cx),
@@ -202,7 +216,10 @@ pub(crate) fn panel(
                 bookmarks::destinations(browser, index, child, palette, cx)
             }
             Popup::RenameBookmark(..) => input(browser, "Rename Bookmark", "Save", palette, cx),
-            Popup::AddFolder => input(browser, "New Bookmark Folder", "Create Folder", palette, cx),
+            // Drawn as a dialog of its own (`folder_dialog`); this is what a panel would show.
+            Popup::AddFolder(_) => {
+                input(browser, "New Bookmark Folder", "Create Folder", palette, cx)
+            }
             Popup::AddWorkspace => input(browser, "New Workspace", "Create Workspace", palette, cx),
             Popup::RenameWorkspace(_) => {
                 input(browser, "Rename Workspace", "Rename Workspace", palette, cx)

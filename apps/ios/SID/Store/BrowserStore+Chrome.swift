@@ -34,8 +34,10 @@ extension BrowserStore {
 
     /// Goes `offset` pages in the history of the page in front (negative is back).
     func goBy(_ offset: Int) {
-        guard let view = activePage?.webView, let item = view.backForwardList.item(at: offset) else { return }
-        view.go(to: item)
+        guard let page = activePage, let item = page.webView.backForwardList.item(at: offset) else { return }
+        page.historyAsked()
+        sidHaptic(.medium)
+        page.webView.go(to: item)
     }
 
     /// Whether a closed tab can be brought back.

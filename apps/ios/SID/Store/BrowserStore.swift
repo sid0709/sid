@@ -77,6 +77,10 @@ final class BrowserStore: ObservableObject {
     private(set) lazy var vault = Vault(store: self)
     /// Voice search and the code scanner (`UI/Input`).
     private(set) lazy var input = InputTools(store: self)
+    /// Pages watched for changes (`UI/PageWatch`).
+    private(set) lazy var watch = PageWatch(store: self)
+    /// Web extensions, iOS 18.4 and later (`UI/Extensions`).
+    private(set) lazy var extensions = WebExtensions(store: self)
 
     init() {
         let support = Self.supportDirectory()
@@ -164,15 +168,16 @@ final class BrowserStore: ObservableObject {
     func makePage(id: UInt64, isPrivate: Bool, configuration: WKWebViewConfiguration?) -> PageController {
         let configuration = configuration ?? WebConfiguration.make(
             dataStore: dataStore(isPrivate: isPrivate), router: scriptRouter, cookieRules: tools.cookieRulesForNewPage)
+        if !isPrivate { extensions.attach(to: configuration) }
         let page = PageController(tabID: id, isPrivate: isPrivate, configuration: configuration, host: self)
         pages[id] = page
         return page
     }
 
     private func dataStore(isPrivate: Bool) -> WKWebsiteDataStore {
-        guard isPrivate else { return .default() }
+        guard isPrivate else { return ProxyPrefs.shared.attached(.default()) }
         if let store = privateStore { return store }
-        let store = WKWebsiteDataStore.nonPersistent()
+        let store = ProxyPrefs.shared.attached(WKWebsiteDataStore.nonPersistent())
         privateStore = store
         return store
     }
@@ -260,16 +265,25 @@ final class BrowserStore: ObservableObject {
         reading.tabClosed(id)
     }
 
-    /// A small picture of the page in front, for the tab switcher.
-    func capturePreview() {
-        guard let tab = state.active, let page = pages[tab.id] else { return }
+    /// A small picture of the page in front, for the tab switcher: WebKit's snapshot, which comes in a moment, or `atOnce`
+    /// the screen as it is now (as the switcher opens, so that its card, and the page shrinking into it, show it). True
+    /// when the picture was taken at once.
+    @discardableResult
+    func capturePreview(atOnce: Bool = false) -> Bool {
+        guard let tab = state.active, let page = pages[tab.id] else { return false }
         if tab.isStartPage && !tab.loading {
             previews.removeValue(forKey: tab.id)
-            return
+            return false
+        }
+        // (WebKit's snapshot follows also when the page cannot be drawn at once.)
+        if atOnce, let image = page.screenPicture() {
+            previews[tab.id] = image
+            return true
         }
         Task {
             if let image = await page.snapshot(), pages[tab.id] === page { previews[tab.id] = image }
         }
+        return false
     }
 
     // MARK: Navigation
@@ -297,17 +311,22 @@ final class BrowserStore: ObservableObject {
     }
 
     func goBack() {
-        guard let view = activePage?.webView, view.canGoBack else { return }
-        view.goBack()
+        guard let page = activePage, page.webView.canGoBack else { return }
+        page.historyAsked()
+        sidHaptic(.medium)
+        page.webView.goBack()
     }
 
     func goForward() {
-        guard let view = activePage?.webView, view.canGoForward else { return }
-        view.goForward()
+        guard let page = activePage, page.webView.canGoForward else { return }
+        page.historyAsked()
+        sidHaptic(.medium)
+        page.webView.goForward()
     }
 
     func reloadOrStop() {
         guard let tab = state.active, let page = pages[tab.id] else { return }
+        sidHaptic(.medium)
         if tab.loading {
             page.webView.stopLoading()
             pageChanged(page)
@@ -418,6 +437,9 @@ final class BrowserStore: ObservableObject {
     }
 
     func updateShieldsNow() { updater.updateNow() }
+
+    /// Whether the blocking engine is at work, loading it the first time (`BrowserStore+Blocked.swift`).
+    func blockingEngineReady() async -> Bool { await updater.engineReady() }
 
     // MARK: Scene
 

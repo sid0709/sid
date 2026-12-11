@@ -84,6 +84,8 @@ impl BrowserWindow {
                         "The tab's page is not loaded: show it first (sid tab use).".into(),
                     ));
                 }
+                // A program reads the Web Store as the Store wrote it, as an agent does.
+                self.engine.hand_to_agent(tab);
                 let page = PageInteraction {
                     view: cx.entity().downgrade(),
                     tab,

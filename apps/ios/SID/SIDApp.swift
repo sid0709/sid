@@ -5,6 +5,11 @@ struct SIDApp: App {
     @StateObject private var store = BrowserStore()
     @Environment(\.scenePhase) private var phase
 
+    init() {
+        // Before launching ends, so that a tap on a notification that started the app reaches it.
+        WatchNotifications.shared.install()
+    }
+
     /// `-sidAgentDemo <key>` on the command line opens one screen of the agent design demo instead of the browser:
     /// `xcrun simctl launch booted org.sid.browser -sidAgentDemo ms-choose`.
     private static let agentDemoKey: String? = {
@@ -20,6 +25,7 @@ struct SIDApp: App {
             } else {
                 SidThemeRoot { BrowserView() }
                     .environmentObject(store)
+                    .modifier(PageHandoff(store: store))
                     .onOpenURL { store.handleIncoming($0) }
                     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { store.handleActivity($0) }
                     .onAppear { let store = store; IntentRouter.shared.attach { store.handleIncoming($0) } }
@@ -29,10 +35,17 @@ struct SIDApp: App {
         .backgroundTask(.appRefresh(AccountController.backgroundIdentifier)) {
             await store.refreshAccountInBackground()
         }
+        .backgroundTask(.appRefresh(PageWatch.backgroundIdentifier)) {
+            await store.checkWatchedPagesInBackground()
+        }
         .onChange(of: phase, initial: true) { _, new in
             switch new {
-            case .active: store.sceneBecameActive()
-            case .background: store.sceneLeftForeground()
+            case .active:
+                store.sceneBecameActive()
+                store.watch.sceneBecameActive()
+            case .background:
+                store.sceneLeftForeground()
+                store.watch.sceneLeftForeground()
             default: break
             }
         }

@@ -98,9 +98,12 @@ struct AddressBar: View {
     }
 }
 
-/// The button at the pill's left end (`.addr-sec`): what is known about the page's connection, and a tap to type.
+/// The button at the pill's left end (`.addr-sec`): what is known about the page's connection. On a web page a tap opens
+/// its connection security (secure or not, and the certificate); on the new tab page, where it is a magnifier, a tap
+/// starts typing.
 private struct SecurityButton: View {
     @Environment(\.sid) private var sid
+    @Environment(\.openConnectionInfo) private var openConnectionInfo
     let security: MobileSecurity
     let shielded: Bool
     let onClick: () -> Void
@@ -108,14 +111,23 @@ private struct SecurityButton: View {
     var body: some View {
         let icon = pillIcon(security, shielded: shielded)
         let tint = icon == "warn" ? sid.warn : (icon == "shield" ? sid.accent : sid.muted)
-        Button(action: onClick) {
+        let connectionInfo = security != .none ? openConnectionInfo : nil
+        Button {
+            if let connectionInfo {
+                sidHaptic(.light)
+                connectionInfo()
+            } else {
+                onClick()
+            }
+        } label: {
             SidIcon(icon, size: 20, tint: tint)
                 .frame(width: 46, height: 48)
                 .contentShape(Rectangle())
         }
         .buttonStyle(ChromeFlat())
-        .accessibilityLabel(security == .secure ? t("address_secure") : "")
-        .accessibilityHidden(security != .secure)
+        .accessibilityLabel(connectionInfo != nil ? t("ios_conn_title") : "")
+        .accessibilityValue(security == .secure ? t("address_secure") : (security == .notSecure ? t("sheets_site_not_secure") : ""))
+        .accessibilityHidden(connectionInfo == nil)
     }
 }
 

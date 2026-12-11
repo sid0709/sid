@@ -68,8 +68,10 @@ impl RunManager {
     }
 }
 
-pub(super) fn in_use(background: usize, scheduled: usize, foreground: bool) -> usize {
-    background + scheduled + usize::from(foreground)
+/// The run slots taken: the Runs panel's runs, the scheduled ones, and the runs of the agent
+/// panel's chats and the Full Agent (`foreground`, however many tabs they are in).
+pub(super) fn in_use(background: usize, scheduled: usize, foreground: usize) -> usize {
+    background + scheduled + foreground
 }
 
 pub(super) fn take_approval(pending: &mut Option<Approval>, id: u64) -> Option<Approval> {

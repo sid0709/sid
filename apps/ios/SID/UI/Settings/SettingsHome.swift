@@ -8,6 +8,7 @@ struct SettingsHome: View {
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.sid) private var sid
     @ObservedObject private var chrome = ChromePrefs.shared
+    @ObservedObject private var proxy = ProxyPrefs.shared
     let sections: [SettingsSection]
     let clearing: Bool
     let onOpenSection: (SettingsSection) -> Void
@@ -37,6 +38,9 @@ struct SettingsHome: View {
                     title: t("settings_hide_on_scroll"), summary: t("settings_hide_on_scroll_summary"), checked: chrome.hideOnScroll
                 ) { chrome.hideOnScroll = $0 }
                 SettingsSwitchRow(
+                    title: t("ios_pull_setting"), summary: t("ios_pull_setting_summary"), checked: chrome.pullActions
+                ) { chrome.pullActions = $0 }
+                SettingsSwitchRow(
                     title: t("sid_set_haptics"), summary: t("sid_set_haptics_hint"), checked: chrome.haptics
                 ) { chrome.haptics = $0 }
             }
@@ -55,6 +59,7 @@ struct SettingsHome: View {
             }
             SettingsCard {
                 SettingsEntryRow(title: SettingsSection.shields.title, summary: nil) { onOpenSection(.shields) }
+                SettingsEntryRow(title: SettingsSection.proxy.title, summary: proxy.summary) { onOpenSection(.proxy) }
                 SettingsEntryRow(
                     title: t("settings_section_permissions"), summary: t("settings_site_permissions_entry_summary")
                 ) { onOpenSection(.permissions) }
@@ -80,7 +85,7 @@ struct SettingsHome: View {
         SettingsGroup(title: t("sid_set_general")) {
             SettingsCard {
                 TextSizeRows()
-                ForEach(sections.filter { $0 != .shields && $0 != .permissions && $0 != .appearance && $0 != .privacy }, id: \.self) { section in
+                ForEach(sections.filter { ![.shields, .proxy, .permissions, .appearance, .privacy].contains($0) }, id: \.self) { section in
                     SettingsEntryRow(title: section.title, summary: summary(of: section)) { onOpenSection(section) }
                 }
                 SettingsEntryRow(title: t("sid_set_tips_again"), summary: nil) {

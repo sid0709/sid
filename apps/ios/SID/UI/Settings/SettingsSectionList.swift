@@ -4,6 +4,7 @@ import SwiftUI
 /// marked and the rows have no chevron.
 struct SettingsSectionList: View {
     @EnvironmentObject private var store: BrowserStore
+    @ObservedObject private var proxy = ProxyPrefs.shared
     let sections: [SettingsSection]
     var selected: SettingsSection?
     var inPane = false
@@ -37,6 +38,8 @@ struct SettingsSectionList: View {
             return t("settings_summary_privacy")
         case .shields:
             return t(store.shields.enabled() ? "common_on" : "common_off")
+        case .proxy:
+            return proxy.summary
         case .permissions:
             return tplural("settings_summary_permissions", store.library.sitePermissions().count)
         case .defaultBrowser:
@@ -83,6 +86,8 @@ struct SettingsSectionContent: View {
             SettingsExtraGroups()
         case .shields:
             ShieldsSettingsPage()
+        case .proxy:
+            ProxySettingsPage()
         case .permissions:
             PermissionsSettingsPage(onResetAll: { onAsk(.resetPermissions) })
         case .defaultBrowser:
