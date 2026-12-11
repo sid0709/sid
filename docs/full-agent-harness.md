@@ -546,6 +546,18 @@ Tests with a fake program (the `process/tests.rs` pattern).
 *Done when:* the median driving call on the plan is 4.5 s or less for Haiku at the same prompt size (owner's run), and the tests pass.
 
 **WP0.6 Harness green baseline (M).** H1. List the 17 failures with their causes, fix them or mark them ignored with a reason, and add CI for `cargo test --lib` and `--test browser_tasks` (the latter may stay manual: it needs Chrome).
+
+Triage on 12-11, at 7c40457 (`cargo test --lib`: 404 passed, 18 failed):
+- 2 need folders this checkout does not have. `scripts_see_every_document` reads the monorepo's `../app/Sources/App/Agent`. `no_hardcoding` finds no sources when run here, though `src` holds 152 `.rs` files: still to look into.
+- 1 compares words where the harness now asks the decision model (principle P1): `record::report::the_end_report_carries_what_was_assumed_and_asked`. Its test wires in no decider, so every line is kept.
+- 15 expect behavior from before later changes to the checks, the stops and the folds:
+  - `act::verify::tests::decisions` (5);
+  - `engine::run::tests` `limits` (3), `recovery` (2) and `loading` (1);
+  - `engine::progress` (1);
+  - `history::fold` (2);
+  - `start::intake` (1).
+
+Before changing each test, read the commit that changed the behavior. None of this reaches the app until the crate is published again, and that needs the owner's word.
 *Done when:* `cargo test --lib` is green, and a CI workflow exists in the harness repo (pushing it is the owner's call).
 
 ### Phase 1: the mission core
