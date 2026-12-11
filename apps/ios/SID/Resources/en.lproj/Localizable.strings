@@ -707,6 +707,10 @@
 "sid_set_heading" = "Sid AI";
 "sid_set_on" = "Turn on Sid AI";
 "sid_set_on_hint" = "When off, the browser stays as it is";
+"sid_set_pinch" = "Pinch to summarize";
+"sid_set_pinch_hint" = "Pinch in with two fingers on a page that is not zoomed in";
+"sid_set_shake" = "Shake to summarize";
+"sid_set_shake_hint" = "Shake your phone on a page to see Sid's summary of it";
 "sid_set_tips_again" = "Show the gesture tips again";
 "sid_set_tips_back" = "The tips are back on the new tab page";
 "sid_summary_intro" = "Here is “%@” in short.";

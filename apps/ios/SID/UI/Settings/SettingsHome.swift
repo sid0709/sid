@@ -79,6 +79,12 @@ struct SettingsHome: View {
                     SettingsSwitchRow(
                         title: t("sid_set_button"), summary: t("sid_set_button_hint"), checked: chrome.sidButton
                     ) { chrome.sidButton = $0 }
+                    SettingsSwitchRow(
+                        title: t("sid_set_shake"), summary: t("sid_set_shake_hint"), checked: chrome.sidShake
+                    ) { chrome.sidShake = $0 }
+                    SettingsSwitchRow(
+                        title: t("sid_set_pinch"), summary: t("sid_set_pinch_hint"), checked: chrome.sidPinch
+                    ) { chrome.sidPinch = $0 }
                 }
             }
         }

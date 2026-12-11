@@ -707,6 +707,10 @@
 "sid_set_heading" = "Sid AI";
 "sid_set_on" = "Sid AI 켜기";
 "sid_set_on_hint" = "끄면 지금 브라우저 그대로예요";
+"sid_set_pinch" = "오므려서 요약";
+"sid_set_pinch_hint" = "확대하지 않은 페이지에서 두 손가락을 오므리면 요약해 줘요";
+"sid_set_shake" = "흔들어서 요약";
+"sid_set_shake_hint" = "페이지에서 폰을 흔들면 Sid가 요약해 줘요";
 "sid_set_tips_again" = "제스처 안내 다시 보기";
 "sid_set_tips_back" = "새 탭 페이지에 다시 표시했어요";
 "sid_summary_intro" = "“%@”을 핵심만 정리했어요.";

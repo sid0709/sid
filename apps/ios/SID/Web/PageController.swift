@@ -46,6 +46,8 @@ final class PageController: NSObject, ObservableObject {
     var pullSetting: AnyCancellable?
     private(set) var lookAccent: UIColor = .tintColor
     private var loadingErrorPage = false
+    /// Pinch to summarize (`SidGestures.swift`).
+    private var pinchWatcher: SidPinchWatcher?
 
     init(tabID: UInt64, isPrivate: Bool, configuration: WKWebViewConfiguration, host: PageHost) {
         self.tabID = tabID
@@ -72,6 +74,7 @@ final class PageController: NSObject, ObservableObject {
         press.cancelsTouchesInView = false
         press.delegate = self
         webView.addGestureRecognizer(press)
+        pinchWatcher = SidPinchWatcher(page: self)
         observe()
         watchPullSetting()
     }

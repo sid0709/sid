@@ -8,8 +8,8 @@ SID_BUNDLE_ID = org.sid.browser
 // slashes from starting a comment; Local.xcconfig or the command line may set another, or none.
 SID_SERVER_URL = https:/$()/browser.acornapply.com
 
-MARKETING_VERSION = 1.29.0
-CURRENT_PROJECT_VERSION = 167
+MARKETING_VERSION = 1.29.1
+CURRENT_PROJECT_VERSION = 168
 SDKROOT = iphoneos
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 IPHONEOS_DEPLOYMENT_TARGET = 17.0
