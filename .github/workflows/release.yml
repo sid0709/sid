@@ -39,10 +39,12 @@ jobs:
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
     steps:
-      # clean: false keeps target/, so a release does not compile the whole engine glue again.
+      # clean: false keeps target/, so a release does not compile the whole engine glue again. The whole history (and with it
+      # every tag) is fetched because the release notes are the commit subjects since the previous v* tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           clean: false
+          fetch-depth: 0
           persist-credentials: false
       - name: Check
         run: python3 packaging/release.py check ${TAG:+--tag "$TAG"}
