@@ -254,7 +254,8 @@ impl CliModel {
             Trouble::TooSlow { stdout, stderr, .. } | Trouble::Stalled { stdout, stderr, .. } => {
                 (ErrorKind::Transport, process::heard(stdout, stderr))
             }
-            Trouble::Start(_) => (ErrorKind::BadRequest, String::new()),
+            // Not one to ask again: the run it was for is over.
+            Trouble::Start(_) | Trouble::Stopped => (ErrorKind::BadRequest, String::new()),
         };
         Error::new(
             kind,

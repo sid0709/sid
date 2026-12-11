@@ -48,6 +48,31 @@ fn a_failing_program_says_so() {
 }
 
 #[test]
+fn a_stop_kills_the_program_at_once() {
+    let stop = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&stop);
+    let started = Instant::now();
+    let call = thread::spawn(move || {
+        stop_calls_with(flag);
+        shell("exec sleep 30", "", Duration::from_secs(20))
+    });
+    thread::sleep(Duration::from_millis(300));
+    stop.store(true, Ordering::Release);
+    let ended = call.join().unwrap();
+    assert!(matches!(ended, Err(Trouble::Stopped)), "{ended:?}");
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+#[test]
+fn a_stop_on_another_thread_leaves_this_threads_calls_alone() {
+    let stop = Arc::new(AtomicBool::new(true));
+    let other = thread::spawn(move || stop_calls_with(stop));
+    other.join().unwrap();
+    let done = shell("echo answered", "", Duration::from_secs(20)).unwrap();
+    assert!(done.success);
+}
+
+#[test]
 fn a_slow_program_is_killed_at_the_limit() {
     let started = Instant::now();
     let slow = shell("exec sleep 30", "", Duration::from_millis(200));

@@ -85,9 +85,13 @@ impl Model for Watched {
         }
         let (answer, reply) = mpsc::channel();
         let inner = Arc::clone(&self.inner);
+        let stop = Arc::clone(&self.watch.cancelled);
         thread::Builder::new()
             .name("sid-model-call".into())
             .spawn(move || {
+                // A Stop ends the call's program too, and the place it held among the calls that
+                // run at once, not only the run's wait for it.
+                crate::agent_settings::stop_calls_with(stop);
                 let _ = answer.send(inner.complete(request));
             })
             .map_err(|error| {
@@ -103,7 +107,8 @@ impl Model for Watched {
             match reply.recv_timeout(self.poll) {
                 Ok(outcome) => break outcome,
                 Err(RecvTimeoutError::Timeout) => {
-                    // The call goes on until its own limit, unread; the run does not wait for it.
+                    // The run does not wait for the call: a plan's program is killed on its thread
+                    // (`stop_calls_with`), and a key's request ends unread.
                     if self.stopped() {
                         if shown {
                             self.status(None);

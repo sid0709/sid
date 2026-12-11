@@ -18,6 +18,7 @@ use crate::locale::{phrase, t};
 
 pub(crate) use decide::CliDecider;
 pub(crate) use model::{CALL_LIMIT, CliModel};
+pub(crate) use process::stop_calls_with;
 pub(crate) use status::{Login, Status, probe};
 
 /// A plan the agent can run on.

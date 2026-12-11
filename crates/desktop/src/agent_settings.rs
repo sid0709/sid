@@ -26,7 +26,7 @@ use zeroize::Zeroizing;
 pub(crate) use catalog::CatalogModel;
 pub(crate) use model_key::KeyProvider;
 pub(crate) use provider::{Engine, ProviderConfig};
-pub(crate) use subscription::{Status as PlanStatus, Subscription};
+pub(crate) use subscription::{Status as PlanStatus, Subscription, stop_calls_with};
 
 #[derive(Clone)]
 pub(crate) struct AgentHub(Arc<Shared>);

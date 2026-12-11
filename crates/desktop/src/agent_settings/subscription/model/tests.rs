@@ -173,7 +173,9 @@ fn a_model_asked_once_is_not_asked_again_when_it_is_too_slow() {
         "claude",
         &format!("echo x >> \"{}\"\nexec sleep 30", counter.display()),
     );
-    let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_millis(300))
+    // Two seconds, not less: on a loaded machine (other builds) the stand-in took more than 300 ms
+    // to start, and was given up on before it had counted itself.
+    let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_secs(2))
         .once_only()
         .with_program(&stand_in);
     let error = model.complete(request()).err().unwrap();
