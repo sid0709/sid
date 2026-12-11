@@ -1,4 +1,5 @@
 """packaging/release.py: the settings, the version agreement, the checks of a signed app and the release notes."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -126,6 +127,127 @@ class Notices(unittest.TestCase):
 
     def test_missing_notices_are_not_current(self):
         self.assertEqual(1, len(release.notice_problems(self.folder("a", None))))
+
+
+class AfterPublish(unittest.TestCase):
+    """What release.py says about a release it has just published, with a stand-in for the network."""
+    REPO = "owner/releases"
+    TAG = "v9.9.9"
+
+    def setUp(self):
+        self.dist = Path(tempfile.mkdtemp())
+        for name in release.RELEASE_FILES:
+            (self.dist / name).write_bytes(f"content of {name}".encode())
+        self.config = release.config_from_env({"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x",
+                                                "SID_RELEASES_REPO": self.REPO})
+        self.latest = {"tag_name": self.TAG, "assets": [{"name": name, "size": (self.dist / name).stat().st_size}
+                                                         for name in release.RELEASE_FILES]}
+        self.downloads = {name: (self.dist / name).read_bytes() for name in ("SHA256SUMS", "SHA256SUMS.sig")}
+        self.range_total = (self.dist / release.DMG).stat().st_size
+        self.signature_good = True
+        for target, value in (("find_openssl", "openssl"), ("public_key_b64", "PUBLIC")):
+            patch = mock.patch.object(release.sign_release, target, lambda *a, _v=value: _v)
+            patch.start()
+            self.addCleanup(patch.stop)
+        patch = mock.patch.object(release.sign_release, "signature_is_good", lambda *a: self.signature_good)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def fetch(self, url, headers=None, limit=None):
+        if url == f"{release.API}/repos/{self.REPO}/releases/latest":
+            return 200, {}, json.dumps(self.latest).encode()
+        for name, body in self.downloads.items():
+            if url == f"{release.SITE}/{self.REPO}/releases/download/{self.TAG}/{name}":
+                return 200, {}, body
+        if url == f"{release.SITE}/{self.REPO}/releases/latest/download/{release.DMG}" and headers == {"Range": "bytes=0-0"}:
+            return 206, {"Content-Range": f"bytes 0-0/{self.range_total}"}, b"x"
+        raise AssertionError(f"unexpected request: {url} {headers}")
+
+    def run_it(self, fetch=None):
+        release.after_publish(self.config, self.TAG, self.dist, fetch=fetch or self.fetch, sleep=lambda seconds: None)
+
+    def problems_of(self, **change):
+        for key, value in change.items():
+            setattr(self, key, value)
+        with self.assertRaises(release.ReleaseError) as stop:
+            self.run_it()
+        return str(stop.exception)
+
+    def test_a_release_that_looks_right_passes(self):
+        self.run_it()
+
+    def test_another_latest_release_is_reported(self):
+        self.assertIn("latest release is v9.9.8, not v9.9.9", self.problems_of(latest={**self.latest, "tag_name": "v9.9.8"}))
+
+    def test_a_file_of_another_size_is_reported(self):
+        wrong = [dict(asset, size=1) if asset["name"] == release.ZIP else asset for asset in self.latest["assets"]]
+        self.assertIn(f"{release.ZIP} is missing or has another size", self.problems_of(latest={**self.latest, "assets": wrong}))
+
+    def test_a_missing_file_is_reported(self):
+        short = [asset for asset in self.latest["assets"] if asset["name"] != "SHA256SUMS.sig"]
+        self.assertIn("SHA256SUMS.sig is missing", self.problems_of(latest={**self.latest, "assets": short}))
+
+    def test_checksums_that_are_not_the_built_ones_are_reported(self):
+        self.assertIn("SHA256SUMS on GitHub is not the one that was built",
+                      self.problems_of(downloads={**self.downloads, "SHA256SUMS": b"other"}))
+
+    def test_a_signature_that_does_not_verify_is_reported(self):
+        self.assertIn("the signature on GitHub does not verify", self.problems_of(signature_good=False))
+
+    def test_a_download_button_that_leads_elsewhere_is_reported(self):
+        self.assertIn("Download button", self.problems_of(range_total=1))
+
+    def test_a_site_that_cannot_be_reached_is_reported_and_the_way_back_is_given(self):
+        def down(url, headers=None, limit=None):
+            raise release.urllib.error.URLError("no network")
+        with self.assertRaises(release.ReleaseError) as stop:
+            self.run_it(fetch=down)
+        self.assertIn("could not be looked at as a visitor", str(stop.exception))
+        self.assertIn("gh release delete v9.9.9 --repo owner/releases --cleanup-tag", str(stop.exception))
+
+    def test_a_new_release_is_waited_for_before_it_is_called_the_latest(self):
+        answers = [{**self.latest, "tag_name": "v9.9.8"}, self.latest]
+        seen = []
+
+        def slow(url, headers=None, limit=None):
+            if url.endswith("/releases/latest"):
+                seen.append(url)
+                return 200, {}, json.dumps(answers[min(len(seen), 2) - 1]).encode()
+            return self.fetch(url, headers, limit)
+        self.run_it(fetch=slow)
+        self.assertEqual(2, len(seen))
+
+    def test_a_server_that_ignores_the_range_is_understood_from_its_content_length(self):
+        size = self.range_total
+        normal = self.fetch
+
+        def whole(url, headers=None, limit=None):
+            if headers == {"Range": "bytes=0-0"}:
+                return 200, {"Content-Length": str(size)}, b"x"
+            return normal(url, headers, limit)
+        self.run_it(fetch=whole)
+
+    def test_the_content_range_total_is_read(self):
+        self.assertEqual(373815248, release.total_of("bytes 0-0/373815248"))
+        self.assertIsNone(release.total_of("bytes 0-0/*"))
+        self.assertIsNone(release.total_of(None))
+
+
+class ReleaseFolder(unittest.TestCase):
+    def test_finders_leftover_does_not_count(self):
+        folder = Path(tempfile.mkdtemp())
+        for name in (*release.RELEASE_FILES, ".DS_Store"):
+            (folder / name).write_text("x")
+        self.assertEqual(sorted(release.RELEASE_FILES), release.folder_names(folder))
+
+    def test_a_folder_that_is_not_there_is_empty(self):
+        self.assertEqual([], release.folder_names(Path(tempfile.mkdtemp()) / "nothing"))
+
+    def test_a_tag_that_does_not_name_what_was_built_is_refused(self):
+        config = release.config_from_env({"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x"})
+        with self.assertRaises(release.ReleaseError) as stop:
+            release.publish(config, yes=True, tag="v0.0.1", verified=True)
+        self.assertIn("a release is named for what it holds", str(stop.exception))
 
 
 class Checksums(unittest.TestCase):

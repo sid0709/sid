@@ -33,6 +33,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,6 +51,10 @@ ZIP = "SID-macos-arm64.zip"
 RELEASE_FILES = [DMG, ZIP, "SHA256SUMS", "SHA256SUMS.sig"]
 FRAMEWORK = "Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework"
 MAX_CHANGES = 30
+API = "https://api.github.com"
+SITE = "https://github.com"
+LATEST_TRIES = 6
+LATEST_WAIT = 5
 
 
 class ReleaseError(Exception):
@@ -252,6 +259,11 @@ def tor_binary(app):
     return found[0] if found and os.access(found[0], os.X_OK) else None
 
 
+def folder_names(dist):
+    """The files in the release folder (the .DS_Store that Finder leaves when someone looks inside does not count)."""
+    return sorted(path.name for path in dist.iterdir() if path.name != ".DS_Store") if dist.is_dir() else []
+
+
 def verify(config):
     """Runs every check, prints one line each, and returns the names of the ones that failed."""
     version = workspace_version()
@@ -263,7 +275,7 @@ def verify(config):
         if not good:
             failed.append(name)
 
-    names = sorted(path.name for path in dist.iterdir()) if dist.is_dir() else []
+    names = folder_names(dist)
     result("the release folder holds the four files and nothing else", names == sorted(RELEASE_FILES), ", ".join(names) or "no folder")
     if failed:
         return failed
@@ -339,6 +351,8 @@ def publish(config, yes, tag=None, notes=None, verified=False):
         raise ReleaseError("Not publishing: " + "; ".join(failed))
     version = workspace_version()
     tag = tag or f"v{version}"
+    if tag != f"v{version}":
+        raise ReleaseError(f"the tag is {tag} but what was built is Sid {version}: a release is named for what it holds")
     dist = dist_dir(version)
     if gh(config, "release", "view", tag, "--repo", config.repo, check=False).returncode == 0:
         raise ReleaseError(f"{tag} already exists on {config.repo}; a published release is never replaced. Bump the version.")
@@ -356,30 +370,55 @@ def publish(config, yes, tag=None, notes=None, verified=False):
     say(f"Published {tag}: https://github.com/{config.repo}/releases/tag/{tag}")
 
 
-def after_publish(config, tag, dist):
-    """Looks at the release the way the app will: not a draft, the latest, the right files and sizes, and the checksums and
-    their signature as downloaded verify against the update key."""
-    info = json.loads(gh(config, "release", "view", tag, "--repo", config.repo, "--json", "isDraft,isPrerelease,assets").stdout)
+def fetch(url, headers=None, limit=None):
+    """What anyone gets from `url` without signing in, redirects followed: (status, response headers, body). With `limit`
+    only that many bytes of the body are read and the connection is closed."""
+    request = urllib.request.Request(url, headers={"User-Agent": "sid-release-check", **(headers or {})})
+    with urllib.request.urlopen(request, timeout=120) as response:
+        return response.status, response.headers, response.read(limit)
+
+
+def total_of(content_range):
+    """The size after the slash of a Content-Range header ("bytes 0-0/373815248"), or None."""
+    found = re.fullmatch(r"bytes \d+-\d+/(\d+)", content_range or "")
+    return int(found.group(1)) if found else None
+
+
+def after_publish(config, tag, dist, fetch=fetch, sleep=time.sleep):
+    """Looks at the release the way the app and the website will, as someone who is not signed in: it is the latest release,
+    it holds the four files at their sizes, the checksums and their signature download as built and verify against the
+    update key, and the address behind the website's Download button leads to the disk image that was built."""
     problems = []
-    if info["isDraft"] or info["isPrerelease"]:
-        problems.append("it is a draft or a pre-release, so the app will not see it")
-    sizes = {asset["name"]: asset["size"] for asset in info["assets"]}
-    for name in RELEASE_FILES:
-        if sizes.get(name) != (dist / name).stat().st_size:
-            problems.append(f"{name} is missing or has another size on GitHub")
-    latest = gh(config, "api", f"repos/{config.repo}/releases/latest", "--jq", ".tag_name").stdout.strip()
-    if latest != tag:
-        problems.append(f"GitHub's latest release is {latest}, not {tag}")
-    public = sign_release.public_key_b64(sign_release.find_openssl(), config.key)
-    with tempfile.TemporaryDirectory() as scratch:
-        gh(config, "release", "download", tag, "--repo", config.repo, "--dir", scratch,
-           "--pattern", "SHA256SUMS", "--pattern", "SHA256SUMS.sig")
-        for name in ("SHA256SUMS", "SHA256SUMS.sig"):
-            if sha256(Path(scratch) / name) != sha256(dist / name):
-                problems.append(f"{name} on GitHub is not the one that was built")
-        if not sign_release.signature_is_good(sign_release.find_openssl(), public, Path(scratch) / "SHA256SUMS",
-                                              Path(scratch) / "SHA256SUMS.sig", scratch):
-            problems.append("the signature on GitHub does not verify")
+    try:
+        latest = {}
+        for _ in range(LATEST_TRIES):  # GitHub can take a moment to name a new release the latest
+            latest = json.loads(fetch(f"{API}/repos/{config.repo}/releases/latest")[2])
+            if latest.get("tag_name") == tag:
+                break
+            sleep(LATEST_WAIT)
+        if latest.get("tag_name") != tag:
+            problems.append(f"GitHub's latest release is {latest.get('tag_name')}, not {tag}")
+        sizes = {asset["name"]: asset["size"] for asset in latest.get("assets", [])}
+        for name in RELEASE_FILES:
+            if sizes.get(name) != (dist / name).stat().st_size:
+                problems.append(f"{name} is missing or has another size on GitHub")
+        openssl = sign_release.find_openssl()
+        public = sign_release.public_key_b64(openssl, config.key)
+        with tempfile.TemporaryDirectory() as scratch:
+            for name in ("SHA256SUMS", "SHA256SUMS.sig"):
+                body = fetch(f"{SITE}/{config.repo}/releases/download/{tag}/{name}")[2]
+                (Path(scratch) / name).write_bytes(body)
+                if body != (dist / name).read_bytes():
+                    problems.append(f"{name} on GitHub is not the one that was built")
+            if not sign_release.signature_is_good(openssl, public, Path(scratch) / "SHA256SUMS",
+                                                  Path(scratch) / "SHA256SUMS.sig", scratch):
+                problems.append("the signature on GitHub does not verify")
+        status, headers, _ = fetch(f"{SITE}/{config.repo}/releases/latest/download/{DMG}", {"Range": "bytes=0-0"}, limit=1)
+        size = total_of(headers.get("Content-Range")) or (int(headers.get("Content-Length") or 0) if status == 200 else None)
+        if size != (dist / DMG).stat().st_size:
+            problems.append("the address behind the website's Download button does not lead to the disk image that was built")
+    except (OSError, ValueError, KeyError) as error:  # URLError is an OSError, a bad JSON reply a ValueError
+        problems.append(f"it could not be looked at as a visitor: {error}")
     if problems:
         raise ReleaseError(f"{tag} IS PUBLISHED, BUT:\n- " + "\n- ".join(problems)
                            + f"\nTo take it back: gh release delete {tag} --repo {config.repo} --cleanup-tag")
