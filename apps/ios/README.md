@@ -2,7 +2,7 @@
 
 A browser for iOS and iPadOS written in SwiftUI. Pages are drawn by `WKWebView`. Tabs, bookmarks, history, the reading list, settings, ad and tracker blocking, HTTPS-first and the download list live in the same Rust core as Sid for desktop (`crates/mobile-bridge`, reached through UniFFI). The Android app (`apps/android`) is built on the same bridge and has the same screens and words.
 
-Bundle id `org.sid.browser` (the share extension is `org.sid.browser.share`), iOS and iPadOS 17.0 or later, one universal target. English and Korean.
+Bundle id `org.sid.browser` (the share extension is `org.sid.browser.share`, the widgets `org.sid.browser.widgets`), iOS and iPadOS 17.0 or later, one universal target. English and Korean.
 
 **Status.** Nothing in `apps/ios` has been run. It compiles and links with Xcode 27.2 for the iPhone SDK and for the Simulator SDK (`xcodebuild build`, no signing). No simulator was booted and no device was used while writing it, so treat the manual list in `docs/browser-comparison/progress/mobile-ios.md` as the first real test.
 
@@ -35,14 +35,14 @@ The Simulator builds need the Simulator library and the device builds need the d
 
 ## Signing and your own bundle id
 
-Everything builds and runs in the Simulator unsigned. A device needs a signing team, set on **both** targets (`SID` and `SIDShare`, Signing & Capabilities), or once for both in a git-ignored file `apps/ios/Local.xcconfig` next to `Build.xcconfig`:
+Everything builds and runs in the Simulator unsigned. A device needs a signing team, set on **every** target (`SID`, `SIDShare` and `SIDWidgets`, Signing & Capabilities), or once for all of them in a git-ignored file `apps/ios/Local.xcconfig` next to `Build.xcconfig`:
 
 ```
 DEVELOPMENT_TEAM = ABCDE12345
 SID_BUNDLE_ID = com.example.sid
 ```
 
-`SID_BUNDLE_ID` is the app's bundle id (the share extension adds `.share`). Change it when `org.sid.browser` is not yours to register.
+`SID_BUNDLE_ID` is the app's bundle id (the share extension adds `.share`, the widgets `.widgets`). The widget target carries no team in the project file, so it signs with the team in `Local.xcconfig`. Change it when `org.sid.browser` is not yours to register.
 
 For a release from CI, pass the same two settings on the command line, so that no secret is stored in the repository:
 
@@ -70,6 +70,15 @@ Until then, "Open in Sid" in the share sheet (below) and `sid://` links are the 
 
 Other links the app opens: `sid://new-tab`, `sid://new-private-tab`, web links, and HTML files (a bookmarks export from another browser: the app asks before adding what is in it).
 
+## Widgets
+
+`Widgets/` is a WidgetKit extension (`SIDWidgets`, its settings in `Widgets.xcconfig`, its words the `ios_widget_` strings of `tools/strings/ios_widgets.json`, written into `Widgets/Resources` by `sync_strings.py`).
+
+- **Search**: on the Home Screen a small square (the Sid mark and a search pill) or a medium one (the search pill and four buttons: new tab, private tab, scan a code, voice search); on the Lock Screen a search pill, a round search button or a line over the clock.
+- **Quick action**: one thing chosen with Edit Widget (search, new tab, new private tab, scan a code, voice search), small on the Home Screen, round or a line on the Lock Screen.
+
+Every tap opens a `sid://` link that the app already carries out (`sid://new-tab`, `sid://new-private-tab`, `sid://scan`, `sid://voice`); an empty `sid://search?q=` opens the start page (or a new regular tab) with the address field ready for typing. The widgets read nothing of the app's, so there is no App Group and nothing to keep up to date.
+
 ## Handoff
 
 The page in front is offered to Handoff (`Store/PageHandoff.swift`): a Mac or an iPad signed in to the same Apple Account shows it in its Dock or app switcher and opens it there (a Mac in its default browser). Only a regular tab's `http` or `https` page is offered, never a private tab or the new tab page, and the activity follows the tab and page in front. It is offered for Handoff only, not to Spotlight or Siri suggestions. Pages handed to the iPhone the other way open in a tab (`BrowserStore.handleActivity`). Handoff needs a signed build and Handoff turned on in the system's settings on both devices.
@@ -87,13 +96,14 @@ The page in front is offered to Handoff (`Store/PageHandoff.swift`): a Mac or an
 | `SID/UI/Design`, `Agent`, `Sid` | the palette, icons and sheets, and the Liquid Glass helpers (`SidGlass*.swift`, `SidSurface.swift`); the Agent mode demo (night colours, `AgentGlass.swift`); Sid's page chat and the lasso |
 | `SID/Resources`, `SID/Assets.xcassets` | `en.lproj` and `ko.lproj`: `Localizable.strings`, `.stringsdict` (plurals) and `InfoPlist.strings` (generated, see below); the app icon (a placeholder) |
 | `ShareExtension` | the "Open in Sid" extension |
+| `Widgets` | the Home Screen and Lock Screen widgets |
 | `SIDTests` | unit tests, hosted by the app (see Tests) |
 | `Generated` | UniFFI output and the Rust libraries (git-ignored) |
 | `tools` | `sync_strings.py` and the iOS-only strings |
 | `Signing` | the default-browser entitlement, ready to switch on |
-| `Common.xcconfig`, `Build.xcconfig`, `Share.xcconfig` | build settings (shared, app, extension) |
+| `Common.xcconfig`, `Build.xcconfig`, `Share.xcconfig`, `Widgets.xcconfig` | build settings (shared, app, share extension, widgets) |
 
-`SID.xcodeproj` uses synchronized folders for `SID/` and `ShareExtension/`: a new Swift file or resource in those folders is part of the target without editing the project.
+`SID.xcodeproj` uses synchronized folders for `SID/`, `ShareExtension/` and `Widgets/`: a new Swift file or resource in those folders is part of the target without editing the project.
 
 ## Tests
 
@@ -149,5 +159,5 @@ On iOS 26 and later the app's own surfaces are the system's Liquid Glass (`glass
 - Geolocation: WebKit asks for it itself and keeps its own choice, so Settings > Site permissions lists only camera and microphone decisions made in Sid.
 - Text size uses the page zoom (`pageZoom`), the same meaning as desktop's zoom.
 - Private tabs share one non-persistent website data store; it is dropped when the last private tab closes. Files downloaded in a private tab are kept and listed, as on Android.
-- Not done: Home Screen and Lock Screen widgets (they need a new Xcode target), Spotlight for the current page, a privacy manifest (`PrivacyInfo.xcprivacy`, needed for the App Store), passkeys, web extensions, and a VPN or IP hiding. Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
+- Not done: Spotlight for the current page, Control Center controls, a privacy manifest (`PrivacyInfo.xcprivacy`, needed for the App Store), passkeys, web extensions, and a VPN or IP hiding. Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
 - The 1.13 features and the Liquid Glass look (1.14) were written without Xcode: they parse, but have not been built or run. Where an API is new (the Translation framework, the CSS Custom Highlight API, `glassEffect` on iOS 26) the code checks availability and falls back. The glass look needs a look on a real iOS 26 device: tints, the size of the toolbar capsule and the strength of the new tab page's colour pools are first guesses.
