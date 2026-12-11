@@ -51,6 +51,10 @@ pub(crate) struct Record {
     pub(crate) granted_sites: Vec<String>,
     /// Its options page, relative to its folder.
     pub(crate) options: Option<String>,
+    /// The page of its side panel (`side_panel.default_path`), relative to its folder, and
+    /// whether its button opens the panel (`chrome.sidePanel.setPanelBehavior`).
+    pub(crate) side_panel: Option<String>,
+    pub(crate) panel_on_click: bool,
 }
 
 /// An extension's own files, as far as reading its preferences needs them.
@@ -151,6 +155,12 @@ fn record(
         .and_then(Value::as_str)
         .filter(|path| !path.is_empty() && !path.contains("..") && !path.starts_with('/'))
         .map(str::to_owned);
+    let side_panel = manifest
+        .get("side_panel")
+        .and_then(|panel| panel.get("default_path"))
+        .and_then(Value::as_str)
+        .filter(|path| !path.is_empty() && !path.contains("..") && !path.starts_with('/'))
+        .map(str::to_owned);
     Some(Record {
         id: id.to_owned(),
         name: if name.is_empty() { id.to_owned() } else { name },
@@ -181,6 +191,12 @@ fn record(
             .unwrap_or(false),
         granted_sites: granted_sites(entry),
         options,
+        panel_on_click: side_panel.is_some()
+            && entry
+                .get("open_side_panel_on_icon_click")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        side_panel,
     })
 }
 

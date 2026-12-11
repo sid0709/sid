@@ -52,7 +52,7 @@ pub(super) fn keyboard_shortcuts() -> String {
     );
     group(
         "Keyboard shortcuts",
-        "Press Change, then the keys you want. Changes take effect when Sid starts again, in pages too.",
+        "Press Change, then the keys you want. A new shortcut works at once, in pages too.",
         &(rows + &reset + &dialog(&chosen, mac)),
     )
 }

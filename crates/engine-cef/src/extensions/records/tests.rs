@@ -169,3 +169,43 @@ fn site_access_held_for_a_click_and_the_sites_let_in_are_read() {
     assert_eq!(granted_sites(&everywhere), ["*"]);
     assert!(granted_sites(&json!({})).is_empty());
 }
+
+#[test]
+fn the_side_panel_page_is_read_from_the_manifest() {
+    let settings = json!({
+        ID: {
+            "state": 1,
+            "location": 1,
+            "path": format!("{ID}/2.2.0_0"),
+            "open_side_panel_on_icon_click": true,
+            "manifest": {
+                "name": "Acorn",
+                "version": "2.2.0",
+                "permissions": ["sidePanel", "activeTab"],
+                "action": {},
+                "side_panel": { "default_path": "sidepanel.html" }
+            }
+        },
+        OTHER: {
+            "state": 1,
+            "location": 1,
+            "path": format!("{OTHER}/1.0_0"),
+            "manifest": {
+                "name": "Escape",
+                "version": "1.0",
+                "side_panel": { "default_path": "../outside.html" }
+            }
+        }
+    });
+    let records = from_settings(&settings, &[], &roots(), &Fake::default());
+    let acorn = records.iter().find(|record| record.id == ID).unwrap();
+    assert_eq!(acorn.side_panel.as_deref(), Some("sidepanel.html"));
+    assert!(acorn.panel_on_click, "its button opens the panel");
+    assert!(acorn.has_action && acorn.popup.is_none());
+    let escape = records.iter().find(|record| record.id == OTHER).unwrap();
+    assert_eq!(
+        escape.side_panel, None,
+        "a path that leaves the folder is not kept"
+    );
+    assert!(!escape.panel_on_click);
+}

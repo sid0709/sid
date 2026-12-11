@@ -25,8 +25,25 @@ pub struct Download {
     pub paused: bool,
     /// Held until the person keeps or discards it, and why.
     pub warning: Option<DownloadWarning>,
+    /// Bytes received so far, and in all (-1 or 0 while the size is not known).
+    pub received: i64,
+    pub total: i64,
+    /// Bytes a second now, while it is under way.
+    pub speed: i64,
     started_at: Option<u64>,
     finished_at: Option<u64>,
+}
+
+impl Download {
+    /// When it ended (finished, canceled or stopped), in seconds since 1970.
+    pub fn finished_at(&self) -> Option<u64> {
+        self.finished_at
+    }
+
+    /// When it started, in seconds since 1970.
+    pub fn started_at(&self) -> Option<u64> {
+        self.started_at
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -65,6 +82,9 @@ struct State {
     controls: BTreeMap<u32, DownloadItemCallback>,
     /// The downloads held for an answer.
     held: BTreeMap<u32, controls::Held>,
+    /// The pages (browser ids) that started a download since their window last asked, for the
+    /// window to show its downloads as Chrome opens its bubble.
+    started: Vec<i32>,
 }
 
 impl Downloads {
@@ -87,6 +107,14 @@ impl Downloads {
                 DownloadState::Pending | DownloadState::Receiving(_)
             ) || since.is_some_and(|cutoff| entry.started_at.is_none_or(|time| time < cutoff))
         });
+    }
+
+    /// Whether a page that `owns` says is the window's started a download since it last asked.
+    pub(crate) fn take_started(&self, owns: impl Fn(i32) -> bool) -> bool {
+        let mut state = self.lock();
+        let before = state.started.len();
+        state.started.retain(|browser| !owns(*browser));
+        state.started.len() != before
     }
 
     pub(crate) fn take_completed(&self, owns: impl Fn(i32) -> bool) -> (bool, Vec<PathBuf>) {
@@ -222,6 +250,12 @@ impl Downloads {
         let path = CefString::from(&item.full_path()).to_string();
         let url = CefString::from(&item.original_url()).to_string();
         let mut records = self.0.lock().unwrap_or_else(|error| error.into_inner());
+        if !records.entries.contains_key(&item.id()) && browser != 0 {
+            records.started.push(browser);
+            if records.started.len() > 64 {
+                records.started.remove(0);
+            }
+        }
         let entry = records
             .entries
             .entry(item.id())
@@ -233,9 +267,19 @@ impl Downloads {
                 state: DownloadState::Pending,
                 paused: false,
                 warning: None,
+                received: 0,
+                total: 0,
+                speed: 0,
                 started_at: unix_seconds(),
                 finished_at: None,
             });
+        entry.received = item.received_bytes();
+        entry.total = item.total_bytes();
+        entry.speed = if state == DownloadState::Complete {
+            0
+        } else {
+            item.current_speed()
+        };
         if !url.is_empty() {
             entry.url = url;
         }
@@ -284,6 +328,19 @@ impl Downloads {
     }
 }
 
+/// Whether `address` is where the Web Store has Chromium fetch an extension it installs (Chrome's
+/// update service, `extension_urls::GetWebstoreUpdateUrl`).
+fn is_store_install(address: &str) -> bool {
+    url::Url::parse(address).is_ok_and(|url| {
+        url.scheme() == "https"
+            && matches!(
+                url.host_str(),
+                Some("clients2.google.com" | "update.googleapis.com")
+            )
+            && url.path() == "/service/update2/crx"
+    })
+}
+
 fn unix_seconds() -> Option<u64> {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -317,6 +374,15 @@ wrap_download_handler! {
             if let (Some(item), Some(callback)) = (item, callback) {
                 let browser = browser.map_or(0, |browser| browser.identifier());
                 self.downloads.update(browser, item, name);
+                // An extension the Web Store installs: Chromium fetches its file into its own
+                // folder and installs it from there, so the place is left to it (unanswered, CEF
+                // lets Chrome decide), and Sid only shows the download, as Chrome's bubble does.
+                // Answered with Sid's own folder, the file went to Downloads, or to a save dialog
+                // when Sid asks where to save.
+                if is_store_install(&CefString::from(&item.original_url()).to_string()) {
+                    let _ = callback;
+                    return 0;
+                }
                 let name = name
                     .map(ToString::to_string)
                     .filter(|name| !name.is_empty())
@@ -359,61 +425,4 @@ wrap_download_handler! {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn entry(id: u32, state: DownloadState, paused: bool) -> Download {
-        Download {
-            id,
-            name: String::new(),
-            path: String::new(),
-            url: String::new(),
-            state,
-            paused,
-            warning: None,
-            started_at: None,
-            finished_at: None,
-        }
-    }
-
-    #[test]
-    fn progress_adds_up_only_the_downloads_receiving_data() {
-        let downloads = Downloads::default();
-        assert_eq!(downloads.progress(), DownloadProgress::default());
-        {
-            let mut state = downloads.lock();
-            for item in [
-                entry(1, DownloadState::Receiving(40), false),
-                entry(2, DownloadState::Receiving(50), true),
-                // The size is not known yet: CEF answers -1.
-                entry(3, DownloadState::Receiving(-1), false),
-                // Waiting, finished or stopped downloads are not under way.
-                entry(4, DownloadState::Pending, false),
-                entry(5, DownloadState::Complete, false),
-                entry(6, DownloadState::Canceled, false),
-                entry(7, DownloadState::Interrupted, false),
-            ] {
-                state.entries.insert(item.id, item);
-            }
-        }
-        assert_eq!(
-            downloads.progress(),
-            DownloadProgress {
-                active: 3,
-                paused: 1,
-                unknown: 1,
-                percent_sum: 90,
-            }
-        );
-    }
-
-    #[test]
-    fn a_percentage_over_a_hundred_counts_as_a_hundred() {
-        let downloads = Downloads::default();
-        downloads
-            .lock()
-            .entries
-            .insert(1, entry(1, DownloadState::Receiving(250), false));
-        assert_eq!(downloads.progress().percent_sum, 100);
-    }
-}
+mod tests;

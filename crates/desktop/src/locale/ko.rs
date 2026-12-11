@@ -5,6 +5,7 @@ mod aliases;
 mod copy_and_time;
 mod crash_reports;
 mod devtools;
+mod downloads;
 mod extension_menu;
 mod fingerprint;
 mod history_text;
@@ -348,7 +349,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| fingerprint::word(english))
                 .or_else(|| extension_menu::word(english))
                 .or_else(|| send_tab_fill::word(english))
-                .or_else(|| copy_and_time::word(english));
+                .or_else(|| copy_and_time::word(english))
+                .or_else(|| downloads::word(english));
         }
     })
 }

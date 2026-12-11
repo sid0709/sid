@@ -72,6 +72,7 @@ impl BrowserWindow {
             suggestions: Default::default(),
             favicons: Default::default(),
             recent_downloads: false,
+            downloads_drawn: (Default::default(), std::time::Instant::now()),
             tab_previews: Default::default(),
             history_text_tasks: Default::default(),
             address_new_tab: false,

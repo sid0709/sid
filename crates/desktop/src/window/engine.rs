@@ -5,6 +5,29 @@ use raw_window_handle::HasWindowHandle;
 use super::BrowserWindow;
 
 impl BrowserWindow {
+    /// The download button's ring and the list of downloads follow the files coming in, a few
+    /// times a second, and a page of this window that starts a download opens the list, as
+    /// Chrome's bubble opens.
+    fn follow_downloads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let progress = self.engine.download_progress();
+        let (drawn, at) = self.downloads_drawn;
+        if progress != drawn
+            || (progress.active > 0 && at.elapsed() >= std::time::Duration::from_millis(250))
+        {
+            self.downloads_drawn = (progress, std::time::Instant::now());
+            if !self.full_agent {
+                cx.notify();
+            }
+        }
+        if self.engine.take_started_downloads()
+            && window.is_window_active()
+            && self.popup.is_none()
+            && !self.full_agent
+        {
+            self.toggle_popup(crate::chrome::popup::Popup::Downloads, window, cx);
+        }
+    }
+
     pub(super) fn poll(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.closing {
             return false;
@@ -25,10 +48,14 @@ impl BrowserWindow {
             cx.notify();
         }
         // An extension was just installed: the menu of the puzzle piece opens in the window being
-        // used and names it, as Chrome's bubble does.
+        // used and names it, as Chrome's bubble does. The list of downloads that showed its file
+        // coming in gives way to it.
         if self.extension_bar.take_announce()
             && window.is_window_active()
-            && self.popup.is_none()
+            && matches!(
+                self.popup,
+                None | Some(crate::chrome::popup::Popup::Downloads)
+            )
             && !self.full_agent
         {
             self.toggle_popup(crate::chrome::popup::Popup::Extensions, window, cx);
@@ -52,6 +79,7 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
+        self.follow_downloads(window, cx);
         if self.full_run.is_some() || self.sidebar.any_task() || self.runs.has_background() {
             let _ = self.engine.take_completed_downloads();
         } else if window.is_window_active() && !self.full_agent {
@@ -305,6 +333,12 @@ impl BrowserWindow {
         }
         self.sync_split(window);
         self.sync_devtools(window, cx);
+        // An extension's side panel goes over the column the last layout drew for it.
+        let panel = self
+            .viewport
+            .extension_panel_bounds()
+            .filter(|_| !self.private_lock.locked() && !self.full_agent);
+        self.engine.place_extension_panel(panel);
         if let Some(error) = self.park_full_run(window, &shown) {
             self.finish_full_agent(Err(error), window, cx);
         }

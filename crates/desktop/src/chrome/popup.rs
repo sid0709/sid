@@ -54,6 +54,8 @@ pub(crate) enum Popup {
     Shields,
     Proxy,
     Extensions,
+    /// The downloads of the last day, under the toolbar's download button (Chrome's bubble).
+    Downloads,
     Profile,
     Tab(TabId),
     /// The menu of an extension of the puzzle piece's menu (its ⋮), by its place in the list.
@@ -99,6 +101,7 @@ impl Popup {
                 | Self::Shields
                 | Self::Proxy
                 | Self::Extensions
+                | Self::Downloads
                 | Self::ReadingList
                 | Self::Media
                 | Self::TranslateLanguages
@@ -203,6 +206,7 @@ pub(crate) fn panel(
             Popup::Shields => toolbar::shields(browser, palette, cx),
             Popup::Proxy => toolbar::proxy(browser, palette, cx),
             Popup::Extensions => toolbar::extensions(browser, palette, cx),
+            Popup::Downloads => toolbar::downloads(browser, palette, cx),
             Popup::Profile => toolbar::profile(browser, palette, cx),
             Popup::Workspaces => menus::workspaces(browser, palette, cx),
             Popup::Bookmarks => bookmarks::manager(browser, palette, cx),

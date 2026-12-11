@@ -94,7 +94,7 @@ impl BrowserWindow {
         }) = self.translation.pages.remove(&tab)
         {
             let (reply, _) = mpsc::channel();
-            self.engine.agent_request(
+            self.engine.page_request(
                 tab,
                 PageRequest::Translation(TranslationRequest::Restore(world)),
                 reply,

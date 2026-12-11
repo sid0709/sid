@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::{PoisonError, RwLock};
 
 use browser_core::{BrowserShortcut, EngineEvent, KeyChord};
 use cef::{
@@ -51,19 +51,23 @@ pub(crate) fn forwarded_from_devtools(shortcut: BrowserShortcut) -> bool {
     )
 }
 
-/// The keys the person chose for commands, set once at launch.
-static CUSTOM: OnceLock<Vec<(KeyChord, BrowserShortcut)>> = OnceLock::new();
+/// The keys the person chose for commands: set at launch, and again whenever they change in
+/// Settings, so that a page follows the change at once.
+static CUSTOM: RwLock<Vec<(KeyChord, BrowserShortcut)>> = RwLock::new(Vec::new());
 
-/// Sets the person's keys for commands in pages until Sid quits. A changed command no longer
+/// Sets the person's keys for commands in pages, from now on. A changed command no longer
 /// answers its default keys there.
 pub fn set_custom_shortcuts(custom: Vec<(KeyChord, BrowserShortcut)>) {
-    let _ = CUSTOM.set(custom);
+    *CUSTOM.write().unwrap_or_else(PoisonError::into_inner) = custom;
 }
 
 /// The command the person's own keys give, or `None` when the press is not one of them, and
 /// whether the default command of this press was moved to other keys.
 fn custom(event: &KeyEvent, default: Option<BrowserShortcut>) -> Option<Option<BrowserShortcut>> {
-    let custom = CUSTOM.get()?;
+    let custom = CUSTOM.read().unwrap_or_else(PoisonError::into_inner);
+    if custom.is_empty() {
+        return None;
+    }
     let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
     let pressed = KeyChord {
         code: event.windows_key_code,

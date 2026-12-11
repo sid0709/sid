@@ -8,6 +8,7 @@ mod permissions;
 mod popup;
 mod profile;
 mod records;
+mod side_panel;
 mod store;
 pub(crate) mod store_labels;
 mod strays;
@@ -23,9 +24,11 @@ pub(crate) use popup::popup_address;
 pub(crate) use popup::unsupported;
 pub(crate) use profile::{installed, set_pinned};
 pub use records::is_extension_id;
+#[cfg(target_os = "macos")]
+pub(crate) use side_panel::ExtensionPanel;
 pub(crate) use store::{RESTORE_WORDS, is_store_address, store_words_script};
 pub(crate) use strays::{
-    client as stray_client, close_all as close_strays, extension_page_address,
+    client as stray_client, close_all as close_strays, extension_page_address, open_in_sid_tab,
     set_target as set_stray_target, tick as tick_strays,
 };
 
@@ -56,6 +59,8 @@ impl From<records::Record> for crate::Extension {
             withheld: record.withheld,
             granted_sites: record.granted_sites,
             options: record.options,
+            side_panel: record.side_panel,
+            panel_on_click: record.panel_on_click,
         }
     }
 }

@@ -131,8 +131,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Print" => "인쇄",
         "Reset every keyboard shortcut?" => "모든 단축키를 초기화할까요?",
         "Reset all shortcuts" => "모든 단축키 초기화",
-        "Press Change, then the keys you want. Changes take effect when Sid starts again, in pages too." => {
-            "변경을 누른 뒤 원하는 키를 누르세요. 변경 사항은 Sid를 다시 시작하면 적용되며, 페이지 안에서도 적용됩니다."
+        "Press Change, then the keys you want. A new shortcut works at once, in pages too." => {
+            "변경을 누른 뒤 원하는 키를 누르세요. 새 단축키는 바로 적용되며, 페이지 안에서도 작동합니다."
         }
         "Changed from {}" => "{}에서 변경됨",
         "Shortcut for {}" => "{} 단축키",

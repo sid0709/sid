@@ -143,7 +143,7 @@ impl TranslationJob {
         self.view
             .update_in(cx, |browser, _, _| {
                 self.current(browser)
-                    .then(|| browser.engine.agent_request(self.tab, request, sender))
+                    .then(|| browser.engine.page_request(self.tab, request, sender))
             })
             .ok()
             .flatten()

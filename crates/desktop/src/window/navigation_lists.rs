@@ -92,7 +92,7 @@ impl BrowserWindow {
         };
         let (sender, reply) = mpsc::channel();
         self.engine
-            .agent_request(tab, PageRequest::NavigationHistory, sender);
+            .page_request(tab, PageRequest::NavigationHistory, sender);
         cx.spawn_in(window, async move |view, cx| {
             let deadline = Instant::now() + ANSWER;
             let history = loop {
@@ -130,7 +130,7 @@ impl BrowserWindow {
     ) {
         let (sender, _) = mpsc::channel();
         self.engine
-            .agent_request(tab, PageRequest::GoToHistoryEntry(entry), sender);
+            .page_request(tab, PageRequest::GoToHistoryEntry(entry), sender);
         self.close_popup(window, cx);
     }
 }

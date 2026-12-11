@@ -188,16 +188,6 @@ pub(crate) fn install(cx: &mut App) {
         }
         crate::app::request_quit(cx);
     });
-    let mut file_items = vec![
-        MenuItem::action(t("New Tab"), NewTab),
-        MenuItem::action(t("New Window"), NewWindow),
-        MenuItem::action(t("New Incognito Window"), Incognito),
-        MenuItem::action(t("New Tor Window"), NewTorWindow),
-        MenuItem::action(t("Close Tab"), CloseTab),
-        MenuItem::action(t("Close Window"), CloseWindow),
-    ];
-    file_items.push(MenuItem::action(t("Share Page…"), SharePage));
-    file_items.push(MenuItem::action(t("Print…"), PrintPage));
     #[cfg(target_os = "macos")]
     {
         cx.on_action(|_: &DockNewWindow, cx| crate::app::open_dock_window(false, cx));
@@ -217,6 +207,22 @@ pub(crate) fn install(cx: &mut App) {
         cx.set_dock_menu(dock);
     }
     cx.on_action(|_: &NewTorWindow, cx| crate::app::tor::open_window(cx));
+    set_menus(cx);
+}
+
+/// The menu bar. Set again when the person changes a shortcut, so that the keys shown beside the
+/// commands are the keys that run them (`shortcuts::apply`).
+pub(crate) fn set_menus(cx: &mut App) {
+    let mut file_items = vec![
+        MenuItem::action(t("New Tab"), NewTab),
+        MenuItem::action(t("New Window"), NewWindow),
+        MenuItem::action(t("New Incognito Window"), Incognito),
+        MenuItem::action(t("New Tor Window"), NewTorWindow),
+        MenuItem::action(t("Close Tab"), CloseTab),
+        MenuItem::action(t("Close Window"), CloseWindow),
+    ];
+    file_items.push(MenuItem::action(t("Share Page…"), SharePage));
+    file_items.push(MenuItem::action(t("Print…"), PrintPage));
     cx.set_menus(vec![
         Menu {
             name: t("Sid").into(),

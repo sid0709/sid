@@ -183,12 +183,14 @@ fn section_heading(title: &'static str, detail: &'static str, palette: Palette) 
         )
 }
 
-/// Whether the extension's button can be on the toolbar: one with no popup page does something only
-/// where Sid's own engine presses it as Chrome does (`onClicked`).
+/// Whether the extension's button can be on the toolbar: one with no popup page and no side panel
+/// does something only where Sid's own engine presses it as Chrome does (`onClicked`).
 pub(crate) fn can_pin(browser: &BrowserWindow, extension: &Extension) -> bool {
     extension.enabled
         && extension.has_action
-        && (extension.popup.is_some() || browser.engine.has_extension_actions())
+        && (extension.popup.is_some()
+            || extension.side_panel.is_some()
+            || browser.engine.has_extension_actions())
 }
 
 fn picture(
