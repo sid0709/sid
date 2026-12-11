@@ -4,6 +4,7 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
     thread,
     time::{Duration, Instant},
 };
@@ -16,7 +17,7 @@ use sid_harness::{
 use super::{
     Subscription, claude, codex, find,
     process::{self, Call, Trouble},
-    prompt::{self, Prompt},
+    prompt::{self, Piece, Prompt},
 };
 
 /// How long a call waits for the program before it gives up: the harness's own limit for one
@@ -52,6 +53,9 @@ pub(crate) struct CliModel {
     retries: bool,
     /// How long Claude Code may write nothing (`SILENCE`).
     silence: Duration,
+    /// The provider refused the history's mark for the cache once: the rest of this model's calls
+    /// go without it (`prompt::Piece::Cached`).
+    unmarked: AtomicBool,
 }
 
 impl CliModel {
@@ -110,6 +114,7 @@ impl CliModel {
             program: None,
             retries: true,
             silence: SILENCE,
+            unmarked: AtomicBool::new(false),
         }
     }
 
@@ -165,10 +170,18 @@ impl CliModel {
         let mut tries = 0;
         loop {
             tries += 1;
+            let marked = !self.unmarked.load(Ordering::Acquire);
+            let plain;
+            let pieces: &[Piece] = if marked {
+                &prompt.pieces
+            } else {
+                plain = prompt::unmarked(&prompt.pieces);
+                &plain
+            };
             let done = process::run(Call {
                 program,
                 args: claude::arguments(self.model.as_deref(), self.effort, &system),
-                input: claude::input(&prompt.pieces),
+                input: claude::input(pieces),
                 folder,
                 unset: self.subscription.keys(),
                 set: self.subscription.quiet(),
@@ -180,7 +193,16 @@ impl CliModel {
                 // It stopped writing partway: the prompt is not why, so it is asked again, whether or not this model asks again
                 // after other troubles.
                 Err(Trouble::Stalled { .. }) if tries < STALLED_TRIES => continue,
-                done => return claude::reply(&done.map_err(|trouble| self.trouble(&trouble))?),
+                done => {
+                    let reply = claude::reply(&done.map_err(|trouble| self.trouble(&trouble))?);
+                    // A provider that refuses the mark (more marks than it takes, or one kept
+                    // longer after it) is asked again without it, and is not given it again.
+                    if marked && reply.as_ref().is_err_and(refuses_mark) {
+                        self.unmarked.store(true, Ordering::Release);
+                        continue;
+                    }
+                    return reply;
+                }
             }
         }
     }
@@ -239,6 +261,11 @@ impl CliModel {
             format!("{}: {trouble}.{heard}", self.subscription.program_title()),
         )
     }
+}
+
+/// Whether the provider refused a call for its marks for the cache.
+fn refuses_mark(error: &Error) -> bool {
+    error.message.contains("cache_control")
 }
 
 fn local(error: &io::Error) -> Error {

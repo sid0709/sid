@@ -58,11 +58,16 @@ pub(super) fn arguments(model: Option<&str>, effort: &str, system_file: &Path) -
 }
 
 /// The one message that is written to the program's input: the text and the pictures, in order.
+/// The block that ends the history keeps the harness's mark for the cache, which Claude Code
+/// passes on as it is; it marks the end of the message itself.
 pub(super) fn input(pieces: &[Piece]) -> Vec<u8> {
     let content: Vec<Value> = pieces
         .iter()
         .map(|piece| match piece {
             Piece::Text(text) => json!({"type": "text", "text": text}),
+            Piece::Cached(text) => json!({
+                "type": "text", "text": text, "cache_control": {"type": "ephemeral"},
+            }),
             Piece::Picture(picture) => json!({
                 "type": "image",
                 "source": {"type": "base64", "media_type": picture.media_type, "data": picture.data},
@@ -406,6 +411,21 @@ mod tests {
         assert_eq!(content[0]["text"], "Look.");
         assert_eq!(content[1]["source"]["media_type"], "image/png");
         assert_eq!(content[1]["source"]["data"], "AAAA");
+    }
+
+    #[test]
+    fn the_end_of_the_history_carries_the_mark_for_the_cache_and_nothing_else_does() {
+        let pieces = vec![
+            Piece::Text("This is the conversation so far.".into()),
+            Piece::Cached("[Assistant]\nTyped.".into()),
+            Piece::Text("[User]\nLook.".into()),
+        ];
+        let message: Value = serde_json::from_slice(&input(&pieces)).unwrap();
+        let content = &message["message"]["content"];
+        assert_eq!(content[1]["text"], "[Assistant]\nTyped.");
+        assert_eq!(content[1]["cache_control"], json!({"type": "ephemeral"}));
+        assert!(content[0].get("cache_control").is_none());
+        assert!(content[2].get("cache_control").is_none());
     }
 
     #[test]
