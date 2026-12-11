@@ -98,6 +98,15 @@ Every tap opens a `sid://` link that the app already carries out (`sid://new-tab
 - **Using.** The page menu lists the extensions that are on: a switch allows one on the site in front (when it acts on chosen sites and asks for that site), and its button runs the extension's action; a popup opens as a sheet. Settings lists each extension with a switch; a tap shows its version, words, permissions, where it may act (the allowed sites can be swiped away), its own settings page and Remove (which deletes its files and what it stored). When an extension asks for more at run time, the system alert asks the person, and a yes is kept.
 - **Limits.** One window of tabs; no pinned, muted or reader-mode state for the extensions; no native messaging; no keyboard commands or context-menu items from extensions; extensions never run in private tabs. Open pages pick up a new extension when they load again.
 
+## Privacy manifests
+
+Each bundle carries a `PrivacyInfo.xcprivacy` (in `SID/`, `ShareExtension/` and `Widgets/`; the synchronized folders copy them in):
+
+- **No tracking** and no tracking domains, in all three.
+- **Collected data (the app):** the email address of a Sid account, linked to the person, for app functionality, and only when they sign in to a sync server. What syncs is sealed on the device before it leaves (`crates/account`: end-to-end encrypted), so the server cannot read tabs, bookmarks, history, the reading list or sent tabs. If the published app never offers a server of its own, the App Store's privacy details may say nothing is collected; keep the manifest and those details the same.
+- **Required-reason APIs (the app):** `UserDefaults` (`CA92.1`, the app's own settings); file timestamps (`C617.1`: the Rust core reads its own files' metadata with `stat`, `fstat`, `lstat` and `fstatat`, all inside the app's container); disk space (`E174.1`: the core's temporary-file code links `fstatfs` and `fstatvfs`). Check again with `nm -u` on the built binary when the Rust dependencies change.
+- **The extensions** collect nothing and use none of those APIs, so their manifests are empty.
+
 ## Handoff
 
 The page in front is offered to Handoff (`Store/PageHandoff.swift`): a Mac or an iPad signed in to the same Apple Account shows it in its Dock or app switcher and opens it there (a Mac in its default browser). Only a regular tab's `http` or `https` page is offered, never a private tab or the new tab page, and the activity follows the tab and page in front. It is offered for Handoff only, not to Spotlight or Siri suggestions. Pages handed to the iPhone the other way open in a tab (`BrowserStore.handleActivity`). Handoff needs a signed build and Handoff turned on in the system's settings on both devices.
@@ -180,5 +189,5 @@ On iOS 26 and later the app's own surfaces are the system's Liquid Glass (`glass
 - Geolocation: WebKit asks for it itself and keeps its own choice, so Settings > Site permissions lists only camera and microphone decisions made in Sid.
 - Text size uses the page zoom (`pageZoom`), the same meaning as desktop's zoom.
 - Private tabs share one non-persistent website data store; it is dropped when the last private tab closes. Files downloaded in a private tab are kept and listed, as on Android.
-- Not done: Spotlight for the current page, Control Center controls, a privacy manifest (`PrivacyInfo.xcprivacy`, needed for the App Store), passkeys, and a VPN or IP hiding. Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
+- Not done: Spotlight for the current page, Control Center controls, passkeys, and a VPN or IP hiding. Quick actions on the icon come from App Shortcuts, not from a scene delegate, so the SwiftUI scene's `onOpenURL` and default-browser handling stay as they were.
 - The 1.13 features and the Liquid Glass look (1.14) were written without Xcode: they parse, but have not been built or run. Where an API is new (the Translation framework, the CSS Custom Highlight API, `glassEffect` on iOS 26) the code checks availability and falls back. The glass look needs a look on a real iOS 26 device: tints, the size of the toolbar capsule and the strength of the new tab page's colour pools are first guesses.
