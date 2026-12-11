@@ -170,9 +170,14 @@ def build_bundle(binary, sdk, output, version, settings=None):
         shutil.rmtree(output)
     os.rename(staging, output)
     try:
-        signing.verify_app(output, settings)
         if settings.notarized:
+            # Gatekeeper accepts the app only once Apple has notarized it, so before that only the seal is checked;
+            # notarize_app runs the full check after stapling.
+            for command in signing.verify_commands(output):
+                signing.default_run(command)
             notarize_app(output, settings)
+        else:
+            signing.verify_app(output, settings)
     except signing.SigningError as error:
         raise SystemExit(str(error))
     print(f"{output.name}: {settings.mode()}")
