@@ -37,8 +37,16 @@ The entitlement is restricted. Apple grants it to a team on request, through its
 - **Where:** Apple's documentation page for the entitlement links the form, "Request the macOS Web Browser Public Key
   Credential Entitlement":
   <https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.web-browser.public-key-credential>
+  The iPhone session reported the form's own address as
+  <https://developer.apple.com/contact/request/macos-browsers-passkeys/> (12-11; not opened from here).
 - **First:** register the App ID if it is not there yet: Certificates, Identifiers & Profiles > Identifiers > + > App
   IDs > App, platform macOS, Bundle ID **explicit** `org.sid.browser`, description "Sid".
+- **Not before about 2026-12-18 01:25 UTC:** the free personal team `K4P3LXTCJ6` holds `org.sid.browser` (and its
+  `.share` and `.widgets`), which Xcode registered when it signed the iPhone's development builds, so team
+  `MKYG9C684S` is told the id is not available until that hold ends. It is expected to end when the free team's last
+  profile for it expires, and every further free-team build renews it (`docs/ios-app-store.md`, section 1). The owner
+  decided on 12-11 that the iPhone app ships from `MKYG9C684S` as `org.sid.browser` too, so one registration by the
+  Account Holder then serves both the Mac passkey entitlement and the iPhone app.
 
 What to answer:
 
