@@ -277,6 +277,10 @@ wrap_request_handler! {
         ) -> c_int {
             let main = frame.is_some_and(|frame| frame.is_main() == 1);
             let address = request.as_ref().map(|request| text(request.url()));
+            // A file dropped on the page opens in a tab of its own, not in this one.
+            if address.as_deref().is_some_and(|address| self.events.claims_drop(main, address)) {
+                return 1;
+            }
             // A link that leaves a web app is not followed here (see `leaves_app`).
             let get = request
                 .as_ref()

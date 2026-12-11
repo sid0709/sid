@@ -181,6 +181,8 @@ impl Engine {
                 // A page of an extension (its welcome page, its options) opens in a tab as Chromium
                 // opens it in one.
                 None => navigation_address(address)
+                    // A file dropped on Sid opens in a tab of its own, at its own address.
+                    .or_else(|| self.drops.approves(address).then(|| address.to_owned()))
                     .or_else(|| crate::extensions::extension_page_address(address))
                     .ok_or_else(|| io::Error::other("Unsupported starting address"))?,
             };
@@ -195,6 +197,7 @@ impl Engine {
             );
             events.set_store_words(!self.guest && !self.group.private);
             events.set_scope(self.app_scope.clone());
+            events.set_drops(self.drops.clone());
             let mut client = client::new(
                 events.clone(),
                 self.internal_pages

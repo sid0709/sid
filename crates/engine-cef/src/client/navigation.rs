@@ -107,7 +107,8 @@ wrap_request_handler! {
                 .is_some_and(|request| CefString::from(&request.method()).to_string() == "GET");
             let address = request.map(|request| CefString::from(&request.url()).to_string());
             c_int::from(address.is_some_and(|address| {
-                leaves_app(&self.events, main, gesture != 0, redirect != 0, get, &address)
+                self.events.claims_drop(main, &address)
+                    || leaves_app(&self.events, main, gesture != 0, redirect != 0, get, &address)
                     || crate::policy::stops_navigation(&self.events, main, &address)
             }))
         }
