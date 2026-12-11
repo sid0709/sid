@@ -14,6 +14,7 @@ mod ip_protection;
 mod panel;
 mod parallel_runs;
 mod platform;
+mod run_history;
 mod script;
 mod send_tab_fill;
 mod settings;
@@ -352,7 +353,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| send_tab_fill::word(english))
                 .or_else(|| copy_and_time::word(english))
                 .or_else(|| downloads::word(english))
-                .or_else(|| gestures::word(english));
+                .or_else(|| gestures::word(english))
+                .or_else(|| run_history::word(english));
         }
     })
 }
