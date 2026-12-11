@@ -5,6 +5,7 @@
 //! how it ended, kept in the chat's thread for the next run.
 
 mod browser_run;
+mod ending;
 mod history;
 mod steps;
 mod unattended;
@@ -17,7 +18,7 @@ use history::{COMPACT_WAIT, Outcome, conversation_for_browser, run_folder, summa
 use steps::{check, in_view, note, read, tell, wait_for};
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -83,10 +84,24 @@ pub(super) struct Window {
 }
 
 /// Carries out one request, and says what to tell the person at its end.
-pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
+pub(super) fn conduct(job: Job, window: &Window) -> Result<String, String> {
     let started = Instant::now();
-    let (events, cancelled) = (&window.events, &*window.cancelled);
     let (folder, run_id) = run_folder(&job.runs, &job.goal)?;
+    let ending = ending::Ending::begin(&folder);
+    let result = conduct_in(job, window, started, &folder, run_id);
+    ending.end(&result, window.cancelled.load(Ordering::Acquire));
+    result
+}
+
+/// [`conduct`], once the run has its folder.
+fn conduct_in(
+    mut job: Job,
+    window: &Window,
+    started: Instant,
+    folder: &Path,
+    run_id: String,
+) -> Result<String, String> {
+    let (events, cancelled) = (&window.events, &*window.cancelled);
     let chat = job.chat.clone();
     let mut told = chat.render();
     let compacting = chat
@@ -217,7 +232,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
                 by: "apps",
                 carried: None,
             };
-            return browse(&job, leg, &folder, &outcome, window);
+            return browse(&job, leg, folder, &outcome, window);
         }
         if route == Some(Route::Talk) {
             let _ = events.send(Event::Progress(t("Writing a reply").into()));
@@ -367,7 +382,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
         by: "browser",
         carried: Some(carried),
     };
-    browse(&job, leg, &folder, &outcome, window)
+    browse(&job, leg, folder, &outcome, window)
 }
 
 fn allowed_phrase(kind: Irreversible) -> &'static str {

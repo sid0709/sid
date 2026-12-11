@@ -5,13 +5,15 @@
 
 use std::{
     path::{Path, PathBuf},
+    sync::atomic::Ordering,
     time::{Duration, Instant},
 };
 
 use sid_harness::{intake, thread::Via};
 
 use super::{
-    Job, Journey, Leg, Window, browse, check, history::Outcome, read, run_folder, tell, wait_for,
+    Job, Journey, Leg, Window, browse, check, ending::Ending, history::Outcome, read, run_folder,
+    tell, wait_for,
 };
 use crate::locale::t;
 
@@ -31,6 +33,14 @@ pub(in crate::sidebar::agent) fn conduct_unattended(
     prepared: (PathBuf, String),
     window: &Window,
 ) -> Result<String, String> {
+    let ending = Ending::begin(&prepared.0);
+    let result = unattended_in(job, prepared, window);
+    ending.end(&result, window.cancelled.load(Ordering::Acquire));
+    result
+}
+
+/// [`conduct_unattended`], once its folder says it is running.
+fn unattended_in(job: Job, prepared: (PathBuf, String), window: &Window) -> Result<String, String> {
     let started = Instant::now();
     let (events, cancelled) = (&window.events, &*window.cancelled);
     let Some(unattended) = job.options.unattended.clone() else {

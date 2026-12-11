@@ -20,7 +20,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 #: What a look that had no picture says (crates/desktop/src/sidebar/agent/browser.rs), in that step's own trace
 #: (`N.json`). The model's prompt of a later step (`N.model.json`) holds it again in its history.
@@ -116,6 +116,29 @@ def read_legs(runs: Path, since: str = "") -> List[Leg]:
     return legs
 
 
+#: How a run ended, as its folder's ending.json says (crates/desktop/src/sidebar/agent/conduct/ending.rs), in the
+#: order the summary lists them. `running` is a run going on now, or one cut off when Sid quit or crashed.
+CAUSES = ["answered", "stopped", "failed", "crashed", "running", "ended"]
+
+
+def read_endings(runs: Path, since: str = "") -> Dict[str, int]:
+    """How the runs ended, counted by cause; `not recorded` for the runs from before Sid kept it (1.27.7)."""
+    counts: Dict[str, int] = {}
+    for run in sorted(os.listdir(runs)) if runs.is_dir() else []:
+        if run < since or not (runs / run).is_dir():
+            continue
+        ending = read_json(runs / run / "ending.json") or {}
+        cause = ending.get("cause") if isinstance(ending, dict) else None
+        cause = cause if cause in CAUSES else "not recorded"
+        counts[cause] = counts.get(cause, 0) + 1
+    return counts
+
+
+def ending_line(counts: Dict[str, int]) -> str:
+    named = [f"{counts[cause]} {cause}" for cause in CAUSES + ["not recorded"] if counts.get(cause)]
+    return "Runs by how they ended: " + (", ".join(named) if named else "none")
+
+
 def median(values) -> Optional[float]:
     return statistics.median(values) if values else None
 
@@ -199,8 +222,10 @@ def main(argv=None) -> int:
     parser.add_argument("--since", default="", help="only the runs that began on or after this day (YYYYMMDD)")
     parser.add_argument("--last", type=int, default=15, help="how many legs to list one by one")
     args = parser.parse_args(argv)
-    legs = read_legs(args.runs or default_runs(), args.since)
+    folder = args.runs or default_runs()
+    legs = read_legs(folder, args.since)
     print("\n".join(summary(legs)))
+    print(ending_line(read_endings(folder, args.since)))
     if legs:
         print()
         print("\n".join(rows(legs, args.last)))

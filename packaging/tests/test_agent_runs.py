@@ -77,6 +77,18 @@ class AgentRunsTests(unittest.TestCase):
         self.assertNotIn("dentist", printed)
         self.assertNotIn("clinic.example", printed)
 
+    def test_how_each_run_ended_is_counted_from_its_folder(self):
+        (self.root / "20261211-120000-bbbb" / "ending.json").write_text(json.dumps({"cause": "stopped", "said": SECRET}))
+        (self.root / "20261211-130000-cccc" / "ending.json").write_text(json.dumps({"cause": "running"}))
+        counts = runs.read_endings(self.root)
+        self.assertEqual(counts, {"not recorded": 1, "stopped": 1, "running": 1})
+        self.assertEqual(runs.ending_line(counts), "Runs by how they ended: 1 stopped, 1 running, 1 not recorded")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            runs.main(["--runs", str(self.root), "--since", "20261211"])
+        self.assertIn("Runs by how they ended: 1 stopped, 1 running", out.getvalue())
+        self.assertNotIn("dentist", out.getvalue())
+
     def test_a_folder_with_no_runs_says_so(self):
         self.assertEqual(runs.summary(runs.read_legs(self.root / "missing")), ["No run folders."])
 
