@@ -1,0 +1,647 @@
+# Full Agent: a stable harness and an Aside-style workspace (plan)
+
+(Written 2026-12-11 for the owner, from the code at `feat/skill-set` 1.27.2 (a55f36a), `sid-harness` 0.3.1 (7c40457) and the 59 run folders in `~/Library/Application Support/SID/runs` (12-07 to 12-11). English on purpose, like `docs/agent-prompts/`: the repo, code and docs are English. The owner reads Korean, so an agent that works from this plan reports to the owner in Korean.)
+
+## 0. In one page
+
+**The problem.** Full Agent is slow, a third of its runs end with no end recorded (stopped, closed, lost or crashed, with no way to take them up again), it works half-blind whenever its page is not on screen, and its window is a demo shell around one chat stream: the Today panel exists only with `SID_DEMO=1`, every question is a row of chips in the chat, and one mission runs at a time.
+
+**The plan has three parts.**
+
+1. **Stabilize the loop (Phase 0).** Make each step fast and cheap (model transport, context budget, skills), give the agent its screenshots back on parked pages, remove the crash paths, and measure every run.
+2. **One mission core (Phases 1 and 2).** A `Mission` that lives outside the window. It is event-sourced, saved and resumable, and one `RunHost` runs it for every kind of run: Full Agent, the panel's chats, scheduled tasks and background runs. A typed **Ask protocol v2** turns every question the agent asks into a card with recommended options, an "Other" field to type in, and a clear answer path.
+3. **The workspace (Phase 3).** Three panes:
+   - **Left, Today:** Needs you, Running, Upcoming, Reminders and Routines.
+   - **Center, Mission:** the transcript and a composer that steers or queues.
+   - **Right, Context:** live previews of the agent's tabs, with the question cards on top whenever the agent needs the person.
+
+The order matters: the workspace is worth little on a loop that takes 7 to 14 seconds a step and dies with its window. Phase 0 can start at once. Its packages are small and independent.
+
+## 1. What the owner asked for
+
+> "it should show reminders, routines, upcoming on left side, preview of tabs or option choosing while working like recommendation cards & other (typing available)... for every question that AI ask during work on the right side" and "make full plan of this stable harness architecture".
+
+The reference is Aside. Its docs were read on 2026-12-11 (`docs.aside.com/help/tasks.md`, `/help/automation.md`), and the teardown's `repo-features.json` has the rest. What matters here:
+
+- Tasks run in parallel in background **Agent Tabs** without taking over the window. **Agent Activity** shows live tab previews with the agent's cursor, and hovering a task previews its active tab.
+- When a task needs the person it posts an **interactive card**. The kinds are: question and approval; screen handoff (take control of the live preview and hand it back); secure form; vault unlock and approval (Once, This task, Always); and draft preview. Question cards allow several choices and free input.
+- **Messages while Aside works** are either queued for after the task (the default) or sent right away to steer the current step.
+- **Routines** run on an interval, daily, on weekdays, weekly or on a custom rule, or one time ("Remind me on Friday at 3 PM…"). They show **Needs attention** when a run waits for an approval. They keep a run history, skip missed runs (at most one catch-up), and notify on the first failure in a streak.
+
+## 2. What is wrong today
+
+### 2.1 Numbers
+
+They come from the runs folder. Appendix A says how each was measured.
+
+| Measure | Value |
+|---|---|
+| Run legs (one harness run on pages or apps) | 54, plus 5 run folders that never reached a leg |
+| Legs that ended with no end recorded by the harness (stopped, window closed, connection lost or crash) | **18 of 54 (33%)**; 13 of 34 since 12-08 |
+| Driving-model call on the Claude plan (`claude -p` started for each call), `claude-haiku-5-5`, effort `medium` | **median 6.8 s, p90 14.3 s** (814 calls) |
+| Driving-model call through a key (OpenRouter) | `gpt-6-luna` median 3.2 s (83 calls); `anthropic/claude-haiku-5.5` median 2.7 s (5 calls) |
+| Wall time spent waiting on the driving model | 55% over all legs; **516 of 530 s** in the last long run |
+| Input tokens per step | median 37k, p90 60k |
+| History folds per step, runs of 15 steps or more | **0.81** (126 folds in one run of 137 steps) |
+| Prompt cache: read and written, as a share of input tokens | 34% read, **41% written** |
+| Skills offered to every run since 12-10 | 23 |
+| Looks with no screenshot in the latest run (noted "Chromium could only provide the page map"; see C4) | **19 of 27** (2 of 54 legs have such looks) |
+| Decision-model checks (Jev) | median 0.54 s (648 calls); not a problem |
+
+### 2.2 Causes, worst first
+
+**C1. Every step is slow.** On the Claude plan each model call starts `claude -p … --no-session-persistence` (`crates/desktop/src/agent_settings/subscription/claude.rs`). That costs a program start and a sign-in read, then a `medium`-effort answer from a prompt of about 40k tokens. Every plan call of every run shares four program slots (`process.rs`, `MAX_RUNNING = 4`), whatever the call is for: driving, planning, summaries, and the checks too when no key is kept beside the plan (`options.rs` `decider()`). A step takes 7 to 14 seconds before any action, and a 30-step task takes several minutes.
+
+**C2. The history budget is smaller than a step.** `history_budget()` (`sidebar/agent/conduct/history.rs`) gives Claude 40k tokens, and a step's input is 37 to 60k. The run folds its history at four steps out of five. Each fold rewrites the front of the prompt, so the provider's cache is written (41%) more than it is read (34%), and each fold can start a summary call that takes a slot (C1). On top of that, 23 skills ride along on every run.
+
+**C3. A run dies with its window and cannot be taken up again.** The mission is `BrowserWindow::full_run: Option<Run>` (`window.rs`), and the panel's runs live in the sidebar. A closed window, a quit, a lost channel or a crash ends the run. The harness writes `state.json` (format version 1) at every step, but nothing reads it back. Such runs are part of the 33% above. The rest are the person's Stops: the harness sets `finished` only when a run reaches its own end (`engine/run/finish.rs`, `reply.rs`), so the folder cannot tell a Stop from a quit or a crash, and that is a gap of its own (WP0.1 records why each run ended).
+
+**C4. The agent is blind when its page is not on screen.** `Run::dispatch` (`sidebar/agent.rs`) refuses `PageRequest::Screenshot` when the page is not `visible`, and `poll_full_agent` (`window/agent.rs`) computes `visible = !self.full_agent && front`. While the Full Agent view covers the window, or the person is on another tab, every look is map-only ("Chromium could only provide the page map for this look"), although the run is in `hybrid` mode. Yet the parked page is still laid out and painted (`engine-cef/src/runtime/pages.rs` `prepare_background`, plus the anti-throttling switches in `runtime/startup.rs`). The refusal came with the live agent on 12-03 (ebc1363), before parking existed, so it is probably no longer needed. WP0.3 proves this either way.
+
+**C5. Four event pumps for one kind of run.** The same `Event` enum is translated by hand in four places:
+
+- `sidebar/events.rs` (`poll_chat_run`)
+- `window/agent.rs` (`poll_full_agent`)
+- `window/scheduled/poll.rs` (`poll_one_scheduled`)
+- `window/runs/background.rs` (`poll`)
+
+They have drifted: Full Agent drops `Status` and most of `Draft`, and the panel drops `Plan`. A fix in one does not reach the others. `poll_full_agent` ends in `_ => unreachable!(…)`, which aborts the whole browser if `dispatch` ever returns an event it does not list.
+
+**C6. One question surface for six kinds of question.** `live_question` (`agent-home/src/home/live/questions.rs`) turns every question into a chat card with chips, whether it is a reply, a permission, a tool permission, a private detail, a vault detail or a yes/no. Typed text goes to "the first open question" (`submit_live`), so while a question is open the person cannot message the run without answering it. A card has no recommended answer, no reason and no preview, and allows only one choice. A question the run goes on without looks the same as one it waits for. The harness's `Question` and the model's `Asking` (`sid-harness/src/engine/run/question.rs`, `llm/model.rs`) carry only plain option strings.
+
+**C7. The workspace is a demo shell.**
+
+- The Today panel is drawn only in the demo (`home/view.rs`: `.when(home.showing_demo(), …)`).
+- One mission at a time: `LiveRequest::Start` returns early when `full_run` is set.
+- There are no previews: `capture_tab_preview` returns early under Full Agent, and it only ever captures the active tab.
+- `request_animation_frame()` runs on every render, so the view redraws at the display's rate even when idle.
+
+**C8. The harness has no green baseline.** `cargo test --lib` in `sid-harness` has 17 long-standing failures, so a new failure cannot be told from an old one.
+
+## 3. Target: what the person sees
+
+### 3.1 Layout (wide window, 1200 pt and up)
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│ ◉ Sid · Working on "Book the dentist"   [Missions ▾ 2 running · 1 needs you]  Browser │
+├───────────────────┬──────────────────────────────────────────┬───────────────────────┤
+│ TODAY             │ Book the dentist                ● Working │ CONTEXT               │
+│                   │ ☑ Find open slots  ☐ Pick one  ☐ Confirm  │ ┌───────────────────┐ │
+│ NEEDS YOU (1)     │                                           │ │ ★ Needs your pick │ │
+│ ▸ Flight: pick a  │ You  Book a cleaning next week, mornings  │ │ Which slot?       │ │
+│   fare            │ Sid  Opened clinic site · read 2 pages ▸  │ │ ┌★ Tue 9:30 ─────┐│ │
+│                   │ Sid  Found 3 morning slots next week      │ │ │ First morning,  ││ │
+│ RUNNING (2)       │ ┌ Asked · Which slot? ─ waiting ────────┐ │ │ │ no conflict    ││ │
+│ ▸ Book dentist  ● │ └───────────────────────────────────────┘ │ │ └────────────────┘│ │
+│ ▸ Flight to Jeju ●│                                           │ │ ┌ Thu 10:00 ─────┐│ │
+│                   │                                           │ │ └────────────────┘│ │
+│ UPCOMING          │                                           │ │ ┌ Other… ________┐│ │
+│ 10:30 Standup  📅 │                                           │ │ └────────────────┘│ │
+│ 14:00 Weekly news │                                           │ │ [Let Sid decide]  │ │
+│       digest  ↻   │                                           │ │        [Confirm ⏎]│ │
+│ 17:00 Call mom ⏰ │                                           │ └───────────────────┘ │
+│                   │                                           │ AGENT TABS (2)        │
+│ REMINDERS     ＋  │                                           │ ┌──────────┐┌───────┐ │
+│ ○ Renew passport  │                                           │ │clinic.kr ││maps   │ │
+│   Fri 15:00       │                                           │ │ ⌖ typing ││       │ │
+│                   │ ┌───────────────────────────────────────┐ │ └──────────┘└───────┘ │
+│ ROUTINES          │ │ Message Sid…            [Steer ▾] ⏎  ■ │ │ Take over · Open tab  │
+│ ↻ News digest 14h │ └───────────────────────────────────────┘ │                       │
+│ ⟲ Expense report  │                                           │                       │
+└───────────────────┴──────────────────────────────────────────┴───────────────────────┘
+```
+
+Widths: left 260 to 300 pt, right 340 to 420 pt, center takes the rest. Sid's avatar and state move into the top bar (small). The neural canvas becomes an optional backdrop that does not redraw while nothing moves.
+
+### 3.2 Left rail: Today
+
+| Section | What it lists | Source | Actions |
+|---|---|---|---|
+| **Needs you** | Every open blocking question, handoff and approval, across missions and scheduled runs, oldest first | Mission store (asks in state `Waiting` or `Handoff`) | Click opens the mission and brings its card up on the right |
+| **Running** | Active missions with one status line, from the last step message, and elapsed time | Mission store | Open, Stop; drag to reorder priority (later) |
+| **Upcoming** | A timeline of the next 48 h: calendar events, scheduled tasks' next runs, reminders | Agenda service (§4.6): Google Calendar (when connected), `schedule::due`, reminders | Event: **Prepare** (start a mission with the event as context). Task: **Run now**, Pause. Reminder: Done, Snooze |
+| **Reminders** | Open reminders with due time; ＋ adds one inline ("Fri 3 pm renew passport") | `Schedule` of kind Reminder (§4.6) | Done, Snooze, Edit, Turn into a mission |
+| **Routines** | Scheduled tasks (↻ next run, last result: ok, failed or needs you) and recorded routines (⟲ replay) | `preferences.agent.schedules`, `preferences.agent.routines` | Run now, Pause or Resume, Run history, Replay |
+| **Interrupted** (only when any) | Missions cut off by a quit, a crash or a closed window | Mission store | **Resume**, Discard |
+
+Empty states teach. With nothing upcoming and no calendar connected, the rail says "Connect Google Calendar to see what's next" with a link to `sid://settings/services`. Badges: the count of Needs you goes on the Full Agent toolbar button and in the Dock (macOS).
+
+### 3.3 Center: the mission
+
+- **Switcher** at the top: running missions, Needs you and Done today. Each mission keeps its own transcript and tab group.
+- **Transcript:**
+  - the person's messages and Sid's;
+  - step groups, folded to one line ("Opened 3 pages · read 2 · typed in 1 field ▸");
+  - the milestones checklist, pinned (from `Event::Plan`);
+  - a compact record of each question and its answer ("Asked: Which slot? → Tue 9:30");
+  - the result card: the answer, its sources (`Run::visited`, the quotes) and its files.
+- **Composer**, always typable:
+  - While a mission works, Enter **steers** it (today's behavior: `Command::Message` reaches `Agent::say` at once). **Queue** (a menu next to Send) holds the message for when the run ends, then sends it as the next turn of the same thread. Stop (■) is always there.
+  - When a question is open, the composer never answers it by itself. A chip says "Answer on the right, or send as a message". The card has its own "Other" field.
+
+### 3.4 Right pane: Context
+
+What the pane shows depends on the mission's state:
+
+| Mission state | The right pane shows |
+|---|---|
+| Working | **Agent Tabs**: thumbnails of the mission's tabs. The tab the agent acts on is enlarged, with the agent's cursor and the last action ("Typing in Email"). Below them: the resources used (vault notes, skills, tools), from `Event::Resources`. |
+| Waiting (question) | The **card stack** on top: one card at a time, "1 of 3" when more wait. Under it, the preview of the tab the question is about, so the person can judge the options. |
+| Handoff (sign-in, CAPTCHA, a detail typed on the page) | A large live preview with **Take over**. That switches to Browser on the mission's tab and the run waits. A **Give back** chip in the browser toolbar returns to Full Agent and resumes (today's "Continue"). |
+| Done | Result, sources, downloads, and the answers offered to keep (Save or Skip). |
+| Idle | Today's finished missions, and the suggestions that come from Upcoming ("Prepare for 10:30 standup?"). |
+
+### 3.5 The cards (Ask kinds)
+
+Every card has a title (what is asked), an optional one-line **why**, its options and its answer controls. Keys: 1 to 4 pick an option, Enter confirms (the recommended option when none is picked), Tab goes to Other, Esc dismisses a card that does not block.
+
+| Kind | When | What the card shows | Blocks the run? | Comes from today's |
+|---|---|---|---|---|
+| **Choice** | The agent must pick among options it found | 2 to 4 option cards: label, detail, ★ at most one **Recommended** with its reason, an optional preview (a crop of the page region or a tab thumbnail). Then "Other…" with an inline field, and "Let Sid decide" | Yes, or no with a default (see Assumption) | `LiveQuestionKind::Reply` with options |
+| **Multi-choice** | Several can apply ("which of these to compare") | Checkboxes, Other…, Confirm | Yes | (new) |
+| **Text** | An open detail ("Which name on the booking?") | A field, suggestions as chips, Skip | Yes | `Reply` without options |
+| **Detail** | A detail of the person's that a form needs (`Question::about`) | A field or page options, *Keep private* toggle, *Save to vault* (on), Skip | Before leaving the page | `Detail` |
+| **Secret** | An identity, licence or account number | A masked field. Kept as a private vault note, and the model never reads it | Yes | `Private`, `Detail{private}` |
+| **Approval** | An irreversible step (send, pay, post, delete, create an account, attest) or a connected-tool write | What will happen, where, and a summary of the arguments (no secrets). **Allow once**, **Allow for this task**, **Always on this site** (only the kinds that are kept today), **Don't allow** | Yes | `Permission`, `ToolPermission`, the tool grant offer |
+| **Yes/No** | A fact about the person the run stopped on | Yes, No, "Remember" | Yes | `Fact` |
+| **Handoff** | The person must act on the page | Large preview, Take over, Continue | Yes | `Paused`, the handoff "Continue" |
+| **Assumption** | The run went on with a choice it made (`Reply::assumed`) | "I picked Tue 9:30 because it is the first morning slot. **Change**" | No | (new: today only in the trace) |
+| **Keep** | Answers the run typed that the vault lacks | Title and text, Save or Skip | No | `Proposals` |
+
+Option limits: label at most 60 characters, detail at most 140, at most 4 options plus Other. The harness checks these (§4.5) so that a bad reply can never draw an empty or overflowing card.
+
+### 3.6 Narrower windows
+
+- **960 to 1200 pt:** the left rail narrows to icons with badges (Needs you, Running, Upcoming). The right pane stays.
+- **Under 960 pt:** today's compact segmented control stays (`home/view.rs` `Pane`), with Today, Mission and Context. A new question raises a bottom sheet with the card. The Needs-you badge goes on the segment.
+
+### 3.7 Aside parity
+
+| Aside | Sid after this plan | Different on purpose |
+|---|---|---|
+| Agent Tabs, live previews with cursor | Agent Tabs group (exists: `tabs.rs` `RunTabs`), right-pane previews (§4.7) | Previews reuse the run's own screenshots first: no extra capture cost |
+| Interactive cards: question, approval, handoff, secure form, vault, draft | Ask kinds §3.5 | Secrets never reach the model (existing vault design) |
+| Steer and queue (default: queue) | Steer and Queue (default: **Steer**; see §10) | Sid's run already takes messages mid-step |
+| Routines (cron, one-time, Needs attention, run history) | Scheduled tasks plus reminders, Needs you, run history (exists in `window/scheduled`) | Recorded routines (replay) are Sid's own |
+| Notifications: needs attention, done | Same (exists: `app/notifications`) | — |
+| Parallel tasks | Several missions (slots, §4.4) | Budget is per profile, person-facing first |
+
+## 4. Target architecture
+
+### 4.1 Layers
+
+```
+ agent-home (GPUI views, no desktop deps)          desktop (window, services)
+┌──────────────────────────────────────┐   ┌────────────────────────────────────────────┐
+│ AgentWorkspace                        │   │ MissionSupervisor (one per profile, global)│
+│  Today rail · Mission · Context pane  │◀──│  MissionStore: events.jsonl + snapshot     │
+│  renders MissionSnapshot / Agenda     │   │  AskBroker · Agenda · Notifier · Slots     │
+│  emits UserIntent ───────────────────┼──▶│  reduce(RunEvent | UserIntent) → snapshot   │
+└──────────────────────────────────────┘   └───────────────▲──────────────┬─────────────┘
+                                                            │ RunEvent     │ RunCommand
+                                            ┌───────────────┴──────────────▼─────────────┐
+                                            │ RunHost (per window: owns the engine side)  │
+                                            │  one pump · translate(Event) → RunEvent     │
+                                            │  Run::dispatch (page requests) · Watchdog   │
+                                            └───────────────▲──────────────┬─────────────┘
+                                                  thread    │ Event        │ Command
+                                            ┌───────────────┴──────────────▼─────────────┐
+                                            │ run thread: conduct → sid-harness Agent     │
+                                            │  ports: TabBrowser · ToolPort · Model       │
+                                            └───────────────▲──────────────┬─────────────┘
+                                                            │ PageReply    │ PageRequest
+                                            ┌───────────────┴──────────────▼─────────────┐
+                                            │ engine-cef: pages, parking, capture, CDP    │
+                                            └────────────────────────────────────────────┘
+```
+
+The rules that make it stable:
+
+1. **One owner of mission state.** The supervisor owns it, and views only render snapshots. A window hosts a mission's tabs but does not own the mission.
+2. **One translation of run events,** in the RunHost. Each consumer (Full Agent, panel chat, Runs panel, Settings > Scheduled) renders the same snapshot its own way.
+3. **Everything is numbered and saved.** Each `RunEvent` has a sequence number, the store appends it before it is shown, and a restart rebuilds the snapshot from the log.
+4. **No panics on the event path.** An unknown event is logged and ignored. A panic in the run thread becomes `Finished(Err)` with a crash note in the run folder.
+5. **Questions are data, not chat rows.** An ask has an id, a kind and a state. Answers are matched by id and never by "the first open one".
+
+### 4.2 Mission model and lifecycle
+
+```rust
+// crates/desktop/src/agent/mission/model.rs (new)
+pub(crate) struct Mission {
+    pub id: MissionId,            // "m-20261211-122122-161f"
+    pub title: String,            // first line of the goal, ≤ 100 chars
+    pub goal: String,
+    pub origin: Origin,           // FullAgent | PanelChat(serial) | Schedule(id) | Reminder(id) | Background
+    pub state: MissionState,
+    pub host: Option<WindowRef>,  // the window whose engine holds its tabs
+    pub tabs: Vec<TabId>,         // the run's tab group (RunTabs)
+    pub legs: Vec<LegRef>,        // runs/<folder>/<leg> for each harness run
+    pub transcript: Vec<Entry>,   // person, Sid, step group, ask record, result
+    pub asks: Vec<Ask>,           // open and closed, by id
+    pub queued: Vec<String>,      // messages held for after the run
+    pub plan: Option<Milestones>,
+    pub metrics: Metrics,         // steps, model ms, act ms, tokens, cache read/write, folds, asks
+    pub created: Moment, pub updated: Moment,
+}
+
+pub(crate) enum MissionState {
+    Queued,                         // waiting for a slot
+    Starting,                       // routing, intake, search
+    Working { phase: StepPhase },   // Observing | Deciding | Acting | Checking
+    Waiting { ask: AskId },         // a blocking ask is open
+    Handoff { ask: AskId },         // the person acts on the page
+    Stalled { phase: StepPhase, since: Moment }, // the watchdog's limit passed
+    Done, Failed { why: String }, Stopped,
+    Interrupted { at_step: u32 },   // the window closed, the app quit or crashed: resumable
+}
+```
+
+```
+Queued → Starting → Working ⇄ Waiting / Handoff
+                      │  ⇅ Stalled (watchdog) → Working | Stopped
+                      └→ Done | Failed | Stopped
+any live state ──(window closed, quit, crash)──▶ Interrupted ──Resume──▶ Starting
+```
+
+### 4.3 Mission store: event log, snapshot and resume
+
+- Layout: `<data>/missions/<id>/events.jsonl` (append-only), `snapshot.json` (written again on each state change, atomically: write a temporary file, then rename) and `<data>/missions/index.json`. The harness's `runs/<folder>` stays as it is; `Mission::legs` points at it.
+- `fn reduce(mission: &mut Mission, event: &MissionEvent)` is pure and unit-tested. `MissionEvent` = `RunEvent` ∪ `UserIntent` ∪ `SupervisorEvent` (slot given, watchdog, interrupted).
+- Flushing: an ask, an answer or a state change is flushed at once. Progress lines and frames are batched every 250 ms. Frames are not logged at all: only the last thumbnail per tab, in memory.
+- Never stored: secret values (a Secret ask keeps its label and vault key only), page text from private or Tor windows, and preview frames from private windows.
+- **Resume.** At launch, a mission left `Working`, `Waiting` or `Stalled` becomes `Interrupted { at_step }`. Resume does the following:
+  1. A new `Agent::restore(state.json)` in `sid-harness` (WP1.3) brings back the memory, the questions asked, the grants given and the milestones.
+  2. The tab group is opened again at the last URL of each tab.
+  3. The open asks come back as cards.
+  4. The run goes on with a message in the manner of `Command::Continue`'s ("I'm ready for you to continue. Check the page as it is now.").
+
+  A mission interrupted more than 24 h ago offers **Start over with the same goal** instead.
+
+### 4.4 RunHost: one pump for every run
+
+```rust
+// crates/desktop/src/agent/host.rs (new)
+pub(crate) enum RunEvent {                     // UI-agnostic, numbered by the host
+    Phase(StepPhase),                          // heartbeat for the watchdog and the header
+    Step { n: u32, message: String },          // Event::Progress / Action
+    Note { text: String, detail: String },
+    Plan(Milestones),
+    Frame { tab: TabId, image: Arc<RenderImage>, cursor: Option<(f32, f32)> },
+    Asked(Ask), AskClosed { id: AskId, by: ClosedBy },
+    Assumed(Vec<String>),
+    Handoff { ask: AskId, reason: String },    // Event::Paused
+    Resumed,
+    Resources(Vec<ResourceEvent>),
+    Offer(Vec<Proposal>),                      // Event::Proposals
+    Draft(DraftNote),
+    Status(Option<String>),                    // slow model call, as today
+    Picture(Picture),
+    Finished(Outcome),                         // answer, sources, stop info, metrics
+}
+```
+
+- `Run::dispatch` stays: it answers page, tab, session and research requests against the window's engine.
+- `translate(Event) -> Option<RunEvent>` is written once (`agent/host/translate.rs`) and covers every variant, with a test that fails when a new `Event` variant is added without a mapping.
+- The four pumps go, one at a time (WP1.2): Full Agent first, then the panel's chats, then scheduled, then background. Each step keeps today's behavior and tests, for example `sidebar/agent/tests.rs` `full_agent_streams_resource_events_and_waits_for_tool_approval`.
+- **Slots.** Today each window has `MAX_ACTIVE = 3` (`window/runs.rs`), shared by every run kind. That becomes a profile budget with priorities: person-facing missions first, then scheduled, then background. The plan transport's program slots (`MAX_RUNNING = 4`) get the same priority, so a mission's driving call never waits behind another run's summary.
+
+### 4.5 Ask protocol v2 (harness ↔ app ↔ cards)
+
+The model writes a question like this, in the reply schema (`llm/model/schema.rs`):
+
+```json
+"question": {
+  "text": "Which slot should I book?",
+  "why": "Three morning slots are open next week; Tuesday is the earliest.",
+  "kind": "choice",                       // choice | multi | text | confirm
+  "options": [
+    {"label": "Tue 9:30", "detail": "First morning slot, no calendar conflict", "recommended": true, "node": 412},
+    {"label": "Thu 10:00", "detail": "Same clinic, later in the week"}
+  ],
+  "blocking": true,                       // false: the run goes on with the recommended option
+  "about": null, "private": false
+}
+```
+
+- **Compatibility.** A sentence alone, or options as plain strings, still parse, as `Asking`'s `Deserialize` does today. Old replies become `kind: choice` with nothing recommended.
+- **Harness checks** (new `act/ask/validate.rs`):
+  - at most 4 options, labels and details clipped (§3.5);
+  - at most one `recommended` for choice;
+  - `node` must exist on the current map, or it is dropped;
+  - `blocking: false` needs a recommended option or an `assumed` line;
+  - `about` or `private` force the Detail or Secret kinds;
+  - irreversible kinds are approvals the harness makes itself (never from the model's text).
+  
+  A question that fails the checks is sent back once, as `done` is today (`gate`).
+- **Question v2** (`engine/run/question.rs`) adds `kind`, `why`, `options: Vec<Choice { id, label, detail, recommended, node }>`, `multi`, `blocking`, `default`, `asked_at_step`. `needs_decision()` and `waits()` keep their meaning.
+- **Answer.** `AskAnswer { id, picked: Vec<ChoiceId>, other: Option<String>, scope: Once | Task | Always, remember: bool }` maps to today's commands: `Command::Answer`, `Private`, `Skip` and `Continue`, then `Agent::answer_decided`, `resolve_tool`, `answer_private` and `decline`. The answer reaches the model as today's message, plus the option's label and id so that the model can act on it.
+- **Previews in options.** `node` gives the box on the page map. The host crops that box from the look's screenshot (in the run thread, before the event is sent) and attaches the crop to the option.
+- **Ask early, once.** The intake already offers the tool grant at the start (`offer_tool_grant`). The same pass may raise the questions the sheet can foresee (missing details, choices the request leaves open) as one batch, so the run does not stop for each one later. The prompt is told to ask only blocking questions it cannot answer by reading, to recommend one option with a reason, and to put the rest in `assumed`.
+- **Timeouts.** A blocking ask waits as today (`ANSWER_WAIT` = 15 min in `execution.rs`), then the mission becomes Waiting with a notification; it is not ended. A non-blocking ask turns into an Assumption card at once.
+
+### 4.6 Agenda service (the left rail's data)
+
+```rust
+// crates/desktop/src/agent/agenda.rs (new)
+pub(crate) struct AgendaItem {
+    pub id: String, pub kind: AgendaKind,  // NeedsYou | Running | Event | ScheduledRun | Reminder | Routine | Interrupted
+    pub title: String, pub when: Option<Moment>, pub status: Option<String>,
+    pub source: AgendaSource,              // mission id, schedule id, calendar event id, routine id
+    pub actions: Vec<AgendaAction>,        // Open, Prepare, RunNow, Pause, Done, Snooze, Resume …
+}
+```
+
+- **Reminders reuse schedules.** `browser_core::schedule::Repeat::Once { at }` already exists. The plan adds `Schedule::kind: Task | Reminder` (serde default `Task`; add it to `profile/changes.rs`'s commit list as AGENTS.md rules require), allows `sites` to be empty for reminders, and adds `Reminder` actions: **notify** (default) or **run the prompt**. A due reminder posts a notification and a Needs-you or Upcoming item with *Done*, *Snooze 10 min / 1 h / tomorrow* and *Start a mission*.
+- **Agent tools** (`sidebar/agent/tools/agenda.rs`, new): `reminders.create {text, at, repeat?}`, `reminders.list`, `reminders.done {id}`, `routines.create {name, prompt, repeat, sites}`. Every write goes through an **Approval** card ("Create reminder Fri 15:00: Renew passport?"), so the agent can say "remind me…" for the person without a silent change.
+- **Calendar.** `services/google/data.rs` already reads upcoming events when Calendar is connected. A cache (`agent/agenda/calendar.rs`) refreshes every 15 min and on window focus, keeps the next 48 h in memory only, and never runs in private windows.
+- **Scheduled tasks.** Next occurrences come from `schedule::due` math (pure, tested). The last result comes from `ScheduleState` (`RunRecord`, `RunStatus`). Needs-you items come from `window/scheduled`'s waiting approvals.
+- **Ordering.** Needs you (oldest first), Running (newest first), Upcoming (by time), Reminders (due first), Routines (next run first).
+
+### 4.7 Preview service (the right pane's frames)
+
+Frames come from three sources, in order of preference:
+
+1. **The run's own looks.** `TabBrowser::observe` already captures a JPEG for each look. The run thread sends a copy scaled to at most 480 px wide as `RunEvent::Frame`, with the last cursor point. This costs no extra capture, and it is live at the pace of the steps (3 to 15 s).
+2. **Between looks.** While the right pane is on screen, the service asks `PageRequest::Screenshot` of the mission's active parked tab at most once a second, with a 2 s timeout. It skips the request when a look happened less than a second ago. This needs WP0.3.
+3. **Linux.** Offscreen frames from `engine.take_frames` (`viewport/offscreen.rs`) when that is the page's renderer.
+
+Frames are coalesced to the latest one per tab and dropped while the pane is hidden. They are never written to disk except by the harness's own run folder (unchanged). The engine side lives in `window/agent_pages.rs` and the engine adapter, as `AGENTS.md` asks: frame buffers stay inside the adapter.
+
+### 4.8 Model transport
+
+- **Measure first.** Each call's start-up time, first byte, total, and cache read and written go into the model trace (`N.model.json` has `latencyMs` today) and into `Mission::metrics`. Settings > Agent shows the measured median step time per transport.
+- **Plan transport (`claude -p`):**
+  - **Warm spare.** While the actions of step *n* run, start the program for step *n+1*, with the same arguments and `--system-prompt-file`, waiting on its input. Send the prompt when it is ready. Throw the spare away if the system prompt changed. This takes the start-up and sign-in read off the critical path.
+  - **Adaptive effort.** Use `low` for routine steps. The harness's own trouble signals raise it for the next step: a stale screen, a failed step, a `done` sent back, a stop held, an escalation. Planning and summaries run at `low`.
+  - **Priority.** Driving calls first in the program slots (§4.4).
+- **Keys stay first-class.** When a key is present the driving model goes through it, about 2.5× faster per call by today's numbers. Settings says so plainly ("On the plan, a step takes about 7 s; with a key, about 3 s"). The owner decides the default (§10).
+- **Hard deadline.** If no answer has come in 90 s, the call is stopped (the program is killed), then escalated to the stronger model when one is set, or the mission becomes Stalled with *Keep waiting*, *Try again* and *Stop*.
+
+### 4.9 Harness changes (`sid-harness`)
+
+| # | Change | Where |
+|---|---|---|
+| H1 | **Green baseline**: fix or quarantine (with a reason) the 17 failing lib tests; run `cargo test --lib` in CI | `sid-harness/.github` (new), tests |
+| H2 | **History that grows slowly.** Only the newest look keeps its page map and picture. Older turns keep the message, the actions, their results and the observation sentence. Fold in large chunks with hysteresis (at most about 1 fold per 10 steps). Set the budget from the model's window minus the measured fixed prompt. Keep the prompt's front stable: system, task, skills, folded summary, turns, then the current look | `history/memory.rs`, `history/fold.rs`, `engine/run.rs` `Config`, app `history_budget()` |
+| H3 | **Fewer skills per run.** Offer the top 5 by the sheet and route, and give the rest by name on request | `person/skill.rs`, intake |
+| H4 | **Ask protocol v2** (§4.5) | `llm/model.rs`, `llm/model/schema.rs`, `engine/run/question.rs`, `act/ask/validate.rs` (new) |
+| H5 | **`Agent::restore(state)`** from `state.json` (v1 → v2 with the open asks) | `engine/state.rs`, `engine/session.rs` |
+| H6 | **Phase events**: `StepPhase::{Observing, Deciding{model}, Acting{n}, Checking, Waiting}` with start times, for the header and the watchdog | `engine/run.rs`, `engine/run/model_step.rs` |
+| H7 | **Golden replays**: rebuild a recorded run from its folder (the model replies from `N.model.json`, the looks from `N.page.txt` and `N.jpg`) and check the same actions and end | `src/testing.rs`, `tests/replay.rs` (new) |
+
+Every harness change ships with a version bump of the crate and a `Cargo.lock` pin in `sid` (`AGENTS.md`: build on the published crate). A local `[patch]` is for development only and never ships (see the 1.27.0 and 1.27.1 builds).
+
+### 4.10 Watchdog, Stop and crash containment
+
+- The run thread sends `Phase` heartbeats. The supervisor marks a mission **Stalled** when a phase lasts too long:
+
+  | Phase | Limit |
+  |---|---|
+  | Deciding | 90 s |
+  | a page request | 15 s |
+  | an action batch | 60 s |
+  | Observing | 30 s |
+
+  The header then says what it waits for and offers Keep waiting, Try again (stops the call or request and redoes the step) and Stop.
+- **Stop is heard at once** everywhere. `Watched` already stops waiting for a model (`watch.rs`). Add killing the plan program in flight, and closing the research tabs (exists).
+- `catch_unwind` around the run thread's job (`sidebar/agent.rs` `Run::start`). A panic becomes `Finished(Err("Sid hit a bug and stopped this mission. The run folder has the details."))` and a `crash.txt` in the leg folder. The pumps lose `unreachable!`.
+- The mpsc channel stays unbounded for events that matter. Frames go through a separate latest-value slot so they cannot pile up.
+
+### 4.11 Privacy and safety
+
+These do not change: secrets never reach the model; irreversible kinds always ask unless a kept grant covers them; scheduled runs stay on their sites and ask the owner (`schedule::policy`); private and Tor windows keep nothing.
+
+New rules:
+
+- **Mission logs:** nothing from private or Tor windows.
+- **Previews:** never on disk.
+- **Approval cards** show what is typed into a field only as its label, and never a vault value.
+- **Calendar data:** memory only.
+- **Reminders and routines the agent creates:** always need an Approval card.
+
+### 4.12 Module layout (every code file ≤ 500 lines, AGENTS.md)
+
+```
+crates/desktop/src/agent.rs                      mod list, the supervisor's public face
+crates/desktop/src/agent/mission/{model,event,reduce,store,resume}.rs
+crates/desktop/src/agent/host.rs + host/{translate,slots,watchdog}.rs
+crates/desktop/src/agent/ask.rs + ask/{protocol,broker,map}.rs
+crates/desktop/src/agent/agenda.rs + agenda/{sources,calendar,reminders}.rs
+crates/desktop/src/agent/preview.rs
+crates/desktop/src/sidebar/agent/tools/agenda.rs  the agent's reminder/routine tools
+crates/agent-home/src/workspace.rs + workspace/{snapshot,intent}.rs       plain data in, intents out
+crates/agent-home/src/workspace/left/{today,needs_you,running,upcoming,reminders,routines}.rs
+crates/agent-home/src/workspace/center/{switcher,stream,step_group,composer}.rs
+crates/agent-home/src/workspace/right/{context,ask_card,options,approval,handoff,previews,result}.rs
+crates/browser-core/src/schedule/{repeat,state}.rs  + Schedule::kind (Reminder)
+sid-harness: llm/model.rs, llm/model/schema.rs, engine/run/question.rs, act/ask/validate.rs,
+             history/{memory,fold}.rs, engine/{state,session}.rs, src/testing.rs, tests/replay.rs
+```
+
+`agent-home` stays free of `desktop`. It receives `WorkspaceSnapshot` (plain data: missions, agenda, frames as `Arc<RenderImage>`) and emits `UserIntent`, as `LiveRequest` does today. Every new user-visible string gets Korean in its own table file (`locale/ko/…`, chained with one `mod` and one `.or_else`), or the coverage test fails.
+
+## 5. Work packages
+
+Sizes are rough agent effort: **S** is about a day or less, **M** is 2 to 4 days, **L** is a week or more. Every package ends with the code building, its tests passing, the Korean strings in place, and a short list of what the owner should try by hand.
+
+### Phase 0: stop the bleeding (independent; any order)
+
+**WP0.1 Measure every run (S).** Add per-leg metrics to the trace, with how the run ended (done, stuck, needs the person, Stopped by the person, window closed, quit, lost channel or crash), and show them in a diagnostics section of Settings (`pages/settings/diagnostics/` exists):
+- steps;
+- driving and decision ms, and act ms;
+- tokens;
+- cache read and written;
+- folds;
+- looks without a picture;
+- asks, and how long each waited;
+- outcome.
+
+Also a script in `packaging/` or `docs/` that prints §2.1's table from the runs folder.
+*Done when:* the table can be regenerated with one command, and the page shows the last 20 legs.
+
+**WP0.2 No crash on the event path (S).** Replace `unreachable!` in `poll_full_agent` with a log line. Wrap the run thread's job in `catch_unwind` (§4.10). Add a test that sends every `Event` variant through the Full Agent pump.
+*Done when:* no `unreachable!`, `panic!` or `unwrap()` is left on the pump paths, and the test passes.
+
+**WP0.3 Screenshots of parked mission pages (M).**
+1. Spike: in a unit-testable engine path, let `Run::dispatch` capture a parked page (`engine.background` holds the tab) with a 2 s timeout.
+2. If the capture answers, drop the `!visible` refusal for parked run tabs.
+3. If it does not, find out why by reading `~/sid-cef-build/chromium/src` (`Page.captureScreenshot`, occlusion), and fall back to map-only with an honest note.
+
+This needs a check by the owner: run a Full Agent mission and read the run folder's `N.jpg` count against `N.page.txt`.
+*Done when:* at least 95% of looks have a picture while Full Agent covers the window, or the cause is written down.
+
+**WP0.4 History and skills diet (M, harness and app).**
+- H2's first half: newest look whole, older turns compact.
+- Set the budget from the window minus the fixed prompt, and check that the fixed prompt sits first and stays stable.
+- H3: at most 5 skills per run.
+
+Measure with the WP0.1 script on a golden replay (WP4.1, or by hand from a recorded run).
+*Done when:* folds are at most 0.15 per step on runs of 15 steps or more, cache reads are at least 60% of input, and input tokens per step have a median of 25k or less.
+
+**WP0.5 Faster plan transport (M).**
+- The warm spare program.
+- Adaptive effort.
+- Driving-first slots.
+- The 90 s deadline with escalation or Stalled.
+- The Settings line with the measured step time.
+
+Tests with a fake program (the `process/tests.rs` pattern).
+*Done when:* the median driving call on the plan is 4.5 s or less for Haiku at the same prompt size (owner's run), and the tests pass.
+
+**WP0.6 Harness green baseline (M).** H1. List the 17 failures with their causes, fix them or mark them ignored with a reason, and add CI for `cargo test --lib` and `--test browser_tasks` (the latter may stay manual: it needs Chrome).
+*Done when:* `cargo test --lib` is green, and a CI workflow exists in the harness repo (pushing it is the owner's call).
+
+### Phase 1: the mission core
+
+**WP1.1 Mission model, events, reducer and store (L).** §4.2 and §4.3 without resume: the types, a pure `reduce`, the store with atomic snapshot writes, `index.json`, and a supervisor as a GPUI global per profile. The supervisor subscribes to the RunHost and publishes snapshots.
+*Done when:* unit tests replay an event log into the expected snapshot, including the edge cases: a duplicate sequence number, an answer to a closed ask, and a finish while waiting.
+
+**WP1.2 One RunHost and one pump (L).** §4.4, `translate()` with the variant-coverage test. Move Full Agent onto it, then the panel's chats, then scheduled, then background, as separate commits. Each one keeps its existing tests green.
+*Done when:* a run's events are drained in one place (`agent/host`); today that happens in `sidebar/events.rs`, `window/agent.rs` and `window/runs/manager.rs` (`next_background_event`, used by scheduled and background runs). The four hosts' tests pass.
+
+**WP1.3 Resume (L, harness and app).** H5 `Agent::restore`, then Interrupted at launch, the Resume action, reopening the tab group, and the open asks coming back.
+*Done when:* a test restores a recorded `state.json` and takes the next step with a scripted model. The owner checks: quit Sid during a mission, reopen it, press Resume.
+
+**WP1.4 Several missions and the slot budget (M).** Remove the one-mission guard, add the profile budget with priorities (§4.4) and a mission switcher in today's AgentHome (temporary, until WP3.5).
+*Done when:* two Full Agent missions run at once in their own tab groups, and a third waits as Queued.
+
+### Phase 2: Ask protocol v2 and the cards
+
+**WP2.1 Harness: Question v2 (M).** H4: the schema, `Asking` v2 with compatibility, `validate.rs` and the prompt guidance (§4.5 "Ask early, once"), plus tests for old and new replies.
+*Done when:* the old replies in `engine/run/tests/questions.rs` still pass, and new tests cover recommended, multi, non-blocking and the limits.
+
+**WP2.2 Ask broker (M).** Ask lifecycle in the supervisor: open, answered, skipped, expired or closed by the run. Map `AskAnswer` to commands. Raise Assumption cards from `Reply::assumed`. Crop option previews from `node`. Retire `submit_live`'s first-open-question routing.
+*Done when:* unit tests map each kind of §3.5 to the right `Command`, and an answer to an ask the run already closed is refused with a note.
+
+**WP2.3 Card UI (L).** `workspace/right/{ask_card,options,approval,handoff}.rs`: every kind of §3.5, the keys, the "1 of n" stack, Other with an inline field, the masked Secret field, and the scopes for Approval. GPUI `TestAppContext` tests: render each kind from fixture snapshots, click and type, assert the emitted `UserIntent`.
+*Done when:* all kinds render in English and Korean, and the intent tests pass.
+
+**WP2.4 Needs-you notifications (S).** A notification when a blocking ask opens while the window is not key, plus the badge on the Full Agent button and the Dock, using `app/notifications`. Clicking it opens the mission with the card.
+*Done when:* a test of the decision rule passes (notify or not, by window focus and the kind of ask). The owner checks by hand.
+
+### Phase 3: the workspace
+
+**WP3.1 Three-pane AgentWorkspace (L).** It replaces `wide_stage` (`home/view.rs`): the panes and widths of §3.1, the medium and compact behavior of §3.6, the top bar with the avatar and mission switcher, and the backdrop drawn only while something moves (no `request_animation_frame` when idle). The demo stays reachable with `SID_DEMO=1`.
+*Done when:* GPUI layout tests at 1440, 1100 and 800 pt pass, and the idle CPU of the Full Agent view drops (owner's Activity Monitor check).
+
+**WP3.2 Today rail (M).** `workspace/left/*` fed by the agenda snapshot (§4.2 and §4.6), with its empty states and actions.
+*Done when:* fixture snapshots render every section, and actions emit the right intents.
+
+**WP3.3 Reminders (M).** `Schedule::kind`, firing (reuses the scheduler's due math and `app/notifications`), Snooze and Done, the agent tools behind Approval, and the inline ＋.
+*Done when:* due-math and firing tests pass (including snooze and a missed reminder after sleep: one catch-up, as schedules do). An old profile reads with no reminders.
+
+**WP3.4 Agenda sources and the calendar cache (M).** §4.6 sources, merging and ordering. The calendar refreshes every 15 min and on focus. Private windows get none.
+*Done when:* merge and order tests pass with fake sources, and the calendar parser tests exist (`services/google/data.rs` has `calendar_text` tests to follow).
+
+**WP3.5 Mission stream and composer (M).** `workspace/center/*`: step groups, the pinned milestones, ask records, the result card, and Steer and Queue (Queue held in `Mission::queued` and sent as the next turn when the run ends).
+*Done when:* reducer tests cover Queue, and render tests cover each entry kind.
+
+**WP3.6 Previews and take-over (M).** §4.7 sources 1 to 3, the Agent Tabs strip with the cursor point, Take over and Give back (the run waits as for a handoff), and the toolbar chip in the browser view.
+*Done when:* frames coalesce (a test), hidden panes request nothing (a test), and the owner checks Take over and Give back by hand.
+
+### Phase 4: hardening
+
+**WP4.1 Golden replays (M).** H7, with 10 recorded legs as fixtures (scrub them: no personal data, as the harness's `no_benchmark_memory` rule asks). Assert the actions and the end, and the history tokens per step.
+**WP4.2 Performance budget in tests (S).** Replays assert folds per step, tokens per step and asks per run against the §8 targets.
+**WP4.3 Settings and run history (S).** Messages while working (Steer or Queue), the plan-speed line, and Run history for missions, linking each leg's folder.
+**WP4.4 Locale, accessibility and keyboard (S).** Korean for every string, VoiceOver labels on cards, focus order (card, then composer), and the keys of §3.5.
+
+## 6. Order and parallel lanes
+
+```
+Phase 0:  WP0.1  WP0.2  WP0.3  WP0.4  WP0.5  WP0.6      (all independent)
+Phase 1:  WP1.1 ──▶ WP1.2 ──▶ WP1.3
+                 └──▶ WP1.4
+Phase 2:  WP2.1 (harness, any time) ──▶ WP2.2 (needs WP1.1) ──▶ WP2.3 ──▶ WP2.4
+Phase 3:  WP3.1 (needs the snapshot types of WP1.1) ──▶ WP3.2, WP3.5, WP3.6
+          WP3.3 ──▶ WP3.4 ──▶ WP3.2
+Phase 4:  WP4.1 (needs WP0.6) ──▶ WP4.2;  WP4.3, WP4.4 last
+```
+
+Lanes that touch disjoint files, for sessions working side by side:
+
+| Lane | Packages | Main files |
+|---|---|---|
+| A, harness | WP0.4 (harness half), WP0.6, WP2.1, H5, H6, WP4.1, WP4.2 | `../sid-harness/src/**` |
+| B, run core | WP0.2, WP0.3, WP1.1 to WP1.4, WP2.2 | `desktop/src/agent/**`, `sidebar/agent.rs`, `sidebar/events.rs`, `window/{agent,agent_pages,scheduled,runs}/**` |
+| C, transport | WP0.1, WP0.5 | `desktop/src/agent_settings/subscription/**`, `sidebar/agent/watch.rs`, `pages/agent*` |
+| D, workspace UI | WP2.3, WP3.1, WP3.2, WP3.5, WP3.6 (views) | `agent-home/src/workspace/**`, `agent-home/src/home/view.rs` |
+| E, agenda | WP3.3, WP3.4, WP2.4 | `browser-core/src/schedule/**`, `desktop/src/agent/agenda/**`, `sidebar/agent/tools/agenda.rs` |
+
+Lane D starts as soon as WP1.1 has merged its snapshot types, and builds against fixture snapshots until the supervisor feeds it.
+
+Rules for every lane:
+- Follow `AGENTS.md`: versioning on every product commit, files at or under 500 lines, the browser-core and engine boundaries.
+- Commit small and only your own files (never `git add -A`), and do not push.
+- Never launch Sid or drive an app to test. Build, unit tests and reading only; the owner tests by hand.
+- Branch flow: feature branch, then `feat/enhance-ai-agent`, then `main` (PR #14).
+
+## 7. How it is tested (no app control)
+
+- **Pure units:** `reduce`, `translate` (variant coverage), ask validation and mapping, the agenda merge, the reminder due math and snooze, slot priority, the watchdog limits, and the transport's arguments and warm spare (fake program).
+- **GPUI tests** (`gpui` `test-support` is already a dev-dependency of `desktop`): the workspace drawn from fixture snapshots at three widths, and each card kind, click and type to the emitted intent.
+- **Harness:** golden replays (WP4.1), the existing `browser_tasks` Chromium tests (manual where Chrome is missing), and the green `--lib` baseline.
+- **The owner's hand checks:** each package lists them. At the end of each phase, rerun the WP0.1 table and compare it with §8.
+
+## 8. Targets (today, then after the plan)
+
+| Measure | Today | Target |
+|---|---|---|
+| Legs with no recorded end | 33% (the person's Stops included: the folder cannot tell them apart) | every end recorded with its cause; interrupted (not stopped) under 5%, and each one resumable |
+| Driving call on the plan (Haiku), median | 6.8 s | 4.5 s or less |
+| Step, end to end, median (plan, Haiku) | about 10 s | 6 s or less; 4 s or less with a key |
+| Folds per step (runs of 15 steps or more) | 0.81 | 0.15 or less |
+| Cache read share of input | 34% | 60% or more |
+| Input tokens per step, median | 37k | 25k or less |
+| Looks with a picture while the mission's page is off screen (Full Agent shown, or another tab in front) | 8 of 27 in the last run | 95% or more |
+| Blocking question shown as a card after its event | as a chat row | under 300 ms, in the right pane, with a recommendation when there are options |
+| Panics on the event path | `unreachable!` in one pump | none; a run's panic ends only that run |
+| Left rail without `SID_DEMO` | empty (hidden) | live: Needs you, Running, Upcoming, Reminders, Routines |
+
+## 9. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Parked pages cannot be captured on macOS (C4) | Frame source 1 needs no capture. WP0.3 reads Chromium's capture path before deciding. The fallback is honest map-only plus a note |
+| The Claude plan program changes its flags or terms | Keys stay first-class. The transport is behind `ports::Model`. Tests pin the arguments (exists) |
+| Harness changes shift its behavior on sites | Golden replays plus the Chromium tests. The harness's no-site and no-benchmark rules stay |
+| Several sessions in one checkout | Lanes with disjoint files. New modules land unwired first. Small commits of your own files only |
+| Event volume (frames) | Latest-value slot per tab, nothing logged, nothing requested while the pane is hidden |
+| Mission logs grow | Steps are folded in the log. Logs are kept 30 days, or 200 missions, whichever is larger (a setting later) |
+| Privacy of previews and logs | §4.11 rules, with tests for private windows |
+
+## 10. Decisions for the owner
+
+1. **Reminders:** a kind of scheduled task (recommended: reuses `Repeat::Once`, the scheduler and the notifications; Aside does the same), or a separate list?
+2. **Messages while Sid works:** Steer by default (recommended: today's behavior, and the run already takes them mid-step), or Queue by default like Aside?
+3. **When the host window closes during a mission:** pause it as Interrupted and resume it in another window (recommended: simple and safe), or keep a hidden host window so it goes on?
+4. **Driving model transport:** when both a key and the Claude plan are set, use the key for driving (recommended for speed: 2.7 s vs 6.8 s a call) and the plan for the rest, or the plan for everything?
+5. **The animated hero and the neural canvas:** keep them as a small avatar in the top bar with a still backdrop (recommended: battery and CPU), or keep the full stage?
+6. **Order:** Phase 0 first (recommended), or the workspace layout first, for its look, on today's loop?
+
+## Appendix A: how the numbers were measured
+
+Everything comes from `~/Library/Application Support/SID/runs/<run>/<leg>/` (read 2026-12-11):
+
+- `state.json`: `finished`, `step`, `usage` (input, cached and cache-write tokens), `foldsTotal`, `task.skills`.
+- `session.json`: `started`, `model`, `config.historyTokens`.
+- `N.model.json`: a list of calls with `kind` (`decision` for Jev), `model`, `latencyMs`, `historyTokens` and `historyBudget`.
+- `N.page.txt` and `N.jpg`: looks, and the note "Chromium could only provide the page map for this look".
+- `stalls.jsonl`: `model_call` and `step_gap` with `ms` and `usualMs`.
+- `checks.jsonl`: decision-model calls with `waitedMs`.
+
+Wall time is from `session.json` `started` to `state.json` `savedAt`. Driving time is the sum of `latencyMs` of the non-decision calls, which may overlap a little with background summaries. `agent.json` (no keys read) said `subscription: claude`, `driving: anthropic/claude-haiku-5.5`, `effort: medium`, `view: hybrid`. WP0.1 turns this into a script.
+
+## Appendix B: today's Full Agent flow (for WP1.2)
+
+1. The toolbar's Full Agent button (`toolbar/trailing.rs`) calls `show_full_agent` (`window/panes.rs`). That creates `AgentHome` (`agent-home`) and subscribes to its `LiveRequest`. The whole window then draws `AgentHome` (`window/view.rs`).
+2. `LiveRequest::Start` → `handle_full_agent` (`window/agent.rs`) → `Run::start` (`sidebar/agent.rs`). That spawns the `sid-agent` thread: `job()` → `conduct::conduct` (`sidebar/agent/conduct.rs`), which does the following in order:
+   - route (`route::classify_asking`);
+   - the intake sheet;
+   - a web search;
+   - then talk, apps, image or `browse` (`conduct/browser_run.rs`): a harness `Agent` with the driving model, decider, summarizer, planner and escalation;
+   - the loop `execution::run` (observe → step → act, with the questions, pauses and awaiting).
+3. The run thread talks to the window over `mpsc`: `Event` out, `Command` in. Page work is a request with a reply channel (`Event::Page(PageRequest, Sender<PageReply>)`), answered by `Run::dispatch` against the window's engine.
+4. The window's engine poll (`window/engine.rs`) calls `poll_full_agent`, `poll_scheduled`, `poll_parallel_runs` and `poll_agent`. Each drains its runs' events and translates them by hand into its own view (C5).
+5. The person's answers come back as `LiveRequest::{Answer, Detail, Fact, Skip, Continue, Message, Stop}`. They become `Command`s, then `Agent::answer_decided`, `resolve_tool`, `answer_private`, `decline` and `say` in `execution::apply`.
