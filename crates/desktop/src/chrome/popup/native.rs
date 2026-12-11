@@ -10,6 +10,7 @@ mod extension_items;
 mod extension_menu;
 mod page;
 mod send_tabs;
+mod tab_groups;
 mod tabs;
 mod web_app;
 
@@ -110,6 +111,7 @@ fn entries(
 ) -> Option<Vec<Entry>> {
     Some(match popup {
         Popup::Tab(id) => tabs::tab(browser, id, window),
+        Popup::GroupMenu(id) => tab_groups::group_menu(browser, id),
         Popup::TabBar => tabs::bar(browser, window),
         Popup::BookmarkItem(index, child) => bookmarks::item(browser, index, child, cx),
         Popup::BookmarkBar => bookmarks::bar(browser, cx),

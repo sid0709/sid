@@ -1,3 +1,4 @@
+mod browser_data;
 mod site;
 
 use std::{collections::HashMap, sync::mpsc::Sender};
@@ -20,6 +21,8 @@ pub(super) struct Tools {
     began: CurrentTime,
     /// The window, which asks the page in view for the site tools (`site.rs`).
     site: Option<Sender<Event>>,
+    /// The window, which answers the browser data tools from the profile (`browser_data.rs`).
+    browser: Option<Sender<Event>>,
 }
 
 enum Target {
@@ -31,6 +34,10 @@ enum Target {
     SiteRequests,
     SiteRead,
     SiteCall,
+    /// The person's history, their bookmarks, and a bookmark to add (`browser_data.rs`).
+    History,
+    Bookmarks,
+    AddBookmark,
 }
 
 /// Whether a run has the tools of a connected app, or of a server the person added. The computer's
@@ -39,7 +46,15 @@ enum Target {
 pub(super) fn has_connected(tools: &[Tool]) -> bool {
     tools.iter().any(|tool| {
         tool.id != clock::TOOL_ID
-            && ![site::REQUESTS, site::READ, site::CALL].contains(&tool.id.as_str())
+            && ![
+                site::REQUESTS,
+                site::READ,
+                site::CALL,
+                browser_data::HISTORY,
+                browser_data::BOOKMARKS,
+                browser_data::ADD_BOOKMARK,
+            ]
+            .contains(&tool.id.as_str())
     })
 }
 
@@ -50,6 +65,7 @@ impl Tools {
             targets: HashMap::new(),
             began: clock::get_current_time(),
             site: None,
+            browser: None,
         };
         let mut catalog = Vec::new();
         let Some(store) = &tools.store else {
@@ -154,19 +170,50 @@ impl Tools {
     }
 }
 
+impl Tools {
+    /// The person's own browser data, which every run of a window that keeps it is given
+    /// (`browser_data.rs`): `events` reaches the window. None in a window that keeps nothing.
+    pub(super) fn with_browser(&mut self, events: Sender<Event>) -> Vec<Tool> {
+        if self.store.is_none() {
+            return Vec::new();
+        }
+        self.browser = Some(events);
+        for (id, target) in [
+            (browser_data::HISTORY, Target::History),
+            (browser_data::BOOKMARKS, Target::Bookmarks),
+            (browser_data::ADD_BOOKMARK, Target::AddBookmark),
+        ] {
+            self.targets.insert(id.to_owned(), target);
+        }
+        browser_data::catalog()
+    }
+}
+
 impl ToolPort for Tools {
     fn approved_read(&self, tool: &Tool) -> bool {
         // The clock and the site's reads read nothing the person has not opened; a request that may change something, or a call of a
         // connected app or server, asks first.
+        // The person's history and bookmarks are read without asking too: they asked for the
+        // agent to reach them.
         matches!(
             self.targets.get(&tool.id),
-            Some(Target::Clock | Target::SiteRequests | Target::SiteRead)
+            Some(
+                Target::Clock
+                    | Target::SiteRequests
+                    | Target::SiteRead
+                    | Target::History
+                    | Target::Bookmarks
+            )
         )
     }
 
     fn writes(&self, tool: &Tool) -> bool {
         // A request of the run's own may change the site: it is the one the request is asked about once, at the start, when it writes.
-        matches!(self.targets.get(&tool.id), Some(Target::SiteCall))
+        // A bookmark changes the person's bookmarks, and is asked about too.
+        matches!(
+            self.targets.get(&tool.id),
+            Some(Target::SiteCall | Target::AddBookmark)
+        )
     }
 
     fn refusal(&self, tool: &Tool, arguments: &Value) -> Option<String> {
@@ -205,6 +252,15 @@ impl ToolPort for Tools {
                 }
             };
         }
+        if let Some(Target::History | Target::Bookmarks | Target::AddBookmark) =
+            self.targets.get(&tool.id)
+        {
+            let events = self
+                .browser
+                .as_ref()
+                .ok_or("The browser is unavailable to this run.")?;
+            return browser_data::ask(events, browser_data::request(&tool.id, &arguments)?);
+        }
         let store = self
             .store
             .as_ref()
@@ -224,7 +280,15 @@ impl ToolPort for Tools {
                 tool: name.clone(),
                 arguments,
             },
-            Some(Target::Clock | Target::SiteRequests | Target::SiteRead | Target::SiteCall)
+            Some(
+                Target::Clock
+                | Target::SiteRequests
+                | Target::SiteRead
+                | Target::SiteCall
+                | Target::History
+                | Target::Bookmarks
+                | Target::AddBookmark,
+            )
             | None => {
                 return Err("The tool is unavailable in this run.".into());
             }

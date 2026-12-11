@@ -1,5 +1,6 @@
 pub(crate) mod agent;
 mod ask;
+mod browser_data;
 pub(crate) mod composer;
 mod conversations;
 mod copy;

@@ -7,6 +7,11 @@ keychain) it is signed inside out with the hardened runtime, a secure timestamp 
 need; with a notarization credential as well (SID_NOTARY_PROFILE, an API key or an Apple ID) it is then sent to Apple's
 notary service, the ticket is stapled to it, and Gatekeeper's verdict is checked. The licence notices of Sid and of the
 engine go into Contents/Resources (packaging/notices.py).
+
+Tor is built into the app (Contents/Resources/tor) for Sid's Tor windows: the newest stable Tor Expert Bundle, fetched
+and checked by Sid itself (`sid --install-tor`, the same download and check as Settings > Tor Window: the Tor Project's
+list of hashes, signed by its pinned key). Without the network the app is built without it, and Settings > Tor Window
+offers the download; SID_BUNDLE_TOR=0 leaves it out on purpose.
 """
 import argparse
 import os
@@ -92,6 +97,27 @@ def executable(bundle, name, binary):
     shutil.copy2(binary, destination)
 
 
+def install_tor(bundle, binary):
+    """Builds the official Tor into the app, in Contents/Resources/tor, where Sid looks for it first. It is signed with
+    the rest of the app. Its pluggable transports are left out: Sid's Tor uses no bridges. Says whether it is in."""
+    if os.environ.get("SID_BUNDLE_TOR", "1") == "0":
+        print("Tor: not built in (SID_BUNDLE_TOR=0)")
+        return False
+    folder = bundle / "Contents/Resources/tor"
+    result = subprocess.run([str(binary), "--install-tor", str(folder)], stdout=subprocess.PIPE,
+                            universal_newlines=True)
+    version = result.stdout.strip()
+    if result.returncode != 0 or not version:
+        shutil.rmtree(folder, ignore_errors=True)
+        print("warning: Tor was not built into the app; Settings > Tor Window offers the download",
+              file=sys.stderr)
+        return False
+    for transports in folder.glob("*/tor/pluggable_transports"):
+        shutil.rmtree(transports)
+    print(f"Tor {version}: built into the app")
+    return True
+
+
 def notarize_app(app, settings):
     """Sends the signed app to Apple's notary service (as a zip, which is what the service takes for an app), staples the
     ticket to the app, and checks Gatekeeper accepts it."""
@@ -135,6 +161,7 @@ def build_bundle(binary, sdk, output, version, settings=None):
 
     notices.write_notices(staging / "Contents/Resources", sdk, "bundle")
     shutil.copy2(ROOT / "packaging/crash_reporter.cfg", staging / "Contents/Resources/crash_reporter.cfg")
+    install_tor(staging, binary)
     try:
         signing.sign_app(staging, settings)
     except signing.SigningError as error:

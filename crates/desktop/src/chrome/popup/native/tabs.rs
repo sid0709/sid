@@ -1,11 +1,11 @@
 use browser_core::{
-    CONTAINERS, ClosedEntry, GroupColor, NEW_TAB, NavigationCommand, TabId, web_address,
+    CONTAINERS, ClosedEntry, NEW_TAB, NavigationCommand, TabId, web_address,
 };
 use gpui::Window;
 
 use crate::window::{BrowserWindow, context_tabs::site};
 
-use super::{Entry, Entry::Separator};
+use super::{Entry, Entry::Separator, tab_groups::group_entries};
 use crate::chrome::popup::{Popup, menus::close_related};
 
 pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<Entry> {
@@ -234,43 +234,6 @@ fn selection(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {
 }
 
 /// The actions for the group a tab belongs to.
-fn group_entries(browser: &BrowserWindow, group: &str) -> Vec<Entry> {
-    let current = browser.tabs.group_color(group).unwrap_or_default();
-    let colors = GroupColor::ALL.into_iter().map(|color| {
-        let title = group.to_owned();
-        Entry::item(color.name(), move |view, window, cx| {
-            view.set_group_color(&title, color, window, cx)
-        })
-        .checked(color == current)
-    });
-    let (close, save, ungroup) = (group.to_owned(), group.to_owned(), group.to_owned());
-    let (rename, first) = (
-        group.to_owned(),
-        browser.tabs.group_ids(group).first().copied(),
-    );
-    let private = browser.kind.is_private();
-    vec![
-        Entry::Submenu("Color", colors.collect()),
-        Entry::item("Rename Group...", move |view, window, cx| {
-            if let Some(first) = first {
-                view.begin_input(Popup::RenameGroup(first), &rename, window, cx);
-            }
-        }),
-        Separator,
-        Entry::item("Close Group", move |view, window, cx| {
-            view.close_group(&close, false, window, cx)
-        }),
-        Entry::item("Save and Close Group", move |view, window, cx| {
-            view.close_group(&save, true, window, cx)
-        })
-        .enabled(!private),
-        Entry::item("Ungroup", move |view, window, cx| {
-            let ids = view.tabs.group_ids(&ungroup);
-            view.ungroup_tabs(&ids, window, cx)
-        }),
-    ]
-}
-
 /// Where the tabs go: No Container, or one of the containers. Checked is the container the
 /// first of the tabs is in.
 fn container_entries(browser: &BrowserWindow, ids: Vec<TabId>) -> Vec<Entry> {

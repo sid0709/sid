@@ -179,6 +179,7 @@ impl BrowserWindow {
                     self.sidebar.keep();
                     updated = true;
                 }
+                Some(Event::BrowserData(ask, reply)) => self.answer_browser_data(ask, reply),
                 Some(_) => unreachable!("browser events are handled by the run"),
             }
         }

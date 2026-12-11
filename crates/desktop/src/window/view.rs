@@ -43,7 +43,11 @@ impl BrowserWindow {
         let mut palette = chrome::palette(self.is_light());
         let private = self.kind.is_private();
         palette.accent = self.profile.accent.filter(|_| !private);
-        if private {
+        if matches!(self.kind, crate::app::WindowProfile::Tor) {
+            // A Tor window is told apart from every other at a glance: Tor's purple.
+            palette.canvas = super::tor::CANVAS;
+            palette.accent = Some(super::tor::ACCENT);
+        } else if private {
             palette.canvas = 0x1d1d24;
         } else if let Some(tint) = &self.profile.preferences.theme_tint {
             palette.canvas = tint.canvas_color(palette.canvas, self.is_light());

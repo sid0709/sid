@@ -74,6 +74,8 @@ pub(crate) enum Popup {
     GroupTab(TabId),
     /// Renames the group the tab is in.
     RenameGroup(TabId),
+    /// The menu of the group the tab is in, from the group's label in the strip of tabs.
+    GroupMenu(TabId),
     AddShortcut,
     /// The pages back or forward of the tab's page, from a long press or right click on Back
     /// or Forward.
@@ -145,6 +147,7 @@ impl Popup {
                 | Self::Address
                 | Self::StartPage
                 | Self::Tab(_)
+                | Self::GroupMenu(_)
                 | Self::TabBar
                 | Self::BookmarkBar
                 | Self::BookmarkItem(..)
@@ -177,6 +180,7 @@ pub(crate) fn panel(
             | Popup::TabBar
             | Popup::BookmarkBar
             | Popup::Tab(_)
+            | Popup::GroupMenu(_)
             | Popup::BookmarkItem(..)
             | Popup::NavigationHistory(_)
             | Popup::ExtensionMenu(_)

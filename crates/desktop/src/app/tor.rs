@@ -11,15 +11,13 @@
 //! that does not pass that check (`tor_host::release`).
 
 use std::{
-    io::Read as _,
     path::{Path, PathBuf},
     sync::{Mutex, mpsc},
-    thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use gpui::{App, Global, Timer};
-use tor_host::{Phase, Tor, bundle, codesign, discover, release};
+use tor_host::{Phase, Tor, bundle, discover, release};
 
 use super::{Profiles, WindowProfile, new_browser_window, open_browser};
 use crate::{
@@ -33,6 +31,18 @@ const TICK: Duration = Duration::from_millis(300);
 const DATA_FOLDER: &str = "tor-data";
 /// The folder Sid's own copies of Tor are installed in.
 const BUNDLES_FOLDER: &str = "tor";
+
+mod check;
+mod copies;
+mod install;
+pub(crate) mod stage;
+
+pub(crate) use check::{CHECK_PAGE, Check};
+use copies::{built_in_folder, runnable_copies};
+#[cfg(test)]
+use copies::own_copies;
+pub(crate) use install::install_into;
+use install::{Step, install};
 
 /// Where Tor stands, as the pages and the bar show it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +79,10 @@ pub(crate) struct View {
     pub install: Install,
     /// Whether the Tor Project makes a bundle for this computer.
     pub supported: bool,
+    /// Whether the `tor` Sid would use is the one built into the app.
+    pub built_in: bool,
+    /// What the Tor Project's check service saw of the Tor windows' way out.
+    pub check: Check,
 }
 
 static PUBLISHED: Mutex<View> = Mutex::new(View {
@@ -76,6 +90,8 @@ static PUBLISHED: Mutex<View> = Mutex::new(View {
     status: Status::Off,
     install: Install::Idle,
     supported: false,
+    built_in: false,
+    check: Check::Idle,
 });
 
 /// What the pages show now.
@@ -99,12 +115,8 @@ pub(crate) enum Action {
     Install,
     /// Start Tor again after it stopped.
     Retry,
-}
-
-/// One message of the download's thread.
-enum Step {
-    Note(&'static str),
-    Done(Result<String, String>),
+    /// Ask the Tor Project's check service again, through Tor.
+    Check,
 }
 
 struct TorHost {
@@ -112,6 +124,8 @@ struct TorHost {
     /// The port the windows are routed to now.
     routed: Option<u16>,
     install: Option<mpsc::Receiver<Step>>,
+    /// The check of the way out, while it is asked.
+    check: Option<mpsc::Receiver<Check>>,
 }
 
 impl Global for TorHost {}
@@ -121,6 +135,7 @@ pub(super) fn start(cx: &mut App) {
         process: None,
         routed: None,
         install: None,
+        check: None,
     });
     publish(|view| view.supported = release::Target::current().is_some());
     refresh_found(cx);
@@ -139,47 +154,12 @@ fn root(cx: &App) -> PathBuf {
     cx.global::<Profiles>().root.clone()
 }
 
-/// The programs of the copies Sid installed, the newest first.
-fn own_copies(root: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(root.join(BUNDLES_FOLDER)) else {
-        return Vec::new();
-    };
-    let mut versions: Vec<(Vec<u32>, PathBuf)> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().into_string().ok()?;
-            Some((release::parse_version(&name)?, entry.path()))
-        })
-        .collect();
-    versions.sort_by(|a, b| b.0.cmp(&a.0));
-    versions
-        .into_iter()
-        .filter_map(|(_, folder)| bundle::installed_in(&folder))
-        .map(|installed| installed.tor)
-        .collect()
-}
-
-/// Sid's own copies, each made runnable on this computer the first time a run of Sid sees it: on a
-/// Mac the bundle's `tor` does not run as it comes (`tor_host::codesign`), and copies installed by
-/// an earlier Sid were never signed again.
-fn runnable_copies(root: &Path) -> Vec<PathBuf> {
-    static PREPARED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
-    let copies = own_copies(root);
-    let mut prepared = PREPARED.lock().unwrap_or_else(|error| error.into_inner());
-    for program in &copies {
-        if prepared.contains(program) {
-            continue;
-        }
-        prepared.push(program.clone());
-        if let Err(error) = codesign::prepare(program) {
-            eprintln!("Sid: Tor at {} could not be made to run: {error}", program.display());
-        }
-    }
-    copies
-}
-
 fn refresh_found(cx: &App) {
-    let found = discover::find(&runnable_copies(&root(cx))).map(|found| {
+    let found = discover::find(&runnable_copies(&root(cx)));
+    let built_in = found.as_ref().is_some_and(|found| {
+        built_in_folder().is_some_and(|folder| found.path.starts_with(folder))
+    });
+    let found = found.map(|found| {
         (
             found.path.display().to_string(),
             format!(
@@ -188,7 +168,10 @@ fn refresh_found(cx: &App) {
             ),
         )
     });
-    publish(|view| view.found = found);
+    publish(|view| {
+        view.found = found;
+        view.built_in = built_in;
+    });
 }
 
 fn now() -> u64 {
@@ -245,8 +228,12 @@ fn tick(cx: &mut App) {
                 tor.shutdown();
             }
             host.routed = None;
+            host.check = None;
             runtime.set_tor_route(None);
-            publish(|view| view.status = Status::Off);
+            publish(|view| {
+                view.status = Status::Off;
+                view.check = Check::Idle;
+            });
         }
         if let Some(tor) = &mut host.process {
             let (status, port) = match tor.poll() {
@@ -264,6 +251,15 @@ fn tick(cx: &mut App) {
             if host.routed != port {
                 host.routed = port;
                 runtime.set_tor_route(port);
+                // Once Tor can carry traffic, the way out is checked at once to go through it.
+                host.check = port.map(check::start);
+                publish(|view| {
+                    view.check = if port.is_some() {
+                        Check::Checking
+                    } else {
+                        Check::Idle
+                    };
+                });
             }
             let failed = matches!(status, Status::Failed(_));
             publish(|view| view.status = status);
@@ -271,19 +267,29 @@ fn tick(cx: &mut App) {
                 host.process = None;
             }
         }
+        if let Some(receiver) = &host.check
+            && let Ok(result) = receiver.try_recv()
+        {
+            host.check = None;
+            publish(|view| view.check = result);
+        }
     }
     if installed.is_some() {
         refresh_found(cx);
     }
     if published() != before {
-        // The bar of each Tor window and Settings > Tor show it.
-        for window in cx
-            .windows()
-            .into_iter()
-            .filter_map(|window| window.downcast::<BrowserWindow>())
-        {
-            let _ = window.update(cx, |browser, _, cx| browser.tor_changed(cx));
-        }
+        show_changes(cx);
+    }
+}
+
+/// The bar of each Tor window and Settings > Tor show what changed.
+fn show_changes(cx: &mut App) {
+    for window in cx
+        .windows()
+        .into_iter()
+        .filter_map(|window| window.downcast::<BrowserWindow>())
+    {
+        let _ = window.update(cx, |browser, _, cx| browser.tor_changed(cx));
     }
 }
 
@@ -358,91 +364,15 @@ pub(crate) fn act(action: Action, cx: &mut App) {
             }
         }
         Action::Install => install(cx),
+        Action::Check => {
+            let host = cx.global_mut::<TorHost>();
+            if let Some(port) = host.routed {
+                host.check = Some(check::start(port));
+                publish(|view| view.check = Check::Checking);
+                show_changes(cx);
+            }
+        }
     }
-}
-
-/// Downloads the bundle on a thread of its own and installs it when it passes the check.
-fn install(cx: &mut App) {
-    let host = cx.global_mut::<TorHost>();
-    if host.install.is_some() {
-        return;
-    }
-    let Some(target) = release::Target::current() else {
-        publish(|view| {
-            view.install =
-                Install::Failed(t("The Tor Project makes no bundle for this computer.").into());
-        });
-        return;
-    };
-    let (send, receive) = mpsc::channel();
-    host.install = Some(receive);
-    publish(|view| view.install = Install::Working(t("Looking for the newest release")));
-    let folder = root(cx).join(BUNDLES_FOLDER);
-    thread::spawn(move || {
-        let result = download_and_install(&folder, target, &send);
-        let _ = send.send(Step::Done(result));
-    });
-}
-
-fn fetch(agent: &ureq::Agent, url: &str, limit: u64) -> Result<Vec<u8>, String> {
-    let mut response = agent
-        .get(url)
-        .call()
-        .map_err(|error| phrase("{} could not be fetched: {}", &[&url, &error]))?;
-    let mut bytes = Vec::new();
-    response
-        .body_mut()
-        .with_config()
-        .limit(limit)
-        .reader()
-        .read_to_end(&mut bytes)
-        .map_err(|error| phrase("{} could not be read: {}", &[&url, &error]))?;
-    Ok(bytes)
-}
-
-fn download_and_install(
-    folder: &Path,
-    target: release::Target,
-    send: &mpsc::Sender<Step>,
-) -> Result<String, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(180)))
-        .max_redirects(3)
-        .build()
-        .into();
-    let listing = fetch(&agent, &format!("{}/", release::BASE_URL), 2 * 1024 * 1024)?;
-    let version = release::latest_stable(&String::from_utf8_lossy(&listing))
-        .ok_or_else(|| t("No stable release of Tor was found.").to_owned())?;
-    let urls = release::urls(release::BASE_URL, &version, target)
-        .ok_or_else(|| t("No stable release of Tor was found.").to_owned())?;
-    let _ = send.send(Step::Note(t("Downloading Tor")));
-    let bytes = fetch(&agent, &urls.bundle, release::MAX_BUNDLE_BYTES as u64)?;
-    let sums = fetch(&agent, &urls.sums, 1024 * 1024)?;
-    let signature = fetch(&agent, &urls.sums_signature, 64 * 1024)?;
-    let key = fetch(&agent, release::KEY_URL, 256 * 1024)?;
-    let _ = send.send(Step::Note(t("Checking the signature")));
-    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-    release::check(
-        &text(&sums),
-        &text(&signature),
-        &text(&key),
-        &urls.name,
-        &bytes,
-        now(),
-    )
-    .map_err(|error| {
-        phrase(
-            "The download did not pass the check, so it was not installed. ({})",
-            &[&error],
-        )
-    })?;
-    let _ = send.send(Step::Note(t("Installing")));
-    let installed = bundle::install(&bytes, &folder.join(&version))
-        .map_err(|error| phrase("The download could not be installed: {}", &[&error]))?;
-    if discover::version_of(&installed.tor).is_none() {
-        return Err(t("Tor was installed but does not run on this computer.").to_owned());
-    }
-    Ok(version)
 }
 
 #[cfg(test)]

@@ -99,6 +99,8 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     job.catalog.push(clock);
     // The site of the page in view, through its own requests, whatever the site (`tools::site`).
     job.catalog.extend(job.tools.with_site(events.clone()));
+    // The person's history and bookmarks, from the window (`tools::browser_data`).
+    job.catalog.extend(job.tools.with_browser(events.clone()));
     let mut task = job
         .options
         .task(&job.goal, std::mem::take(&mut job.catalog));

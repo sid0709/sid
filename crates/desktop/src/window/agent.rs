@@ -98,7 +98,8 @@ impl BrowserWindow {
                     self.private_store(),
                     kit,
                 ) {
-                    Ok(run) => {
+                    Ok(mut run) => {
+                        run.group_tabs(&mut self.tabs);
                         self.full_run = Some(run);
                         self.selection_changed(window, cx);
                     }
@@ -365,6 +366,7 @@ impl BrowserWindow {
                 // A slow model call. The sidebar shows this in its header. The mission
                 // already says what it is doing, and this must not abort the app.
                 Event::Status(_) => {}
+                Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply),
                 _ => unreachable!("browser events are handled by the run"),
             }
         }

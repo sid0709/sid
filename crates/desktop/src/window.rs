@@ -66,7 +66,7 @@ mod sign_in_bar;
 mod site_search;
 pub(crate) mod suggestions;
 mod tab_context;
-mod tor;
+pub(crate) mod tor;
 mod translation;
 mod view;
 mod outside_press;

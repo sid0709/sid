@@ -19,6 +19,9 @@ pub(crate) enum Event {
     SessionLogin(String, Sender<PageReply>),
     Navigate(NavigationCommand, Sender<PageReply>),
     Tabs(Sender<PageReply>),
+    /// The person's own browser data, asked by a tool of the run (`tools/browser_data.rs`): the
+    /// window answers from the profile.
+    BrowserData(DataAsk, Sender<PageReply>),
     /// The run's tab as Sid's tab strip shows it: its address and title, and whether it can go back or forward. Sid keeps these
     /// itself, so nothing is asked of the page: Chromium's history (`PageRequest::NavigationHistory`), asked at each look, went
     /// unanswered on web pages, and every look waited out the 10 seconds a page request is given.
@@ -54,6 +57,18 @@ pub(crate) enum Event {
     TabPreload(TabId, String),
     ResearchPreload(Vec<(TabId, String)>),
     Observed,
+}
+
+/// What a run's tool asks of the browser's own data.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum DataAsk {
+    /// The visits whose title or address hold all these words (the latest when there are none),
+    /// the newest first.
+    History(String),
+    /// The bookmarks whose title, address or folder hold all these words (all when none).
+    Bookmarks(String),
+    /// Bookmarks a web page.
+    AddBookmark { title: String, url: String },
 }
 
 pub(crate) struct Note {

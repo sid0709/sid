@@ -12,6 +12,8 @@ enum {
     SidSpeechPermissionDenied = 4,
     SidSpeechUnavailable = 5,
     SidSpeechFailed = 6,
+    // Siri and Dictation are both off: the Speech framework recognizes nothing without one of them.
+    SidSpeechDictationOff = 7,
 };
 
 @interface SidSpeechCapture : NSObject
@@ -64,6 +66,17 @@ static SidSpeechCapture *current;
     self.event(self.number, kind, text.UTF8String);
 }
 
+// Ends the capture as failed, telling why in the event's text (for the log, never as dictation).
+- (void)failWithReason:(NSString *)reason {
+    if (current != self) return;
+    [self cancel];
+    self.event(self.number, SidSpeechFailed, (reason ?: @"").UTF8String);
+}
+
+- (void)fail:(NSError *)error {
+    [self failWithReason:error ? [NSString stringWithFormat:@"%@ %ld: %@", error.domain, (long)error.code, error.localizedDescription] : nil];
+}
+
 - (void)startAudio {
     if (current != self) return;
     if (!self.recognizer.isAvailable || (self.local && !self.recognizer.supportsOnDeviceRecognition)) {
@@ -98,7 +111,13 @@ static SidSpeechCapture *current;
                 capture.event(capture.number, SidSpeechPartial, capture.text.UTF8String);
             }
             if (error) {
-                [capture finish:(capture.stopping || capture.text.length) ? SidSpeechFinal : SidSpeechFailed];
+                if (capture.stopping || capture.text.length) {
+                    [capture finish:SidSpeechFinal];
+                } else if ([error.domain isEqualToString:@"kLSRErrorDomain"] && error.code == 201) {
+                    [capture finish:SidSpeechDictationOff];
+                } else {
+                    [capture fail:error];
+                }
             }
         });
     }];
@@ -112,14 +131,14 @@ static SidSpeechCapture *current;
 #pragma clang diagnostic pop
         self.tapped = YES;
         [engine prepare];
-        if (![engine startAndReturnError:NULL]) {
-            [self finish:SidSpeechFailed];
+        NSError *failure = nil;
+        if (![engine startAndReturnError:&failure]) {
+            [self fail:failure];
             return;
         }
     } @catch (NSException *exception) {
         // A disconnected input device can invalidate its format during setup.
-        (void)exception;
-        [self finish:SidSpeechFailed];
+        [self failWithReason:exception.reason];
         return;
     }
     self.event(self.number, SidSpeechListening, NULL);

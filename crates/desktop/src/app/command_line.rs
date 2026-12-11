@@ -141,6 +141,12 @@ pub(crate) fn early_action() -> Option<u8> {
         };
         return Some(crate::control::cli::run(first, &args[1..], &data));
     }
+    // Packaging builds the official Tor into the app with this (`packaging/macos/bundle.py`).
+    if first == "--install-tor" {
+        return Some(super::tor::install_into(
+            args.get(1).map(std::path::Path::new),
+        ));
+    }
     if args.len() > 1 {
         return None;
     }

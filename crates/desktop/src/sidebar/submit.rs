@@ -120,7 +120,9 @@ impl BrowserWindow {
             self.private_store(),
             kit,
         ) {
-            Ok(run) => {
+            Ok(mut run) => {
+                // The tabs the run works in show as a group of their own while it works.
+                run.group_tabs(&mut self.tabs);
                 self.sidebar.append(Entry::User(text));
                 if let Some(context) = context {
                     self.sidebar.append(Entry::Activity(crate::locale::phrase(
