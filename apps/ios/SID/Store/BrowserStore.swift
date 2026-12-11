@@ -77,6 +77,8 @@ final class BrowserStore: ObservableObject {
     private(set) lazy var vault = Vault(store: self)
     /// Voice search and the code scanner (`UI/Input`).
     private(set) lazy var input = InputTools(store: self)
+    /// Pages watched for changes (`UI/PageWatch`).
+    private(set) lazy var watch = PageWatch(store: self)
 
     init() {
         let support = Self.supportDirectory()

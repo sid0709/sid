@@ -79,6 +79,16 @@ Other links the app opens: `sid://new-tab`, `sid://new-private-tab`, web links, 
 
 Every tap opens a `sid://` link that the app already carries out (`sid://new-tab`, `sid://new-private-tab`, `sid://scan`, `sid://voice`); an empty `sid://search?q=` opens the start page (or a new regular tab) with the address field ready for typing. The widgets read nothing of the app's, so there is no App Group and nothing to keep up to date.
 
+## Watching pages for changes
+
+`UI/PageWatch` is Safari's Notify Me without AI. The page menu offers "Watch this page for changes" and, for text selected on the page first, "Watch the selected text for changes"; a watched page offers "Stop watching this page". Never in a private tab.
+
+- **What is compared.** The page is read with one request, as a browser asks for it but without its scripts, cookies or cache (an ephemeral `URLSession`, through Sid's proxy when one is set, with the browser's own user agent). Its readable text (no head, scripts, styles, comments or SVG; character references decoded) is taken with every space removed, so a new layout or new line breaks is no change, and its SHA-256 is kept (`PageWatchText.swift`). For a part, the selected words are found in that text, with up to 32 characters before and after them as anchors; a check compares what stands between the anchors now.
+- **Setting up.** The page is read twice a second apart: a page (or part) that differs each time it loads is refused with a word on why, and words that the site draws by script (not in its HTML) are refused too.
+- **When it checks.** When the app comes forward (pages last read over 30 minutes ago) and in a `BGAppRefreshTask` (`<bundle id>.page-watch`, asked for an hour ahead). iOS decides when, and whether, background refreshes run; Settings says so in those words. Four pages are read at a time, the longest waiting first.
+- **Changes.** A changed page gets a notification (asked for the first time a page is watched); a tap opens it in a regular tab. Only these notifications show while Sid is in front (`WatchNotifications`, the app's notification delegate). Settings > Watched pages lists every watch with its state (changed, last checked, stopped); a tap opens the page, Stop ends the watch.
+- **Ending.** A watch with no change for 30 days stops by itself and stays listed, with Remove, until the person takes it away. The list is `page-watch.json` next to the library.
+
 ## Handoff
 
 The page in front is offered to Handoff (`Store/PageHandoff.swift`): a Mac or an iPad signed in to the same Apple Account shows it in its Dock or app switcher and opens it there (a Mac in its default browser). Only a regular tab's `http` or `https` page is offered, never a private tab or the new tab page, and the activity follows the tab and page in front. It is offered for Handoff only, not to Spotlight or Siri suggestions. Pages handed to the iPhone the other way open in a tab (`BrowserStore.handleActivity`). Handoff needs a signed build and Handoff turned on in the system's settings on both devices.
@@ -92,6 +102,7 @@ The page in front is offered to Handoff (`Store/PageHandoff.swift`): a Mac or an
 | `SID/Services` | the blocker's list updater, downloads (`WKDownload`), the network monitor |
 | `SID/UI/Browser`, `Tabs` | the browser screen, address bar, suggestions, menus, find bar, tab switcher, new tab page, prompts |
 | `SID/UI/ReadingTools`, `PageTools`, `Input`, `Vault`, `SID/Intents` | the features added in 1.13 (next section): reading tools, page tools, voice search and the code scanner, saved passwords, addresses and cards, App Shortcuts |
+| `SID/UI/PageWatch` | watching pages for changes: the menu rows, the Settings list, the checks and their notifications |
 | `SID/UI/Library`, `Settings` | bookmarks, history, reading list, downloads, Settings, and the sync screens (hidden while `syncEnabled()` is false) |
 | `SID/UI/Design`, `Agent`, `Sid` | the palette, icons and sheets, and the Liquid Glass helpers (`SidGlass*.swift`, `SidSurface.swift`); the Agent mode demo (night colours, `AgentGlass.swift`); Sid's page chat and the lasso |
 | `SID/Resources`, `SID/Assets.xcassets` | `en.lproj` and `ko.lproj`: `Localizable.strings`, `.stringsdict` (plurals) and `InfoPlist.strings` (generated, see below); the app icon (a placeholder) |

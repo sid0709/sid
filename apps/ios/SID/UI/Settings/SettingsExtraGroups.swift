@@ -6,6 +6,7 @@ struct SettingsExtraGroups: View {
     var body: some View {
         ReadingToolsSettingsGroup()
         PageToolsSettingsGroup()
+        PageWatchSettingsGroup()
         TabsSettingsGroup()
         VaultSettingsGroup()
     }

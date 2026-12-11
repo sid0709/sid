@@ -19,6 +19,7 @@
     <key>BGTaskSchedulerPermittedIdentifiers</key>
     <array>
         <string>$(PRODUCT_BUNDLE_IDENTIFIER).account-refresh</string>
+        <string>$(PRODUCT_BUNDLE_IDENTIFIER).page-watch</string>
     </array>
     <key>UIBackgroundModes</key>
     <array>
