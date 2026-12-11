@@ -668,6 +668,8 @@
 "sheets_text_plus" = "A+";
 "sheets_text_smaller" = "Smaller text";
 "sid_answer_intro" = "The most relevant parts of this page:";
+"sid_ask_row" = "Ask Sid about this page";
+"sid_ask_row_spoken" = "Ask Sid about this page: %1$@";
 "sid_attach" = "More";
 "sid_attach_lasso" = "Pick an area on screen";
 "sid_attach_page" = "Whole page";

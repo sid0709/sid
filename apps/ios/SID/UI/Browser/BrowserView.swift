@@ -244,6 +244,11 @@ struct BrowserView: View {
                 editing = false
                 store.copyText(answer)
             },
+            onAskSid: { question in
+                editing = false
+                sidChat.show()
+                sidChat.ask(question)
+            },
             onFill: { field = $0 },
             onCopyAddress: {
                 editing = false

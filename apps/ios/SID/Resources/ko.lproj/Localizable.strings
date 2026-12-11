@@ -668,6 +668,8 @@
 "sheets_text_plus" = "A+";
 "sheets_text_smaller" = "글자 작게";
 "sid_answer_intro" = "이 페이지에서 가장 관련 있는 내용이에요.";
+"sid_ask_row" = "이 페이지에 대해 Sid에게 묻기";
+"sid_ask_row_spoken" = "이 페이지에 대해 Sid에게 묻기: %1$@";
 "sid_attach" = "더하기";
 "sid_attach_lasso" = "화면에서 영역 고르기";
 "sid_attach_page" = "이 페이지 전체";

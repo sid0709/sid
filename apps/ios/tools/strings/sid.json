@@ -56,6 +56,8 @@
     "sid_set_shake": {"en": "Shake to summarize", "ko": "흔들어서 요약"},
     "sid_set_shake_hint": {"en": "Shake your phone on a page to see Sid's summary of it", "ko": "페이지에서 폰을 흔들면 Sid가 요약해 줘요"},
     "sid_set_pinch": {"en": "Pinch to summarize", "ko": "오므려서 요약"},
-    "sid_set_pinch_hint": {"en": "Pinch in with two fingers on a page that is not zoomed in", "ko": "확대하지 않은 페이지에서 두 손가락을 오므리면 요약해 줘요"}
+    "sid_set_pinch_hint": {"en": "Pinch in with two fingers on a page that is not zoomed in", "ko": "확대하지 않은 페이지에서 두 손가락을 오므리면 요약해 줘요"},
+    "sid_ask_row": {"en": "Ask Sid about this page", "ko": "이 페이지에 대해 Sid에게 묻기"},
+    "sid_ask_row_spoken": {"en": "Ask Sid about this page: %1$s", "ko": "이 페이지에 대해 Sid에게 묻기: %1$s"}
   }
 }
