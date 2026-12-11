@@ -22,9 +22,11 @@ name: Platforms
 # Nothing here needs a secret. Signing is switched on by adding secrets (see "Signing" in
 # docs/windows-linux.md): an unsigned build is the normal result until then.
 
+# A pull request is checked only when it targets main: merging one feature branch into another is not.
 on:
   workflow_dispatch:
   pull_request:
+    branches: [main]
     paths:
       - "crates/**"
       - "packaging/**"

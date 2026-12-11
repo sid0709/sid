@@ -13,10 +13,12 @@ name: CI
 # SID_UPDATE_SIGNING_KEY signs the update checksums, SID_GPG_PRIVATE_KEY signs the Linux files, and the
 # repository variable SID_CEF_DIST makes the release use the codec-enabled CEF (docs/cef-codecs.md).
 
+# A pull request is checked only when it targets main: merging one feature branch into another is not.
 on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
