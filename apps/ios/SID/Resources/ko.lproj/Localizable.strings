@@ -211,6 +211,10 @@
 "ios_link_save_to_photos" = "사진에 저장";
 "ios_menu_open_in_safari" = "Safari에서 열기";
 "ios_open_failed" = "이 링크를 열 수 없습니다";
+"ios_passkeys_off" = "이 빌드에서는 쓸 수 없어요. 브라우저는 Apple의 승인을 받아야 패스키를 쓸 수 있어요. 그때까지는 비밀번호로 로그인하세요.";
+"ios_passkeys_on" = "사이트에서 암호 앱의 패스키나 보안 키로 로그인할 수 있어요.";
+"ios_passkeys_title" = "패스키";
+"ios_passkeys_toast" = "이 사이트가 패스키를 요청했어요. Apple이 Sid를 브라우저로 승인하면 패스키를 쓸 수 있어요.";
 "ios_photos_failed" = "이미지를 사진에 저장할 수 없습니다";
 "ios_photos_saved" = "사진에 저장했습니다";
 "ios_private_label" = "시크릿";
@@ -273,6 +277,7 @@
 "ios_rd_unavailable" = "이 페이지는 리더 보기를 사용할 수 없습니다.";
 "ios_set_default_entitlement" = "이 빌드에 서명하는 개발자 팀이 Apple의 기본 브라우저 권한(com.apple.developer.web-browser)을 승인받은 뒤에야 Sid가 이 목록에 나타납니다. Apple은 개발자의 요청에 따라 이 권한을 부여합니다.";
 "ios_set_default_explanation" = "Sid를 기본 브라우저로 설정하면 다른 앱의 링크가 Sid에서 열립니다.";
+"ios_set_default_is" = "Sid가 기본 브라우저입니다.";
 "ios_set_default_open_settings" = "Sid 설정 열기";
 "ios_set_default_share_tip" = "그때까지는 다른 앱에서 페이지를 공유하고 ‘Sid에서 열기’를 선택하세요.";
 "ios_set_default_steps" = "설정 > 앱 > 기본 앱 > 브라우저 앱에서 Sid를 선택하세요.";

@@ -211,6 +211,10 @@
 "ios_link_save_to_photos" = "Save to Photos";
 "ios_menu_open_in_safari" = "Open in Safari";
 "ios_open_failed" = "Could not open this link";
+"ios_passkeys_off" = "Not in this build: a browser can use passkeys only once Apple approves it. Until then, sign in with your password.";
+"ios_passkeys_on" = "Sites can sign you in with a passkey from the Passwords app, or with a security key.";
+"ios_passkeys_title" = "Passkeys";
+"ios_passkeys_toast" = "This site asked for a passkey. Sid can use passkeys once Apple approves it as a browser.";
 "ios_photos_failed" = "Could not save the image to Photos";
 "ios_photos_saved" = "Saved to Photos";
 "ios_private_label" = "Private";
@@ -273,6 +277,7 @@
 "ios_rd_unavailable" = "Reader view isn't available for this page.";
 "ios_set_default_entitlement" = "Sid appears in that list only after Apple has approved the default-browser entitlement (com.apple.developer.web-browser) for the team that signs this build. Apple grants it to developers on request.";
 "ios_set_default_explanation" = "Make Sid your default browser so that links in other apps open here.";
+"ios_set_default_is" = "Sid is your default browser.";
 "ios_set_default_open_settings" = "Open Sid's settings";
 "ios_set_default_share_tip" = "Until then, share a page from any app and choose Open in Sid.";
 "ios_set_default_steps" = "In Settings, go to Apps, then Default Apps, then Browser App, and choose Sid.";

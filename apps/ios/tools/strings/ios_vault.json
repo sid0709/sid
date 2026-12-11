@@ -259,6 +259,22 @@
     "ios_vault_website": {
       "en": "Website",
       "ko": "웹사이트"
+    },
+    "ios_passkeys_title": {
+      "en": "Passkeys",
+      "ko": "패스키"
+    },
+    "ios_passkeys_on": {
+      "en": "Sites can sign you in with a passkey from the Passwords app, or with a security key.",
+      "ko": "사이트에서 암호 앱의 패스키나 보안 키로 로그인할 수 있어요."
+    },
+    "ios_passkeys_off": {
+      "en": "Not in this build: a browser can use passkeys only once Apple approves it. Until then, sign in with your password.",
+      "ko": "이 빌드에서는 쓸 수 없어요. 브라우저는 Apple의 승인을 받아야 패스키를 쓸 수 있어요. 그때까지는 비밀번호로 로그인하세요."
+    },
+    "ios_passkeys_toast": {
+      "en": "This site asked for a passkey. Sid can use passkeys once Apple approves it as a browser.",
+      "ko": "이 사이트가 패스키를 요청했어요. Apple이 Sid를 브라우저로 승인하면 패스키를 쓸 수 있어요."
     }
   },
   "plurals": {

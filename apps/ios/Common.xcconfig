@@ -7,9 +7,16 @@ SID_BUNDLE_ID = org.sid.browser
 // The account server the sign-in form offers until another is typed (Info.plist SIDServerURL). The $() keeps the two
 // slashes from starting a comment; Local.xcconfig or the command line may set another, or none.
 SID_SERVER_URL = https:/$()/browser.acornapply.com
+// What the signing team may sign into the app (Build.xcconfig picks the entitlements file by it, Info.plist tells the app
+// as SIDCapabilities; see README, "Signing and capabilities"):
+//   none     a free personal team: no entitlements (the default, so that any team can build);
+//   push     a paid team: push notifications, so that a tab sent from another device can wake the app;
+//   browser  a paid team that Apple has granted the default-browser entitlement: push, and Sid can be the default
+//            browser and use passkeys.
+SID_CAPABILITIES = none
 
-MARKETING_VERSION = 1.29.2
-CURRENT_PROJECT_VERSION = 169
+MARKETING_VERSION = 1.29.3
+CURRENT_PROJECT_VERSION = 170
 SDKROOT = iphoneos
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 IPHONEOS_DEPLOYMENT_TARGET = 17.0

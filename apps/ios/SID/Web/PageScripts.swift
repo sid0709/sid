@@ -22,7 +22,9 @@ struct PageScript {
 
 /// Every script of the app: what the page tools and the vault bring. Each feature lists its own in its own file.
 enum ScriptRegistry {
-    static var all: [PageScript] { ReadingToolsScripts.all + PageToolsScripts.all + AutofillScripts.all }
+    static var all: [PageScript] {
+        ReadingToolsScripts.all + PageToolsScripts.all + AutofillScripts.all + PasskeyNotice.scripts
+    }
 }
 
 /// Receives what the page scripts post and passes it on. One router serves every web view of the store; the message names
@@ -72,6 +74,7 @@ extension BrowserStore {
         guard let page = pages.values.first(where: { $0.webView === message.webView }) else { return }
         if reading.receive(message, from: page) { return }
         if tools.receive(message, from: page) { return }
+        if PasskeyNotice.receive(message, store: self) { return }
         _ = vault.receive(message, from: page)
     }
 }
