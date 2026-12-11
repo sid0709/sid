@@ -46,6 +46,7 @@ mod control;
 #[cfg(unix)]
 mod control_bar;
 mod describe_image;
+mod file_drop;
 mod gestures;
 mod hide_elements;
 mod https_fallback;

@@ -19,12 +19,29 @@ pub(crate) fn open_from_tab(
     disposition: WindowOpenDisposition,
     user_gesture: c_int,
 ) -> c_int {
-    if let Some(url) = target_url
-        && events.opens_dropped_file(&url.to_string(), disposition)
-    {
+    let url = target_url.map(ToString::to_string).unwrap_or_default();
+    if events.opens_dropped_file(&url, disposition) {
+        crate::diagnostics::line(
+            "drop",
+            &format!("a dropped file opens in a tab ({disposition:?})"),
+        );
         return 1;
     }
     if user_gesture == 0 {
+        // What a drop that was not taken looks like, by its scheme only (`about` is an address
+        // Chromium refused to the page).
+        if matches!(
+            disposition,
+            WindowOpenDisposition::NEW_FOREGROUND_TAB | WindowOpenDisposition::NEW_BACKGROUND_TAB
+        ) {
+            let scheme = url.split(':').next().unwrap_or_default();
+            crate::diagnostics::line(
+                "drop",
+                &format!(
+                    "a tab asked for with no gesture, left to Chromium: {scheme} ({disposition:?})"
+                ),
+            );
+        }
         return 0;
     }
     let target = match disposition {

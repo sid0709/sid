@@ -5,7 +5,7 @@
 
 use std::{
     collections::HashSet,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
@@ -41,6 +41,12 @@ impl Drops {
         let address = local_file(address)?;
         self.state().approved.insert(address.clone());
         Some(address)
+    }
+
+    /// Takes a file dropped on Sid's own part of a window, where no page is under it, by its
+    /// path, and returns its address as a tab may start at it. Only a whole path names a file.
+    pub(crate) fn approve_path(&self, path: &Path) -> Option<String> {
+        self.approve(Url::from_file_path(path).ok()?.as_str())
     }
 
     /// Whether a tab may start at `address`: it is a file that was dropped on Sid.
@@ -139,6 +145,18 @@ mod tests {
         assert!(!drops.approves("file:///Users/a/two.mp4"));
         assert!(!drops.approves("file:///etc/passwd"));
         assert!(!Drops::default().approves("file:///Users/a/one.mp4"));
+    }
+
+    #[test]
+    fn a_file_dropped_on_the_window_is_approved_by_its_whole_path() {
+        let drops = Drops::default();
+        let address = drops
+            .approve_path(Path::new("/Users/a/clip one.mp4"))
+            .unwrap();
+        assert_eq!(address, "file:///Users/a/clip%20one.mp4");
+        assert!(drops.approves(&address));
+        assert_eq!(drops.approve_path(Path::new("clip.mp4")), None);
+        assert_eq!(drops.approve_path(Path::new("/")), None);
     }
 
     #[test]

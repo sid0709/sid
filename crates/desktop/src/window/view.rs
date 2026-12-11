@@ -1,5 +1,5 @@
 use browser_core::NavigationCommand;
-use gpui::{AnyElement, Context, Div, Render, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Div, ExternalPaths, Render, Window, div, prelude::*, px, rgb};
 
 use crate::{
     address_bar::{NextSuggestion, PreviousSuggestion},
@@ -129,6 +129,10 @@ impl BrowserWindow {
             .on_drag_move::<DraggedTab>(
                 cx.listener(|view, event, window, cx| view.tab_drag_moved(event, window, cx)),
             )
+            // Files dropped where no page is under them (a page takes its own).
+            .on_drop(cx.listener(|view, files: &ExternalPaths, window, cx| {
+                view.open_dropped_files(files.paths(), window, cx)
+            }))
             .relative()
             .flex()
             .bg(if private && self.profile.workspaces.is_empty() {
