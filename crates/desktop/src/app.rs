@@ -11,6 +11,7 @@ pub(crate) mod default_browser;
 pub(crate) mod hold_quit;
 pub(crate) mod media;
 pub(crate) mod notifications;
+pub(crate) mod passkeys;
 pub(crate) mod policy;
 mod runtime_preferences;
 pub(crate) mod share;

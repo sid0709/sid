@@ -14,6 +14,8 @@ Settings come from the environment (the self-hosted runner's .env file, or your 
     SID_CEF_DIST                  the codec-enabled CEF with Sid's engine patches (a folder)
     SID_UPDATE_SIGNING_KEY_FILE   the Ed25519 PEM that signs SHA256SUMS (default ~/keys/sid-update-signing-key.pem)
     SID_SERVER_URL                optional: the account server the build offers by default
+    SID_PROVISIONING_PROFILE      optional: the Developer ID provisioning profile that grants the browser passkey
+                                  entitlement (packaging/macos/passkeys.py, docs/passkeys.md)
     SID_RELEASES_REPO             optional: where releases go (default sid0709/sid-releases)
     SID_RELEASES_TOKEN            optional: a GitHub token that may write to that repository and nothing else (a fine-grained
                                   token); without it `gh` uses the account this Mac is signed in to
@@ -41,6 +43,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
+sys.path.insert(0, str(ROOT / "packaging/macos"))
+import passkeys  # noqa: E402
 import sign_release  # noqa: E402
 import third_party  # noqa: E402
 
@@ -181,6 +185,10 @@ def tool_problems(config):
         problems.append(str(stop))
     if not re.match(r"https?://", config.cef_dist) and not Path(config.cef_dist).is_dir():
         problems.append(f"SID_CEF_DIST is not a folder: {config.cef_dist}")
+    try:
+        say(passkeys.describe(passkeys.from_env(os.environ, config.identity)))
+    except passkeys.PasskeyError as error:
+        problems.append(str(error))
     return problems
 
 
@@ -306,6 +314,13 @@ def verify(config):
         with (app / "Contents/Info.plist").open("rb") as file:
             result(f"the app says it is {version}", plistlib.load(file).get("CFBundleShortVersionString") == version)
         result("Tor is built into the app", tor_binary(app) is not None, "nothing under Contents/Resources/tor")
+        with (app / "Contents/Info.plist").open("rb") as file:
+            result("the app says why it uses Bluetooth (passkeys on a phone)",
+                   "NSBluetoothAlwaysUsageDescription" in plistlib.load(file))
+        if os.environ.get("SID_PROVISIONING_PROFILE", "").strip():
+            carried = passkeys.signed_entitlements(app, lambda command: run(command, check=False).stdout)
+            result("the app carries the passkey entitlement and its profile",
+                   carried.get(passkeys.PASSKEY) is True and (app / passkeys.EMBEDDED).is_file())
         symbols = run(["nm", "-gU", app / FRAMEWORK], check=False).stdout.count("sid_engine")
         result("the engine is Sid's patched CEF, not the stock one", symbols > 0, "no sid_engine symbols")
     return failed

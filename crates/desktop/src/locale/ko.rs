@@ -14,6 +14,7 @@ mod history_text;
 mod ip_protection;
 mod panel;
 mod parallel_runs;
+mod passkeys;
 mod platform;
 mod run_history;
 mod script;
@@ -356,7 +357,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| downloads::word(english))
                 .or_else(|| gestures::word(english))
                 .or_else(|| run_history::word(english))
-                .or_else(|| ask_anywhere::word(english));
+                .or_else(|| ask_anywhere::word(english))
+                .or_else(|| passkeys::word(english));
         }
     })
 }

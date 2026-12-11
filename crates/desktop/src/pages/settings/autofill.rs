@@ -81,8 +81,24 @@ pub(super) fn sign_in(snap: &PageSnapshot) -> String {
     group(
         "Saved sign-ins",
         saved_sign_ins_note(),
-        &(toggle + &offer + &records + &editable + &transfer + &refresh("sign-in")),
+        &(toggle + &offer + &records + &editable + &transfer + &passkeys() + &refresh("sign-in")),
     )
+}
+
+/// Which passkeys a site can use here. Chromium's own sheet asks for them, so this only says which
+/// it offers: on a Mac, iCloud Keychain only in a build signed with Apple's browser passkey
+/// entitlement (`docs/passkeys.md`), and a phone or a security key always.
+fn passkeys() -> String {
+    let detail = if cfg!(target_os = "macos") && crate::app::passkeys::icloud_keychain() {
+        "A site’s passkey can be made and used in iCloud Keychain, on a phone, or on a security key."
+    } else if cfg!(target_os = "macos") {
+        "On a phone (scan the code the site shows) or a security key. Passkeys in iCloud Keychain need a build signed with Apple’s browser passkey entitlement."
+    } else if cfg!(target_os = "windows") {
+        "With Windows Hello, on a phone, or on a security key."
+    } else {
+        "On a phone (scan the code the site shows) or a security key."
+    };
+    row("Passkeys", detail, "")
 }
 
 /// What the export of passwords asks first, in the words of this system: Touch ID or the Mac
