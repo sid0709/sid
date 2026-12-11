@@ -124,6 +124,13 @@ impl MobileAccount {
         })
     }
 
+    /// Deletes the account and everything the server holds for it, once the password is right.
+    /// This device is signed out; what is on it stays. Call off the UI thread.
+    pub fn delete_account(&self, password: String) -> Result<(), SyncError> {
+        let password = Zeroizing::new(password);
+        self.operate(|device| device.sync.account().delete_account(&password))
+    }
+
     /// Revokes the current session and removes its local credentials. Call off the UI thread.
     pub fn sign_out(&self) -> Result<(), SyncError> {
         self.operate(|device| device.sync.account().logout())

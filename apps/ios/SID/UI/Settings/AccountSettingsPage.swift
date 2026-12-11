@@ -9,6 +9,8 @@ struct AccountSettingsPage: View {
     let library: MobileLibrary
     let onLibraryChange: () -> Void
     let open: (String) -> Void
+    @State private var deleting = false
+    @State private var deletePassword = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -25,8 +27,20 @@ struct AccountSettingsPage: View {
                 }
             }
             if let failure = account.failure { SettingsNote(failure, color: sid.danger) }
+            if account.view.email == nil, let notice = account.notice { SettingsNote(notice) }
         }
         .task { await account.resume() }
+        .alert(t("ios_account_delete_title"), isPresented: $deleting) {
+            SecureField(t("sync_password"), text: $deletePassword)
+            Button(t("ios_account_delete"), role: .destructive) {
+                let password = deletePassword
+                deletePassword = ""
+                Task { _ = await account.deleteAccount(password: password) }
+            }
+            Button(t("common_cancel"), role: .cancel) { deletePassword = "" }
+        } message: {
+            Text(verbatim: t("ios_account_delete_body"))
+        }
     }
 
     /// What a signed-in account shows: who it is, what is synced, the two things to do, and the tabs received.
@@ -72,6 +86,10 @@ struct AccountSettingsPage: View {
                 SettingsRow(
                     title: t("sync_sign_out"), icon: "lock", enabled: enabled,
                     onClick: { Task { await account.signOut() } }
+                )
+                SettingsRow(
+                    title: t("ios_account_delete"), icon: "trash", iconTint: sid.danger, enabled: enabled,
+                    onClick: { deleting = true }
                 )
             }
         }

@@ -109,6 +109,10 @@
 "find_previous" = "이전 결과";
 "ios_account_closed" = "이 계정 서버에서는 새 계정을 만들 수 없거나 초대 코드가 틀렸습니다.";
 "ios_account_connection" = "Sid는 이 서버를 사용해 기기를 연결합니다.";
+"ios_account_delete" = "계정 삭제";
+"ios_account_delete_body" = "계정과 서버에 보관된 모든 데이터가 모든 기기에서 삭제됩니다. 이 iPhone에 있는 데이터는 남습니다. 확인하려면 비밀번호를 입력하세요.";
+"ios_account_delete_title" = "Sid 계정을 삭제할까요?";
+"ios_account_deleted" = "Sid 계정을 삭제했습니다.";
 "ios_account_failed" = "계정 정보를 확인하고 다시 시도하세요.";
 "ios_account_invite" = "초대 코드(서버가 요구할 때만)";
 "ios_account_received" = "받은 탭";

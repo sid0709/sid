@@ -36,6 +36,8 @@ final class AccountController: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var failure: String?
     @Published var recoveryKey: String?
+    /// A word for the signed-out page, after the account was deleted.
+    @Published var notice: String?
     @Published var shareTabs: Bool
     @Published var notifications: Bool
 
@@ -182,6 +184,7 @@ final class AccountController: ObservableObject {
         busy = true
         defer { busy = false }
         failure = nil
+        notice = nil
         await resume()
         let account = self.account
         do {
@@ -229,6 +232,32 @@ final class AccountController: ObservableObject {
             failure = Self.message(error)
             view = account.view()
             startEventsIfSignedIn()
+        }
+    }
+
+    /// Deletes the account and everything its server holds, after the password (Apple asks that an account made in the
+    /// app can be deleted in it). This device is signed out; what is on it stays. False when it was not deleted.
+    func deleteAccount(password: String) async -> Bool {
+        guard !busy else { return false }
+        busy = true
+        defer { busy = false }
+        failure = nil
+        stopEvents()
+        let account = self.account
+        do {
+            try await Task.detached { try account.deleteAccount(password: password) }.value
+            inbox = []
+            remember(announced: [])
+            recoveryKey = nil
+            UserDefaults.standard.removeObject(forKey: Self.pushSentKey)
+            view = account.view()
+            notice = t("ios_account_deleted")
+            return true
+        } catch {
+            failure = Self.message(error)
+            view = account.view()
+            startEventsIfSignedIn()
+            return false
         }
     }
 

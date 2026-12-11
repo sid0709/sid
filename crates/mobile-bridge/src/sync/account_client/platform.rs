@@ -170,5 +170,9 @@ mod tests {
             account.clear_push_token(),
             Err(SyncError::NotSignedIn | SyncError::Unavailable)
         ));
+        assert!(matches!(
+            account.delete_account("a password".into()),
+            Err(SyncError::NotSignedIn | SyncError::Unavailable)
+        ));
     }
 }

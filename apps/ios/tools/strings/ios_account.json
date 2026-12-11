@@ -11,6 +11,10 @@
     "ios_account_invite": {"en": "Invite code (only if the server asks for one)", "ko": "초대 코드(서버가 요구할 때만)"},
     "ios_account_closed": {"en": "This account server is closed to new accounts, or the invite code is wrong.", "ko": "이 계정 서버에서는 새 계정을 만들 수 없거나 초대 코드가 틀렸습니다."},
     "ios_push_title": {"en": "Tab received", "ko": "탭을 받았습니다"},
-    "ios_push_body": {"en": "A tab was sent to this device. Open it in Sid.", "ko": "이 기기로 탭이 전송되었습니다. Sid에서 열어 보세요."}
+    "ios_push_body": {"en": "A tab was sent to this device. Open it in Sid.", "ko": "이 기기로 탭이 전송되었습니다. Sid에서 열어 보세요."},
+    "ios_account_delete": {"en": "Delete account", "ko": "계정 삭제"},
+    "ios_account_delete_title": {"en": "Delete your Sid account?", "ko": "Sid 계정을 삭제할까요?"},
+    "ios_account_delete_body": {"en": "This deletes the account and everything its server keeps, for every device. What is on this iPhone stays. Enter your password to confirm.", "ko": "계정과 서버에 보관된 모든 데이터가 모든 기기에서 삭제됩니다. 이 iPhone에 있는 데이터는 남습니다. 확인하려면 비밀번호를 입력하세요."},
+    "ios_account_deleted": {"en": "Your Sid account was deleted.", "ko": "Sid 계정을 삭제했습니다."}
   }
 }

@@ -3,9 +3,12 @@
 <!--
   Sid's privacy manifest (see apps/ios/README.md, "Privacy manifests").
   - No tracking, no tracking domains.
-  - Collected: the email address of a Sid account, only when the person signs in to a sync server, for the account
-    itself. What syncs (tabs, bookmarks, history, the reading list, sent tabs) is sealed on the device, end to end,
-    before it leaves (crates/account), so the server cannot read it.
+  - Collected, only when the person signs in to a Sid account server, for the account itself (App Functionality, linked
+    to the person, never for tracking): the email address; the account's id (User ID); and the device's id in the
+    account, with its push token when the person turns on received-tab notifications (Device ID). What syncs (tabs,
+    bookmarks, history, the reading list, sent tabs) is sealed on the device, end to end, before it leaves
+    (crates/account), so the server never holds it in a readable form, which Apple does not count as collected. Pages
+    the person opens are the open web, which Apple does not count either.
   - Required-reason APIs: UserDefaults (the app's own settings), file timestamps and disk space (the Rust core,
     libsid_mobile.a, reads its own files' metadata with stat/fstat/lstat/fstatat and its temporary-file code links
     fstatfs/fstatvfs, all inside the app's container).
@@ -21,6 +24,30 @@
         <dict>
             <key>NSPrivacyCollectedDataType</key>
             <string>NSPrivacyCollectedDataTypeEmailAddress</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeUserID</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeDeviceID</string>
             <key>NSPrivacyCollectedDataTypeLinked</key>
             <true/>
             <key>NSPrivacyCollectedDataTypeTracking</key>
