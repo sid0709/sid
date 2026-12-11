@@ -84,6 +84,28 @@ class SignedApp(unittest.TestCase):
         self.assertEqual(["the hardened runtime is off (notarization needs it)"], problems)
 
 
+class Notices(unittest.TestCase):
+    def folder(self, lock, notices):
+        """A folder with a Cargo.lock and, when `notices` is not None, a THIRD_PARTY.md stamped from `notices`'s lock."""
+        folder = Path(tempfile.mkdtemp())
+        (folder / "Cargo.lock").write_text(lock)
+        if notices is not None:
+            digest = release.third_party.lock_digest(folder) if notices == lock else "0" * 64
+            (folder / "THIRD_PARTY.md").write_text(f"# Third-party notices\n\n<!-- cargo-lock-sha256: {digest} -->\n")
+        return folder
+
+    def test_notices_made_from_this_lock_are_current(self):
+        self.assertEqual([], release.notice_problems(self.folder("a", "a")))
+
+    def test_notices_made_from_an_older_lock_are_not(self):
+        problems = release.notice_problems(self.folder("a", "b"))
+        self.assertEqual(1, len(problems))
+        self.assertIn("packaging/third_party.py", problems[0])
+
+    def test_missing_notices_are_not_current(self):
+        self.assertEqual(1, len(release.notice_problems(self.folder("a", None))))
+
+
 class Checksums(unittest.TestCase):
     def test_lines_become_a_table(self):
         text = f"{'a' * 64}  SID-macos-arm64.dmg\n{'b' * 64}  SID-macos-arm64.zip\n\n"

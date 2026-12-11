@@ -37,6 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
 import sign_release  # noqa: E402
+import third_party  # noqa: E402
 
 DEFAULT_REPO = "sid0709/sid-releases"
 DEFAULT_KEY = "~/keys/sid-update-signing-key.pem"
@@ -129,6 +130,14 @@ def version_problems(root=ROOT, tag=None):
     return problems
 
 
+def notice_problems(root=ROOT):
+    """Every archive carries THIRD_PARTY.md, and a build that finds it older than Cargo.lock writes a new one, so what
+    ships would differ from what the tag holds. A release starts from notices that are already current and committed."""
+    if third_party.is_current(root, Path(root) / "THIRD_PARTY.md"):
+        return []
+    return ["THIRD_PARTY.md is older than Cargo.lock: run python3 packaging/third_party.py and commit it"]
+
+
 def dirty_files():
     """Tracked files that differ from the commit (what gets built and shipped must be what is committed)."""
     lines = run(["git", "status", "--porcelain", "--untracked-files=no"]).stdout.splitlines()
@@ -158,7 +167,7 @@ def tool_problems(config):
 
 
 def check(config, tag=None, allow_dirty=False):
-    problems = version_problems(tag=tag) + tool_problems(config)
+    problems = version_problems(tag=tag) + notice_problems() + tool_problems(config)
     dirty = dirty_files()
     if dirty and not allow_dirty:
         problems.append("these files differ from the commit: " + ", ".join(dirty))
@@ -255,8 +264,8 @@ def verify(config):
             return failed
         result("codesign accepts the app and everything inside it",
                run(["codesign", "--verify", "--deep", "--strict", app], check=False).returncode == 0)
-        for problem in signature_problems(run(["codesign", "-dvv", app], check=False).stdout, config.team_id):
-            result(problem, False)
+        problems = signature_problems(run(["codesign", "-dvv", app], check=False).stdout, config.team_id)
+        result("the app is signed with a Developer ID of the right team, with the hardened runtime", not problems, "; ".join(problems))
         gate = run(["spctl", "--assess", "--type", "execute", "-vv", app], check=False)
         result("Gatekeeper accepts the app as Notarized Developer ID",
                gate.returncode == 0 and "Notarized Developer ID" in gate.stdout, gate.stdout.strip().replace("\n", "; "))
