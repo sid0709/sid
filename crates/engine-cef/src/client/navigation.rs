@@ -9,13 +9,21 @@ use super::Events;
 
 /// Takes a link the user opened with a modifier key or a middle click, and hands it to the
 /// shell. Returns 1 when taken, so that the page itself does not navigate away. Pop-ups and
-/// navigations without a user gesture are left to Chromium as before, returning 0.
+/// navigations without a user gesture are left to Chromium as before, returning 0. A file dropped
+/// on the page is taken with no gesture: Chromium opens what is dropped in a tab of its own
+/// (the first in front, the others behind), and a page that is not told how would open it
+/// itself, in the tab it fell on or in one nobody sees.
 pub(crate) fn open_from_tab(
     events: &Events,
     target_url: Option<&CefString>,
     disposition: WindowOpenDisposition,
     user_gesture: c_int,
 ) -> c_int {
+    if let Some(url) = target_url
+        && events.opens_dropped_file(&url.to_string(), disposition)
+    {
+        return 1;
+    }
     if user_gesture == 0 {
         return 0;
     }
@@ -107,8 +115,7 @@ wrap_request_handler! {
                 .is_some_and(|request| CefString::from(&request.method()).to_string() == "GET");
             let address = request.map(|request| CefString::from(&request.url()).to_string());
             c_int::from(address.is_some_and(|address| {
-                self.events.claims_drop(main, &address)
-                    || leaves_app(&self.events, main, gesture != 0, redirect != 0, get, &address)
+                leaves_app(&self.events, main, gesture != 0, redirect != 0, get, &address)
                     || crate::policy::stops_navigation(&self.events, main, &address)
             }))
         }
