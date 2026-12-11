@@ -163,3 +163,121 @@ onSettingsContent(root => {
     syncRange();
   }
 });
+
+// Keyboard shortcuts are chosen by pressing them. The browser takes the keys it binds before a page
+// sees them, so the page asks it to hand over the next chord (record-shortcut) and the browser
+// gives the chord back as `window.sidShortcutRecorded` (see key_record.rs).
+const isMac = /Mac/.test(navigator.platform);
+function prettyChord(keys) {
+  let rest = keys;
+  const marks = [];
+  for (let found = /^(ctrl|alt|shift|cmd)-/.exec(rest); found; found = /^(ctrl|alt|shift|cmd)-/.exec(rest)) {
+    const word = found[1];
+    marks.push(isMac ? {ctrl: '⌃', alt: '⌥', shift: '⇧', cmd: '⌘'}[word] : {ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', cmd: 'Win'}[word]);
+    rest = rest.slice(found[0].length);
+  }
+  const named = {escape: 'Esc', enter: 'Enter', backspace: 'Backspace', delete: 'Delete', pageup: 'Page Up', pagedown: 'Page Down', left: '←', right: '→', up: '↑', down: '↓'};
+  marks.push(named[rest] ?? (rest.length === 1 ? rest.toUpperCase() : rest[0].toUpperCase() + rest.slice(1)));
+  return marks.join(isMac ? '' : '+');
+}
+
+onSettingsContent(root => {
+  const holder = root.querySelector('[data-shortcut-taken]');
+  if (!holder) return;
+  const taken = JSON.parse(holder.dataset.shortcutTaken);
+  const say = name => holder.dataset['msg' + name[0].toUpperCase() + name.slice(1)] ?? '';
+  let recording = null;
+
+  const request = (button, on) => {
+    const token = button.closest('.row').querySelector('input[name="sid_form_token"]')?.value;
+    if (!token) return;
+    fetch('sid://settings/apply/record-shortcut', {
+      method: 'POST',
+      body: new URLSearchParams({value: on ? 'on' : 'off', sid_form_token: token}),
+    }).catch(() => {});
+  };
+  const show = (button, note, state = '') => {
+    const row = button.closest('.row');
+    row.querySelector('[data-shortcut-note]').textContent = note;
+    row.querySelector('[data-shortcut-note]').dataset.state = state;
+  };
+  const finish = (button, ask) => {
+    if (recording !== button) return;
+    recording = null;
+    button.setAttribute('aria-pressed', 'false');
+    if (ask) request(button, false);
+  };
+
+  for (const button of root.querySelectorAll('[data-shortcut-capture]')) {
+    const form = button.form;
+    const set = form.querySelector('button[type="submit"]');
+    const value = form.elements.keys;
+    set.disabled = true;
+    button.addEventListener('click', () => {
+      if (recording === button) {
+        finish(button, true);
+        button.textContent = prettyChord(button.dataset.shown ?? button.dataset.current);
+        show(button, '');
+        return;
+      }
+      if (recording) finish(recording, true);
+      recording = button;
+      button.setAttribute('aria-pressed', 'true');
+      button.textContent = say('press');
+      show(button, '');
+      request(button, true);
+    });
+    button.addEventListener('blur', () => {
+      if (recording !== button) return;
+      finish(button, true);
+      button.textContent = prettyChord(button.dataset.shown ?? button.dataset.current);
+    });
+    form.querySelector('[data-shortcut-default]')?.addEventListener('click', () => {
+      value.value = '';
+      form.requestSubmit();
+    });
+  }
+
+  window.sidShortcutRecorded = ({keys, usable}) => {
+    const button = recording;
+    if (!button) return;
+    finish(button, false);
+    const form = button.form;
+    const set = form.querySelector('button[type="submit"]');
+    const shown = button.dataset.shown ?? button.dataset.current;
+    // Escape on its own leaves the shortcut as it was.
+    if (keys === 'escape') {
+      button.textContent = prettyChord(shown);
+      show(button, '');
+      return;
+    }
+    if (!keys) {
+      button.textContent = prettyChord(shown);
+      set.disabled = true;
+      show(button, say('unknown'), 'unknown');
+      return;
+    }
+    button.textContent = prettyChord(keys);
+    if (!usable) {
+      set.disabled = true;
+      show(button, say('need'), 'need');
+      return;
+    }
+    const owner = taken.find(([chord, , command]) => chord === keys && command !== button.dataset.command);
+    if (owner) {
+      set.disabled = true;
+      show(button, say('taken').replace('{}', owner[1]), 'taken');
+      return;
+    }
+    button.dataset.shown = keys;
+    // The command's own default is stored as no choice at all.
+    form.elements.keys.value = keys === button.dataset.default ? '' : keys;
+    set.disabled = keys === button.dataset.current;
+    const isDefault = keys === button.dataset.default;
+    show(button, isDefault ? say('default') : say('ready'), isDefault ? 'default' : 'ready');
+  };
+  settingsLife.signal.addEventListener('abort', () => {
+    if (recording) request(recording, false);
+    delete window.sidShortcutRecorded;
+  });
+});

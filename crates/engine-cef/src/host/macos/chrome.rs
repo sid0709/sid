@@ -70,10 +70,13 @@ wrap_browser_view_delegate! {
             _view: Option<&mut BrowserView>,
             _settings: Option<&BrowserSettings>,
             _client: Option<&mut Client>,
-            _is_devtools: i32,
+            is_devtools: i32,
         ) -> Option<BrowserViewDelegate> {
             let shared = Rc::new(Shared::default());
-            self.popups.note_popup_shared(shared.clone());
+            // Developer Tools get the window CEF makes (below), so theirs is not kept.
+            if is_devtools == 0 {
+                self.popups.note_popup_shared(shared.clone());
+            }
             Some(PageView::new(shared, self.popups.clone()))
         }
 

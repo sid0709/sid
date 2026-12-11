@@ -243,10 +243,13 @@ wrap_load_handler! {
                     "a Store page, and its words are left alone (a private or guest window, or an agent works on it)",
                 );
             }
+            // Chromium's extension manager wears Sid's mark, not Chromium's logo.
+            let manager = crate::extensions::manager_logo_script(&address);
             for script in cosmetic
                 .into_iter()
                 .chain(self.styles.script_for(&address))
                 .chain(store.map(str::to_owned))
+                .chain(manager.map(str::to_owned))
             {
                 frame.execute_java_script(
                     Some(&CefString::from(script.as_str())),
@@ -264,6 +267,14 @@ wrap_load_handler! {
                 return;
             };
             let address = CefString::from(&frame.url()).to_string();
+            // Given again for a document that replaced the one the load started in.
+            if let Some(script) = crate::extensions::manager_logo_script(&address) {
+                frame.execute_java_script(
+                    Some(&CefString::from(script)),
+                    Some(&CefString::from(address.as_str())),
+                    0,
+                );
+            }
             if self.events.store_words()
                 && let Some(script) = crate::extensions::store_words_script(&address)
             {

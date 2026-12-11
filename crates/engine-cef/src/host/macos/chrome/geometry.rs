@@ -47,3 +47,11 @@ pub(super) fn hole_in(viewport: Viewport, overlay: OverlayRect) -> NSRect {
 pub(crate) fn is_parked(viewport: Viewport) -> bool {
     viewport.x + viewport.width <= 0
 }
+
+/// Whether the page's window lets the mouse go by to Sid's window below: when the page is parked
+/// off the screen, and while something of Sid's is drawn over the page (a menu, a form, a card).
+/// A Views window takes every click in its frame, in the transparent hole too, so the hole alone
+/// would show Sid's form over the page and give its clicks to the page.
+pub(super) fn ignores_mouse(parked: bool, cut: bool) -> bool {
+    parked || cut
+}

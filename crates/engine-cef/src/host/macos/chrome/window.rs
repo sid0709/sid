@@ -20,7 +20,7 @@ use super::{
     ANIMATION_NONE, FULL_SCREEN_AUXILIARY, PageView, PageWindow, STYLE_BORDERLESS, STYLE_TITLED,
     Shared, WINDOW_ABOVE,
 };
-use super::geometry::{as_tuple, hole_in, on_whole_points, same_rect};
+use super::geometry::{as_tuple, hole_in, ignores_mouse, on_whole_points, same_rect};
 
 /// The Views window of one page, and how it is kept over the page.
 pub(crate) struct ChromeWindow {
@@ -35,6 +35,8 @@ pub(crate) struct ChromeWindow {
     ready: Cell<bool>,
     /// The cutout now in the window's layer, so that it is made only once.
     cutout: Cell<Option<(NSRect, f64)>>,
+    /// Whether the page was last put off the screen (`place`).
+    parked: Cell<bool>,
 }
 
 impl ChromeWindow {
@@ -76,6 +78,7 @@ impl ChromeWindow {
             shown: Cell::new(false),
             ready: Cell::new(false),
             cutout: Cell::new(None),
+            parked: Cell::new(true),
         };
         // The frame comes off first. A window that keeps it is closed empty, and no page has been
         // started in it.
@@ -191,7 +194,8 @@ impl ChromeWindow {
                 let _: () = msg_send![native, setFrame: frame display: YES];
             }
             let _: () = msg_send![native, setAlphaValue: if parked { 0.0f64 } else { 1.0 }];
-            let _: () = msg_send![native, setIgnoresMouseEvents: if parked { YES } else { NO }];
+            self.parked.set(parked);
+            self.pass_mouse(native);
             let host_had_key: BOOL = msg_send![host, isKeyWindow];
             let shows = !self.shown.get();
             if shows {
@@ -303,6 +307,8 @@ impl ChromeWindow {
             return;
         }
         self.cutout.set(hole);
+        // Clicks over the page go to what Sid draws there while it is there.
+        self.pass_mouse(native);
         // SAFETY: The window and its layer are CEF's, used on the AppKit thread. The shape layer
         // retains the path, and the content layer retains the shape layer.
         unsafe {
@@ -338,6 +344,16 @@ impl ChromeWindow {
             let _: () = msg_send![mask, setPath: path];
             let _: () = msg_send![layer, setMask: mask];
             CGPathRelease(path);
+        }
+    }
+
+    /// Lets the mouse go by to Sid's window while the page is parked or has something of Sid's
+    /// drawn over it (`ignores_mouse`), and gives it to the page otherwise.
+    fn pass_mouse(&self, native: id) {
+        let ignores = ignores_mouse(self.parked.get(), self.cutout.get().is_some());
+        // SAFETY: The window is CEF's, used on the AppKit thread.
+        unsafe {
+            let _: () = msg_send![native, setIgnoresMouseEvents: if ignores { YES } else { NO }];
         }
     }
 

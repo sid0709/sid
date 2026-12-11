@@ -184,6 +184,14 @@ impl BrowserWindow {
         let visible = self.tabs.active().is_some_and(|tab| tab.id == id)
             || self.visible_split_partner() == Some(id);
         let bounds = visible.then(|| self.viewport.bounds_for(id)).flatten();
+        engine_cef::diagnostic(
+            "menu",
+            &format!(
+                "the window got a page menu: tab shown {visible}, bounds known {}, full agent {}",
+                bounds.is_some(),
+                self.full_agent
+            ),
+        );
         if !self.full_agent
             && let Some(bounds) = bounds
         {

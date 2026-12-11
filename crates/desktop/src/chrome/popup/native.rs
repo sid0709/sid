@@ -149,7 +149,18 @@ pub(crate) fn show(
         let page_menu = popup == Popup::Page;
         // AppKit tracks menus in a nested event loop. Release GPUI's window borrow first.
         cx.spawn_in(window, async move |view, cx| {
+            let shown = std::time::Instant::now();
             let chosen = anchor.show(entries);
+            if page_menu {
+                engine_cef::diagnostic(
+                    "menu",
+                    &format!(
+                        "the page menu closed after {} ms, an entry was chosen: {}",
+                        shown.elapsed().as_millis(),
+                        chosen.is_some()
+                    ),
+                );
+            }
             if let Some(action) = chosen {
                 let _ = view.update_in(cx, |browser, window, cx| {
                     if browser.full_agent {

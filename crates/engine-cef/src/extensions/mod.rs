@@ -2,6 +2,7 @@
 //! of Chrome style (`docs/chrome-runtime.md`); this module is what Sid adds around it: the list of
 //! what is installed, the toolbar's pins, and the Web Store's install button in Sid's name.
 
+mod manager;
 mod native_messaging;
 mod permissions;
 mod popup;
@@ -10,6 +11,7 @@ mod records;
 mod store;
 mod strays;
 
+pub(crate) use manager::manager_logo_script;
 pub(crate) use native_messaging::mirror_for as mirror_native_hosts;
 pub use permissions::texts as permission_texts;
 #[cfg(target_os = "macos")]

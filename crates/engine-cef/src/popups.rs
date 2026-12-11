@@ -63,6 +63,11 @@ struct State {
     /// them.
     #[cfg(target_os = "macos")]
     windows: RefCell<HashMap<TabId, crate::host::macos::chrome::ChromeWindow>>,
+    /// The windows made for popup views, by their browser's id, until `made` says which tab the
+    /// popup is for. CEF calls `OnPopupBrowserViewCreated` before `OnAfterCreated`, when only the
+    /// view knows its browser.
+    #[cfg(target_os = "macos")]
+    unclaimed: RefCell<HashMap<i32, crate::host::macos::chrome::ChromeWindow>>,
     /// What the delegates of popups' views were told, until the popup is taken in.
     #[cfg(target_os = "macos")]
     views: RefCell<Vec<std::rc::Rc<crate::host::macos::chrome::Shared>>>,
@@ -83,6 +88,8 @@ impl Popups {
             shared,
             #[cfg(target_os = "macos")]
             windows: RefCell::default(),
+            #[cfg(target_os = "macos")]
+            unclaimed: RefCell::default(),
             #[cfg(target_os = "macos")]
             views: RefCell::default(),
             ids: RefCell::default(),
@@ -154,7 +161,10 @@ impl Popups {
     /// The window is closing: every popup not yet in a tab goes.
     pub(crate) fn close_all(&self) {
         #[cfg(target_os = "macos")]
-        self.0.windows.borrow_mut().clear();
+        {
+            self.0.windows.borrow_mut().clear();
+            self.0.unclaimed.borrow_mut().clear();
+        }
         for parts in self.0.waiting.borrow_mut().values_mut() {
             parts.refused = true;
         }
@@ -259,8 +269,15 @@ impl PopupLink {
     }
 
     /// CEF made a popup's view for a page of Chrome style: it gets a window, hidden, which waits
-    /// with the page for the popup's tab. False when the popup is not one of this window's (or
-    /// was turned down meanwhile), and CEF makes the window itself.
+    /// with the page for the popup's tab. False when the popup is not one of this window's, and
+    /// CEF makes the window itself.
+    ///
+    /// CEF calls this before the popup's `OnAfterCreated` and before its view delegate hears of
+    /// its browser (`ChromeBrowserHostImpl::CreateBrowser`: the opener's
+    /// `PopupBrowserCreated` comes first, so that the Widget exists at `OnAfterCreated`), so
+    /// neither the popup's tab nor the delegate's browser is known here. The delegate is the one
+    /// CEF asked for a moment ago in the same call (`GetDelegateForPopupBrowserView`), the last one
+    /// noted; the window waits under the view's browser id until `made` tells the tab.
     #[cfg(target_os = "macos")]
     pub(crate) fn adopt_view(&self, view: &cef::BrowserView) -> bool {
         use cef::ImplBrowserView as _;
@@ -271,26 +288,26 @@ impl PopupLink {
         let Some(browser) = view.browser() else {
             return false;
         };
-        let id = browser.identifier();
+        // Not a popup this window asked for (the page was made by Chromium for itself): CEF's.
+        if state.waiting.borrow().is_empty() {
+            return false;
+        }
+        // The last one noted is this popup's; any older one belongs to a popup CEF gave up on.
         let shared = {
             let mut views = state.views.borrow_mut();
-            views
-                .iter()
-                .position(|shared| shared.browser().is_some_and(|made| made.identifier() == id))
-                .map(|at| views.remove(at))
+            let last = views.pop();
+            views.clear();
+            last
         };
-        let tab = state
-            .made
-            .borrow()
-            .iter()
-            .find(|(_, (_, made))| made.identifier() == id)
-            .map(|(tab, _)| *tab);
-        let (Some(shared), Some(tab)) = (shared, tab) else {
+        let Some(shared) = shared else {
             return false;
         };
         match crate::host::macos::chrome::ChromeWindow::adopt(view.clone(), shared) {
             Ok(window) => {
-                state.windows.borrow_mut().insert(tab, window);
+                state
+                    .unclaimed
+                    .borrow_mut()
+                    .insert(browser.identifier(), window);
                 true
             }
             Err(_) => false,
@@ -307,9 +324,17 @@ impl PopupLink {
             return false;
         };
         state.requests.borrow_mut().retain(|_, tab| *tab != id);
+        #[cfg(target_os = "macos")]
+        let window = state.unclaimed.borrow_mut().remove(&browser.identifier());
         if parts.refused {
+            #[cfg(target_os = "macos")]
+            drop(window);
             close(&parts, browser);
         } else {
+            #[cfg(target_os = "macos")]
+            if let Some(window) = window {
+                state.windows.borrow_mut().insert(id, window);
+            }
             state.made.borrow_mut().insert(id, (parts, browser.clone()));
         }
         true

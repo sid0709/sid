@@ -62,6 +62,15 @@ pub(crate) fn set(name: &str, keys: &str) -> Result<(), String> {
     let Some(mut shortcuts) = shortcuts() else {
         return Err("Shortcuts are not loaded.".into());
     };
+    if !keys.is_empty()
+        && let Some(label) =
+            browser_core::taken_by(name, &keys, &shortcuts.keys, cfg!(target_os = "macos"))
+    {
+        return Err(crate::locale::phrase(
+            "“{}” is already used by {}.",
+            &[&keys, &crate::locale::t(label)],
+        ));
+    }
     if keys.is_empty() {
         shortcuts.keys.remove(name);
     } else {
