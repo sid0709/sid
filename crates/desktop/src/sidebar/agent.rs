@@ -10,6 +10,7 @@ mod options;
 mod pictures;
 mod scheduled;
 mod search;
+mod sight;
 mod tabs;
 mod talk;
 #[cfg(test)]
@@ -86,6 +87,8 @@ pub(crate) struct Run {
     /// The person is not looking at the run's page: what it does with its tabs leaves the tab in
     /// front where it is.
     in_background: bool,
+    /// The run pictures its page while it is parked out of sight (`sight.rs`).
+    sees_parked: bool,
     pub events: Receiver<Event>,
     commands: Sender<Command>,
     cancelled: Arc<AtomicBool>,
@@ -139,6 +142,7 @@ impl Run {
             navigating: false,
             visited: Vec::new(),
             in_background: false,
+            sees_parked: true,
             events: events_rx,
             commands,
             cancelled,
@@ -332,7 +336,9 @@ impl Run {
                 }
             }
             Event::Observed => self.navigating = false,
-            Event::Page(PageRequest::Screenshot, reply) if !visible => {
+            Event::Page(PageRequest::Screenshot, reply)
+                if !sight::may_picture(visible, self.sees_parked, engine.is_parked(self.tab)) =>
+            {
                 let _ = reply.send(Err("The page is running in the background.".into()));
             }
             Event::Page(PageRequest::Cursor(_, Some(_)), reply) if !visible => {

@@ -10,7 +10,7 @@ pub(crate) use unattended::{Gate, Request};
 use std::{
     io::Cursor,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
         mpsc::{self, RecvTimeoutError, Sender},
     },
@@ -32,6 +32,16 @@ use sid_harness::{
 
 use super::{Event, input, search};
 use crate::{locale::t, vault::Kit};
+
+/// What a page request that got no answer in time ends with.
+const NO_ANSWER: &str = "Chromium did not answer the page request.";
+/// How long a look waits for its picture. A capture takes a fraction of a second; one that does
+/// not come (a page that presents no frame) leaves the look with the page map only, after this
+/// wait rather than the ten seconds a page request is given.
+const PICTURE_WAIT: Duration = Duration::from_secs(4);
+/// How long the run asks for no picture after one that did not come, so that a page that presents
+/// no frame does not cost every look that wait.
+const PICTURE_PAUSE: Duration = Duration::from_secs(30);
 
 enum ObservationError {
     Retry(String),
@@ -65,6 +75,8 @@ pub(super) struct TabBrowser {
     read_only: bool,
     /// A scheduled task's run is held to a gate: what it may do alone, and what waits for the owner.
     gate: Option<Gate>,
+    /// Until when no picture is asked for, after one that did not come (`PICTURE_PAUSE`).
+    pictures_paused: Mutex<Option<Instant>>,
 }
 
 impl TabBrowser {
@@ -86,6 +98,7 @@ impl TabBrowser {
             holding: false,
             read_only: false,
             gate: None,
+            pictures_paused: Mutex::new(None),
         }
     }
 
@@ -165,7 +178,7 @@ impl TabBrowser {
             match result.recv_timeout(Duration::from_millis(40)) {
                 Ok(result) => return result,
                 Err(RecvTimeoutError::Timeout) if Instant::now() < deadline => {}
-                Err(_) => return Err("Chromium did not answer the page request.".into()),
+                Err(_) => return Err(NO_ANSWER.into()),
             }
         }
     }
@@ -242,7 +255,22 @@ impl TabBrowser {
     }
 
     fn capture(&self, viewport: Viewport) -> Result<String, String> {
-        let value = self.page(PageRequest::Screenshot)?;
+        let paused = self.pictures_paused.lock().ok().and_then(|until| *until);
+        if paused.is_some_and(|until| Instant::now() < until) {
+            return Err("The page gave no picture a moment ago.".into());
+        }
+        let value = self
+            .call_for(
+                |reply| Event::Page(PageRequest::Screenshot, reply),
+                PICTURE_WAIT,
+            )
+            .inspect_err(|error| {
+                if error == NO_ANSWER
+                    && let Ok(mut until) = self.pictures_paused.lock()
+                {
+                    *until = Some(Instant::now() + PICTURE_PAUSE);
+                }
+            })?;
         let data = value["data"]
             .as_str()
             .ok_or_else(|| "Chromium returned an empty screenshot.".to_owned())?;
