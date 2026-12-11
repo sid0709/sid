@@ -218,6 +218,19 @@ impl ChromeWindow {
         }
     }
 
+    /// Fades the window, while it is shown: an extension's side panel comes in this way once its
+    /// page has drawn itself (`extensions/side_panel.rs`). `place` sets it whole again.
+    pub(crate) fn set_opacity(&self, alpha: f64) {
+        let native = self.native();
+        if !self.shown.get() || self.shared.gone() || native.is_null() {
+            return;
+        }
+        // SAFETY: The window is CEF's and this runs on the AppKit thread.
+        unsafe {
+            let _: () = msg_send![native, setAlphaValue: alpha.clamp(0.0, 1.0)];
+        }
+    }
+
     /// Whether the window has the keyboard.
     pub(crate) fn is_key(&self) -> bool {
         let native = self.native();

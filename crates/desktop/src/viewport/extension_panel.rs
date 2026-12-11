@@ -3,13 +3,23 @@
 //! (`engine_cef::Engine::place_extension_panel`), and a divider the person drags to widen it. The
 //! column stays as the tabs change, as Chrome's does; Developer Tools docked beside a page take its
 //! place while they are open.
+//!
+//! The column slides open and shut (`motion.rs`). The page goes over it only once it is at its
+//! full width, and fades in once it has drawn itself; until then a ring turns in the column.
 
-use std::{cell::Cell, rc::Rc};
+mod motion;
+
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use engine_cef::Viewport;
 use gpui::{
-    AnyElement, Context, DragMoveEvent, FontWeight, IntoElement, Render, SharedString, Window,
-    canvas, div, img, prelude::*, px, rgb,
+    Animation, AnimationExt as _, AnyElement, Context, DragMoveEvent, FontWeight, IntoElement,
+    Render, SharedString, Transformation, Window, canvas, div, img, percentage, prelude::*, px,
+    rgb,
 };
 
 use crate::{icons::icon, lively::Palette, window::BrowserWindow};
@@ -38,11 +48,13 @@ pub(crate) fn width(total: f32, wanted: f32) -> f32 {
     }
 }
 
-/// The width the person gave the column, and where its page was drawn last.
+/// The width the person gave the column, where its page was drawn last, and the column on
+/// screen, coming or going.
 #[derive(Default)]
 pub(crate) struct PanelLayout {
     wanted: Cell<Option<f32>>,
     bounds: Rc<Cell<Option<Viewport>>>,
+    shown: RefCell<Option<motion::Shown>>,
 }
 
 /// The divider while it is dragged.
@@ -75,20 +87,38 @@ impl ViewportState {
         page: AnyElement,
         page_width: f32,
         palette: Palette,
+        window: &Window,
         cx: &Context<BrowserWindow>,
     ) -> AnyElement {
+        let now = Instant::now();
         let open = browser
             .engine
             .extension_panel_id()
             .filter(|_| !browser.full_agent);
-        let Some(id) = open else {
-            self.extension_panel.bounds.set(None);
-            return page;
-        };
-        let column_width = width(
+        let target = width(
             page_width,
             self.extension_panel.wanted.get().unwrap_or(OPEN_WIDTH),
         );
+        let shown = motion::follow(
+            self.extension_panel.shown.take(),
+            open.as_deref(),
+            target,
+            now,
+        );
+        self.extension_panel.shown.replace(shown.clone());
+        let Some(shown) = shown else {
+            self.extension_panel.bounds.set(None);
+            return page;
+        };
+        let settled = shown.settled(now);
+        if !settled {
+            // The next frame moves it on.
+            window.request_animation_frame();
+        }
+        let column_width = shown.width(target, now);
+        let id = shown.id.clone();
+        // Until the page comes into view over it, a ring turns in the column.
+        let waiting = shown.opening && !browser.engine.extension_panel_revealed();
         let extension = browser
             .extension_bar
             .all()
@@ -108,10 +138,11 @@ impl ViewportState {
                         .into_any_element()
                 },
             );
+        // The page goes over the column only once it has its full width.
         let bounds = self.extension_panel.bounds.clone();
         let place = canvas(
             move |area, window, _| {
-                bounds.set(Some(Viewport {
+                bounds.set(settled.then(|| Viewport {
                     x: area.origin.x.to_f64().round() as i32,
                     y: area.origin.y.to_f64().round() as i32,
                     width: area.size.width.to_f64().round().max(1.) as i32,
@@ -123,6 +154,21 @@ impl ViewportState {
         )
         .absolute()
         .size_full();
+        let body = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(place)
+            .when(waiting, |body| {
+                body.child(icon("spinner", 20., palette.muted).with_animation(
+                    "extension-panel-waiting",
+                    Animation::new(Duration::from_millis(900)).repeat(),
+                    |ring, turn| ring.with_transformation(Transformation::rotate(percentage(turn))),
+                ))
+            });
         let title = div()
             .h(px(TITLE))
             .flex_none()
@@ -164,7 +210,7 @@ impl ViewportState {
             .border_color(rgb(palette.line))
             .bg(rgb(palette.plate))
             .child(title)
-            .child(div().relative().flex_1().min_h_0().child(place));
+            .child(body);
         let divider = div()
             .id("extension-panel-divider")
             .flex_none()

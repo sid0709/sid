@@ -151,6 +151,7 @@ impl ViewportState {
                 page.into_any_element(),
                 page_width,
                 palette,
+                window,
                 cx,
             );
         };

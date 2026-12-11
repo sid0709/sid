@@ -101,9 +101,12 @@ pub struct Engine {
     /// The popup of an extension's button, while one is open.
     #[cfg(target_os = "macos")]
     extension_popup: RefCell<Option<crate::extensions::ExtensionPopup>>,
-    /// An extension's side panel, while one is open (`runtime/extension_panel.rs`).
+    /// An extension's side panel, while one is open, and the one last closed, kept out of sight
+    /// since then (`runtime/extension_panel.rs`).
     #[cfg(target_os = "macos")]
     extension_panel: RefCell<Option<crate::extensions::ExtensionPanel>>,
+    #[cfg(target_os = "macos")]
+    parked_panel: RefCell<Option<(crate::extensions::ExtensionPanel, Instant)>>,
 }
 
 #[derive(Clone)]
@@ -208,6 +211,8 @@ impl Engine {
             extension_popup: RefCell::new(None),
             #[cfg(target_os = "macos")]
             extension_panel: RefCell::new(None),
+            #[cfg(target_os = "macos")]
+            parked_panel: RefCell::new(None),
         }
     }
 
@@ -376,7 +381,7 @@ impl Engine {
 
     pub fn close_all(&mut self) {
         self.close_extension_popup();
-        self.close_extension_panel();
+        self.end_extension_panels();
         self.release_window();
         self.retire_extensions();
         self.popups.close_all();

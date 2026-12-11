@@ -5,6 +5,11 @@
 //! window of Chrome style of its own, laid over the column Sid's window keeps for it at the right
 //! of the page, as Developer Tools are docked there.
 //!
+//! It comes in as Chrome's does, without a flash: the window is put over the column out of sight
+//! and deaf to the mouse (and without taking the keyboard), and once the page has loaded and drawn
+//! itself it fades in. Closed, it is kept out of sight for a while (`runtime/extension_panel.rs`),
+//! so that opening it again shows it at once, as it was.
+//!
 //! The page's "current window" is the page in front, where Sid's own engine can be told
 //! (`sid_engine_extension_popup_attach`), and follows the tab in front as it changes: what the
 //! panel asks of "this tab" is asked of that page, as in Chrome. A link the panel opens in a new
@@ -18,7 +23,12 @@ pub(crate) use mac::ExtensionPanel;
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use std::{cell::Cell, io};
+    use std::{
+        cell::Cell,
+        io,
+        rc::Rc,
+        time::{Duration, Instant},
+    };
 
     use cef::*;
     use cocoa::{
@@ -29,6 +39,21 @@ mod mac {
     use raw_window_handle::{RawWindowHandle, WindowHandle};
 
     use crate::{Viewport, host::macos::chrome::ChromeWindow};
+
+    /// How long the page is given to draw itself once it has loaded, and how long it fades in.
+    const SETTLE: Duration = Duration::from_millis(60);
+    const FADE: Duration = Duration::from_millis(160);
+
+    wrap_load_handler! {
+        struct PanelLoad { loaded: Rc<Cell<bool>> }
+        impl LoadHandler {
+            fn on_load_end(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, _status: i32) {
+                if frame.is_some_and(|frame| frame.is_main() == 1) {
+                    self.loaded.set(true);
+                }
+            }
+        }
+    }
 
     wrap_life_span_handler! {
         struct PanelLinks {}
@@ -58,10 +83,14 @@ mod mac {
     }
 
     wrap_client! {
-        struct PanelClient {}
+        struct PanelClient { loaded: Rc<Cell<bool>> }
         impl Client {
             fn life_span_handler(&self) -> Option<LifeSpanHandler> {
                 Some(PanelLinks::new())
+            }
+
+            fn load_handler(&self) -> Option<LoadHandler> {
+                Some(PanelLoad::new(self.loaded.clone()))
             }
         }
     }
@@ -76,8 +105,14 @@ mod mac {
         /// own browser id once the engine was told of it.
         owner: Cell<Option<i32>>,
         attached: Cell<Option<(i32, i32)>>,
-        /// Where the panel was put last, in the window's points from its top left.
+        /// Where the panel was put last, in the window's points from its top left, and on the
+        /// screen.
         placed: Cell<Option<Viewport>>,
+        screen: Cell<Option<NSRect>>,
+        /// The page has loaded once; it is in full view; it began to fade in then.
+        loaded: Rc<Cell<bool>>,
+        revealed: Cell<bool>,
+        fading: Cell<Option<Instant>>,
     }
 
     impl ExtensionPanel {
@@ -93,7 +128,8 @@ mod mac {
         ) -> io::Result<Self> {
             let host = host_window(parent)
                 .ok_or_else(|| io::Error::other("Sid's window is not an AppKit window."))?;
-            let mut client = PanelClient::new();
+            let loaded = Rc::new(Cell::new(false));
+            let mut client = PanelClient::new(loaded.clone());
             let settings = BrowserSettings {
                 background_color: 0xff_ff_ff_ff,
                 ..Default::default()
@@ -112,6 +148,10 @@ mod mac {
                 owner: Cell::new(owner),
                 attached: Cell::new(None),
                 placed: Cell::new(None),
+                screen: Cell::new(None),
+                loaded,
+                revealed: Cell::new(false),
+                fading: Cell::new(None),
             })
         }
 
@@ -120,15 +160,20 @@ mod mac {
             &self.extension
         }
 
+        /// Whether the panel has come into full view over its column.
+        pub(crate) fn revealed(&self) -> bool {
+            self.revealed.get()
+        }
+
         /// Puts the panel over `bounds` of Sid's window, or takes it out of sight (none: the
-        /// column is not drawn now, as over a page of Sid's own).
+        /// column is not drawn now, or is still opening). It is out of sight and deaf to the
+        /// mouse until it fades in (`tick`).
         pub(crate) fn place(&self, bounds: Option<Viewport>) {
             if self.placed.get() == bounds {
                 return;
             }
             let Some(bounds) = bounds else {
-                self.window.hide();
-                self.placed.set(None);
+                self.park();
                 return;
             };
             // SAFETY: Sid's window is live while the panel is (the engine closes the panel with
@@ -152,9 +197,43 @@ mod mac {
                     NSPoint::new(screen.origin.x.round(), screen.origin.y.round()),
                     NSSize::new(screen.size.width.round(), screen.size.height.round()),
                 );
-                self.window.place(self.host, whole, false);
+                // Out of sight until it fades in: also kept from taking the keyboard.
+                self.window.place(self.host, whole, !self.revealed.get());
+                self.screen.set(Some(whole));
             }
             self.placed.set(Some(bounds));
+        }
+
+        /// Takes the panel out of sight, keeping its page: it fades in again when it is put back.
+        pub(crate) fn park(&self) {
+            self.window.hide();
+            self.placed.set(None);
+            self.screen.set(None);
+            self.revealed.set(false);
+            self.fading.set(None);
+        }
+
+        /// Fades the placed panel in once its page has loaded and had a moment to draw itself.
+        fn reveal(&self) {
+            let Some(screen) = self.screen.get() else {
+                return;
+            };
+            if self.revealed.get() || !self.loaded.get() {
+                return;
+            }
+            let began = *self.fading.get().get_or_insert_with(Instant::now);
+            self.fading.set(Some(began));
+            let shown = began.elapsed().saturating_sub(SETTLE);
+            let part = shown.as_secs_f64() / FADE.as_secs_f64();
+            if part >= 1.0 {
+                self.revealed.set(true);
+                // Whole, and the mouse reaches it.
+                self.window.place(self.host, screen, false);
+            } else {
+                // Eased out, as Chrome's side panel comes in.
+                let eased = 1.0 - (1.0 - part).powi(3);
+                self.window.set_opacity(eased);
+            }
         }
 
         /// The page in front changed: the panel's "current window" is its window from now on.
@@ -168,6 +247,7 @@ mod mac {
             if self.window.shared().gone() {
                 return false;
             }
+            self.reveal();
             let Some(browser) = self.window.shared().browser() else {
                 return true;
             };
