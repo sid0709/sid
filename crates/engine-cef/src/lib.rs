@@ -37,7 +37,9 @@ pub use devtools::DevToolsPanel;
 pub use diagnostics::line as diagnostic;
 pub use key_record::record_next_shortcut;
 pub use downloads::{Download, DownloadAction, DownloadProgress, DownloadQuestion, DownloadState};
-pub use extensions::{is_extension_id, permission_texts as extension_permission_texts};
+pub use extensions::{
+    extension_page, is_extension_id, permission_texts as extension_permission_texts,
+};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;
 #[cfg(target_os = "macos")]

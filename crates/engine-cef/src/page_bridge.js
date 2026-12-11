@@ -266,7 +266,11 @@
     addEventListener("keydown", (event) => {
       if (path && event.key === "Escape") cancel();
     }, true);
-    addEventListener("blur", cancel, true);
+    // Only the window losing the focus ends a gesture. A field of the page losing it is no end:
+    // the press itself moves the focus, and that would drop the held menu too.
+    addEventListener("blur", (event) => {
+      if (event.target === window) cancel();
+    }, true);
   }
 
   // Sign-ins, on HTTPS pages only: the user name and password the page sends, for the browser

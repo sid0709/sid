@@ -7,6 +7,13 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Ask Sid to do something on this page" => "이 페이지에서 Sid에게 할 일을 요청하세요",
         "Tell Sid something while it works" => "Sid가 작업하는 동안 전달할 말을 입력하세요",
         "What should I do in this tab?" => "이 탭에서 무엇을 할까요?",
+        "Find a page you visited before: start with @history" => {
+            "전에 방문한 페이지 찾기: @history로 시작하세요"
+        }
+        "Write what you remember after @history, for example: @history the recipe I saw last week" => {
+            "@history 뒤에 기억나는 내용을 적으세요. 예: @history 지난주에 본 레시피"
+        }
+        "There is no browsing history to look in yet." => "아직 찾아볼 방문 기록이 없습니다.",
         "Watch Sid work on the page and stop it anytime." => {
             "Sid가 페이지에서 작업하는 모습을 지켜보다가 언제든 중지할 수 있습니다."
         }
@@ -237,6 +244,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         }
         "Writing a reply" => "답변을 작성하는 중",
         "Drawing the picture" => "그림을 그리는 중",
+        "No picture was drawn: no model for pictures is chosen. Choose one in Settings > Agent > Pictures. On a Claude or ChatGPT plan, pictures are drawn with an OpenRouter or OpenAI key kept beside it." => {
+            "그림을 그리지 않았습니다. 그림 모델이 선택되지 않았습니다. 설정 > 에이전트 > 그림에서 고르세요. Claude나 ChatGPT 요금제를 쓰는 경우, 그림은 함께 보관된 OpenRouter 또는 OpenAI 키로 그립니다."
+        }
         "The answer could not be written: {}" => "답변을 작성할 수 없습니다: {}",
         "Sid could not locate the Downloads folder." => "Sid가 다운로드 폴더를 찾을 수 없습니다.",
         "The picture could not be made: {}" => "그림을 만들 수 없습니다: {}",

@@ -26,6 +26,11 @@ pub(crate) struct ExtensionBar {
     read_at: Option<Instant>,
     icons: HashMap<PathBuf, Option<Arc<RenderImage>>>,
     actions: Actions,
+    /// The extension installed since the list was read before, and when it was seen: the menu
+    /// says it was added, as Chrome's bubble under its puzzle piece does.
+    added: Option<(String, Instant)>,
+    /// The menu is to open, once, to say so.
+    announce: bool,
 }
 
 /// What Sid's own engine said about the buttons for the page in front: badge, title and the
@@ -51,12 +56,35 @@ impl ExtensionBar {
 
     /// Replaces the list with a fresh one. True when the toolbar has something new to show.
     pub(crate) fn set(&mut self, extensions: Vec<Extension>) -> bool {
+        let first = self.read_at.is_none();
         self.read_at = Some(Instant::now());
         let changed = !same(&self.extensions, &extensions);
         if changed {
+            // One that was not there before, on a list read before: it was just installed.
+            if !first
+                && let Some(new) = extensions
+                    .iter()
+                    .find(|new| !self.extensions.iter().any(|old| old.id == new.id))
+            {
+                self.added = Some((new.id.clone(), Instant::now()));
+                self.announce = true;
+            }
             self.extensions = extensions;
         }
         changed
+    }
+
+    /// Whether the menu is to open to say an extension was added; asked once.
+    pub(crate) fn take_announce(&mut self) -> bool {
+        std::mem::take(&mut self.announce)
+    }
+
+    /// The extension added in the last two minutes, which the menu names at its top.
+    pub(crate) fn just_added(&self) -> Option<&Extension> {
+        let (id, at) = self.added.as_ref()?;
+        (at.elapsed() < Duration::from_secs(120))
+            .then(|| self.extensions.iter().find(|extension| extension.id == *id))
+            .flatten()
     }
 
     /// Every installed extension, by name.
@@ -220,6 +248,25 @@ mod tests {
             has_action: true,
             ..Extension::default()
         }
+    }
+
+    #[test]
+    fn an_extension_that_comes_after_the_first_reading_is_announced_once() {
+        let mut bar = ExtensionBar::default();
+        // The list as Sid starts: nothing is new.
+        bar.set(vec![extension("alpha", false, 0)]);
+        assert!(!bar.take_announce());
+        assert!(bar.just_added().is_none());
+        bar.set(vec![
+            extension("alpha", false, 0),
+            extension("beta", false, 0),
+        ]);
+        assert!(bar.take_announce());
+        assert!(!bar.take_announce(), "announced once");
+        assert_eq!(bar.just_added().map(|e| e.id.as_str()), Some("beta"));
+        // One taken away is not announced.
+        bar.set(vec![extension("beta", false, 0)]);
+        assert!(!bar.take_announce());
     }
 
     #[test]

@@ -15,6 +15,22 @@ impl BrowserWindow {
             return;
         }
         self.sidebar.composer.cancel_voice();
+        // A question about the browsing history, asked as the History page asks it: never a run,
+        // and the model is told the history only because the person asked so here.
+        if let Some(question) = history_question(&text) {
+            if question.is_empty() {
+                self.sidebar.say(crate::locale::t(
+                    "Write what you remember after @history, for example: @history the recipe I saw last week",
+                ));
+            } else {
+                self.sidebar
+                    .input
+                    .update(cx, |input, cx| input.set_text("", cx));
+                self.ask_about_history(question.chars().take(300).collect(), window, cx);
+            }
+            cx.notify();
+            return;
+        }
         if self.full_run.is_some() {
             self.sidebar.append(Entry::Activity(
                 crate::locale::t("Open Full Agent to reply to or stop its active mission.").into(),
@@ -190,5 +206,34 @@ impl BrowserWindow {
             self.record_agent_run(false, browser_core::RunOutcome::Stopped, elapsed);
         }
         cx.notify();
+    }
+}
+
+/// The question of a message that begins with `@history`, which goes to the browsing history:
+/// empty when nothing follows the word. None for any other message.
+fn history_question(text: &str) -> Option<&str> {
+    const WORD: &str = "@history";
+    let head = text.get(..WORD.len())?;
+    let rest = &text[WORD.len()..];
+    (head.eq_ignore_ascii_case(WORD) && (rest.is_empty() || rest.starts_with(char::is_whitespace)))
+        .then(|| rest.trim())
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::history_question;
+
+    #[test]
+    fn a_message_that_begins_with_at_history_asks_the_browsing_history() {
+        assert_eq!(
+            history_question("@history the recipe I saw last week"),
+            Some("the recipe I saw last week")
+        );
+        assert_eq!(history_question("@History  지난주에 본 글"), Some("지난주에 본 글"));
+        assert_eq!(history_question("@history"), Some(""));
+        assert_eq!(history_question("@historyless claim"), None);
+        assert_eq!(history_question("Tell me the history of Rome"), None);
+        assert_eq!(history_question("@hist"), None);
+        assert_eq!(history_question("@기록 무엇"), None);
     }
 }

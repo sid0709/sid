@@ -7,6 +7,7 @@ mod annotations;
 mod bookmarks;
 mod collections;
 mod extension_items;
+mod extension_menu;
 mod page;
 mod send_tabs;
 mod tabs;
@@ -117,6 +118,7 @@ fn entries(
         Popup::Share => send_tabs::sharing(browser),
         Popup::StartPage => page::start_page(),
         Popup::NavigationHistory(tab) => page::navigation_history(browser, tab),
+        Popup::ExtensionMenu(index) => extension_menu::entries(browser, index),
         _ => return None,
     })
 }

@@ -81,11 +81,23 @@ impl Registry {
     }
 }
 
-/// Whether `address` is what a window shows before it shows anything.
+/// Whether `address` is what a window shows before it shows anything: a blank page or the new-tab
+/// page a Chrome window starts with. `chrome://newtab` becomes `chrome://new-tab-page/` (Google's,
+/// with its doodle and "Customize Chromium") or the third-party one as it loads, and a window kept
+/// for that was the Chromium window left beside Sid after an install (2026-12-11).
 fn is_blank(address: &str) -> bool {
+    let page = address
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches('/');
     matches!(
-        address.trim_end_matches('/'),
-        "" | "about:blank" | "chrome://newtab"
+        page,
+        "" | "about:blank"
+            | "chrome://newtab"
+            | "chrome://new-tab-page"
+            | "chrome://new-tab-page-third-party"
+            | "chrome-search://local-ntp/local-ntp.html"
     )
 }
 
@@ -301,7 +313,15 @@ mod tests {
 
     #[test]
     fn what_a_window_starts_with_is_blank() {
-        for blank in ["", "about:blank", "chrome://newtab", "chrome://newtab/"] {
+        for blank in [
+            "",
+            "about:blank",
+            "chrome://newtab",
+            "chrome://newtab/",
+            "chrome://new-tab-page/",
+            "chrome://new-tab-page/?r=1#a",
+            "chrome://new-tab-page-third-party/",
+        ] {
             assert!(is_blank(blank), "{blank}");
         }
         for shown in [
@@ -321,6 +341,11 @@ mod tests {
         strays.created(1);
         assert_eq!(
             strays.address_changed(1, "chrome://newtab/"),
+            Decision::Wait
+        );
+        // The new-tab page as it loads is still nothing to keep a window for.
+        assert_eq!(
+            strays.address_changed(1, "chrome://new-tab-page/"),
             Decision::Wait
         );
         strays.created(2);

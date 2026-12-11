@@ -243,6 +243,7 @@ impl PopupLink {
                 blocks_ads: shared.blocks_ads.clone(),
                 counts: parts.counts.clone(),
                 tally: shared.tally.clone(),
+                store_words: parts.events.store_words_switch(),
             },
             shared.drops.clone(),
         );

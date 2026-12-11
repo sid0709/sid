@@ -123,6 +123,11 @@ pub(super) fn tab(browser: &BrowserWindow, id: TabId, window: &Window) -> Vec<En
             view.add_to_reading_list(id, window, cx);
         })
         .enabled(can_read),
+        // Its words go to the agent with the next request; several tabs are picked first.
+        Entry::item("Use as Agent Context", move |view, window, cx| {
+            view.use_tabs_as_context(vec![id], window, cx)
+        })
+        .enabled(web && browser.uses_ai()),
         Separator,
         layout(browser, window),
         Separator,

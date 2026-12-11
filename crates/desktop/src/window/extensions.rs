@@ -2,6 +2,7 @@
 //! pages for managing them. Chromium's own extension system does the work (`docs/chrome-runtime.md`);
 //! this is how Sid shows it.
 
+pub(crate) mod access;
 mod actions;
 mod bar;
 mod button;

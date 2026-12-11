@@ -56,6 +56,8 @@ pub(crate) enum Popup {
     Extensions,
     Profile,
     Tab(TabId),
+    /// The menu of an extension of the puzzle piece's menu (its ⋮), by its place in the list.
+    ExtensionMenu(usize),
     Workspaces,
     Bookmarks,
     History,
@@ -147,6 +149,7 @@ impl Popup {
                 | Self::BookmarkBar
                 | Self::BookmarkItem(..)
                 | Self::NavigationHistory(_)
+                | Self::ExtensionMenu(_)
         )
     }
 }
@@ -176,6 +179,7 @@ pub(crate) fn panel(
             | Popup::Tab(_)
             | Popup::BookmarkItem(..)
             | Popup::NavigationHistory(_)
+            | Popup::ExtensionMenu(_)
             | Popup::SidOptions
             | Popup::SidAutonomy
             | Popup::SidModel => div(),

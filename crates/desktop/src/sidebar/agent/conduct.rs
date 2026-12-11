@@ -132,7 +132,9 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
         &offer(&task.tools),
         &told.brief,
         job.options.asks_depth(),
-        job.options.image().is_some(),
+        // A picture to make is always a route: with no model to draw it, the person is told where
+        // to choose one, rather than the browser looking for a way.
+        true,
     ) {
         Ok(mut routing) => {
             routing.follow(told.prior.as_ref());
@@ -276,6 +278,12 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
             drawing.answer
         });
         return outcome.words("image", answer);
+    }
+    if route == Some(Route::Image) {
+        return outcome.words(
+            "image",
+            Ok(t("No picture was drawn: no model for pictures is chosen. Choose one in Settings > Agent > Pictures. On a Claude or ChatGPT plan, pictures are drawn with an OpenRouter or OpenAI key kept beside it.").into()),
+        );
     }
 
     // The browser: the request read into the sheet the run works from.

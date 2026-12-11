@@ -34,6 +34,30 @@ pub(super) struct Conversation {
     scroll: ScrollHandle,
 }
 
+/// What the panel does when a tab comes to the front.
+#[derive(Debug, PartialEq, Eq)]
+enum Follow {
+    /// The chat on screen is the tab's already.
+    Stay,
+    /// The chat on screen belongs to no tab yet: it becomes the tab's.
+    Adopt,
+    /// The tab's chat waits at this place in the list: it comes on screen.
+    Take(usize),
+    /// The tab has no chat: a new one begins.
+    Begin,
+}
+
+/// Which chat the tab coming to the front gets: the one on screen when it `claims` the tab, the
+/// waiting one that does, the one on screen when it has no tab yet, or a new one.
+fn choose(claims: bool, has_tabs: bool, waiting: Option<usize>) -> Follow {
+    match (claims, waiting) {
+        (true, _) => Follow::Stay,
+        (false, Some(at)) => Follow::Take(at),
+        (false, None) if !has_tabs => Follow::Adopt,
+        (false, None) => Follow::Begin,
+    }
+}
+
 impl Conversation {
     fn claims(&self, tab: TabId) -> bool {
         self.belongs.contains(&tab) || self.run.as_ref().is_some_and(|run| run.owns(tab))
@@ -83,22 +107,18 @@ impl Sidebar {
     /// or a new one. The chat that was on screen waits for its own tabs, its run going on. Whether
     /// the chat on screen changed.
     pub(crate) fn follow_tab(&mut self, tab: TabId) -> bool {
-        if self.claims(tab) {
-            // A tab the run on screen went to is the chat's from now on.
-            if !self.belongs.contains(&tab) {
-                self.belongs.push(tab);
-            }
-            return false;
-        }
         let waiting = self.parked.iter().position(|chat| chat.claims(tab));
-        if waiting.is_none() && self.belongs.is_empty() {
-            // The first tab the panel follows takes the chat on screen.
-            self.belongs.push(tab);
-            return false;
-        }
-        let mut next = match waiting {
-            Some(at) => self.parked.swap_remove(at),
-            None => {
+        let mut next = match choose(self.claims(tab), !self.belongs.is_empty(), waiting) {
+            // A tab the run on screen went to is the chat's from now on; the first tab the panel
+            // follows takes the chat on screen.
+            Follow::Stay | Follow::Adopt => {
+                if !self.belongs.contains(&tab) {
+                    self.belongs.push(tab);
+                }
+                return false;
+            }
+            Follow::Take(at) => self.parked.swap_remove(at),
+            Follow::Begin => {
                 self.next_serial += 1;
                 Conversation {
                     serial: self.next_serial,
@@ -284,15 +304,25 @@ impl BrowserWindow {
         if self.sidebar.serial == serial {
             return Some(f(self));
         }
+        // One chat is swapped in at a time.
+        if self.sidebar.holding {
+            return None;
+        }
         let index = self.sidebar.parked_index(serial)?;
         self.sidebar.swap_parked(index);
+        self.sidebar.holding = true;
         let result = f(self);
+        self.sidebar.holding = false;
         self.sidebar.swap_parked(index);
         Some(result)
     }
 
-    /// The panel shows the chat of the tab in front, after the chats of closed tabs went.
+    /// The panel shows the chat of the tab in front, after the chats of closed tabs went. Not
+    /// while a waiting chat is swapped in for a moment (`with_chat`): its run may change tabs.
     pub(crate) fn follow_active_chat(&mut self, cx: &mut Context<Self>) {
+        if self.sidebar.holding {
+            return;
+        }
         self.sidebar.forget_closed(&mut self.engine, &mut self.tabs);
         let Some(tab) = self.tabs.active().map(|tab| tab.id) else {
             return;
@@ -324,6 +354,20 @@ impl BrowserWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tab_gets_its_own_chat_and_a_run_keeps_the_tabs_it_went_to() {
+        // The chat on screen claims the tab (it began there, or its run went there).
+        assert_eq!(choose(true, true, None), Follow::Stay);
+        assert_eq!(choose(true, true, Some(2)), Follow::Stay);
+        // The first tab the panel follows takes the chat on screen.
+        assert_eq!(choose(false, false, None), Follow::Adopt);
+        // A tab whose chat waits gets it back, also when the chat on screen lost its tabs.
+        assert_eq!(choose(false, true, Some(1)), Follow::Take(1));
+        assert_eq!(choose(false, false, Some(0)), Follow::Take(0));
+        // Any other tab begins a chat of its own.
+        assert_eq!(choose(false, true, None), Follow::Begin);
+    }
 
     #[test]
     fn a_chat_is_worth_coming_back_to_once_something_was_said_or_is_going_on() {

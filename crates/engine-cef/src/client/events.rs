@@ -1,4 +1,12 @@
-use std::{cell::RefCell, rc::Rc, sync::mpsc::Sender};
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::Sender,
+    },
+};
 
 use browser_core::{EngineEvent, TabId};
 use cef::RunContextMenuCallback;
@@ -6,8 +14,15 @@ use cef::RunContextMenuCallback;
 use super::permissions::Permissions;
 use crate::popups::PopupLink;
 
+/// A page's way to its window. The third part says whether the Web Store's install button says
+/// Sid's name on this page; it is shared with the page's requests (`PageRules::store_words`), which
+/// Chromium's IO thread reads.
 #[derive(Clone)]
-pub(crate) struct Events(Rc<RefCell<Target>>, crate::threats::NavigationReporter);
+pub(crate) struct Events(
+    Rc<RefCell<Target>>,
+    crate::threats::NavigationReporter,
+    Arc<AtomicBool>,
+);
 
 struct Target {
     tab: TabId,
@@ -18,9 +33,6 @@ struct Target {
     /// Set once the page is discarded: nothing it reports afterwards, its close included, is
     /// sent, since the tab is still open in the model.
     silenced: bool,
-    /// Whether the Web Store's install button says Sid's name on this page: not in a private
-    /// window, and not on a page an agent works on, which reads the Store as the Store wrote it.
-    store_words: bool,
     /// The origin a web app's window stays on, when this page belongs to one: a link to another
     /// origin that the person follows is handed to the shell instead of being followed here.
     scope: Option<String>,
@@ -45,11 +57,11 @@ impl Events {
                 permissions,
                 popups,
                 silenced: false,
-                store_words: true,
                 scope: None,
                 menu: None,
             })),
             navigation,
+            Arc::new(AtomicBool::new(true)),
         )
     }
 
@@ -62,7 +74,8 @@ impl Events {
             target.permissions.clone(),
             target.popups.clone(),
         );
-        events.0.borrow_mut().store_words = target.store_words;
+        drop(target);
+        events.set_store_words(self.store_words());
         events
     }
 
@@ -74,29 +87,32 @@ impl Events {
         popups: PopupLink,
     ) {
         self.1.retarget(tab, sender.clone());
-        let (store_words, scope) = {
-            let target = self.0.borrow();
-            (target.store_words, target.scope.clone())
-        };
+        let scope = self.0.borrow().scope.clone();
         *self.0.borrow_mut() = Target {
             tab,
             sender,
             permissions,
             popups,
             silenced: false,
-            store_words,
             scope,
             menu: None,
         };
     }
 
     /// Whether the Web Store's install button says Sid's name on this page.
+    /// Whether the Web Store's install button says Sid's name on this page: not in a private
+    /// window, and not on a page an agent works on, which reads the Store as the Store wrote it.
     pub(crate) fn store_words(&self) -> bool {
-        self.0.borrow().store_words
+        self.2.load(Ordering::Relaxed)
     }
 
     pub(crate) fn set_store_words(&self, say: bool) {
-        self.0.borrow_mut().store_words = say;
+        self.2.store(say, Ordering::Relaxed);
+    }
+
+    /// The switch of `store_words`, for the page's requests.
+    pub(crate) fn store_words_switch(&self) -> Arc<AtomicBool> {
+        self.2.clone()
     }
 
     /// The origin of the web app this page belongs to, if it does.

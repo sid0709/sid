@@ -131,6 +131,8 @@ pub(crate) struct Sidebar {
     belongs: Vec<TabId>,
     /// The chats of the window's other tabs, their runs going on out of sight.
     parked: Vec<conversations::Conversation>,
+    /// A waiting chat is swapped in for a moment (`BrowserWindow::with_chat`).
+    holding: bool,
 }
 
 impl Sidebar {
@@ -170,6 +172,7 @@ impl Sidebar {
             next_serial: 0,
             belongs: Vec::new(),
             parked: Vec::new(),
+            holding: false,
         }
     }
 

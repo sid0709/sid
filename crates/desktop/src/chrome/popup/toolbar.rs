@@ -11,6 +11,7 @@ mod panel;
 mod profile;
 mod rows;
 
+pub(crate) use extensions::can_pin;
 pub(super) use extensions::extensions;
 pub(super) use extras::{language_picker, media, reading_list, split_picker};
 pub(super) use menu::browser_menu;
@@ -136,7 +137,7 @@ pub(crate) fn placement(
         chip.center().x.to_f64() as f32
     });
     let widest = match popup {
-        Popup::Profile => 340.,
+        Popup::Profile | Popup::Extensions => 340.,
         Popup::Proxy => 320.,
         _ => 300.,
     };

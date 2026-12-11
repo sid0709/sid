@@ -214,6 +214,7 @@ impl Engine {
                     } else {
                         self.group.network.tally.clone()
                     },
+                    store_words: events.store_words_switch(),
                 },
                 self.drops.clone(),
                 #[cfg(target_os = "linux")]

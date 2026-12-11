@@ -9,6 +9,7 @@ mod popup;
 mod profile;
 mod records;
 mod store;
+pub(crate) mod store_labels;
 mod strays;
 
 pub(crate) use manager::manager_logo_script;
@@ -28,6 +29,12 @@ pub(crate) use strays::{
     set_target as set_stray_target, tick as tick_strays,
 };
 
+/// The address of a page of an extension, `chrome-extension://<id>/<path>`, for a page its manifest
+/// names (its options page); none for a path that would leave its folder.
+pub fn extension_page(id: &str, path: &str) -> Option<String> {
+    popup::popup_address(id, path)
+}
+
 impl From<records::Record> for crate::Extension {
     fn from(record: records::Record) -> Self {
         Self {
@@ -46,6 +53,9 @@ impl From<records::Record> for crate::Extension {
             has_action: record.has_action,
             popup: record.popup,
             icon: record.icon,
+            withheld: record.withheld,
+            granted_sites: record.granted_sites,
+            options: record.options,
         }
     }
 }

@@ -1,5 +1,4 @@
-use browser_core::{EngineEvent, NEW_TAB, NavigationCommand};
-use engine_cef::Viewport;
+use browser_core::{EngineEvent, NavigationCommand};
 use gpui::{Context, SharedString, Window};
 use raw_window_handle::HasWindowHandle;
 
@@ -24,6 +23,15 @@ impl BrowserWindow {
         self.sync_web_app(window, cx);
         if self.refresh_extensions(false) | self.refresh_extension_actions() {
             cx.notify();
+        }
+        // An extension was just installed: the menu of the puzzle piece opens in the window being
+        // used and names it, as Chrome's bubble does.
+        if self.extension_bar.take_announce()
+            && window.is_window_active()
+            && self.popup.is_none()
+            && !self.full_agent
+        {
+            self.toggle_popup(crate::chrome::popup::Popup::Extensions, window, cx);
         }
         self.sync_extension_popup(cx);
         #[cfg(target_os = "windows")]

@@ -51,6 +51,12 @@ impl BrowserWindow {
             i64::from(now.offset().whole_seconds()),
         );
         if digest.is_empty() {
+            self.ask_about_page(window, cx);
+            self.follow_active_chat(cx);
+            self.sidebar.say(crate::locale::t(
+                "There is no browsing history to look in yet.",
+            ));
+            cx.notify();
             return;
         }
         let preferences = self.profile.preferences.history_text.clone();
