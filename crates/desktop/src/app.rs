@@ -7,6 +7,7 @@ pub(crate) mod command_line;
 pub(crate) mod control;
 pub(crate) mod crash_reports;
 pub(crate) mod default_browser;
+pub(crate) mod hold_quit;
 pub(crate) mod media;
 pub(crate) mod notifications;
 pub(crate) mod policy;

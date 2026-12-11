@@ -1,6 +1,12 @@
 //! The Views window of one page, and how it is kept over the page.
 
-use std::{cell::Cell, io, ptr::null_mut, rc::Rc};
+use std::{
+    cell::Cell,
+    io,
+    ptr::null_mut,
+    rc::Rc,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use cef::*;
 use cocoa::{
@@ -16,6 +22,15 @@ use super::{
     ANIMATION_NONE, FULL_SCREEN_AUXILIARY, PageView, PageWindow, STYLE_BORDERLESS, STYLE_TITLED,
     Shared, WINDOW_ABOVE,
 };
+
+/// Set while Sid is about to quit after ⌘Q was held: its windows are hidden until the keys come
+/// up, and `place` would otherwise show a page again at its next call.
+static ALL_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+/// Keeps every page window see-through, or lets them show again.
+pub(crate) fn hide_all(hidden: bool) {
+    ALL_HIDDEN.store(hidden, Ordering::Relaxed);
+}
 
 /// The Views window of one page, and how it is kept over the page.
 pub(crate) struct ChromeWindow {
@@ -188,7 +203,8 @@ impl ChromeWindow {
             if !same_rect(current, frame) {
                 let _: () = msg_send![native, setFrame: frame display: YES];
             }
-            let _: () = msg_send![native, setAlphaValue: if parked { 0.0f64 } else { 1.0 }];
+            let clear = parked || ALL_HIDDEN.load(Ordering::Relaxed);
+            let _: () = msg_send![native, setAlphaValue: if clear { 0.0f64 } else { 1.0 }];
             self.parked.set(parked);
             self.pass_mouse(native);
             let host_had_key: BOOL = msg_send![host, isKeyWindow];
@@ -222,7 +238,12 @@ impl ChromeWindow {
         }
         // SAFETY: The window is CEF's and this runs on the AppKit thread.
         unsafe {
-            let _: () = msg_send![native, setAlphaValue: alpha.clamp(0.0, 1.0)];
+            let alpha = if ALL_HIDDEN.load(Ordering::Relaxed) {
+                0.0
+            } else {
+                alpha.clamp(0.0, 1.0)
+            };
+            let _: () = msg_send![native, setAlphaValue: alpha];
         }
     }
 

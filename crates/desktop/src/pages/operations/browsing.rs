@@ -130,6 +130,12 @@ impl PageSnapshot {
                 };
                 prefs.auto_check_updates = enabled;
             }
+            "hold-to-quit" => {
+                let Some(enabled) = toggle(value) else {
+                    return false;
+                };
+                prefs.quit_at_once = !enabled;
+            }
             "download-prompt"
             | "download-completion"
             | "shortcut-rows"
@@ -191,5 +197,17 @@ mod tests {
         let mut snap = snapshot(true);
         assert!(!press(&mut snap, "on"));
         assert!(!snap.preferences.auto_check_updates);
+    }
+
+    #[test]
+    fn holding_command_q_to_quit_is_on_until_turned_off() {
+        let mut snap = snapshot(false);
+        assert!(!snap.preferences.quit_at_once);
+        let off = |name: &str| if name == "value" { "off" } else { "" };
+        assert!(snap.change_browsing("hold-to-quit", &off));
+        assert!(snap.preferences.quit_at_once);
+        let on = |name: &str| if name == "value" { "on" } else { "" };
+        assert!(snap.change_browsing("hold-to-quit", &on));
+        assert!(!snap.preferences.quit_at_once);
     }
 }

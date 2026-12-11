@@ -176,6 +176,10 @@ pub(crate) fn install(cx: &mut App) {
     // Bound last: in a field of many lines these keys come before the ones above.
     cx.bind_keys(crate::address_bar::multiline_key_bindings());
     cx.on_action(|_: &Quit, cx| {
+        // ⌘Q held to quit (macOS): the hold is the question, so none is asked after it.
+        if crate::app::hold_quit::take(holds_to_quit(cx), cx) {
+            return;
+        }
         let browser = cx
             .active_window()
             .and_then(|handle| handle.downcast::<crate::window::BrowserWindow>());
@@ -208,6 +212,25 @@ pub(crate) fn install(cx: &mut App) {
     }
     cx.on_action(|_: &NewTorWindow, cx| crate::app::tor::open_window(cx));
     set_menus(cx);
+}
+
+/// Whether ⌘Q is held to quit: the choice of the profile of the window in front, else of any
+/// browser window's.
+fn holds_to_quit(cx: &mut App) -> bool {
+    let windows: Vec<_> = cx
+        .active_window()
+        .into_iter()
+        .chain(cx.windows())
+        .filter_map(|handle| handle.downcast::<crate::window::BrowserWindow>())
+        .collect();
+    windows
+        .into_iter()
+        .find_map(|window| {
+            window
+                .update(cx, |view, _, _| !view.profile.preferences.quit_at_once)
+                .ok()
+        })
+        .unwrap_or(true)
 }
 
 /// The menu bar. Set again when the person changes a shortcut, so that the keys shown beside the

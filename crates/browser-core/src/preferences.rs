@@ -106,6 +106,9 @@ pub struct BrowserPreferences {
     pub private_search_engine: Option<crate::SearchEngine>,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
+    /// ⌘Q quits at once. Off, the default: on a Mac ⌘Q is held for a moment to quit, as in
+    /// Chrome, and a quick press only shows how.
+    pub quit_at_once: bool,
     /// Sid looks for a newer release in the background, at most once a day and through the
     /// profile's proxy, and says in Settings > About that one exists. It never downloads or
     /// installs one by itself. Off until the person turns it on.
