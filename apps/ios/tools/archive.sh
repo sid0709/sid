@@ -3,13 +3,16 @@
 # paid team. Nothing leaves this Mac unless --upload is given: an upload to App Store Connect (and so to TestFlight) is
 # the owner's step, asked for each time.
 #
-#   apps/ios/tools/archive.sh            archive and export: target/ios/<version>/SID.xcarchive and SID.ipa
+#   apps/ios/tools/archive.sh            archive and export: target/ios/<version>-<build>/SID.xcarchive and SID.ipa
 #   apps/ios/tools/archive.sh --upload   archive, then export straight to App Store Connect
 #
-# Settings, from the environment (nothing secret is written anywhere):
-#   SID_IOS_TEAM          the paid team's id; else DEVELOPMENT_TEAM from Local.xcconfig
-#   SID_IOS_BUNDLE_ID     the app's bundle id (the extensions add .share and .widgets); else Local.xcconfig, else
+# Settings, from the environment (nothing secret is written anywhere). Without them the release takes Sid's own team,
+# bundle id and account server from Common.xcconfig, never from the git-ignored Local.xcconfig, which is for
+# development builds (another team, a bundle id of its own, a test server):
+#   SID_IOS_TEAM          the paid team's id; else DEVELOPMENT_TEAM in Common.xcconfig
+#   SID_IOS_BUNDLE_ID     the app's bundle id (the extensions add .share and .widgets); else SID_BUNDLE_ID in
 #                         Common.xcconfig
+#   SID_IOS_SERVER_URL    the account server the app offers; else SID_SERVER_URL in Common.xcconfig
 #   SID_IOS_CAPABILITIES  push (the default here) or browser, once Apple has granted the team the default-browser
 #                         entitlement; none only for a team without push
 #   ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID
@@ -28,15 +31,17 @@ esac
 root="$(CDPATH='' cd -- "$(dirname -- "$0")/../../.." && pwd)"
 ios="$root/apps/ios"
 setting() { sed -n "s/^$1 *= *//p" "$2" 2>/dev/null | tail -1; }
-version="$(setting MARKETING_VERSION "$ios/Common.xcconfig")"
-build="$(setting CURRENT_PROJECT_VERSION "$ios/Common.xcconfig")"
-team="${SID_IOS_TEAM:-$(setting DEVELOPMENT_TEAM "$ios/Local.xcconfig")}"
-bundle="${SID_IOS_BUNDLE_ID:-}"
+common="$ios/Common.xcconfig"
+version="$(setting MARKETING_VERSION "$common")"
+build="$(setting CURRENT_PROJECT_VERSION "$common")"
+team="${SID_IOS_TEAM:-$(setting DEVELOPMENT_TEAM "$common")}"
+bundle="${SID_IOS_BUNDLE_ID:-$(setting SID_BUNDLE_ID "$common")}"
+server="${SID_IOS_SERVER_URL:-$(setting SID_SERVER_URL "$common")}"
 capabilities="${SID_IOS_CAPABILITIES:-push}"
 out="$root/target/ios/$version-$build"
 
-if [ -z "$team" ]; then
-    echo "No team: set SID_IOS_TEAM, or DEVELOPMENT_TEAM in apps/ios/Local.xcconfig." >&2
+if [ -z "$team" ] || [ -z "$bundle" ]; then
+    echo "No team or bundle id: set SID_IOS_TEAM and SID_IOS_BUNDLE_ID, or keep them in apps/ios/Common.xcconfig." >&2
     exit 1
 fi
 auth=""
@@ -45,14 +50,14 @@ if [ -n "${ASC_KEY_PATH:-}" ]; then
     auth="-authenticationKeyPath $ASC_KEY_PATH -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
 fi
 
-echo "Sid $version ($build) for team $team, capabilities $capabilities${bundle:+, bundle id $bundle}"
+echo "Sid $version ($build) for team $team, bundle id $bundle, capabilities $capabilities"
 "$ios/prepare.sh" device
 mkdir -p "$out"
 
 # shellcheck disable=SC2086 # $auth is a list of flags
 xcodebuild archive -project "$ios/SID.xcodeproj" -scheme SID -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$out/SID.xcarchive" \
-    DEVELOPMENT_TEAM="$team" SID_CAPABILITIES="$capabilities" ${bundle:+SID_BUNDLE_ID="$bundle"} \
+    DEVELOPMENT_TEAM="$team" SID_BUNDLE_ID="$bundle" SID_SERVER_URL="$server" SID_CAPABILITIES="$capabilities" \
     -allowProvisioningUpdates $auth
 
 options="$out/ExportOptions.plist"

@@ -35,14 +35,14 @@ The Simulator builds need the Simulator library and the device builds need the d
 
 ## Signing and your own bundle id
 
-Everything builds and runs in the Simulator unsigned. A device needs a signing team, set on **every** target (`SID`, `SIDShare` and `SIDWidgets`, Signing & Capabilities), or once for all of them in a git-ignored file `apps/ios/Local.xcconfig` next to `Build.xcconfig`:
+Everything builds and runs in the Simulator unsigned. A device build signs with the team and bundle id in `Common.xcconfig`, Sid's own: the paid team `MKYG9C684S` and `org.sid.browser`. The project file pins no team, so that one setting signs every target (`SID`, `SIDShare`, `SIDWidgets` and the tests). To sign with another team, for example a free personal team, set it with a bundle id of its own in a git-ignored file `apps/ios/Local.xcconfig` next to `Build.xcconfig`:
 
 ```
 DEVELOPMENT_TEAM = ABCDE12345
 SID_BUNDLE_ID = com.example.sid
 ```
 
-`SID_BUNDLE_ID` is the app's bundle id (the share extension adds `.share`, the widgets `.widgets`). The widget target carries no team in the project file, so it signs with the team in `Local.xcconfig`. Change it when `org.sid.browser` is not yours to register.
+`SID_BUNDLE_ID` is the app's bundle id (the share extension adds `.share`, the widgets `.widgets`). A bundle id belongs to one team only, so another team needs its own: a free team that builds `org.sid.browser` keeps it from Sid's team (`docs/ios-app-store.md`, section 1). Set the team in these files, not in Xcode's Signing & Capabilities tab: Xcode writes a team picked there into the project file, where it wins over both files.
 
 `SID_CAPABILITIES`, set in the same file, says what the team may sign, and the app reads it back (`SidCapabilities`), so it never offers what its signature lacks:
 
@@ -50,7 +50,7 @@ SID_BUNDLE_ID = com.example.sid
 - `push`: `Signing/Push.entitlements`, for a paid team: a tab sent from another device arrives as a notification (see Sync);
 - `browser`: `Signing/Browser.entitlements`, once Apple has granted the team the default-browser entitlement: push too, Sid can be the default browser, and passkeys work.
 
-`Build.xcconfig` picks the entitlements file by it; a build that asks for an entitlement the team or its profile lacks fails to sign. The steps from here to the App Store (the team and bundle id to choose, the APNs key, Apple's entitlement request, the App Store Connect record, the privacy answers, icons and screenshots) are in `docs/ios-app-store.md`.
+`Build.xcconfig` picks the entitlements file by it; a build that asks for an entitlement the team or its profile lacks fails to sign. The steps from here to the App Store (the team and bundle id, the APNs key, Apple's entitlement request, the App Store Connect record, the privacy answers, icons and screenshots) are in `docs/ios-app-store.md`.
 
 For a release from CI, pass the same two settings on the command line, so that no secret is stored in the repository:
 
@@ -63,7 +63,7 @@ xcodebuild archive -project apps/ios/SID.xcodeproj -scheme SID -configuration Re
 
 Without a team the same command with `CODE_SIGNING_ALLOWED=NO` still compiles, which is what the unsigned builds do. Set the version in `Common.xcconfig` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`); the app icon is still a placeholder.
 
-`tools/archive.sh` does the whole release build: it builds the device library, archives with `SID_IOS_TEAM`, `SID_IOS_BUNDLE_ID` and `SID_IOS_CAPABILITIES` (push by default) and exports `target/ios/<version>-<build>/SID.ipa` with `Signing/ExportOptions.plist` (App Store Connect, automatic signing). It uploads nothing unless it is given `--upload`.
+`tools/archive.sh` does the whole release build: it builds the device library, archives with the team, bundle id and account server of `Common.xcconfig` (never those of `Local.xcconfig`; `SID_IOS_TEAM`, `SID_IOS_BUNDLE_ID` and `SID_IOS_SERVER_URL` set others) and `SID_IOS_CAPABILITIES` (push by default), and exports `target/ios/<version>-<build>/SID.ipa` with `Signing/ExportOptions.plist` (App Store Connect, automatic signing). It uploads nothing unless it is given `--upload`.
 
 ## Default browser
 

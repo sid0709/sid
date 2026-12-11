@@ -382,7 +382,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 500000000000000000000007 /* Build.xcconfig */;
 			buildSettings = {
-				DEVELOPMENT_TEAM = K4P3LXTCJ6;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
 			name = Debug;
@@ -391,7 +390,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 500000000000000000000007 /* Build.xcconfig */;
 			buildSettings = {
-				DEVELOPMENT_TEAM = K4P3LXTCJ6;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 			};
 			name = Release;
@@ -412,7 +410,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 500000000000000000000008 /* Share.xcconfig */;
 			buildSettings = {
-				DEVELOPMENT_TEAM = K4P3LXTCJ6;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
 			name = Debug;
@@ -421,7 +418,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 500000000000000000000008 /* Share.xcconfig */;
 			buildSettings = {
-				DEVELOPMENT_TEAM = K4P3LXTCJ6;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 			};
 			name = Release;

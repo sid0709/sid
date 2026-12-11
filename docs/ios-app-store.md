@@ -7,46 +7,97 @@ a key or a certificate, uploads, or submits is the owner's, step by step.
 
 State on 2026-12-11: the app is built for the device and the Simulator (unsigned) and a Release archive of all three
 targets builds; none of it has been run. The owner's iPhone runs development builds signed by the free personal team
-K4P3LXTCJ6 ("Omni Knight"): its profiles last 7 days and it cannot use push, entitlements or the App Store.
+K4P3LXTCJ6 ("Omni Knight"): its profiles last 7 days and it cannot use push, entitlements or the App Store. Xcode on
+the owner's Mac is signed in to that team only.
 
-## 1. Decisions (owner)
+## 1. Decisions
 
-1. **The team.** MKYG9C684S, the paid team that signs and notarizes the Mac app, is the natural one. Its Developer ID
-   certificate reads "Thomas Fowler (MKYG9C684S)", which looks like an Individual account. If so:
+Decided by the owner on 2026-12-11: Sid for iPhone ships from the paid team **MKYG9C684S** with the bundle id
+**`org.sid.browser`** (the extensions: `org.sid.browser.share`, `org.sid.browser.widgets`). Both are the defaults in
+`apps/ios/Common.xcconfig`.
+
+1. **The team.** MKYG9C684S signs and notarizes the Mac app too. Its Developer ID certificate reads "Thomas Fowler
+   (MKYG9C684S)", which looks like an Individual account. If so:
    - the App Store shows that person's name as the seller;
    - Apple's forms (the browser entitlement) and agreements are the Account Holder's, that person's, to send;
+   - only the Account Holder has Certificates, Identifiers & Profiles: an Individual team has no other members (the
+     up to 50 App Store Connect users the holder may add are not team members). So the App IDs, the APNs key and
+     Xcode's sign-in for this team are that person's; anyone else signs through an App Store Connect API key of the
+     team with the Admin role (section 2), or installs through TestFlight;
    - moving to an Organization account later (a company name as seller, needs a D-U-N-S number) means an app
      transfer.
-2. **The bundle id.** `org.sid.browser` is registered now as an Xcode-managed App ID of the free team K4P3LXTCJ6, and a
-   bundle id belongs to one team only, so the paid team may be refused it ("not available"). Either have the free team
-   give it up, or take a new one under a domain you hold, for example `com.acornapply.sid`. The extensions follow it
-   (`.share`, `.widgets`). The Mac app keeps its own; Handoff to the Mac uses the web activity type and needs no shared
-   id.
+2. **The bundle id, and the free team's hold on it.** Xcode registered `org.sid.browser`, `.share` and `.widgets` as
+   App IDs of the free team K4P3LXTCJ6 when it signed the development builds, and a bundle id belongs to one team only:
+   while that lasts, the paid team is refused them ("An App ID with Identifier ... is not available"). A personal team
+   cannot delete its App IDs (it has no Certificates, Identifiers & Profiles). Apple's engineer on the developer forums
+   (DTS, November 2026, thread 855896) recalls that an App ID "will become free once the last provisioning profile that
+   uses it expires", without being sure, and calls a new id the easiest path. So:
+   - **Build nothing more with the free team under these ids.** Each such build makes a fresh 7-day profile and keeps
+     the hold. The free team's profiles end on 2026-12-15 at 20:09 UTC (app, share; the development build on the
+     iPhone stops opening then) and on 2026-12-18 at 01:25 UTC (widgets). A free-team build before then takes an id of
+     its own in `Local.xcconfig` (section 2) and installs beside the old one as another app.
+   - **From 2026-12-18 (UTC)**, the paid team's Account Holder: developer.apple.com, Certificates, Identifiers &
+     Profiles, Identifiers, +, App IDs, App: Explicit `org.sid.browser`, with Push Notifications ticked. If Apple takes
+     it, add `org.sid.browser.share` and `org.sid.browser.widgets` the same way with nothing ticked (or let the first
+     signed build add them, section 2).
+   - **If Apple still refuses it** some days later: ask Developer Support (membership and account) to release it from
+     the personal team (forum reports from earlier years say it would not), or take a new id under a domain you hold,
+     for example `com.acornapply.sid`. Then only `SID_BUNDLE_ID` in `Common.xcconfig` and `SID_APNS_TOPIC` on the
+     server change.
+   - Delete the free team's Sid from the iPhone before the paid team's first build goes on it: iOS does not update an
+     app with one signed by another team (Xcode says the application identifier does not match), and the app's data
+     goes with it. A signed-in Sid account brings the bookmarks and tabs back.
+
+   The Mac app has the same bundle id (`crates/desktop/src/update.rs`, `BUNDLE_ID`). Its Developer ID signature needs
+   no App ID, so the free team's hold never touched it; but the Mac's passkey entitlement needs the App ID
+   (`docs/passkeys.md`), so its registration waits on the same hold. One registration of `org.sid.browser` serves
+   both apps. Handoff to the Mac uses the web activity type and needs no shared id. Because of the shared id, keep
+   the iPhone app off Apple silicon Macs (section 5).
 3. **The name on the store.** App names are unique on the App Store and "Sid" is probably taken. Keep two others ready
    (for example "Sid Browser", "Sid: Private Browser"). The name under the icon stays "Sid" (`CFBundleDisplayName`).
 
-## 2. Signing settings (owner, in the git-ignored `apps/ios/Local.xcconfig`)
+## 2. Signing settings
 
-```
-DEVELOPMENT_TEAM = MKYG9C684S
-SID_BUNDLE_ID = com.acornapply.sid
-SID_CAPABILITIES = push
-```
+`apps/ios/Common.xcconfig` carries Sid's own team and bundle id (`DEVELOPMENT_TEAM = MKYG9C684S`,
+`SID_BUNDLE_ID = org.sid.browser`), and the project file pins no team, so one setting signs all four targets. The
+git-ignored `apps/ios/Local.xcconfig` overrides them for a development setup. Set the team in these files, not in
+Xcode's Signing & Capabilities tab: Xcode writes a team picked there into the project file, where it wins over both.
+
+- **The paid team, once it holds `org.sid.browser` (section 1).** Xcode signs for it with the Account Holder's Apple
+  ID (Xcode > Settings > Accounts; today Xcode here knows only the free team). Anyone else builds from the command line
+  with the team's App Store Connect API key, if the key has the Admin role (`tools/archive.sh`, or xcodebuild with
+  `-allowProvisioningUpdates -allowProvisioningDeviceRegistration` and the key's `-authenticationKey...` flags for a
+  development build to a connected iPhone), or installs the build through TestFlight. Keep in `Local.xcconfig` only
+
+  ```
+  SID_CAPABILITIES = push
+  ```
+
+  (without the file, the build has no push). The first signed build registers any missing ids (and, from Xcode, the
+  iPhone) with the team, turns on Push Notifications for the app's id and makes the profiles.
+- **The free team, until then:** no push, 7-day builds, and an id of its own, so that the hold on `org.sid.browser`
+  can end:
+
+  ```
+  DEVELOPMENT_TEAM = K4P3LXTCJ6
+  SID_BUNDLE_ID = org.sid.browser.dev
+  ```
+
+  A `Local.xcconfig` with the free team and no `SID_BUNDLE_ID` builds `org.sid.browser` and renews the hold.
 
 `SID_CAPABILITIES` says what the team may sign (Common.xcconfig): `none` (a free team, no entitlements), `push`
 (Signing/Push.entitlements: send-tab pushes), `browser` (Signing/Browser.entitlements: push, the default browser and
 passkeys, once Apple grants the entitlement). The app reads the same setting (`SidCapabilities`) and never offers what
-its signature lacks. With automatic signing, Xcode registers the three bundle ids and turns on Push Notifications for
-the app's id the first time it signs (it needs the team's account in Xcode > Settings > Accounts, or the App Store
-Connect key given to `tools/archive.sh`).
+its signature lacks. `tools/archive.sh` signs with the paid team through Xcode's account, or through the App Store
+Connect key given to it.
 
-## 3. The APNs key, for sent tabs (owner)
+## 3. The APNs key, for sent tabs (the paid team's Account Holder)
 
 1. developer.apple.com > Certificates, Identifiers & Profiles > Keys > +: a name, tick **Apple Push Notifications
    service (APNs)**, Continue, Register, Download `AuthKey_<KEY ID>.p8`. Apple lets it be downloaded once. One key
    serves every app of the team, sandbox and production.
 2. It is a secret. It goes to the sync server only: `SID_APNS_KEY_FILE` (the file, mounted read-only),
-   `SID_APNS_KEY_ID`, `SID_APNS_TEAM_ID` (MKYG9C684S), `SID_APNS_TOPIC` (the bundle id) in the server's environment
+   `SID_APNS_KEY_ID`, `SID_APNS_TEAM_ID` (MKYG9C684S), `SID_APNS_TOPIC` (`org.sid.browser`) in the server's environment
    (`sid-server/docs/deploy.md` section 7). The sender is on sid-server's branch `feat/apns-sender`, not deployed.
 3. Do not use `sid/secrets/AuthKey_*.p8` for this: that is an App Store Connect API key (notarization, and the other
    app "HIDEA AI" uses it too). Never revoke or rotate it.
@@ -56,7 +107,8 @@ Connect key given to `tools/archive.sh`).
 Request it with Apple's form: https://developer.apple.com/contact/request/default-browser-entitlement/ (Apple's page:
 https://developer.apple.com/documentation/xcode/preparing-your-app-to-be-the-default-browser). The same form offers
 the app-installation entitlement (`com.apple.developer.browser.app-installation`, installing apps from the web where
-the law allows it); Sid does not need it.
+the law allows it); Sid does not need it. Send it once `org.sid.browser` is the paid team's (section 1): the granted
+entitlement shows on that App ID.
 
 How Sid meets Apple's criteria:
 
@@ -92,11 +144,14 @@ Default Apps > Browser App lists Sid; a passkey sign-in works on https://webauth
 
 ## 5. The App Store Connect record (owner)
 
-Apps > + > New App: iOS; the name; primary language English (U.S.), add Korean; the bundle id; SKU `sid-ios`.
+Apps > + > New App: iOS; the name; primary language English (U.S.), add Korean; the bundle id `org.sid.browser` (the
+form lists only ids the team has registered, section 1); SKU `sid-ios`.
 
 - **Category:** Utilities (browsers usually are; the app says `public.app-category.utilities`), Productivity second.
 - **Age rating:** answer that the app gives unrestricted web access; Apple then gives it its highest age band.
-- **Price:** free. **Availability:** as you like.
+- **Price:** free. **Availability:** as you like, but untick "iPhone and iPad Apps on Apple Silicon Macs" (Pricing
+  and Availability): the Mac app has the same bundle id, and macOS keys the default browser and the privacy
+  permissions by it.
 - **Privacy Policy URL (required)** and **Support URL (required):** pages to publish, for example on
   browser.acornapply.com (a draft of the policy is in section 7).
 - **Export compliance:** `SID/Info.plist` says `ITSAppUsesNonExemptEncryption = NO`. Sid also encrypts synced data
@@ -153,10 +208,12 @@ readable form; the open web the person browses is not the app's collection.
 ## 9. Archive, TestFlight, review (owner's go-ahead each time)
 
 1. `apps/ios/tools/archive.sh` builds the device library, archives with the team and capabilities, and exports
-   `target/ios/<version>-<build>/SID.ipa` for App Store Connect. Nothing is uploaded. Settings come from the
-   environment: `SID_IOS_TEAM`, `SID_IOS_BUNDLE_ID`, `SID_IOS_CAPABILITIES` (push by default), and optionally an App
-   Store Connect key (`ASC_KEY_PATH`, `ASC_KEY_ID`, `ASC_ISSUER_ID`) so that xcodebuild may register ids and make
-   profiles without Xcode's sign-in. The first run makes the distribution profiles on Apple's side: the owner's step.
+   `target/ios/<version>-<build>/SID.ipa` for App Store Connect. Nothing is uploaded. It signs with the team, bundle id
+   and account server of `Common.xcconfig`, never those of `Local.xcconfig`; the environment may set others
+   (`SID_IOS_TEAM`, `SID_IOS_BUNDLE_ID`, `SID_IOS_SERVER_URL`) and `SID_IOS_CAPABILITIES` (push by default), and
+   optionally an App Store Connect key (`ASC_KEY_PATH`, `ASC_KEY_ID`, `ASC_ISSUER_ID`) so that xcodebuild may register
+   ids and make profiles without Xcode's sign-in. The first run makes the distribution profiles on Apple's side: the
+   owner's step.
 2. `apps/ios/tools/archive.sh --upload` sends the build to App Store Connect. After Apple's processing it shows in
    TestFlight: internal testers (the team) install it at once, external testers after a beta review.
 3. Submit for review with the listing, the privacy answers and the notes above.

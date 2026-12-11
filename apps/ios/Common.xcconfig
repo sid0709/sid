@@ -1,8 +1,13 @@
-// Settings the app and its share extension have in common.
-// To sign with your own team or another bundle id, make a file `Local.xcconfig` next to this one
-// (it is ignored by git) with, for example:
+// Settings the app, its share extension, its widgets and the tests have in common.
+// The team and bundle id here are Sid's own, the ones the App Store build signs with: the paid team MKYG9C684S, which
+// also signs the Mac app, and org.sid.browser (the extensions add .share and .widgets). To sign with another team, for
+// example a free personal team, make a file `Local.xcconfig` next to this one (it is ignored by git) with that team and
+// a bundle id of its own, since a bundle id belongs to one team only. For example:
 //     DEVELOPMENT_TEAM = ABCDE12345
 //     SID_BUNDLE_ID = com.example.sid
+// Set the team here or there, not in Xcode's Signing & Capabilities tab: Xcode writes a team picked there into the
+// project file, where it wins over both files. See docs/ios-app-store.md, sections 1 and 2.
+DEVELOPMENT_TEAM = MKYG9C684S
 SID_BUNDLE_ID = org.sid.browser
 // The account server the sign-in form offers until another is typed (Info.plist SIDServerURL). The $() keeps the two
 // slashes from starting a comment; Local.xcconfig or the command line may set another, or none.
