@@ -22,6 +22,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Account credentials" => "계정 로그인 정보",
         "Account server address" => "계정 서버 주소",
         "Device name (optional)" => "기기 이름(선택)",
+        "Invite code (only if the server asks for one)" => "초대 코드(서버가 요구할 때만)",
         "Sign in" => "로그인",
         "Sign out" => "로그아웃",
         "Email address" => "이메일 주소",
@@ -77,8 +78,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "An account already uses that email address." => {
             "이미 이 이메일 주소를 사용하는 계정이 있습니다."
         }
-        "This account server is closed to new accounts." => {
-            "이 계정 서버에서는 새 계정을 만들 수 없습니다."
+        "This account server is closed to new accounts, or the invite code is wrong." => {
+            "이 계정 서버에서는 새 계정을 만들 수 없거나 초대 코드가 틀렸습니다."
         }
         "Your account’s sync storage is full." => "계정의 동기화 저장공간이 가득 찼습니다.",
         "This device was signed out. Sign in again to continue." => {
