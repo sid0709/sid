@@ -202,6 +202,7 @@ def build(config):
     env = dict(os.environ, SID_SIGN_IDENTITY=config.identity, SID_NOTARY_PROFILE=config.notary_profile,
                SID_UPDATE_PUBLIC_KEY=public, SID_CEF_DIST=config.cef_dist)
     env.pop("SID_SIGNING_LENIENT", None)  # a half-set signing setup must stop the build, not warn
+    env.update(SID_BUNDLE_TOR="1", SID_REQUIRE_TOR="1")  # a release holds Tor: a failed download stops the build
     if config.server_url:
         env["SID_SERVER_URL"] = config.server_url
     else:
@@ -245,6 +246,12 @@ def signature_problems(description, team_id):
     return problems
 
 
+def tor_binary(app):
+    """The Tor executable built into the app (Contents/Resources/tor/<version>/tor/tor), or None."""
+    found = sorted(Path(app).glob("Contents/Resources/tor/*/tor/tor"))
+    return found[0] if found and os.access(found[0], os.X_OK) else None
+
+
 def verify(config):
     """Runs every check, prints one line each, and returns the names of the ones that failed."""
     version = workspace_version()
@@ -286,6 +293,7 @@ def verify(config):
         result("the disk image carries the ticket", run(["xcrun", "stapler", "validate", dist / DMG], check=False).returncode == 0)
         with (app / "Contents/Info.plist").open("rb") as file:
             result(f"the app says it is {version}", plistlib.load(file).get("CFBundleShortVersionString") == version)
+        result("Tor is built into the app", tor_binary(app) is not None, "nothing under Contents/Resources/tor")
         symbols = run(["nm", "-gU", app / FRAMEWORK], check=False).stdout.count("sid_engine")
         result("the engine is Sid's patched CEF, not the stock one", symbols > 0, "no sid_engine symbols")
     return failed

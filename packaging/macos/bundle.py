@@ -10,8 +10,10 @@ engine go into Contents/Resources (packaging/notices.py).
 
 Tor is built into the app (Contents/Resources/tor) for Sid's Tor windows: the newest stable Tor Expert Bundle, fetched
 and checked by Sid itself (`sid --install-tor`, the same download and check as Settings > Tor Window: the Tor Project's
-list of hashes, signed by its pinned key). Without the network the app is built without it, and Settings > Tor Window
-offers the download; SID_BUNDLE_TOR=0 leaves it out on purpose.
+list of hashes, signed by its pinned key). A failed download is tried again (a dropped connection is common); if it still
+fails the app is built without Tor, and Settings > Tor Window offers the download. SID_BUNDLE_TOR=0 leaves it out on
+purpose, and SID_REQUIRE_TOR=1 (what packaging/release.py sets) turns a build without it into an error, so a release
+never goes out without it by accident.
 """
 import argparse
 import os
@@ -22,6 +24,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -33,6 +36,8 @@ import voice_privacy  # noqa: E402
 
 
 FRAMEWORK = "Chromium Embedded Framework.framework"
+TOR_ATTEMPTS = 3
+TOR_RETRY_SECONDS = 5
 ROOT = Path(__file__).resolve().parents[2]
 # ICNS PNG resource types for standard and Retina icon sizes.
 ICON_RESOURCES = (
@@ -99,16 +104,27 @@ def executable(bundle, name, binary):
 
 def install_tor(bundle, binary):
     """Builds the official Tor into the app, in Contents/Resources/tor, where Sid looks for it first. It is signed with
-    the rest of the app. Its pluggable transports are left out: Sid's Tor uses no bridges. Says whether it is in."""
+    the rest of the app. Its pluggable transports are left out: Sid's Tor uses no bridges. Says whether it is in. A
+    failed download is tried again; with SID_REQUIRE_TOR=1 a build that still has no Tor stops instead of warning."""
     if os.environ.get("SID_BUNDLE_TOR", "1") == "0":
         print("Tor: not built in (SID_BUNDLE_TOR=0)")
         return False
     folder = bundle / "Contents/Resources/tor"
-    result = subprocess.run([str(binary), "--install-tor", str(folder)], stdout=subprocess.PIPE,
-                            universal_newlines=True)
-    version = result.stdout.strip()
-    if result.returncode != 0 or not version:
+    version = ""
+    for attempt in range(1, TOR_ATTEMPTS + 1):
+        result = subprocess.run([str(binary), "--install-tor", str(folder)], stdout=subprocess.PIPE,
+                                universal_newlines=True)
+        version = result.stdout.strip() if result.returncode == 0 else ""
+        if version:
+            break
         shutil.rmtree(folder, ignore_errors=True)
+        if attempt < TOR_ATTEMPTS:
+            print(f"Tor: the download failed, trying again ({attempt}/{TOR_ATTEMPTS})", file=sys.stderr)
+            time.sleep(TOR_RETRY_SECONDS)
+    if not version:
+        if os.environ.get("SID_REQUIRE_TOR") == "1":
+            raise SystemExit("Tor was not built into the app, and SID_REQUIRE_TOR=1 says a release must hold it. "
+                             "Check the network and run the build again.")
         print("warning: Tor was not built into the app; Settings > Tor Window offers the download",
               file=sys.stderr)
         return False
