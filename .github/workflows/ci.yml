@@ -6,7 +6,7 @@ name: CI
 # check is what catches a platform-only compile break such as a `cfg` that hides one OS's code.
 #
 # `desktop` and `agent-home` need the CEF SDK and GPUI's graphics libraries, so they are built only
-# by the packaging job below (macOS on every tag; Windows and Linux are experimental there).
+# by the packaging job below, when started by hand (the macOS release is release.yml's, on a version tag).
 #
 # The packaging job works with no secret at all (an ad-hoc signed macOS app, unsigned archives) and does more
 # for each one that exists: a Developer ID certificate signs and notarizes the macOS app (docs/release.md),
@@ -16,7 +16,6 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -83,10 +82,11 @@ jobs:
 
   package:
     name: package (${{ matrix.os }})
-    # Release archives, only for a version tag or when started by hand. macOS arm64 is the one
-    # platform that has been built end to end; Windows and Linux archives are unverified, so a
-    # failure there does not stop the release.
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    # A trial build of the archives on GitHub's own runners, only when started by hand. The macOS release itself is
+    # made on the maintainer's Mac by release.yml (it has the Developer ID, the update key and the patched CEF).
+    # macOS arm64 is the one platform that has been built end to end; Windows and Linux archives are unverified,
+    # so a failure there does not stop anything.
+    if: github.event_name == 'workflow_dispatch'
     needs: [lint, test, engine, packaging]
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
