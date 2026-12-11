@@ -24,6 +24,10 @@ Decided by the owner on 2026-12-11: Sid for iPhone ships from the paid team **MK
      up to 50 App Store Connect users the holder may add are not team members). So the App IDs, the APNs key and
      Xcode's sign-in for this team are that person's; anyone else signs through an App Store Connect API key of the
      team with the Admin role (section 2), or installs through TestFlight;
+   - the Mac's passkey entitlement may be asked for only by the Account Holder of an organization's account (Apple's
+     page for `com.apple.developer.web-browser.public-key-credential`, read 2026-12-11), so the Mac app's passkeys
+     wait for an Organization account. The iPhone's default-browser entitlement, which brings the iPhone's passkeys,
+     names no such condition (section 4);
    - moving to an Organization account later (a company name as seller, needs a D-U-N-S number) means an app
      transfer.
 2. **The bundle id, and the free team's hold on it.** Xcode registered `org.sid.browser`, `.share` and `.widgets` as
@@ -132,7 +136,8 @@ A description for the form (edit as you like):
 > camera, the microphone and the location (while in use) only when a page or the person does.
 
 **Passkeys.** Apple's separate passkey entitlement (`com.apple.developer.web-browser.public-key-credential`, form
-"macOS Browsers Passkeys") exists for macOS and Mac Catalyst only. For an iOS browser an Apple engineer wrote on the
+"macOS Browsers Passkeys") exists for macOS and Mac Catalyst only, and only an organization's Account Holder may ask
+for it. For an iOS browser an Apple engineer wrote on the
 developer forums that the default-browser entitlement is all it needs: WKWebView then answers WebAuthn (passkeys and
 security keys) for any site. So there is nothing more to ask for the iPhone. Developers have also reported that on iOS
 26.2 non-Safari browsers saw `isUserVerifyingPlatformAuthenticatorAvailable()` answer false; test on the iOS of the day.
