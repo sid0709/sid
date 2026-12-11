@@ -65,7 +65,12 @@ impl BrowserWindow {
     }
 
     /// Sends a task that waited for a model key.
-    pub(super) fn start_waiting_task(&mut self, task: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn start_waiting_task(
+        &mut self,
+        task: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.follow_active_chat(cx);
         if self.sidebar.has_run() || self.full_run.is_some() {
             return;
@@ -80,7 +85,12 @@ impl BrowserWindow {
 
     /// Begins a run of `text` in the tab, or says in the chat why it cannot. Whether the chat
     /// took the task.
-    pub(super) fn begin_agent_run(&mut self, tab: TabId, text: String, cx: &mut Context<Self>) -> bool {
+    pub(super) fn begin_agent_run(
+        &mut self,
+        tab: TabId,
+        text: String,
+        cx: &mut Context<Self>,
+    ) -> bool {
         self.dismiss_popup();
         self.sidebar.history_open = false;
         let occupied = self.background_run_owns(tab);
@@ -231,7 +241,10 @@ mod history_tests {
             history_question("@history the recipe I saw last week"),
             Some("the recipe I saw last week")
         );
-        assert_eq!(history_question("@History  지난주에 본 글"), Some("지난주에 본 글"));
+        assert_eq!(
+            history_question("@History  지난주에 본 글"),
+            Some("지난주에 본 글")
+        );
         assert_eq!(history_question("@history"), Some(""));
         assert_eq!(history_question("@historyless claim"), None);
         assert_eq!(history_question("Tell me the history of Rome"), None);

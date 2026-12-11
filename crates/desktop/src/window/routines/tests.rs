@@ -86,9 +86,8 @@ fn after_a_failure_the_prompt_says_where_it_stopped_and_lists_what_is_left() {
 
 #[test]
 fn the_prompt_is_in_korean_for_every_part_of_it() {
-    let (prompt, missing) = crate::locale::testing::drawn_in(true, || {
-        routine_prompt(&routine(), 1, Some("failed"))
-    });
+    let (prompt, missing) =
+        crate::locale::testing::drawn_in(true, || routine_prompt(&routine(), 1, Some("failed")));
     assert!(missing.is_empty(), "no Korean for: {missing:?}");
     assert!(!prompt.contains("Do these steps"), "{prompt}");
     assert!(prompt.contains("Pay now"), "{prompt}");

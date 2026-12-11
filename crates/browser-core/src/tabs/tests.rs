@@ -316,5 +316,11 @@ fn a_group_is_one_run_of_tabs_and_a_tab_opened_from_it_joins_it() {
     assert_eq!(tabs.group_ids("Trip"), [first, opened, last]);
     // One opened from a tab of no group stays out of groups.
     let plain = tabs.open_after(between, "https://e.example/".into());
-    assert!(tabs.iter().find(|tab| tab.id == plain).unwrap().group.is_none());
+    assert!(
+        tabs.iter()
+            .find(|tab| tab.id == plain)
+            .unwrap()
+            .group
+            .is_none()
+    );
 }

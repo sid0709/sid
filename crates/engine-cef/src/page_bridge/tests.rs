@@ -94,9 +94,7 @@ fn a_sign_in_parses_keeps_only_https_and_hides_its_password() {
             field: FillField::Card
         }
     );
-    assert!(
-        serde_json::from_str::<PageEvent>(r#"{"kind":"fillfield","field":"vault"}"#).is_err()
-    );
+    assert!(serde_json::from_str::<PageEvent>(r#"{"kind":"fillfield","field":"vault"}"#).is_err());
 }
 
 #[test]

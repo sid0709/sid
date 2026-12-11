@@ -356,7 +356,10 @@ impl BrowserWindow {
                     || self.sidebar.owns_tab(id)
                     || self.sidebar.research_owns(id)
                     || self.full_run.as_ref().is_some_and(|run| run.owns(id))
-                    || self.full_run.as_ref().is_some_and(|run| run.research_owns(id))
+                    || self
+                        .full_run
+                        .as_ref()
+                        .is_some_and(|run| run.research_owns(id))
                     || self
                         .tabs
                         .iter()

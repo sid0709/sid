@@ -252,8 +252,7 @@ fn an_export_comes_back_through_an_import_into_a_folder_of_its_own() {
 fn a_file_that_is_no_bookmarks_file_changes_nothing() {
     let folder = tempfile::tempdir().unwrap();
     let library = library_in(folder.path());
-    let result =
-        library.import_bookmarks_html("<html><body>Hi</body></html>".into(), "x".into());
+    let result = library.import_bookmarks_html("<html><body>Hi</body></html>".into(), "x".into());
     assert_eq!((result.found, result.added), (0, 0));
     assert!(library.bookmarks().is_empty());
     let big = " ".repeat(LARGEST_FILE + 1);

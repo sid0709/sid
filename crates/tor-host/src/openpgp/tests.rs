@@ -72,9 +72,7 @@ fn a_key_that_is_not_the_pinned_one_is_refused_however_well_it_signs() {
         Err(Error::WrongKey(_))
     ));
     // The right key block with a signature of the other key's making does not verify.
-    assert!(
-        verify_detached(KEY, &SHA512.replace('A', "B"), DATA, &fingerprint(), SOON).is_err()
-    );
+    assert!(verify_detached(KEY, &SHA512.replace('A', "B"), DATA, &fingerprint(), SOON).is_err());
 }
 
 #[test]

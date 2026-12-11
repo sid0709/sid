@@ -105,7 +105,9 @@ impl BrowserWindow {
         true
     }
 
-    pub(in crate::window) fn scheduled_run_views(&self) -> impl Iterator<Item = ScheduledRunView<'_>> {
+    pub(in crate::window) fn scheduled_run_views(
+        &self,
+    ) -> impl Iterator<Item = ScheduledRunView<'_>> {
         self.runs.scheduled.iter().map(|run| ScheduledRunView {
             tab: run.tab,
             title: &run.title,
@@ -173,7 +175,11 @@ impl BrowserWindow {
     }
 
     /// Carries the run on: what the person decided, what the run asks, what it reports.
-    pub(in crate::window) fn poll_scheduled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::window) fn poll_scheduled(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(profile) = self.profile_id else {
             return;
         };

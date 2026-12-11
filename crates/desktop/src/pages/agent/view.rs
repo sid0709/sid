@@ -35,7 +35,12 @@ pub(super) struct CatalogSummary {
 }
 
 impl AgentView {
-    pub(in crate::pages) fn read(hub: &AgentHub, running: bool, show_panel: bool, incognito: bool) -> Self {
+    pub(in crate::pages) fn read(
+        hub: &AgentHub,
+        running: bool,
+        show_panel: bool,
+        incognito: bool,
+    ) -> Self {
         let keys = hub.keys();
         let kept = KeyProvider::ALL
             .into_iter()

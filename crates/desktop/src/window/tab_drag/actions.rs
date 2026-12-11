@@ -41,7 +41,12 @@ impl BrowserWindow {
     }
 
     /// A press on a tab: the start of a click or of a drag.
-    pub(in crate::window) fn note_press(&mut self, tab: TabId, at: Point<Pixels>, in_selection: bool) {
+    pub(in crate::window) fn note_press(
+        &mut self,
+        tab: TabId,
+        at: Point<Pixels>,
+        in_selection: bool,
+    ) {
         // A drag that was never let go of, by a release this window did not see, ends here.
         self.tab_drag.active = None;
         self.tab_drag.remote = None;

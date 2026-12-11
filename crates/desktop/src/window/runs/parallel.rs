@@ -99,7 +99,11 @@ impl BrowserWindow {
         cx.notify();
     }
 
-    pub(in crate::window) fn park_parallel_runs(&mut self, window: &Window, shown: &[Option<TabId>]) {
+    pub(in crate::window) fn park_parallel_runs(
+        &mut self,
+        window: &Window,
+        shown: &[Option<TabId>],
+    ) {
         if self.runs.active.is_empty() {
             return;
         }
@@ -199,7 +203,13 @@ impl BrowserWindow {
         }
     }
 
-    pub(super) fn answer_parallel_run(&mut self, tab: TabId, id: u64, allow: bool, cx: &mut Context<Self>) {
+    pub(super) fn answer_parallel_run(
+        &mut self,
+        tab: TabId,
+        id: u64,
+        allow: bool,
+        cx: &mut Context<Self>,
+    ) {
         let address = self
             .tabs
             .iter()

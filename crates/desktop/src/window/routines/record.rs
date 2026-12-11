@@ -163,7 +163,11 @@ impl BrowserWindow {
 }
 
 /// The recording's loop: asks the page for what it saw until the recording is over.
-pub(super) async fn record(view: WeakEntity<BrowserWindow>, tab: TabId, cx: &mut AsyncWindowContext) {
+pub(super) async fn record(
+    view: WeakEntity<BrowserWindow>,
+    tab: TabId,
+    cx: &mut AsyncWindowContext,
+) {
     let labels = json!({ "recording": t("Recording steps"), "stop": t("Stop") });
     loop {
         Timer::after(POLL).await;

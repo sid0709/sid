@@ -53,18 +53,18 @@ use super::{
     session::{FAILED, Failure, NOT_REACHABLE, Session, TIMEOUT, USAGE},
 };
 
+use self::{
+    folder::Folder,
+    process::{SIGNAL, catch_signals, run_command, stop},
+    ready::{Ready, await_ready, log_tail},
+    report::{ready_json, say_ready},
+};
 pub(crate) use self::{
     options::{Options, parse},
     plan::Plan,
     process::process_exists,
     quit::quit,
     run::run,
-};
-use self::{
-    folder::Folder,
-    process::{SIGNAL, catch_signals, run_command, stop},
-    ready::{Ready, await_ready, log_tail},
-    report::{ready_json, say_ready},
 };
 #[cfg(test)]
 use self::{

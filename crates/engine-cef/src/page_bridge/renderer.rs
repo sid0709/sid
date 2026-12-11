@@ -12,8 +12,7 @@ const SCRIPT: &str = include_str!("../page_bridge.js");
 /// page's scripts; the script removes the global so the page cannot call it directly.
 pub(crate) fn install(frame: &Frame, context: &V8Context) {
     let address = CefString::from(&frame.url()).to_string();
-    if frame.is_main() != 1
-        || !(address.starts_with("http://") || address.starts_with("https://"))
+    if frame.is_main() != 1 || !(address.starts_with("http://") || address.starts_with("https://"))
     {
         return;
     }

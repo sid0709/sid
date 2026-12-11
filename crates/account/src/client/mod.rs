@@ -203,8 +203,6 @@ fn registration(
     }
 }
 
-
-
 /// A short-lived access token for another service.
 #[derive(Clone)]
 pub struct SessionTokensView {

@@ -28,13 +28,17 @@ pub(crate) fn meaning(step: usize) -> &'static str {
         0 => "Sid's Tor is reaching a first relay of the Tor network.",
         1 => "Tor is downloading the signed list of the network's relays.",
         2 => "Tor is reading what each relay offers, so that it can choose among them.",
-        _ => "Tor is building an encrypted path through three relays. Sites will see the last relay's address, not yours.",
+        _ => {
+            "Tor is building an encrypted path through three relays. Sites will see the last relay's address, not yours."
+        }
     })
 }
 
 /// What being connected means, in a sentence.
 pub(crate) fn connected_meaning() -> &'static str {
-    t("Each page this window opens goes through three Tor relays, and sites see the last one's address, not yours.")
+    t(
+        "Each page this window opens goes through three Tor relays, and sites see the last one's address, not yours.",
+    )
 }
 
 #[cfg(test)]

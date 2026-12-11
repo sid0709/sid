@@ -30,12 +30,12 @@ use maths::Placed;
 use super::{BrowserWindow, screen};
 use crate::chrome::tabs::{DraggedTab, DraggingTab};
 
-use super::drag;
-pub(crate) use self::rects::TabRects;
-pub(super) use self::finish::new_window_origin;
-use self::finish::forget_remote;
 #[cfg(test)]
 use self::aim::scroll_down_by;
+use self::finish::forget_remote;
+pub(super) use self::finish::new_window_origin;
+pub(crate) use self::rects::TabRects;
+use super::drag;
 
 /// How often a strip scrolls while a tab is held at its end.
 const TICK: Duration = Duration::from_millis(16);

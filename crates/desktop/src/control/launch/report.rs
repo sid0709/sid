@@ -1,7 +1,13 @@
 use super::*;
 
 /// How to reach the Sid that is up, as one object.
-pub(super) fn ready_json(plan: &Plan, pid: u32, ready: &Ready, folder_goes: bool, detached: bool) -> Value {
+pub(super) fn ready_json(
+    plan: &Plan,
+    pid: u32,
+    ready: &Ready,
+    folder_goes: bool,
+    detached: bool,
+) -> Value {
     let mut env = serde_json::Map::new();
     env.insert(
         "SID_DATA_DIR".into(),

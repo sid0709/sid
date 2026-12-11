@@ -108,7 +108,10 @@ pub(crate) fn install_into(folder: Option<&Path>) -> u8 {
         return 2;
     };
     let Some(target) = release::Target::current() else {
-        eprintln!("sid: {}", t("The Tor Project makes no bundle for this computer."));
+        eprintln!(
+            "sid: {}",
+            t("The Tor Project makes no bundle for this computer.")
+        );
         return 1;
     };
     let (send, notes) = mpsc::channel();

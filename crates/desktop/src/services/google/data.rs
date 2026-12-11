@@ -245,7 +245,11 @@ mod tests {
     /// were more. What says a read is partial comes before the messages.
     #[test]
     fn a_read_that_is_partial_says_so_before_the_messages() {
-        let read = vec![Ok("one".to_owned()), Err("HTTP 429".to_owned()), Ok("three".to_owned())];
+        let read = vec![
+            Ok("one".to_owned()),
+            Err("HTTP 429".to_owned()),
+            Ok("three".to_owned()),
+        ];
         let list = json!({ "nextPageToken": "next" });
         let text = gmail_text(&list, read).unwrap();
         assert_eq!(
@@ -253,10 +257,20 @@ mod tests {
             "Only the 500 newest inbox messages were read; there are more.\n\n1 of 3 messages could not be read (HTTP 429).\n\none\n\nthree"
         );
         // A complete read is the messages, and one that read none is the error of the first.
-        assert_eq!(gmail_text(&json!({}), vec![Ok("one".into())]).unwrap(), "one");
-        assert_eq!(gmail_text(&json!({}), Vec::new()).unwrap(), "No recent messages.");
         assert_eq!(
-            gmail_text(&json!({}), vec![Err("HTTP 401".into()), Err("HTTP 500".into())]).unwrap_err(),
+            gmail_text(&json!({}), vec![Ok("one".into())]).unwrap(),
+            "one"
+        );
+        assert_eq!(
+            gmail_text(&json!({}), Vec::new()).unwrap(),
+            "No recent messages."
+        );
+        assert_eq!(
+            gmail_text(
+                &json!({}),
+                vec![Err("HTTP 401".into()), Err("HTTP 500".into())]
+            )
+            .unwrap_err(),
             "HTTP 401"
         );
     }
@@ -271,7 +285,10 @@ mod tests {
             calendar_text(&calendar),
             "2026-12-09T09:00:00+09:00 · Stand-up\n2026-12-10 · Untitled event"
         );
-        assert_eq!(calendar_text(&json!({ "items": [] })), "No upcoming events.");
+        assert_eq!(
+            calendar_text(&json!({ "items": [] })),
+            "No upcoming events."
+        );
         let more = json!({ "items": [{ "start": { "date": "2026-12-10" }, "summary": "A" }], "nextPageToken": "t" });
         assert_eq!(
             calendar_text(&more),

@@ -13,7 +13,11 @@ pub(crate) struct Plan {
 }
 
 impl Plan {
-    pub(super) fn new(options: &Options, program: PathBuf, folder: &Folder) -> Result<Self, Failure> {
+    pub(super) fn new(
+        options: &Options,
+        program: PathBuf,
+        folder: &Folder,
+    ) -> Result<Self, Failure> {
         let cdp_port = match options.cdp {
             None => None,
             // A port that something answers on already would give DevTools' answer of another

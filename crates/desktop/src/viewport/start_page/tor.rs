@@ -85,7 +85,9 @@ pub(super) fn render(palette: StartPalette, cx: &Context<BrowserWindow>) -> Div 
             .text_size(px(13.))
             .border_1()
             .border_color(rgba((ACCENT << 8) | 0x99))
-            .when(strong, |button| button.bg(rgb(ACCENT)).text_color(rgb(GROUND)))
+            .when(strong, |button| {
+                button.bg(rgb(ACCENT)).text_color(rgb(GROUND))
+            })
             .when(!strong, |button| {
                 button.hover(move |style| style.bg(rgba((ACCENT << 8) | 0x22)))
             })

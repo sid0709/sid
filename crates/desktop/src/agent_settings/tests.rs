@@ -20,8 +20,7 @@ fn changes_are_counted_and_reach_the_disk() {
 fn a_chosen_plan_carries_the_agent_unless_a_server_of_their_own_is_set() {
     let temp = tempfile::tempdir().unwrap();
     let hub = AgentHub::start(temp.path(), AgentSettings::default()).unwrap();
-    let carried_by =
-        |hub: &AgentHub| hub.provider().ok().and_then(|found| found.subscription());
+    let carried_by = |hub: &AgentHub| hub.provider().ok().and_then(|found| found.subscription());
     assert_eq!(carried_by(&hub), None, "no plan is chosen");
     hub.change(|settings| settings.subscription = "claude".into());
     assert_eq!(carried_by(&hub), Some(Subscription::Claude));

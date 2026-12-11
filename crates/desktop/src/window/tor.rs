@@ -98,17 +98,13 @@ impl BrowserWindow {
             Status::Connecting { percent, .. } => {
                 let step = stage::step(*percent);
                 (
-                    phrase(
-                        "Step {} of 4: {}",
-                        &[&(step + 1), &t(stage::STEPS[step])],
-                    ),
+                    phrase("Step {} of 4: {}", &[&(step + 1), &t(stage::STEPS[step])]),
                     0xc9b8e8,
                 )
             }
             Status::Failed(why) => (why.lines().next().unwrap_or_default().to_owned(), BAD),
-            Status::Ready => check_line(&view.check).unwrap_or_else(|| {
-                (stage::connected_meaning().to_owned(), 0xc9b8e8)
-            }),
+            Status::Ready => check_line(&view.check)
+                .unwrap_or_else(|| (stage::connected_meaning().to_owned(), 0xc9b8e8)),
             Status::Off | Status::Starting => (
                 t("Nothing this window loads leaves your computer until Tor is connected.")
                     .to_owned(),
@@ -222,8 +218,12 @@ mod tests {
         assert!(shows_tor_settings("sid://settings/tor"));
         assert!(shows_tor_settings("sid://settings/tor#status"));
         assert!(!shows_tor_settings("sid://settings/torrent"));
-        assert!(!shows_tor_settings("sid://settings/apply/tor-install?back=tor"));
-        assert!(!shows_tor_settings("https://example.com/sid://settings/tor"));
+        assert!(!shows_tor_settings(
+            "sid://settings/apply/tor-install?back=tor"
+        ));
+        assert!(!shows_tor_settings(
+            "https://example.com/sid://settings/tor"
+        ));
     }
 
     #[test]
@@ -239,6 +239,9 @@ mod tests {
         let (said, color) = check_line(&Check::Through("185.220.101.4".into())).unwrap();
         assert!(said.contains("185.220.101.4"), "{said}");
         assert_eq!(color, GOOD);
-        assert_eq!(check_line(&Check::NotThrough(String::new())).unwrap().1, BAD);
+        assert_eq!(
+            check_line(&Check::NotThrough(String::new())).unwrap().1,
+            BAD
+        );
     }
 }

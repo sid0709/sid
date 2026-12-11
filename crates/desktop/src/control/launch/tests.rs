@@ -62,7 +62,10 @@ pub(super) fn command(script: &str) -> Vec<OsString> {
 
 /// Sid's control socket, which comes up a moment after the process starts: a launch looks
 /// for a Sid that is there already before it starts one. The server arrives on the channel.
-pub(super) fn fake_app_soon(path: PathBuf, tabs: u64) -> mpsc::Receiver<(Server, mpsc::Receiver<String>)> {
+pub(super) fn fake_app_soon(
+    path: PathBuf,
+    tabs: u64,
+) -> mpsc::Receiver<(Server, mpsc::Receiver<String>)> {
     let (sent, received) = mpsc::channel();
     thread::spawn(move || {
         thread::sleep(Duration::from_millis(300));

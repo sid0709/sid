@@ -82,7 +82,12 @@ pub(super) fn archive_name(os: &str, arch: &str) -> Option<String> {
 }
 
 /// A small file of the release, called `what` in the messages, of at most `limit` bytes.
-pub(super) fn read_bytes(agent: &ureq::Agent, url: &str, limit: u64, what: &str) -> Result<Vec<u8>, String> {
+pub(super) fn read_bytes(
+    agent: &ureq::Agent,
+    url: &str,
+    limit: u64,
+    what: &str,
+) -> Result<Vec<u8>, String> {
     let mut response = get(agent, url, Some(SMALL_FILE_TIME))
         .call()
         .map_err(|_| format!("Could not download the {what}."))?;

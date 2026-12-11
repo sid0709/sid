@@ -28,7 +28,11 @@ impl MobileAccount {
         Ok(answer)
     }
 
-    pub(super) fn install(&self, guard: &mut Option<Device>, account: Account) -> Result<(), SyncError> {
+    pub(super) fn install(
+        &self,
+        guard: &mut Option<Device>,
+        account: Account,
+    ) -> Result<(), SyncError> {
         let state = account.session_state().ok_or(SyncError::NotSignedIn)?;
         *lock(&self.projection) = Projection {
             account: MobileAccountView {

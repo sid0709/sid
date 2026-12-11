@@ -14,9 +14,9 @@ mod address;
 mod list;
 mod lookup;
 mod model;
-mod warning;
 #[cfg(test)]
 mod tests;
+mod warning;
 
 pub use address::*;
 pub use list::*;

@@ -25,7 +25,11 @@ pub(super) fn group_menu(browser: &BrowserWindow, id: TabId) -> Vec<Entry> {
             view.new_tab_after(last, window, cx)
         }),
         Entry::item(
-            if collapsed { "Expand Group" } else { "Collapse Group" },
+            if collapsed {
+                "Expand Group"
+            } else {
+                "Collapse Group"
+            },
             move |view, window, cx| {
                 view.tabs.toggle_group(&toggled);
                 view.close_popup(window, cx);

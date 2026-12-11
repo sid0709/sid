@@ -95,9 +95,7 @@ pub(super) fn write_files(data: &Path, exe: &Path, icons: &[IconFile<'_>]) -> Re
     let path = exe
         .to_str()
         .filter(|path| !path.chars().any(char::is_control))
-        .ok_or_else(|| {
-            Error::Invalid("Sid's installation path cannot be registered.".into())
-        })?;
+        .ok_or_else(|| Error::Invalid("Sid's installation path cannot be registered.".into()))?;
     for icon in icons {
         let folder = data.join(format!("icons/hicolor/{0}x{0}/apps", icon.size));
         write_atomically(&folder, &format!("{}.png", crate::APP_ID), icon.png)?;

@@ -79,7 +79,10 @@ mod mac {
             .flatten()
             .map(|entry| entry.path())
             .filter(|path| path.is_file())
-            .filter(|path| path.extension().is_some_and(|extension| extension == "dylib"))
+            .filter(|path| {
+                path.extension()
+                    .is_some_and(|extension| extension == "dylib")
+            })
             .collect();
         found.sort();
         found

@@ -319,10 +319,16 @@ mod tests {
         assert_eq!(error.kind, ErrorKind::ContextWindow, "{error}");
         assert!(!error.is_retryable());
         let api = r#"{"type":"result","is_error":true,"api_error_status":400,"result":"API Error: 400 {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 215000 tokens > 200000 maximum\"}}"}"#;
-        assert_eq!(reply(&done(api, "", true)).err().unwrap().kind, ErrorKind::ContextWindow);
+        assert_eq!(
+            reply(&done(api, "", true)).err().unwrap().kind,
+            ErrorKind::ContextWindow
+        );
         // A refusal for another reason, and a plan's limit, are what they were.
         let other = r#"{"type":"result","is_error":true,"api_error_status":400,"result":"Invalid request"}"#;
-        assert_eq!(reply(&done(other, "", true)).err().unwrap().kind, ErrorKind::BadRequest);
+        assert_eq!(
+            reply(&done(other, "", true)).err().unwrap().kind,
+            ErrorKind::BadRequest
+        );
     }
 
     #[test]

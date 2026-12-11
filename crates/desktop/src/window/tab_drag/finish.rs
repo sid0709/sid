@@ -80,7 +80,10 @@ impl BrowserWindow {
 }
 
 /// The other window stops showing where tabs dragged from this one would land.
-pub(super) fn forget_remote(over: Option<WindowHandle<BrowserWindow>>, cx: &mut Context<BrowserWindow>) {
+pub(super) fn forget_remote(
+    over: Option<WindowHandle<BrowserWindow>>,
+    cx: &mut Context<BrowserWindow>,
+) {
     if let Some(handle) = over {
         let _ = handle.update(cx, |browser, _, cx| {
             browser.tab_drag.remote = None;

@@ -5,21 +5,21 @@
 //! errors. The store owns persistence and the local change log, which doubles as the offline queue: a change stays
 //! in `changes_since` until a push succeeded, however many times the network failed in between.
 
-mod memory;
-mod runner;
 mod engine;
+mod memory;
 mod report;
+mod runner;
 
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-pub use memory::MemoryStore;
-pub use runner::{RunnerHandle, RunnerOptions, SyncRunner};
-pub use engine::{DEFAULT_COLLECTIONS, SyncEngine};
-pub use report::{CollectionReport, SyncReport};
 #[cfg(test)]
 use engine::chunks;
+pub use engine::{DEFAULT_COLLECTIONS, SyncEngine};
+pub use memory::MemoryStore;
+pub use report::{CollectionReport, SyncReport};
+pub use runner::{RunnerHandle, RunnerOptions, SyncRunner};
 
 use crate::{
     client::Account,
