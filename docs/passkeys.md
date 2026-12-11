@@ -31,14 +31,22 @@ part of this.
 
 The entitlement is restricted. Apple grants it to a team on request, through its own form.
 
-- **Who files it:** the Account Holder of the Apple Developer team that signs Sid (team `MKYG9C684S`). Developers on
-  Apple's forums report that other roles get "Your account can't access this page" on the form. That is a forum
-  report, not something Apple's pages say.
-- **Where:** Apple's documentation page for the entitlement links the form, "Request the macOS Web Browser Public Key
-  Credential Entitlement":
+- **Who files it:** Apple's page for the entitlement (opened 12-11) says the request is made by the Account Holder of
+  an **organization's** Apple Developer account. Team `MKYG9C684S` signs as a person ("Developer ID Application: Thomas
+  Fowler"), which is what an Individual membership's certificate says, so as it stands it cannot ask. It first needs
+  an Organization membership: a legal entity with a D-U-N-S number, enrolled as an organization, or the Individual
+  membership converted through Apple Developer Program Support. Its certificates then carry the organization's name.
+  Until then Sid stays at a phone or a security key for passkeys. (The iPhone's default-browser entitlement has no
+  such condition, `docs/ios-app-store.md`.)
+- **Apple's criteria, which Sid meets:** the app lists the `http` and `https` schemes in its Info.plist
+  (`packaging/macos/bundle.py`, `CFBundleURLTypes`); at launch it offers a field to enter an address (the address bar
+  and the start page's box); and it goes straight to an address it is given and draws the page there. A Safe Browsing
+  warning for a dangerous page is allowed.
+- **Where:** Apple's documentation page for the entitlement links the request form, "macOS Browsers Passkeys":
   <https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.web-browser.public-key-credential>
-  The iPhone session reported the form's own address as
-  <https://developer.apple.com/contact/request/macos-browsers-passkeys/> (12-11; not opened from here).
+  (the iPhone session reported the form itself at
+  <https://developer.apple.com/contact/request/macos-browsers-passkeys/>). Apple reviews each request against its
+  criteria and, once it accepts one, adds the entitlement to the account as a managed capability.
 - **First:** register the App ID if it is not there yet: Certificates, Identifiers & Profiles > Identifiers > + > App
   IDs > App, platform macOS, Bundle ID **explicit** `org.sid.browser`, description "Sid".
 - **Not before about 2026-12-18 01:25 UTC:** the free personal team `K4P3LXTCJ6` holds `org.sid.browser` (and its
