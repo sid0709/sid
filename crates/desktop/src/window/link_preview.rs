@@ -1,5 +1,6 @@
-//! Preview Link, in a link's menu: the link opens beside the page as a preview, with a bar
-//! that keeps it as a tab or closes it. The page the person was on stays where it was.
+//! Preview Link, in a link's menu, or a link held pressed or clicked with Shift and Option: the
+//! link opens beside the page as a preview, with a bar that keeps it as a tab or closes it. The
+//! page the person was on stays where it was.
 
 use browser_core::{TabId, web_address};
 use gpui::{Context, Div, Window, div, prelude::*, px, rgb};
@@ -33,6 +34,27 @@ impl BrowserWindow {
         self.open_split(active, address, window, cx);
         self.link_preview = self.tabs.split_partner(active);
         cx.notify();
+    }
+
+    /// A link the person held pressed, or clicked with Shift and Option, on a page that is shown:
+    /// it is previewed as Preview Link in its menu does. The pages are told whether to watch for
+    /// this (`poll_gestures`); a page out of sight has nothing to preview beside.
+    pub(super) fn peek_link(
+        &mut self,
+        tab: TabId,
+        address: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let front = self.tabs.active().is_some_and(|active| active.id == tab);
+        let shown = front || self.visible_split_partner() == Some(tab);
+        if !self.profile.preferences.gestures.peek_links || self.full_agent || !shown {
+            return;
+        }
+        if !front && self.tabs.activate(tab) {
+            self.selection_changed(window, cx);
+        }
+        self.preview_link(address, window, cx);
     }
 
     /// Drops the preview mark of a tab that closed.

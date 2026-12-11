@@ -8,6 +8,7 @@ mod devtools;
 mod downloads;
 mod extension_menu;
 mod fingerprint;
+mod gestures;
 mod history_text;
 mod ip_protection;
 mod panel;
@@ -350,7 +351,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| extension_menu::word(english))
                 .or_else(|| send_tab_fill::word(english))
                 .or_else(|| copy_and_time::word(english))
-                .or_else(|| downloads::word(english));
+                .or_else(|| downloads::word(english))
+                .or_else(|| gestures::word(english));
         }
     })
 }

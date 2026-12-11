@@ -443,6 +443,7 @@ impl BrowserWindow {
                 PageEvent::Gesture { phase, far, points } => {
                     self.gesture_event(tab, &phase, far, &points, gpui_window, cx)
                 }
+                PageEvent::Peek { address } => self.peek_link(tab, address, gpui_window, cx),
             }
         }
         // The media button goes when the last page with media does; its menu goes with it.

@@ -1,5 +1,6 @@
 //! Settings > Mouse Gestures: the switch (off until turned on), how far a drag must go, and what
-//! each gesture does. A plain right click still opens the page menu.
+//! each gesture does. A plain right click still opens the page menu. Below them, links held to
+//! preview them (on until turned off), which is not a right-button gesture.
 
 use browser_core::{
     GESTURE_MAX_THRESHOLD, GESTURE_MIN_THRESHOLD, GestureAction, GestureDirection, gesture_patterns,
@@ -12,13 +13,27 @@ const BACK: &str = "gestures";
 
 pub(super) fn page(snap: &PageSnapshot) -> String {
     let gestures = &snap.preferences.gestures;
-    let switch = card(&row(
+    let gestures_switch = card(&row(
         "Mouse gestures",
         "Hold the right mouse button and drag the mouse to go back, forward, or open and close a tab. A plain right click still opens the page menu. The page shows the path of the mouse while you drag.",
         &switch("gestures-enabled", BACK, "Mouse gestures", gestures.enabled),
     ));
+    let peek = card(&row(
+        "Preview links by holding them",
+        if cfg!(target_os = "macos") {
+            "Press and hold a link for a moment, or click it with Shift and Option, to see it beside the page without leaving it. Preview Link in a link’s menu does the same."
+        } else {
+            "Press and hold a link for a moment, or click it with Shift and Alt, to see it beside the page without leaving it. Preview Link in a link’s menu does the same."
+        },
+        &switch(
+            "peek-links",
+            BACK,
+            "Preview links by holding them",
+            gestures.peek_links,
+        ),
+    ));
     if !gestures.enabled {
-        return switch;
+        return gestures_switch + &peek;
     }
     let distance = card(&row(
         "Drag distance",
@@ -66,7 +81,7 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
                 &submit("gestures-reset", "reset", BACK, "Reset"),
             )),
     );
-    switch + &distance + &map
+    gestures_switch + &distance + &map + &peek
 }
 
 /// The list of what a gesture can do; it is sent as it is chosen.
@@ -130,5 +145,19 @@ mod tests {
         assert!(missing.is_empty(), "no Korean for: {missing:?}");
         assert!(html.contains("마우스 제스처"), "{html}");
         assert!(html.contains("뒤로"), "{html}");
+    }
+
+    #[test]
+    fn holding_a_link_to_preview_it_is_on_and_shown_whether_gestures_are_on_or_not() {
+        for enabled in [false, true] {
+            let html = page(&snapshot(enabled));
+            assert!(html.contains("Preview links by holding them"), "{html}");
+            assert!(html.contains("peek-links"), "{html}");
+        }
+        let mut snap = snapshot(false);
+        assert!(snap.preferences.gestures.peek_links);
+        snap.preferences.gestures.peek_links = false;
+        let html = page(&snap);
+        assert!(!html.contains(r#"aria-checked="true""#), "{html}");
     }
 }

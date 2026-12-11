@@ -115,6 +115,7 @@ impl Profile {
             preferences.gestures.enabled,
             preferences.gestures.threshold,
             preferences.gestures.map,
+            preferences.gestures.peek_links,
             preferences.lasso.selection,
             preferences.lasso.area,
             preferences.lasso.selection_prompt,

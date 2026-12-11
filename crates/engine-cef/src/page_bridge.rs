@@ -1,6 +1,7 @@
 //! A narrow channel from web pages to the browser for what the system shows on their behalf:
 //! notifications a site may show, whether it is playing media, and the sign-ins it sends, which
-//! the browser offers to save.
+//! the browser offers to save; and for what the person's own mouse did on the page: gestures, and
+//! links held to preview them.
 //!
 //! The renderer gives each web page's main frame a bridge function before the page's own
 //! scripts run. Reports arrive here on the browser's main thread and wait, keyed by Chromium's
@@ -27,6 +28,8 @@ const MAX_USER: usize = 256;
 const MAX_PASSWORD: usize = 512;
 /// The points of a gesture's path a report keeps.
 const MAX_GESTURE_POINTS: usize = 128;
+/// The longest link address a preview report keeps.
+const MAX_ADDRESS: usize = 2048;
 
 pub use event::{FillField, PageEvent};
 pub(crate) use queue::{receive, take};

@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use super::{MAX_BODY, MAX_TITLE, MAX_USER};
+use super::{MAX_ADDRESS, MAX_BODY, MAX_TITLE, MAX_USER};
 
 /// What a page reported through the bridge.
 #[derive(Clone, PartialEq, Eq, Deserialize)]
@@ -65,6 +65,12 @@ pub enum PageEvent {
         #[serde(default)]
         points: Vec<[i32; 2]>,
     },
+    /// The person held a link pressed, or clicked it with Shift and Option, to preview it. The
+    /// address is checked here to be a web page's.
+    Peek {
+        #[serde(default)]
+        address: String,
+    },
 }
 
 /// What kind of form a focused field belongs to.
@@ -113,6 +119,7 @@ impl std::fmt::Debug for PageEvent {
                 .field("origin", origin)
                 .field("field", field)
                 .finish(),
+            Self::Peek { .. } => formatter.debug_struct("Peek").finish_non_exhaustive(),
         }
     }
 }
@@ -129,9 +136,16 @@ impl PageEvent {
             }
             Self::Media { title, .. } => clip(title, MAX_TITLE),
             Self::Login { user, .. } => clip(user, MAX_USER),
+            Self::Peek { address } => clip(address, MAX_ADDRESS),
             Self::NewPassword { .. } | Self::FillField { .. } | Self::Gesture { .. } => {}
         }
     }
+}
+
+/// A link's address as a web page's, or none: only `http` and `https` addresses with a host and
+/// no user name or password in them are previewed.
+pub(super) fn web_link(address: &str) -> Option<String> {
+    browser_core::web_address(address).filter(|link| link.starts_with("http"))
 }
 
 /// The origin of a page on HTTPS, the only pages whose sign-ins are offered for saving.

@@ -5,7 +5,7 @@ use std::{cell::RefCell, collections::HashMap, time::Instant};
 use browser_core::TabId;
 use cef::*;
 
-use super::event::secure_origin;
+use super::event::{secure_origin, web_link};
 use super::{
     MAX_GESTURE_POINTS, MAX_PASSWORD, MAX_PENDING, MESSAGE, NOTIFICATION_INTERVAL, PageEvent, STALE,
 };
@@ -51,6 +51,10 @@ impl Queue {
             }),
             // The button going down and coming up both count, in order.
             PageEvent::Gesture { .. } => {}
+            // Only the link held last is previewed.
+            PageEvent::Peek { .. } => self.pending.retain(|item| {
+                item.browser != browser || !matches!(item.event, PageEvent::Peek { .. })
+            }),
         }
         if self
             .pending
@@ -139,6 +143,10 @@ pub(crate) fn receive(browser: &Browser, frame: &Frame, message: &ProcessMessage
             }
             points.truncate(MAX_GESTURE_POINTS);
         }
+        PageEvent::Peek { address } => match web_link(address) {
+            Some(link) => *address = link,
+            None => return true,
+        },
     }
     event.clip();
     let id = browser.identifier();
