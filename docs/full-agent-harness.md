@@ -44,7 +44,8 @@ They come from the runs folder. Appendix A says how each was measured.
 | Driving-model call through a key (OpenRouter) | `gpt-6-luna` median 3.2 s (83 calls); `anthropic/claude-haiku-5.5` median 2.7 s (5 calls) |
 | Wall time spent waiting on the driving model | 55% over all legs; **516 of 530 s** in the last long run |
 | Input tokens per step | median 37k, p90 60k |
-| History folds per step, runs of 15 steps or more | **0.81** (126 folds in one run of 137 steps) |
+| Prompt tokens served from the cache, per step (the two long runs) | **only the system prompt** (22.2–22.5k), at every step; the history (30–75k) never |
+| History against its budget, last long run | 50–80k against a 40k budget from step 6 on |
 | Prompt cache: read and written, as a share of input tokens | 34% read, **41% written** |
 | Skills offered to every run since 12-10 | 23 |
 | Looks with no screenshot in the latest run (noted "Chromium could only provide the page map"; see C4) | **19 of 27** (2 of 54 legs have such looks) |
@@ -54,7 +55,13 @@ They come from the runs folder. Appendix A says how each was measured.
 
 **C1. Every step is slow.** On the Claude plan each model call starts `claude -p … --no-session-persistence` (`crates/desktop/src/agent_settings/subscription/claude.rs`). That costs a program start and a sign-in read, then a `medium`-effort answer from a prompt of about 40k tokens. Every plan call of every run shares four program slots (`process.rs`, `MAX_RUNNING = 4`), whatever the call is for: driving, planning, summaries, and the checks too when no key is kept beside the plan (`options.rs` `decider()`). A step takes 7 to 14 seconds before any action, and a 30-step task takes several minutes.
 
-**C2. The history budget is smaller than a step.** `history_budget()` (`sidebar/agent/conduct/history.rs`) gives Claude 40k tokens, and a step's input is 37 to 60k. The run folds its history at four steps out of five. Each fold rewrites the front of the prompt, so the provider's cache is written (41%) more than it is read (34%), and each fold can start a summary call that takes a slot (C1). On top of that, 23 skills ride along on every run.
+**C2. On the plan, the history is never cached.** The harness keeps its history append-only and marks where a provider may cache it: `Message::cache` on the end of the history and one turn back (`engine/run/model_step.rs`). The plan transport throws the marks away. It flattens every message after the system prompt into one user message (`agent_settings/subscription/prompt.rs` `flatten`), so the only stable block the program can cache is the system prompt.
+
+In both long runs the cached tokens stay at the size of the system prompt (22.2–22.5k) at every step, with or without a fold. The 30 to 75k tokens of history and look are sent fresh each time, and the cache is written (41% of input) more than it is read (34%).
+
+In the last long run the history also stayed above its budget from step 6 on: 50 to 80k against the 40k that `history_budget()` (`sidebar/agent/conduct/history.rs`) gives Claude. The turns kept whole after a fold (`keep_turns` 8) are larger than the budget, so a fold cannot bring it under.
+
+On top of that, 23 skills ride along on every run. (An earlier version of this plan read `foldsTotal` in `state.json` as folds per step; it counts the turns folded.)
 
 **C3. A run dies with its window and cannot be taken up again.** The mission is `BrowserWindow::full_run: Option<Run>` (`window.rs`), and the panel's runs live in the sidebar. A closed window, a quit, a lost channel or a crash ends the run. The harness writes `state.json` (format version 1) at every step, but nothing reads it back. Such runs are part of the 33% above. The rest are the person's Stops: the harness sets `finished` only when a run reaches its own end (`engine/run/finish.rs`, `reply.rs`), so the folder cannot tell a Stop from a quit or a crash, and that is a gap of its own (WP0.1 records why each run ended).
 
@@ -520,9 +527,11 @@ This needs a check by the owner: run a Full Agent mission and read the run folde
 - H3: at most 5 skills per run.
 
 Measure with the WP0.1 script on a golden replay (WP4.1, or by hand from a recorded run).
-*Done when:* folds are at most 0.15 per step on runs of 15 steps or more, cache reads are at least 60% of input, and input tokens per step have a median of 25k or less.
+*Done when:* the history stays under its budget after each fold, a fold comes at most once in 8 steps (folds counted as events, not as the turns they fold), and input tokens per step have a median of 25k or less.
 
 **WP0.5 Faster plan transport (M).**
+- **Keep the harness's cache marks (C2), first.** Send the conversation to the plan's program as content blocks, one for each message, with the marks the harness set. Then check, in the owner's run, whether `cachedTokens` grows past the system prompt.
+  - If the program drops the marks, measure the other ways before choosing one. Moving the stable history into the system prompt file would be cached, but it would give page text the system prompt's weight, which is a prompt-injection risk. Do not do it without the owner's decision.
 - The warm spare program.
 - Adaptive effort.
 - Driving-first slots.
@@ -645,7 +654,7 @@ Rules for every lane:
 | Legs with no recorded end | 33% (the person's Stops included: the folder cannot tell them apart) | every end recorded with its cause; interrupted (not stopped) under 5%, and each one resumable |
 | Driving call on the plan (Haiku), median | 6.8 s | 4.5 s or less |
 | Step, end to end, median (plan, Haiku) | about 10 s | 6 s or less; 4 s or less with a key |
-| Folds per step (runs of 15 steps or more) | 0.81 | 0.15 or less |
+| History served from the cache, on the plan | none: only the 22k system prompt | all of it but the newest turn and the look |
 | Cache read share of input | 34% | 60% or more |
 | Input tokens per step, median | 37k | 25k or less |
 | Looks with a picture while the mission's page is off screen (Full Agent shown, or another tab in front) | 8 of 27 in the last run | 95% or more |
@@ -679,7 +688,7 @@ Rules for every lane:
 
 Everything comes from `~/Library/Application Support/SID/runs/<run>/<leg>/` (read 2026-12-11):
 
-- `state.json`: `finished`, `step`, `usage` (input, cached and cache-write tokens), `foldsTotal`, `task.skills`.
+- `state.json`: `finished`, `step`, `usage` (input, cached and cache-write tokens), `foldsTotal` (the turns folded, not the folds), `task.skills`.
 - `session.json`: `started`, `model`, `config.historyTokens`.
 - `N.model.json`: a list of calls with `kind` (`decision` for Jev), `model`, `latencyMs`, `historyTokens` and `historyBudget`.
 - `N.page.txt` and `N.jpg`: looks, and the note "Chromium could only provide the page map for this look".
