@@ -78,6 +78,7 @@ impl BrowserWindow {
             in_selection,
             drop: None,
             away: false,
+            split: None,
             consumed: false,
             ticking: false,
             over: None,

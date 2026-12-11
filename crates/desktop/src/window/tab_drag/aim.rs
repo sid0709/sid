@@ -47,10 +47,14 @@ impl BrowserWindow {
             Some(_) => (None, true),
             None => (None, false),
         };
-        let changed = drag.drop != drop || drag.away != away;
+        let split = away
+            .then(|| self.split_side_at(&drag.carried, pointer))
+            .flatten();
+        let changed = drag.drop != drop || drag.away != away || drag.split != split;
         if let Some(drag) = self.tab_drag.active.as_mut() {
             drag.drop = drop;
             drag.away = away;
+            drag.split = split;
         }
         changed
     }

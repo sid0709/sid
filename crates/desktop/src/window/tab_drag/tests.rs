@@ -121,3 +121,36 @@ fn a_new_frame_forgets_the_last() {
     assert!(rects.strip.get().is_none());
     assert!(rects.listed.borrow().is_empty());
 }
+
+#[test]
+fn a_tab_over_an_edge_of_the_page_splits_it_and_the_middle_does_not() {
+    use super::maths::{SplitSide, split_side};
+    // A page 1000 wide from x 200, 700 tall from y 100.
+    let page = (200., 100., 1000., 700.);
+    assert_eq!(
+        split_side(page, point(px(250.), px(400.))),
+        Some(SplitSide::Left)
+    );
+    assert_eq!(
+        split_side(page, point(px(499.), px(400.))),
+        Some(SplitSide::Left)
+    );
+    assert_eq!(split_side(page, point(px(700.), px(400.))), None);
+    assert_eq!(
+        split_side(page, point(px(901.), px(400.))),
+        Some(SplitSide::Right)
+    );
+    assert_eq!(
+        split_side(page, point(px(1190.), px(790.))),
+        Some(SplitSide::Right)
+    );
+    // Off the page: above it (the toolbar), beside it (the sidebar), below it.
+    assert_eq!(split_side(page, point(px(250.), px(60.))), None);
+    assert_eq!(split_side(page, point(px(150.), px(400.))), None);
+    assert_eq!(split_side(page, point(px(250.), px(850.))), None);
+    // A narrow page is not split by a drop.
+    assert_eq!(
+        split_side((0., 0., 300., 700.), point(px(10.), px(400.))),
+        None
+    );
+}

@@ -41,6 +41,9 @@ type SplitBounds = [(Option<browser_core::TabId>, Option<Viewport>); 2];
 pub(crate) struct ViewportState {
     bounds: Rc<Cell<Option<Viewport>>>,
     split_bounds: Rc<Cell<SplitBounds>>,
+    /// How much of a split view's width the left page has, as its divider was dragged to (none
+    /// yet: half).
+    split_ratio: Cell<f32>,
     overlay: Rc<Cell<Option<OverlayRect>>>,
     /// Developer Tools docked beside the page: each tab's width for them, and where they are.
     devtools: devtools::DevToolsLayout,

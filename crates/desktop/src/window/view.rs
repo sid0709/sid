@@ -234,6 +234,9 @@ impl BrowserWindow {
             root.child(gpui::deferred(tabs::flyout(self, palette, cx)).with_priority(1))
         })
         .child(super::tab_transfer::tear_off_listener(cx.weak_entity()))
+        .when_some(self.split_drop_zone(palette), |root, zone| {
+            root.child(gpui::deferred(zone).with_priority(1))
+        })
         .when_some(page_popup, |root, popup| {
             root.child(
                 gpui::deferred(if popup.composer() {

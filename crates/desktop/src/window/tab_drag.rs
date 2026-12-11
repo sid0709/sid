@@ -13,6 +13,7 @@ mod aim;
 mod finish;
 pub(crate) mod maths;
 mod rects;
+mod split;
 #[cfg(test)]
 mod tests;
 
@@ -76,6 +77,9 @@ struct Active {
     drop: Option<DropAt>,
     /// The pointer is too far from the strip: a release takes the tabs out of it.
     away: bool,
+    /// The pointer is away and over an edge of the page: a release splits the window, the dragged
+    /// tab taking that side.
+    split: Option<maths::SplitSide>,
     /// Something else took the drop (a workspace's button), which is all that happens.
     consumed: bool,
     ticking: bool,

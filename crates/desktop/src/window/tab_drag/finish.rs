@@ -67,6 +67,10 @@ impl BrowserWindow {
             }
             return;
         }
+        if let (Some(side), [tab]) = (drag.split, drag.carried.as_slice()) {
+            self.split_by_drop(*tab, side, window, cx);
+            return;
+        }
         self.leave_strip(drag.carried, screen, window, cx);
     }
 
