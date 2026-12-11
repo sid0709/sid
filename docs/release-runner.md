@@ -25,7 +25,7 @@ The price: the Mac has to be on and logged in when a release starts (signing nee
 ## One-time setup
 
 1. **Keys and credentials on the Mac** (docs/release.md): the Developer ID Application certificate with its private key in the login keychain, `xcrun notarytool store-credentials sid-notary …`, and the update key `~/keys/sid-update-signing-key.pem` (`python3 packaging/sign_release.py keygen --out …`, mode 600, backed up outside the Mac). `gh auth status` must show an account that may write to `sid0709/sid-releases`.
-2. **Register the runner**: GitHub > this repository > Settings > Actions > Runners > New self-hosted runner > macOS, ARM64. Follow its download and `config.sh` commands, adding `--labels sid-release` (the workflow asks for `self-hosted, macOS, ARM64, sid-release`), then `./svc.sh install && ./svc.sh start`. On macOS this installs a LaunchAgent: it runs as you, after you log in, which is what lets `codesign` use the keychain. The first signing asks whether `codesign` may use the key: choose Always Allow.
+2. **Register the runner**: GitHub > this repository > Settings > Actions > Runners > New self-hosted runner > macOS, ARM64. Follow its download and `config.sh` commands, adding `--labels sid-release` (the workflow asks for `self-hosted, macOS, ARM64, sid-release`), then `./svc.sh install && ./svc.sh start`. Run `config.sh` in a terminal where `cargo`, `python3`, `gh` and `openssl` are found: the runner remembers that terminal's PATH (in its `.path` file), and a tool that a job cannot find is fixed by adding its folder there. On macOS this installs a LaunchAgent: it runs as you, after you log in, which is what lets `codesign` use the keychain. The first signing asks whether `codesign` may use the key: choose Always Allow.
 3. **Tell the runner where things are** in `<runner folder>/.env` (the runner passes these to every job; it is not in any repository):
 
    ```sh
@@ -34,10 +34,10 @@ The price: the Mac has to be on and logged in when a release starts (signing nee
    SID_CEF_DIST=/Users/you/sid-shell-cef/158.0.7-codecs
    SID_UPDATE_SIGNING_KEY_FILE=/Users/you/keys/sid-update-signing-key.pem
    SID_SERVER_URL=https://browser.acornapply.com
-   PATH=/Users/you/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+   SID_RELEASES_TOKEN=github_pat_…
    ```
 
-   `SID_SERVER_URL` is optional (the account server Settings > Account offers by default). Restart the service after editing (`./svc.sh stop && ./svc.sh start`).
+   `SID_SERVER_URL` is optional (the account server Settings > Account offers by default). `SID_RELEASES_TOKEN` is optional too and worth having: a fine-grained personal access token that you make for **only** the repository `sid0709/sid-releases` with *Contents: Read and write*. Without it `release.py` publishes with whatever account `gh auth status` shows on this Mac, which can usually write to all your repositories. Restart the service after editing (`./svc.sh stop && ./svc.sh start`). If a job says `Set SID_SIGN_IDENTITY…`, the runner did not pick the file up: the first dry run (below) is what proves this setup.
 4. **Gate the job**: Settings > Environments > New environment `release`, with yourself as a required reviewer (GitHub asks before the job starts; on a private repository this may need a paid plan). Without reviewers the environment gates nothing, and a pushed tag is the only trigger.
 5. **Check it** before the first tag: `python3 packaging/release.py check` in the repository with the same variables (`--allow-dirty` while you have uncommitted work).
 
@@ -53,7 +53,7 @@ The price: the Mac has to be on and logged in when a release starts (signing nee
 ## Security rules for this runner
 
 - Only this private repository uses it, and the workflow runs on tags and manual starts only, never on pull requests or forks.
-- Everything that can sign lives in your account on this Mac: treat write access to this repository as access to the signing keys.
+- Everything that can sign lives in your account on this Mac: treat write access to this repository as access to the signing keys. The releases token (above) limits what a leaked runner can publish, not what it can sign.
 - Pin actions by commit (as `release.yml` does) and review changes to `.github/workflows/` and `packaging/` like changes to a signing key.
 - A leaked update key: make a new one and ship a build that carries its public key (apps with the old key cannot update to it; people download it). A leaked Developer ID: revoke it at developer.apple.com.
 

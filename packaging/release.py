@@ -15,6 +15,8 @@ Settings come from the environment (the self-hosted runner's .env file, or your 
     SID_UPDATE_SIGNING_KEY_FILE   the Ed25519 PEM that signs SHA256SUMS (default ~/keys/sid-update-signing-key.pem)
     SID_SERVER_URL                optional: the account server the build offers by default
     SID_RELEASES_REPO             optional: where releases go (default sid0709/sid-releases)
+    SID_RELEASES_TOKEN            optional: a GitHub token that may write to that repository and nothing else (a fine-grained
+                                  token); without it `gh` uses the account this Mac is signed in to
 
 docs/release-runner.md says how the GitHub Actions runner on this Mac uses it. docs/release.md has the manual steps.
 """
@@ -67,6 +69,13 @@ def run(command, *, env=None, check=True, capture=True):
     return result
 
 
+def gh(config, *arguments, check=True, capture=True):
+    """`gh` with the releases token when there is one (so a leaked runner can write to sid-releases and nowhere else), else
+    with the account this Mac is signed in to."""
+    env = dict(os.environ, GH_TOKEN=config.token) if config.token else None
+    return run(["gh", *arguments], env=env, check=check, capture=capture)
+
+
 # ---- Settings -----------------------------------------------------------------------------------------------------
 
 @dataclass
@@ -77,6 +86,7 @@ class Config:
     key: Path
     server_url: str = ""
     repo: str = DEFAULT_REPO
+    token: str = ""
 
     @property
     def team_id(self):
@@ -99,6 +109,7 @@ def config_from_env(env=None):
         key=Path(env.get("SID_UPDATE_SIGNING_KEY_FILE", "").strip() or DEFAULT_KEY).expanduser(),
         server_url=env.get("SID_SERVER_URL", "").strip(),
         repo=env.get("SID_RELEASES_REPO", "").strip() or DEFAULT_REPO,
+        token=env.get("SID_RELEASES_TOKEN", "").strip(),
     )
 
 
@@ -321,18 +332,18 @@ def publish(config, yes, tag=None, notes=None, verified=False):
     version = workspace_version()
     tag = tag or f"v{version}"
     dist = dist_dir(version)
-    if run(["gh", "release", "view", tag, "--repo", config.repo], check=False).returncode == 0:
+    if gh(config, "release", "view", tag, "--repo", config.repo, check=False).returncode == 0:
         raise ReleaseError(f"{tag} already exists on {config.repo}; a published release is never replaced. Bump the version.")
     notes_file = Path(notes) if notes else dist.parent / f"{version}-notes.md"
     if not notes:
         notes_file.write_text(release_notes(version, commit_subjects(previous_tag(tag))))
-    command = ["gh", "release", "create", tag, "--repo", config.repo, "--title", f"Sid {version}", "--notes-file", notes_file,
+    command = ["release", "create", tag, "--repo", config.repo, "--title", f"Sid {version}", "--notes-file", notes_file,
                *[dist / name for name in RELEASE_FILES]]
     say(f"Would publish {tag} to {config.repo} with {', '.join(RELEASE_FILES)}\nnotes: {notes_file}")
     if not yes:
         say("Dry run: nothing was published. Add --yes to publish.")
         return
-    run(command, capture=False)
+    gh(config, *command, capture=False)
     after_publish(config, tag, dist)
     say(f"Published {tag}: https://github.com/{config.repo}/releases/tag/{tag}")
 
@@ -340,7 +351,7 @@ def publish(config, yes, tag=None, notes=None, verified=False):
 def after_publish(config, tag, dist):
     """Looks at the release the way the app will: not a draft, the latest, the right files and sizes, and the checksums and
     their signature as downloaded verify against the update key."""
-    info = json.loads(run(["gh", "release", "view", tag, "--repo", config.repo, "--json", "isDraft,isPrerelease,assets"]).stdout)
+    info = json.loads(gh(config, "release", "view", tag, "--repo", config.repo, "--json", "isDraft,isPrerelease,assets").stdout)
     problems = []
     if info["isDraft"] or info["isPrerelease"]:
         problems.append("it is a draft or a pre-release, so the app will not see it")
@@ -348,13 +359,13 @@ def after_publish(config, tag, dist):
     for name in RELEASE_FILES:
         if sizes.get(name) != (dist / name).stat().st_size:
             problems.append(f"{name} is missing or has another size on GitHub")
-    latest = run(["gh", "api", f"repos/{config.repo}/releases/latest", "--jq", ".tag_name"]).stdout.strip()
+    latest = gh(config, "api", f"repos/{config.repo}/releases/latest", "--jq", ".tag_name").stdout.strip()
     if latest != tag:
         problems.append(f"GitHub's latest release is {latest}, not {tag}")
     public = sign_release.public_key_b64(sign_release.find_openssl(), config.key)
     with tempfile.TemporaryDirectory() as scratch:
-        run(["gh", "release", "download", tag, "--repo", config.repo, "--dir", scratch,
-             "--pattern", "SHA256SUMS", "--pattern", "SHA256SUMS.sig"])
+        gh(config, "release", "download", tag, "--repo", config.repo, "--dir", scratch,
+           "--pattern", "SHA256SUMS", "--pattern", "SHA256SUMS.sig")
         for name in ("SHA256SUMS", "SHA256SUMS.sig"):
             if sha256(Path(scratch) / name) != sha256(dist / name):
                 problems.append(f"{name} on GitHub is not the one that was built")

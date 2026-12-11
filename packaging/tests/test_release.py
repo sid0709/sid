@@ -2,6 +2,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from support import ROOT, add_path, load
 
@@ -47,6 +48,27 @@ class Settings(unittest.TestCase):
                "SID_RELEASES_REPO": "a/b", "SID_SERVER_URL": " https://s "}
         config = release.config_from_env(env)
         self.assertEqual(("a/b", "https://s", "https://x/cef"), (config.repo, config.server_url, config.cef_dist))
+
+
+class Github(unittest.TestCase):
+    def config(self, **more):
+        env = {"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x", **more}
+        return release.config_from_env(env)
+
+    def calls(self, config):
+        """The (command, env) that gh() hands to run()."""
+        seen = []
+        with mock.patch.object(release, "run", lambda command, **keywords: seen.append((command, keywords.get("env")))):
+            release.gh(config, "release", "view", "v1")
+        return seen
+
+    def test_without_a_token_gh_uses_the_account_the_mac_is_signed_in_to(self):
+        self.assertEqual([(["gh", "release", "view", "v1"], None)], self.calls(self.config()))
+
+    def test_a_token_is_given_to_gh_and_not_printed_in_the_command(self):
+        (command, env), = self.calls(self.config(SID_RELEASES_TOKEN=" github_pat_example "))
+        self.assertEqual(["gh", "release", "view", "v1"], command)
+        self.assertEqual("github_pat_example", env["GH_TOKEN"])
 
 
 class Versions(unittest.TestCase):
