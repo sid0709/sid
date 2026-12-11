@@ -6,7 +6,8 @@
 //! front, until the person opens it from the box.
 //!
 //! The keys are the profile's choice in Settings > Accessibility (⌥⇧Space at first), taken from
-//! the browser window in front; they work while Sid runs. Nothing here changes what the agent does:
+//! the frontmost browser window, whichever of Sid's windows or a page's has the keyboard; they work
+//! while Sid runs. Nothing here changes what the agent does:
 //! the box reads the panel's chat (`Sidebar::glance`) and nothing else.
 
 #[cfg(target_os = "macos")]
@@ -14,7 +15,7 @@ mod hotkey;
 mod view;
 
 use browser_core::AskAnywhere;
-use gpui::{App, Global, WindowHandle};
+use gpui::{AnyWindowHandle, App, Global, WindowHandle};
 
 use crate::window::BrowserWindow;
 
@@ -33,15 +34,25 @@ struct AskAnywhereState {
 
 impl Global for AskAnywhereState {}
 
-/// The browser window in front wants these keys: they are made Sid's when they change. Off when
-/// the window's profile uses no AI.
-pub(crate) fn want(keys: AskAnywhere, cx: &mut App) {
+/// A browser window wants these keys (off when its profile uses no AI). They are made Sid's when
+/// they change and the window is the frontmost browser window; a window behind has no say.
+pub(crate) fn want(keys: AskAnywhere, window: AnyWindowHandle, cx: &mut App) {
     #[cfg(target_os = "macos")]
     {
         let state = cx.default_global::<AskAnywhereState>();
         if state.keys == Some(keys) || state.refused == Some(keys) {
             return;
         }
+        // Only now, when the keys would change, is it worth asking which window is in front.
+        let front = cx
+            .window_stack()
+            .unwrap_or_else(|| cx.windows())
+            .into_iter()
+            .find(|handle| handle.downcast::<BrowserWindow>().is_some());
+        if front.is_some_and(|front| front.window_id() != window.window_id()) {
+            return;
+        }
+        let state = cx.default_global::<AskAnywhereState>();
         if hotkey::register(keys) {
             state.keys = Some(keys);
             state.refused = None;
@@ -60,7 +71,7 @@ pub(crate) fn want(keys: AskAnywhere, cx: &mut App) {
         }
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = (keys, cx);
+    let _ = (keys, window, cx);
 }
 
 /// Whether the keys were pressed since the app's loop last asked: it then calls `toggle`.
