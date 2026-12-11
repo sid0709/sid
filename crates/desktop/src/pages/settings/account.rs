@@ -50,7 +50,16 @@ fn signed_out(saved: &str) -> String {
         saved
     };
     let sign_in = auth_fields(server, "current-password");
-    let register = auth_fields(server, "new-password");
+    let register = auth_fields(server, "new-password")
+        + &account_field(
+            "invite",
+            "Invite code (only if the server asks for one)",
+            "text",
+            "off",
+            "",
+            "",
+            128,
+        );
     let recovery = auth_fields(server, "new-password") + &secret("recovery", "Recovery key", "off");
     let register = authentication_sheet(
         "Create account",
@@ -338,7 +347,9 @@ fn failure(failure: &Failure) -> Text<'static> {
             };
         }
         ErrorKind::EmailTaken => "An account already uses that email address.",
-        ErrorKind::RegistrationClosed => "This account server is closed to new accounts.",
+        ErrorKind::RegistrationClosed => {
+            "This account server is closed to new accounts, or the invite code is wrong."
+        }
         ErrorKind::QuotaExceeded => "Your account’s sync storage is full.",
         ErrorKind::SignedOut => "This device was signed out. Sign in again to continue.",
         ErrorKind::EmailUnverified => "Verify your email address to continue.",

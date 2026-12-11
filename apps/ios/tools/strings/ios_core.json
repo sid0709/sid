@@ -83,6 +83,34 @@
     "ios_photos_failed": {
       "en": "Could not save the image to Photos",
       "ko": "이미지를 사진에 저장할 수 없습니다"
+    },
+    "ios_conn_title": {
+      "en": "Connection security",
+      "ko": "연결 보안"
+    },
+    "ios_conn_secure_detail": {
+      "en": "Sid's connection to this site is encrypted (HTTPS). What you send, like passwords or card numbers, can't be read or changed on the way.",
+      "ko": "이 사이트와의 연결은 암호화되어 있습니다(HTTPS). 비밀번호나 카드 번호처럼 보내는 정보를 중간에서 읽거나 바꿀 수 없습니다."
+    },
+    "ios_conn_insecure_detail": {
+      "en": "This page comes over a connection that isn't encrypted. Others on the network could see or change it, so don't enter passwords or card numbers here.",
+      "ko": "이 페이지는 암호화되지 않은 연결로 전송됩니다. 같은 네트워크의 다른 사람이 내용을 보거나 바꿀 수 있으니 비밀번호나 카드 번호를 입력하지 마세요."
+    },
+    "ios_conn_refused_detail": {
+      "en": "This site's security certificate isn't trusted, and you chose to go on. Someone may be trying to steal your information.",
+      "ko": "이 사이트의 보안 인증서를 신뢰할 수 없는데도 계속 진행하셨습니다. 누군가 정보를 빼내려 하고 있을 수 있습니다."
+    },
+    "ios_conn_issued_to": {
+      "en": "Issued to",
+      "ko": "발급 대상"
+    },
+    "ios_conn_issued_by": {
+      "en": "Issued by",
+      "ko": "발급 기관"
+    },
+    "ios_conn_valid_until": {
+      "en": "Valid until",
+      "ko": "만료일"
     }
   },
   "infoplist": {
@@ -91,12 +119,20 @@
       "ko": "Sid"
     },
     "NSCameraUsageDescription": {
-      "en": "Websites you allow can use the camera.",
-      "ko": "허용한 웹사이트에서 카메라를 사용할 수 있습니다."
+      "en": "Websites you allow, and Sid's code scanner, can use the camera.",
+      "ko": "허용한 웹사이트와 Sid의 코드 스캐너에서 카메라를 사용할 수 있습니다."
     },
     "NSMicrophoneUsageDescription": {
-      "en": "Websites you allow can use the microphone.",
-      "ko": "허용한 웹사이트에서 마이크를 사용할 수 있습니다."
+      "en": "Websites you allow, and Sid's voice search, can use the microphone.",
+      "ko": "허용한 웹사이트와 Sid의 음성 검색에서 마이크를 사용할 수 있습니다."
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "en": "Sid turns what you say into the words of a search.",
+      "ko": "음성 검색에서 말한 내용을 검색어로 바꿉니다."
+    },
+    "NSFaceIDUsageDescription": {
+      "en": "Sid uses Face ID to open locked private tabs and to fill in saved passwords, addresses and cards.",
+      "ko": "잠긴 비공개 탭을 열고 저장된 비밀번호, 주소, 카드를 입력할 때 Face ID를 사용합니다."
     },
     "NSLocationWhenInUseUsageDescription": {
       "en": "Websites you allow can use your location.",
@@ -105,6 +141,10 @@
     "NSPhotoLibraryAddUsageDescription": {
       "en": "Sid saves images you choose to your photo library.",
       "ko": "선택한 이미지를 사진 보관함에 저장합니다."
+    },
+    "NSLocalNetworkUsageDescription": {
+      "en": "Sid connects to devices on your local network when you open a page on one, or use a proxy there.",
+      "ko": "로컬 네트워크에 있는 기기의 페이지를 열거나 그곳의 프록시를 사용할 때 Sid가 그 기기에 연결합니다."
     }
   }
 }

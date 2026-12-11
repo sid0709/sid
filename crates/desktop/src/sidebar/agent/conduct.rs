@@ -6,6 +6,7 @@
 
 mod browser_run;
 mod history;
+mod steps;
 mod unattended;
 
 pub(super) use browser_run::{DraftPage, Journey};
@@ -13,6 +14,7 @@ pub(super) use unattended::{conduct_unattended, prepare_folder};
 
 use browser_run::{Drafting, Leg, browse};
 use history::{COMPACT_WAIT, Outcome, conversation_for_browser, run_folder, summarize};
+use steps::{check, in_view, note, read, tell, wait_for};
 
 use std::{
     path::PathBuf,
@@ -45,7 +47,7 @@ use super::{
     pictures,
     search::{self, SEARCH_WAIT},
     talk,
-    tools::Tools,
+    tools::{Tools, has_connected},
 };
 use crate::{
     agent_settings::AgentHub,
@@ -91,6 +93,14 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
         .compaction()
         .map(|plan| summarize(&job.options, &chat, &run_id, plan));
 
+    // The computer's clock is a tool of every run: the date and the time of day are read from it,
+    // not guessed.
+    let clock = job.tools.with_clock();
+    job.catalog.push(clock);
+    // The site of the page in view, through its own requests, whatever the site (`tools::site`).
+    job.catalog.extend(job.tools.with_site(events.clone()));
+    // The person's history and bookmarks, from the window (`tools::browser_data`).
+    job.catalog.extend(job.tools.with_browser(events.clone()));
     let mut task = job
         .options
         .task(&job.goal, std::mem::take(&mut job.catalog));
@@ -99,8 +109,23 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     if let Some(path) = &job.grants {
         task.grants = grants::load(path);
     }
-    let reading = intake::needed(&task)
-        .then(|| read(&job.options, &task, &told.intake, told.carried.as_ref()));
+    // The page the person has open as they ask is where the sheet starts, as it is, when the request
+    // is about it or its site. A scheduled run has no person at its tab.
+    let reading = intake::needed(&task).then(|| {
+        let page = job
+            .options
+            .unattended
+            .is_none()
+            .then(|| in_view(events))
+            .flatten();
+        read(
+            &job.options,
+            &task,
+            &told.intake,
+            told.carried.as_ref(),
+            page,
+        )
+    });
 
     let router = job.options.router();
     let routing = match route::classify_asking(
@@ -109,7 +134,9 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
         &offer(&task.tools),
         &told.brief,
         job.options.asks_depth(),
-        job.options.image().is_some(),
+        // A picture to make is always a route: with no model to draw it, the person is told where
+        // to choose one, rather than the browser looking for a way.
+        true,
     ) {
         Ok(mut routing) => {
             routing.follow(told.prior.as_ref());
@@ -171,14 +198,22 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     // Conversation with the agent, and a request about the person's connected apps, need no page.
     if matches!(route, Some(Route::Talk | Route::Apps)) {
         let answering = job.options.answering(routing.as_ref()).map(str::to_owned);
-        if !task.tools.is_empty() {
+        if has_connected(&task.tools) {
             let mut task = task;
             task.mode = Mode::Dom;
             task.conversation = told.full.clone();
+            // The run goes by the tools, and takes no steps from the request's sheet; what the request asks for is still read for it, as for a
+            // run on pages, so that the end of the run is checked against it and the person is asked once, at the start, for the writes it
+            // asks for. The run does not wait for it: a model that thinks reads it in 15 to 35 seconds, and the run has the tools to begin
+            // with. It is told to the run when it is read (`Journey::apply_sheet`).
+            let mut journey = Journey::default();
+            if route == Some(Route::Apps) {
+                journey.sheet = reading;
+            }
             let leg = Leg {
                 task,
                 model: answering.unwrap_or_else(|| job.options.driving().to_owned()),
-                journey: Journey::default(),
+                journey,
                 by: "apps",
                 carried: None,
             };
@@ -246,9 +281,16 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
         });
         return outcome.words("image", answer);
     }
+    if route == Some(Route::Image) {
+        return outcome.words(
+            "image",
+            Ok(t("No picture was drawn: no model for pictures is chosen. Choose one in Settings > Agent > Pictures. On a Claude or ChatGPT plan, pictures are drawn with an OpenRouter or OpenAI key kept beside it.").into()),
+        );
+    }
 
     // The browser: the request read into the sheet the run works from.
     let mut understood = String::new();
+    let mut stays = false;
     if let Some(reading) = reading {
         let sheet = wait_for(&reading, Duration::MAX, cancelled)?
             .ok_or_else(|| t("The request could not be understood: the reading stopped").to_owned())
@@ -258,6 +300,7 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
             Err(error) => return outcome.broke(error),
         };
         understood = sheet.summary.clone();
+        stays = sheet.stays;
         intake::apply(&sheet, &mut task);
         tell(events, &understood, &task);
     }
@@ -266,7 +309,9 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
     // The conversation goes to the browser only when the message belongs to it.
     task.conversation = conversation_for_browser(routing.as_ref(), &told.browser);
     let gathering = route == Some(Route::Gather);
-    let homeless = task.start_url.as_deref().is_none_or(search::is_home);
+    // A run that starts on the page the person has open stays there: no page of a web search takes
+    // its place.
+    let homeless = !stays && task.start_url.as_deref().is_none_or(search::is_home);
     // The run waits a while for the search only when it needs it to start: to choose where a fact
     // starts, or to tell the model of the pages a gathering is to compare.
     let mut looking = looking;
@@ -313,10 +358,12 @@ pub(super) fn conduct(mut job: Job, window: &Window) -> Result<String, String> {
         (None, Some(waiting)) => Some(Drafting::Coming(waiting)),
         (None, None) => None,
     };
+    let mut journey = Journey::with_draft(drafting);
+    journey.stays = stays;
     let leg = Leg {
         task,
         model: job.options.driving().to_owned(),
-        journey: Journey::with_draft(drafting),
+        journey,
         by: "browser",
         carried: Some(carried),
     };
@@ -381,7 +428,7 @@ pub(super) fn ask_picked(
 
 /// What the tools let the agent do, a line each, for the router to offer the apps' route with.
 /// Every call of one waits for the person's yes.
-fn offer(tools: &[Tool]) -> Vec<String> {
+pub(super) fn offer(tools: &[Tool]) -> Vec<String> {
     let mut lines = Vec::new();
     let has = |prefix: &str| tools.iter().any(|tool| tool.id.starts_with(prefix));
     if has("gmail-") {
@@ -411,95 +458,6 @@ fn offer(tools: &[Tool]) -> Vec<String> {
         lines.push(format!("and {} more tools", others.len() - MAX_OFFERED));
     }
     lines
-}
-
-/// Reads the request into its sheet on a thread of its own, while the router decides.
-fn read(
-    options: &RunOptions,
-    task: &Task,
-    conversation: &str,
-    carried: Option<&Carried>,
-) -> Receiver<Result<Sheet, String>> {
-    let (sent, got) = mpsc::channel();
-    let model = options.client(options.reader());
-    let profile = options.profile.clone();
-    let language = options.language.clone();
-    let (goal, autonomy) = (task.goal.clone(), task.autonomy);
-    let conversation = conversation.to_owned();
-    let in_force = carried.map(intake::in_force).unwrap_or_default();
-    thread::spawn(move || {
-        let sheet = intake::understand_in_language(
-            &model,
-            &goal,
-            &profile,
-            &[],
-            &conversation,
-            &in_force,
-            autonomy,
-            &language,
-        )
-        .map_err(|error| phrase("The request could not be understood: {}", &[&error]));
-        let _ = sent.send(sheet);
-    });
-    got
-}
-
-/// The person sees what was understood of the request as soon as it is.
-fn tell(events: &Sender<Event>, summary: &str, task: &Task) {
-    let mut detail = Vec::new();
-    if let Some(url) = task.start_url.as_deref().filter(|url| !url.is_empty()) {
-        detail.push(phrase("Starting at {}", &[&url]));
-    }
-    if !task.done_when.trim().is_empty() {
-        detail.push(phrase("Done when {}", &[&task.done_when.trim()]));
-    }
-    let text = match summary.trim() {
-        "" => t("Understood."),
-        summary => summary,
-    };
-    note(events, text, detail.join("\n"));
-}
-
-fn note(events: &Sender<Event>, text: &str, detail: String) {
-    let _ = events.send(Event::Note(Note {
-        text: text.to_owned(),
-        detail,
-    }));
-}
-
-fn check(cancelled: &AtomicBool) -> Result<(), String> {
-    if cancelled.load(Ordering::Acquire) {
-        Err("Stopped.".into())
-    } else {
-        Ok(())
-    }
-}
-
-/// What comes on `receiver` within `wait`, looking for a stop meanwhile; `None` when nothing came
-/// in time or the sender went away.
-fn wait_for<T>(
-    receiver: &Receiver<T>,
-    wait: Duration,
-    cancelled: &AtomicBool,
-) -> Result<Option<T>, String> {
-    let deadline = Instant::now().checked_add(wait);
-    loop {
-        check(cancelled)?;
-        let slice = deadline.map_or(Duration::from_millis(100), |deadline| {
-            deadline
-                .saturating_duration_since(Instant::now())
-                .min(Duration::from_millis(100))
-        });
-        match receiver.recv_timeout(slice) {
-            Ok(value) => return Ok(Some(value)),
-            Err(RecvTimeoutError::Disconnected) => return Ok(None),
-            Err(RecvTimeoutError::Timeout) => {
-                if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
-                    return Ok(receiver.try_recv().ok());
-                }
-            }
-        }
-    }
 }
 
 #[cfg(test)]

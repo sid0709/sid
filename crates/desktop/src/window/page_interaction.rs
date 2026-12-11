@@ -54,7 +54,7 @@ impl PageInteraction {
                 if !self.is_current(browser) {
                     return false;
                 }
-                browser.engine.agent_request(self.tab, request, send);
+                browser.engine.page_request(self.tab, request, send);
                 true
             })
             .map_err(|error| error.to_string())?;

@@ -18,6 +18,14 @@ impl KeyChord {
     /// Reads modifiers and a key joined by `-`. A chord needs Command, Control or Option, or
     /// a function key, so that it never takes a typed letter.
     pub fn parse(text: &str) -> Option<Self> {
+        let chord = Self::parse_any(text)?;
+        let function_key = (0x70..=0x7b).contains(&chord.code);
+        (chord.command || chord.control || chord.alt || function_key).then_some(chord)
+    }
+
+    /// Reads modifiers and a key without asking that the chord is one a person may choose: for
+    /// the keys Sid keeps for itself (Shift+Escape).
+    fn parse_any(text: &str) -> Option<Self> {
         let text = text.trim().to_ascii_lowercase();
         // The key "-" itself ends the text as "--".
         let (modifiers, key) = match text.strip_suffix("--") {
@@ -40,8 +48,26 @@ impl KeyChord {
                 _ => return None,
             }
         }
-        let function_key = (0x70..=0x7b).contains(&chord.code);
-        (chord.command || chord.control || chord.alt || function_key).then_some(chord)
+        Some(chord)
+    }
+
+    /// The chord as the keymap writes it, with the modifiers in one order (`ctrl-alt-shift-cmd-y`),
+    /// so that two writings of a chord are the same text. None for a key `parse` does not know.
+    pub fn canonical(&self) -> Option<String> {
+        let mut text = String::new();
+        for (down, word) in [
+            (self.control, "ctrl"),
+            (self.alt, "alt"),
+            (self.shift, "shift"),
+            (self.command, "cmd"),
+        ] {
+            if down {
+                text.push_str(word);
+                text.push('-');
+            }
+        }
+        text.push_str(&key_name(self.code)?);
+        Some(text)
     }
 }
 
@@ -86,6 +112,43 @@ fn code(key: &str) -> Option<i32> {
             (1..=12).contains(&number).then_some(0x70 + number - 1)
         }
     }
+}
+
+/// The name of a virtual-key code in the keymap's writing: the inverse of `code`.
+fn key_name(code: i32) -> Option<String> {
+    let named = match code {
+        0x41..=0x5a | 0x30..=0x39 => {
+            return char::from_u32(code as u32).map(|c| c.to_ascii_lowercase().to_string());
+        }
+        0xbc => ",",
+        0xbe => ".",
+        0xbd => "-",
+        0xbb => "=",
+        0xdb => "[",
+        0xdd => "]",
+        0xbf => "/",
+        0xba => ";",
+        0xde => "'",
+        0xc0 => "`",
+        0xdc => "\\",
+        0x20 => "space",
+        0x0d => "enter",
+        0x09 => "tab",
+        0x1b => "escape",
+        0x08 => "backspace",
+        0x2e => "delete",
+        0x25 => "left",
+        0x26 => "up",
+        0x27 => "right",
+        0x28 => "down",
+        0x24 => "home",
+        0x23 => "end",
+        0x21 => "pageup",
+        0x22 => "pagedown",
+        0x70..=0x7b => return Some(format!("f{}", code - 0x70 + 1)),
+        _ => return None,
+    };
+    Some(named.to_owned())
 }
 
 /// A command whose keys a person can change.
@@ -239,6 +302,10 @@ impl Remappable {
     }
 }
 
+mod reserved;
+
+pub use reserved::{RESERVED, Reserved, taken_by, taken_keys};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -280,5 +347,30 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn chords_write_one_way_and_read_back() {
+        for text in [
+            "cmd-shift-y",
+            "ctrl-alt-5",
+            "f6",
+            "alt--",
+            "ctrl-,",
+            "cmd-pageup",
+            "ctrl-\\",
+        ] {
+            let chord = KeyChord::parse(text).unwrap();
+            let written = chord.canonical().unwrap();
+            assert_eq!(KeyChord::parse(&written), Some(chord), "{text}");
+        }
+        assert_eq!(
+            KeyChord::parse("shift-cmd-Y").unwrap().canonical().unwrap(),
+            "shift-cmd-y"
+        );
+        assert_eq!(
+            KeyChord::parse("cmd-shift-y").unwrap().canonical(),
+            KeyChord::parse("shift-cmd-y").unwrap().canonical()
+        );
     }
 }

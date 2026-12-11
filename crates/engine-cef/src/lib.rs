@@ -1,4 +1,5 @@
 mod automation;
+mod cdp_bridge;
 mod client;
 mod cookies;
 mod devtools;
@@ -6,6 +7,7 @@ mod diagnostics;
 mod downloads;
 mod extensions;
 mod host;
+mod key_record;
 mod page;
 mod page_bridge;
 mod page_styles;
@@ -14,6 +16,7 @@ mod popups;
 mod runtime;
 mod runtime_style;
 mod scheme;
+mod session_fetch;
 pub mod shields;
 pub mod sid_engine;
 pub mod threats;
@@ -33,12 +36,15 @@ pub use client::set_custom_shortcuts;
 pub use devtools::DevToolsPanel;
 pub use diagnostics::line as diagnostic;
 pub use downloads::{Download, DownloadAction, DownloadProgress, DownloadQuestion, DownloadState};
-pub use extensions::{is_extension_id, permission_texts as extension_permission_texts};
+pub use extensions::{
+    extension_page, is_extension_id, permission_texts as extension_permission_texts,
+};
 #[cfg(target_os = "windows")]
 pub use host::capture::CapturePolicy;
 #[cfg(target_os = "macos")]
 pub use host::macos::capture::set_window_capture_excluded;
 pub use host::{OverlayRect, Viewport};
+pub use key_record::record_next_shortcut;
 pub use page_bridge::{FillField, PageEvent};
 pub use policy::{allows_sync, set_managed_policy};
 pub use runtime::{
@@ -47,6 +53,7 @@ pub use runtime::{
 };
 pub use runtime_style::chrome_style_active;
 pub use scheme::{Extension, InternalPage, InternalRequest};
+pub use session_fetch::SessionRequest;
 pub use sid_engine::actions::{ActionSnapshot, ExtensionAction, RunOutcome};
 
 #[cfg(target_os = "linux")]

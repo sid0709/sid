@@ -285,3 +285,42 @@ fn a_place_selects_tabs_as_the_strip_shows_them() {
     assert!(tabs.activate_place(2));
     assert_eq!(tabs.active().unwrap().id, first);
 }
+
+#[test]
+fn tabs_of_a_workspace_that_is_gone_go_to_the_first() {
+    let mut tabs = Tabs::default();
+    let first = tabs.open("https://example.org/".into());
+    tabs.switch_workspace(2);
+    let second = tabs.open("https://example.com/".into());
+    tabs.fit_workspaces(1);
+    assert_eq!(tabs.workspace(), 0);
+    assert!(tabs.visible().any(|tab| tab.id == first));
+    assert!(tabs.visible().any(|tab| tab.id == second));
+}
+
+#[test]
+fn a_group_is_one_run_of_tabs_and_a_tab_opened_from_it_joins_it() {
+    let mut tabs = Tabs::default();
+    let first = tabs.open("https://a.example/".into());
+    let between = tabs.open("https://b.example/".into());
+    let last = tabs.open("https://c.example/".into());
+    // Grouping the first and the last brings them together, where the first was.
+    assert!(tabs.group_tabs(&[first, last], "Trip", GroupColor::Green));
+    let order: Vec<_> = tabs.iter().map(|tab| tab.id).collect();
+    assert_eq!(order, [first, last, between]);
+    // A tab opened from a tab of the group joins it, with its color.
+    let opened = tabs.open_after(first, "https://d.example/".into());
+    let tab = tabs.iter().find(|tab| tab.id == opened).unwrap();
+    assert_eq!(tab.group.as_deref(), Some("Trip"));
+    assert_eq!(tab.group_color, GroupColor::Green);
+    assert_eq!(tabs.group_ids("Trip"), [first, opened, last]);
+    // One opened from a tab of no group stays out of groups.
+    let plain = tabs.open_after(between, "https://e.example/".into());
+    assert!(
+        tabs.iter()
+            .find(|tab| tab.id == plain)
+            .unwrap()
+            .group
+            .is_none()
+    );
+}

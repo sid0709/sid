@@ -116,6 +116,8 @@ impl Run {
             .map_err(|err| phrase("Could not start the agent: {}", &[&err]))?;
         let run = Run {
             tab,
+            tab_set: None,
+            research: Vec::new(),
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,
@@ -123,6 +125,7 @@ impl Run {
             load_failure: None,
             navigating: false,
             visited: Vec::new(),
+            in_background: true,
             events: events_rx,
             commands,
             cancelled,

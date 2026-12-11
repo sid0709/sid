@@ -1,20 +1,10 @@
 package org.sid.browser.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tab
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,9 +12,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -40,6 +31,7 @@ import uniffi.sid_mobile.searchEngines
 
 private class LocalRows(
     val opensAddress: Boolean,
+    val engineName: String,
     val answers: List<SuggestionRow.Answer>,
     val pages: List<SuggestionRow.Page>,
     val tabs: List<SuggestionRow.Tab>,
@@ -47,11 +39,11 @@ private class LocalRows(
 
 private fun localRows(store: BrowserStore, text: String, privateMode: Boolean): LocalRows {
     val query = text.trim()
-    if (query.isEmpty()) return LocalRows(false, emptyList(), emptyList(), emptyList())
+    if (query.isEmpty()) return LocalRows(false, "", emptyList(), emptyList(), emptyList())
     val address = store.library.addressFor(query, privateMode)
-    val endpoint = searchEngines().firstOrNull { engine -> engine.key == store.settings.searchEngine }?.endpoint
+    val engine = searchEngines().firstOrNull { candidate -> candidate.key == store.settings.searchEngine }
     // Text that turned into the engine's search address is a search; anything else is an address.
-    val opens = endpoint == null || !address.startsWith("$endpoint?q=")
+    val opens = engine == null || !address.startsWith("${engine.endpoint}?q=")
     val answers = ArrayList<SuggestionRow.Answer>()
     val pages = ArrayList<SuggestionRow.Page>()
     for (suggestion in store.library.suggest(query)) {
@@ -72,7 +64,7 @@ private fun localRows(store: BrowserStore, text: String, privateMode: Boolean): 
         val host = displayHost(tab.address)
         SuggestionRow.Tab(tab.id, tab.title.ifEmpty { host.ifEmpty { tab.address } }, host)
     }
-    return LocalRows(opens, answers, pages, tabs)
+    return LocalRows(opens, engine?.name.orEmpty(), answers, pages, tabs)
 }
 
 /**
@@ -102,11 +94,16 @@ internal fun rememberSuggestionRows(store: BrowserStore, text: String): List<Sug
             pages = local.pages,
             tabs = local.tabs,
             engine = engine,
+            engineName = local.engineName,
         )
     }
 }
 
-/** The list itself. Each callback gets what its row stands for. */
+/**
+ * The list itself (`.omni-list`). Each callback gets what its row stands for. [onFill] puts a row's words into the address
+ * field (the arrow at the end of a row); without it the rows have no arrow. With the bar at the foot of a phone the first
+ * row stands next to the bar and the others go up from it.
+ */
 @Composable
 internal fun SuggestionList(
     rows: List<SuggestionRow>,
@@ -116,58 +113,69 @@ internal fun SuggestionList(
     onSearch: (String) -> Unit,
     onAnswer: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onFill: ((String) -> Unit)? = null,
 ) {
-    Surface(modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize()) {
-            itemsIndexed(rows, key = { index, _ -> index }) { _, row ->
-                when (row) {
-                    is SuggestionRow.Typed -> ListItem(
-                        headlineContent = {
-                            Text(
-                                stringResource(
-                                    if (row.opensAddress) R.string.address_open_typed else R.string.address_search_typed,
-                                    row.text,
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        leadingContent = {
-                            Icon(if (row.opensAddress) Icons.Filled.Language else Icons.Filled.Search, contentDescription = null)
-                        },
-                        modifier = Modifier.clickable(role = Role.Button) { onTyped(row.text) },
-                    )
-                    is SuggestionRow.Answer -> ListItem(
-                        headlineContent = { Text(row.sum, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(stringResource(R.string.address_copy_answer)) },
-                        leadingContent = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
-                        modifier = Modifier.clickable(role = Role.Button) { onAnswer(row.result) },
-                    )
-                    is SuggestionRow.Page -> ListItem(
-                        headlineContent = { Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(row.host, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = {
-                            Icon(
-                                if (row.bookmark) Icons.Filled.Bookmark else Icons.Filled.History,
-                                contentDescription = stringResource(
-                                    if (row.bookmark) R.string.address_kind_bookmark else R.string.address_kind_history,
-                                ),
-                            )
-                        },
-                        modifier = Modifier.clickable(role = Role.Button) { onPage(row.address) },
-                    )
-                    is SuggestionRow.Tab -> ListItem(
-                        headlineContent = { Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(stringResource(R.string.address_switch_to_tab, row.host)) },
-                        leadingContent = { Icon(Icons.Filled.Tab, contentDescription = null) },
-                        modifier = Modifier.clickable(role = Role.Button) { onTab(row.id) },
-                    )
-                    is SuggestionRow.Search -> ListItem(
-                        headlineContent = { Text(row.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        modifier = Modifier.clickable(role = Role.Button) { onSearch(row.text) },
-                    )
-                }
+    val prefs = ChromePrefs.of(LocalContext.current)
+    val atBottom = LocalConfiguration.current.screenWidthDp < 600 && !prefs.barOnTop
+    val query = (rows.firstOrNull() as? SuggestionRow.Typed)?.text.orEmpty()
+    val fillWith: (String) -> (() -> Unit)? = { text -> onFill?.let { fill -> { fill(text) } } }
+    LazyColumn(
+        modifier.fillMaxSize().background(sid.bg),
+        reverseLayout = atBottom,
+        contentPadding = PaddingValues(vertical = if (atBottom) 6.dp else 4.dp),
+    ) {
+        itemsIndexed(rows, key = { index, _ -> index }) { index, row ->
+            val best = index == 0
+            when (row) {
+                is SuggestionRow.Typed -> SuggestionLine(
+                    icon = if (row.opensAddress) "globe" else "search",
+                    title = row.text,
+                    query = query,
+                    sub = when {
+                        row.opensAddress -> stringResource(R.string.common_open)
+                        row.engineName.isEmpty() -> stringResource(R.string.common_search)
+                        else -> stringResource(R.string.sheets_suggest_search_with, row.engineName)
+                    },
+                    best = best,
+                    onClick = { onTyped(row.text) },
+                    description = stringResource(
+                        if (row.opensAddress) R.string.address_open_typed else R.string.address_search_typed,
+                        row.text,
+                    ),
+                    onFill = fillWith(row.text),
+                )
+                is SuggestionRow.Answer -> AnswerCard(row) { onAnswer(row.result) }
+                is SuggestionRow.Page -> SuggestionLine(
+                    icon = if (row.bookmark) "bm" else "clock",
+                    title = row.title,
+                    query = query,
+                    sub = stringResource(
+                        R.string.sheets_suggest_kind_host,
+                        stringResource(if (row.bookmark) R.string.address_kind_bookmark else R.string.address_kind_history),
+                        row.host,
+                    ),
+                    best = best,
+                    onClick = { onPage(row.address) },
+                    onFill = fillWith(row.address),
+                )
+                is SuggestionRow.Tab -> SuggestionLine(
+                    icon = "grid",
+                    title = row.title,
+                    query = query,
+                    sub = stringResource(R.string.address_switch_to_tab, row.host),
+                    best = best,
+                    onClick = { onTab(row.id) },
+                    accent = true,
+                )
+                is SuggestionRow.Search -> SuggestionLine(
+                    icon = "search",
+                    title = row.text,
+                    query = query,
+                    sub = null,
+                    best = best,
+                    onClick = { onSearch(row.text) },
+                    onFill = fillWith(row.text),
+                )
             }
         }
     }

@@ -2,23 +2,30 @@ import SwiftUI
 
 /// The name, the version and where the code comes from.
 struct AboutSettingsPage: View {
+    @Environment(\.sid) private var sid
+
     var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(t("app_name"))
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
-                    Text(t("settings_about_version", SettingsAppVersion.version, SettingsAppVersion.build))
-                        .font(.body)
-                }
-                .accessibilityElement(children: .combine)
-                Text(t("settings_about_core"))
-                    .font(.body)
+        VStack(spacing: 0) {
+            SidMark(width: 44, tint: sid.brand)
+            VStack(spacing: 0) {
+                SettingsText(t("app_name"), size: 28, weight: 760, spacing: -0.025, align: .center)
+                    .accessibilityAddTraits(.isHeader)
+                SettingsText(
+                    t("settings_about_version", SettingsAppVersion.version, SettingsAppVersion.build),
+                    size: 13, color: sid.muted, align: .center
+                )
             }
-            Section {
-                SettingsNote(text: t("settings_about_licenses"))
+            .accessibilityElement(children: .combine)
+            .padding(.top, 12)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 12)
+        .padding(.bottom, 24)
+        SettingsGroup {
+            SettingsCard {
+                SettingsRow(title: t("settings_about_core"))
             }
+            SettingsNote(t("settings_about_licenses"))
         }
     }
 }

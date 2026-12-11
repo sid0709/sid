@@ -8,61 +8,49 @@ struct ShieldsSettingsPage: View {
     var body: some View {
         let hasLists = store.shields.hasLists()
         let sites = store.shields.allowedSites()
-        List {
-            Section {
-                SettingsToggleRow(
+        let updating = store.listsUpdating
+        SettingsGroup {
+            SettingsCard {
+                SettingsSwitchRow(
                     title: t("settings_shields_enabled"),
                     summary: t("settings_shields_enabled_summary"),
-                    isOn: Binding(
-                        get: { store.shields.enabled() },
-                        set: { store.setShieldsEnabled($0) }
-                    )
-                )
+                    checked: store.shields.enabled()
+                ) { on in
+                    store.setShieldsEnabled(on)
+                }
             }
-            Section {
-                SettingsSummaryRow(
+        }
+        SettingsGroup {
+            SettingsCard {
+                SettingsRow(
                     title: tplural("settings_shields_lists", lists.count),
                     summary: lists.map(\.name).joined(separator: ", ")
                 )
-                SettingsSummaryRow(
-                    title: checkedText(),
-                    summary: hasLists ? nil : t("settings_shields_no_lists")
-                )
-                Button {
-                    store.updateShieldsNow()
-                } label: {
-                    HStack(spacing: 8) {
-                        Text(t(store.listsUpdating ? "settings_shields_updating" : "settings_shields_update_now"))
-                        if store.listsUpdating {
-                            Spacer()
-                            ProgressView()
-                        }
-                    }
-                }
-                .disabled(store.listsUpdating)
+                SettingsRow(title: checkedText(), summary: hasLists ? nil : t("settings_shields_no_lists"))
             }
-            Section {
-                if sites.isEmpty {
-                    SettingsNote(text: t("settings_shields_sites_empty"))
-                } else {
+            SettingsButton(
+                t(updating ? "settings_shields_updating" : "settings_shields_update_now"), icon: "reload",
+                spinning: updating, enabled: !updating
+            ) {
+                store.updateShieldsNow()
+            }
+            .padding(.top, 16)
+        }
+        SettingsGroup(title: t("settings_shields_sites_heading")) {
+            if sites.isEmpty {
+                SettingsNote(t("settings_shields_sites_empty"))
+            } else {
+                SettingsCard {
                     ForEach(sites, id: \.self) { host in
-                        HStack(spacing: 8) {
-                            Text(host)
-                                .font(.body)
-                            Spacer(minLength: 8)
-                            Button(t("common_remove")) {
+                        SettingsRow(title: host, trailing: {
+                            SettingsChip(t("common_remove"), description: t("settings_shields_site_remove_description", host)) {
                                 store.setSiteBlocking("https://\(host)/", blocks: true)
                             }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel(t("settings_shields_site_remove_description", host))
-                        }
+                        })
                     }
                 }
-            } header: {
-                Text(t("settings_shields_sites_heading"))
-            } footer: {
-                Text(t("settings_shields_sites_hint"))
             }
+            SettingsNote(t("settings_shields_sites_hint"))
         }
     }
 

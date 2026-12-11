@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_library.xml 옆에서 새 디자인의 라이브러리 화면만 쓰는 낱말. 이름은 library_로 시작한다. -->
+<resources>
+    <!-- 방문 기록: 이름이 있는 두 날. 나머지 날은 날짜가 제목이다. -->
+    <string name="library_history_today">오늘</string>
+    <string name="library_history_yesterday">어제</string>
+</resources>

@@ -222,7 +222,9 @@
 
   function drawModels() {
     for (const face of faces) {
-      const value = (state.models[face.dataset.model] ?? '').trim();
+      // On a plan the driving model is the one that runs: the plan's own when the settings name another company's.
+      const named = face.dataset.model === 'driving' && state.plan ? state.plan.driving : state.models[face.dataset.model];
+      const value = (named ?? '').trim();
       face.querySelector('.popup-title').textContent = value || face.dataset.fallback;
       face.classList.toggle('unset', !value);
       if (face.dataset.model === 'driving') face.disabled = state.running;
@@ -283,6 +285,7 @@
     const trouble = element.querySelector('[data-picker-failure]');
     const list = element.querySelector('[data-picker-list]');
     const detail = element.querySelector('[data-picker-detail]');
+    const effort = element.querySelector('[data-picker-effort]');
     const refresh = element.querySelector('[data-picker-refresh]');
     const spinner = element.querySelector('[data-picker-spinner]');
     let catalog = { version: -1, loading: false, failure: null, models: [] };
@@ -294,6 +297,11 @@
       const text = `${model.id} ${model.name}`.toLowerCase();
       return words.every(word => text.includes(word));
     };
+
+    // While the agent runs on a plan, the models it thinks with are those of the plan's company, and no other's. The
+    // picture's model is drawn with a key, which a plan is not.
+    const planOf = role => (role && role !== 'image' ? state.plan : null);
+    const runs = (plan, id) => !plan || id.startsWith(plan.vendor);
 
     function toggle(face) {
       if (anchor === face) {
@@ -359,10 +367,12 @@
 
     function draw() {
       const words = query.value.toLowerCase().split(/\s+/).filter(Boolean);
+      const role = anchor?.dataset.model;
+      const plan = planOf(role);
       const shown = catalog.models.filter(model =>
-        (!imagesOnly.checked || model.inputs.includes('image')) && matches(model, words));
+        runs(plan, model.id) && (!imagesOnly.checked || model.inputs.includes('image')) && matches(model, words));
       const typed = query.value.trim();
-      const offered = typed.includes('/') && !typed.includes(' ')
+      const offered = typed.includes('/') && !typed.includes(' ') && runs(plan, typed)
         && !catalog.models.some(model => model.id === typed);
       query.placeholder = `Search ${catalog.models.length} models`;
       count.textContent = `${shown.length} shown`;
@@ -372,7 +382,10 @@
       trouble.textContent = catalog.failure
         ? `${catalog.models.length ? 'Showing the last list fetched: ' : 'Could not load the models: '}${catalog.failure}`
         : '';
-      const chosen = state.models[anchor?.dataset.model] ?? '';
+      const kept = state.models[role] ?? '';
+      // A model of another company is not the one that runs on a plan: no row is chosen then, and the detail says so.
+      const foreign = !!plan && !!kept && !runs(plan, kept);
+      const chosen = foreign ? '' : kept;
       const rows = shown.map(model => row(model, model.id === chosen));
       if (offered) {
         const use = make('div', 'picker-row typed');
@@ -384,7 +397,27 @@
       const top = list.scrollTop;
       list.replaceChildren(...rows);
       list.scrollTop = top;
-      drawDetail(chosen);
+      drawEffort(plan && role === 'driving' ? plan : null);
+      drawDetail(chosen, plan, foreign);
+    }
+
+    // The efforts the plan's program takes, one of which the driving model is asked to think at.
+    function drawEffort(plan) {
+      effort.hidden = !plan;
+      if (!plan) {
+        effort.replaceChildren();
+        return;
+      }
+      const label = make('span', 'label', plan.effort.label);
+      label.title = plan.effort.help;
+      const chips = plan.effort.items.map(item => {
+        const chip = make('button', '', item.label);
+        chip.type = 'button';
+        chip.dataset.effort = item.key;
+        chip.setAttribute('aria-pressed', String(item.key === plan.effort.current));
+        return chip;
+      });
+      effort.replaceChildren(label, ...chips);
     }
 
     function grid(rows) {
@@ -401,9 +434,13 @@
       return element;
     }
 
-    function drawDetail(id) {
+    function drawDetail(id, plan, foreign) {
       const model = catalog.models.find(model => model.id === id);
       if (!model) {
+        if (foreign) {
+          detail.replaceChildren(make('div', 'caption', plan.note));
+          return;
+        }
         detail.replaceChildren(head(id, "Not in OpenRouter's list as loaded, so nothing is known about it. It is passed to OpenRouter as typed.", '4px'));
         return;
       }
@@ -419,14 +456,17 @@
           ['Writes', model.outputs.join(', ')],
           ['Context', model.context],
           ['Max output', model.maxOutput],
-          ['Reasoning', model.reasoning],
+          ['Reasoning', plan ? plan.reasoning : model.reasoning],
           ['Tools', model.tools ? 'yes' : 'no'],
           ['JSON output', model.json ? 'yes' : 'no'],
         ]),
-        make('div', 'price-head', 'Price'),
-        grid(model.prices),
       );
-      for (const [threshold, prices] of model.tiers) parts.push(make('div', 'tier', threshold), grid(prices));
+      // A plan is not paid for by the token.
+      if (plan) parts.push(make('div', 'caption', plan.price));
+      else {
+        parts.push(make('div', 'price-head', 'Price'), grid(model.prices));
+        for (const [threshold, prices] of model.tiers) parts.push(make('div', 'tier', threshold), grid(prices));
+      }
       if (model.summary) parts.push(make('div', 'caption', model.summary));
       detail.replaceChildren(...parts);
     }
@@ -461,6 +501,10 @@
     list.addEventListener('click', event => {
       const id = event.target.closest('[data-id]')?.dataset.id;
       if (id && anchor) send('model', { role: anchor.dataset.model, value: id });
+    });
+    effort.addEventListener('click', event => {
+      const key = event.target.closest('[data-effort]')?.dataset.effort;
+      if (key) send('effort', { value: key });
     });
     query.addEventListener('input', () => {
       list.scrollTop = 0;

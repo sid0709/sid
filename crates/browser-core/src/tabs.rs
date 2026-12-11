@@ -143,6 +143,18 @@ impl Tabs {
         self.workspace
     }
 
+    /// Puts the tabs of a workspace that is not there (one a saved session had, and the profile
+    /// no longer lists) in the first, which always is, so that no tab is left where nothing shows it.
+    pub fn fit_workspaces(&mut self, count: usize) {
+        for tab in self.pages.iter_mut().filter(|tab| tab.workspace >= count) {
+            tab.workspace = 0;
+        }
+        if self.workspace >= count {
+            self.workspace = 0;
+            self.ensure_active();
+        }
+    }
+
     pub fn switch_workspace(&mut self, workspace: usize) {
         self.workspace = workspace;
         self.clear_selection();
@@ -311,5 +323,5 @@ impl Tabs {
 mod tests;
 
 #[cfg(test)]
-#[path = "tabs/picking_tests.rs"]
+#[path = "tabs/picking_tests/mod.rs"]
 mod picking_tests;

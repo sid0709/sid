@@ -1,6 +1,9 @@
 mod address;
+mod download_ring;
 mod proxy;
 mod trailing;
+
+pub(crate) use trailing::downloads_offset;
 
 use browser_core::NavigationCommand;
 use gpui::{Context, Div, Stateful, Window, div, prelude::*, px, rgb};

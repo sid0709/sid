@@ -9,6 +9,7 @@ mod dns;
 pub use energy::EnergySaver;
 mod energy;
 mod extension_actions;
+mod extension_panel;
 mod extensions;
 mod identity;
 mod network;
@@ -18,6 +19,7 @@ mod pages;
 mod performance;
 mod preferences;
 mod security;
+mod session;
 mod shutdown;
 mod split;
 mod startup;
@@ -99,6 +101,12 @@ pub struct Engine {
     /// The popup of an extension's button, while one is open.
     #[cfg(target_os = "macos")]
     extension_popup: RefCell<Option<crate::extensions::ExtensionPopup>>,
+    /// An extension's side panel, while one is open, and the one last closed, kept out of sight
+    /// since then (`runtime/extension_panel.rs`).
+    #[cfg(target_os = "macos")]
+    extension_panel: RefCell<Option<crate::extensions::ExtensionPanel>>,
+    #[cfg(target_os = "macos")]
+    parked_panel: RefCell<Option<(crate::extensions::ExtensionPanel, Instant)>>,
 }
 
 #[derive(Clone)]
@@ -201,6 +209,10 @@ impl Engine {
             start_overrides: HashMap::new(),
             #[cfg(target_os = "macos")]
             extension_popup: RefCell::new(None),
+            #[cfg(target_os = "macos")]
+            extension_panel: RefCell::new(None),
+            #[cfg(target_os = "macos")]
+            parked_panel: RefCell::new(None),
         }
     }
 
@@ -219,6 +231,7 @@ impl Engine {
     pub fn take_events(&mut self) -> Vec<EngineEvent> {
         crate::extensions::tick_strays();
         self.watch_extension_popup();
+        self.watch_extension_panel();
         self.sample_sound();
         let mut output = Vec::new();
         for event in self.events.try_iter() {
@@ -264,17 +277,39 @@ impl Engine {
         self.active.is_some()
     }
 
+    /// A request of an agent's run: the agent reads the Web Store as the Store wrote it
+    /// (`hand_to_agent`).
     pub fn agent_request(
         &mut self,
         id: TabId,
         request: crate::PageRequest,
         reply: Sender<crate::PageReply>,
     ) {
+        self.hand_to_agent(id);
+        self.page_request(id, request, reply);
+    }
+
+    /// A request of Sid's own (the search a site offers, a tab's preview, a translation): the
+    /// page is left as the person sees it. Such requests came on every load, and the first
+    /// one gave the Store's "Add to Chrome" back (2026-12-11).
+    pub fn page_request(
+        &mut self,
+        id: TabId,
+        request: crate::PageRequest,
+        reply: Sender<crate::PageReply>,
+    ) {
         if let Some(page) = self.pages.get_mut(&id) {
-            page.stop_store_words();
             page.agent_request(request, reply);
         } else {
             let _ = reply.send(Err("The browser page is unavailable.".into()));
+        }
+    }
+
+    /// An agent or a program works on the page from now on: the Web Store's install button
+    /// says "Chrome" again, as the Store wrote it.
+    pub fn hand_to_agent(&mut self, id: TabId) {
+        if let Some(page) = self.pages.get(&id) {
+            page.stop_store_words();
         }
     }
 
@@ -346,6 +381,7 @@ impl Engine {
 
     pub fn close_all(&mut self) {
         self.close_extension_popup();
+        self.end_extension_panels();
         self.release_window();
         self.retire_extensions();
         self.popups.close_all();

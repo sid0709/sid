@@ -1,11 +1,33 @@
-use browser_core::{EngineEvent, NEW_TAB, NavigationCommand};
-use engine_cef::Viewport;
+use browser_core::{EngineEvent, NavigationCommand};
 use gpui::{Context, SharedString, Window};
 use raw_window_handle::HasWindowHandle;
 
 use super::BrowserWindow;
 
 impl BrowserWindow {
+    /// The download button's ring and the list of downloads follow the files coming in, a few
+    /// times a second, and a page of this window that starts a download opens the list, as
+    /// Chrome's bubble opens.
+    fn follow_downloads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let progress = self.engine.download_progress();
+        let (drawn, at) = self.downloads_drawn;
+        if progress != drawn
+            || (progress.active > 0 && at.elapsed() >= std::time::Duration::from_millis(250))
+        {
+            self.downloads_drawn = (progress, std::time::Instant::now());
+            if !self.full_agent {
+                cx.notify();
+            }
+        }
+        if self.engine.take_started_downloads()
+            && window.is_window_active()
+            && self.popup.is_none()
+            && !self.full_agent
+        {
+            self.toggle_popup(crate::chrome::popup::Popup::Downloads, window, cx);
+        }
+    }
+
     pub(super) fn poll(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.closing {
             return false;
@@ -24,6 +46,19 @@ impl BrowserWindow {
         self.sync_web_app(window, cx);
         if self.refresh_extensions(false) | self.refresh_extension_actions() {
             cx.notify();
+        }
+        // An extension was just installed: the menu of the puzzle piece opens in the window being
+        // used and names it, as Chrome's bubble does. The list of downloads that showed its file
+        // coming in gives way to it.
+        if self.extension_bar.take_announce()
+            && window.is_window_active()
+            && matches!(
+                self.popup,
+                None | Some(crate::chrome::popup::Popup::Downloads)
+            )
+            && !self.full_agent
+        {
+            self.toggle_popup(crate::chrome::popup::Popup::Extensions, window, cx);
         }
         self.sync_extension_popup(cx);
         #[cfg(target_os = "windows")]
@@ -44,7 +79,8 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
-        if self.full_run.is_some() || self.sidebar.has_run() || self.runs.has_background() {
+        self.follow_downloads(window, cx);
+        if self.full_run.is_some() || self.sidebar.any_task() || self.runs.has_background() {
             let _ = self.engine.take_completed_downloads();
         } else if window.is_window_active() && !self.full_agent {
             let (show, files) = self.engine.take_completed_downloads();
@@ -98,17 +134,20 @@ impl BrowserWindow {
                 }
                 EngineEvent::PageMenu(id, menu) => self.page_menu_event(id, menu, window, cx),
                 EngineEvent::OpenTab(source, address) => {
+                    if !self.tabs.iter().any(|tab| tab.id == source) {
+                        continue;
+                    }
                     if self.parallel_popup(source, None, &address)
                         || self.scheduled_popup(source, None, &address)
                     {
                         // A background run's page opened it: handled there.
-                    } else if (self.sidebar.follows_popup(source)
+                    } else if self.sidebar.follows_popup(source)
                         || self
                             .full_run
                             .as_ref()
-                            .is_some_and(|run| run.follows_popup(source)))
-                        && self.tabs.active().is_some_and(|tab| tab.id == source)
+                            .is_some_and(|run| run.follows_popup(source))
                     {
+                        // A run's page, in front or out of sight, goes there itself.
                         self.engine
                             .command(source, NavigationCommand::Load(address));
                     } else {
@@ -117,6 +156,9 @@ impl BrowserWindow {
                     }
                 }
                 EngineEvent::OpenLink(source, address, target) => {
+                    if !self.tabs.iter().any(|tab| tab.id == source) {
+                        continue;
+                    }
                     if !self.parallel_popup(source, None, &address)
                         && !self.scheduled_popup(source, None, &address)
                     {
@@ -130,11 +172,10 @@ impl BrowserWindow {
                     background,
                 } => self.adopt_popup(opener, tab, address, background, window, cx),
                 EngineEvent::Favicon { tab, address, png } => {
-                    if self
-                        .tabs
-                        .iter()
-                        .any(|item| item.id == tab && item.address == address)
-                        && self.favicons.update(tab, address, &png, window)
+                    // Taken while the tab is still on the site the icon came from.
+                    if self.tabs.iter().any(|item| {
+                        item.id == tab && super::favicons::same_site(&item.address, &address)
+                    }) && self.favicons.update(tab, address, &png, window)
                     {
                         cx.notify();
                     }
@@ -243,6 +284,7 @@ impl BrowserWindow {
         self.poll_page_bridge(window, cx);
         self.poll_download_drag(window, cx);
         self.poll_gestures(window, cx);
+        self.close_panel_for_page_press(window, cx);
         self.check_private_lock(cx);
         let hide_primary = self.full_agent
             || self.private_lock.locked()
@@ -258,6 +300,7 @@ impl BrowserWindow {
         ];
         self.park_scheduled(window, &shown);
         self.park_parallel_runs(window, &shown);
+        self.park_agent_runs(window, &shown);
         if hide_primary {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
@@ -289,44 +332,34 @@ impl BrowserWindow {
         }
         self.sync_split(window);
         self.sync_devtools(window, cx);
-        if self.full_agent
-            && let (Some(run), Some(tab), Ok(parent)) = (
-                &self.full_run,
-                self.tabs.active(),
-                HasWindowHandle::window_handle(window),
-            )
-            && run.tab == tab.id
-            && (tab.address != NEW_TAB || self.engine.has_page(tab.id))
-        {
-            let viewport = self.viewport.bounds().unwrap_or_else(|| {
-                let size = window.viewport_size();
-                Viewport {
-                    x: 0,
-                    y: 0,
-                    width: (size.width.to_f64() as i32).max(1),
-                    height: (size.height.to_f64() as i32).max(1),
-                    scale: window.scale_factor(),
-                }
-            });
-            if let Err(error) =
-                self.engine
-                    .prepare_background(tab.id, &tab.address, parent, viewport)
-            {
-                self.finish_full_agent(Err(error.to_string()), window, cx);
-            }
+        // An extension's side panel goes over the column the last layout drew for it.
+        let panel = self
+            .viewport
+            .extension_panel_bounds()
+            .filter(|_| !self.private_lock.locked() && !self.full_agent);
+        self.engine.place_extension_panel(panel);
+        if let Some(error) = self.park_full_run(window, &shown) {
+            self.finish_full_agent(Err(error), window, cx);
         }
-        let full = self
-            .full_run
-            .as_ref()
-            .filter(|_| self.full_agent)
-            .map(|run| run.tab);
+        // The pages of runs that are not in front keep painting out of sight; a page that is
+        // shown again left the background when it was shown.
+        let full = self.full_run.as_ref().map(|run| run.tab);
+        let agent_pages = self.sidebar.run_pages();
         let runs = &self.runs;
-        self.engine
-            .retain_background(|tab| Some(tab) == full || runs.owns(tab));
+        self.engine.retain_background(|tab| {
+            Some(tab) == full || runs.owns(tab) || agent_pages.contains(&tab)
+        });
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
                 runs.owns(id)
+                    || self.sidebar.owns_tab(id)
+                    || self.sidebar.research_owns(id)
+                    || self.full_run.as_ref().is_some_and(|run| run.owns(id))
+                    || self
+                        .full_run
+                        .as_ref()
+                        .is_some_and(|run| run.research_owns(id))
                     || self
                         .tabs
                         .iter()
@@ -341,6 +374,9 @@ impl BrowserWindow {
         self.poll_scheduled(window, cx);
         self.poll_parallel_runs(cx);
         self.poll_agent(window, cx);
+        if self.sidebar.tick() {
+            cx.notify();
+        }
         self.sync_lasso_watch(window, cx);
         #[cfg(target_os = "linux")]
         {

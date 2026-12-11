@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The design's sheets and lists: page menu tiles, site info, share, link sheet, address suggestions, bookmark and send sheets. -->
+<resources>
+    <!-- Page menu -->
+    <string name="sheets_menu_site_info">Site info</string>
+    <string name="sheets_menu_block_site">Block on this site</string>
+    <string name="sheets_text_smaller">Smaller text</string>
+    <string name="sheets_text_larger">Larger text</string>
+    <string name="sheets_text_minus">A−</string>
+    <string name="sheets_text_plus">A+</string>
+
+    <!-- Site info -->
+    <string name="sheets_site_not_secure">Not secure · this is not a secure connection</string>
+    <string name="sheets_site_blocked">Requests blocked</string>
+    <string name="sheets_site_switch_note">Turning it off does not affect other sites</string>
+    <string name="sheets_site_lists_hint">Uses the EasyList, EasyPrivacy and cookie notice lists, and updates them at most once a day.</string>
+
+    <!-- Share and link sheets -->
+    <string name="sheets_share_other_apps">Share to other apps</string>
+    <string name="sheets_share_other_device">Send to another device</string>
+    <plurals name="sheets_share_cleaned">
+        <item quantity="one">Sharing without %1$d tracking parameter. The original had values like %2$s.</item>
+        <item quantity="other">Sharing without %1$d tracking parameters. The original had values like %2$s.</item>
+    </plurals>
+    <plurals name="sheets_link_copy_cleaned">
+        <item quantity="one">Removes %1$d tracking parameter when copying</item>
+        <item quantity="other">Removes %1$d tracking parameters when copying</item>
+    </plurals>
+
+    <!-- Address suggestions -->
+    <string name="sheets_suggest_search_with">Search with %1$s</string>
+    <string name="sheets_suggest_kind_host">%1$s · %2$s</string>
+    <string name="sheets_suggest_fill">Fill the address bar</string>
+</resources>

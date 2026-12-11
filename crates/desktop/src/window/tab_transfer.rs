@@ -119,7 +119,7 @@ impl BrowserWindow {
         let mut moved = Vec::new();
         let mut failure = None;
         for (id, target_id) in ids.iter().zip(target_ids) {
-            if self.background_run_owns(*id) {
+            if self.background_run_owns(*id) || self.foreground_run_owns(*id) {
                 failure = Some(io::Error::other(crate::locale::t(
                     "Stop the agent task before moving this tab.",
                 )));

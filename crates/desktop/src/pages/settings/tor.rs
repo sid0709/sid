@@ -5,8 +5,8 @@ use tor_host::release;
 
 use super::{PageSnapshot, controls::*};
 use crate::{
-    app::tor::{Install, Status, View},
-    locale::phrase,
+    app::tor::{Check, Install, Status, View, stage},
+    locale::{phrase, t},
 };
 
 const BACK: &str = "tor";
@@ -30,6 +30,7 @@ fn page_for(snap: &PageSnapshot, view: &View) -> String {
             &submit("tor-open", "open", BACK, "Open"),
         ));
         rows.push_str(&status_row(&view.status));
+        rows.push_str(&check_row(view));
         rows.push_str(&program_row(view));
     }
     group(
@@ -68,6 +69,27 @@ fn page_for(snap: &PageSnapshot, view: &View) -> String {
         ]
         .concat(),
     ) + &group(
+        "How to tell that Tor works",
+        "",
+        &[
+            row(
+                "Connecting",
+                "Tor first reaches a relay, downloads the signed list of the network's relays, reads what they offer, and builds an encrypted path through three of them. The bar of a Tor window fills as it goes, and nothing the window loads leaves this computer before it is done.",
+                "",
+            ),
+            row(
+                "Checked by Sid",
+                "As soon as Tor is connected, Sid asks the Tor Project's check.torproject.org, through Tor, whether the request came from the Tor network. The answer, with the address sites see, shows in the bar and on the Tor window's start page.",
+                "",
+            ),
+            row(
+                "See it yourself",
+                "In a Tor window, press Test in a page: check.torproject.org should say that the browser is configured to use Tor. The same page in a regular window says that you are not using Tor, and shows your own address.",
+                "",
+            ),
+        ]
+        .concat(),
+    ) + &group(
         "Where Tor comes from",
         "Tor is the program on this computer, or the official Tor Expert Bundle that Sid downloaded after you agreed. Nothing is installed that was not signed by the Tor Project.",
         &[
@@ -99,11 +121,19 @@ fn status_row(status: &Status) -> String {
     match status {
         Status::Off => String::new(),
         Status::Starting => row("Tor", "Starting Tor…", ""),
-        Status::Connecting { percent, summary } => row(
-            "Tor",
-            phrase("Connecting to Tor… {}% {}", &[percent, summary]),
-            "",
-        ),
+        Status::Connecting { percent, .. } => {
+            let step = stage::step(*percent);
+            format!(
+                r#"<div class="row" style="display:block">{}<div style="margin-top:8px;height:6px;border-radius:3px;background:rgba(127,127,127,.25)"><div style="width:{percent}%;height:100%;border-radius:3px;background:#a678ff"></div></div></div>"#,
+                description(
+                    "Tor",
+                    phrase(
+                        "Connecting to Tor… {}% · Step {} of 4: {}",
+                        &[percent, &(step + 1), &t(stage::STEPS[step])],
+                    ),
+                ),
+            )
+        }
         Status::Ready => row("Tor", "Connected. Tor window traffic goes through Tor.", ""),
         Status::Failed(why) => row(
             "Tor could not start",
@@ -111,6 +141,22 @@ fn status_row(status: &Status) -> String {
             &submit("tor-retry", "retry", BACK, "Try again"),
         ),
     }
+}
+
+/// What the Tor Project's check service saw, while Tor is connected or the check is asked.
+fn check_row(view: &View) -> String {
+    let Some((said, _)) = crate::window::tor::check_line(&view.check) else {
+        return String::new();
+    };
+    let again = if matches!(view.status, Status::Ready) && !matches!(view.check, Check::Checking) {
+        submit("tor-check", "check", BACK, "Check again")
+    } else {
+        String::new()
+    };
+    format!(
+        r#"<div class="row">{}{again}</div>"#,
+        description("Checked through Tor", data(&said))
+    )
 }
 
 fn program_row(view: &View) -> String {
@@ -122,6 +168,11 @@ fn program_row(view: &View) -> String {
     };
     let working = matches!(view.install, Install::Working(_));
     let program = match &view.found {
+        Some((_, version)) if view.built_in => row(
+            "Tor on this computer",
+            phrase("Built into Sid: Tor {}", &[version]),
+            "",
+        ),
         Some((path, version)) => row(
             "Tor on this computer",
             phrase("Tor {} at {}", &[version, path]),
@@ -164,6 +215,8 @@ mod tests {
             status: Status::Off,
             install: Install::Idle,
             supported: true,
+            built_in: false,
+            check: Check::Idle,
         }
     }
 
@@ -213,9 +266,10 @@ mod tests {
         };
         let html = page_for(&snapshot(false), &connecting);
         assert!(
-            html.contains("Connecting to Tor… 45% Loading relay descriptors"),
+            html.contains("Connecting to Tor… 45% · Step 3 of 4: Learn about the relays"),
             "{html}"
         );
+        assert!(html.contains("width:45%"), "{html}");
         let failed = View {
             status: Status::Failed("Could not bind <port>".into()),
             ..view()
@@ -260,6 +314,8 @@ mod tests {
                 status: Status::Ready,
                 install: Install::Done("16.0.3".into()),
                 supported: true,
+                built_in: true,
+                check: Check::Through("185.220.101.4".into()),
             },
             View {
                 status: Status::Failed("x".into()),

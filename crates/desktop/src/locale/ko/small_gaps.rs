@@ -80,6 +80,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Enter a valid bookmark address" => "올바른 북마크 주소를 입력하세요",
         "Could not open Extensions" => "확장 프로그램 페이지를 열 수 없습니다",
         "Could not open the extension" => "확장 프로그램을 열 수 없습니다",
+        "Could not open the side panel" => "사이드 패널을 열 수 없습니다",
         "Could not open the note" => "메모를 열 수 없습니다",
         "Could not translate the page" => "페이지를 번역할 수 없습니다",
         "Could not translate the selection" => "선택한 텍스트를 번역할 수 없습니다",

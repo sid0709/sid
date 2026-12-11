@@ -1,55 +1,58 @@
 package org.sid.browser.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.sid.browser.BrowserStore
 import org.sid.browser.R
+import uniffi.sid_mobile.displayHost
 import uniffi.sid_mobile.isWebPage
 import uniffi.sid_mobile.syncEnabled
 import uniffi.sid_mobile.textSizes
 
-/** The page menu: page actions on top, then tabs, library, page tools and settings. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** What the menu's sheet shows: the menu, the site info it opens from its shield, or the share sheet its Share tile opens. */
+private enum class MenuPage { Menu, Site, Share }
+
+/** One tile of the menu's grid: what it looks like and what it does. */
+private class MenuTile(
+    val icon: String,
+    val label: String,
+    val on: Boolean,
+    val enabled: Boolean,
+    val toggle: Boolean,
+    val action: () -> Unit,
+)
+
+/** Lets a block run [by] past the padding of the column it is in, on both sides (the design's `margin: 0 -4px`). */
+private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+    val extra = by.roundToPx() * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
+/**
+ * The page menu, as the design draws it: the page and its site info on top, a grid of page actions, the text size, then the
+ * tabs and the library; what the design has no place for (other devices, open in another app, send to a device) follows in
+ * a group of its own. Share and site info replace the menu inside the same sheet.
+ */
 @Composable
 internal fun PageMenu(
     store: BrowserStore,
@@ -59,218 +62,238 @@ internal fun PageMenu(
     onSendToDevice: () -> Unit,
     onTextSize: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val tab = store.state.active
-    val address = tab?.address.orEmpty()
-    val onPage = tab != null && isWebPage(address)
-    val bookmarked = remember(store.libraryVersion, address) { onPage && store.library.isBookmarked(address) }
-    val desktop = remember(store.libraryVersion, address) { onPage && store.library.usesDesktopSite(address) }
-    val blocking = remember(store.settingsVersion, address) { onPage && store.shields.blockingFor(address) }
-    val shieldsOn = remember(store.settingsVersion) { store.shields.enabled() }
-    val size = remember(store.libraryVersion, address) { store.library.textSize(address) }
-    val sync = !store.state.privateMode && syncEnabled()
-
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                QuickAction(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    stringResource(R.string.browser_forward),
-                    enabled = tab?.canGoForward == true,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    store.goForward()
-                    onDismiss()
-                }
-                QuickAction(
-                    if (tab?.loading == true) Icons.Filled.Close else Icons.Filled.Refresh,
-                    stringResource(if (tab?.loading == true) R.string.browser_stop else R.string.browser_reload),
-                    enabled = onPage,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    store.reloadOrStop()
-                    onDismiss()
-                }
-                QuickAction(
-                    if (bookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    stringResource(if (bookmarked) R.string.menu_edit_bookmark else R.string.menu_add_bookmark),
-                    enabled = onPage,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    onDismiss()
-                    onBookmark()
-                }
-                QuickAction(
-                    Icons.Filled.Share,
-                    stringResource(R.string.common_share),
-                    enabled = onPage,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    onDismiss()
-                    store.actions.sharePage()
-                }
-            }
-            HorizontalDivider()
-            MenuRow(stringResource(R.string.common_new_tab)) {
-                onDismiss()
-                store.openTab()
-            }
-            if (store.privateSupported) {
-                MenuRow(stringResource(R.string.common_new_private_tab)) {
-                    onDismiss()
-                    store.openTab(inPrivate = true)
-                }
-            }
-            HorizontalDivider()
-            MenuRow(stringResource(R.string.menu_bookmarks)) { onOverlay(Overlay.Bookmarks) }
-            MenuRow(stringResource(R.string.menu_history)) { onOverlay(Overlay.History) }
-            MenuRow(stringResource(R.string.menu_reading_list)) { onOverlay(Overlay.ReadingList) }
-            MenuRow(stringResource(R.string.menu_downloads)) { onOverlay(Overlay.Downloads) }
-            if (sync) MenuRow(stringResource(R.string.menu_other_devices)) { onOverlay(Overlay.RemoteTabs) }
-            if (onPage) {
-                HorizontalDivider()
-                MenuRow(stringResource(R.string.menu_add_reading_list)) {
-                    onDismiss()
-                    store.actions.addToReadingList()
-                }
-                MenuRow(stringResource(R.string.menu_find)) {
-                    onDismiss()
-                    store.actions.openFind()
-                }
-                MenuRow(
-                    stringResource(R.string.menu_text_size),
-                    supporting = stringResource(R.string.menu_percent, size.toInt()),
-                ) {
-                    onDismiss()
-                    onTextSize()
-                }
-                MenuSwitch(stringResource(R.string.menu_desktop_site), desktop, supporting = null) {
-                    onDismiss()
-                    store.actions.toggleDesktopSite()
-                }
-                val blockedNow = store.blockedCount()
-                MenuSwitch(
-                    stringResource(R.string.menu_shields_site),
-                    blocking,
-                    supporting = when {
-                        !shieldsOn -> stringResource(R.string.menu_shields_off_global)
-                        else -> pluralStringResource(R.plurals.menu_shields_blocked, blockedNow, blockedNow)
-                    },
-                    enabled = shieldsOn,
-                ) {
-                    onDismiss()
-                    store.setSiteBlocking(address, !blocking)
-                }
-                MenuRow(stringResource(R.string.menu_open_with)) {
-                    onDismiss()
-                    store.actions.openInOtherApp()
-                }
-                if (sync) {
-                    MenuRow(stringResource(R.string.menu_send_to_device)) {
-                        onDismiss()
-                        onSendToDevice()
+    val sheet = rememberSheetState()
+    var page by remember { mutableStateOf(MenuPage.Menu) }
+    val label = stringResource(
+        when (page) {
+            MenuPage.Menu -> R.string.browser_menu
+            MenuPage.Site -> R.string.sheets_menu_site_info
+            MenuPage.Share -> R.string.link_share_link
+        },
+    )
+    SidSheet(onDismiss = onDismiss, label = label, state = sheet) {
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = { fadeIn(tween(180, delayMillis = 90)) togetherWith fadeOut(tween(90)) },
+            label = "menuPage",
+        ) { shown ->
+            Column {
+                when (shown) {
+                    MenuPage.Menu -> MenuBody(store, sheet, onOverlay, onBookmark, onSendToDevice, onTextSize, show = { next -> page = next })
+                    MenuPage.Site -> SiteInfoSheetBody(store)
+                    MenuPage.Share -> {
+                        val tab = store.state.active
+                        ShareSheetBody(
+                            sheet = sheet,
+                            title = tab?.title.orEmpty(),
+                            address = tab?.address.orEmpty(),
+                            onCopy = { tab?.let { current -> store.actions.copyLink(current.address) } },
+                            onShare = { store.actions.sharePage() },
+                            onSendToDevice = onSendToDevice.takeIf { !store.state.privateMode && syncEnabled() },
+                        )
                     }
                 }
             }
-            HorizontalDivider()
-            MenuRow(stringResource(R.string.menu_settings)) { onOverlay(Overlay.Settings) }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun QuickAction(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+private fun MenuBody(
+    store: BrowserStore,
+    sheet: SheetState,
+    onOverlay: (Overlay) -> Unit,
+    onBookmark: () -> Unit,
+    onSendToDevice: () -> Unit,
+    onTextSize: () -> Unit,
+    show: (MenuPage) -> Unit,
 ) {
-    Column(
-        modifier
-            .heightIn(min = 64.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        val tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        Icon(icon, contentDescription = null, tint = tint)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = tint, textAlign = TextAlign.Center)
-    }
-}
+    val tab = store.state.active
+    val address = tab?.address.orEmpty()
+    val onPage = tab != null && isWebPage(address)
+    val bookmarked = remember(store.libraryVersion, address) { onPage && store.library.isBookmarked(address) }
+    val reading = remember(store.libraryVersion, address) { onPage && store.library.isInReadingList(address) }
+    val desktop = remember(store.libraryVersion, address) { onPage && store.library.usesDesktopSite(address) }
+    val blocking = remember(store.settingsVersion, address) { onPage && store.shields.blockingFor(address) }
+    val shieldsOn = remember(store.settingsVersion) { store.shields.enabled() }
+    val size = remember(store.libraryVersion, address) { store.library.textSize(address) }
+    val sync = !store.state.privateMode && syncEnabled()
+    val loading = tab?.loading == true
+    val startPage = tab == null || tab.isStartPage
+    val host = if (onPage) displayHost(address).ifEmpty { address } else ""
 
-@Composable
-private fun MenuRow(label: String, supporting: String? = null, onClick: () -> Unit) {
-    if (supporting == null) {
-        ListItem(
-            headlineContent = { Text(label) },
-            modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-        )
-    } else {
-        ListItem(
-            headlineContent = { Text(label) },
-            supportingContent = { Text(supporting) },
-            modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-        )
-    }
-}
-
-@Composable
-private fun MenuSwitch(
-    label: String,
-    checked: Boolean,
-    supporting: String?,
-    enabled: Boolean = true,
-    onToggle: () -> Unit,
-) {
-    val toggle = Modifier.toggleable(
-        value = checked,
-        enabled = enabled,
-        role = Role.Switch,
-        onValueChange = { onToggle() },
+    SheetHeader(
+        title = if (startPage) stringResource(R.string.tabs_new_tab_title) else tab?.title.orEmpty().ifEmpty { host.ifEmpty { address } },
+        subtitle = if (startPage) stringResource(R.string.app_name) else host.ifEmpty { null },
+        leading = { SiteFav(host = host) },
+        trailing = if (onPage) {
+            {
+                SheetChip(
+                    icon = "shield",
+                    text = (if (blocking) store.blockedCount() else 0).toString(),
+                    description = stringResource(R.string.sheets_menu_site_info),
+                    onClick = { show(MenuPage.Site) },
+                )
+            }
+        } else {
+            null
+        },
     )
-    if (supporting == null) {
-        ListItem(
-            headlineContent = { Text(label) },
-            trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
-            modifier = toggle,
-        )
-    } else {
-        ListItem(
-            headlineContent = { Text(label) },
-            supportingContent = { Text(supporting) },
-            trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
-            modifier = toggle,
-        )
-    }
-}
 
-/** A choice of text size for the site in front (the steps come from the bridge). */
-@Composable
-internal fun TextSizeDialog(current: UInt, onPick: (UInt) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.menu_text_size)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                for (step in textSizes()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .selectable(selected = step == current, role = Role.RadioButton, onClick = { onPick(step) }),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = step == current, onClick = null)
-                        Text(
-                            stringResource(R.string.menu_percent, step.toInt()),
-                            modifier = Modifier.padding(start = 12.dp),
-                        )
+    val tiles = listOf(
+        MenuTile("share", stringResource(R.string.common_share), on = false, enabled = onPage, toggle = false) { show(MenuPage.Share) },
+        MenuTile(
+            if (bookmarked) "bm-on" else "bm",
+            stringResource(if (bookmarked) R.string.menu_edit_bookmark else R.string.menu_add_bookmark),
+            on = bookmarked, enabled = onPage, toggle = true,
+        ) {
+            sheet.dismiss()
+            onBookmark()
+        },
+        MenuTile("book", stringResource(R.string.menu_reading_list), on = reading, enabled = onPage, toggle = true) {
+            sheet.dismiss()
+            store.actions.addToReadingList()
+        },
+        MenuTile("find", stringResource(R.string.menu_find), on = false, enabled = onPage, toggle = false) {
+            sheet.dismiss()
+            store.actions.openFind()
+        },
+        MenuTile("desktop", stringResource(R.string.menu_desktop_site), on = desktop, enabled = onPage, toggle = true) {
+            sheet.dismiss()
+            store.actions.toggleDesktopSite()
+        },
+        // Blocking is flipped in place: the sheet stays, and the page reloads behind it.
+        MenuTile(
+            if (blocking) "shield" else "shield-off",
+            stringResource(R.string.sheets_menu_block_site),
+            on = blocking, enabled = onPage && shieldsOn, toggle = true,
+        ) { store.setSiteBlocking(address, !blocking) },
+        MenuTile("fwd", stringResource(R.string.browser_forward), on = false, enabled = tab?.canGoForward == true, toggle = false) {
+            sheet.dismiss()
+            store.goForward()
+        },
+        MenuTile(
+            if (loading) "x" else "reload",
+            stringResource(if (loading) R.string.browser_stop else R.string.browser_reload),
+            on = false, enabled = onPage, toggle = false,
+        ) {
+            sheet.dismiss()
+            store.reloadOrStop()
+        },
+    )
+    Column(Modifier.bleed(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        tiles.chunked(4).forEach { line ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                line.forEach { tile ->
+                    SheetTile(tile.icon, tile.label, tile.on, tile.enabled, tile.toggle, tile.action, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+
+    SheetList {
+        row {
+            SheetRow(
+                label = stringResource(R.string.menu_text_size),
+                icon = "text",
+                minHeight = 58.dp,
+                enabled = onPage,
+                trailing = {
+                    SheetText(stringResource(R.string.menu_percent, size.toInt()), 15.5f, color = sid.muted, tabular = true)
+                    SheetChevron()
+                },
+                onClick = {
+                    sheet.dismiss()
+                    onTextSize()
+                },
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+
+    SheetList {
+        row {
+            SheetRow(stringResource(R.string.common_new_tab), icon = "plus") {
+                sheet.dismiss()
+                store.openTab()
+            }
+        }
+        if (store.privateSupported) {
+            row {
+                SheetRow(stringResource(R.string.common_new_private_tab), icon = "mask") {
+                    sheet.dismiss()
+                    store.openTab(inPrivate = true)
+                }
+            }
+        }
+        row { SheetRow(stringResource(R.string.menu_bookmarks), icon = "bm", trailing = { SheetChevron() }) { onOverlay(Overlay.Bookmarks) } }
+        row { SheetRow(stringResource(R.string.menu_history), icon = "clock", trailing = { SheetChevron() }) { onOverlay(Overlay.History) } }
+        row { SheetRow(stringResource(R.string.menu_reading_list), icon = "book", trailing = { SheetChevron() }) { onOverlay(Overlay.ReadingList) } }
+        row { SheetRow(stringResource(R.string.menu_downloads), icon = "download", trailing = { SheetChevron() }) { onOverlay(Overlay.Downloads) } }
+        row { SheetRow(stringResource(R.string.menu_settings), icon = "sliders", trailing = { SheetChevron() }) { onOverlay(Overlay.Settings) } }
+    }
+
+    if (sync || onPage) {
+        Spacer(Modifier.height(12.dp))
+        SheetList {
+            if (sync) {
+                row {
+                    SheetRow(stringResource(R.string.menu_other_devices), icon = "phone", trailing = { SheetChevron() }) {
+                        onOverlay(Overlay.RemoteTabs)
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_done)) } },
-    )
+            if (onPage) {
+                row {
+                    SheetRow(stringResource(R.string.menu_open_with), icon = "ext") {
+                        sheet.dismiss()
+                        store.actions.openInOtherApp()
+                    }
+                }
+            }
+            if (onPage && sync) {
+                row {
+                    SheetRow(stringResource(R.string.menu_send_to_device), icon = "desktop") {
+                        sheet.dismiss()
+                        onSendToDevice()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A choice of text size for the site in front, drawn as a sheet with the design's stepper (`A-  100%  A+`). Each press
+ * moves one step of the list the bridge gives and applies it at once.
+ */
+@Composable
+internal fun TextSizeDialog(current: UInt, onPick: (UInt) -> Unit, onDismiss: () -> Unit) {
+    val sheet = rememberSheetState()
+    val steps = remember { textSizes() }
+    val smaller = steps.lastOrNull { step -> step < current }
+    val larger = steps.firstOrNull { step -> step > current }
+    SidSheet(onDismiss = onDismiss, label = stringResource(R.string.menu_text_size), state = sheet) {
+        SheetList {
+            row {
+                SheetRow(
+                    label = stringResource(R.string.menu_text_size),
+                    icon = "text",
+                    minHeight = 58.dp,
+                    trailing = {
+                        SheetStepper(
+                            value = stringResource(R.string.menu_percent, current.toInt()),
+                            onLess = { smaller?.let(onPick) },
+                            onMore = { larger?.let(onPick) },
+                            canLess = smaller != null,
+                            canMore = larger != null,
+                        )
+                    },
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        SheetButton(stringResource(R.string.common_done), onClick = { sheet.dismiss() }, kind = SheetButtonKind.Primary)
+    }
 }

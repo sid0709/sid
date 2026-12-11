@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 디자인대로 그린 탭 전환기: 에이전트 구역, 시크릿 카드, 검색, 메뉴 (접두사 switcher_). -->
+<resources>
+    <string name="switcher_agent_count">에이전트 %1$d</string>
+    <string name="switcher_private_tab">시크릿 탭</string>
+    <string name="switcher_search_tabs">탭 검색</string>
+    <string name="switcher_no_matches">일치하는 탭이 없습니다</string>
+    <string name="switcher_close_all_private">시크릿 탭 모두 닫기</string>
+</resources>

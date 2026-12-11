@@ -36,6 +36,30 @@ pub(super) fn workspaces(
                     let (glyph, _) = workspace_style(index);
                     row(("workspace", index), glyph, label.to_owned(), palette)
                         .child(div().flex_1())
+                        .when(index > 0, |row| {
+                            // Main keeps its name; the others are the person's own to rename.
+                            let name = label.to_owned();
+                            row.child(
+                                div()
+                                    .id(("rename-workspace", index))
+                                    .p(px(4.))
+                                    .rounded(px(8.))
+                                    .hover(move |style| style.bg(rgb(palette.wash)))
+                                    .child(icon("pencil", 13., palette.muted))
+                                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
+                                    .on_click(cx.listener(move |view, _, window, cx| {
+                                        cx.stop_propagation();
+                                        view.begin_input(
+                                            Popup::RenameWorkspace(index),
+                                            &name,
+                                            window,
+                                            cx,
+                                        )
+                                    })),
+                            )
+                        })
                         .when(index == browser.tabs.workspace(), |row| {
                             row.child(icon("check", 14., accent(palette)))
                         })

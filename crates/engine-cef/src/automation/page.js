@@ -1,6 +1,8 @@
 (operation, args) => {
     const clean = (value, limit = 260) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
     const tag = el => el.localName;
+    const linkDestination = el => tag(el) === "a" && el.hasAttribute("href") && !el.hasAttribute("download")
+        && !el.matches("[aria-disabled=true], :disabled") && /^https?:/.test(el.href) ? el.href : "";
     const roles = {
         a: "link", button: "button", textarea: "textbox", select: "combobox", img: "img",
         summary: "button", option: "option", legend: "heading", iframe: "frame",
@@ -125,6 +127,141 @@
     }
 
     const refs = globalThis.sidNodes || [];
+    if (operation === "paste") {
+        // `html`, `pieces` and `tables` are the Markdown of `text` as the host read it: what the editor is given, and the words of each
+        // block and the cells of each table it must show after it. With `find`, the words are looked for in the page's fields and
+        // editors, and the paste goes in their place in the one that holds them.
+        const {target, text, table = [], replace, find = "", html = "", pieces = [], tables = []} = args;
+        const normalize = input => String(input || "").replace(/\s+/g, " ").trim();
+        const countOf = (haystack, needle) => needle ? haystack.split(needle).length - 1 : 0;
+        const wanted = target && refs[target.id];
+        const wantedName = wanted?.isConnected ? label(wanted) : "";
+        let editor = active();
+        let found = null;
+        if (find) {
+            const words = normalize(find);
+            const hits = [];
+            const flatten = chars => {
+                let flat = "", space = true;
+                const map = [];
+                for (const [c, place] of chars) {
+                    if (/\s/.test(c)) {
+                        if (!space) { flat += " "; map.push(place); }
+                        space = true;
+                    } else { flat += c; map.push(place); space = false; }
+                }
+                return {flat, map};
+            };
+            const look = (owner, chars, select) => {
+                const {flat, map} = flatten(chars);
+                for (let at = flat.indexOf(words); at >= 0; at = flat.indexOf(words, at + 1)) {
+                    hits.push({editor: owner, select: () => select(map[at], map[at + words.length - 1])});
+                }
+            };
+            for (const field of document.querySelectorAll("input, textarea")) {
+                if (!editable(field) || secretField(field)) continue;
+                look(field, Array.from(String(field.value || ""), (c, i) => [c, i]), (first, last) => {
+                    field.focus();
+                    field.setSelectionRange(first, last + 1);
+                });
+            }
+            for (const root of document.querySelectorAll("[contenteditable]")) {
+                if (!root.isContentEditable || root.parentElement?.isContentEditable) continue;
+                const chars = [];
+                const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                    for (let i = 0; i < node.data.length; i++) chars.push([node.data[i], [node, i]]);
+                }
+                look(root, chars, ([startNode, startAt], [endNode, endAt]) => {
+                    root.focus();
+                    const range = document.createRange();
+                    range.setStart(startNode, startAt);
+                    range.setEnd(endNode, endAt + 1);
+                    const selection = document.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                });
+            }
+            if (hits.length !== 1) {
+                return {ok: false, error: hits.length
+                    ? `The words to replace are on the page ${hits.length} times. Give more of the words around them.`
+                    : "The words to replace are not on the page as written, within one paragraph, item, cell or field. Read the page and copy them as they stand."};
+            }
+            found = hits[0];
+            editor = found.editor;
+        }
+        if (!editor || !editable(editor) || secretField(editor) || editor === document.body
+            || !found && target && (!wanted?.isConnected || role(wanted) !== target.role
+                || target.name && wantedName && wantedName !== target.name
+                || !(wanted === editor || wanted.contains(editor)))) {
+            return {ok: false, error: "The requested editor does not have focus. Inspect the page before inserting text."};
+        }
+        const plain = !editor.isContentEditable;
+        if (plain && (tables.length || table.length || tag(editor) === "iframe")) {
+            return {ok: false, error: "The focused editor cannot take this content."};
+        }
+        const owner = editor.ownerDocument;
+        const selection = owner.getSelection();
+        if (found) {
+            found.select();
+        } else if (!plain && !editor.contains(selection?.anchorNode)) {
+            return {ok: false, error: "The insertion point is outside the requested editor."};
+        }
+        if (replace && (!wanted || !plain && editor.querySelector("p, div, table, [contenteditable]"))) {
+            return {ok: false, error: "Replacing text requires a single field. Use the insertion point to add to a document."};
+        }
+        const surface = plain || replace ? editor : editor.closest('main, [role="main"]') || owner.body;
+        const read = () => normalize(plain ? editor.value : surface.innerText);
+        const before = read();
+        if (replace && before === normalize(text) && !tables.length) return {ok: true};
+        const shown = cells => Array.from(surface.querySelectorAll("table")).filter(grid =>
+            grid.rows.length === cells.length && Array.from(grid.rows).every((row, y) =>
+                row.cells.length === cells[y].length
+                && Array.from(row.cells).every((cell, x) => normalize(cell.innerText) === normalize(cells[y][x])))).length;
+        const tablesBefore = tables.map(shown);
+        if (replace) {
+            if (plain) {
+                editor.select();
+            } else {
+                const range = owner.createRange();
+                range.selectNodeContents(editor);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+        }
+        const plainText = [text, ...table.map(row => row.join("\t"))].filter(Boolean).join("\n");
+        const clipboard = new DataTransfer();
+        clipboard.setData("text/plain", plainText);
+        if (!plain && !replace && html) clipboard.setData("text/html", html);
+        const useDefault = editor.dispatchEvent(new ClipboardEvent("paste", {
+            clipboardData: clipboard, bubbles: true, cancelable: true, composed: true,
+        }));
+        // Some editors handle paste themselves. Run the browser's editing command only if the
+        // event was unhandled, produced no change, and focus still belongs to this editor.
+        const settled = () => new Promise(resolve => setTimeout(resolve, 100));
+        return settled().then(async () => {
+            if (useDefault && active() === editor && read() === before) {
+                if (plain || replace || !html) owner.execCommand("insertText", false, plainText);
+                else owner.execCommand("insertHTML", false, html);
+                await settled();
+            }
+            const after = read();
+            // Each block's words in order, whatever the editor shows between them (a bullet, a number).
+            let from = 0;
+            const inOrder = pieces.map(normalize).every(piece => {
+                const at = after.indexOf(piece, from);
+                from = at + piece.length;
+                return at >= 0;
+            });
+            const hasText = replace ? after === normalize(text) : inOrder;
+            const hasTables = tables.every((cells, index) => shown(cells) > tablesBefore[index]);
+            const words = normalize(find);
+            const gone = !find || normalize(text).includes(words) || countOf(after, words) < countOf(before, words);
+            return hasText && hasTables && gone && (after !== before || tables.length)
+                ? {ok: true}
+                : {ok: false, error: "The editor did not confirm the full insertion. Inspect the text and table before adding anything again."};
+        });
+    }
     if (operation === "scroll") {
         const [x, y, absolute, id] = args;
         const el = refs[id];
@@ -145,28 +282,52 @@
         const [id, reveal] = operation === "target" ? args : [args, false];
         const node = refs[id];
         if (!node?.isConnected) return null;
-        if (operation === "read") return clean(node.innerText ?? node.textContent, 12000);
+        if (operation === "read") {
+            const text = clean(node.innerText ?? node.textContent, 12000);
+            const href = node.nodeType === Node.ELEMENT_NODE ? linkDestination(node) : "";
+            return href ? {text, href} : text;
+        }
         const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
         if (!el) return null;
-        if (reveal) el.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
-        const b = box(el);
-        const left = Math.max(0, b.x), top = Math.max(0, b.y);
-        const right = Math.min(innerWidth, b.x + b.w), bottom = Math.min(innerHeight, b.y + b.h);
-        if (right <= left || bottom <= top) return null;
-        const x = (left + right) / 2, y = (top + bottom) / 2;
-        let root = el.getRootNode();
-        let hit = root.elementFromPoint?.(x - b.x + el.getBoundingClientRect().x, y - b.y + el.getBoundingClientRect().y);
-        if (!hit || !el.contains(hit)) return null;
-        let current = el;
-        while (root !== document) {
-            current = root.host || root.defaultView?.frameElement;
-            if (!current) return null;
-            root = current.getRootNode();
-            const rect = current.getBoundingClientRect(), offset = box(current);
-            hit = root.elementFromPoint?.(x - offset.x + rect.x, y - offset.y + rect.y);
-            if (!hit || !current.contains(hit)) return null;
+        const viewportBox = () => {
+            const b = box(el);
+            return {
+                left: Math.max(0, b.x), top: Math.max(0, b.y),
+                right: Math.min(innerWidth, b.x + b.w), bottom: Math.min(innerHeight, b.y + b.h),
+            };
+        };
+        const visible = ({left, top, right, bottom}) => left < right && top < bottom;
+        let area = viewportBox();
+        if (reveal && !visible(area)) {
+            el.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
+            area = viewportBox();
         }
-        return { x, y, role: role(el), name: label(el) };
+        const identity = {role: role(el), name: label(el)};
+        if (!visible(area)) return identity;
+
+        // Validate the hit in the element's own root and in each enclosing frame or shadow root.
+        const layers = [];
+        for (let current = el; current;) {
+            const root = current.getRootNode();
+            const rect = current.getBoundingClientRect(), offset = box(current);
+            layers.push({ current, root, dx: rect.x - offset.x, dy: rect.y - offset.y });
+            if (root === document) break;
+            current = root.host || root.defaultView?.frameElement;
+            if (!current) return identity;
+        }
+        const {left, top, right, bottom} = area;
+        // A sticky header can cover the center without covering the whole target.
+        for (const [across, down] of [[.5, .5], [.5, .85], [.5, .15], [.15, .5], [.85, .5],
+            [.15, .85], [.85, .85], [.15, .15], [.85, .15]]) {
+            const x = left + (right - left) * across, y = top + (bottom - top) * down;
+            if (layers.every(({current, root, dx, dy}) => {
+                const hit = root.elementFromPoint?.(x + dx, y + dy);
+                return hit && current.contains(hit);
+            })) {
+                return {...identity, x, y};
+            }
+        }
+        return {...identity, covered: true, href: linkDestination(el)};
     }
     if (operation === "file_control") {
         // The file control the node is or holds: itself, the control of its label, the one file input

@@ -182,11 +182,18 @@ impl Tabs {
         id
     }
 
+    /// Opens a tab right after `reference`. A tab opened from a tab of a group joins the group, as
+    /// in Chrome, so that the group stays one run of tabs.
     pub fn open_after(&mut self, reference: TabId, address: String) -> TabId {
         let id = self.open(address);
         if let Some(index) = self.pages.iter().position(|tab| tab.id == reference)
-            && let Some(tab) = self.pages.pop()
+            && let Some(mut tab) = self.pages.pop()
         {
+            let from = &self.pages[index];
+            if !from.pinned && from.workspace == tab.workspace {
+                tab.group.clone_from(&from.group);
+                tab.group_color = from.group_color;
+            }
             self.pages.insert(index + 1, tab);
         }
         id

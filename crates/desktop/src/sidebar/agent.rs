@@ -2,19 +2,23 @@ mod browser;
 mod chat;
 mod conduct;
 mod decisions;
+mod event;
 mod execution;
 pub(crate) mod input;
 mod options;
 mod pictures;
 mod scheduled;
 mod search;
+mod tabs;
 mod talk;
 #[cfg(test)]
 mod tests;
 mod tools;
+mod watch;
 
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
+pub(crate) use event::{DataAsk, DraftNote, Event, Note, tab_state};
 pub(crate) use pictures::Picture;
 pub(crate) use scheduled::Started;
 pub(crate) use talk::Picked;
@@ -32,7 +36,6 @@ use std::{
 use browser_core::{BrowserPreferences, EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs};
 use engine_cef::{Engine, PageReply, PageRequest};
 use serde_json::{Value, json};
-use sid_harness::{learn::Proposal, run::Question};
 
 use crate::{agent_settings::AgentHub, vault::Kit};
 
@@ -67,56 +70,10 @@ pub(crate) enum Command {
     Continue,
 }
 
-pub(crate) enum Event {
-    Page(PageRequest, Sender<PageReply>),
-    Navigate(NavigationCommand, Sender<PageReply>),
-    CursorWorld(i64),
-    Progress(String),
-    Resources(Vec<sid_harness::resource::ResourceEvent>),
-    Plan(sid_harness::milestones::Milestones),
-    Action(String),
-    Question(Question),
-    Paused(String),
-    /// The run has nothing else left to do, and waits for the answer to this question.
-    Awaiting(String),
-    /// The wait for the person is over, and the run goes on.
-    Resumed,
-    /// Answers the run typed that the vault does not have, which the person may keep.
-    Proposals(Vec<Proposal>),
-    /// A yes-or-no question about the person that the run stopped on.
-    Fact(String),
-    Finished(Result<String, String>),
-    Picture(pictures::Picture),
-    /// A line of what the run is doing, such as what it understood of the request.
-    Note(Note),
-    /// The answer a web search drafted, while it is checked on its page.
-    Draft(DraftNote),
-    TabChanged,
-    Observed,
-}
-
-pub(crate) struct Note {
-    pub text: String,
-    pub detail: String,
-}
-
-pub(crate) enum DraftNote {
-    /// The answer as the search is still writing it.
-    Writing(String),
-    /// What was shown as it was written is taken back.
-    Withdrawn,
-    /// The answer the search found, being checked on its page.
-    Checking {
-        answer: String,
-        url: String,
-        title: String,
-    },
-    /// The browser run ended; `checked` when the page confirmed the draft.
-    Settled { checked: bool },
-}
-
 pub(crate) struct Run {
     pub tab: TabId,
+    tab_set: Option<tabs::RunTabs>,
+    research: Vec<(TabId, String)>,
     started: Instant,
     cursor_world: Option<i64>,
     pressed_mouse: Option<Value>,
@@ -125,6 +82,9 @@ pub(crate) struct Run {
     navigating: bool,
     /// The web pages the run's tab went to, oldest first, for the answer's sources.
     visited: Vec<String>,
+    /// The person is not looking at the run's page: what it does with its tabs leaves the tab in
+    /// front where it is.
+    in_background: bool,
     pub events: Receiver<Event>,
     commands: Sender<Command>,
     cancelled: Arc<AtomicBool>,
@@ -166,6 +126,8 @@ impl Run {
             .map_err(|err| crate::locale::phrase("Could not start the agent: {}", &[&err]))?;
         Ok(Self {
             tab,
+            tab_set: Some(tabs::RunTabs::new(tab)),
+            research: Vec::new(),
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,
@@ -173,10 +135,23 @@ impl Run {
             load_failure: None,
             navigating: false,
             visited: Vec::new(),
+            in_background: false,
             events: events_rx,
             commands,
             cancelled,
         })
+    }
+
+    /// Puts the tabs the run works in into a tab group of its own while it works (`tabs.rs`).
+    pub(crate) fn group_tabs(&mut self, tabs: &mut Tabs) {
+        if let Some(set) = &mut self.tab_set {
+            set.start_group(tabs);
+        }
+    }
+
+    /// Whether the person is looking at another page than the run's, as the window last saw.
+    pub(crate) fn set_in_background(&mut self, in_background: bool) {
+        self.in_background = in_background;
     }
 
     pub(crate) fn elapsed(&self) -> u64 {
@@ -194,8 +169,11 @@ impl Run {
                 .is_some_and(|at| at.elapsed().as_millis() < 650)
     }
 
-    pub(crate) fn cleanup(mut self, engine: &mut Engine) {
+    /// Ends the run's hold on its pages. Tabs the run opened and never typed into are closed; the
+    /// original tab, and any tab with input in it, stay open for the person.
+    pub(crate) fn cleanup(mut self, engine: &mut Engine, tabs: &mut Tabs) {
         self.cancelled.store(true, Ordering::Release);
+        self.close_research(engine);
         if let Some(mut mouse) = self.pressed_mouse.take() {
             mouse["type"] = json!("mouseReleased");
             mouse["buttons"] = json!(0);
@@ -214,6 +192,25 @@ impl Run {
                 mpsc::channel().0,
             );
         }
+        let Some(mut set) = self.tab_set.take() else {
+            return;
+        };
+        // The run's tabs leave its group, back to the groups they were in.
+        set.release_group(tabs);
+        let closing = set.drain_temporary();
+        if closing.is_empty() {
+            return;
+        }
+        if tabs.active().is_some_and(|tab| closing.contains(&tab.id)) {
+            tabs.activate_any(set.root());
+        }
+        for id in closing {
+            tabs.detach(id);
+            engine.close(id);
+            if !engine.has_page(id) {
+                engine.set_container(id, None);
+            }
+        }
     }
 
     pub(crate) fn report_load_failure(&mut self, tab: TabId, reason: &str) {
@@ -224,8 +221,25 @@ impl Run {
 
     /// Keeps a web page the run's tab went to.
     pub(crate) fn note_visit(&mut self, tab: TabId, address: &str) {
-        if self.tab == tab {
+        if self.owns(tab) {
             super::sources::remember(&mut self.visited, address);
+        }
+    }
+
+    pub(crate) fn owns(&self, tab: TabId) -> bool {
+        self.tab == tab || self.tab_set.as_ref().is_some_and(|set| set.contains(tab))
+    }
+
+    pub(crate) fn research_owns(&self, tab: TabId) -> bool {
+        self.research.iter().any(|(id, _)| *id == tab)
+    }
+
+    fn close_research(&mut self, engine: &mut Engine) {
+        for (tab, _) in self.research.drain(..) {
+            engine.close(tab);
+            if !engine.has_page(tab) {
+                engine.set_container(tab, None);
+            }
         }
     }
 
@@ -241,6 +255,65 @@ impl Run {
         visible: bool,
     ) -> Option<Event> {
         match event {
+            Event::OpenResearch(addresses, reply) => {
+                self.close_research(engine);
+                if self.tab_set.is_none() || addresses.len() > sid_harness::model::MAX_READ_PAGES {
+                    let _ = reply.send(Err(
+                        "Background reading is unavailable for this request.".into()
+                    ));
+                    return None;
+                }
+                let container = tabs
+                    .iter()
+                    .find(|item| item.id == self.tab)
+                    .and_then(|item| item.container.clone());
+                let mut pages = Vec::new();
+                for address in addresses {
+                    let tab = tabs.reserve_id();
+                    engine.set_container(tab, container.as_deref());
+                    pages.push((tab, address));
+                }
+                self.research.clone_from(&pages);
+                if reply.send(Ok(json!({}))).is_err() {
+                    self.close_research(engine);
+                    return None;
+                }
+                return Some(Event::ResearchPreload(pages));
+            }
+            Event::ResearchPage(index, request, reply) => {
+                if let Some((tab, address)) = self.research.get(index) {
+                    if !engine.has_page(*tab) {
+                        let _ = reply.send(Err("The research page is still opening.".into()));
+                        return Some(Event::ResearchPreload(vec![(*tab, address.clone())]));
+                    }
+                    engine.agent_request(*tab, request, reply);
+                } else {
+                    let _ = reply.send(Err("This research page has already closed.".into()));
+                }
+            }
+            Event::CloseResearch => self.close_research(engine),
+            Event::Tabs(reply) => {
+                let current = self.tab;
+                let list = self
+                    .tab_set
+                    .as_mut()
+                    .map_or_else(Vec::new, |set| set.list(tabs, current));
+                let _ = reply.send(serde_json::to_value(list).map_err(|error| error.to_string()));
+            }
+            Event::TabState(reply) => {
+                let state = tabs.iter().find(|tab| tab.id == self.tab).map(|tab| {
+                    json!({
+                        "address": tab.address,
+                        "title": tab.title,
+                        "canGoBack": tab.navigation.can_go_back,
+                        "canGoForward": tab.navigation.can_go_forward,
+                    })
+                });
+                let _ = reply.send(state.ok_or_else(|| "The run's tab is closed.".to_owned()));
+            }
+            Event::TabAction(kind, reply) => return self.tab_action(kind, reply, engine, tabs),
+            Event::SessionFetch(request, reply) => engine.session_fetch(self.tab, request, reply),
+            Event::SessionLogin(url, reply) => engine.cookie_names(self.tab, &[url], reply),
             Event::Page(PageRequest::Frame, reply) => {
                 if let Some(reason) = self.load_failure.take() {
                     let _ = reply.send(Ok(json!({ "loadFailure": reason })));
@@ -266,6 +339,17 @@ impl Run {
                 if matches!(request, PageRequest::Mouse(_) | PageRequest::Key(_)) {
                     self.last_input = Some(Instant::now());
                 }
+                if matches!(
+                    request,
+                    PageRequest::Mouse(_)
+                        | PageRequest::Key(_)
+                        | PageRequest::Paste(..)
+                        | PageRequest::Type(_)
+                        | PageRequest::Interact(_)
+                ) && let Some(set) = self.tab_set.as_mut()
+                {
+                    set.mark_written(self.tab);
+                }
                 if let PageRequest::Mouse(mouse) = &request {
                     match mouse["type"].as_str() {
                         Some("mousePressed") => self.pressed_mouse = Some(mouse.clone()),
@@ -276,13 +360,21 @@ impl Run {
                 engine.agent_request(self.tab, request, reply);
             }
             Event::Navigate(command, reply) => {
-                if matches!(command, NavigationCommand::Back)
-                    && tabs
-                        .iter()
-                        .find(|tab| tab.id == self.tab)
-                        .is_none_or(|tab| !tab.navigation.can_go_back)
-                {
-                    let _ = reply.send(Err("The tab has no page to go back to.".into()));
+                let tab = tabs.iter().find(|tab| tab.id == self.tab);
+                let blocked = match &command {
+                    NavigationCommand::Back => tab.is_none_or(|tab| !tab.navigation.can_go_back),
+                    NavigationCommand::Forward => {
+                        tab.is_none_or(|tab| !tab.navigation.can_go_forward)
+                    }
+                    _ => false,
+                };
+                if blocked {
+                    let why = if matches!(command, NavigationCommand::Forward) {
+                        "The tab has no page to go forward to."
+                    } else {
+                        "The tab has no page to go back to."
+                    };
+                    let _ = reply.send(Err(why.into()));
                     return None;
                 }
                 self.load_failure = None;
@@ -295,7 +387,12 @@ impl Run {
                     let _ = reply.send(Ok(json!({})));
                     return Some(Event::TabChanged);
                 } else {
-                    let _ = reply.send(Err("The tab has no page to go back to.".into()));
+                    let why = match &command {
+                        NavigationCommand::Forward => "The tab has no page to go forward to.",
+                        NavigationCommand::Back => "The tab has no page to go back to.",
+                        _ => "The tab could not run that browser command.",
+                    };
+                    let _ = reply.send(Err(why.into()));
                 }
             }
             Event::CursorWorld(world) => self.cursor_world = Some(world),

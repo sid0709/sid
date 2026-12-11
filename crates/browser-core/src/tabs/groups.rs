@@ -140,8 +140,28 @@ impl Tabs {
         }
         if changed {
             self.set_group_color(title, color);
+            self.gather_group(title);
         }
         changed
+    }
+
+    /// Puts the group's tabs in the current workspace next to each other, where its first tab is,
+    /// in their order: a group is one run of tabs in the strip, as in Chrome.
+    pub(super) fn gather_group(&mut self, title: &str) {
+        let workspace = self.workspace;
+        let member = |tab: &Tab| {
+            tab.workspace == workspace && !tab.pinned && tab.group.as_deref() == Some(title)
+        };
+        let Some(first) = self.pages.iter().position(member) else {
+            return;
+        };
+        // Every tab before the first member is not one, so the members go back in at its place.
+        let (members, mut pages): (Vec<Tab>, Vec<Tab>) = std::mem::take(&mut self.pages)
+            .into_iter()
+            .partition(member);
+        let at = first.min(pages.len());
+        pages.splice(at..at, members);
+        self.pages = pages;
     }
 
     /// The group's tabs in the current workspace as a saved group, or None if there are none.

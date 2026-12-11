@@ -105,6 +105,30 @@ impl Engine {
         });
     }
 
+    /// Approves a file dropped on the window where no page is under it (the start page, the tab
+    /// strip): a tab may start at the address returned. None for a path that names no file.
+    pub fn approve_dropped_file(&self, path: &std::path::Path) -> Option<String> {
+        self.drops.approve_path(path)
+    }
+
+    /// `address` as the start of a tab when it is a file dropped on Sid, and a note in the
+    /// diagnostics log either way for a file (never which one).
+    fn dropped_file_start(&self, address: &str) -> Option<String> {
+        if !address.starts_with("file:") {
+            return None;
+        }
+        let approved = self.drops.approves(address);
+        crate::diagnostics::line(
+            "drop",
+            if approved {
+                "a tab starts at a dropped file"
+            } else {
+                "a tab's file address was never dropped: not opened"
+            },
+        );
+        approved.then(|| address.to_owned())
+    }
+
     pub fn has_page(&self, id: TabId) -> bool {
         self.pages.contains_key(&id)
     }
@@ -181,6 +205,8 @@ impl Engine {
                 // A page of an extension (its welcome page, its options) opens in a tab as Chromium
                 // opens it in one.
                 None => navigation_address(address)
+                    // A file dropped on Sid opens in a tab of its own, at its own address.
+                    .or_else(|| self.dropped_file_start(address))
                     .or_else(|| crate::extensions::extension_page_address(address))
                     .ok_or_else(|| io::Error::other("Unsupported starting address"))?,
             };
@@ -195,6 +221,7 @@ impl Engine {
             );
             events.set_store_words(!self.guest && !self.group.private);
             events.set_scope(self.app_scope.clone());
+            events.set_drops(self.drops.clone());
             let mut client = client::new(
                 events.clone(),
                 self.internal_pages
@@ -214,6 +241,7 @@ impl Engine {
                     } else {
                         self.group.network.tally.clone()
                     },
+                    store_words: events.store_words_switch(),
                 },
                 self.drops.clone(),
                 #[cfg(target_os = "linux")]

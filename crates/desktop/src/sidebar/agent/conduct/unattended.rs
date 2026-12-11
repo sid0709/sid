@@ -40,7 +40,8 @@ pub(in crate::sidebar::agent) fn conduct_unattended(
     let chat = job.chat.clone();
     let told = chat.render();
     let mut task = job.options.task_unattended(&job.goal, &unattended);
-    let reading = intake::needed(&task).then(|| read(&job.options, &task, &told.intake, None));
+    let reading =
+        intake::needed(&task).then(|| read(&job.options, &task, &told.intake, None, None));
     chat.said(&run_id, Via::Chat, &job.goal);
     let outcome = Outcome {
         chat: &chat,

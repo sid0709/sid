@@ -27,6 +27,66 @@
     "ios_set_default_share_tip": {
       "en": "Until then, share a page from any app and choose Open in Sid.",
       "ko": "그때까지는 다른 앱에서 페이지를 공유하고 ‘Sid에서 열기’를 선택하세요."
+    },
+    "settings_default_browser_summary": {
+      "en": "Open links from other apps in Sid",
+      "ko": "다른 앱의 링크를 Sid에서 열기"
+    },
+    "ios_proxy_title": {
+      "en": "Proxy",
+      "ko": "프록시"
+    },
+    "ios_proxy_use": {
+      "en": "Use a proxy",
+      "ko": "프록시 사용"
+    },
+    "ios_proxy_use_hint": {
+      "en": "Pages, private tabs included, connect through your proxy server.",
+      "ko": "개인 정보 보호 탭을 포함한 모든 페이지가 프록시 서버를 거쳐 연결됩니다."
+    },
+    "ios_proxy_server_heading": {
+      "en": "Server",
+      "ko": "서버"
+    },
+    "ios_proxy_address": {
+      "en": "Address",
+      "ko": "주소"
+    },
+    "ios_proxy_address_hint": {
+      "en": "IP address or host name",
+      "ko": "IP 주소 또는 호스트 이름"
+    },
+    "ios_proxy_port": {
+      "en": "Port",
+      "ko": "포트"
+    },
+    "ios_proxy_auth_heading": {
+      "en": "Sign-in, if the proxy asks for one",
+      "ko": "로그인(프록시가 요구할 때)"
+    },
+    "ios_proxy_username": {
+      "en": "Username",
+      "ko": "사용자 이름"
+    },
+    "ios_proxy_password": {
+      "en": "Password",
+      "ko": "비밀번호"
+    },
+    "ios_proxy_optional": {
+      "en": "Optional",
+      "ko": "선택 사항"
+    },
+    "ios_proxy_incomplete": {
+      "en": "Enter the proxy's address and a port from 1 to 65535. Until then, pages connect directly.",
+      "ko": "프록시 주소와 1~65535 사이의 포트를 입력하세요. 그 전까지는 페이지가 직접 연결됩니다."
+    },
+    "ios_proxy_note": {
+      "en": "Applies to pages loaded from now on. If the proxy can't be reached, pages don't load rather than connect directly. Sid's own connections, such as sync and blocking list updates, don't use it.",
+      "ko": "지금부터 불러오는 페이지에 적용됩니다. 프록시에 연결할 수 없으면 직접 연결하지 않고 페이지를 불러오지 않습니다. 동기화, 차단 목록 업데이트 같은 Sid 자체 연결에는 쓰이지 않습니다."
+    },
+    "ios_proxy_no_address": {
+      "en": "No address yet",
+      "ko": "주소 없음"
     }
   }
 }

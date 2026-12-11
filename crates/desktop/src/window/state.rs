@@ -1,0 +1,208 @@
+use super::*;
+
+impl BrowserWindow {
+    pub(crate) fn workspace_names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(MAIN_WORKSPACE).chain(self.profile.workspaces.iter().map(String::as_str))
+    }
+
+    pub(crate) fn favicon(
+        &self,
+        tab: &browser_core::Tab,
+    ) -> Option<std::sync::Arc<gpui::RenderImage>> {
+        self.favicons.get(tab)
+    }
+
+    pub(crate) fn shows_download_button(&self) -> bool {
+        self.profile.show_download_button || self.recent_downloads
+    }
+
+    pub(crate) fn shows_start_page(&self) -> bool {
+        self.tabs.active().is_some_and(|tab| tab.address == NEW_TAB)
+    }
+
+    pub(crate) fn prepare_to_close(&mut self, quitting: bool, cx: &mut gpui::App) {
+        if !self.closing {
+            self.closing = true;
+            self.sidebar.cancel_voice();
+            self.sidebar
+                .stop_all(&mut self.engine, &mut self.tabs, "Browser window closed.");
+            self.runs.stop(&mut self.engine, &mut self.tabs);
+            self.stop_scheduled_on_close(cx);
+            if let Some(run) = self.full_run.take() {
+                run.cleanup(&mut self.engine, &mut self.tabs);
+            }
+            // A web app's window is not one the profile restores.
+            if !self.kind.is_private()
+                && self.web_app.is_none()
+                && let Some(disk) = &self.disk
+            {
+                disk.close(self.tabs.snapshot(), quitting);
+            }
+            self.engine.close_all();
+        }
+    }
+
+    pub(crate) fn selection_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The agent panel shows the chat of the tab now in front.
+        self.follow_active_chat(cx);
+        self.hide_tab_preview(cx);
+        self.hide_find();
+        self.start_customize = false;
+        self.tabs.mark_viewed(self.clock.date().to_julian_day());
+        if let Some(tab) = self.tabs.active()
+            && tab.renderer_exit == Some(browser_core::RendererExit::MemoryEviction)
+        {
+            self.reload_terminated_renderer(tab.id);
+        }
+        self.sync_address(cx);
+        self.refresh_selected(window, cx);
+    }
+
+    pub(super) fn refresh_selected(&self, window: &mut Window, cx: &mut Context<Self>) {
+        // A web app's window is named for the app.
+        if let Some(app) = &self.web_app {
+            window.set_window_title(&app.name);
+            cx.notify();
+            return;
+        }
+        if !self.address.read(cx).focus_handle(cx).is_focused(window) {
+            self.sync_address(cx);
+        }
+        let title = if self.shows_start_page() && self.kind.is_private() {
+            "Start Page"
+        } else {
+            self.tabs.active().map_or("Sid", |tab| tab.label())
+        };
+        let name = self.tabs.window_name();
+        if name.is_empty() || self.kind.is_private() {
+            let title = if name.is_empty() { title } else { name };
+            let app = match self.kind {
+                app::WindowProfile::Regular(_) => "Sid",
+                app::WindowProfile::Guest => "Sid Guest",
+                app::WindowProfile::Incognito(_) => "Sid Incognito",
+                app::WindowProfile::Tor => "Sid Tor",
+            };
+            window.set_window_title(&format!("{title} — {app}"));
+        } else {
+            window.set_window_title(&format!("{name} — Sid"));
+        }
+        cx.notify();
+    }
+
+    pub(super) fn sync_address(&self, cx: &mut Context<Self>) {
+        let address = visible_address(&self.tabs);
+        self.address.update(cx, |view, cx| {
+            if view.text() != address {
+                view.set_text(address, cx);
+            }
+        });
+    }
+
+    pub(crate) fn profile_name(&self, cx: &gpui::App) -> SharedString {
+        self.profile_id
+            .and_then(|id| app::directory(cx).get(id))
+            .map_or_else(
+                || match self.kind {
+                    app::WindowProfile::Incognito(_) => "Incognito".into(),
+                    app::WindowProfile::Tor => "Tor".into(),
+                    _ => "Guest".into(),
+                },
+                |profile| profile.name.clone().into(),
+            )
+    }
+
+    /// Whether the window offers AI features: not in a private window, and not when the
+    /// profile turned them off.
+    pub(crate) fn uses_ai(&self) -> bool {
+        !self.kind.is_private()
+            && !self.profile.preferences.ai_off
+            && app::policy::current().ai_features_enabled != Some(false)
+    }
+
+    /// Whether the window's profile goes out through a proxy, private windows of it
+    /// included: what the app itself would ask about the person's browsing is then not
+    /// asked, as it would not take the proxy.
+    pub(crate) fn uses_proxy(&self, cx: &gpui::App) -> bool {
+        // A Tor window goes out through Tor, and the app asks nothing about it on its own.
+        matches!(self.kind, app::WindowProfile::Tor)
+            || self
+                .kind
+                .source_id()
+                .and_then(|id| app::directory(cx).get(id))
+                .is_some_and(|profile| profile.proxy.is_some())
+    }
+
+    /// The way out of the app's own requests about this window's browsing: the one its
+    /// pages take.
+    pub(crate) fn network_route(&self, cx: &gpui::App) -> app::proxy::AppRoute {
+        // What the app would ask for a Tor window it would ask from this computer, not through
+        // Tor: so it asks nothing.
+        if matches!(self.kind, app::WindowProfile::Tor) {
+            return app::proxy::AppRoute::Closed;
+        }
+        app::proxy::route(self.kind.source_id(), self.kind.is_private(), cx)
+    }
+
+    pub(crate) fn dismiss_popup(&mut self) {
+        self.popup = None;
+        self.site_page = SitePage::default();
+        self.lasso_selection = None;
+        self.context_submenu = None;
+        self.popup_anchor = None;
+        self.viewport.clear_overlay();
+    }
+
+    pub(crate) fn toggle_bookmark(&mut self, cx: &mut Context<Self>) {
+        if !self.kind.is_private()
+            && let Some(tab) = self.tabs.active()
+            && self.profile.toggle_bookmark(tab.label(), &tab.address)
+        {
+            self.save_profile();
+            cx.notify();
+        }
+    }
+}
+
+/// The offset of local time, read at startup before any thread starts: later it cannot be
+/// read soundly, and `now_local` gives up.
+static LOCAL_OFFSET: std::sync::OnceLock<time::UtcOffset> = std::sync::OnceLock::new();
+
+pub(crate) fn set_local_offset(offset: time::UtcOffset) {
+    let _ = LOCAL_OFFSET.set(offset);
+}
+
+pub(crate) fn local_now() -> time::OffsetDateTime {
+    match LOCAL_OFFSET.get() {
+        Some(offset) => time::OffsetDateTime::now_utc().to_offset(*offset),
+        None => {
+            time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
+        }
+    }
+}
+
+pub(super) fn visible_address(tabs: &Tabs) -> String {
+    tabs.active()
+        .map(|tab| tab.address.as_str())
+        .filter(|address| *address != NEW_TAB)
+        .unwrap_or_default()
+        .into()
+}
+
+impl BrowserWindow {
+    /// The bar that says another program is using Sid, where it can be.
+    pub(super) fn control_bar_shown(
+        &self,
+        palette: crate::lively::Palette,
+        cx: &gpui::Context<Self>,
+    ) -> Option<gpui::Div> {
+        #[cfg(unix)]
+        {
+            self.control_bar(palette, cx)
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = (palette, cx);
+            None
+        }
+    }
+}

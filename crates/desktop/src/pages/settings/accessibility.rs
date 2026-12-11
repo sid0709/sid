@@ -68,44 +68,5 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
         "Panels and tabs appear without sliding, and the start page does not spin. Sid also follows your system’s Reduce motion setting.",
         &switch("reduce-motion", BACK, "Reduce motion", snap.reduce_motion),
     ));
-    caret + &focus + &motion + &shortcuts() + &card(&links)
-}
-
-/// The commands whose keys can change, with their keys now and a field for new ones.
-fn shortcuts() -> String {
-    let chosen = crate::shortcuts::current();
-    let mac = cfg!(target_os = "macos");
-    let rows: String = browser_core::REMAPPABLE
-        .iter()
-        .map(|command| {
-            let default = command.default_keys(mac);
-            let detail = match chosen.get(command.name) {
-                Some(keys) => phrase("{} (default {})", &[keys, &default]),
-                None => data(&default),
-            };
-            let fields = hidden("name", command.name)
-                + &format!(
-                    r#"<input class="field" name="keys" maxlength="40" aria-label="{label}" placeholder="{placeholder}" autocomplete="off" spellcheck="false">"#,
-                    label = phrase("New keys for {}", &[&crate::locale::t(command.label)]).html(),
-                    placeholder = super::esc(&default),
-                );
-            row(command.label, detail, &form("shortcut-set", BACK, &fields, "Set"))
-        })
-        .collect();
-    group(
-        "Keyboard shortcuts",
-        "Write modifiers and a key, such as cmd-shift-y or ctrl-alt-5; leave the field empty to go back to the default. Changes take effect when Sid starts again, in pages too.",
-        &(rows
-            + &row(
-                "Reset all shortcuts",
-                "",
-                &confirm(
-                    "shortcuts-reset",
-                    "confirm",
-                    BACK,
-                    "Reset",
-                    "Reset every keyboard shortcut?",
-                ),
-            )),
-    )
+    caret + &focus + &motion + &super::shortcuts::keyboard_shortcuts() + &card(&links)
 }

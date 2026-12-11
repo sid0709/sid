@@ -1,5 +1,7 @@
 mod tab;
 
+mod groups;
+
 use browser_core::TabId;
 use gpui::{Context, Div, MouseButton, ScrollHandle, Window, div, point, prelude::*, px};
 
@@ -11,6 +13,7 @@ use crate::{
 };
 
 use super::{VisualTab, workspace_badge};
+use groups::Item;
 
 /// How tall the strip is where the window's buttons do not decide it.
 const DEFAULT_HEIGHT: f32 = 44.;
@@ -57,22 +60,50 @@ pub(crate) fn horizontal(
         .partition(|slot| slot.tab.pinned);
     let controls = inset + WORKSPACE_BADGE + NEW_TAB_BUTTON + DRAG_WIDTH;
     let limit = (width - controls - GAP * 4. - TRAILING_INSET).max(0.);
-    let slots = pinned.into_iter().chain(pages);
-    let (viewport, content, widths) = measure(slots.clone(), limit);
+    // A group is one run of tabs behind a label of its own color; a collapsed one shows its label
+    // (and the tab in front, when it is one of its tabs).
+    let strip = groups::layout(&pinned, &pages, &browser.tabs);
+    let labels: f32 = strip.iter().map(Item::label_width).sum();
+    let slots: Vec<&VisualTab> = strip.iter().filter_map(Item::tab).collect();
+    let (_, tabs_content, widths) = measure(slots.iter().copied(), (limit - labels).max(0.));
+    let content = tabs_content + labels;
+    let viewport = content.min(limit);
     let mut start = 0.;
-    let selected = slots
-        .clone()
-        .zip(widths.iter().copied())
-        .find_map(|(slot, (width, gap))| {
-            let left = start;
-            start += width + gap;
-            (!slot.closing && slot.selected).then_some((slot.tab.id, left, left + width))
-        });
+    let mut sizes = widths.iter().copied();
+    let mut selected = None;
+    for item in &strip {
+        match item {
+            Item::Group(label) => start += label.width + GAP,
+            Item::Tab(slot) => {
+                let (width, gap) = sizes.next().unwrap_or_default();
+                if !slot.closing && slot.selected {
+                    selected = Some((slot.tab.id, start, start + width));
+                }
+                start += width + gap;
+            }
+        }
+    }
     browser
         .horizontal_tab_scroll
         .reveal(selected, viewport, content);
 
     let show_ring = browser.profile.preferences.performance.show_inactive_ring;
+    let items: Vec<gpui::AnyElement> = {
+        let shown: &BrowserWindow = browser;
+        let mut sizes = widths.into_iter();
+        strip
+            .iter()
+            .map(|item| match item {
+                Item::Group(label) => groups::render(label, cx).into_any_element(),
+                Item::Tab(slot) => {
+                    let (width, gap) = sizes.next().unwrap_or_default();
+                    tab::render(slot, shown, show_ring, width, palette, cx)
+                        .mr(px(gap))
+                        .into_any_element()
+                }
+            })
+            .collect()
+    };
     // Where the tabs scroll, for a tab held at its ends to scroll them: after the window's buttons
     // and the workspace's badge, each with its gap. The strip has no button for the sidebar: it
     // has no sidebar to narrow, and the sidebar's own button lives in the sidebar.
@@ -109,6 +140,7 @@ pub(crate) fn horizontal(
                 .id("tab-workspaces")
                 .cursor_pointer()
                 .child(workspace_badge(browser.tabs.workspace(), WORKSPACE_BADGE))
+                .child(browser.popup_openers.mark(Popup::Workspaces))
                 .on_click(cx.listener(|view, _, window, cx| {
                     view.toggle_popup(Popup::Workspaces, window, cx)
                 })),
@@ -124,9 +156,7 @@ pub(crate) fn horizontal(
                 .px(px(STRIP_PADDING))
                 .overflow_x_scroll()
                 .track_scroll(&browser.horizontal_tab_scroll.handle)
-                .children(slots.zip(widths).map(|(slot, (width, gap))| {
-                    tab::render(slot, browser, show_ring, width, palette, cx).mr(px(gap))
-                })),
+                .children(items),
         )
         .child(
             chrome_button("plus", NEW_TAB_BUTTON, palette, true)

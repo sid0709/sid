@@ -1,54 +1,79 @@
 import SwiftUI
 
-/// Theme (system, light, dark) and the general text size.
+/// Theme (system, light, dark), where the address bar sits, whether the bars hide, and the general text size.
 struct AppearanceSettingsPage: View {
     @EnvironmentObject private var store: BrowserStore
-    /// The size of body text at the person's Dynamic Type setting: the sample is this size times the chosen percent.
-    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 17
-    private let themes: [MobileTheme] = [.system, .light, .dark]
+    @ObservedObject private var chrome = ChromePrefs.shared
     private let sizes = textSizes()
+
+    /// The short words of the segmented control, where "System default" would not fit.
+    private var themes: [(value: MobileTheme, label: String)] {
+        [(.system, t("settings_ui_theme_system")), (.light, t("settings_theme_light")), (.dark, t("settings_theme_dark"))]
+    }
 
     var body: some View {
         let settings = store.settings
-        List {
-            Section(t("settings_theme_heading")) {
-                ForEach(themes, id: \.self) { theme in
-                    SettingsRadioRow(title: settingsThemeLabel(theme), selected: theme == settings.theme) {
-                        store.changeSettings { $0.theme = theme }
-                    }
-                }
+        let selected = nearestStep(to: settings.textSize)
+        let index = sizes.firstIndex(of: selected)
+        SettingsGroup(title: t("settings_theme_heading")) {
+            SettingsSegmented(options: themes, selected: settings.theme) { theme in
+                store.changeSettings { $0.theme = theme }
             }
-            if !sizes.isEmpty {
-                let index = nearestIndex(to: settings.textSize)
-                Section {
-                    Text(t("settings_text_size_sample"))
-                        .font(.system(size: bodySize * CGFloat(sizes[index]) / 100))
+        }
+        SettingsGroup(title: t("settings_ui_bar_heading")) {
+            SettingsBarPicker(
+                onTop: chrome.barOnTop,
+                onChange: { chrome.barOnTop = $0 },
+                bottomLabel: t("settings_ui_bar_bottom"),
+                topLabel: t("settings_ui_bar_top")
+            )
+            SettingsNote(t("settings_ui_bar_hint"))
+        }
+        SettingsGroup(title: t("settings_ui_screen_heading")) {
+            SettingsCard {
+                SettingsSwitchRow(
+                    title: t("settings_hide_on_scroll"),
+                    summary: t("settings_hide_on_scroll_summary"),
+                    checked: chrome.hideOnScroll
+                ) { chrome.hideOnScroll = $0 }
+                SettingsSwitchRow(
+                    title: t("ios_pull_setting"), summary: t("ios_pull_setting_summary"), checked: chrome.pullActions
+                ) { chrome.pullActions = $0 }
+            }
+        }
+        SettingsGroup(title: t("settings_text_size_heading")) {
+            SettingsCard {
+                SettingsStaticRow(minHeight: 58) {
+                    SettingsText(t("settings_ui_text_size_default"), size: 15.5)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Stepper(
-                        value: Binding(
-                            get: { nearestIndex(to: store.settings.textSize) },
-                            set: { newIndex in
-                                let step = sizes[min(max(newIndex, 0), sizes.count - 1)]
-                                store.changeSettings { $0.textSize = step }
-                            }
-                        ),
-                        in: 0...(sizes.count - 1)
-                    ) {
-                        Text(t("settings_text_size_value", Int(sizes[index])))
-                    }
-                    .accessibilityLabel(t("settings_text_size_heading"))
-                    .accessibilityValue(t("settings_text_size_value", Int(sizes[index])))
-                } header: {
-                    Text(t("settings_text_size_heading"))
-                } footer: {
-                    Text(t("settings_text_size_summary"))
+                    SettingsStepper(
+                        value: t("settings_text_size_value", Int(selected)),
+                        smallerLabel: t("settings_ui_step_smaller"),
+                        smallerDescription: t("settings_ui_text_smaller"),
+                        onSmaller: step(-1, from: index),
+                        largerLabel: t("settings_ui_step_larger"),
+                        largerDescription: t("settings_ui_text_larger"),
+                        onLarger: step(1, from: index)
+                    )
+                }
+                SettingsStaticRow {
+                    SettingsText(t("settings_text_size_sample"), size: 16 * CGFloat(selected) / 100)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            SettingsNote(t("settings_text_size_summary"))
         }
     }
 
-    /// The position of the step of the list that is closest to `value`.
-    private func nearestIndex(to value: UInt32) -> Int {
-        sizes.indices.min { abs(Int(sizes[$0]) - Int(value)) < abs(Int(sizes[$1]) - Int(value)) } ?? 0
+    /// The step of the list that is closest to `value`; `value` itself when the list is empty.
+    private func nearestStep(to value: UInt32) -> UInt32 {
+        sizes.min { abs(Int($0) - Int(value)) < abs(Int($1) - Int(value)) } ?? value
+    }
+
+    /// What the stepper's button does: the step `offset` places from `index`, or nothing (dimmed) at the end of the list.
+    private func step(_ offset: Int, from index: Int?) -> (() -> Void)? {
+        guard let index, sizes.indices.contains(index + offset) else { return nil }
+        let size = sizes[index + offset]
+        return { store.changeSettings { $0.textSize = size } }
     }
 }

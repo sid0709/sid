@@ -178,8 +178,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Use a plan you already pay for, through its own program on this computer: Claude Code or Codex. Sid starts that program for each model call, so your sign-in stays with it and Sid never sees it." => {
             "이미 결제 중인 요금제를 이 컴퓨터에 있는 전용 프로그램(Claude Code 또는 Codex)으로 사용합니다. Sid는 모델을 호출할 때마다 그 프로그램을 실행하므로, 로그인 정보는 프로그램에만 남고 Sid에는 보이지 않습니다."
         }
-        "Claude runs the Claude model chosen below, or Sonnet when none is. ChatGPT runs the model Codex is set to, unless an OpenAI model is chosen below. Web search, pictures and the stronger model for a stuck step need an OpenRouter or OpenAI key. Your plan's own limits and terms apply, as when you use its program yourself." => {
-            "Claude는 아래에서 고른 Claude 모델로 실행되며, 고르지 않았다면 Sonnet으로 실행됩니다. ChatGPT는 아래에서 OpenAI 모델을 고르지 않는 한 Codex에 설정된 모델로 실행됩니다. 웹 검색, 그림, 막힌 단계를 위한 더 강한 모델은 OpenRouter나 OpenAI 키가 있어야 합니다. 요금제의 사용 한도와 약관은 해당 프로그램을 직접 쓸 때와 똑같이 적용됩니다."
+        "Claude runs the Claude model chosen below, or Sonnet when none is. ChatGPT runs the model Codex is set to, unless an OpenAI model is chosen below. Web search, pictures and the stronger model for a stuck step need an OpenRouter or OpenAI key, and the checks of the screen use the key when one is kept. Your plan's own limits and terms apply, as when you use its program yourself." => {
+            "Claude는 아래에서 고른 Claude 모델로 실행되며, 고르지 않았다면 Sonnet으로 실행됩니다. ChatGPT는 아래에서 OpenAI 모델을 고르지 않는 한 Codex에 설정된 모델로 실행됩니다. 웹 검색, 그림, 막힌 단계를 위한 더 강한 모델은 OpenRouter나 OpenAI 키가 있어야 하며, 화면 확인에는 키가 보관되어 있으면 그 키를 사용합니다. 요금제의 사용 한도와 약관은 해당 프로그램을 직접 쓸 때와 똑같이 적용됩니다."
         }
         "A model server of your own is set, so it takes every call and the plan is not used." => {
             "직접 운영하는 모델 서버가 설정되어 있어 모든 호출을 그 서버가 처리하며, 요금제는 사용되지 않습니다."
@@ -365,6 +365,10 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "자동 재생 설정은 Sid를 다시 시작하면 적용됩니다."
         }
         "The shortcut changes when Sid starts again." => "단축키는 Sid를 다시 시작하면 변경됩니다.",
+        "The new shortcut works now, in pages too." => {
+            "새 단축키가 바로 적용됩니다. 페이지 안에서도 작동합니다."
+        }
+        "Keyboard shortcuts are back to their defaults." => "단축키가 기본값으로 돌아갔습니다.",
         "Keyboard shortcuts go back to their defaults when Sid starts again." => {
             "키보드 단축키는 Sid를 다시 시작하면 기본값으로 돌아갑니다."
         }

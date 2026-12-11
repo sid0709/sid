@@ -149,15 +149,34 @@ extension BrowserStore {
             func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
             switch url.host?.lowercased() {
             case "open": if let address = value("url") { openExternal(address) }
-            case "search": if let words = value("q") { openExternalText(words) }
+            case "search":
+                if let words = value("q"), !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    openExternalText(words)
+                } else {
+                    startTyping()
+                }
             case "new-tab": overlay = nil; openTab("", inPrivate: false)
             case "new-private-tab": overlay = nil; openTab("", inPrivate: true)
+            case "scan": overlay = nil; input.startScan()
+            case "voice": overlay = nil; input.startVoice()
             default: break
             }
         case "file":
             offerBookmarksFile(url)
         default:
             break
+        }
+    }
+
+    /// An empty search (the search widget): the regular start page in front, or a new regular tab, with the address field
+    /// open for typing. The field is asked for a moment later, once the tab is on the screen (a tab that comes forward
+    /// closes the field).
+    func startTyping() {
+        overlay = nil
+        if !(state.active.map { $0.isStartPage && !$0.private } ?? false) { openTab("", inPrivate: false) }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            self?.requestAddressFocus()
         }
     }
 

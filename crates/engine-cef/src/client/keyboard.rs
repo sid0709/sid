@@ -1,9 +1,10 @@
-use std::sync::OnceLock;
+use std::sync::{PoisonError, RwLock};
 
 use browser_core::{BrowserShortcut, EngineEvent, KeyChord};
 use cef::{
-    Browser, ImplBrowser as _, ImplKeyboardHandler, KeyEvent, KeyEventType, KeyboardHandler,
-    WrapKeyboardHandler, rc::Rc as _, sys::cef_event_flags_t as Flags, wrap_keyboard_handler,
+    Browser, ImplBrowser as _, ImplFrame as _, ImplKeyboardHandler, KeyEvent, KeyEventType,
+    KeyboardHandler, WrapKeyboardHandler, rc::Rc as _, sys::cef_event_flags_t as Flags,
+    wrap_keyboard_handler,
 };
 
 use super::Events;
@@ -50,19 +51,23 @@ pub(crate) fn forwarded_from_devtools(shortcut: BrowserShortcut) -> bool {
     )
 }
 
-/// The keys the person chose for commands, set once at launch.
-static CUSTOM: OnceLock<Vec<(KeyChord, BrowserShortcut)>> = OnceLock::new();
+/// The keys the person chose for commands: set at launch, and again whenever they change in
+/// Settings, so that a page follows the change at once.
+static CUSTOM: RwLock<Vec<(KeyChord, BrowserShortcut)>> = RwLock::new(Vec::new());
 
-/// Sets the person's keys for commands in pages until Sid quits. A changed command no longer
+/// Sets the person's keys for commands in pages, from now on. A changed command no longer
 /// answers its default keys there.
 pub fn set_custom_shortcuts(custom: Vec<(KeyChord, BrowserShortcut)>) {
-    let _ = CUSTOM.set(custom);
+    *CUSTOM.write().unwrap_or_else(PoisonError::into_inner) = custom;
 }
 
 /// The command the person's own keys give, or `None` when the press is not one of them, and
 /// whether the default command of this press was moved to other keys.
 fn custom(event: &KeyEvent, default: Option<BrowserShortcut>) -> Option<Option<BrowserShortcut>> {
-    let custom = CUSTOM.get()?;
+    let custom = CUSTOM.read().unwrap_or_else(PoisonError::into_inner);
+    if custom.is_empty() {
+        return None;
+    }
     let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
     let pressed = KeyChord {
         code: event.windows_key_code,
@@ -93,6 +98,9 @@ wrap_keyboard_handler! {
             _is_keyboard_shortcut: Option<&mut i32>,
         ) -> i32 {
             let (Some(browser), Some(event)) = (browser, event) else { return 0 };
+            if let Some(taken) = recording(browser, event) {
+                return taken;
+            }
             let loading = browser.is_loading() == 1;
             let default = shortcut(event, loading, cfg!(target_os = "macos"));
             let chosen = if matches!(event.type_, KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN) {
@@ -107,6 +115,102 @@ wrap_keyboard_handler! {
             self.events.send(EngineEvent::Shortcut(self.events.id(), shortcut));
             1
         }
+
+        /// A key that neither the page nor Sid's shortcuts took. On the Mac the keys of editing are
+        /// the menu bar's (see `editing_key`), and when Chromium's way to the menu bar is not there
+        /// they are run on the page's focused frame, as the page menu's Cut, Copy and Paste are.
+        fn on_key_event(
+            &self,
+            browser: Option<&mut Browser>,
+            event: Option<&KeyEvent>,
+            _os_event: NativeKeyEvent<'_>,
+        ) -> i32 {
+            let (Some(browser), Some(event)) = (browser, event) else { return 0 };
+            let Some(editing) = editing_key(event, cfg!(target_os = "macos")) else { return 0 };
+            let Some(frame) = browser.focused_frame() else { return 0 };
+            match editing {
+                Editing::Cut => frame.cut(),
+                Editing::Copy => frame.copy(),
+                Editing::Paste => frame.paste(),
+                Editing::SelectAll => frame.select_all(),
+                Editing::Undo => frame.undo(),
+                Editing::Redo => frame.redo(),
+            }
+            1
+        }
+    }
+}
+
+/// While Settings records a shortcut (`key_record.rs`), the chord pressed goes to the page as
+/// text and is not run. `Some(1)` when the press was taken, `Some(0)` for a modifier that the
+/// page may have, `None` when nothing is recorded.
+fn recording(browser: &mut Browser, event: &KeyEvent) -> Option<i32> {
+    if !matches!(
+        event.type_,
+        KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN
+    ) {
+        return None;
+    }
+    let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
+    let chord = KeyChord {
+        code: event.windows_key_code,
+        command: down(Flags::EVENTFLAG_COMMAND_DOWN),
+        control: down(Flags::EVENTFLAG_CONTROL_DOWN),
+        alt: down(Flags::EVENTFLAG_ALT_DOWN),
+        shift: down(Flags::EVENTFLAG_SHIFT_DOWN),
+    };
+    let frame = browser.main_frame()?;
+    let address = cef::CefString::from(&frame.url()).to_string();
+    match crate::key_record::capture(chord, &address)? {
+        crate::key_record::Recorded::Modifier => Some(0),
+        crate::key_record::Recorded::Chord { keys, usable } => {
+            let script = crate::key_record::script(&keys, usable);
+            frame.execute_java_script(Some(&cef::CefString::from(script.as_str())), None, 0);
+            Some(1)
+        }
+    }
+}
+
+/// What the keys of editing do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Editing {
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+    Undo,
+    Redo,
+}
+
+/// The editing a key is on the Mac: ⌘X, ⌘C, ⌘V and ⌘A, and ⌘Z with Shift for redoing, with no
+/// other modifier. Nowhere else: on Windows and Linux Chromium takes Ctrl+C and the others from
+/// the key itself; on the Mac it takes them from the menu bar (`cut:`, `copy:`, `paste:`,
+/// `selectAll:`), which a window that Sid draws the menu bar of has to give it.
+pub(crate) fn editing_key(event: &KeyEvent, mac: bool) -> Option<Editing> {
+    if !mac
+        || !matches!(
+            event.type_,
+            KeyEventType::RAWKEYDOWN | KeyEventType::KEYDOWN
+        )
+    {
+        return None;
+    }
+    let down = |flag: Flags| event.modifiers & u32::try_from(flag.0).unwrap_or(0) != 0;
+    if !down(Flags::EVENTFLAG_COMMAND_DOWN)
+        || down(Flags::EVENTFLAG_CONTROL_DOWN)
+        || down(Flags::EVENTFLAG_ALT_DOWN)
+    {
+        return None;
+    }
+    let shift = down(Flags::EVENTFLAG_SHIFT_DOWN);
+    match (event.windows_key_code, shift) {
+        (0x58, false) => Some(Editing::Cut),
+        (0x43, false) => Some(Editing::Copy),
+        (0x56, false) => Some(Editing::Paste),
+        (0x41, false) => Some(Editing::SelectAll),
+        (0x5a, false) => Some(Editing::Undo),
+        (0x5a, true) => Some(Editing::Redo),
+        _ => None,
     }
 }
 
@@ -308,5 +412,38 @@ mod tests {
         assert!(matches!(elsewhere(0x74, &[]), Some(Reload)));
         assert!(matches!(elsewhere(0x74, &[control]), Some(HardReload)));
         assert!(on_mac(0x74, &[]).is_none());
+    }
+
+    #[test]
+    fn the_keys_of_editing_are_the_macs_with_the_command_key_alone() {
+        use Editing::*;
+        let command = Flags::EVENTFLAG_COMMAND_DOWN;
+        let control = Flags::EVENTFLAG_CONTROL_DOWN;
+        let shift = Flags::EVENTFLAG_SHIFT_DOWN;
+        let option = Flags::EVENTFLAG_ALT_DOWN;
+        let on_mac = |code, flags: &[Flags]| editing_key(&press(code, flags), true);
+        assert_eq!(on_mac(0x58, &[command]), Some(Cut));
+        assert_eq!(on_mac(0x43, &[command]), Some(Copy));
+        assert_eq!(on_mac(0x56, &[command]), Some(Paste));
+        assert_eq!(on_mac(0x41, &[command]), Some(SelectAll));
+        assert_eq!(on_mac(0x5a, &[command]), Some(Undo));
+        assert_eq!(on_mac(0x5a, &[command, shift]), Some(Redo));
+        // Another modifier makes it another key: ⇧⌘C copies the address, ⌥⌘C picks an element,
+        // ⌃⌘V and ⇧⌘V are the page's.
+        assert_eq!(on_mac(0x43, &[command, shift]), None);
+        assert_eq!(on_mac(0x43, &[command, option]), None);
+        assert_eq!(on_mac(0x56, &[command, shift]), None);
+        assert_eq!(on_mac(0x56, &[command, control]), None);
+        assert_eq!(on_mac(0x41, &[command, shift]), None);
+        // Without ⌘ it is only a letter, and the other letters are not editing.
+        assert_eq!(on_mac(0x43, &[]), None);
+        assert_eq!(on_mac(0x43, &[control]), None);
+        assert_eq!(on_mac(0x4c, &[command]), None);
+        // Only a press is a key to act on, and only on the Mac.
+        let mut released = press(0x43, &[command]);
+        released.type_ = KeyEventType::KEYUP;
+        assert_eq!(editing_key(&released, true), None);
+        assert_eq!(editing_key(&press(0x43, &[command]), false), None);
+        assert_eq!(editing_key(&press(0x43, &[control]), false), None);
     }
 }

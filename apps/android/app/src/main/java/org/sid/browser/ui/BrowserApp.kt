@@ -15,8 +15,8 @@ internal fun BrowserApp(store: BrowserStore) {
     val window = store.activity.window
     SideEffect {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = !dark
-        controller.isAppearanceLightNavigationBars = !dark
+        controller.isAppearanceLightStatusBars = !(dark || privateMode)
+        controller.isAppearanceLightNavigationBars = !(dark || privateMode)
     }
     // A private tab in front hides the app from screenshots and the recent apps list.
     LaunchedEffect(privateMode) {
@@ -26,5 +26,5 @@ internal fun BrowserApp(store: BrowserStore) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
-    SidTheme(dark = dark) { BrowserScreen(store) }
+    SidTheme(dark = dark, privateMode = privateMode) { BrowserScreen(store) }
 }

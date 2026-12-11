@@ -6,25 +6,22 @@ import UIKit
 /// Sid's own page in the Settings app, and points to the share sheet ("Open in Sid") that works without it.
 struct DefaultBrowserSettingsPage: View {
     var body: some View {
-        List {
-            Section {
-                Text(t("ios_set_default_explanation"))
-                    .font(.body)
-                Label(t("ios_set_default_steps"), systemImage: "gearshape")
-                    .font(.body)
+        SettingsText(t("ios_set_default_explanation"), lineHeight: 1.55)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.bottom, 16)
+        SettingsGroup {
+            SettingsCard {
+                SettingsRow(title: t("ios_set_default_steps"), icon: "sliders")
             }
-            Section {
-                Button {
-                    openSettings()
-                } label: {
-                    Label(t("ios_set_default_open_settings"), systemImage: "arrow.up.forward.app")
-                }
-            } footer: {
-                Text(t("ios_set_default_entitlement"))
-            }
-            Section {
-                Label(t("ios_set_default_share_tip"), systemImage: "square.and.arrow.up")
-                    .font(.body)
+        }
+        SettingsGroup {
+            SettingsButton(t("ios_set_default_open_settings"), look: .primary, icon: "ext", action: openSettings)
+            SettingsNote(t("ios_set_default_entitlement"))
+        }
+        SettingsGroup {
+            SettingsCard {
+                SettingsRow(title: t("ios_set_default_share_tip"), icon: "share")
             }
         }
     }

@@ -44,6 +44,17 @@ pub(crate) struct Record {
     pub(crate) icon: Option<PathBuf>,
     /// The folder its files are in.
     pub(crate) directory: Option<PathBuf>,
+    /// Its site access waits for a click ("On click" in Chromium's manager): it reads a site
+    /// only once its button is pressed there, or where `granted_sites` let it.
+    pub(crate) withheld: bool,
+    /// The sites the person let it read while its access waits for a click (`*` for all).
+    pub(crate) granted_sites: Vec<String>,
+    /// Its options page, relative to its folder.
+    pub(crate) options: Option<String>,
+    /// The page of its side panel (`side_panel.default_path`), relative to its folder, and
+    /// whether its button opens the panel (`chrome.sidePanel.setPanelBehavior`).
+    pub(crate) side_panel: Option<String>,
+    pub(crate) panel_on_click: bool,
 }
 
 /// An extension's own files, as far as reading its preferences needs them.
@@ -137,6 +148,19 @@ fn record(
         .map(str::to_owned);
     let (hosts, api) = split_permissions(manifest);
     let (all_sites, sites) = site_access(&hosts);
+    let options = manifest
+        .get("options_ui")
+        .and_then(|ui| ui.get("page"))
+        .or_else(|| manifest.get("options_page"))
+        .and_then(Value::as_str)
+        .filter(|path| !path.is_empty() && !path.contains("..") && !path.starts_with('/'))
+        .map(str::to_owned);
+    let side_panel = manifest
+        .get("side_panel")
+        .and_then(|panel| panel.get("default_path"))
+        .and_then(Value::as_str)
+        .filter(|path| !path.is_empty() && !path.contains("..") && !path.starts_with('/'))
+        .map(str::to_owned);
     Some(Record {
         id: id.to_owned(),
         name: if name.is_empty() { id.to_owned() } else { name },
@@ -161,6 +185,18 @@ fn record(
         has_action: action.is_some(),
         icon: icon(manifest, action, directory.as_deref(), files),
         directory,
+        withheld: entry
+            .get("withholding_permissions")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        granted_sites: granted_sites(entry),
+        options,
+        panel_on_click: side_panel.is_some()
+            && entry
+                .get("open_side_panel_on_icon_click")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        side_panel,
     })
 }
 
@@ -247,6 +283,25 @@ fn site_access(hosts: &[String]) -> (bool, Vec<String>) {
     let mut sites: Vec<String> = sites.into_iter().collect();
     sites.sort();
     (false, sites)
+}
+
+/// The sites the person let an extension read while its access waits for a click: the hosts of
+/// Chromium's `runtime_granted_permissions`, `*` for every site.
+fn granted_sites(entry: &Value) -> Vec<String> {
+    let Some(granted) = entry.get("runtime_granted_permissions") else {
+        return Vec::new();
+    };
+    let patterns: Vec<String> = ["explicit_host", "scriptable_host"]
+        .into_iter()
+        .filter_map(|key| granted.get(key).and_then(Value::as_array))
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    match site_access(&patterns) {
+        (true, _) => vec!["*".to_owned()],
+        (false, sites) => sites,
+    }
 }
 
 /// The icon file of an extension: the toolbar button's own, else the extension's. A size near
@@ -337,161 +392,4 @@ impl Messages {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::HashMap;
-
-    use serde_json::json;
-
-    use super::*;
-
-    #[derive(Default)]
-    struct Fake(HashMap<PathBuf, String>);
-
-    impl Files for Fake {
-        fn read(&self, directory: &Path, relative: &str) -> Option<String> {
-            self.0.get(&directory.join(relative)).cloned()
-        }
-        fn exists(&self, path: &Path) -> bool {
-            self.0.contains_key(path)
-        }
-    }
-
-    const ID: &str = "nngceckbapebfimnlniiiahkandclblb";
-    const OTHER: &str = "ddkjiahejlhfcafbddmgiahcphecmpfh";
-
-    fn roots() -> Vec<PathBuf> {
-        vec![PathBuf::from("/profile/Extensions")]
-    }
-
-    #[test]
-    fn an_id_is_32_letters_from_a_to_p() {
-        assert!(is_extension_id(ID));
-        assert!(!is_extension_id("nngceckbapebfimnlniiiahkandclblq"));
-        assert!(!is_extension_id("short"));
-        assert!(!is_extension_id(&ID.to_uppercase()));
-        assert!(!is_extension_id(&format!("{ID}a")));
-    }
-
-    #[test]
-    fn a_store_extension_is_read_from_its_preferences() {
-        let settings = json!({
-            ID: {
-                "state": 1,
-                "location": 1,
-                "path": format!("{ID}/2026.11.0_0"),
-                "incognito": true,
-                "manifest": {
-                    "name": "__MSG_extName__",
-                    "version": "2026.11.0",
-                    "description": "__MSG_extDescription__",
-                    "default_locale": "en",
-                    "permissions": ["storage", "tabs", "contextMenus", "https://*.example.org/*"],
-                    "host_permissions": ["https://vault.example.org/*"],
-                    "action": { "default_popup": "popup/index.html", "default_icon": { "16": "i16.png", "48": "i48.png" } },
-                    "icons": { "128": "icon128.png" }
-                }
-            },
-            OTHER: {
-                "state": 0,
-                "disable_reasons": 1,
-                "location": 4,
-                "path": "/home/me/dev/ext",
-                "manifest": { "name": "Beta", "version": "1.0", "permissions": ["<all_urls>"] }
-            }
-        });
-        let directory = PathBuf::from(format!("/profile/Extensions/{ID}/2026.11.0_0"));
-        let mut disk = Fake::default();
-        disk.0.insert(directory.join("manifest.json"), "{}".into());
-        disk.0.insert(directory.join("i48.png"), String::new());
-        disk.0.insert(
-            directory.join("_locales/en/messages.json"),
-            r#"{"extName":{"message":"Vault"},"EXTDESCRIPTION":{"message":"Keeps your logins"}}"#
-                .into(),
-        );
-        let records = from_settings(&settings, &[ID.to_owned()], &roots(), &disk);
-        assert_eq!(records.len(), 2);
-        // Sorted by name: Beta before Vault.
-        assert_eq!(records[0].name, "Beta");
-        assert!(!records[0].enabled);
-        assert!(records[0].unpacked);
-        assert!(records[0].all_sites);
-        assert!(!records[0].pinned);
-        let vault = &records[1];
-        assert_eq!(vault.id, ID);
-        assert_eq!(vault.name, "Vault");
-        assert_eq!(vault.description, "Keeps your logins");
-        assert_eq!(vault.version, "2026.11.0");
-        assert!(vault.enabled && vault.pinned && vault.incognito && !vault.unpacked);
-        assert_eq!(vault.pin_position, 0);
-        assert_eq!(vault.popup.as_deref(), Some("popup/index.html"));
-        assert!(vault.has_action);
-        assert_eq!(vault.icon, Some(directory.join("i48.png")));
-        assert_eq!(vault.directory, Some(directory));
-        assert!(!vault.all_sites);
-        assert_eq!(vault.sites, ["*.example.org", "vault.example.org"]);
-        assert!(
-            vault
-                .permissions
-                .iter()
-                .any(|text| text.contains("pages you have open"))
-        );
-    }
-
-    #[test]
-    fn components_and_odd_keys_are_left_out() {
-        let settings = json!({
-            ID: { "location": 5, "manifest": { "name": "PDF" } },
-            "not an id": { "manifest": { "name": "Odd" } },
-            OTHER: { "location": 1 }
-        });
-        assert!(from_settings(&settings, &[], &roots(), &Fake::default()).is_empty());
-        assert!(from_settings(&json!([]), &[], &roots(), &Fake::default()).is_empty());
-    }
-
-    #[test]
-    fn a_name_in_a_language_the_extension_lacks_falls_back_to_its_id() {
-        let settings = json!({
-            ID: { "state": 1, "location": 1, "manifest": { "name": "__MSG_gone__", "version": "1" } }
-        });
-        let records = from_settings(&settings, &[], &roots(), &Fake::default());
-        assert_eq!(records[0].name, ID);
-    }
-
-    #[test]
-    fn the_icon_is_the_smallest_of_32_pixels_or_more() {
-        let sizes = json!({ "16": "a.png", "19": "b.png", "48": "c.png", "128": "d.png" });
-        assert_eq!(choose_icon(&sizes).as_deref(), Some("c.png"));
-        let small = json!({ "16": "a.png", "24": "b.png" });
-        assert_eq!(choose_icon(&small).as_deref(), Some("b.png"));
-        assert_eq!(choose_icon(&json!("one.png")).as_deref(), Some("one.png"));
-        assert_eq!(choose_icon(&json!(3)), None);
-    }
-
-    #[test]
-    fn an_icon_or_popup_cannot_leave_the_extensions_folder() {
-        let settings = json!({
-            ID: { "state": 1, "location": 1, "path": "x", "manifest": {
-                "name": "N", "version": "1",
-                "action": { "default_popup": "../../etc/passwd", "default_icon": "../../secret.png" } } }
-        });
-        let records = from_settings(&settings, &[], &roots(), &Fake::default());
-        assert_eq!(records[0].popup, None);
-        assert_eq!(records[0].icon, None);
-    }
-
-    #[test]
-    fn sites_come_from_hosts_and_content_scripts() {
-        let manifest = json!({
-            "host_permissions": ["https://a.example/*"],
-            "permissions": ["activeTab", "http://b.example/path/*"],
-            "content_scripts": [{ "matches": ["https://c.example/*", "https://a.example/*"] }]
-        });
-        let (hosts, api) = split_permissions(&manifest);
-        assert_eq!(api, ["activeTab"]);
-        let (all, sites) = site_access(&hosts);
-        assert!(!all);
-        assert_eq!(sites, ["a.example", "b.example", "c.example"]);
-        let (all, sites) = site_access(&["*://*/*".to_owned(), "https://a.example/*".to_owned()]);
-        assert!(all && sites.is_empty());
-    }
-}
+mod tests;

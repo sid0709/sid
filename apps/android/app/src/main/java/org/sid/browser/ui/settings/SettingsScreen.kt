@@ -2,38 +2,22 @@ package org.sid.browser.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -42,14 +26,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import org.sid.browser.BrowserStore
 import org.sid.browser.R
+import org.sid.browser.ui.sid
 import uniffi.sid_mobile.MobileSettings
 import uniffi.sid_mobile.searchEngines
 
 /** The pages of Settings, in the order they are listed. */
-internal enum class SettingsSection(@StringRes val title: Int) {
+internal enum class SettingsSection(@param:StringRes val title: Int) {
     Search(R.string.settings_section_search),
     Account(R.string.sync_account),
     Appearance(R.string.settings_section_appearance),
@@ -61,11 +45,11 @@ internal enum class SettingsSection(@StringRes val title: Int) {
 }
 
 /**
- * Settings. On a narrow screen the list of pages is replaced by the page that is opened (the back
- * arrow returns to the list first, then leaves); from 600 dp wide the list stays at the left and the
- * page is shown beside it.
+ * Settings, drawn as the design's settings sheet: a page on the background colour with the title and a close button
+ * on top and the pages as rows on a card. On a narrow screen the list of pages is replaced by the page that is opened
+ * (the back button returns to the list first, then leaves); from 600 dp wide the list stays at the left and the page
+ * is shown beside it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(store: BrowserStore, onBack: () -> Unit, openAccount: Boolean = false) {
     val wide = LocalConfiguration.current.screenWidthDp >= 600
@@ -73,9 +57,8 @@ internal fun SettingsScreen(store: BrowserStore, onBack: () -> Unit, openAccount
     var openName by rememberSaveable(openAccount) {
         mutableStateOf(if (openAccount && showAccount) SettingsSection.Account.name else null)
     }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val showMessage: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
+    var message by remember { mutableStateOf<SettingsMessage?>(null) }
+    val showMessage: (String) -> Unit = { text -> message = SettingsMessage(text) }
     val open = SettingsSection.entries.firstOrNull {
         it.name == openName && (it != SettingsSection.Account || showAccount)
     }
@@ -83,40 +66,31 @@ internal fun SettingsScreen(store: BrowserStore, onBack: () -> Unit, openAccount
 
     BackHandler(enabled = inSection) { openName = null }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(stringResource(if (!wide && open != null) open.title else R.string.settings_title))
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            if (inSection) {
-                                openName = null
-                            } else {
-                                onBack()
-                            }
-                        },
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            val onOpen: (SettingsSection) -> Unit = { section -> openName = section.name }
-            if (wide) {
-                TwoPane(store, open ?: SettingsSection.Search, onOpen, showMessage)
+    Box(Modifier.fillMaxSize().background(sid.bg)) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            if (inSection) {
+                SettingsHeader(
+                    title = stringResource(open.title),
+                    leading = {
+                        SettingsRoundButton("back", stringResource(R.string.common_back), onClick = { openName = null })
+                    },
+                )
             } else {
-                SinglePane(store, open, onOpen, showMessage)
+                SettingsHeader(
+                    title = stringResource(R.string.settings_title),
+                    actions = { SettingsRoundButton("x", stringResource(R.string.common_close), onClick = onBack) },
+                )
+            }
+            Box(Modifier.weight(1f)) {
+                val onOpen: (SettingsSection) -> Unit = { section -> openName = section.name }
+                if (wide) {
+                    TwoPane(store, open ?: SettingsSection.Search, onOpen, showMessage)
+                } else {
+                    SinglePane(store, open, onOpen, showMessage)
+                }
             }
         }
+        SettingsToast(message) { message = null }
     }
 }
 
@@ -128,16 +102,11 @@ private fun SinglePane(
     showMessage: (String) -> Unit,
 ) {
     key(open) {
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
-                if (open == null) {
-                    SectionList(store = store, selected = null, inPane = false, onOpen = onOpen)
-                } else {
-                    SectionContent(open, store, onOpen, showMessage)
-                }
+        SettingsBody {
+            if (open == null) {
+                SectionList(store = store, selected = null, inPane = false, onOpen = onOpen)
+            } else {
+                SectionContent(open, store, onOpen, showMessage)
             }
         }
     }
@@ -151,22 +120,20 @@ private fun TwoPane(
     showMessage: (String) -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(280.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+        SettingsBody(Modifier.width(320.dp)) {
             SectionList(store = store, selected = shown, inPane = true, onOpen = onOpen)
         }
-        VerticalDivider()
+        Box(Modifier.fillMaxHeight().width(1.dp).background(sid.line))
         key(shown) {
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-                Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
-                    Text(
-                        text = stringResource(shown.title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                            .semantics { heading() },
-                    )
-                    SectionContent(shown, store, onOpen, showMessage)
-                }
+            SettingsBody(Modifier.weight(1f)) {
+                SettingsText(
+                    text = stringResource(shown.title),
+                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 14.dp).semantics { heading() },
+                    size = 20f,
+                    weight = 700,
+                    spacing = -.02f,
+                )
+                SectionContent(shown, store, onOpen, showMessage)
             }
         }
     }
@@ -186,16 +153,18 @@ private fun SectionList(
     val engines = remember { searchEngines() }
     val versionName = remember { settingsVersionName(context) }
     val engineName = engines.firstOrNull { it.key == settings.searchEngine }?.name ?: settings.searchEngine
-    Column {
-        val showAccount = store.account != null && !store.state.privateMode
-        SettingsSection.entries.filter { it != SettingsSection.Account || showAccount }.forEach { section ->
-            SettingsEntryRow(
-                title = stringResource(section.title),
-                summary = sectionSummary(section, store, settings, engineName, permissionCount, versionName),
-                onClick = { onOpen(section) },
-                selected = inPane && section == selected,
-                inPane = inPane,
-            )
+    val showAccount = store.account != null && !store.state.privateMode
+    SettingsGroup {
+        SettingsCard {
+            SettingsSection.entries.filter { it != SettingsSection.Account || showAccount }.forEach { section ->
+                SettingsEntryRow(
+                    title = stringResource(section.title),
+                    summary = sectionSummary(section, store, settings, engineName, permissionCount, versionName),
+                    onClick = { onOpen(section) },
+                    selected = inPane && section == selected,
+                    inPane = inPane,
+                )
+            }
         }
     }
 }

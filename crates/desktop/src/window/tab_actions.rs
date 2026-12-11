@@ -107,7 +107,7 @@ impl BrowserWindow {
 
     /// Starts a link opened in the background, so that it loads while the page in front stays
     /// there. Without a window handle or a ready engine the tab loads when it is opened.
-    pub(super) fn preload_link(&mut self, id: TabId, address: &str, window: &Window) {
+    pub(crate) fn preload_link(&mut self, id: TabId, address: &str, window: &Window) {
         let Ok(parent) = HasWindowHandle::window_handle(window) else {
             return;
         };
@@ -124,6 +124,17 @@ impl BrowserWindow {
         if let Err(error) = self.engine.preload(id, address, parent, viewport) {
             eprintln!("Sid: could not load a background tab: {error}");
         }
+    }
+
+    pub(crate) fn preload_agent_tab(
+        &mut self,
+        tab: TabId,
+        address: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.preload_link(tab, address, window);
+        self.selection_changed(window, cx);
     }
 
     /// Gives the group of a tab a new name. The group keeps its tabs, color and collapsed state.
@@ -430,7 +441,7 @@ impl BrowserWindow {
     pub(super) fn retire_tabs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let performance = &self.profile.preferences.performance;
         // An agent run may be using a background tab, so nothing is discarded while one runs.
-        let running = self.sidebar.has_run() || self.full_run.is_some();
+        let running = self.sidebar.any_task() || self.full_run.is_some();
         // The shorter of the limit in hours and the one in minutes decides.
         if let Some(after) = performance.discard_after().filter(|_| !running) {
             self.engine.discard_idle_tabs(after, |id, address| {
@@ -455,7 +466,7 @@ impl BrowserWindow {
         let mut stale = self
             .tabs
             .stale_tabs(self.clock.date().to_julian_day(), days);
-        stale.retain(|id| !self.background_run_owns(*id));
+        stale.retain(|id| !self.background_run_owns(*id) && !self.foreground_run_owns(*id));
         if !stale.is_empty() && self.change_tabs(|tabs| tabs.close_tabs(&stale)) > 0 {
             self.release_tabs(&stale, window, cx);
         }

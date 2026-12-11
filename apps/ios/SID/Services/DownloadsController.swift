@@ -85,7 +85,7 @@ final class DownloadsController: NSObject {
             }
             for (name, value) in HTTPCookie.requestHeaderFields(with: matching) { request.setValue(value, forHTTPHeaderField: name) }
         }
-        let session = URLSession(configuration: .ephemeral)
+        let session = URLSession(configuration: ProxyPrefs.shared.routed(.ephemeral))
         defer { session.finishTasksAndInvalidate() }
         return try await session.download(for: request)
     }
@@ -133,6 +133,38 @@ final class DownloadsController: NSObject {
                 store.toast(t("ios_photos_failed"))
             }
         }
+    }
+
+    // MARK: Files the app writes itself
+
+    /// Starts the record and an empty file of something the app makes itself (a file a page handed over from a `blob:` link,
+    /// a PDF of the page). The caller writes the file and then calls `finishOwnFile`.
+    func beginOwnFile(suggestedName: String, address: String) -> (id: String, file: URL)? {
+        let name = uniqueFileName(suggested: suggestedName, taken: takenNames())
+        let file = folder.appendingPathComponent(name)
+        guard FileManager.default.createFile(atPath: file.path, contents: nil) else { return nil }
+        let id = list.start(fileName: name, address: address)
+        store.downloadsChanged()
+        return (id, file)
+    }
+
+    /// Ends the record of a file made by the app: done, or failed (the file is then removed).
+    func finishOwnFile(id: String, file: URL, ok: Bool) {
+        list.finish(id: id, state: ok ? .done : .failed)
+        if ok {
+            store.toast(t("ios_download_saved", file.lastPathComponent))
+        } else {
+            try? FileManager.default.removeItem(at: file)
+        }
+        store.downloadsChanged()
+    }
+
+    /// Saves `data` as a file of the downloads folder and returns where it is, or nil when it could not be written.
+    func save(_ data: Data, suggestedName: String, address: String) -> URL? {
+        guard let started = beginOwnFile(suggestedName: suggestedName, address: address) else { return nil }
+        let written = (try? data.write(to: started.file, options: .atomic)) != nil
+        finishOwnFile(id: started.id, file: started.file, ok: written)
+        return written ? started.file : nil
     }
 
     // MARK: Following a download

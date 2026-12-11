@@ -5,6 +5,11 @@ use gpui::{AppContext as _, Context, Window};
 
 use crate::{pages::Operation, window::BrowserWindow};
 
+mod actions;
+mod system;
+
+use self::system::{license_file, open_system_settings};
+
 impl BrowserWindow {
     pub(super) fn run_settings_operations(
         &mut self,
@@ -182,20 +187,26 @@ impl BrowserWindow {
                     cx.notify();
                 }
                 Operation::SetShortcut(name, keys) => {
+                    let before = crate::shortcuts::current();
                     match crate::shortcuts::set(&name, &keys) {
-                        Ok(()) => self
-                            .internal_pages
-                            .status("The shortcut changes when Sid starts again.", false),
+                        Ok(()) => {
+                            // At once, in Sid's windows and in pages: no restart.
+                            crate::shortcuts::apply(&before, cx);
+                            self.internal_pages
+                                .status("The new shortcut works now, in pages too.", false)
+                        }
                         Err(error) => self.internal_pages.status(error, true),
                     }
                     self.refresh_settings_page();
                 }
                 Operation::ResetKeyShortcuts => {
+                    let before = crate::shortcuts::current();
                     match crate::shortcuts::reset() {
-                        Ok(()) => self.internal_pages.status(
-                            "Keyboard shortcuts go back to their defaults when Sid starts again.",
-                            false,
-                        ),
+                        Ok(()) => {
+                            crate::shortcuts::apply(&before, cx);
+                            self.internal_pages
+                                .status("Keyboard shortcuts are back to their defaults.", false)
+                        }
                         Err(error) => self.internal_pages.status(error, true),
                     }
                     self.refresh_settings_page();
@@ -362,180 +373,5 @@ impl BrowserWindow {
         if !clearing.is_empty() {
             self.finish_clearing(clearing, window, cx);
         }
-    }
-
-    fn finish_clearing(
-        &self,
-        clearing: Vec<std::sync::mpsc::Receiver<PageReply>>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let work = cx.background_spawn(async move {
-            clearing
-                .into_iter()
-                .map(|request| {
-                    request
-                        .recv_timeout(Duration::from_secs(5))
-                        .map_err(|_| "Chromium did not finish clearing the selected data.".into())
-                        .and_then(|result| result)
-                })
-                .find_map(Result::err)
-        });
-        cx.spawn_in(window, async move |view, cx| {
-            let error = work.await;
-            let _ = view.update_in(cx, |browser, _, _| {
-                if let Some(error) = error {
-                    browser.internal_pages.status(error, true);
-                } else {
-                    browser
-                        .internal_pages
-                        .status("Selected browser data cleared.", false);
-                }
-                browser.refresh_settings_page();
-            });
-        })
-        .detach();
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn open_system_settings(default_browser: bool, cx: &gpui::App) {
-    let page = if default_browser {
-        "x-apple.systempreferences:com.apple.Desktop-Settings.extension"
-    } else {
-        "x-apple.systempreferences:com.apple.Network-Settings.extension"
-    };
-    cx.open_url(page);
-}
-
-#[cfg(target_os = "windows")]
-fn open_system_settings(default_browser: bool, cx: &gpui::App) {
-    cx.open_url(if default_browser {
-        "ms-settings:defaultapps"
-    } else {
-        "ms-settings:network-proxy"
-    });
-}
-
-#[cfg(target_os = "linux")]
-fn open_system_settings(default_browser: bool, cx: &gpui::App) {
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP")
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let (control, panel) = if desktop.contains("kde") {
-        (
-            "systemsettings",
-            if default_browser {
-                "kcm_componentchooser"
-            } else {
-                "kcm_proxy"
-            },
-        )
-    } else {
-        (
-            "gnome-control-center",
-            if default_browser {
-                "default-apps"
-            } else {
-                "network"
-            },
-        )
-    };
-    cx.spawn(async move |cx| {
-        let result = cx
-            .background_spawn(
-                async move { std::process::Command::new(control).arg(panel).status() },
-            )
-            .await;
-        if let Err(error) = result {
-            eprintln!("Sid: could not open system settings: {error}");
-        }
-    })
-    .detach();
-}
-
-/// The CEF license packaging puts with the app: in the bundle's resources on macOS, beside the
-/// program elsewhere. None for a build run from Cargo's folder.
-fn license_file() -> Option<PathBuf> {
-    let program = std::env::current_exe().ok()?;
-    let folder = program.parent()?;
-    let candidates = [
-        folder.join("../Resources/CEF/LICENSE.txt"),
-        folder.join("CEF-LICENSE.txt"),
-    ];
-    candidates.into_iter().find(|file| file.is_file())
-}
-
-impl BrowserWindow {
-    /// Asks where to save the profile's bookmarks as an HTML file, and saves them there.
-    fn export_bookmarks(&mut self, cx: &mut gpui::Context<Self>) {
-        let html = browser_core::bookmarks_html(&self.profile.bookmarks);
-        let folder = dirs::download_dir()
-            .or_else(dirs::home_dir)
-            .unwrap_or_else(|| PathBuf::from("."));
-        let chosen = cx.prompt_for_new_path(&folder, Some("Sid bookmarks.html"));
-        cx.spawn(async move |view, cx| {
-            let Ok(Ok(Some(path))) = chosen.await else {
-                return;
-            };
-            let saved = std::fs::write(&path, html);
-            let _ = view.update(cx, |browser, _| {
-                match saved {
-                    Ok(()) => browser
-                        .internal_pages
-                        .status(format!("Bookmarks exported to {}.", path.display()), false),
-                    Err(error) => browser.internal_pages.status(
-                        format!("The bookmarks could not be exported: {error}"),
-                        true,
-                    ),
-                }
-                browser.refresh_settings_page();
-            });
-        })
-        .detach();
-    }
-}
-
-impl BrowserWindow {
-    /// Carries out a button of Settings > Command Line about other programs using Sid.
-    fn run_control_action(
-        &mut self,
-        action: crate::pages::ControlAction,
-        cx: &mut gpui::Context<Self>,
-    ) {
-        #[cfg(unix)]
-        {
-            use crate::{app::control::ControlHub, pages::ControlAction};
-            let result = match action {
-                ControlAction::Enable(enabled) => {
-                    cx.global_mut::<ControlHub>().set_enabled(enabled)
-                }
-                ControlAction::Revoke(path) => cx.global_mut::<ControlHub>().revoke(&path),
-                ControlAction::Stop => {
-                    cx.global_mut::<ControlHub>().stop_all();
-                    Ok(())
-                }
-                ControlAction::CopyMcp => {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                        crate::control::cli::mcp_config(),
-                    ));
-                    self.internal_pages
-                        .status("The MCP entry is on the clipboard.", false);
-                    Ok(())
-                }
-            };
-            if let Err(error) = result {
-                self.internal_pages.status(error, true);
-            }
-            cx.refresh_windows();
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = action;
-            self.internal_pages
-                .status("Other programs cannot use Sid on this platform yet.", true);
-        }
-        self.publish_internal_pages(cx);
-        self.refresh_settings_page();
     }
 }

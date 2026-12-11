@@ -61,6 +61,40 @@ fn endpoints_use_https_or_loopback_without_credentials() {
     }
 }
 
+fn form(invite: &'static str) -> impl Fn(&str) -> String + Copy {
+    move |name| match name {
+        "server" => "https://sync.example".to_owned(),
+        "email" => "a@b.example".to_owned(),
+        "password" => "correct horse battery".to_owned(),
+        "invite" => invite.to_owned(),
+        _ => String::new(),
+    }
+}
+
+fn invite_of(action: &str, invite: &'static str) -> Option<Option<String>> {
+    match Command::parse(action, form(invite)) {
+        Some(Command::Authenticate(credentials)) => Some(credentials.invite),
+        _ => None,
+    }
+}
+
+#[test]
+fn only_a_registration_carries_the_invite_code() {
+    assert_eq!(
+        invite_of("account-register", " beta-123 "),
+        Some(Some("beta-123".into()))
+    );
+    assert_eq!(invite_of("account-register", ""), Some(None));
+    assert_eq!(invite_of("account-login", "beta-123"), Some(None));
+}
+
+#[test]
+fn an_invite_code_that_is_too_long_or_has_control_characters_is_refused() {
+    let long: &'static str = Box::leak("x".repeat(129).into_boxed_str());
+    assert_eq!(invite_of("account-register", long), None);
+    assert_eq!(invite_of("account-register", "a\nb"), None);
+}
+
 #[test]
 fn a_worker_resumes_and_signs_out_a_profile_with_a_fake_server() {
     let credentials = Arc::new(MemoryCredentials::default());

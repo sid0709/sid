@@ -54,4 +54,7 @@ protocol PageHost: AnyObject {
 
     /// The web view's process ended: the page is dead.
     func contentProcessEnded(_ page: PageController)
+
+    /// The pull-down action picker chose what to do (`PullActions.swift`).
+    func pullAction(_ page: PageController, _ choice: PullChoice)
 }

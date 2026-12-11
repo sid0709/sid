@@ -4,7 +4,7 @@
 //! `browser_core::cookie_created_since`; this only walks Chromium's cookies and applies it.
 
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicBool, AtomicUsize, Ordering},
     mpsc::{self, Receiver, Sender},
 };
@@ -93,4 +93,79 @@ pub(crate) fn clear_since(contexts: &[RequestContext], since: u64) -> Receiver<P
     // let go makes the answer: this reference only if Chromium is already done with them all.
     drop(tally);
     receiver
+}
+
+/// The names and domains of the cookies a store would send to some addresses, never their values.
+/// It answers once the last visitor holding it is let go, as `Tally` does.
+struct Names {
+    found: Mutex<Vec<(String, String)>>,
+    unreadable: AtomicBool,
+    answer: Sender<PageReply>,
+}
+
+impl Drop for Names {
+    fn drop(&mut self) {
+        let found = self
+            .found
+            .lock()
+            .map(|found| found.clone())
+            .unwrap_or_default();
+        let _ = self
+            .answer
+            .send(if self.unreadable.load(Ordering::Acquire) {
+                Err("Chromium would not let Sid look through the cookies.".into())
+            } else {
+                Ok(json!({
+                    "cookies": found
+                        .into_iter()
+                        .map(|(name, domain)| json!({ "name": name, "domain": domain }))
+                        .collect::<Vec<_>>()
+                }))
+            });
+    }
+}
+
+wrap_cookie_visitor! {
+    struct NameVisitor { names: Arc<Names> }
+
+    impl CookieVisitor {
+        fn visit(
+            &self,
+            cookie: Option<&Cookie>,
+            _count: i32,
+            _total: i32,
+            _delete_cookie: Option<&mut i32>,
+        ) -> i32 {
+            // Only the name and the domain are kept: the value is never read out of the cookie.
+            if let (Some(cookie), Ok(mut found)) = (cookie, self.names.found.lock()) {
+                found.push((cookie.name.to_string(), cookie.domain.to_string()));
+            }
+            1
+        }
+    }
+}
+
+/// Answers `answer` with the names and domains of the cookies `context` would send to each of
+/// `urls`, HttpOnly ones included, so that a caller can tell whether a session exists without
+/// ever holding what makes it one.
+pub(crate) fn names(context: &RequestContext, urls: &[String], answer: Sender<PageReply>) {
+    let Some(store) = context.cookie_manager(None) else {
+        let _ = answer.send(Err("Chromium has no cookie store for this profile.".into()));
+        return;
+    };
+    let names = Arc::new(Names {
+        found: Mutex::new(Vec::new()),
+        unreadable: AtomicBool::new(false),
+        answer,
+    });
+    for url in urls {
+        let mut visitor = NameVisitor::new(names.clone());
+        if store.visit_url_cookies(Some(&CefString::from(url.as_str())), 1, Some(&mut visitor)) == 0
+        {
+            names.unreadable.store(true, Ordering::Release);
+        }
+    }
+    // Each visitor holds the names while Chromium goes through the cookies: the answer is made by
+    // the last holder to let go, this reference only if Chromium is already done with them all.
+    drop(names);
 }

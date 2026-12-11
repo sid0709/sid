@@ -1,5 +1,5 @@
 use browser_core::NavigationCommand;
-use gpui::{AnyElement, Context, Div, Render, Window, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Div, ExternalPaths, Render, Window, div, prelude::*, px, rgb};
 
 use crate::{
     address_bar::{NextSuggestion, PreviousSuggestion},
@@ -43,7 +43,11 @@ impl BrowserWindow {
         let mut palette = chrome::palette(self.is_light());
         let private = self.kind.is_private();
         palette.accent = self.profile.accent.filter(|_| !private);
-        if private {
+        if matches!(self.kind, crate::app::WindowProfile::Tor) {
+            // A Tor window is told apart from every other at a glance: Tor's purple.
+            palette.canvas = super::tor::CANVAS;
+            palette.accent = Some(super::tor::ACCENT);
+        } else if private {
             palette.canvas = 0x1d1d24;
         } else if let Some(tint) = &self.profile.preferences.theme_tint {
             palette.canvas = tint.canvas_color(palette.canvas, self.is_light());
@@ -74,6 +78,7 @@ impl BrowserWindow {
         let tabs_moving = self.tab_transitions.sync(&self.tabs);
         // The strips drawn now say where the tabs are, for a drag of tabs to find its place by.
         self.tab_drag.begin_frame();
+        self.popup_openers.begin_frame();
         if moving || sidebar_moving || tabs_moving {
             window.request_animation_frame();
         }
@@ -124,6 +129,10 @@ impl BrowserWindow {
             .on_drag_move::<DraggedTab>(
                 cx.listener(|view, event, window, cx| view.tab_drag_moved(event, window, cx)),
             )
+            // Files dropped where no page is under them (a page takes its own).
+            .on_drop(cx.listener(|view, files: &ExternalPaths, window, cx| {
+                view.open_dropped_files(files.paths(), window, cx)
+            }))
             .relative()
             .flex()
             .bg(if private && self.profile.workspaces.is_empty() {
@@ -241,6 +250,16 @@ impl BrowserWindow {
                         size.height.to_f64() as f32,
                         horizontal,
                         palette,
+                        cx,
+                    )
+                    .into_any_element()
+                } else if let popup::Popup::AddFolder(parent) = popup {
+                    popup::folder_dialog::overlay(
+                        self,
+                        parent,
+                        (width, size.height.to_f64() as f32),
+                        palette,
+                        window,
                         cx,
                     )
                     .into_any_element()

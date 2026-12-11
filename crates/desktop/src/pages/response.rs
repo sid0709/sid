@@ -52,6 +52,14 @@ impl Pages {
                         state.ask_vault(&form);
                         return unchanged();
                     }
+                    // The shortcut recorder asks the engine to give it the next chord pressed, which
+                    // a page cannot see for itself (`engine_cef::record_next_shortcut`).
+                    if action == "record-shortcut" {
+                        engine_cef::record_next_shortcut(
+                            form_value(&form).as_deref() == Some("on"),
+                        );
+                        return unchanged();
+                    }
                     if action == "drag-download" {
                         state.download_drag =
                             download_drag_id(&form).map(|id| (id, std::time::Instant::now()));
@@ -112,6 +120,12 @@ impl Pages {
             }
         }
     }
+}
+
+/// The form's one `value` field.
+fn form_value(form: &str) -> Option<String> {
+    url::form_urlencoded::parse(form.as_bytes())
+        .find_map(|(field, value)| (field == "value").then(|| value.into_owned()))
 }
 
 fn download_drag_id(form: &str) -> Option<u32> {

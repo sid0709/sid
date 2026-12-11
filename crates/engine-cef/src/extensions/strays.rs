@@ -13,7 +13,12 @@
 //!   it (Sid only keeps track, so that quitting closes it).
 //!
 //! On a Mac the window is kept invisible until it is decided, and one that stays blank (a window
-//! made only to show a card) is closed after a moment instead of staying invisible.
+//! made only to show a card) is closed after a moment instead of staying invisible. CEF names the
+//! browser before it is joined to its window, and Chromium shows the window, in front and with the
+//! keyboard, in the same breath: so the window is hidden from the first moment it can be found (a
+//! task right after, then every tick), with the card that hangs from it, and the keyboard goes back
+//! to the window that had it. Hiding it only when it was named did nothing, and the Chromium
+//! window with its new-tab page and its "added" card stayed on screen (2026-12-11).
 //!
 //! Only the engine's own thread (CEF's UI thread) makes and ends these browsers.
 
@@ -81,11 +86,23 @@ impl Registry {
     }
 }
 
-/// Whether `address` is what a window shows before it shows anything.
+/// Whether `address` is what a window shows before it shows anything: a blank page or the new-tab
+/// page a Chrome window starts with. `chrome://newtab` becomes `chrome://new-tab-page/` (Google's,
+/// with its doodle and "Customize Chromium") or the third-party one as it loads, and a window kept
+/// for that was the Chromium window left beside Sid after an install (2026-12-11).
 fn is_blank(address: &str) -> bool {
+    let page = address
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches('/');
     matches!(
-        address.trim_end_matches('/'),
-        "" | "about:blank" | "chrome://newtab"
+        page,
+        "" | "about:blank"
+            | "chrome://newtab"
+            | "chrome://new-tab-page"
+            | "chrome://new-tab-page-third-party"
+            | "chrome-search://local-ntp/local-ntp.html"
     )
 }
 
@@ -98,6 +115,11 @@ fn tab_address(address: &str) -> Option<String> {
 struct State {
     registry: Registry,
     browsers: Vec<Browser>,
+    /// The strays kept invisible until they are decided, by browser id.
+    hidden: BTreeSet<i32>,
+    /// The window that had the keyboard as each stray was made, to give it back.
+    #[cfg(target_os = "macos")]
+    key_before: BTreeMap<i32, std::rc::Rc<crate::host::macos::stray::KeyWindow>>,
     /// When each stray was made, for the blank ones that are closed after a moment.
     made: BTreeMap<i32, Instant>,
     /// Where an adopted page goes: the window the person was last in, and its shown tab.
@@ -111,18 +133,89 @@ thread_local! {
 /// Names the window an adopted page opens in, and a tab of it: called as a window shows a page
 /// or takes the keyboard, so that it is the window the person is using.
 pub(crate) fn set_target(sender: &Sender<EngineEvent>, tab: TabId) {
+    crate::cdp_bridge::name_tab_target(sender, tab);
     STATE.with_borrow_mut(|state| state.target = Some((sender.clone(), tab)));
 }
 
-/// Makes a stray window invisible and deaf to the mouse, or visible again. Only on a Mac so far:
-/// elsewhere a stray is seen for the moment it takes to be decided.
-fn set_visible(browser: &Browser, visible: bool) {
+/// Opens `address` as a tab of the window the person was last in, next to its tab in front: what
+/// an extension's own window (its side panel) opens in a new window. False when it is not a page a
+/// tab of Sid's shows, or there is no such window yet.
+pub(crate) fn open_in_sid_tab(address: &str) -> bool {
+    let Some(address) = tab_address(address) else {
+        return false;
+    };
+    STATE.with_borrow(|state| {
+        state
+            .target
+            .as_ref()
+            .is_some_and(|(sender, tab)| sender.send(EngineEvent::OpenTab(*tab, address)).is_ok())
+    })
+}
+
+/// Makes a stray window and the windows that hang from it invisible and deaf to the mouse, or
+/// visible again. Only on a Mac so far: elsewhere a stray is seen for the moment it takes to be
+/// decided. False while the browser has no window yet.
+fn set_visible(browser: &Browser, visible: bool) -> bool {
     #[cfg(target_os = "macos")]
-    if let Some(host) = browser.host() {
-        crate::host::macos::set_stray_visible(&host, visible);
+    {
+        browser
+            .host()
+            .is_some_and(|host| crate::host::macos::stray::set_visible(&host, visible))
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = (browser, visible);
+    {
+        let _ = (browser, visible);
+        true
+    }
+}
+
+/// Keeps every undecided stray invisible, with the card Chromium hangs from it later, and gives the
+/// keyboard back to the window that had it before the stray was shown.
+fn hide_undecided() {
+    // Taken out first: giving the keyboard back can make Chromium tell Sid of a page taking it,
+    // which comes back here (`set_target`), so nothing of the state is held while it happens.
+    let strays: Vec<Browser> = STATE.with_borrow(|state| {
+        state
+            .browsers
+            .iter()
+            .filter(|browser| state.hidden.contains(&browser.identifier()))
+            .cloned()
+            .collect()
+    });
+    for browser in strays {
+        let hidden = set_visible(&browser, false);
+        #[cfg(target_os = "macos")]
+        if hidden && let Some(host) = browser.host() {
+            let key =
+                STATE.with_borrow(|state| state.key_before.get(&browser.identifier()).cloned());
+            if let Some(key) = key {
+                key.give_back_from(&host);
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = hidden;
+    }
+}
+
+// Runs right after the task that made a stray, once Chromium has shown its window.
+wrap_task! {
+    struct HideStrays {}
+    impl Task {
+        fn execute(&self) {
+            hide_undecided();
+        }
+    }
+}
+
+/// The stray `id` is decided: it is seen as Chromium made it, or it goes.
+fn stop_hiding(id: i32) {
+    STATE.with_borrow_mut(|state| state.hidden.remove(&id));
+    #[cfg(target_os = "macos")]
+    {
+        // Let go of outside the state: letting go of a window can end it.
+        let key = STATE.with_borrow_mut(|state| state.key_before.remove(&id));
+        drop(key);
+    }
 }
 
 fn close(id: i32) {
@@ -144,13 +237,31 @@ wrap_life_span_handler! {
         fn on_after_created(&self, browser: Option<&mut Browser>) {
             if let Some(browser) = browser {
                 let id = browser.identifier();
-                // Invisible until it is known what the window is for.
-                set_visible(browser, false);
+                #[cfg(target_os = "macos")]
+                let key = crate::host::macos::stray::KeyWindow::current();
                 STATE.with_borrow_mut(|state| {
                     state.browsers.push(browser.clone());
                     state.registry.created(id);
                     state.made.insert(id, Instant::now());
+                    state.hidden.insert(id);
+                    #[cfg(target_os = "macos")]
+                    if let Some(key) = key {
+                        state.key_before.insert(id, std::rc::Rc::new(key));
+                    }
                 });
+                // Invisible until it is known what the window is for: now if it has its window
+                // already, else right after Chromium shows it.
+                let now = set_visible(browser, false);
+                crate::diagnostics::line(
+                    "stray",
+                    if now {
+                        "Chromium made a window of its own: hidden at once"
+                    } else {
+                        "Chromium made a window of its own: hidden as it is shown"
+                    },
+                );
+                let mut task = HideStrays::new();
+                post_task(ThreadId::UI, Some(&mut task));
             }
         }
 
@@ -162,6 +273,7 @@ wrap_life_span_handler! {
                     state.registry.ended(id);
                     state.made.remove(&id);
                 });
+                stop_hiding(id);
             }
         }
     }
@@ -194,6 +306,7 @@ fn decide(browser: &Browser, address: &str) {
     match decision {
         Decision::Wait => {}
         Decision::Keep => {
+            stop_hiding(id);
             set_visible(browser, true);
             crate::diagnostics::line(
                 "stray",
@@ -206,6 +319,7 @@ fn decide(browser: &Browser, address: &str) {
         } => {
             let Some((sender, tab)) = target else {
                 // No window of Sid's to open it in: the window stays as Chromium made it.
+                stop_hiding(id);
                 set_visible(browser, true);
                 return;
             };
@@ -222,6 +336,7 @@ fn decide(browser: &Browser, address: &str) {
                     close(id);
                 }
             } else {
+                stop_hiding(id);
                 set_visible(browser, true);
             }
         }
@@ -231,6 +346,7 @@ fn decide(browser: &Browser, address: &str) {
 /// Called as often as events are taken: a stray that has shown nothing for a moment (the window
 /// Chromium makes to show a card, with a new-tab page in it) is closed.
 pub(crate) fn tick() {
+    hide_undecided();
     let now = Instant::now();
     let old: Vec<i32> = STATE.with_borrow(|state| {
         state
@@ -295,91 +411,4 @@ pub(crate) fn extension_page_address(address: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Decision, Registry, extension_page_address, is_blank};
-
-    #[test]
-    fn what_a_window_starts_with_is_blank() {
-        for blank in ["", "about:blank", "chrome://newtab", "chrome://newtab/"] {
-            assert!(is_blank(blank), "{blank}");
-        }
-        for shown in [
-            "https://example.org/",
-            "chrome://extensions/",
-            "chrome-extension://abc/",
-        ] {
-            assert!(!is_blank(shown), "{shown}");
-        }
-    }
-
-    #[test]
-    fn a_web_page_is_taken_with_the_blank_windows_around_it() {
-        let mut strays = Registry::default();
-        // The window Chromium makes for a card, with its new-tab page; then the extension's page
-        // lands in it as a second tab.
-        strays.created(1);
-        assert_eq!(
-            strays.address_changed(1, "chrome://newtab/"),
-            Decision::Wait
-        );
-        strays.created(2);
-        let decision = strays.address_changed(2, "https://getadblock.com/en/installed/?u=1");
-        assert_eq!(
-            decision,
-            Decision::Adopt {
-                address: "https://getadblock.com/en/installed/?u=1".into(),
-                close: vec![2, 1],
-            }
-        );
-        // Both are given up: what they report while they close changes nothing.
-        assert_eq!(
-            strays.address_changed(2, "https://getadblock.com/other"),
-            Decision::Wait
-        );
-        assert_eq!(
-            strays.address_changed(1, "https://x.example/"),
-            Decision::Wait
-        );
-        strays.ended(1);
-        strays.ended(2);
-        assert!(strays.addresses.is_empty() && strays.taken.is_empty());
-    }
-
-    #[test]
-    fn a_page_of_chromiums_own_keeps_its_window() {
-        let mut strays = Registry::default();
-        strays.created(7);
-        assert_eq!(
-            strays.address_changed(7, "chrome://settings/"),
-            Decision::Keep
-        );
-        assert_eq!(
-            strays.address_changed(7, "file:///tmp/a.html"),
-            Decision::Keep
-        );
-    }
-
-    #[test]
-    fn an_extension_page_is_a_tab_when_its_id_is_one() {
-        let id = "ddkjiahejlhfcafbddmgiahcphecmpfh";
-        assert_eq!(
-            extension_page_address(&format!("chrome-extension://{id}/dashboard.html#a")),
-            Some(format!("chrome-extension://{id}/dashboard.html#a"))
-        );
-        assert_eq!(
-            extension_page_address("chrome-extension://short/a.html"),
-            None
-        );
-        assert_eq!(extension_page_address("https://example.org/"), None);
-        let mut strays = Registry::default();
-        strays.created(3);
-        let page = format!("chrome-extension://{id}/welcome.html");
-        assert_eq!(
-            strays.address_changed(3, &page),
-            Decision::Adopt {
-                address: page,
-                close: vec![3]
-            }
-        );
-    }
-}
+mod tests;

@@ -1,167 +1,161 @@
 import SwiftUI
-import UIKit
 
-/// The address bar: a compact capsule with the host and the lock while a page is shown, a text field while the
-/// person types.
-struct AddressBar: View {
-    let host: String
-    let security: MobileSecurity
-    let isPrivate: Bool
-    let loading: Bool
-    @Binding var editing: Bool
-    @Binding var field: String
-    let onStartEditing: () -> Void
-    let onSubmit: (String) -> Void
-    let onReloadOrStop: () -> Void
+// The closed address pill of the design (`.addr`). The Android app has the same (`AddressBar.kt`).
 
-    var body: some View {
-        HStack(spacing: 8) {
-            if editing {
-                editor
-            } else {
-                capsule
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(fill))
-    }
+/// The pill while a swipe moves between tabs: how far the finger has gone, and the name of the tab coming in.
+struct PillSlide {
+    let x: CGFloat
+    let ghost: String
+    let ghostIsNew: Bool
+}
 
-    private var fill: Color {
-        isPrivate ? Color.purple.opacity(0.18) : Color(.secondarySystemBackground)
-    }
-
-    private var capsule: some View {
-        HStack(spacing: 8) {
-            Button(action: onStartEditing) {
-                HStack(spacing: 6) {
-                    if isPrivate {
-                        Image(systemName: "eyeglasses").foregroundStyle(.purple).accessibilityLabel(t("ios_tab_card_private"))
-                    }
-                    securityIcon
-                    Text(host.isEmpty ? t("address_hint") : host)
-                        .font(.callout)
-                        .foregroundStyle(host.isEmpty ? .secondary : .primary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 28)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(t("ios_address_field_label"))
-            .accessibilityValue(host)
-            .accessibilityHint(t("address_edit"))
-            if !host.isEmpty {
-                Button(action: onReloadOrStop) {
-                    Image(systemName: loading ? "xmark" : "arrow.clockwise").frame(width: 28, height: 28)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(loading ? t("browser_stop") : t("browser_reload"))
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var securityIcon: some View {
-        switch security {
-        case .secure:
-            Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
-                .accessibilityLabel(t("address_secure"))
-        case .notSecure:
-            Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
-                .accessibilityLabel(t("address_not_secure"))
-        case .none:
-            EmptyView()
-        }
-    }
-
-    private var editor: some View {
-        HStack(spacing: 8) {
-            AddressTextField(text: $field, placeholder: t("address_hint"), focused: $editing, onSubmit: onSubmit)
-                .frame(minHeight: 28)
-                .accessibilityLabel(t("ios_address_field_label"))
-            if !field.isEmpty {
-                Button { field = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(t("address_clear"))
-            }
-            Button(t("common_cancel")) { editing = false }
-                .font(.callout)
-        }
+/// The icon of the pill's left button, as the design picks it (`pillText`): a magnifier on the new tab page, a warning for a
+/// page that is not secure, a shield when the blocker is on for the page, else a lock.
+func pillIcon(_ security: MobileSecurity, shielded: Bool) -> String {
+    switch security {
+    case .none: return "search"
+    case .notSecure: return "warn"
+    case .secure: return shielded ? "shield" : "lock"
     }
 }
 
-/// A text field that selects everything when it starts, as a browser's address bar does (SwiftUI's cannot).
-struct AddressTextField: UIViewRepresentable {
-    @Binding var text: String
-    let placeholder: String
-    @Binding var focused: Bool
-    let onSubmit: (String) -> Void
+/// The closed address pill: the security button at one end, reload or stop at the other and the host between them,
+/// centred. A tap opens it for typing. With `gestures` the middle also takes the swipes of a phone (sideways for tabs, up for
+/// the tab grid, a long press for the menu); `slide` shows a swipe in progress; `page` draws the line along the bottom that
+/// shows how far it has loaded.
+struct AddressBar: View {
+    @Environment(\.sid) private var sid
+    let host: String
+    let security: MobileSecurity
+    let shielded: Bool
+    let loading: Bool
+    let isPrivate: Bool
+    let page: PageController?
+    let gestures: PillGestureHandlers?
+    let slide: PillSlide?
+    let onStartEditing: () -> Void
+    let onReloadOrStop: () -> Void
+    /// How wide the middle of the pill is, for how far a swipe has gone.
+    @State private var width: CGFloat = 1
 
-    func makeUIView(context: Context) -> UITextField {
-        let field = UITextField()
-        field.delegate = context.coordinator
-        field.placeholder = placeholder
-        field.keyboardType = .webSearch
-        field.returnKeyType = .go
-        field.autocapitalizationType = .none
-        field.autocorrectionType = .no
-        field.spellCheckingType = .no
-        field.smartDashesType = .no
-        field.smartQuotesType = .no
-        field.clearButtonMode = .never
-        field.font = UIFont.preferredFont(forTextStyle: .callout)
-        field.adjustsFontForContentSizeCategory = true
-        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
-        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        return field
-    }
-
-    func updateUIView(_ field: UITextField, context: Context) {
-        context.coordinator.parent = self
-        if field.text != text { field.text = text }
-        if focused && !field.isFirstResponder {
-            Self.focus(field)
-        } else if !focused && field.isFirstResponder {
-            DispatchQueue.main.async { field.resignFirstResponder() }
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            HStack(spacing: 0) {
+                SecurityButton(security: security, shielded: shielded, onClick: onStartEditing)
+                touchable
+                if !host.isEmpty || loading { ReloadButton(loading: loading, onClick: onReloadOrStop) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let page { PageProgressLine(page: page).id(page.tabID) }
         }
+        .frame(height: 48)
+        .sidGlass(Capsule(), fallback: sid.pillSolid, interactive: false)
+        .clipShape(Capsule())
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    /// Asks for the keyboard once the field is on screen (SwiftUI puts it in the window a moment after making it).
-    private static func focus(_ field: UITextField, attempts: Int = 8) {
-        DispatchQueue.main.async {
-            if field.window != nil {
-                field.becomeFirstResponder()
-            } else if attempts > 0 {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { focus(field, attempts: attempts - 1) }
+    /// The middle with what answers a touch there: the phone's gestures, or a plain tap.
+    @ViewBuilder
+    private var touchable: some View {
+        let value = isPrivate ? "\(t("ios_tab_card_private")), \(host)" : host
+        Group {
+            if let gestures {
+                middle.pillGestures(gestures)
+            } else {
+                Button(action: onStartEditing) { middle }.buttonStyle(ChromeFlat())
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(t("ios_address_field_label"))
+        .accessibilityValue(value)
+        .accessibilityHint(t("address_edit"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, onStartEditing)
     }
 
-    final class Coordinator: NSObject, UITextFieldDelegate {
-        var parent: AddressTextField
-
-        init(_ parent: AddressTextField) { self.parent = parent }
-
-        @objc func changed(_ field: UITextField) {
-            parent.text = field.text ?? ""
+    private var middle: some View {
+        let insecure = security == .notSecure
+        let reached = slide.map { min(max(abs($0.x) / (width * 0.55), 0), 1) } ?? 0
+        return ZStack {
+            HStack(spacing: 6) {
+                if insecure { NotSecureTag() }
+                ChromeText(
+                    host.isEmpty ? t("address_hint") : host, 15.5, weight: host.isEmpty ? 450 : 620,
+                    color: insecure ? sid.warn : (host.isEmpty ? sid.muted : sid.ink), spacing: -0.012, maxLines: 1)
+            }
+            .offset(x: slide?.x ?? 0)
+            .opacity(1 - reached * 0.9)
+            if let slide, !slide.ghost.isEmpty {
+                ChromeText(slide.ghost, 15.5, weight: 620, color: slide.ghostIsNew ? sid.accent : sid.ink, maxLines: 1)
+                    .offset(x: slide.x + (slide.x < 0 ? width : -width) * 0.78)
+                    .opacity(reached)
+            }
         }
+        .padding(.horizontal, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = max(1, $0) }
+        .contentShape(Rectangle())
+    }
+}
 
-        func textFieldDidBeginEditing(_ field: UITextField) {
-            DispatchQueue.main.async { field.selectAll(nil) }
-        }
+/// The button at the pill's left end (`.addr-sec`): what is known about the page's connection. On a web page a tap opens
+/// its connection security (secure or not, and the certificate); on the new tab page, where it is a magnifier, a tap
+/// starts typing.
+private struct SecurityButton: View {
+    @Environment(\.sid) private var sid
+    @Environment(\.openConnectionInfo) private var openConnectionInfo
+    let security: MobileSecurity
+    let shielded: Bool
+    let onClick: () -> Void
 
-        func textFieldShouldReturn(_ field: UITextField) -> Bool {
-            parent.onSubmit(field.text ?? "")
-            return true
+    var body: some View {
+        let icon = pillIcon(security, shielded: shielded)
+        let tint = icon == "warn" ? sid.warn : (icon == "shield" ? sid.accent : sid.muted)
+        let connectionInfo = security != .none ? openConnectionInfo : nil
+        Button {
+            if let connectionInfo {
+                sidHaptic(.light)
+                connectionInfo()
+            } else {
+                onClick()
+            }
+        } label: {
+            SidIcon(icon, size: 20, tint: tint)
+                .frame(width: 46, height: 48)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(ChromeFlat())
+        .accessibilityLabel(connectionInfo != nil ? t("ios_conn_title") : "")
+        .accessibilityValue(security == .secure ? t("address_secure") : (security == .notSecure ? t("sheets_site_not_secure") : ""))
+        .accessibilityHidden(connectionInfo == nil)
+    }
+}
 
-        func textFieldDidEndEditing(_ field: UITextField) {
-            if parent.focused { parent.focused = false }
+/// The button at the pill's right end (`.addr-act`): reload, or stop while the page loads.
+private struct ReloadButton: View {
+    @Environment(\.sid) private var sid
+    let loading: Bool
+    let onClick: () -> Void
+
+    var body: some View {
+        Button(action: onClick) {
+            SidIcon(loading ? "x" : "reload", size: 20, tint: sid.muted)
+                .frame(width: 46, height: 48)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(ChromeFlat())
+        .accessibilityLabel(loading ? t("browser_stop") : t("browser_reload"))
+    }
+}
+
+/// The small "not secure" label in front of a page's host (`.tag`).
+private struct NotSecureTag: View {
+    @Environment(\.sid) private var sid
+
+    var body: some View {
+        ChromeText(t("address_not_secure"), 11, weight: 700, color: sid.warn, maxLines: 1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(sid.warn.opacity(0.16)))
     }
 }

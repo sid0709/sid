@@ -70,6 +70,15 @@ Sid declares the intent filters Android's browser role asks for (`VIEW` with `BR
 - Downloads go through the system `DownloadManager` into the app's own folder; the Downloads screen shows the list Rust keeps.
 - Kotlin sources are in `app/src/main/java/org/sid/browser/` (state, WebView clients, downloads, blocker glue) and its `ui/` folder (Compose screens). Resources are in `app/src/main/res/`; every visible word is a string resource with a Korean translation in `values-ko/`.
 
+## Agent home (design demo)
+
+`app/src/main/java/org/sid/browser/agent/` holds the agent mode home from the design prototype as a Compose demo: Today, Sid and Missions side by side (or swiped on a phone), the dock and composer, mission passes, the connection map, the sheets and the lock screen preview. It is UI only. The data is a fixed sample (`AgentData.kt`), the behaviours in `AgentActions.kt` only move values around, and nothing is connected to the Rust core or the agent harness yet.
+
+- Open it from the **Agent** chip in the tab switcher, or from the extra launcher icon **Sid Agent demo**. The icon opens a list of every screen and works without the browser core.
+- Open one screen directly with `adb shell am start -n org.sid.browser/.agent.AgentDemoActivity --es demo xray`. The keys are the `Scene` entries in `AgentModel.kt` (`home`, `pass`, `where`, `xray`, `ms-approve`, `ms-choose`, `lock`, `intro`, `help` and so on).
+- The copy is inline English for now, not string resources. It moves to `values/` with a Korean translation in `values-ko/` when the screens get their logic.
+- The package compiles against Compose 1.8 with the Compose compiler plugin (checked with Kotlin 2.4 outside Gradle). It has not been run on a device.
+
 ## Known limits
 
 - System WebView only. There is no bundled Chromium, no extensions and no Widevine (DRM video). Safe Browsing is whatever the installed WebView does. The WebView version is the device's (Android System WebView or Chrome, updated through Google Play).

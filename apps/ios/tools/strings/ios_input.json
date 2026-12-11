@@ -1,0 +1,176 @@
+{
+  "strings": {
+    "ios_in_copy": {
+      "en": "Copy",
+      "ko": "복사"
+    },
+    "ios_in_intent_new_tab": {
+      "en": "New tab",
+      "ko": "새 탭"
+    },
+    "ios_in_intent_new_tab_desc": {
+      "en": "Opens Sid with an empty tab.",
+      "ko": "빈 탭으로 Sid를 엽니다."
+    },
+    "ios_in_intent_open": {
+      "en": "Open a link",
+      "ko": "링크 열기"
+    },
+    "ios_in_intent_open_desc": {
+      "en": "Opens a web address in Sid.",
+      "ko": "웹 주소를 Sid에서 엽니다."
+    },
+    "ios_in_intent_open_param": {
+      "en": "Link",
+      "ko": "링크"
+    },
+    "ios_in_intent_private_tab": {
+      "en": "New private tab",
+      "ko": "새 비공개 탭"
+    },
+    "ios_in_intent_private_tab_desc": {
+      "en": "Opens Sid with an empty private tab.",
+      "ko": "빈 비공개 탭으로 Sid를 엽니다."
+    },
+    "ios_in_intent_scan": {
+      "en": "Scan a code",
+      "ko": "코드 스캔"
+    },
+    "ios_in_intent_scan_desc": {
+      "en": "Opens Sid's scanner for QR codes and bar codes.",
+      "ko": "QR 코드와 바코드를 읽는 Sid 스캐너를 엽니다."
+    },
+    "ios_in_intent_search": {
+      "en": "Search the web",
+      "ko": "웹 검색"
+    },
+    "ios_in_intent_search_desc": {
+      "en": "Searches for words in Sid.",
+      "ko": "입력한 단어를 Sid에서 검색합니다."
+    },
+    "ios_in_intent_search_param": {
+      "en": "Search for",
+      "ko": "검색어"
+    },
+    "ios_in_intent_voice": {
+      "en": "Search by voice",
+      "ko": "음성으로 검색"
+    },
+    "ios_in_intent_voice_desc": {
+      "en": "Opens Sid and listens for what to search for.",
+      "ko": "Sid를 열고 검색할 말을 듣습니다."
+    },
+    "ios_in_open": {
+      "en": "Open",
+      "ko": "열기"
+    },
+    "ios_in_open_settings": {
+      "en": "Open Settings",
+      "ko": "설정 열기"
+    },
+    "ios_in_scan_again": {
+      "en": "Scan again",
+      "ko": "다시 스캔"
+    },
+    "ios_in_scan_button": {
+      "en": "Scan a code",
+      "ko": "코드 스캔"
+    },
+    "ios_in_scan_denied": {
+      "en": "Sid needs the camera to scan codes. Allow it in Settings.",
+      "ko": "코드를 스캔하려면 카메라가 필요해요. 설정에서 허용해 주세요."
+    },
+    "ios_in_scan_hint": {
+      "en": "Point the camera at a QR code or bar code",
+      "ko": "QR 코드나 바코드에 카메라를 맞춰 주세요"
+    },
+    "ios_in_scan_link_hint": {
+      "en": "Check the address before you open it",
+      "ko": "열기 전에 주소를 확인해 보세요"
+    },
+    "ios_in_scan_menu": {
+      "en": "Scan a QR code or bar code",
+      "ko": "QR 코드·바코드 스캔"
+    },
+    "ios_in_scan_none_in_photo": {
+      "en": "No QR code found in that photo",
+      "ko": "그 사진에서 QR 코드를 찾지 못했어요"
+    },
+    "ios_in_scan_photos": {
+      "en": "Scan a code from a photo",
+      "ko": "사진에서 코드 스캔"
+    },
+    "ios_in_scan_text": {
+      "en": "Text",
+      "ko": "텍스트"
+    },
+    "ios_in_scan_text_hint": {
+      "en": "Not a link. You can search for it.",
+      "ko": "링크가 아니에요. 검색해 볼 수 있어요."
+    },
+    "ios_in_scan_torch": {
+      "en": "Flashlight",
+      "ko": "손전등"
+    },
+    "ios_in_scan_unavailable": {
+      "en": "This device has no camera to scan with.",
+      "ko": "스캔에 쓸 수 있는 카메라가 없는 기기예요."
+    },
+    "ios_in_search": {
+      "en": "Search",
+      "ko": "검색"
+    },
+    "ios_in_voice_button": {
+      "en": "Search by voice",
+      "ko": "음성으로 검색"
+    },
+    "ios_in_voice_denied": {
+      "en": "Sid cannot use the microphone or speech recognition. Allow both in Settings to search by voice.",
+      "ko": "Sid가 마이크 또는 음성 인식을 사용할 수 없어요. 음성 검색을 쓰려면 설정에서 둘 다 허용해 주세요."
+    },
+    "ios_in_voice_device_only": {
+      "en": "Private tabs only recognise speech on this device, and this language is not available on it.",
+      "ko": "비공개 탭에서는 이 기기 안에서만 음성을 인식하는데, 이 기기는 이 언어를 지원하지 않아요."
+    },
+    "ios_in_voice_failed": {
+      "en": "Could not listen. Try again.",
+      "ko": "듣지 못했어요. 다시 시도해 주세요."
+    },
+    "ios_in_voice_hint": {
+      "en": "Say what you are looking for",
+      "ko": "찾고 싶은 것을 말해 보세요"
+    },
+    "ios_in_voice_listening": {
+      "en": "Listening…",
+      "ko": "듣고 있어요…"
+    },
+    "ios_in_voice_search": {
+      "en": "Search",
+      "ko": "검색"
+    },
+    "ios_in_voice_title": {
+      "en": "Voice search",
+      "ko": "음성 검색"
+    },
+    "ios_in_voice_unavailable": {
+      "en": "Speech recognition is not available right now.",
+      "ko": "지금은 음성 인식을 사용할 수 없어요."
+    },
+    "ios_in_warn_lookalike": {
+      "en": "The site name uses letters that can imitate another site.",
+      "ko": "사이트 이름에 다른 사이트를 흉내 낼 수 있는 문자가 쓰였어요."
+    },
+    "ios_in_warn_numeric": {
+      "en": "The address is a number, not a site name.",
+      "ko": "사이트 이름이 아니라 숫자로 된 주소예요."
+    },
+    "ios_in_warn_plain": {
+      "en": "This link is not encrypted (http).",
+      "ko": "암호화되지 않은 링크(http)예요."
+    },
+    "ios_in_warn_userinfo": {
+      "en": "A name or password comes before the site, which can hide where the link goes.",
+      "ko": "사이트 앞에 이름이나 비밀번호가 붙어 있어서 실제로 이동하는 곳이 가려질 수 있어요."
+    }
+  }
+}

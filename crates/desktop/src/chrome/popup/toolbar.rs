@@ -1,3 +1,4 @@
+mod downloads;
 mod extensions;
 mod extras;
 mod proxy;
@@ -11,6 +12,8 @@ mod panel;
 mod profile;
 mod rows;
 
+pub(super) use downloads::downloads;
+pub(crate) use extensions::can_pin;
 pub(super) use extensions::extensions;
 pub(super) use extras::{language_picker, media, reading_list, split_picker};
 pub(super) use menu::browser_menu;
@@ -128,6 +131,8 @@ pub(crate) fn placement(
         Popup::Extensions => 2. * stride + profile_slot,
         Popup::Shields => stride + profile_slot,
         Popup::Profile => stride,
+        // Under its own button, wherever the person's choice of buttons put it.
+        Popup::Downloads => toolbar::downloads_offset(browser, horizontal).unwrap_or(0.),
         _ => 0.,
     };
     let center_y = toolbar::HEIGHT / 2. + if horizontal { horizontal_height() } else { 0. };
@@ -136,7 +141,8 @@ pub(crate) fn placement(
         chip.center().x.to_f64() as f32
     });
     let widest = match popup {
-        Popup::Profile => 340.,
+        Popup::Profile | Popup::Extensions => 340.,
+        Popup::Downloads => 380.,
         Popup::Proxy => 320.,
         _ => 300.,
     };

@@ -39,6 +39,32 @@ impl Engine {
         self.downloads.progress()
     }
 
+    /// The downloads of the last day, the newest first, for the toolbar's list (as Chrome's
+    /// bubble): those under way, held or ended within `RECENT` seconds.
+    pub fn recent_downloads(&self, limit: usize) -> Vec<crate::Download> {
+        const RECENT: u64 = 24 * 60 * 60;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_secs());
+        self.downloads
+            .snapshot()
+            .into_iter()
+            .filter(|download| {
+                download
+                    .finished_at()
+                    .or(download.started_at())
+                    .is_none_or(|at| now.saturating_sub(at) <= RECENT)
+            })
+            .take(limit)
+            .collect()
+    }
+
+    /// Whether one of this window's pages started a download since this was last asked, once.
+    pub fn take_started_downloads(&self) -> bool {
+        self.downloads
+            .take_started(|id| self.pages.values().any(|page| page.browser_id() == id))
+    }
+
     pub fn take_completed_downloads(&self) -> (bool, Vec<PathBuf>) {
         self.downloads
             .take_completed(|id| self.pages.values().any(|page| page.browser_id() == id))

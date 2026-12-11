@@ -221,8 +221,8 @@ fn common(browser: &BrowserWindow, folder: Option<usize>) -> [Entry; 6] {
             view.edit_bookmark(None, folder, window, cx);
         })
         .enabled(!browser.kind.is_private()),
-        Entry::item("Add Folder...", |view, window, cx| {
-            view.begin_input(Popup::AddFolder, "", window, cx);
+        Entry::item("Add Folder...", move |view, window, cx| {
+            view.begin_input(Popup::AddFolder(folder), "", window, cx);
         })
         .enabled(!browser.kind.is_private()),
         Separator,

@@ -40,7 +40,10 @@ wrap_download_image_callback! {
     struct Favicon { events: Events, address: String }
     impl DownloadImageCallback {
         fn on_download_image_finished(&self, _url: Option<&CefString>, _status: i32, image: Option<&mut Image>) {
-            if let Some(data) = image.and_then(|image| image.as_png(1., 1, None, None))
+            // CEF answers nothing unless it may write the size: with no place for the width and
+            // the height, no tab ever got its site's icon (2026-12-11).
+            let (mut width, mut height) = (0, 0);
+            if let Some(data) = image.and_then(|image| image.as_png(1., 1, Some(&mut width), Some(&mut height)))
                 && (1..=16_384).contains(&data.size())
             {
                 let mut png = vec![0; data.size()];

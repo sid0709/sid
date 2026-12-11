@@ -13,6 +13,9 @@ final class PageController: NSObject, ObservableObject {
 
     /// 0...1 while a load is on, else 0. The loading bar watches this alone, so a load does not redraw the screen.
     @Published private(set) var progress: Double = 0
+    /// The page's own ground (`underPageBackgroundColor`, which WebKit takes from the page's <html> and <body>): what shows
+    /// past its ends, and what the screen puts behind the status bar over it.
+    @Published private(set) var groundColor: UIColor?
 
     /// The address an error page stands for, while the error page is shown.
     var errorAddress: String?
@@ -27,9 +30,21 @@ final class PageController: NSObject, ObservableObject {
     /// The visit that was recorded for the page and the title it had then.
     var visitAddress: String?
     var visitTitle = ""
+    /// Told whenever the person scrolls the page: where it is now and was before, how much of it shows, how tall it is
+    /// (points from the top of the page). The screen hides its bars by it.
+    var onScroll: ((_ y: CGFloat, _ previousY: CGFloat, _ viewport: CGFloat, _ content: CGFloat) -> Void)?
 
     private var observations: [NSKeyValueObservation] = []
-    private let refreshControl = UIRefreshControl()
+    /// When Sid's own buttons last asked for a step back or forward. A step WebKit takes on its own (the swipe from the
+    /// screen's edge) gets the same tap of the Taptic Engine as the buttons give; a button's step is not tapped twice.
+    private var historyAskedAt = Date.distantPast
+    let refreshControl = UIRefreshControl()
+    /// Sid's mark in the refresh control, in place of its spinner.
+    private let refreshMark = RefreshMarkView()
+    /// Chrome's pull-down action picker, while its setting is on (`PullActions.swift`), and the look's accent for it.
+    var pullActions: PullActions?
+    var pullSetting: AnyCancellable?
+    private(set) var lookAccent: UIColor = .tintColor
     private var loadingErrorPage = false
 
     init(tabID: UInt64, isPrivate: Bool, configuration: WKWebViewConfiguration, host: PageHost) {
@@ -47,6 +62,10 @@ final class PageController: NSObject, ObservableObject {
         webView.isInspectable = true
         #endif
         refreshControl.addTarget(self, action: #selector(refreshPulled), for: .valueChanged)
+        refreshControl.tintColor = .clear
+        refreshMark.frame = refreshControl.bounds
+        refreshMark.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        refreshControl.addSubview(refreshMark)
         webView.scrollView.refreshControl = refreshControl
         let press = UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:)))
         press.minimumPressDuration = 0.5
@@ -54,6 +73,7 @@ final class PageController: NSObject, ObservableObject {
         press.delegate = self
         webView.addGestureRecognizer(press)
         observe()
+        watchPullSetting()
     }
 
     // MARK: Observing the web view
@@ -69,11 +89,53 @@ final class PageController: NSObject, ObservableObject {
             webView.observe(\.estimatedProgress, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor [weak self] in self?.updateProgress() }
             },
+            webView.observe(\.underPageBackgroundColor, options: [.initial, .new]) { [weak self] _, _ in
+                Task { @MainActor [weak self] in self?.groundChanged() }
+            },
+            // The offset changes on the main thread, as often as the screen draws while the page is touched.
+            webView.scrollView.observe(\.contentOffset, options: [.old, .new]) { [weak self] scroll, change in
+                guard let old = change.oldValue, let new = change.newValue else { return }
+                MainActor.assumeIsolated { self?.scrolled(scroll, from: old, to: new) }
+            },
         ]
     }
 
+    private func scrolled(_ scroll: UIScrollView, from old: CGPoint, to new: CGPoint) {
+        let inset = scroll.adjustedContentInset
+        refreshMark.pulled(-(new.y + inset.top))
+        pullActions?.pulled(scroll)
+        guard let onScroll else { return }
+        let viewport = scroll.bounds.height - inset.top - inset.bottom
+        onScroll(new.y + inset.top, old.y + inset.top, viewport, scroll.contentSize.height)
+    }
+
+    /// The colour of the pull-to-refresh mark (`accent`). The screen sets it from the look in force, so it follows it.
+    /// What shows past the page's ends is the page's own ground, as in Safari (`groundColor`).
+    func setLook(accent: UIColor) {
+        refreshMark.tint = accent
+        lookAccent = accent
+        pullActions?.tint = accent
+    }
+
+    private func groundChanged() {
+        let color: UIColor? = webView.underPageBackgroundColor
+        if color != groundColor { groundColor = color }
+    }
+
+    /// The room the bars take over the page, at its top and its foot: the page's content starts below the top one and ends
+    /// above the other, and scrolls under them. A page that is at its top stays at its top as the room changes.
+    func setInsets(top: CGFloat, bottom: CGFloat) {
+        let scroll = webView.scrollView
+        let old = scroll.contentInset
+        guard abs(old.top - top) > 0.5 || abs(old.bottom - bottom) > 0.5 else { return }
+        let atTop = scroll.contentOffset.y <= -old.top + 1
+        scroll.contentInset = UIEdgeInsets(top: top, left: 0, bottom: bottom, right: 0)
+        scroll.verticalScrollIndicatorInsets = scroll.contentInset
+        if atTop { scroll.contentOffset.y = -top }
+    }
+
     private func webViewChanged() {
-        if !webView.isLoading { refreshControl.endRefreshing() }
+        if !webView.isLoading { endRefreshing() }
         updateProgress()
         host?.pageChanged(self)
     }
@@ -108,7 +170,29 @@ final class PageController: NSObject, ObservableObject {
     }
 
     @objc private func refreshPulled() {
+        refreshMark.beginRefreshing()
         host?.reload(self)
+    }
+
+    /// Ends the pull-to-refresh. The mark stops at the end of a beat of its turning, and turns one beat at least, so that a
+    /// page that reloads from the cache at once still shows it; the page is drawn meanwhile.
+    private func endRefreshing() {
+        guard refreshControl.isRefreshing else { return }
+        let wait = refreshMark.untilRest
+        guard wait <= 0 else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                guard let self, !self.webView.isLoading else { return }
+                self.endRefreshing()
+            }
+            return
+        }
+        refreshMark.endRefreshing()
+        refreshControl.endRefreshing()
+    }
+
+    /// Sid's own buttons are about to step back or forward in the page's history (they give the tap themselves).
+    func historyAsked() {
+        historyAskedAt = Date()
     }
 
     // MARK: Text size, find, snapshot
@@ -153,7 +237,7 @@ final class PageController: NSObject, ObservableObject {
             guard let self, let json = result as? String, let target = LinkHitTest.target(json, isPrivate: isPrivate) else {
                 return
             }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            sidHaptic(.medium)
             host?.longPress(self, target: target)
         }
     }
@@ -189,6 +273,8 @@ extension PageController: WKNavigationDelegate {
             decisionHandler(.allow, preferences)
             return
         }
+        // The swipe from the screen's edge went back or forward: the same tap as the buttons give.
+        if action.navigationType == .backForward, Date().timeIntervalSince(historyAskedAt) > 1 { sidHaptic(.medium) }
         let address = url.absoluteString
         let scheme = url.scheme?.lowercased() ?? ""
         if loadingErrorPage {
@@ -206,6 +292,12 @@ extension PageController: WKNavigationDelegate {
         }
         if scheme == "about" {
             decisionHandler(address == "about:blank" ? .allow : .cancel, preferences)
+            return
+        }
+        // A link with a name to a file the page made itself (`blob:`, `data:`) is a download, where the page's own script
+        // (see `BlobScript`) did not take it first.
+        if scheme == "blob" || scheme == "data", action.shouldPerformDownload {
+            decisionHandler(.download, preferences)
             return
         }
         guard scheme == "http" || scheme == "https" else {
@@ -275,7 +367,7 @@ extension PageController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loadingErrorPage = false
-        refreshControl.endRefreshing()
+        endRefreshing()
         host?.pageFinished(self, url: webView.url?.absoluteString ?? "")
     }
 
@@ -289,7 +381,7 @@ extension PageController: WKNavigationDelegate {
 
     private func failed(_ error: Error) {
         loadingErrorPage = false
-        refreshControl.endRefreshing()
+        endRefreshing()
         let error = error as NSError
         guard !WebErrors.isCancellation(error) else {
             host?.pageChanged(self)

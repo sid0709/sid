@@ -1,0 +1,68 @@
+{
+  "strings": {
+    "ios_widget_search_name": {
+      "en": "Search",
+      "ko": "검색"
+    },
+    "ios_widget_search_desc": {
+      "en": "Search the web, or open a new tab, a private tab, the code scanner or voice search.",
+      "ko": "웹을 검색하거나 새 탭, 시크릿 탭, 코드 스캐너, 음성 검색을 엽니다."
+    },
+    "ios_widget_search_field": {
+      "en": "Search or type a web address",
+      "ko": "검색어 또는 웹 주소 입력"
+    },
+    "ios_widget_search": {
+      "en": "Search",
+      "ko": "검색"
+    },
+    "ios_widget_search_inline": {
+      "en": "Search with Sid",
+      "ko": "Sid로 검색"
+    },
+    "ios_widget_new_tab": {
+      "en": "New tab",
+      "ko": "새 탭"
+    },
+    "ios_widget_private_tab": {
+      "en": "Private",
+      "ko": "시크릿"
+    },
+    "ios_widget_private_tab_long": {
+      "en": "New private tab",
+      "ko": "새 시크릿 탭"
+    },
+    "ios_widget_scan": {
+      "en": "Scan",
+      "ko": "스캔"
+    },
+    "ios_widget_scan_long": {
+      "en": "Scan a code",
+      "ko": "코드 스캔"
+    },
+    "ios_widget_voice": {
+      "en": "Voice",
+      "ko": "음성"
+    },
+    "ios_widget_voice_long": {
+      "en": "Search by voice",
+      "ko": "음성으로 검색"
+    },
+    "ios_widget_action_name": {
+      "en": "Quick action",
+      "ko": "바로 실행"
+    },
+    "ios_widget_action_desc": {
+      "en": "Opens Sid to do the one thing you choose.",
+      "ko": "고른 한 가지 일을 하도록 Sid를 엽니다."
+    },
+    "ios_widget_action_title": {
+      "en": "Choose what to open",
+      "ko": "열 것 고르기"
+    },
+    "ios_widget_action": {
+      "en": "Action",
+      "ko": "동작"
+    }
+  }
+}

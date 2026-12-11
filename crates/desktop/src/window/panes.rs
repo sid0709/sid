@@ -1,0 +1,82 @@
+use super::*;
+
+impl BrowserWindow {
+    pub(crate) fn show_full_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.uses_ai() {
+            return;
+        }
+        // The panel's runs go on out of sight, each in its own tab, and their chats with them.
+        self.dismiss_popup();
+        if self.agent.is_none() {
+            let agent = cx.new(AgentHome::new);
+            let browser = cx.weak_entity();
+            agent.update(cx, |home, _| {
+                home.on_show_browser(move |window, cx| {
+                    let _ = browser.update(cx, |view, cx| view.show_browser(window, cx));
+                });
+            });
+            cx.subscribe_in(
+                &agent,
+                window,
+                |view, _, request: &LiveRequest, window, cx| {
+                    view.handle_full_agent(request, window, cx);
+                },
+            )
+            .detach();
+            self.agent = Some(agent);
+        }
+        self.full_agent = true;
+        self.refresh_agent_resources(cx);
+        self.engine.focus(false);
+        if let Some(agent) = &self.agent {
+            agent.update(cx, |home, cx| home.focus_live_prompt(window, cx));
+        }
+        window.refresh();
+        cx.notify();
+    }
+
+    pub(crate) fn show_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.full_agent = false;
+        window.focus(&self.page_focus);
+        window.refresh();
+        cx.notify();
+    }
+
+    /// Takes the sidebar away, or brings it back as it was (wide or collapsed). From tabs across
+    /// the top it brings the sidebar in.
+    pub(crate) fn toggle_rail(&mut self, cx: &mut Context<Self>) {
+        // From tabs across the top there is no sidebar to slide in from: it is simply there.
+        let from = (!self.profile.horizontal_tabs).then(|| RailMode::of(&self.profile, false));
+        if self.profile.horizontal_tabs {
+            self.profile.horizontal_tabs = false;
+            self.profile.hide_tabs = false;
+        } else {
+            self.profile.hide_tabs = !self.profile.hide_tabs;
+        }
+        self.after_rail_change(from, cx);
+    }
+
+    /// Narrows the sidebar to its icons, or widens it again: the button at the top of the
+    /// sidebar. With the sidebar hidden or the tabs across the top it has nothing to narrow.
+    pub(crate) fn toggle_rail_collapsed(&mut self, cx: &mut Context<Self>) {
+        if self.profile.horizontal_tabs || self.profile.hide_tabs {
+            return;
+        }
+        let from = RailMode::of(&self.profile, false);
+        self.profile.collapse_tabs = !self.profile.collapse_tabs;
+        self.after_rail_change(Some(from), cx);
+    }
+
+    fn after_rail_change(&mut self, from: Option<RailMode>, cx: &mut Context<Self>) {
+        let to = RailMode::of(&self.profile, false);
+        match from {
+            Some(from) => self.rail.change(from, to),
+            None => self.rail.settle(),
+        }
+        // The flyout was the old sidebar's: it does not carry over to the new one.
+        self.peek = Default::default();
+        self.dismiss_popup();
+        self.save_profile();
+        cx.notify();
+    }
+}

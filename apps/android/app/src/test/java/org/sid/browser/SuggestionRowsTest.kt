@@ -146,4 +146,18 @@ class SuggestionRowsTest {
         assertEquals(10, rows.size)
         assertEquals(pages, rows.drop(1))
     }
+
+    @Test
+    fun the_typed_row_carries_the_name_of_the_search_engine() {
+        assertEquals(
+            SuggestionRow.Typed("cats", opensAddress = false, engineName = "Example"),
+            SuggestionRows.merge("cats", false, emptyList(), emptyList(), emptyList(), emptyList(), engineName = "Example").first(),
+        )
+    }
+
+    @Test
+    fun an_answer_splits_into_the_sum_and_its_result() {
+        assertEquals("2+2*3 =", SuggestionRow.Answer(sum = "2+2*3 = 8", result = "8").question)
+        assertEquals("12 km to mi =", SuggestionRow.Answer(sum = "12 km to mi = 7.46 mi", result = "7.46 mi").question)
+    }
 }

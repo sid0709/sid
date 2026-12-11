@@ -1,3 +1,5 @@
+use super::protocol::SearchResults;
+use super::workers::{cached, now};
 use super::*;
 
 #[test]

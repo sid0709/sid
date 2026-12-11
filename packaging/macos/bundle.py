@@ -7,6 +7,13 @@ keychain) it is signed inside out with the hardened runtime, a secure timestamp 
 need; with a notarization credential as well (SID_NOTARY_PROFILE, an API key or an Apple ID) it is then sent to Apple's
 notary service, the ticket is stapled to it, and Gatekeeper's verdict is checked. The licence notices of Sid and of the
 engine go into Contents/Resources (packaging/notices.py).
+
+Tor is built into the app (Contents/Resources/tor) for Sid's Tor windows: the newest stable Tor Expert Bundle, fetched
+and checked by Sid itself (`sid --install-tor`, the same download and check as Settings > Tor Window: the Tor Project's
+list of hashes, signed by its pinned key). A failed download is tried again (a dropped connection is common); if it still
+fails the app is built without Tor, and Settings > Tor Window offers the download. SID_BUNDLE_TOR=0 leaves it out on
+purpose, and SID_REQUIRE_TOR=1 (what packaging/release.py sets) turns a build without it into an error, so a release
+never goes out without it by accident.
 """
 import argparse
 import os
@@ -17,6 +24,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,6 +36,8 @@ import voice_privacy  # noqa: E402
 
 
 FRAMEWORK = "Chromium Embedded Framework.framework"
+TOR_ATTEMPTS = 3
+TOR_RETRY_SECONDS = 5
 ROOT = Path(__file__).resolve().parents[2]
 # ICNS PNG resource types for standard and Retina icon sizes.
 ICON_RESOURCES = (
@@ -92,6 +102,38 @@ def executable(bundle, name, binary):
     shutil.copy2(binary, destination)
 
 
+def install_tor(bundle, binary):
+    """Builds the official Tor into the app, in Contents/Resources/tor, where Sid looks for it first. It is signed with
+    the rest of the app. Its pluggable transports are left out: Sid's Tor uses no bridges. Says whether it is in. A
+    failed download is tried again; with SID_REQUIRE_TOR=1 a build that still has no Tor stops instead of warning."""
+    if os.environ.get("SID_BUNDLE_TOR", "1") == "0":
+        print("Tor: not built in (SID_BUNDLE_TOR=0)")
+        return False
+    folder = bundle / "Contents/Resources/tor"
+    version = ""
+    for attempt in range(1, TOR_ATTEMPTS + 1):
+        result = subprocess.run([str(binary), "--install-tor", str(folder)], stdout=subprocess.PIPE,
+                                universal_newlines=True)
+        version = result.stdout.strip() if result.returncode == 0 else ""
+        if version:
+            break
+        shutil.rmtree(folder, ignore_errors=True)
+        if attempt < TOR_ATTEMPTS:
+            print(f"Tor: the download failed, trying again ({attempt}/{TOR_ATTEMPTS})", file=sys.stderr)
+            time.sleep(TOR_RETRY_SECONDS)
+    if not version:
+        if os.environ.get("SID_REQUIRE_TOR") == "1":
+            raise SystemExit("Tor was not built into the app, and SID_REQUIRE_TOR=1 says a release must hold it. "
+                             "Check the network and run the build again.")
+        print("warning: Tor was not built into the app; Settings > Tor Window offers the download",
+              file=sys.stderr)
+        return False
+    for transports in folder.glob("*/tor/pluggable_transports"):
+        shutil.rmtree(transports)
+    print(f"Tor {version}: built into the app")
+    return True
+
+
 def notarize_app(app, settings):
     """Sends the signed app to Apple's notary service (as a zip, which is what the service takes for an app), staples the
     ticket to the app, and checks Gatekeeper accepts it."""
@@ -135,6 +177,7 @@ def build_bundle(binary, sdk, output, version, settings=None):
 
     notices.write_notices(staging / "Contents/Resources", sdk, "bundle")
     shutil.copy2(ROOT / "packaging/crash_reporter.cfg", staging / "Contents/Resources/crash_reporter.cfg")
+    install_tor(staging, binary)
     try:
         signing.sign_app(staging, settings)
     except signing.SigningError as error:
@@ -143,9 +186,14 @@ def build_bundle(binary, sdk, output, version, settings=None):
         shutil.rmtree(output)
     os.rename(staging, output)
     try:
-        signing.verify_app(output, settings)
         if settings.notarized:
+            # Gatekeeper accepts the app only once Apple has notarized it, so before that only the seal is checked;
+            # notarize_app runs the full check after stapling.
+            for command in signing.verify_commands(output):
+                signing.default_run(command)
             notarize_app(output, settings)
+        else:
+            signing.verify_app(output, settings)
     except signing.SigningError as error:
         raise SystemExit(str(error))
     print(f"{output.name}: {settings.mode()}")

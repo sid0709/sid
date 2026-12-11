@@ -15,7 +15,7 @@ use crate::{
     lively::Palette,
     locale::t,
     sidebar::composer::tip,
-    window::{BrowserWindow, tab_drag::Axis},
+    window::{BrowserWindow, tab_drag::Axis, workspace_swipe},
 };
 
 use super::{
@@ -45,6 +45,7 @@ pub(crate) fn collapsed(
         .flex()
         .flex_col()
         .child(browser.tab_drag.rects.strip().absolute().size_full())
+        .child(workspace_swipe::watch(cx))
         .on_hover(cx.listener(|view, hovered, window, cx| view.hover_rail(*hovered, window, cx)))
         .on_mouse_down(
             gpui::MouseButton::Right,
@@ -341,6 +342,7 @@ fn workspace_tile(
         .cursor_pointer()
         .hover(move |style| style.bg(rgb(palette.wash)))
         .child(workspace_badge(workspace, 26.))
+        .child(browser.popup_openers.mark(Popup::Workspaces))
         .tooltip(tip(name, palette))
         .on_click(
             cx.listener(|view, _, window, cx| view.toggle_popup(Popup::Workspaces, window, cx)),

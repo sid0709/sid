@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words the redrawn Settings pages added: the design's own labels for the address bar, the theme and the text size. Every name starts with settings_ui_. -->
+<resources>
+    <string name="settings_ui_theme_system">System</string>
+
+    <string name="settings_ui_bar_heading">Address bar position</string>
+    <string name="settings_ui_bar_bottom">Bottom (recommended)</string>
+    <string name="settings_ui_bar_top">Top</string>
+    <string name="settings_ui_bar_hint">Your thumb reaches the bottom more easily when you use one hand. With the address field at the bottom, the suggestions stack upward from there too.</string>
+    <string name="settings_ui_screen_heading">Screen</string>
+
+    <string name="settings_ui_text_size_default">Default text size</string>
+    <string name="settings_ui_text_smaller">Smaller</string>
+    <string name="settings_ui_text_larger">Larger</string>
+    <string name="settings_ui_step_smaller">A−</string>
+    <string name="settings_ui_step_larger">A+</string>
+</resources>

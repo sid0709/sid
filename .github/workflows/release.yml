@@ -1,0 +1,57 @@
+name: Release
+
+# The macOS release is built, signed, notarized and published on the maintainer's own Mac (a self-hosted runner),
+# because that is where the Developer ID certificate, the notarization profile, the update signing key and the
+# codec-enabled CEF with Sid's engine patches live. No Apple secret and no update key is stored in GitHub.
+#
+# `packaging/release.py` does the work and stops at the first check that fails (versions, tools, signatures, Gatekeeper,
+# the notarization ticket, the patched engine); docs/release-runner.md sets the runner up. A `v*` tag publishes to
+# sid-releases, where the app looks for updates; a manual run only builds and verifies unless "publish" is ticked.
+#
+# This repository is private and a self-hosted runner must never run code from a fork, so nothing here runs on a
+# pull request. Put required reviewers on the `release` environment (Settings > Environments) and GitHub asks before
+# the job starts.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to sid-releases when every check passes (otherwise only build and verify)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: macOS release
+    runs-on: [self-hosted, macOS, ARM64, sid-release]
+    environment: release
+    timeout-minutes: 360
+    env:
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+    steps:
+      # clean: false keeps target/, so a release does not compile the whole engine glue again. The whole history (and with it
+      # every tag) is fetched because the release notes are the commit subjects since the previous v* tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          clean: false
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check
+        run: python3 packaging/release.py check ${TAG:+--tag "$TAG"}
+      - name: Build, sign and notarize
+        run: python3 packaging/release.py build
+      - name: Verify
+        run: python3 packaging/release.py verify
+      - name: Publish
+        if: env.PUBLISH == 'true'
+        run: python3 packaging/release.py publish --yes ${TAG:+--tag "$TAG"}

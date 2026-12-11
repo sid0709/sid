@@ -8,9 +8,10 @@
 //! The window is a Mac's so far: the pure parts below are tested everywhere.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
-/// The popup's size when its page has not said how big it is, and how far it may grow.
+/// The popup's size when its page has not said how big it is, and how far it may shrink and grow:
+/// Chrome's own bounds for an extension's popup (`ExtensionPopup::kMinSize`, `kMaxSize`).
 const DEFAULT_SIZE: (f64, f64) = (360.0, 540.0);
-const MIN_SIZE: (f64, f64) = (240.0, 120.0);
+const MIN_SIZE: (f64, f64) = (25.0, 25.0);
 const MAX_SIZE: (f64, f64) = (800.0, 600.0);
 /// What the popup page says on its console to tell its size.
 const SIZE_WORD: &str = "sid-popup-size:";
@@ -111,6 +112,9 @@ mod mac {
     /// What the popup's page tells the window.
     struct State {
         size: Cell<(f64, f64)>,
+        /// Chromium sizes the page to what it holds (auto-resize, as Chrome's popup does), and has
+        /// said so: the page's own measuring on its console is not listened to any more.
+        auto: Cell<bool>,
         /// Escape was pressed in the page.
         escape: Cell<bool>,
     }
@@ -128,11 +132,26 @@ mod mac {
             ) -> i32 {
                 match message.map(ToString::to_string).as_deref().and_then(parse_size) {
                     Some(size) => {
-                        self.state.size.set(size);
+                        if !self.state.auto.get() {
+                            self.state.size.set(size);
+                        }
                         1
                     }
                     None => i32::from(message.is_some_and(|message| message.to_string().starts_with(SIZE_WORD))),
                 }
+            }
+
+            // The size the page lays out at when it is free to take what it needs, between
+            // Chrome's bounds: the window follows it.
+            fn on_auto_resize(&self, _browser: Option<&mut Browser>, new_size: Option<&Size>) -> i32 {
+                let Some(size) = new_size.filter(|size| size.width > 0 && size.height > 0) else {
+                    return 0;
+                };
+                self.state.auto.set(true);
+                self.state
+                    .size
+                    .set(clamp_size(f64::from(size.width), f64::from(size.height)));
+                1
             }
         }
     }
@@ -207,6 +226,8 @@ mod mac {
         owner: Option<i32>,
         /// The popup page's own browser id once the engine was told of it.
         attached: Cell<Option<i32>>,
+        /// Chromium was asked to size the page to what it holds.
+        sizing: Cell<bool>,
     }
 
     impl ExtensionPopup {
@@ -224,6 +245,7 @@ mod mac {
                 .ok_or_else(|| io::Error::other("Sid's window is not an AppKit window."))?;
             let state = Rc::new(State {
                 size: Cell::new(DEFAULT_SIZE),
+                auto: Cell::new(false),
                 escape: Cell::new(false),
             });
             let mut client = PopupClient::new(state.clone());
@@ -249,6 +271,7 @@ mod mac {
                 placed: Cell::new((0.0, 0.0)),
                 owner,
                 attached: Cell::new(None),
+                sizing: Cell::new(false),
             };
             popup.place();
             Ok(popup)
@@ -290,6 +313,7 @@ mod mac {
                 return false;
             }
             self.attach_to_owner();
+            self.size_to_page();
             if self.state.size.get() != self.placed.get() {
                 self.place();
             }
@@ -299,6 +323,37 @@ mod mac {
                 return false;
             }
             true
+        }
+
+        /// Asks Chromium, once the popup's page has its browser, to lay the page out at the size
+        /// it needs between Chrome's bounds and to say that size (`on_auto_resize`), as Chrome's own
+        /// popup is sized. A page measured only by its body was kept at the default width and cut
+        /// off with a scroll bar under it (Highlight This, 2026-12-11).
+        fn size_to_page(&self) {
+            if self.sizing.get() {
+                return;
+            }
+            let Some(host) = self
+                .window
+                .shared()
+                .browser()
+                .and_then(|browser| browser.host())
+            else {
+                return;
+            };
+            let (min, max) = (super::MIN_SIZE, super::MAX_SIZE);
+            host.set_auto_resize_enabled(
+                1,
+                Some(&Size {
+                    width: min.0 as i32,
+                    height: min.1 as i32,
+                }),
+                Some(&Size {
+                    width: max.0 as i32,
+                    height: max.1 as i32,
+                }),
+            );
+            self.sizing.set(true);
         }
 
         /// Tells Sid's own engine, once the popup's browser exists, whose popup it is, so that the

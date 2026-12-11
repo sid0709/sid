@@ -45,56 +45,61 @@ private func sendPage(_ sync: MobileSync, deviceId: String, title: String, addre
 }
 
 /// "Send to device": pick one of the person's other devices and send it the page. Only when sync is on. The sending
-/// is done by the sync provider behind `store.sync`; this sheet does no networking of its own.
+/// is done by the sync provider behind `store.sync`; this sheet does no networking of its own. Put it at the root of the
+/// screen while it is up; `onDismiss` is called once it has slid away.
 struct SendToDeviceSheet: View {
     let title: String
     let address: String
+    let onDismiss: () -> Void
+
+    init(title: String, address: String, onDismiss: @escaping () -> Void) {
+        self.title = title
+        self.address = address
+        self.onDismiss = onDismiss
+    }
+
+    var body: some View {
+        SidSheet(onDismiss: onDismiss, label: t("sync_send_title")) { SendToDeviceBody(title: title, address: address) }
+    }
+}
+
+private struct SendToDeviceBody: View {
     @EnvironmentObject private var store: BrowserStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sid) private var sid
+    @Environment(\.sheetDismiss) private var dismiss
+    let title: String
+    let address: String
     @State private var devices = DevicesLoaded.loading
     @State private var sendingTo: String?
     @State private var failure: SendOutcome?
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    page
-                } footer: {
-                    if let message = failure?.message {
-                        Text(message)
-                            .foregroundStyle(.red)
-                    }
-                }
-                switch devices {
-                case .loading:
-                    Section {
-                        ProgressView(t("common_loading"))
-                            .frame(maxWidth: .infinity)
-                    }
-                case .signedOut:
-                    Section { explanation(t("sync_send_not_signed_in")) }
-                case .ready(let found):
-                    if found.isEmpty {
-                        Section { explanation(t("sync_send_no_devices")) }
-                    } else {
-                        Section {
-                            ForEach(found, id: \.id) { device in
-                                row(device)
-                            }
-                        }
+        let host = displayHost(address: address)
+        let page = title.isEmpty ? (host.isEmpty ? address : host) : title
+        VStack(spacing: 0) {
+            SheetHeader(title: t("sync_send_title"), subtitle: page) { SiteFav(host: host, label: page) }
+            switch devices {
+            case .loading:
+                SheetSpinner(size: 24)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+            case .signedOut:
+                explanation(t("sync_send_not_signed_in"))
+            case .ready(let found):
+                if found.isEmpty {
+                    explanation(t("sync_send_no_devices"))
+                } else {
+                    SheetList {
+                        ForEach(found, id: \.id) { device in row(device) }
                     }
                 }
             }
-            .navigationTitle(t("sync_send_title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(t("common_done")) { dismiss() }
-                }
+            if let message = failure?.message {
+                SheetText(message, size: 13, color: sid.danger, lineHeight: 1.5)
+                    .padding(EdgeInsets(top: 10, leading: 4, bottom: 0, trailing: 4))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .presentationDetents([.medium, .large])
         .task {
             await store.refreshAccount()
             let sync = store.sync
@@ -102,38 +107,23 @@ struct SendToDeviceSheet: View {
         }
     }
 
-    /// The page that is sent: its title, or its host.
-    private var page: some View {
-        let host = displayHost(address: address)
-        return Text(title.isEmpty ? (host.isEmpty ? address : host) : title)
-            .font(.body)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-    }
-
+    /// What the sheet says when there is nothing to pick: not signed in, or no other device.
     private func explanation(_ text: String) -> some View {
-        Text(text)
-            .font(.body)
+        SheetText(text, size: 14, color: sid.muted, lineHeight: 1.55)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// A device of the list: its name, what kind it is under it, and a turning ring while the page goes to it.
     private func row(_ device: MobileDevice) -> some View {
         let name = device.name.isEmpty ? t("sync_device_unknown_name") : device.name
-        let kind = kindLabel(device.kind)
-        return Button {
-            send(device, name: name)
-        } label: {
-            HStack(spacing: 8) {
-                SettingsSummaryRow(title: name, summary: kind)
-                Spacer(minLength: 8)
-                if sendingTo == device.id {
-                    ProgressView()
-                        .accessibilityLabel(t("common_loading"))
-                }
-            }
-            .contentShape(Rectangle())
+        return SheetRow(
+            name, icon: device.kind == "desktop" ? "desktop" : "phone", small: kindLabel(device.kind),
+            enabled: sendingTo == nil || sendingTo == device.id, action: { send(device, name: name) }
+        ) {
+            if sendingTo == device.id { SheetSpinner() }
         }
-        .buttonStyle(.plain)
-        .disabled(sendingTo != nil)
     }
 
     private func kindLabel(_ kind: String) -> String? {

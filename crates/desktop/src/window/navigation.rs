@@ -325,6 +325,12 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         self.dismiss_popup();
+        let before = self.tabs.workspace();
+        self.workspace_swipe.slid(match workspace.cmp(&before) {
+            std::cmp::Ordering::Greater => 1,
+            std::cmp::Ordering::Less => -1,
+            std::cmp::Ordering::Equal => 0,
+        });
         self.tabs.switch_workspace(workspace);
         self.selection_changed(window, cx);
         self.focus_page(window);

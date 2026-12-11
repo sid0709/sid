@@ -23,6 +23,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "시스템 설정에서 마이크와 음성 인식 접근을 허용하세요."
         }
         "Voice input stopped. Try again." => "음성 입력이 중단되었습니다. 다시 시도하세요.",
+        "Voice input needs Dictation: turn it on in System Settings > Keyboard > Dictation, then try again." => {
+            "음성 입력에는 받아쓰기가 필요합니다. 시스템 설정 > 키보드 > 받아쓰기를 켠 뒤 다시 시도하세요."
+        }
         _ => return None,
     })
 }

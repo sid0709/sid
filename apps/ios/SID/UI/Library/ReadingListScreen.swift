@@ -1,103 +1,87 @@
 import SwiftUI
 
-/// Pages saved to read later, newest first. `onOpen` gets the address of the page that was chosen; the presenter
-/// closes the screen.
+/// Pages saved to read later, newest first. A page is taken off the list by pulling its row to the left, as in the
+/// design. `onOpen` gets the address of the page that was chosen; the presenter closes the screen.
 struct ReadingListScreen: View {
     let onOpen: (String) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: BrowserStore
+    @StateObject private var overlays = LibraryOverlays()
     @State private var sites: [MobileSite] = []
     @State private var loaded = false
-    @State private var confirmingClear = false
-    @State private var message: String?
 
     var body: some View {
-        NavigationStack {
-            List {
-                ForEach(sites, id: \.address) { site in
-                    row(site)
-                }
-            }
-            .listStyle(.plain)
-            .overlay {
-                if loaded && sites.isEmpty {
-                    LibraryEmpty(
-                        title: t("library_reading_empty_title"),
-                        message: t("library_reading_empty_message"),
-                        systemImage: "eyeglasses"
-                    )
-                }
-            }
-            .navigationTitle(t("library_reading_title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        confirmingClear = true
-                    } label: {
-                        Label(t("library_reading_clear"), systemImage: "trash")
-                    }
-                    .disabled(sites.isEmpty)
-                    DoneButton { dismiss() }
-                }
-            }
-            .task(id: store.libraryVersion) {
-                sites = store.library.readingList()
-                loaded = true
-            }
-            .confirmationDialog(t("library_reading_clear_title"), isPresented: $confirmingClear, titleVisibility: .visible) {
-                Button(t("library_reading_clear"), role: .destructive) {
-                    store.library.clearReadingList()
-                    store.libraryChanged()
-                }
-                Button(t("common_cancel"), role: .cancel) {}
-            } message: {
-                Text(t("library_reading_clear_message"))
-            }
+        LibraryPage(section: .readingList, title: t("library_reading_title"), overlays: overlays) {
+            LibraryHeaderButton(icon: "trash", label: t("library_reading_clear"), enabled: !sites.isEmpty, action: askClear)
+        } content: {
+            content
         }
-        .libraryMessage($message)
+        .task(id: store.libraryVersion) {
+            sites = store.library.readingList()
+            loaded = true
+        }
     }
 
-    private func row(_ site: MobileSite) -> some View {
-        Button {
-            onOpen(site.address)
-        } label: {
-            PageRowLabel(
-                title: site.title,
-                address: site.address,
-                detail: hostOrAddress(site.address),
-                systemImage: "eyeglasses",
-                titleLines: 2
+    @ViewBuilder
+    private var content: some View {
+        if loaded && sites.isEmpty {
+            LibraryEmpty(
+                icon: "book", title: t("library_reading_empty_title"), message: t("library_reading_empty_message")
             )
-        }
-        .buttonStyle(.plain)
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            removeButton(site)
-        }
-        .contextMenu {
-            PageMenuItems(address: site.address, message: $message)
-            Divider()
-            Button(role: .destructive) {
-                remove(site)
-            } label: {
-                Label(t("common_remove"), systemImage: "trash")
+        } else {
+            LibraryList {
+                ForEach(sites, id: \.address) { site in
+                    ReadingRow(site: site, onOpen: { onOpen(site.address) }, onRemove: { remove(site) }, onMessage: overlays.showToast)
+                }
             }
         }
     }
 
-    private func removeButton(_ site: MobileSite) -> some View {
-        Button(role: .destructive) {
-            remove(site)
-        } label: {
-            Label(t("common_remove"), systemImage: "trash")
+    private func askClear() {
+        overlays.confirm(
+            title: t("library_reading_clear_title"), message: t("library_reading_clear_message"), ok: t("library_reading_clear")
+        ) {
+            store.library.clearReadingList()
+            store.libraryChanged()
         }
     }
 
     private func remove(_ site: MobileSite) {
         if store.library.removeFromReadingList(address: site.address) {
             store.libraryChanged()
-            message = t("library_reading_removed")
+            overlays.showToast(t("library_reading_removed"))
+        }
+    }
+}
+
+private struct ReadingRow: View {
+    let site: MobileSite
+    let onOpen: () -> Void
+    let onRemove: () -> Void
+    let onMessage: (String) -> Void
+
+    var body: some View {
+        let title = site.title.isEmpty ? site.address : site.title
+        let host = hostOrAddress(site.address)
+        LibrarySwipeRow(identity: site, onThrown: onRemove) {
+            LibraryRow(
+                onClick: onOpen,
+                endPadding: 6,
+                lead: { SiteFav(host: host) },
+                trailing: {
+                    LibraryRowMenu(label: t("library_options_for", title)) { close in
+                        PageMenuItems(address: site.address, close: close, onMessage: onMessage)
+                        LibraryPopDivider()
+                        LibraryPopItem(icon: "trash", label: t("common_remove"), danger: true) {
+                            close()
+                            onRemove()
+                        }
+                    }
+                }
+            ) {
+                LibraryRowTitle(title, lines: 2)
+                LibraryRowSub(host)
+            }
         }
     }
 }

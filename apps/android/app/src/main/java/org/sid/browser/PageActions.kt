@@ -35,6 +35,12 @@ internal class PageActions(private val store: BrowserStore) {
     var pendingImport: PendingImport? by mutableStateOf(null)
         private set
 
+    /** Moves along the history of the page in front: negative goes back that many pages, positive forward. */
+    fun goBy(offset: Int) {
+        val view = store.activePage()?.webView ?: return
+        if (view.canGoBackOrForward(offset)) view.goBackOrForward(offset)
+    }
+
     // Find in page ----------------------------------------------------------------------------
 
     fun openFind() {

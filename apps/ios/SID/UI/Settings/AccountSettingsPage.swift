@@ -1,157 +1,126 @@
 import SwiftUI
-import UIKit
 
+/// The Sid account: signing in, what is synced, the tabs received from other devices. The recovery key of a new account
+/// is shown on a sheet of the screen. Not shown in a private tab.
 struct AccountSettingsPage: View {
+    @Environment(\.sid) private var sid
     @ObservedObject var account: AccountController
     let regularTabs: () -> [MobileOpenTab]
     let library: MobileLibrary
     let onLibraryChange: () -> Void
     let open: (String) -> Void
-    @State private var mode = AccountController.AuthMode.signIn
-    @State private var server = ""
-    @State private var email = ""
-    @State private var password = ""
-    @State private var recovery = ""
 
     var body: some View {
-        Form {
+        VStack(alignment: .leading, spacing: 0) {
             if let email = account.view.email {
                 signedIn(email)
             } else {
-                credentials
-            }
-            if let failure = account.failure {
-                Section { Text(failure).foregroundStyle(.red) }
-            }
-        }
-        .disabled(account.busy)
-        .task {
-            await account.resume()
-            if let saved = account.view.server { server = saved }
-        }
-        .sheet(isPresented: Binding(
-            get: { account.recoveryKey != nil },
-            set: { if !$0 { account.recoveryKey = nil } }
-        )) {
-            recoverySheet
-                .interactiveDismissDisabled()
-        }
-    }
-
-    private var credentials: some View {
-        Section {
-            Picker(t("ios_account_action"), selection: $mode) {
-                ForEach(AccountController.AuthMode.allCases, id: \.self) { choice in
-                    Text(choice.title).tag(choice)
+                AccountSignInForm(defaultServer: account.view.server ?? "", busy: account.busy) {
+                    mode, server, email, password, recovery in
+                    Task {
+                        await account.authenticate(
+                            mode: mode, server: server, email: email, password: password, recovery: recovery
+                        )
+                    }
                 }
             }
-            TextField(t("ios_account_server"), text: $server)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            TextField(t("ios_account_email"), text: $email)
-                .keyboardType(.emailAddress)
-                .textContentType(.username)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            if mode == .recover {
-                SecureField(t("ios_account_recovery_key"), text: $recovery)
-            }
-            SecureField(t("ios_account_password"), text: $password)
-                .textContentType(mode == .signIn ? .password : .newPassword)
-            Button(mode.title) {
-                let password = self.password
-                let recovery = self.recovery
-                self.password = ""
-                self.recovery = ""
-                Task { await account.authenticate(mode: mode, server: server, email: email, password: password, recovery: recovery) }
-            }
-            .disabled(server.isEmpty || email.isEmpty || password.isEmpty || (mode == .recover && recovery.isEmpty))
-        } footer: {
-            Text(t("ios_account_connection"))
+            if let failure = account.failure { SettingsNote(failure, color: sid.danger) }
         }
+        .task { await account.resume() }
     }
 
+    /// What a signed-in account shows: who it is, what is synced, the two things to do, and the tabs received.
     @ViewBuilder
     private func signedIn(_ email: String) -> some View {
-        Section {
-            Text(email)
-            if let server = account.view.server { Text(server).foregroundStyle(.secondary) }
-            Toggle(t("ios_account_share_tabs"), isOn: Binding(
-                get: { account.shareTabs },
-                set: { value in Task { await account.setShareTabs(value, tabs: regularTabs()) } }
-            ))
-            Toggle(t("ios_account_notify"), isOn: Binding(
-                get: { account.notifications },
-                set: { value in Task { await account.setNotifications(value) } }
-            ))
-            Button(t("sync_refresh")) {
-                Task {
-                    await account.refresh(tabs: regularTabs(), reportError: true)
-                    if await account.refreshLibrary(library, reportError: true) { onLibraryChange() }
-                }
+        let enabled = !account.busy
+        SettingsGroup {
+            SettingsCard {
+                SettingsRow(title: email, summary: account.view.server)
             }
-            Button(t("ios_account_sign_out"), role: .destructive) { Task { await account.signOut() } }
-        } footer: {
-            Text(t("ios_account_tab_privacy"))
         }
-
-        Section {
-            ForEach(AccountController.LibraryCollection.allCases, id: \.self) { collection in
-                Toggle(collection.title, isOn: Binding(
-                    get: { account.libraryCollections.contains(collection) },
-                    set: { value in
+        SettingsGroup {
+            SettingsCard {
+                SettingsSwitchRow(
+                    title: t("sync_share_tabs"), summary: t("sync_share_tabs_detail"),
+                    checked: account.shareTabs, enabled: enabled
+                ) { value in
+                    Task { await account.setShareTabs(value, tabs: regularTabs()) }
+                }
+                ForEach(AccountController.LibraryCollection.allCases, id: \.self) { collection in
+                    SettingsSwitchRow(
+                        title: collection.switchTitle,
+                        checked: account.libraryCollections.contains(collection), enabled: enabled
+                    ) { value in
                         Task {
                             if await account.setLibraryCollection(collection, enabled: value, library: library) {
                                 onLibraryChange()
                             }
                         }
                     }
-                ))
-            }
-        } header: {
-            Text(t("ios_account_library"))
-        } footer: {
-            Text(t("ios_account_library_privacy"))
-        }
-
-        Section(t("ios_account_received")) {
-            if account.inbox.isEmpty {
-                Text(t("ios_account_no_received")).foregroundStyle(.secondary)
-            }
-            ForEach(account.inbox, id: \.id) { tab in
-                let host = displayHost(address: tab.address)
-                Button {
-                    guard isWebPage(address: tab.address) else { return }
-                    open(tab.address)
-                    Task { await account.acknowledge(tab.id) }
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text(tab.title.isEmpty ? host : tab.title)
-                        Text(host).font(.footnote).foregroundStyle(.secondary)
-                    }
                 }
-                .swipeActions {
-                    Button(t("ios_account_dismiss"), role: .destructive) {
-                        Task { await account.acknowledge(tab.id) }
-                    }
+                SettingsSwitchRow(
+                    title: t("sync_received_notifications"), checked: account.notifications, enabled: enabled
+                ) { value in
+                    Task { await account.setNotifications(value) }
+                }
+            }
+            SettingsNote(t("ios_account_tab_privacy"))
+        }
+        SettingsGroup {
+            SettingsCard {
+                SettingsRow(title: t("sync_now"), icon: "reload", enabled: enabled, onClick: syncNow)
+                SettingsRow(
+                    title: t("sync_sign_out"), icon: "lock", enabled: enabled,
+                    onClick: { Task { await account.signOut() } }
+                )
+            }
+        }
+        SettingsGroup(title: t("sync_received_title")) {
+            if account.inbox.isEmpty {
+                SettingsNote(t("sync_received_empty"))
+            } else {
+                SettingsCard {
+                    ForEach(account.inbox, id: \.id) { tab in receivedRow(tab) }
                 }
             }
         }
     }
 
-    private var recoverySheet: some View {
-        NavigationStack {
-            Form {
-                Text(t("ios_account_save_recovery"))
-                if let key = account.recoveryKey {
-                    Text(key).font(.body.monospaced()).textSelection(.enabled)
-                    Button(t("ios_account_copy_key")) { UIPasteboard.general.string = key }
+    private func syncNow() {
+        Task {
+            await account.refresh(tabs: regularTabs(), reportError: true)
+            if await account.refreshLibrary(library, reportError: true) { onLibraryChange() }
+        }
+    }
+
+    /// A tab sent from another device: pressing the row opens it, the chip dismisses it.
+    private func receivedRow(_ tab: MobileInboxTab) -> some View {
+        let host = displayHost(address: tab.address)
+        return SettingsRow(
+            title: tab.title.isEmpty ? host : tab.title,
+            summary: host,
+            enabled: !account.busy,
+            onClick: {
+                guard isWebPage(address: tab.address) else { return }
+                open(tab.address)
+                Task { await account.acknowledge(tab.id) }
+            },
+            trailing: {
+                SettingsChip(t("sync_dismiss_received"), enabled: !account.busy) {
+                    Task { await account.acknowledge(tab.id) }
                 }
-                Button(t("ios_account_saved_key")) { account.recoveryKey = nil }
             }
-            .navigationTitle(t("ios_account_recovery_key"))
-            .navigationBarTitleDisplayMode(.inline)
+        )
+    }
+}
+
+private extension AccountController.LibraryCollection {
+    /// The words of its switch: what is synced, as the Android account page says it.
+    var switchTitle: String {
+        switch self {
+        case .bookmarks: return t("sync_library_bookmarks")
+        case .history: return t("sync_library_history")
+        case .readingList: return t("sync_library_reading_list")
         }
     }
 }

@@ -152,10 +152,10 @@ impl BrowserWindow {
         self.engine.focus(false);
         // The one field serves every popup that asks for a line of text; only this one says what
         // it is for.
-        let placeholder = if popup == Popup::TabSearch {
-            crate::locale::t("Search tabs")
-        } else {
-            ""
+        let placeholder = match popup {
+            Popup::TabSearch => crate::locale::t("Search tabs"),
+            Popup::AddFolder(_) => crate::locale::t("Folder name"),
+            _ => "",
         };
         self.popup_input.update(cx, |input, cx| {
             input.set_placeholder(placeholder, cx);
@@ -213,16 +213,30 @@ impl BrowserWindow {
         }
         match self.popup {
             Some(Popup::BookmarkTabs) => self.bookmark_tabs_named(input, cx),
-            Some(Popup::AddFolder) => self.profile.bookmarks.push(Bookmark::Folder {
-                title: input,
-                pages: Vec::new(),
-                folders: Vec::new(),
-            }),
+            Some(Popup::AddFolder(parent)) => {
+                let inside: Vec<usize> = parent.into_iter().collect();
+                let bookmarks = &mut self.profile.bookmarks;
+                if !browser_core::bookmark_tree::add_folder(bookmarks, &inside, &input)
+                    && !browser_core::bookmark_tree::add_folder(bookmarks, &[], &input)
+                {
+                    return;
+                }
+            }
             Some(Popup::RenameBookmark(index, child)) => self.rename_bookmark(index, child, input),
             Some(Popup::AddWorkspace) => {
                 let workspace = self.workspace_names().count();
                 self.profile.workspaces.push(input);
                 self.switch_workspace(workspace, window, cx);
+            }
+            Some(Popup::RenameWorkspace(index)) => {
+                // Main is the built-in one: the workspaces after it are the person's own.
+                let Some(name) = index
+                    .checked_sub(1)
+                    .and_then(|place| self.profile.workspaces.get_mut(place))
+                else {
+                    return;
+                };
+                *name = input;
             }
             Some(Popup::GroupTab(id)) => self.group_targets(id, &input),
             Some(Popup::RenameGroup(id)) => self.rename_group_of(id, &input),

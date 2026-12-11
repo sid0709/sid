@@ -2,14 +2,17 @@
 //! agent works: how it sees the page, the model that drives, how much it asks, and Send.
 
 mod buttons;
+mod hints;
 mod menus;
 mod picker;
 mod voice;
 
+pub(crate) use hints::tip;
 pub(crate) use menus::overlay;
 pub(crate) use picker::Picker;
 
 use buttons::{send_button, stop_button, tab_chip};
+use hints::{model_help, model_warning};
 
 use std::{cell::Cell, rc::Rc};
 
@@ -20,7 +23,7 @@ use gpui::{
 };
 
 use crate::{
-    agent_settings::{AgentHub, CatalogModel},
+    agent_settings::{AgentHub, CatalogModel, Subscription},
     chrome::popup::Popup,
     icons::icon,
     lively::{MEDIUM, Palette},
@@ -115,15 +118,17 @@ impl Sidebar {
         let hub = cx.global::<AgentHub>();
         let settings = hub.settings();
         let model = settings.driving_model().to_owned();
+        let plan = hub.plan();
+        // On a plan the model described is the one that runs: a model of another company is not.
         let described = hub
             .catalog()
             .models
             .iter()
-            .find(|listed| listed.id == model)
+            .find(|listed| listed.id == model && plan.is_none_or(|plan| plan.runs(&model)))
             .cloned();
         let locked = self.has_run();
         let voice = voice::can_dictate(browser);
-        let name = short_name(&model).to_owned();
+        let name = picker::driving_label(plan, &model, &settings.effort);
         let asking = settings.permission();
         let row = Row {
             palette,
@@ -152,7 +157,7 @@ impl Sidebar {
             .items_center()
             .gap(px(4.))
             .child(self.options_button(row, browser.popup, warning, cx))
-            .child(self.model_chip(row, name, model_help(described.as_ref()), cx))
+            .child(self.model_chip(row, name, model_help(described.as_ref(), plan), cx))
             .child(div().flex_1())
             .child(self.autonomy_pill(row, (settings.read_only, settings.decides), cx))
             .when(locked, |controls| controls.child(stop_button(palette, cx)))
@@ -461,62 +466,6 @@ fn site_name(address: &str) -> Option<String> {
     }
     let host = url.host_str().filter(|host| !host.is_empty())?;
     Some(host.strip_prefix("www.").unwrap_or(host).to_owned())
-}
-
-/// A warning when the driving model cannot read images and the agent will send it screenshots.
-fn model_warning(model: Option<&CatalogModel>, view: AgentViewMode) -> Option<&'static str> {
-    (model.is_some_and(|model| !model.sees_images()) && view != AgentViewMode::Dom)
-        .then(|| t(BLIND))
-}
-
-/// What the model button says when pointed at, with the driving model's price.
-fn model_help(model: Option<&CatalogModel>) -> String {
-    let price = model
-        .map(|model| phrase(" It costs {} per 1M tokens.", &[&model.short_price]))
-        .unwrap_or_default();
-    format!(
-        "{}{price}",
-        t(
-            "The model that drives the page. The checks between its batches use the runner's decision model."
-        )
-    )
-}
-
-/// A few words shown while the pointer rests on a control.
-struct Tip {
-    text: SharedString,
-    palette: Palette,
-}
-
-impl Render for Tip {
-    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-        let palette = self.palette;
-        div()
-            .max_w(px(300.))
-            .px(px(8.))
-            .py(px(4.))
-            .rounded(px(6.))
-            .border_1()
-            .border_color(rgb(palette.outline))
-            .bg(rgb(palette.surface))
-            .shadow(palette.tab_lift())
-            .font_family(".SystemUIFont")
-            .text_size(px(11.))
-            .line_height(px(14.))
-            .text_color(rgb(palette.ink))
-            .child(self.text.clone())
-    }
-}
-
-pub(crate) fn tip(
-    text: impl Into<SharedString>,
-    palette: Palette,
-) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    let text = text.into();
-    move |_, cx| {
-        let text = text.clone();
-        cx.new(|_| Tip { text, palette }).into()
-    }
 }
 
 #[cfg(test)]

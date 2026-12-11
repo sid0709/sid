@@ -10,7 +10,11 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import java.net.URISyntaxException
+import java.util.concurrent.atomic.AtomicInteger
 import org.sid.browser.ui.LinkTarget
 import uniffi.sid_mobile.errorPageHtml
 import uniffi.sid_mobile.isWebPage
@@ -19,6 +23,11 @@ import uniffi.sid_mobile.requestKind
 /** The store's side of what the web view clients ask for. */
 internal class StoreHost(private val store: BrowserStore) : PageHost {
     override val httpsOnly: Boolean get() = store.settings.httpsOnly
+
+    /** Requests the blocker stopped since the app started, over the tabs that are not private: what the new tab page shows. */
+    var blockedThisSession by mutableIntStateOf(0)
+        private set
+    private val blockedTotal = AtomicInteger(0)
 
     private fun live(page: PageView): Boolean = !page.destroyed && store.pages[page.tabId] === page
 
@@ -85,7 +94,11 @@ internal class StoreHost(private val store: BrowserStore) : PageHost {
         val accept = headers?.get("Accept") ?: headers?.get("accept") ?: ""
         val kind = requestKind(url, accept, request.isForMainFrame)
         val blocked = store.shields.shouldBlock(url, page.pageUrl, kind)
-        if (blocked) page.blocked.incrementAndGet()
+        if (blocked) {
+            page.blocked.incrementAndGet()
+            // A private tab adds nothing to what the new tab page of the other tabs reports.
+            if (!page.isPrivate) blockedThisSession = blockedTotal.incrementAndGet()
+        }
         blocked
     } catch (error: RuntimeException) {
         // The bridge is gone (the app is closing): let the request through.

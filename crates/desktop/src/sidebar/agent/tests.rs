@@ -80,6 +80,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             title: "Calendar".into(),
             description: "Read upcoming events".into(),
             kind: App,
+            reaches: Vec::new(),
         });
         let profile = Profile::default().with_vault(Vault {
             answers: vec![Answer {
@@ -137,7 +138,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
                 assert_eq!(result.unwrap(), "Preference and calendar checked.");
                 break;
             }
-            Event::Observed | Event::Progress(_) | Event::Plan(_) => {}
+            Event::Observed | Event::Progress(_) | Event::Plan(_) | Event::Status(_) => {}
             Event::Note(_) | Event::Draft(_) => {}
             Event::Action(action) if action == "Waiting for the page" && approval.is_none() => {}
             Event::Action(action) => panic!("unexpected browser action: {action}"),
@@ -147,7 +148,20 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
                 panic!("this mission asks nothing of the vault")
             }
             Event::Resumed => {}
-            Event::CursorWorld(_) | Event::TabChanged | Event::Picture(_) => {
+            Event::CursorWorld(_)
+            | Event::TabChanged
+            | Event::Picture(_)
+            | Event::Tabs(_)
+            | Event::BrowserData(_, _)
+            | Event::TabState(_)
+            | Event::TabAction(_, _)
+            | Event::TabPreload(_, _)
+            | Event::OpenResearch(_, _)
+            | Event::ResearchPage(_, _, _)
+            | Event::SessionFetch(_, _)
+            | Event::SessionLogin(_, _)
+            | Event::CloseResearch
+            | Event::ResearchPreload(_) => {
                 panic!("unexpected browser event for a start-page mission")
             }
         }

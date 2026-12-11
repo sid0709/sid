@@ -128,11 +128,12 @@ fn options(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow
     let hub = cx.global::<AgentHub>();
     let settings = hub.settings();
     let model = settings.driving_model();
+    let plan = hub.plan();
     let described = hub
         .catalog()
         .models
         .iter()
-        .find(|listed| listed.id == model)
+        .find(|listed| listed.id == model && plan.is_none_or(|plan| plan.runs(model)))
         .cloned();
     let locked = browser.sidebar.has_run();
     let mut menu = body().child(title(t("How I see the page"), palette));

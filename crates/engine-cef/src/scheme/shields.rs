@@ -49,6 +49,8 @@ pub(crate) struct PageRules {
     /// What the profile's blocker has stopped since the app last asked; a private page is given
     /// one that is never read.
     pub(crate) tally: Arc<crate::shields::ShieldTally>,
+    /// The Web Store's install button says Sid's name on this page (`Events::store_words`).
+    pub(crate) store_words: Arc<AtomicBool>,
 }
 
 impl PageRules {
@@ -132,6 +134,23 @@ wrap_resource_request_handler! {
                 return ReturnValue::CANCEL;
             }
             ReturnValue::CONTINUE
+        }
+
+        // A Web Store page's HTML says Sid's name on its install button as it arrives
+        // (`extensions/store_labels.rs`).
+        fn resource_response_filter(
+            &self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>,
+            request: Option<&mut Request>, response: Option<&mut Response>,
+        ) -> Option<ResponseFilter> {
+            let (request, response) = (request?, response?);
+            if request.resource_type() != ResourceType::MAIN_FRAME
+                || !self.rules.store_words.load(Ordering::Relaxed)
+                || !text(response.mime_type()).eq_ignore_ascii_case("text/html")
+                || !crate::extensions::is_store_address(&text(request.url()))
+            {
+                return None;
+            }
+            Some(crate::extensions::store_labels::filter())
         }
 
         fn on_resource_redirect(
