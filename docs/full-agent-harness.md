@@ -48,7 +48,7 @@ They come from the runs folder. Appendix A says how each was measured.
 | History against its budget, last long run | 50–80k against a 40k budget from step 6 on |
 | Prompt cache: read and written, as a share of input tokens | 34% read, **41% written** |
 | Skills offered to every run since 12-10 | 23 |
-| Looks with no screenshot in the latest run (noted "Chromium could only provide the page map"; see C4) | **19 of 27** (2 of 54 legs have such looks) |
+| Looks with no screenshot (noted "Chromium could only provide the page map" in the step's own `N.json`; see C4) | **11 of 11** in a run at 13:38 on 12-11, 9 of 27 in the long run before it; 24 of 1159 looks in all |
 | Decision-model checks (Jev) | median 0.54 s (648 calls); not a problem |
 
 ### 2.2 Causes, worst first
@@ -657,7 +657,7 @@ Rules for every lane:
 | History served from the cache, on the plan | none: only the 22k system prompt | all of it but the newest turn and the look |
 | Cache read share of input | 34% | 60% or more |
 | Input tokens per step, median | 37k | 25k or less |
-| Looks with a picture while the mission's page is off screen (Full Agent shown, or another tab in front) | 8 of 27 in the last run | 95% or more |
+| Looks with a picture while the mission's page is off screen (Full Agent shown, or another tab in front) | 0 of 11 in the 13:38 run of 12-11 | 95% or more |
 | Blocking question shown as a card after its event | as a chat row | under 300 ms, in the right pane, with a recommendation when there are options |
 | Behavior that depends on the view (panel or Full Agent) | thread, start, questions, typed-text rule and event handling differ (C5) | none; the parity test passes |
 | Panics on the event path | `unreachable!` in one pump | none; a run's panic ends only that run |
@@ -695,7 +695,7 @@ Everything comes from `~/Library/Application Support/SID/runs/<run>/<leg>/` (rea
 - `stalls.jsonl`: `model_call` and `step_gap` with `ms` and `usualMs`.
 - `checks.jsonl`: decision-model calls with `waitedMs`.
 
-Wall time is from `session.json` `started` to `state.json` `savedAt`. Driving time is the sum of `latencyMs` of the non-decision calls, which may overlap a little with background summaries. `agent.json` (no keys read) said `subscription: claude`, `driving: anthropic/claude-haiku-5.5`, `effort: medium`, `view: hybrid`. WP0.1 turns this into a script.
+Wall time is from `session.json` `started` to `state.json` `savedAt`. Driving time is the sum of `latencyMs` of the non-decision calls, which may overlap a little with background summaries. `agent.json` (no keys read) said `subscription: claude`, `driving: anthropic/claude-haiku-5.5`, `effort: medium`, `view: hybrid`. `python3 packaging/agent_runs.py` prints these numbers (WP0.1); `--since YYYYMMDD` compares the runs before and after a change.
 
 ## Appendix B: today's Full Agent flow (for WP1.2)
 
