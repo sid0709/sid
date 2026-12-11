@@ -1,0 +1,132 @@
+{
+  "strings": {
+    "ios_ext_heading": {
+      "en": "Extensions",
+      "ko": "확장 프로그램"
+    },
+    "ios_ext_add": {
+      "en": "Add an extension",
+      "ko": "확장 프로그램 추가"
+    },
+    "ios_ext_needs_ios": {
+      "en": "Web extensions need iOS 18.4 or later.",
+      "ko": "웹 확장 프로그램은 iOS 18.4 이상에서 쓸 수 있어요."
+    },
+    "ios_ext_note": {
+      "en": "Pick a folder or a .zip file in Files that holds an unpacked web extension (its manifest.json). Extensions work in regular tabs only, never in private tabs, and act on a site only where you allow them. Open pages pick up a new extension when they load again.",
+      "ko": "파일 앱에서 압축을 푼 웹 확장 프로그램(manifest.json이 든 폴더)이나 그 .zip 파일을 고르세요. 확장 프로그램은 일반 탭에서만 동작하고 시크릿 탭에서는 동작하지 않으며, 허용한 사이트에서만 작동해요. 열려 있는 페이지는 다시 불러오면 새 확장 프로그램이 적용돼요."
+    },
+    "ios_ext_failed": {
+      "en": "Sid can't open that as an extension. %1$s",
+      "ko": "Sid가 확장 프로그램으로 열 수 없어요. %1$s"
+    },
+    "ios_ext_confirm_title": {
+      "en": "Add “%1$s”?",
+      "ko": "“%1$s” 확장 프로그램을 추가할까요?"
+    },
+    "ios_ext_confirm_permissions": {
+      "en": "It asks to use: %1$s",
+      "ko": "사용을 요청하는 기능: %1$s"
+    },
+    "ios_ext_confirm_sites": {
+      "en": "Sites it asks for: %1$s",
+      "ko": "접근을 요청하는 사이트: %1$s"
+    },
+    "ios_ext_confirm_no_sites": {
+      "en": "It asks for no sites.",
+      "ko": "사이트 접근은 요청하지 않아요."
+    },
+    "ios_ext_problems": {
+      "en": "Problems Sid found: %1$s",
+      "ko": "Sid가 찾은 문제: %1$s"
+    },
+    "ios_ext_allow_everywhere": {
+      "en": "Allow on every site it asks for",
+      "ko": "요청한 모든 사이트에서 허용"
+    },
+    "ios_ext_allow_chosen": {
+      "en": "Only on sites I choose",
+      "ko": "내가 고른 사이트에서만"
+    },
+    "ios_ext_all_sites": {
+      "en": "All sites it asks for",
+      "ko": "요청한 모든 사이트"
+    },
+    "ios_ext_some_sites": {
+      "en": "Sites I choose",
+      "ko": "내가 고른 사이트"
+    },
+    "ios_ext_version": {
+      "en": "Version %1$s",
+      "ko": "버전 %1$s"
+    },
+    "ios_ext_version_label": {
+      "en": "Version",
+      "ko": "버전"
+    },
+    "ios_ext_permissions": {
+      "en": "What it may use",
+      "ko": "사용할 수 있는 기능"
+    },
+    "ios_ext_site_access": {
+      "en": "Where it may act",
+      "ko": "작동할 수 있는 사이트"
+    },
+    "ios_ext_no_sites_yet": {
+      "en": "No sites yet. Open a site and turn the extension on for it in the page menu.",
+      "ko": "아직 허용한 사이트가 없어요. 사이트를 열고 페이지 메뉴에서 이 확장 프로그램을 켜세요."
+    },
+    "ios_ext_options": {
+      "en": "Extension's own settings",
+      "ko": "확장 프로그램 자체 설정"
+    },
+    "ios_ext_remove": {
+      "en": "Remove extension",
+      "ko": "확장 프로그램 삭제"
+    },
+    "ios_ext_remove_confirm": {
+      "en": "Remove “%1$s” and everything it saved?",
+      "ko": "“%1$s” 확장 프로그램과 저장한 데이터를 모두 삭제할까요?"
+    },
+    "ios_ext_on_site": {
+      "en": "On for this site",
+      "ko": "이 사이트에서 켜짐"
+    },
+    "ios_ext_off_site": {
+      "en": "Off for this site",
+      "ko": "이 사이트에서 꺼짐"
+    },
+    "ios_ext_allow_site": {
+      "en": "Allow on this site",
+      "ko": "이 사이트에서 허용"
+    },
+    "ios_ext_prompt_title": {
+      "en": "“%1$s” asks for more",
+      "ko": "“%1$s” 확장 프로그램이 권한을 더 요청해요"
+    },
+    "ios_ext_prompt_sites": {
+      "en": "Let it read and change: %1$s?",
+      "ko": "다음 사이트를 읽고 바꾸도록 허용할까요? %1$s"
+    },
+    "ios_ext_prompt_permissions": {
+      "en": "Let it use: %1$s?",
+      "ko": "다음 기능을 쓰도록 허용할까요? %1$s"
+    },
+    "ios_ext_dont_allow": {
+      "en": "Don’t Allow",
+      "ko": "허용 안 함"
+    }
+  },
+  "plurals": {
+    "ios_ext_sites_count": {
+      "en": {
+        "zero": "No sites yet",
+        "one": "%d site",
+        "other": "%d sites"
+      },
+      "ko": {
+        "other": "사이트 %d곳"
+      }
+    }
+  }
+}

@@ -79,6 +79,8 @@ final class BrowserStore: ObservableObject {
     private(set) lazy var input = InputTools(store: self)
     /// Pages watched for changes (`UI/PageWatch`).
     private(set) lazy var watch = PageWatch(store: self)
+    /// Web extensions, iOS 18.4 and later (`UI/Extensions`).
+    private(set) lazy var extensions = WebExtensions(store: self)
 
     init() {
         let support = Self.supportDirectory()
@@ -166,6 +168,7 @@ final class BrowserStore: ObservableObject {
     func makePage(id: UInt64, isPrivate: Bool, configuration: WKWebViewConfiguration?) -> PageController {
         let configuration = configuration ?? WebConfiguration.make(
             dataStore: dataStore(isPrivate: isPrivate), router: scriptRouter, cookieRules: tools.cookieRulesForNewPage)
+        if !isPrivate { extensions.attach(to: configuration) }
         let page = PageController(tabID: id, isPrivate: isPrivate, configuration: configuration, host: self)
         pages[id] = page
         return page

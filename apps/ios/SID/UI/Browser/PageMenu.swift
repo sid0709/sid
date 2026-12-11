@@ -119,6 +119,7 @@ private struct MenuBody: View {
             ReadingToolsMenuGroup(onPage: onPage)
             PageToolsMenuGroup(onPage: onPage)
             PageWatchMenuGroup(onPage: onPage)
+            ExtensionsMenuGroup(onPage: onPage)
             InputMenuGroup()
             SheetList { tabAndLibraryRows }
                 .padding(.top, 12)

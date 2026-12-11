@@ -7,6 +7,7 @@ struct SettingsExtraGroups: View {
         ReadingToolsSettingsGroup()
         PageToolsSettingsGroup()
         PageWatchSettingsGroup()
+        ExtensionsSettingsGroup()
         TabsSettingsGroup()
         VaultSettingsGroup()
     }
