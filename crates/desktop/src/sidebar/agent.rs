@@ -4,6 +4,7 @@ mod conduct;
 mod decisions;
 mod event;
 mod execution;
+mod guard;
 pub(crate) mod input;
 mod options;
 mod pictures;
@@ -118,8 +119,10 @@ impl Run {
                 let result = if window.cancelled.load(Ordering::Acquire) {
                     Err("Stopped.".into())
                 } else {
-                    job(&hub, goal, chat, &preferences, store, kit)
-                        .and_then(|job| conduct::conduct(job, &window))
+                    guard::guarded(|| {
+                        job(&hub, goal, chat, &preferences, store, kit)
+                            .and_then(|job| conduct::conduct(job, &window))
+                    })
                 };
                 let _ = window.events.send(Event::Finished(result));
             })

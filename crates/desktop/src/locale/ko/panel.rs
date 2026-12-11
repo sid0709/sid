@@ -220,6 +220,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "Sid의 요청에는 승인 버튼으로 답해 주세요."
         }
         "Sid’s connection to the task closed." => "작업과의 연결이 끊어졌습니다.",
+        "Sid hit a bug and stopped this task." => "Sid에서 오류가 발생해 이 작업을 중지했습니다.",
         "Stopped." => "중지했습니다.",
         "Stopped because the active tab changed." => "활성 탭이 바뀌어서 중지했습니다.",
         "Stopped because its tab closed." => "탭이 닫혀서 중지했습니다.",

@@ -109,7 +109,7 @@ impl Run {
                 let result = if window.cancelled.load(std::sync::atomic::Ordering::Acquire) {
                     Err("Stopped.".into())
                 } else {
-                    conduct::conduct_unattended(job, prepared, &window)
+                    super::guard::guarded(|| conduct::conduct_unattended(job, prepared, &window))
                 };
                 let _ = window.events.send(Event::Finished(result));
             })

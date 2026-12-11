@@ -180,7 +180,15 @@ impl BrowserWindow {
                     updated = true;
                 }
                 Some(Event::BrowserData(ask, reply)) => self.answer_browser_data(ask, reply),
-                Some(_) => unreachable!("browser events are handled by the run"),
+                // The run answers the browser's requests itself (`Run::dispatch`). An event that
+                // nothing here shows yet is logged: it is no reason to take the browser down.
+                Some(other) => engine_cef::diagnostic(
+                    "agent",
+                    &format!(
+                        "the agent panel does not show the run event {}",
+                        other.name()
+                    ),
+                ),
             }
         }
         if updated {

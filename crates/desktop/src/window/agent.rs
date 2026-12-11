@@ -369,7 +369,15 @@ impl BrowserWindow {
                 // already says what it is doing, and this must not abort the app.
                 Event::Status(_) => {}
                 Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply),
-                _ => unreachable!("browser events are handled by the run"),
+                // The run answers the browser's requests itself (`Run::dispatch`). An event that
+                // nothing here shows yet is logged: it is no reason to take the browser down.
+                other => engine_cef::diagnostic(
+                    "agent",
+                    &format!(
+                        "the Full Agent does not show the run event {}",
+                        other.name()
+                    ),
+                ),
             }
         }
     }

@@ -59,6 +59,46 @@ pub(crate) enum Event {
     Observed,
 }
 
+impl Event {
+    /// The event's name, for a line of the diagnostics log. Every kind is named here with no
+    /// catch-all, so whoever adds one is told by the compiler to name it, and to see who shows it.
+    pub(crate) fn name(&self) -> &'static str {
+        match self {
+            Self::Page(..) => "page",
+            Self::SessionFetch(..) => "session_fetch",
+            Self::SessionLogin(..) => "session_login",
+            Self::Navigate(..) => "navigate",
+            Self::Tabs(..) => "tabs",
+            Self::BrowserData(..) => "browser_data",
+            Self::TabState(..) => "tab_state",
+            Self::TabAction(..) => "tab_action",
+            Self::OpenResearch(..) => "open_research",
+            Self::ResearchPage(..) => "research_page",
+            Self::CloseResearch => "close_research",
+            Self::CursorWorld(..) => "cursor_world",
+            Self::Progress(..) => "progress",
+            Self::Status(..) => "status",
+            Self::Resources(..) => "resources",
+            Self::Plan(..) => "plan",
+            Self::Action(..) => "action",
+            Self::Question(..) => "question",
+            Self::Paused(..) => "paused",
+            Self::Awaiting(..) => "awaiting",
+            Self::Resumed => "resumed",
+            Self::Proposals(..) => "proposals",
+            Self::Fact(..) => "fact",
+            Self::Finished(..) => "finished",
+            Self::Picture(..) => "picture",
+            Self::Note(..) => "note",
+            Self::Draft(..) => "draft",
+            Self::TabChanged => "tab_changed",
+            Self::TabPreload(..) => "tab_preload",
+            Self::ResearchPreload(..) => "research_preload",
+            Self::Observed => "observed",
+        }
+    }
+}
+
 /// What a run's tool asks of the browser's own data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum DataAsk {
