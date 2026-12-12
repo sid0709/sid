@@ -186,7 +186,9 @@ def tool_problems(config):
     if not re.match(r"https?://", config.cef_dist) and not Path(config.cef_dist).is_dir():
         problems.append(f"SID_CEF_DIST is not a folder: {config.cef_dist}")
     try:
-        say(passkeys.describe(passkeys.from_env(os.environ, config.identity)))
+        profile = passkeys.from_env(os.environ, config.identity)
+        say(passkeys.describe(profile))
+        problems += passkeys.certificate_problems(profile, passkeys.identity_fingerprints(config.identity, found))
     except passkeys.PasskeyError as error:
         problems.append(str(error))
     return problems

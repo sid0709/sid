@@ -13,17 +13,24 @@ allows it is stopped by macOS as it starts, so this module adds the entitlement 
 The profile is checked before anything is signed: it must be for this App ID and the team of SID_SIGN_IDENTITY, grant
 the entitlement, and not have expired. Without the variable the build is what it always was; Chromium then offers a
 phone (the QR code) or a security key for passkeys.
+
+A profile also names the certificates that may sign the app (DeveloperCertificates, TN3125), and macOS refuses to open
+an app whose profile does not name its certificate. So a new Developer ID certificate, such as one in an organization's
+name after the team becomes an organization, means making the profile again; `release.py check` and the build's own
+verification both stop when the two do not match.
 """
 from __future__ import annotations
 
+import hashlib
 import plistlib
 import re
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 PASSKEY = "com.apple.developer.web-browser.public-key-credential"
 APPLICATION_IDENTIFIER = "com.apple.application-identifier"
@@ -44,9 +51,16 @@ class Profile:
     app_id: str
     entitlements: Dict[str, object] = field(default_factory=dict)
     expires: Optional[datetime] = None
+    # The SHA-1 of each certificate the profile lets sign the app, upper-case hex as `security find-identity` shows it.
+    certificates: Tuple[str, ...] = ()
 
 
 Decode = Callable[[Path], bytes]
+
+
+def fingerprint(certificate: bytes) -> str:
+    """The SHA-1 of a DER certificate, as `security find-identity` shows it."""
+    return hashlib.sha1(certificate).hexdigest().upper()
 
 
 def decode_with_security(path: Path) -> bytes:
@@ -73,6 +87,8 @@ def read_profile(path: Path, decode: Optional[Decode] = None) -> Profile:
         app_id=str(entitlements.get(APPLICATION_IDENTIFIER) or ""),
         entitlements=entitlements,
         expires=expires if isinstance(expires, datetime) else None,
+        certificates=tuple(fingerprint(bytes(certificate)) for certificate in data.get("DeveloperCertificates") or []
+                           if isinstance(certificate, (bytes, bytearray))),
     )
 
 
@@ -100,6 +116,39 @@ def problems(profile: Profile, identity: str, now: Optional[datetime] = None) ->
     if profile.expires is not None and profile.expires <= now:
         found.append(f"{profile.name} expired on {profile.expires:%Y-%m-%d}.")
     return found
+
+
+def identity_fingerprints(identity: str, listing: str) -> List[str]:
+    """The SHA-1 of the valid identity `identity` names (by name, or by its SHA-1) in `security find-identity -v`
+    output; empty when the listing does not have it (the caller says so on its own)."""
+    wanted = (identity or "").strip()
+    found = []
+    for line in listing.splitlines():
+        match = re.match(r'\s*\d+\)\s+([0-9A-Fa-f]{40})\s+"(.+)"', line)
+        if match and wanted and (match.group(2) == wanted or match.group(1).upper() == wanted.upper()):
+            found.append(match.group(1).upper())
+    return found
+
+
+def certificate_problems(profile: Optional[Profile], fingerprints: Sequence[str]) -> List[str]:
+    """Whether the certificate that signs the app (by its SHA-1) is one `profile` names. Nothing to say without a
+    profile, without the certificate, or for a profile that names none."""
+    if profile is None or not profile.certificates or not fingerprints:
+        return []
+    if set(fingerprints) & set(profile.certificates):
+        return []
+    return [f"{profile.name} was not made with the certificate that signs the app, and macOS would refuse to open it: "
+            "make the profile again with that Developer ID Application certificate selected (a new certificate, such "
+            "as one in an organization's name, needs a new profile), or sign with a certificate the profile names."]
+
+
+def signing_certificate(app: Path, run: Callable[[Sequence[str]], str]) -> Optional[bytes]:
+    """The certificate a signed app was signed with (DER), as codesign extracts it; None when there is none."""
+    with tempfile.TemporaryDirectory(prefix="sidcert") as folder:
+        prefix = Path(folder) / "certificate"
+        run(["codesign", "-d", f"--extract-certificates={prefix}", str(app)])
+        leaf = Path(f"{prefix}0")
+        return leaf.read_bytes() if leaf.is_file() else None
 
 
 def from_env(env: Mapping[str, str], identity: str, decode: Optional[Decode] = None) -> Optional[Profile]:

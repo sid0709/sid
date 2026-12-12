@@ -285,6 +285,10 @@ def verify_app(app: Path, settings: Settings, run: Run = default_run, say: Calla
         carried = passkeys.signed_entitlements(app, run)
         if carried.get(passkeys.PASSKEY) is not True or not (app / passkeys.EMBEDDED).is_file():
             raise SigningError("The app was to carry the passkey entitlement and its provisioning profile, but it does not.")
+        leaf = passkeys.signing_certificate(app, run)
+        mismatch = passkeys.certificate_problems(settings.profile, [passkeys.fingerprint(leaf)] if leaf else [])
+        if mismatch:
+            raise SigningError(mismatch[0])
         say(passkeys.describe(settings.profile))
     if not settings.signed:
         say("Gatekeeper: not checked (an ad-hoc build is not accepted by design; users follow README-FIRST.txt)")
