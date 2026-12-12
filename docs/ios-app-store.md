@@ -28,8 +28,13 @@ Decided by the owner on 2026-12-11: Sid for iPhone ships from the paid team **MK
      page for `com.apple.developer.web-browser.public-key-credential`, read 2026-12-11), so the Mac app's passkeys
      wait for an Organization account. The iPhone's default-browser entitlement, which brings the iPhone's passkeys,
      names no such condition (section 4);
-   - moving to an Organization account later (a company name as seller, needs a D-U-N-S number) means an app
-     transfer.
+   - the owner decided on 2026-12-11 to make MKYG9C684S an organization team for that entitlement (the steps, the
+     company it needs and the request's text: `docs/passkeys.md`, "Becoming an organization"). A conversion keeps the
+     Team ID (Apple Developer Support on the forums, thread 853310, October 2026), so `org.sid.browser`, the App
+     Store Connect record and the signing settings here stay as they are, with no app transfer; the seller becomes
+     the company's legal name. But one team reported that while its conversion was pending it could not upload builds
+     or publish, for weeks (thread 840600, August 2026). So send the iPhone app for review before the Account Holder
+     files the conversion, or plan for the wait.
 2. **The bundle id, and the free team's hold on it.** Xcode registered `org.sid.browser`, `.share` and `.widgets` as
    App IDs of the free team K4P3LXTCJ6 when it signed the development builds, and a bundle id belongs to one team only:
    while that lasts, the paid team is refused them ("An App ID with Identifier ... is not available"). A personal team
