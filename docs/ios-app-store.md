@@ -84,10 +84,14 @@ Xcode's Signing & Capabilities tab: Xcode writes a team picked there into the pr
 
   ```
   DEVELOPMENT_TEAM = K4P3LXTCJ6
-  SID_BUNDLE_ID = org.sid.browser.dev
+  SID_BUNDLE_ID[sdk=iphoneos*] = org.sid.browser.dev
   ```
 
-  A `Local.xcconfig` with the free team and no `SID_BUNDLE_ID` builds `org.sid.browser` and renews the hold.
+  `[sdk=iphoneos*]` limits the id to device builds: the simulator needs no profile, so simulator builds keep
+  `org.sid.browser` (and its data, and the `xcrun simctl launch booted org.sid.browser` lines in the code's comments).
+  A `Local.xcconfig` with the free team and no `SID_BUNDLE_ID` builds `org.sid.browser` for a device and renews the
+  hold. `tools/archive.sh` is not affected: it passes Common.xcconfig's team and id on the command line, and they win
+  over this file.
 
 `SID_CAPABILITIES` says what the team may sign (Common.xcconfig): `none` (a free team, no entitlements), `push`
 (Signing/Push.entitlements: send-tab pushes), `browser` (Signing/Browser.entitlements: push, the default browser and
