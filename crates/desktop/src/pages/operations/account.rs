@@ -69,6 +69,11 @@ impl State {
             }
         } else if action == "account-sync-now" && field("value") == "sync" {
             Operation::AccountSyncNow
+        } else if action == "account-sync-mode" {
+            let Some(everything) = sync_everything(field("value")) else {
+                return false;
+            };
+            Operation::AccountSyncEverything(everything)
         } else if let Some(key) = action.strip_prefix("account-sync-") {
             let Some(collection) = ::account::Collection::from_name(key) else {
                 return false;
@@ -94,5 +99,25 @@ impl State {
         self.operations.push(command);
         self.pending = true;
         true
+    }
+}
+
+/// The choice of Chrome's "Manage what you sync": "Sync everything" or "Customize sync".
+fn sync_everything(value: &str) -> Option<bool> {
+    match value {
+        "everything" => Some(true),
+        "customize" => Some(false),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_sync_mode_is_everything_or_customize_and_nothing_else() {
+        assert_eq!(super::sync_everything("everything"), Some(true));
+        assert_eq!(super::sync_everything("customize"), Some(false));
+        assert_eq!(super::sync_everything(""), None);
+        assert_eq!(super::sync_everything("on"), None);
     }
 }

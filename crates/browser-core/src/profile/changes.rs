@@ -43,6 +43,7 @@ impl Profile {
             site_preferences,
             preferences.account.server,
             preferences.account.alias_server,
+            preferences.account.sync_everything,
             preferences.account.sync,
             preferences.home_url,
             preferences.open_startup_pages,
@@ -169,9 +170,11 @@ mod tests {
         let previous: Profile = serde_json::from_str("{}").unwrap();
         assert!(previous.preferences.account.server.is_empty());
         assert!(previous.preferences.account.sync.is_empty());
+        assert!(!previous.preferences.account.sync_everything);
         let mut edited = previous.clone();
         edited.preferences.account.server = "https://sync.example".into();
         edited.preferences.account.alias_server = "https://aliases.example".into();
+        edited.preferences.account.sync_everything = true;
         edited.preferences.account.sync.insert("bookmarks".into());
         let mut stored = previous.clone();
         assert!(stored.apply_changes(&previous, &edited));

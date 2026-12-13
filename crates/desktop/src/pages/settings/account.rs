@@ -199,16 +199,36 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
     if view.email.is_none() {
         return String::new();
     }
-    let mut rows = String::new();
+    // Chrome's "Manage what you sync": while everything syncs, the switches only show it.
+    let mode = if choices.sync_everything {
+        "everything"
+    } else {
+        "customize"
+    };
+    let modes = [
+        ("everything", "Sync everything"),
+        ("customize", "Customize sync"),
+    ];
+    let manage = "Manage what you sync";
+    let mut rows = row(
+        manage,
+        "",
+        &segment("account-sync-mode", BACK, manage, &modes, mode, false),
+    );
     for &(collection, label) in crate::app::account::sync::CHOICES {
         let key = format!("account-sync-{}", collection.name());
-        let enabled = choices.sync.contains(collection.name());
+        let enabled = choices.syncs(collection.name());
         let detail = if collection == account::Collection::Passwords {
             "When enabled, saved passwords and their verification codes sync to your signed-in devices."
         } else {
             ""
         };
-        rows.push_str(&row(label, detail, &switch(&key, BACK, label, enabled)));
+        let control = if choices.sync_everything {
+            locked_switch(label, enabled)
+        } else {
+            switch(&key, BACK, label, enabled)
+        };
+        rows.push_str(&row(label, detail, &control));
     }
     let status = if view.syncing {
         Text::Words("Syncing…")
@@ -217,7 +237,7 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
     } else {
         Text::Words("No sync has completed yet.")
     };
-    let sync_now = if choices.sync.is_empty() || view.syncing {
+    let sync_now = if !choices.syncs_anything() || view.syncing {
         String::new()
     } else {
         submit("account-sync-now", "sync", BACK, "Sync now")
@@ -226,7 +246,7 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
     if let Some(error) = view.sync_error.as_ref() {
         rows.push_str(&row("Last sync error", failure(error), ""));
     }
-    if choices.sync.contains("extensions") {
+    if choices.syncs("extensions") {
         for id in &view.extensions_to_install {
             let href = format!("https://chromewebstore.google.com/detail/{id}");
             rows.push_str(&row_link(
@@ -236,7 +256,7 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
             ));
         }
     }
-    if choices.sync.contains("tabs") && !view.other_tabs.is_empty() {
+    if choices.syncs("tabs") && !view.other_tabs.is_empty() {
         let mut devices = String::new();
         for device in &view.other_tabs {
             let mut items = row(
@@ -271,7 +291,7 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
     }
     group(
         "Encrypted sync",
-        "Choose what Sid shares with your signed-in devices. All collections start off.",
+        "Choose what Sid shares with your signed-in devices. It is encrypted on this device before it syncs.",
         &rows,
     )
 }
@@ -423,9 +443,35 @@ mod tests {
         let (english, _) = crate::locale::testing::drawn_in(false, || page(&snap));
         let (korean, missing) = crate::locale::testing::drawn_in(true, || page(&snap));
         assert!(missing.is_empty(), "missing Korean for {missing:?}");
-        assert!(english.contains("Encrypted sync"));
-        assert!(korean.contains("암호화된 동기화"));
+        assert!(english.contains("Encrypted sync") && english.contains("Customize sync"));
+        assert!(korean.contains("암호화된 동기화") && korean.contains("동기화할 항목 관리"));
         assert!(korean.contains("tester@example.org") && korean.contains("Laptop"));
+    }
+
+    #[test]
+    fn sync_everything_locks_every_switch_on_and_customize_frees_them() {
+        let view = View {
+            email: Some("tester@example.org".into()),
+            ..View::default()
+        };
+        let mut choices = browser_core::AccountPreferences::default();
+        crate::app::account::sync::choose_everything(&mut choices, true);
+        let html = sync_controls(&view, &choices);
+        let count = crate::app::account::sync::CHOICES.len();
+        assert!(html.contains(r#"value="everything" aria-pressed="true""#));
+        assert_eq!(
+            html.matches(r#"aria-checked="true" disabled"#).count(),
+            count
+        );
+        assert!(!html.contains("account-sync-passwords"));
+
+        crate::app::account::sync::choose_everything(&mut choices, false);
+        choices.sync.remove("passwords");
+        let html = sync_controls(&view, &choices);
+        assert!(html.contains(r#"value="customize" aria-pressed="true""#));
+        assert_eq!(html.matches(" disabled").count(), 0);
+        assert!(html.contains("account-sync-passwords?back=account"));
+        assert_eq!(html.matches(r#"aria-checked="true""#).count(), count - 1);
     }
 
     #[test]

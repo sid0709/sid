@@ -21,7 +21,7 @@ use account::{
         Schema, TabsRecord,
     },
 };
-use browser_core::{HISTORY_LIMIT, Link, Profile};
+use browser_core::{AccountPreferences, HISTORY_LIMIT, Link, Profile};
 pub(crate) use profile_sync::{title, web_url};
 use serde::{Deserialize, Serialize};
 
@@ -31,16 +31,28 @@ use links::{history, reading_list, visit_records};
 pub(crate) use tabs::capture_window;
 use tabs::{tab_windows, tabs_record};
 
+/// The collections a person can sync, in the order of Chrome's "Customize sync".
 pub(crate) const CHOICES: &[(Collection, &str)] = &[
     (Collection::Bookmarks, "Bookmarks"),
+    (Collection::Extensions, "Extensions"),
     (Collection::History, "History"),
+    (Collection::Settings, "Settings"),
+    (Collection::ReadingList, "Reading list"),
+    (Collection::Tabs, "Open tabs"),
     (Collection::Passwords, "Passwords"),
     (Collection::Autofill, "Addresses"),
-    (Collection::Tabs, "Open tabs"),
-    (Collection::Settings, "Settings"),
-    (Collection::Extensions, "Extensions"),
-    (Collection::ReadingList, "Reading list"),
 ];
+
+/// Chrome's two ways to choose: "Sync everything", which a sign-in turns on, and "Customize
+/// sync". Either way every collection's switch is on afterwards, as everything synced until then
+/// (and a Sid that does not know `sync_everything` reads the same choice from the list).
+pub(crate) fn choose_everything(choices: &mut AccountPreferences, everything: bool) {
+    choices.sync_everything = everything;
+    choices.sync = CHOICES
+        .iter()
+        .map(|(collection, _)| collection.name().to_owned())
+        .collect();
+}
 
 pub(crate) struct Input {
     pub(crate) device: String,
@@ -115,7 +127,7 @@ impl Output {
     pub(crate) fn apply(&self, profile: &mut Profile) -> Applied {
         let mut changes = BTreeMap::new();
         for (&collection, records) in &self.incoming {
-            if !profile.preferences.account.sync.contains(collection.name()) {
+            if !profile.preferences.account.syncs(collection.name()) {
                 continue;
             }
             match collection {
@@ -185,14 +197,7 @@ pub(super) fn run(
             }
             _ => true,
         })
-        .filter(|collection| {
-            input
-                .profile
-                .preferences
-                .account
-                .sync
-                .contains(collection.name())
-        })
+        .filter(|collection| input.profile.preferences.account.syncs(collection.name()))
         .collect();
 
     for &collection in &enabled {

@@ -18,6 +18,7 @@
 .switch[aria-checked="true"] { background: var(--accent-strong); }
 .switch[aria-checked="true"]::after { transform: translateX(16px); }
 .switch, .switch::after { transition: background-color .15s, transform .15s; }
+.switch:disabled { opacity: .45; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 .form-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .row .form-controls { justify-content: flex-end; }

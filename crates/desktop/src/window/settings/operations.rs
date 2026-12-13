@@ -39,6 +39,9 @@ impl BrowserWindow {
                 Operation::AccountSyncChoice(collection, on) => {
                     self.set_account_sync(collection, on)
                 }
+                Operation::AccountSyncEverything(everything) => {
+                    self.set_account_sync_everything(everything)
+                }
                 Operation::Transfer(transfer) => self.transfer_profile(transfer, window, cx),
                 Operation::ImportAgentFile { skill } => self.import_agent_file(skill, window, cx),
                 Operation::ViewNote(id) => self.view_saved_note(id, window, cx),

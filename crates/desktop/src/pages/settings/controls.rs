@@ -76,6 +76,14 @@ pub(super) fn switch<'a>(key: &str, back: &str, label: impl IntoText<'a>, enable
     )
 }
 
+/// A switch that shows a choice made elsewhere and cannot be pressed.
+pub(super) fn locked_switch<'a>(label: impl IntoText<'a>, enabled: bool) -> String {
+    format!(
+        r#"<button class="switch" role="switch" type="button" aria-label="{}" aria-checked="{enabled}" disabled></button>"#,
+        label.into_text().html(),
+    )
+}
+
 pub(super) fn submit<'a>(key: &str, value: &str, back: &str, label: impl IntoText<'a>) -> String {
     format!(
         r#"<form class="inline-form" method="post" action="{}"><!--sid-form-token--><button class="button" type="submit" name="value" value="{value}">{}</button></form>"#,

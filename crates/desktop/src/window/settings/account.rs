@@ -53,8 +53,10 @@ impl BrowserWindow {
         };
         if account.send(command) {
             if let Some(server) = server {
-                self.profile.preferences.account.server = server;
-                self.profile.preferences.account.sync.clear();
+                let choices = &mut self.profile.preferences.account;
+                choices.server = server;
+                // As in Chrome, a sign-in syncs everything until the person customizes it.
+                sync::choose_everything(choices, true);
                 self.save_profile();
             }
         } else {
@@ -73,7 +75,7 @@ impl BrowserWindow {
         let (Some(account), Some(profile_id)) = (&self.account, self.profile_id) else {
             return;
         };
-        if self.profile.preferences.account.sync.is_empty() {
+        if !self.profile.preferences.account.syncs_anything() {
             return;
         }
         let Some(device) = self
@@ -85,8 +87,8 @@ impl BrowserWindow {
         let current_window = window.window_handle().window_id();
         let Some(mut pending) = account.begin_sync(
             || {
-                let enabled = &self.profile.preferences.account.sync;
-                let windows = if enabled.contains("tabs") {
+                let enabled = &self.profile.preferences.account;
+                let windows = if enabled.syncs("tabs") {
                     let mut windows = vec![sync::capture_window(&self.tabs)];
                     windows.extend(crate::app::other_profile_tabs(
                         profile_id,
@@ -97,7 +99,7 @@ impl BrowserWindow {
                 } else {
                     Vec::new()
                 };
-                let extension_ids = if enabled.contains("extensions") {
+                let extension_ids = if enabled.syncs("extensions") {
                     self.extension_bar
                         .all()
                         .iter()
@@ -146,7 +148,8 @@ impl BrowserWindow {
     }
 
     pub(super) fn set_account_sync(&mut self, collection: ::account::Collection, on: bool) {
-        if self.signed_in_account().is_none() {
+        // While everything syncs, the switches only show it, as in Chrome.
+        if self.signed_in_account().is_none() || self.profile.preferences.account.sync_everything {
             return;
         }
         let choices = &mut self.profile.preferences.account.sync;
@@ -155,6 +158,18 @@ impl BrowserWindow {
         } else {
             choices.remove(collection.name());
         }
+        self.save_profile();
+        self.refresh_settings_page();
+    }
+
+    /// "Sync everything" or "Customize sync".
+    pub(super) fn set_account_sync_everything(&mut self, everything: bool) {
+        if self.signed_in_account().is_none()
+            || self.profile.preferences.account.sync_everything == everything
+        {
+            return;
+        }
+        sync::choose_everything(&mut self.profile.preferences.account, everything);
         self.save_profile();
         self.refresh_settings_page();
     }

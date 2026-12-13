@@ -55,6 +55,8 @@ pub(crate) enum Operation {
     AccountReceivedTab(String, bool),
     AccountOpenDeviceTabs(String),
     AccountSyncChoice(::account::Collection, bool),
+    /// Chrome's "Sync everything" (true) or "Customize sync" (false).
+    AccountSyncEverything(bool),
     ChooseDownloads,
     RevealDownloads,
     ClearHistory(Option<u64>),

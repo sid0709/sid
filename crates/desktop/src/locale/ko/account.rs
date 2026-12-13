@@ -104,9 +104,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Open tabs" => "열린 탭",
         "Passwords" => "비밀번호",
         "Encrypted sync" => "암호화된 동기화",
-        "Choose what Sid shares with your signed-in devices. All collections start off." => {
-            "로그인한 기기와 공유할 데이터를 선택하세요. 모든 항목은 기본적으로 꺼져 있습니다."
+        "Choose what Sid shares with your signed-in devices. It is encrypted on this device before it syncs." => {
+            "로그인한 기기와 공유할 데이터를 선택하세요. 데이터는 이 기기에서 암호화된 뒤 동기화됩니다."
         }
+        "Manage what you sync" => "동기화할 항목 관리",
+        "Sync everything" => "모두 동기화",
+        "Customize sync" => "동기화 맞춤설정",
         "Syncing…" => "동기화 중…",
         "Last synced {}" => "마지막 동기화 {}",
         "No sync has completed yet." => "아직 완료된 동기화가 없습니다.",
