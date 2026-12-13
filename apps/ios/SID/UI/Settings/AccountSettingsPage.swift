@@ -10,6 +10,7 @@ struct AccountSettingsPage: View {
     let onLibraryChange: () -> Void
     let open: (String) -> Void
     @State private var deleting = false
+    @State private var deletingWithGoogle = false
     @State private var deletePassword = ""
 
     var body: some View {
@@ -17,14 +18,7 @@ struct AccountSettingsPage: View {
             if let email = account.view.email {
                 signedIn(email)
             } else {
-                AccountSignInForm(defaultServer: account.view.server ?? AccountController.defaultServer, busy: account.busy) {
-                    mode, server, email, password, recovery, invite in
-                    Task {
-                        await account.authenticate(
-                            mode: mode, server: server, email: email, password: password, recovery: recovery, invite: invite
-                        )
-                    }
-                }
+                signedOut
             }
             if let failure = account.failure { SettingsNote(failure, color: sid.danger) }
             if account.view.email == nil, let notice = account.notice { SettingsNote(notice) }
@@ -40,6 +34,44 @@ struct AccountSettingsPage: View {
             Button(t("common_cancel"), role: .cancel) { deletePassword = "" }
         } message: {
             Text(verbatim: t("ios_account_delete_body"))
+        }
+        .alert(t("ios_account_delete_title"), isPresented: $deletingWithGoogle) {
+            Button(t("ios_google_delete"), role: .destructive) {
+                Task {
+                    if await account.google.deleteAccount() { account.left(notice: t("ios_account_deleted")) }
+                }
+            }
+            Button(t("common_cancel"), role: .cancel) {}
+        } message: {
+            Text(verbatim: t("ios_google_delete_body"))
+        }
+    }
+
+    /// Google first when this build can sign in with it; the email and password form under it, and alone while a
+    /// Google sign-in waits for the person.
+    private var signedOut: some View {
+        let defaultServer = account.view.server ?? AccountController.defaultServer
+        return SignedOutAccount(google: account.google, server: defaultServer) {
+            AccountSignInForm(defaultServer: defaultServer, busy: account.busy || account.google.busy) {
+                mode, server, email, password, recovery, invite in
+                Task {
+                    await account.authenticate(
+                        mode: mode, server: server, email: email, password: password, recovery: recovery, invite: invite
+                    )
+                }
+            }
+        }
+    }
+
+    /// An account with a password proves its owner with it; one made with Google, with a fresh Google sign-in.
+    private func askToDelete() {
+        Task {
+            let methods = await account.google.signInMethods()
+            if methods?.password == false, AccountGoogle.available {
+                deletingWithGoogle = true
+            } else {
+                deleting = true
+            }
         }
     }
 
@@ -89,7 +121,7 @@ struct AccountSettingsPage: View {
                 )
                 SettingsRow(
                     title: t("ios_account_delete"), icon: "trash", iconTint: sid.danger, enabled: enabled,
-                    onClick: { deleting = true }
+                    onClick: askToDelete
                 )
             }
         }
@@ -129,6 +161,18 @@ struct AccountSettingsPage: View {
                 }
             }
         )
+    }
+}
+
+/// The signed-out page follows the Google sign-in: the password form hides while Google's waits for the person.
+private struct SignedOutAccount<Form: View>: View {
+    @ObservedObject var google: AccountGoogle
+    let server: String
+    @ViewBuilder let form: () -> Form
+
+    var body: some View {
+        if AccountGoogle.available { AccountGoogleSection(google: google, server: server) }
+        if google.state == .idle { form() }
     }
 }
 

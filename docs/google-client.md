@@ -55,3 +55,23 @@ account server's nonce. Only the ID token is used, handed to the account server 
 
 Without the pair, the button does not show and Sid signs in with an email and a password as before.
 
+
+### On iPhone and iPad (a third client)
+
+The iPhone app's Settings > Sid Account offers **Continue with Google** too (`apps/ios/SID/Store/AccountGoogle.swift`,
+`crates/mobile-bridge/src/sync/account_client/google.rs`). Google's page opens in `ASWebAuthenticationSession`; the
+address carries PKCE and the account server's nonce, and Google sends the person back to the client's own scheme
+(`com.googleusercontent.apps.<id>:/oauth2redirect`), which the session catches without an Info.plist entry. An iOS
+client has no secret.
+
+1. In the same project as the web client (the one whose consent screen is published for sign-in), Clients > Create
+   client > **iOS**, bundle id `org.sid.browser`. Keep its id.
+2. The id goes into `SID_GOOGLE_IOS_CLIENT_ID` in `apps/ios/Common.xcconfig` (a public value, like `SID_SERVER_URL`), and
+   into the account server's `SID_OIDC_GOOGLE_CLIENT_IDS`, comma-separated with the others.
+3. Without it the button does not show, as on the Mac.
+
+A new iPhone gets the account key the way a Mac does: another device of the account opens the request and the person
+compares the six digits on both, or types the recovery key or the account's password. The iPhone answers other
+devices' requests and a deletion asked for on the website with sheets over the browser, after Face ID; an account made
+with Google is deleted in the app after a fresh Google sign-in (Apple asks that an account made in an app can be
+deleted in it).

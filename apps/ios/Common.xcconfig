@@ -12,6 +12,9 @@ SID_BUNDLE_ID = org.sid.browser
 // The account server the sign-in form offers until another is typed (Info.plist SIDServerURL). The $() keeps the two
 // slashes from starting a comment; Local.xcconfig or the command line may set another, or none.
 SID_SERVER_URL = https:/$()/browser.acornapply.com
+// Sid's iOS OAuth client in Google Cloud (bundle id org.sid.browser), for "Continue with Google" in Settings > Sid
+// Account. A public value; the account server lists it in SID_OIDC_GOOGLE_CLIENT_IDS. Empty: the button hides.
+SID_GOOGLE_IOS_CLIENT_ID =
 // What the signing team may sign into the app (Build.xcconfig picks the entitlements file by it, Info.plist tells the app
 // as SIDCapabilities; see README, "Signing and capabilities"):
 //   none     a free personal team: no entitlements (the default, so that any team can build);
@@ -20,8 +23,8 @@ SID_SERVER_URL = https:/$()/browser.acornapply.com
 //            browser and use passkeys.
 SID_CAPABILITIES = none
 
-MARKETING_VERSION = 1.39.0
-CURRENT_PROJECT_VERSION = 190
+MARKETING_VERSION = 1.40.0
+CURRENT_PROJECT_VERSION = 191
 SDKROOT = iphoneos
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 IPHONEOS_DEPLOYMENT_TARGET = 17.0

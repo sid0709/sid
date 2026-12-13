@@ -1,0 +1,123 @@
+import SwiftUI
+
+/// The account's questions for this device, over everything like the other prompts: another device asks for the
+/// account key (show the code, compare it, approve after Face ID), and a deletion asked for on the website waits for this
+/// device's yes. Each is a sheet while `AccountApprovals` holds it.
+struct AccountPrompts: View {
+    @EnvironmentObject private var store: BrowserStore
+
+    var body: some View {
+        AccountPromptsBody(approvals: store.account.approvals)
+    }
+}
+
+private struct AccountPromptsBody: View {
+    @ObservedObject var approvals: AccountApprovals
+
+    var body: some View {
+        ZStack {
+            if let request = approvals.request {
+                JoinRequestSheet(approvals: approvals, request: request).id(request.id)
+            } else if let deletion = approvals.deletion {
+                DeletionRequestSheet(approvals: approvals).id(deletion.id)
+            }
+        }
+    }
+}
+
+/// "Kim's iPhone asks to join your Sid account": show the code (then compare it), or refuse. Closing the sheet puts the
+/// question off: another device of the account can still answer it.
+private struct JoinRequestSheet: View {
+    @Environment(\.sid) private var sid
+    @ObservedObject var approvals: AccountApprovals
+    let request: AccountApprovals.Request
+
+    var body: some View {
+        SidSheet(onDismiss: { approvals.later() }, label: t("ios_join_title")) {
+            AccountSheetBody {
+                SheetText(t("ios_join_title"), size: 20, weight: 700, spacing: -0.02)
+                    .accessibilityAddTraits(.isHeader)
+                SheetText(message, size: 14, color: sid.muted, lineHeight: 1.55)
+                if case let .compare(code) = request.step {
+                    AccountCode(code: code)
+                }
+                if let failure = approvals.failure {
+                    SheetText(failure, size: 14, color: sid.danger, lineHeight: 1.55)
+                }
+            } buttons: {
+                switch request.step {
+                case .asked:
+                    SheetButton(t("ios_join_show_code"), kind: .primary) { Task { await approvals.open() } }
+                    SheetButton(t("ios_join_deny")) { Task { await approvals.deny() } }
+                case .opening:
+                    SheetButton(t("ios_join_deny")) { Task { await approvals.deny() } }
+                case .compare:
+                    SheetButton(t("ios_join_codes_match"), kind: .primary) { Task { await approvals.grant() } }
+                    SheetButton(t("ios_join_codes_differ")) { Task { await approvals.deny() } }
+                }
+            }
+        }
+    }
+
+    private var message: String {
+        switch request.step {
+        case .asked: t("ios_join_message", request.deviceName)
+        case .opening: t("ios_join_opening", request.deviceName)
+        case .compare: t("ios_join_compare", request.deviceName)
+        }
+    }
+}
+
+/// "Delete your Sid account?": someone signed in with Google on the website asked for it. Keep the account, or delete it
+/// after Face ID. Closing the sheet puts it off until the next check.
+private struct DeletionRequestSheet: View {
+    @Environment(\.sid) private var sid
+    @ObservedObject var approvals: AccountApprovals
+
+    var body: some View {
+        SidSheet(onDismiss: { approvals.deletionLater() }, label: t("ios_delete_request_title")) {
+            AccountSheetBody {
+                SheetText(t("ios_delete_request_title"), size: 20, weight: 700, spacing: -0.02)
+                    .accessibilityAddTraits(.isHeader)
+                SheetText(t("ios_delete_request_message"), size: 14, color: sid.muted, lineHeight: 1.55)
+                if let failure = approvals.failure {
+                    SheetText(failure, size: 14, color: sid.danger, lineHeight: 1.55)
+                }
+            } buttons: {
+                SheetButton(t("ios_delete_request_keep"), kind: .primary) { Task { await approvals.keepAccount() } }
+                SheetButton(t("ios_delete_request_delete"), kind: .danger) { Task { await approvals.deleteAccount() } }
+            }
+        }
+    }
+}
+
+/// The words of an account sheet over its buttons, spaced as the confirm sheets are.
+private struct AccountSheetBody<Words: View, Buttons: View>: View {
+    @ViewBuilder let words: () -> Words
+    @ViewBuilder let buttons: () -> Buttons
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) { words() }
+            .padding(EdgeInsets(top: 4, leading: 4, bottom: 6, trailing: 4))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 10) { buttons() }
+            .padding(.top, 16)
+    }
+}
+
+/// Six digits to compare between two devices, in two groups of three.
+struct AccountCode: View {
+    @Environment(\.sid) private var sid
+    let code: String
+
+    var body: some View {
+        let digits = Array(code)
+        let shown = digits.count == 6 ? String(digits[0..<3]) + " " + String(digits[3...]) : code
+        Text(verbatim: shown)
+            .font(.system(size: 34, weight: .semibold, design: .monospaced))
+            .foregroundStyle(sid.ink)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .accessibilityLabel(Text(verbatim: digits.map(String.init).joined(separator: " ")))
+    }
+}

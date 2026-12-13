@@ -2,10 +2,15 @@
 //! networking and credential storage. Every public method that can block is documented here.
 
 mod api;
+mod approvals;
+mod google;
 mod internals;
+mod joining;
 mod library;
 mod platform;
 mod provider;
+#[cfg(test)]
+mod provider_tests;
 
 use std::{
     collections::HashMap,
@@ -28,8 +33,8 @@ use zeroize::Zeroizing;
 
 use super::{MobileDevice, MobileRemoteTab, SyncError, SyncProvider, sync_enabled};
 use platform::{
-    PlatformTransport, error, invite_code, lock, now_ms, push_token, safe_title, server_address,
-    valid_page,
+    PlatformTransport, error, failed, invite_code, lock, now_ms, push_token, safe_title,
+    server_address, valid_page,
 };
 
 #[derive(uniffi::Record)]
@@ -99,6 +104,12 @@ pub struct MobileAccount {
     session: Mutex<Option<Device>>,
     projection: Mutex<Projection>,
     credential_failed: Arc<AtomicBool>,
+    /// A Google sign-in between `google_begin` and `google_finish`.
+    google: Mutex<Option<google::GoogleAttempt>>,
+    /// What a provider sign-in left to do: the offer to make an account, or the wait for the key.
+    flow: Mutex<joining::Flow>,
+    /// Other devices' requests this device is answering, by request id.
+    approvals: Mutex<HashMap<String, account::Approval>>,
 }
 
 #[derive(Default)]

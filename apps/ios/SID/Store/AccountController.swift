@@ -40,6 +40,9 @@ final class AccountController: ObservableObject {
     @Published var notice: String?
     @Published var shareTabs: Bool
     @Published var notifications: Bool
+    /// Signing in with Google, and what this device answers for the account (other devices' requests, deletions).
+    let google: AccountGoogle
+    let approvals: AccountApprovals
 
     /// The account server the form offers until one is typed: the build's `SID_SERVER_URL` (Common.xcconfig, the hosted
     /// server the Mac's release offers too), or nothing.
@@ -76,6 +79,8 @@ final class AccountController: ObservableObject {
         http = AccountHTTP()
         account = MobileAccount(transport: http, secrets: AccountKeychain(), deviceName: device, platform: "ios")
         sync.setAccount(account: account)
+        google = AccountGoogle(account: account)
+        approvals = AccountApprovals(account: account)
         view = account.view()
         shareTabs = UserDefaults.standard.bool(forKey: "sid.account.syncTabs")
         libraryCollections = Set(
@@ -85,6 +90,8 @@ final class AccountController: ObservableObject {
         notifications = UserDefaults.standard.bool(forKey: "sid.account.notifications")
         AccountPush.shared.attach(self)
         observeNotificationTaps()
+        google.onSignedIn = { [weak self] key in await self?.signedIn(recoveryKey: key) }
+        approvals.onDeleted = { [weak self] in self?.left(notice: t("ios_account_deleted")) }
     }
 
     func start(
@@ -101,6 +108,7 @@ final class AccountController: ObservableObject {
                     await self.resume()
                     await self.foregroundRefresh()
                     self.startEventsIfSignedIn()
+                    if self.view.email != nil { await self.approvals.check() }
                 }
                 try? await Task.sleep(for: .seconds(30))
             }
@@ -144,7 +152,10 @@ final class AccountController: ObservableObject {
                     let request = try await Task.detached { try account.eventRequest(refresh: refresh) }.value
                     try Task.checkCancellation()
                     guard self.foreground?.tabs() != nil else { return }
-                    try await self.http.events(request) { [weak self] in await self?.foregroundRefresh() }
+                    try await self.http.events(request) { [weak self] kind in
+                        // The account's own events ask this device something; the others are data to fetch.
+                        if kind == .account { await self?.approvals.check() } else { await self?.foregroundRefresh() }
+                    }
                     refreshToken = false
                 } catch AccountHTTP.EventError.authorization {
                     refreshToken = !refresh
@@ -200,18 +211,27 @@ final class AccountController: ObservableObject {
                     return nil as String?
                 }
             }.value
-            shareTabs = false
-            libraryCollections = []
-            UserDefaults.standard.removeObject(forKey: "sid.account.syncLibrary")
-            UserDefaults.standard.set(false, forKey: "sid.account.syncTabs")
-            recoveryKey = key
-            view = account.view()
-            startEventsIfSignedIn()
-            updatePush()
-            await refresh(tabs: [], inboxOnly: true)
+            await signedIn(recoveryKey: key)
         } catch {
             failure = Self.message(error)
         }
+    }
+
+    /// This device holds the account now (a password, a Google sign-in, another device's yes or the recovery key).
+    func signedIn(recoveryKey key: String?) async {
+        shareTabs = false
+        libraryCollections = []
+        UserDefaults.standard.removeObject(forKey: "sid.account.syncLibrary")
+        UserDefaults.standard.set(false, forKey: "sid.account.syncTabs")
+        recoveryKey = key
+        failure = nil
+        notice = nil
+        loaded = true
+        view = account.view()
+        startEventsIfSignedIn()
+        updatePush()
+        await refresh(tabs: [], inboxOnly: true)
+        await approvals.check()
     }
 
     func signOut() async {
@@ -246,12 +266,7 @@ final class AccountController: ObservableObject {
         let account = self.account
         do {
             try await Task.detached { try account.deleteAccount(password: password) }.value
-            inbox = []
-            remember(announced: [])
-            recoveryKey = nil
-            UserDefaults.standard.removeObject(forKey: Self.pushSentKey)
-            view = account.view()
-            notice = t("ios_account_deleted")
+            left(notice: t("ios_account_deleted"))
             return true
         } catch {
             failure = Self.message(error)
@@ -259,6 +274,18 @@ final class AccountController: ObservableObject {
             startEventsIfSignedIn()
             return false
         }
+    }
+
+    /// The account is gone from this device (deleted here or from a confirmation): what was shown of it goes.
+    func left(notice: String?) {
+        stopEvents()
+        inbox = []
+        remember(announced: [])
+        recoveryKey = nil
+        UserDefaults.standard.removeObject(forKey: Self.pushSentKey)
+        approvals.reset()
+        view = account.view()
+        self.notice = notice
     }
 
     func refresh(tabs: [MobileOpenTab], inboxOnly: Bool = false, reportError: Bool = false) async {

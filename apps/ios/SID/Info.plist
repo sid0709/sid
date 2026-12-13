@@ -11,6 +11,8 @@
     </array>
     <key>SIDServerURL</key>
     <string>$(SID_SERVER_URL)</string>
+    <key>SIDGoogleClientID</key>
+    <string>$(SID_GOOGLE_IOS_CLIENT_ID)</string>
     <key>SIDCapabilities</key>
     <string>$(SID_CAPABILITIES)</string>
     <key>ITSAppUsesNonExemptEncryption</key>

@@ -18,6 +18,10 @@ sync = []
 
 [dependencies]
 account = { path = "../account", default-features = false }
+# The Google sign-in of the iPhone app (PKCE): the same versions the account crate uses.
+base64 = "0.22"
+getrandom = "0.4"
+sha2 = "0.11"
 zeroize = "1"
 adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "content-blocking"] }
 browser-core.workspace = true

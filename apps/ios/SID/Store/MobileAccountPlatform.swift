@@ -50,7 +50,9 @@ final class AccountHTTP: NSObject, MobileAccountTransport, URLSessionTaskDelegat
         case unavailable
     }
 
-    func events(_ request: MobileAccountEventRequest, nudge: @MainActor @Sendable () async -> Void) async throws {
+    func events(
+        _ request: MobileAccountEventRequest, nudge: @MainActor @Sendable (AccountEventKind) async -> Void
+    ) async throws {
         guard let url = URL(string: request.url) else { throw EventError.unavailable }
         var call = URLRequest(
             url: url, cachePolicy: .reloadIgnoringLocalCacheData,
@@ -70,9 +72,9 @@ final class AccountHTTP: NSObject, MobileAccountTransport, URLSessionTaskDelegat
         for try await byte in bytes {
             try Task.checkCancellation()
             if byte == 10 {
-                let changed = event.accept(String(decoding: line, as: UTF8.self))
+                let kind = event.accept(String(decoding: line, as: UTF8.self))
                 line.removeAll(keepingCapacity: true)
-                if changed { await nudge() }
+                if let kind { await nudge(kind) }
             } else {
                 guard line.count < 64 * 1024 else { throw EventError.unavailable }
                 line.append(byte)
@@ -91,20 +93,32 @@ final class AccountHTTP: NSObject, MobileAccountTransport, URLSessionTaskDelegat
     }
 }
 
+/// What an event of the account's stream asks of the app: data to fetch, or a question for this device (another
+/// device's request for the key, a deletion asked for on the website).
+enum AccountEventKind: Sendable {
+    case data
+    case account
+}
+
 struct AccountEventFrame {
     private var name: String?
 
-    mutating func accept(_ line: String) -> Bool {
+    /// The kind of the event a blank line ends, when it is one the app acts on.
+    mutating func accept(_ line: String) -> AccountEventKind? {
         let line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
         if line.isEmpty {
             let event = name
             name = nil
-            return event == "ready" || event == "resync" || event == "sync" || event == "inbox"
+            switch event {
+            case "ready", "resync", "sync", "inbox": return .data
+            case "join", "join-update", "deletion": return .account
+            default: return nil
+            }
         }
         if line.hasPrefix("event:") {
             name = line.dropFirst(6).trimmingCharacters(in: .whitespaces)
         }
-        return false
+        return nil
     }
 }
 

@@ -131,8 +131,8 @@
       "ko": "음성 검색에서 말한 내용을 검색어로 바꿉니다."
     },
     "NSFaceIDUsageDescription": {
-      "en": "Sid uses Face ID to open locked private tabs and to fill in saved passwords, addresses and cards.",
-      "ko": "잠긴 비공개 탭을 열고 저장된 비밀번호, 주소, 카드를 입력할 때 Face ID를 사용합니다."
+      "en": "Sid uses Face ID to open locked private tabs, to fill in saved passwords, addresses and cards, and to approve a new device or delete your Sid account.",
+      "ko": "잠긴 비공개 탭을 열고, 저장된 비밀번호·주소·카드를 입력하고, 새 기기를 승인하거나 Sid 계정을 삭제할 때 Face ID를 사용합니다."
     },
     "NSLocationWhenInUseUsageDescription": {
       "en": "Websites you allow can use your location.",

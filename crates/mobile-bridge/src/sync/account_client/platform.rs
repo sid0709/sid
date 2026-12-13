@@ -35,6 +35,13 @@ impl Transport for PlatformTransport {
     }
 }
 
+/// A failure the app shows as is (`reason` names it; the app maps the ones it words).
+pub(super) fn failed(reason: &str) -> SyncError {
+    SyncError::Failed {
+        reason: reason.into(),
+    }
+}
+
 pub(super) fn error(error: Error) -> SyncError {
     match error.kind() {
         ErrorKind::SignedOut => SyncError::NotSignedIn,
