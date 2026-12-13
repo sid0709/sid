@@ -219,7 +219,7 @@ readable form; the open web the person browses is not the app's collection.
 - **Text, in English and Korean:** subtitle (30 characters), promotional text (170), description (4000), keywords
   (100), what's new.
 
-## 9. Archive, TestFlight, review (owner's go-ahead each time)
+## 9. Archive, TestFlight, review
 
 1. `apps/ios/tools/archive.sh` builds the device library, archives with the team and capabilities, and exports
    `target/ios/<version>-<build>/SID.ipa` for App Store Connect. Nothing is uploaded. It signs with the team, bundle id
@@ -230,7 +230,19 @@ readable form; the open web the person browses is not the app's collection.
    owner's step.
 2. `apps/ios/tools/archive.sh --upload` sends the build to App Store Connect. After Apple's processing it shows in
    TestFlight: internal testers (the team) install it at once, external testers after a beta review.
-3. Submit for review with the listing, the privacy answers and the notes above.
+   - **Automatically**: `.github/workflows/testflight.yml` does this on the release Mac after a merge to `main` that
+     changes the iPhone app (its code, `crates/mobile-bridge`, `crates/account`, `crates/browser-core`,
+     `crates/profile-sync`). The owner agreed on 2026-12-13 that the yes to the merge is the yes to that upload. It
+     needs a Sid-only App Store Connect API key on the runner (`docs/release-runner.md`); it fails, uploading nothing,
+     without one. A build number App Store Connect has had fails the job too: every product commit raises
+     `CURRENT_PROJECT_VERSION`, so a new merge has a new one.
+   - **By hand**: the owner's go-ahead each time.
+3. Submit for review with the listing, the privacy answers and the notes above: always by hand in App Store Connect,
+   with the owner's go-ahead.
+4. **Before the first submission: Sign in with Apple** (owner's decision, 2026-12-13). App Review guideline 4.8 asks an
+   app whose account can be made with Google to offer a login that can keep the email private too; Sid's own email and
+   password cannot. With Sign in with Apple, an account deleted in the app must also revoke its Apple tokens (Apple's
+   REST API), which needs a Sign in with Apple key from the Account Holder.
 
 ## 10. What the code already has for review
 

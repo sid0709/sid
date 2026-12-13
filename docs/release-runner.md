@@ -41,6 +41,11 @@ The price: the Mac has to be on and logged in when a release starts (signing nee
    SID_RELEASES_TOKEN=github_pat_…
    ```
 
+   For the iPhone's TestFlight uploads (`testflight.yml`) add `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID`: a
+   **Sid-only** App Store Connect API key (App Store Connect > Users and Access > Integrations > Team Keys, made by the
+   team's Account Holder or an Admin; role Admin, or App Manager with access to certificates, identifiers and
+   profiles, so that the archive may make its signing profiles). Keep the `.p8` outside every repository, mode 600,
+   and never use the key another app shares. Without the three the TestFlight job fails before it builds.
    `SID_SERVER_URL` is optional (the account server Settings > Account offers by default). `SID_GOOGLE_CLIENT_ID` and `SID_GOOGLE_CLIENT_SECRET` are optional and go together: the Google "Desktop app" client that Gmail and Calendar connect with, built into the app so that a Sid opened from Finder can connect (docs/google-client.md says how to make it). `SID_SIGNIN_GOOGLE_CLIENT_ID` and `SID_SIGNIN_GOOGLE_CLIENT_SECRET` are the same for the second "Desktop app" client, the one Settings > Sid Account signs in with (Continue with Google); without them the build signs in with a password only. `SID_RELEASES_TOKEN` is optional too and worth having: a fine-grained personal access token that you make for **only** the repository `sid0709/sid-releases` with *Contents: Read and write*. Without it `release.py` publishes with whatever account `gh auth status` shows on this Mac, which can usually write to all your repositories. Restart the service after editing (`./svc.sh stop && ./svc.sh start`). If a job says `Set SID_SIGN_IDENTITY…`, the runner did not pick the file up: the first dry run (below) is what proves this setup.
 4. **Gate the job**: Settings > Environments > New environment `release`, with yourself as a required reviewer (GitHub asks before the job starts; on a private repository this may need a paid plan). Without reviewers the environment gates nothing, and a pushed tag is the only trigger.
 5. **Check it** before the first tag: `python3 packaging/release.py check` in the repository with the same variables (`--allow-dirty` while you have uncommitted work).

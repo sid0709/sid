@@ -1,7 +1,8 @@
 #!/bin/sh
 # Archives the iPhone app (with its share extension and widgets) and exports an .ipa for App Store Connect, signed by a
-# paid team. Nothing leaves this Mac unless --upload is given: an upload to App Store Connect (and so to TestFlight) is
-# the owner's step, asked for each time.
+# paid team. Nothing leaves this Mac unless --upload is given. By hand, an upload to App Store Connect (and so to
+# TestFlight) is the owner's step, asked for each time; .github/workflows/testflight.yml runs it with --upload after a
+# merge to main that changes the iPhone app, which the owner agreed to on 2026-12-13.
 #
 #   apps/ios/tools/archive.sh            archive and export: target/ios/<version>-<build>/SID.xcarchive and SID.ipa
 #   apps/ios/tools/archive.sh --upload   archive, then export straight to App Store Connect
