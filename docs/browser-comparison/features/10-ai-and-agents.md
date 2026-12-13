@@ -422,7 +422,7 @@
 
 `ai.run_history`
 
-- **Sid** ✅ Yes: Diary: runs by date (type, status, duration), and Steps and screens of each run (sid://settings/system/runs): the kept runs, newest first, each with its task and, on its own page, every step (status, what the model said, its actions) beside a thumbnail of the screen it saw, and the screen the run ended on (2026-12-04, compiled, not run) ([`crates/desktop/src/pages/settings/runs.rs`](../../../crates/desktop/src/pages/settings/runs.rs))
+- **Sid** ✅ Yes: Diary: runs by date (type, status, duration), and Steps and screens of each run (sid://settings/system/runs): the kept runs, newest first, each with its task and, on its own page, every step (status, what the model said, its actions) beside a thumbnail of the screen it saw, and the screen the run ended on. The owner's first try (2026-12-11) failed without a note; since 1.30.1 the list leaves out run folders that kept no steps (one-go answers, runs that ended before step 1) and says how many, the likely cause (2026-12-04 and 2026-12-11, built, not run) ([`crates/desktop/src/pages/settings/runs.rs`](../../../crates/desktop/src/pages/settings/runs.rs))
 - **sid-browser** ✅ Yes: Conversation history and step collapsing, Diary by date, `sid runs show --trace` (`crates/core/src/diary.rs:1`, `crates/cli/src/main.rs:283`)
 - **Chrome** 🟡 Partial: Gemini chat history + task icons in Chrome history for visited sites. Step-by-step screenshot logs unconfirmed ([support.google.com](<https://support.google.com/chrome/answer/16821166>))
 - **Edge** 🟡 Partial: Prompts, responses, and task records remain in chat history, and screenshots are retained for up to 30 days ([support.microsoft.com](<https://support.microsoft.com/en-us/edge/copilot/browse-with-copilot>))
