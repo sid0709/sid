@@ -232,6 +232,9 @@ pub struct AccountInfo {
     /// The identity providers the account signs in with.
     #[serde(default)]
     pub identities: Vec<IdentityEntry>,
+    /// A deletion of the account that waits for a confirmation or its time.
+    #[serde(default)]
+    pub deletion: Option<DeletionStatus>,
 }
 
 fn yes() -> bool {
@@ -256,6 +259,9 @@ pub struct ServerInfo {
     /// The identity providers this server signs in with (`google`).
     #[serde(default)]
     pub providers: Vec<String>,
+    /// Whether sign-up needs an invite code.
+    #[serde(default)]
+    pub invite: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

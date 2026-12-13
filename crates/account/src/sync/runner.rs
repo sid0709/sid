@@ -112,7 +112,8 @@ impl SyncRunner {
                             ServerEvent::Inbox { .. }
                             | ServerEvent::Ping
                             | ServerEvent::Join { .. }
-                            | ServerEvent::JoinUpdate { .. } => {}
+                            | ServerEvent::JoinUpdate { .. }
+                            | ServerEvent::Deletion => {}
                         }
                         on_event(&event);
                     });

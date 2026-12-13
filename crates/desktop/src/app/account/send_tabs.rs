@@ -160,6 +160,7 @@ impl Watch {
                         ServerEvent::Join { .. } | ServerEvent::JoinUpdate { .. } => {
                             state.approvals.due = true;
                         }
+                        ServerEvent::Deletion => state.deletion_due = true,
                         _ => {}
                     }
                 });

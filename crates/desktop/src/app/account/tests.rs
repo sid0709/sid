@@ -132,6 +132,17 @@ fn a_page_can_open_or_refuse_a_join_request_but_never_grant_one() {
         Some(Command::CancelProvider)
     ));
     assert!(Command::parse("account-google-cancel", fields("yes")).is_none());
+    // Keeping the account may come from a page; deleting it only after a prompt and Touch ID.
+    assert!(matches!(
+        Command::parse("account-deletion-cancel", fields("confirm")),
+        Some(Command::CancelDeletion)
+    ));
+    for action in ["account-deletion-confirm", "account-confirm-deletion"] {
+        assert!(
+            Command::parse(action, fields("confirm")).is_none(),
+            "{action}"
+        );
+    }
 }
 
 #[test]

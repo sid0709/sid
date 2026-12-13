@@ -34,9 +34,9 @@ use crate::{
     },
     error::{Error, Result},
     protocol::{
-        AccountInfo, ChangePasswordRequest, DeviceList, DevicePatch, DeviceRegistration,
-        IdentityEntry, LoginRequest, LoginResponse, PreloginRequest, PreloginResponse,
-        ProofRequest, RecoveryBeginRequest, RecoveryBeginResponse, RecoveryBlock,
+        AccountInfo, ChangePasswordRequest, DeletionStatus, DeviceList, DevicePatch,
+        DeviceRegistration, IdentityEntry, LoginRequest, LoginResponse, PreloginRequest,
+        PreloginResponse, ProofRequest, RecoveryBeginRequest, RecoveryBeginResponse, RecoveryBlock,
         RecoveryCompleteRequest, RefreshRequest, RefreshResponse, RegisterRequest,
         RegisterResponse, RotateRecoveryProofRequest, ServerInfo, SessionTokens,
     },

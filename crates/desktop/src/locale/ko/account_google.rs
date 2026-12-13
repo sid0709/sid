@@ -83,6 +83,29 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Touch ID or a Mac password is needed to let a new device into your Sid account, and this Mac has neither set up." => {
             "새 기기를 Sid 계정에 들이려면 Touch ID나 Mac 암호가 필요한데, 이 Mac에는 둘 다 설정되어 있지 않습니다."
         }
+        "Account deletion" => "계정 삭제",
+        "This account will be deleted on {}." => "이 계정은 {}에 삭제됩니다.",
+        "Someone asked on the website, signed in with Google, to delete it. Keep it if that was not you." => {
+            "누군가 웹사이트에서 Google로 로그인해 이 계정의 삭제를 요청했습니다. 본인이 아니라면 계정을 유지하세요."
+        }
+        "Deletion asked for on the website" => "웹사이트에서 요청한 삭제",
+        "Someone signed in with Google on the website asked to delete this account and everything synced to it. Delete it here, or keep it if that was not you." => {
+            "누군가 웹사이트에서 Google로 로그인해 이 계정과 동기화된 모든 데이터의 삭제를 요청했습니다. 여기서 삭제하거나, 본인이 아니라면 유지하세요."
+        }
+        "Keep account" => "계정 유지",
+        "Delete account…" => "계정 삭제…",
+        "Delete your Sid account?" => "Sid 계정을 삭제할까요?",
+        "Someone signed in with your Google account on the website and asked to delete this Sid account and everything synced to it. If it was not you, keep the account and secure your Google account." => {
+            "누군가 웹사이트에서 내 Google 계정으로 로그인해 이 Sid 계정과 동기화된 모든 데이터의 삭제를 요청했습니다. 본인이 아니라면 계정을 유지하고 Google 계정을 보호하세요."
+        }
+        "Touch ID or a Mac password is needed to delete your Sid account, and this Mac has neither set up." => {
+            "Sid 계정을 삭제하려면 Touch ID나 Mac 암호가 필요한데, 이 Mac에는 둘 다 설정되어 있지 않습니다."
+        }
+        "The account was not deleted." => "계정을 삭제하지 않았습니다.",
+        "Sid is trying to delete your Sid account." => "Sid에서 Sid 계정을 삭제하려고 합니다.",
+        "Windows Hello or a PIN is needed to delete your Sid account, and this PC has neither set up." => {
+            "Sid 계정을 삭제하려면 Windows Hello나 PIN이 필요한데, 이 PC에는 둘 다 설정되어 있지 않습니다."
+        }
         // The Google sign-in's own words (Gmail and Calendar use them too).
         "Sign-in canceled." => "로그인이 취소되었습니다.",
         "Google sign-in timed out." => "Google 로그인 시간이 지났습니다.",

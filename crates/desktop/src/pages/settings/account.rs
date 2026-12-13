@@ -34,6 +34,7 @@ pub(super) fn page(snapshot: &PageSnapshot) -> String {
         ));
     }
     if let Some(view) = view.filter(|view| view.email.is_some()) {
+        page.push_str(&super::account_google::deletion(view));
         page.push_str(&super::account_google::requests(view));
         page.push_str(&signed_in(view));
         page.push_str(&received(view));

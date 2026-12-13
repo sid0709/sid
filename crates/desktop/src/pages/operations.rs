@@ -48,6 +48,8 @@ pub(crate) enum Operation {
     },
     /// Show the code of this device's answer to a join request again, to approve or refuse it.
     AccountJoinApprove(String),
+    /// Ask again whether to delete the account a deletion from the website waits for (a prompt, then Touch ID).
+    AccountDeletionConfirm,
     AccountShowRecovery,
     AccountSyncNow,
     AccountReceivedTab(String, bool),

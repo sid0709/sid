@@ -15,6 +15,11 @@ pub(super) async fn confirm_device_approval() -> Result<(), String> {
     Ok(())
 }
 
+/// The person answered Sid's own question; nothing here can ask who is at the computer.
+pub(super) async fn confirm_account_deletion() -> Result<(), String> {
+    Ok(())
+}
+
 pub(super) async fn confirm_unlock() -> Result<(), String> {
     Err("Sid cannot yet check who is using this computer here.".into())
 }

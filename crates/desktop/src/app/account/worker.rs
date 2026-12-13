@@ -44,6 +44,10 @@ impl Worker {
                     self.finish(result);
                     next_devices = Instant::now() + DEVICES_INTERVAL;
                 }
+                if std::mem::take(&mut lock(&self.state).deletion_due) {
+                    let result = self.refresh_devices();
+                    self.finish(result);
+                }
                 if std::mem::take(&mut lock(&self.state).approvals.due) {
                     // A request may be gone when another device answered it; that is no error to show.
                     let _ = self.refresh_joins();
@@ -228,6 +232,11 @@ impl Worker {
             Command::OpenJoin(id) => self.open_join(&id),
             Command::GrantJoin(id) => self.grant_join(&id),
             Command::DenyJoin(id) => self.deny_join(&id),
+            Command::ConfirmDeletion => self.account()?.confirm_deletion(),
+            Command::CancelDeletion => {
+                self.account()?.cancel_deletion()?;
+                self.refresh_devices()
+            }
         }
     }
 
@@ -341,6 +350,11 @@ impl Worker {
                 .iter()
                 .map(|identity| identity.provider.clone())
                 .collect();
+            state.view.deletion = info.deletion.map(|deletion| DeletionView {
+                status: deletion.status,
+                requested_at: deletion.requested_at,
+                due_at: deletion.due_at,
+            });
         }
         let mut devices = account.devices()?;
         devices.sort_by(|a, b| {

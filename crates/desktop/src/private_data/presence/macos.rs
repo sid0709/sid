@@ -48,6 +48,15 @@ pub(super) async fn confirm_device_approval() -> Result<(), String> {
     .await
 }
 
+pub(super) async fn confirm_account_deletion() -> Result<(), String> {
+    confirm(
+        "delete your Sid account",
+        "Touch ID or a Mac password is needed to delete your Sid account, and this Mac has neither set up.",
+        "The account was not deleted.",
+    )
+    .await
+}
+
 /// Asks for Touch ID or the Mac password, giving `reason`.
 async fn confirm(reason: &str, unusable: &str, cancelled: &'static str) -> Result<(), String> {
     let (sender, receiver) = oneshot::channel::<Result<(), String>>();

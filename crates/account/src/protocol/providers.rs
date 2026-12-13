@@ -133,6 +133,19 @@ pub struct IdentityEntry {
     pub created_at: u64,
 }
 
+/// A deletion of the account that waits: for an enrolled device's confirmation (`confirm`) or until `due_at`
+/// (`scheduled`); `none` when there is no request.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct DeletionStatus {
+    pub status: String,
+    #[serde(default)]
+    pub requested_at: u64,
+    #[serde(default)]
+    pub due_at: Option<u64>,
+    #[serde(default)]
+    pub expires_at: u64,
+}
+
 #[derive(Debug, Serialize)]
 pub struct JoinAskRequest {
     pub commitment: String,

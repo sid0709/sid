@@ -40,6 +40,10 @@ pub(crate) enum Command {
     /// Grants the key after the person said the codes match and passed Touch ID. Never from a page.
     GrantJoin(String),
     DenyJoin(String),
+    /// Says yes to a deletion asked for on the website, after a prompt and Touch ID. Never from a page.
+    ConfirmDeletion,
+    /// Keeps the account: the waiting deletion is cancelled.
+    CancelDeletion,
 }
 
 /// What a Google sign-in started from Settings is for.
@@ -124,6 +128,7 @@ impl Command {
             "account-pending-password" => Self::UnlockWithPassword(secret("password")?),
             "account-join-open" => Self::OpenJoin(identifier(field("value"))?),
             "account-join-deny" => Self::DenyJoin(identifier(field("value"))?),
+            "account-deletion-cancel" if exact("confirm") => Self::CancelDeletion,
             _ => return None,
         })
     }

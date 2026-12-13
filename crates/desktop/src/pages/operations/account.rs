@@ -40,6 +40,8 @@ impl State {
                 server,
                 device_name,
             }
+        } else if action == "account-deletion-confirm" && field("value") == "show" {
+            Operation::AccountDeletionConfirm
         } else if action == "account-join-approve" {
             let Some(id) = crate::app::account::identifier(field("value").to_owned()) else {
                 return false;

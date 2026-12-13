@@ -127,6 +127,25 @@ impl Account {
         Ok(())
     }
 
+    /// A deletion of the account that waits (asked for on the website with a Google sign-in alone), if any.
+    pub fn deletion(&self) -> Result<Option<DeletionStatus>> {
+        let status: DeletionStatus =
+            self.authed(Method::Get, "/v1/account/deletion", None::<&()>)?;
+        Ok((status.status != "none").then_some(status))
+    }
+
+    /// Says yes to a waiting deletion: the account and everything the server holds for it go now. Local data stays.
+    pub fn confirm_deletion(&self) -> Result<()> {
+        self.authed_empty(Method::Post, "/v1/account/deletion/confirm", None::<&()>)?;
+        self.end_session();
+        Ok(())
+    }
+
+    /// Keeps the account: the waiting deletion is cancelled.
+    pub fn cancel_deletion(&self) -> Result<()> {
+        self.authed_empty(Method::Post, "/v1/account/deletion/cancel", None::<&()>)
+    }
+
     /// Everything the server holds, as the JSON document of protocol 4.6 (ciphertext and wrapped keys).
     pub fn export_server_data(&self, password: &str) -> Result<Value> {
         self.export_server_data_with(Reauth::Password(password))

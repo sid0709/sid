@@ -67,6 +67,16 @@ pub(crate) struct View {
     /// Other devices asking for the account key, and this device's answer in progress.
     pub(crate) join_requests: Vec<JoinView>,
     pub(crate) approval: Option<ApprovalView>,
+    /// A deletion of the account asked for on the website with Google alone, waiting.
+    pub(crate) deletion: Option<DeletionView>,
+}
+
+/// A deletion that waits: for this device's confirmation (`confirm`) or until `due_at` (`scheduled`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DeletionView {
+    pub(crate) status: String,
+    pub(crate) requested_at: u64,
+    pub(crate) due_at: Option<u64>,
 }
 
 #[derive(Default)]
@@ -80,6 +90,10 @@ struct State {
     mailbox: send_tabs::Mailbox,
     flow: provider::Flow,
     approvals: approvals::Approvals,
+    /// An event said a deletion was asked for or cancelled.
+    deletion_due: bool,
+    /// The deletion a window asked about already (its request time), so that one prompt shows per request.
+    deletion_prompted: Option<u64>,
 }
 
 pub(crate) fn for_profile(folder: &Path, device_name: &str) -> Option<AccountService> {
@@ -146,6 +160,7 @@ impl AccountService {
             view.extensions_to_install.clear();
             view.join_requests.clear();
             view.approval = None;
+            view.deletion = None;
         }
         view
     }
@@ -221,6 +236,21 @@ impl AccountService {
 
     pub(crate) fn take_tab_toast(&self) -> Option<account::sendtab::ReceivedTab> {
         lock(&self.0.state).mailbox.toast()
+    }
+
+    /// A deletion that asks for this device's confirmation, once per request, for the window in front to ask about.
+    pub(crate) fn take_deletion_prompt(&self) -> Option<DeletionView> {
+        let mut state = lock(&self.0.state);
+        let deletion = state
+            .view
+            .deletion
+            .clone()
+            .filter(|deletion| deletion.status == "confirm")?;
+        if state.deletion_prompted == Some(deletion.requested_at) {
+            return None;
+        }
+        state.deletion_prompted = Some(deletion.requested_at);
+        Some(deletion)
     }
 
     pub(crate) fn recovery_key(&self) -> Option<Zeroizing<String>> {

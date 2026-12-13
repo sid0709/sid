@@ -165,6 +165,27 @@ pub(super) fn requests(view: &View) -> String {
     )
 }
 
+/// A deletion asked for on the website, at the top of the signed-in page.
+pub(super) fn deletion(view: &View) -> String {
+    let Some(deletion) = view.deletion.as_ref() else {
+        return String::new();
+    };
+    let keep = submit("account-deletion-cancel", "confirm", BACK, "Keep account");
+    let row = match deletion.due_at {
+        Some(due) => row(
+            phrase("This account will be deleted on {}.", &[&device_time(due)]),
+            "Someone asked on the website, signed in with Google, to delete it. Keep it if that was not you.",
+            &keep,
+        ),
+        None => row(
+            "Deletion asked for on the website",
+            "Someone signed in with Google on the website asked to delete this account and everything synced to it. Delete it here, or keep it if that was not you.",
+            &(keep + &submit("account-deletion-confirm", "show", BACK, "Delete account…")),
+        ),
+    };
+    group("Account deletion", "", &row)
+}
+
 /// The Google rows of the signed-in page: linking Google, and deleting an account that has no password.
 pub(super) fn signed_in_rows(view: &View) -> String {
     let mut rows = String::new();
@@ -257,9 +278,32 @@ mod tests {
             }],
             ..View::default()
         };
+        let waiting = View {
+            deletion: Some(crate::app::account::DeletionView {
+                status: "confirm".into(),
+                requested_at: 1_800_000_000,
+                due_at: None,
+            }),
+            ..View::default()
+        };
+        let scheduled = View {
+            deletion: Some(crate::app::account::DeletionView {
+                status: "scheduled".into(),
+                requested_at: 1_800_000_000,
+                due_at: Some(1_800_259_200),
+            }),
+            ..View::default()
+        };
         let (english, _) = crate::locale::testing::drawn_in(false, || requests(&view));
+        let asked = deletion(&waiting);
+        assert!(
+            asked.contains("account-deletion-cancel") && asked.contains("account-deletion-confirm")
+        );
+        assert!(!deletion(&scheduled).contains("account-deletion-confirm"));
         let (_, missing) = crate::locale::testing::drawn_in(true, || {
-            requests(&view)
+            deletion(&waiting)
+                + &deletion(&scheduled)
+                + &requests(&view)
                 + &signup(&SignupView {
                     email: Some("kim@gmail.com".into()),
                 })

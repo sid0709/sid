@@ -40,6 +40,8 @@ pub enum ServerEvent {
     Join { id: String },
     /// A join request moved on: one being answered here, or shown, may have changed.
     JoinUpdate { id: String },
+    /// A deletion of the account was asked for or cancelled: look at `Account::deletion`.
+    Deletion,
     /// A keep-alive.
     Ping,
 }
@@ -141,6 +143,7 @@ pub fn interpret(raw: &RawEvent) -> Option<ServerEvent> {
                 seq: data.seq,
             })
         }
+        "deletion" => Some(ServerEvent::Deletion),
         "join" | "join-update" => {
             let data: JoinData = serde_json::from_str(&raw.data).ok()?;
             Some(if raw.name == "join" {
@@ -201,6 +204,8 @@ pub struct PollOutcome {
     pub inbox: u64,
     /// A device asks for the account key.
     pub join: bool,
+    /// A deletion of the account was asked for or cancelled.
+    pub deletion: bool,
 }
 
 #[derive(Deserialize)]
@@ -212,6 +217,8 @@ struct PollWire {
     inbox: u64,
     #[serde(default)]
     join: bool,
+    #[serde(default)]
+    deletion: bool,
 }
 
 impl Account {
@@ -257,6 +264,7 @@ impl Account {
             heads: answer.heads,
             inbox: answer.inbox,
             join: answer.join,
+            deletion: answer.deletion,
         })
     }
 
@@ -296,6 +304,9 @@ impl Account {
                             }
                             if outcome.join {
                                 on_event(ServerEvent::Join { id: String::new() });
+                            }
+                            if outcome.deletion {
+                                on_event(ServerEvent::Deletion);
                             }
                             heads = outcome.heads;
                             inbox = outcome.inbox;
@@ -410,7 +421,8 @@ mod tests {
         let mut events = stream(
             "event: join\ndata: {\"id\":\"j1\"}\n\n\
              event: join-update\ndata: {\"id\":\"j1\"}\n\n\
-             event: join\ndata: {}\n\n",
+             event: join\ndata: {}\n\n\
+             event: deletion\ndata: {}\n\n",
         );
         assert_eq!(
             events.next_event().unwrap(),
@@ -421,6 +433,7 @@ mod tests {
             Some(ServerEvent::JoinUpdate { id: "j1".into() })
         );
         // Without its id the event is not understood, and skipped.
+        assert_eq!(events.next_event().unwrap(), Some(ServerEvent::Deletion));
         assert_eq!(events.next_event().unwrap(), None);
     }
 

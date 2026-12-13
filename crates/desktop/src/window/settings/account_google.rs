@@ -130,7 +130,38 @@ impl BrowserWindow {
             self.prompt_code(approval, window, cx);
         } else if let Some(request) = service.take_join_prompt() {
             prompt_join(request, window, cx);
+        } else if service.take_deletion_prompt().is_some() {
+            self.prompt_deletion(window, cx);
         }
+    }
+
+    /// A deletion asked for on the website waits for this device: keep the account, or delete it after Touch ID.
+    pub(super) fn prompt_deletion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let answer = window.prompt(
+            PromptLevel::Critical,
+            t("Delete your Sid account?"),
+            Some(t("Someone signed in with your Google account on the website and asked to delete this Sid account and everything synced to it. If it was not you, keep the account and secure your Google account.")),
+            &[t("Keep account"), t("Not now"), t("Delete account")],
+            cx,
+        );
+        cx.spawn_in(window, async move |view, cx| {
+            let command = match answer.await {
+                Ok(0) => Command::CancelDeletion,
+                Ok(2) => match crate::private_data::confirm_account_deletion().await {
+                    Ok(()) => Command::ConfirmDeletion,
+                    Err(message) => {
+                        let _ = view.update(cx, |browser, _| {
+                            browser.internal_pages.status(message, true);
+                            browser.refresh_settings_page();
+                        });
+                        return;
+                    }
+                },
+                _ => return,
+            };
+            let _ = view.update(cx, |browser, _| browser.run_account_command(command));
+        })
+        .detach();
     }
 
     /// Settings' "Compare codes…": shows the code of this device's answer again.
