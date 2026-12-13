@@ -4,7 +4,7 @@ use crate::app::account::{Failure, View};
 
 use super::{PageSnapshot, controls::*};
 
-const BACK: &str = "account";
+pub(super) const BACK: &str = "account";
 
 pub(super) fn page(snapshot: &PageSnapshot) -> String {
     if snapshot.guest {
@@ -34,9 +34,17 @@ pub(super) fn page(snapshot: &PageSnapshot) -> String {
         ));
     }
     if let Some(view) = view.filter(|view| view.email.is_some()) {
+        page.push_str(&super::account_google::requests(view));
         page.push_str(&signed_in(view));
         page.push_str(&received(view));
         page.push_str(&sync_controls(view, &snapshot.preferences.account));
+    } else if let Some(pending) = view.and_then(|view| view.pending.as_ref()) {
+        page.push_str(&super::account_google::pending(
+            pending,
+            view.is_some_and(|view| view.password),
+        ));
+    } else if let Some(signup) = view.and_then(|view| view.signup.as_ref()) {
+        page.push_str(&super::account_google::signup(signup));
     } else {
         page.push_str(&signed_out(snapshot.preferences.account.server.as_str()));
     }
@@ -76,11 +84,13 @@ fn signed_out(saved: &str) -> String {
     group(
         "Sign in to Sid",
         "Use an account to connect your devices and choose which data to sync.",
-        &(row(
-            "Account credentials",
-            "",
-            &form("account-login", BACK, &sign_in, "Sign in"),
-        ) + &row("New to Sid?", "", &register)
+        &(super::account_google::sign_in_row(server)
+            + &row(
+                "Account credentials",
+                "",
+                &form("account-login", BACK, &sign_in, "Sign in"),
+            )
+            + &row("New to Sid?", "", &register)
             + &row("Forgot your password?", "", &recovery)),
     )
 }
@@ -135,11 +145,12 @@ fn signed_in(view: &View) -> String {
         "account-delete",
         &(hidden("value", "confirm") + &secret("password", "Password", "current-password")),
     );
-    let mut rows = row(
-        data(view.email.as_deref().unwrap_or_default()),
-        &view.server,
-        &sign_out,
-    );
+    // An account made with Google may have no address.
+    let name = match view.email.as_deref().filter(|email| !email.is_empty()) {
+        Some(email) => data(email),
+        None => Text::Words("Sid account"),
+    };
+    let mut rows = row(name, &view.server, &sign_out);
     if view.pending_recovery {
         rows.push_str(&row(
             "Recovery key",
@@ -147,9 +158,14 @@ fn signed_in(view: &View) -> String {
             &submit("account-show-recovery", "show", BACK, "Show recovery key"),
         ));
     }
-    rows.push_str(&row("Account password", "", &change));
+    if view.password {
+        rows.push_str(&row("Account password", "", &change));
+    }
     rows.push_str(&row("All signed-in devices", "", &all));
-    rows.push_str(&row("Permanently delete your Sid account", "", &delete));
+    rows.push_str(&super::account_google::signed_in_rows(view));
+    if view.password {
+        rows.push_str(&row("Permanently delete your Sid account", "", &delete));
+    }
 
     let mut devices = row(
         "Device list",
@@ -292,11 +308,11 @@ fn authentication_sheet(
     )
 }
 
-fn secret(name: &str, label: &'static str, autocomplete: &str) -> String {
+pub(super) fn secret(name: &str, label: &'static str, autocomplete: &str) -> String {
     account_field(name, label, "password", autocomplete, "", "", 1024)
 }
 
-fn account_field(
+pub(super) fn account_field(
     name: &str,
     label: &'static str,
     kind: &str,
@@ -318,7 +334,7 @@ fn account_field(
     )
 }
 
-fn device_time(seconds: u64) -> String {
+pub(super) fn device_time(seconds: u64) -> String {
     let Some(time) = i64::try_from(seconds)
         .ok()
         .and_then(|seconds| time::OffsetDateTime::from_unix_timestamp(seconds).ok())
@@ -399,6 +415,7 @@ mod tests {
                 verified: true,
             }],
             pending_recovery: true,
+            password: true,
             ..View::default()
         });
         let (english, _) = crate::locale::testing::drawn_in(false, || page(&snap));

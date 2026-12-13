@@ -22,6 +22,12 @@ impl BrowserWindow {
             match operation {
                 Operation::Account(command) => self.run_account_command(command),
                 Operation::AccountShowRecovery => self.show_recovery_key(window, cx),
+                Operation::AccountGoogle {
+                    purpose,
+                    server,
+                    device_name,
+                } => self.account_google(purpose, server, device_name, window, cx),
+                Operation::AccountJoinApprove(id) => self.approve_join_again(&id, window, cx),
                 Operation::AccountSyncNow => self.sync_profile(true, window, cx),
                 Operation::AccountReceivedTab(id, open) => {
                     self.act_on_received_tab(&id, open, window, cx)

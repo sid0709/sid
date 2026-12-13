@@ -34,6 +34,12 @@ pub(crate) async fn confirm_unlock() -> Result<(), String> {
     os::confirm_unlock().await
 }
 
+/// Asks the user to confirm that they are the one letting another device into their Sid account: the last step of
+/// a join, after the codes matched (`sid-server/docs/federated-sign-in.md` 4.3).
+pub(crate) async fn confirm_device_approval() -> Result<(), String> {
+    os::confirm_device_approval().await
+}
+
 /// Asks the user to confirm that they are the one seeing, copying or exporting saved
 /// passwords; `reason` finishes the system's "Sid is trying to …" line.
 pub(crate) async fn confirm_password_access(reason: &str) -> Result<(), String> {

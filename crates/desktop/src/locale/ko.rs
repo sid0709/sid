@@ -1,6 +1,7 @@
 //! Korean for Sid's menus and bars, in the words Korean browsers use (Chrome, Edge, Whale).
 
 mod account;
+mod account_google;
 mod aliases;
 mod ask_anywhere;
 mod copy_and_time;
@@ -347,6 +348,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| aliases::word(english))
                 .or_else(|| ip_protection::word(english))
                 .or_else(|| account::word(english))
+                .or_else(|| account_google::word(english))
                 .or_else(|| small_gaps::word(english))
                 .or_else(|| voice::word(english))
                 .or_else(|| platform::word(english))

@@ -39,6 +39,15 @@ pub(super) async fn confirm_unlock() -> Result<(), String> {
     .await
 }
 
+pub(super) async fn confirm_device_approval() -> Result<(), String> {
+    confirm(
+        "let a new device into your Sid account",
+        "Touch ID or a Mac password is needed to let a new device into your Sid account, and this Mac has neither set up.",
+        "The new device was not let in.",
+    )
+    .await
+}
+
 /// Asks for Touch ID or the Mac password, giving `reason`.
 async fn confirm(reason: &str, unusable: &str, cancelled: &'static str) -> Result<(), String> {
     let (sender, receiver) = oneshot::channel::<Result<(), String>>();

@@ -77,6 +77,37 @@ class GoogleClient(unittest.TestCase):
         self.assertNotIn("SID_GOOGLE_CLIENT_ID", env)
 
 
+class SignInClient(unittest.TestCase):
+    """The Google client of Sid account sign-in (services/google/identity.rs) travels like the Gmail one, on its own."""
+
+    def build_env(self, shell=None, **settings):
+        env = {"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x", **settings}
+        config = release.config_from_env(env)
+        with mock.patch.dict(release.os.environ, shell or {}, clear=True):
+            return config, release.build_env(config, "PUBLIC")
+
+    def test_the_sign_in_client_reaches_the_compiler_apart_from_the_gmail_one(self):
+        config, env = self.build_env(SID_SIGNIN_GOOGLE_CLIENT_ID=" signin.apps ", SID_SIGNIN_GOOGLE_CLIENT_SECRET=" other-secret ")
+        self.assertEqual(("signin.apps", "other-secret"), (env["SID_SIGNIN_GOOGLE_CLIENT_ID"], env["SID_SIGNIN_GOOGLE_CLIENT_SECRET"]))
+        self.assertNotIn("SID_GOOGLE_CLIENT_ID", env)
+        self.assertNotIn("other-secret", repr(config))
+
+    def test_half_a_sign_in_client_is_left_out_and_reported(self):
+        config, env = self.build_env({"SID_SIGNIN_GOOGLE_CLIENT_SECRET": "from-shell"}, SID_SIGNIN_GOOGLE_CLIENT_ID="signin.apps")
+        self.assertNotIn("SID_SIGNIN_GOOGLE_CLIENT_ID", env)
+        self.assertNotIn("SID_SIGNIN_GOOGLE_CLIENT_SECRET", env)
+        with mock.patch.object(release, "say"):
+            problems = release.client_problems(config)
+        self.assertEqual(["set both SID_SIGNIN_GOOGLE_CLIENT_ID and SID_SIGNIN_GOOGLE_CLIENT_SECRET, or neither"], problems)
+        _, whole = self.build_env(SID_SIGNIN_GOOGLE_CLIENT_ID="a", SID_SIGNIN_GOOGLE_CLIENT_SECRET="b")
+        with mock.patch.object(release, "say") as said:
+            self.assertEqual([], release.client_problems(release.config_from_env(
+                {"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x",
+                 "SID_SIGNIN_GOOGLE_CLIENT_ID": "a", "SID_SIGNIN_GOOGLE_CLIENT_SECRET": "b"})))
+        self.assertIn("Google sign-in client: built in", [call.args[0] for call in said.call_args_list])
+        self.assertEqual("a", whole["SID_SIGNIN_GOOGLE_CLIENT_ID"])
+
+
 class Github(unittest.TestCase):
     def config(self, **more):
         env = {"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x", **more}

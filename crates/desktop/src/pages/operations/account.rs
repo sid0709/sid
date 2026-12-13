@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use zeroize::Zeroizing;
 
-use crate::app::account::Command;
+use crate::app::account::{Command, GooglePurpose, server_address};
 
 use super::{Operation, State};
 
@@ -15,7 +15,37 @@ impl State {
             .map(|(key, value)| (key, Zeroizing::new(value.into_owned())))
             .collect();
         let field = |name: &str| fields.get(name).map_or("", |value| value.as_str());
-        let command = if action == "account-show-recovery" && field("value") == "show" {
+        let google = match (action, field("value")) {
+            ("account-google", _) => Some(GooglePurpose::SignIn),
+            ("account-google-start-over", "confirm") => Some(GooglePurpose::StartOver),
+            ("account-google-delete", "confirm") => Some(GooglePurpose::Delete),
+            ("account-google-link", "link") => Some(GooglePurpose::Link),
+            _ => None,
+        };
+        let command = if let Some(purpose) = google {
+            let (server, device_name) = if purpose == GooglePurpose::SignIn {
+                let Some(server) = server_address(field("server")) else {
+                    return false;
+                };
+                let name = field("device-name").trim();
+                if name.chars().count() > 60 || name.chars().any(char::is_control) {
+                    return false;
+                }
+                (Some(server), name.to_owned())
+            } else {
+                (None, String::new())
+            };
+            Operation::AccountGoogle {
+                purpose,
+                server,
+                device_name,
+            }
+        } else if action == "account-join-approve" {
+            let Some(id) = crate::app::account::identifier(field("value").to_owned()) else {
+                return false;
+            };
+            Operation::AccountJoinApprove(id)
+        } else if action == "account-show-recovery" && field("value") == "show" {
             Operation::AccountShowRecovery
         } else if matches!(
             action,

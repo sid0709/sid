@@ -157,6 +157,9 @@ impl Watch {
                             state.next_sync = None;
                         }
                         ServerEvent::Inbox { .. } => state.inbox_due = true,
+                        ServerEvent::Join { .. } | ServerEvent::JoinUpdate { .. } => {
+                            state.approvals.due = true;
+                        }
                         _ => {}
                     }
                 });

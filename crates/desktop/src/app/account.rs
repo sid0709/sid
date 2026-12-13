@@ -1,13 +1,17 @@
 //! One account worker per regular profile. The interface sees a snapshot with no credentials;
 //! key derivation, HTTP and the credential store run on the worker.
 
+mod approvals;
 mod commands;
 mod credentials;
+mod provider;
 mod send_tabs;
 pub(crate) mod sync;
 mod worker;
 
-pub(crate) use commands::{Command, Failure, server_address};
+pub(crate) use approvals::{ApprovalView, JoinView};
+pub(crate) use commands::{Command, Failure, GooglePurpose, identifier, server_address};
+pub(crate) use provider::{JoinStatus, PendingView, SignupView};
 pub(crate) use send_tabs::InboxTab;
 use worker::Worker;
 
@@ -54,6 +58,15 @@ pub(crate) struct View {
     pub(crate) other_tabs: Vec<sync::RemoteDevice>,
     pub(crate) extensions_to_install: Vec<String>,
     pub(crate) inbox: Vec<InboxTab>,
+    /// Whether the signed-in account has a password, and the identity providers it signs in with.
+    pub(crate) password: bool,
+    pub(crate) providers: Vec<String>,
+    /// A Google sign-in in progress: the sign-up offered, or this device waiting for the account key.
+    pub(crate) signup: Option<SignupView>,
+    pub(crate) pending: Option<PendingView>,
+    /// Other devices asking for the account key, and this device's answer in progress.
+    pub(crate) join_requests: Vec<JoinView>,
+    pub(crate) approval: Option<ApprovalView>,
 }
 
 #[derive(Default)]
@@ -65,6 +78,8 @@ struct State {
     consent_revision: u64,
     inbox_due: bool,
     mailbox: send_tabs::Mailbox,
+    flow: provider::Flow,
+    approvals: approvals::Approvals,
 }
 
 pub(crate) fn for_profile(folder: &Path, device_name: &str) -> Option<AccountService> {
@@ -103,6 +118,7 @@ impl AccountService {
         let worker = Worker {
             credentials,
             device_name,
+            sender: commands.clone(),
             state: state.clone(),
             transport,
             folder,
@@ -128,6 +144,8 @@ impl AccountService {
             view.inbox.clear();
             view.other_tabs.clear();
             view.extensions_to_install.clear();
+            view.join_requests.clear();
+            view.approval = None;
         }
         view
     }
@@ -225,6 +243,11 @@ enum Message {
         futures::channel::oneshot::Sender<account::Result<sync::Output>>,
     ),
     Applied(sync::Applied),
+    /// The waiting thread took the key a device granted.
+    Joined(Box<Account>),
+    /// The asking device revealed its nonce: this device's answer can show its code.
+    ApprovalCode(Box<account::Approval>, String),
+    ApprovalClosed(String),
 }
 
 pub(crate) struct SyncTicket {

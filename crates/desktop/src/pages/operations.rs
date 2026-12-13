@@ -39,6 +39,15 @@ pub(crate) enum ControlAction {
 
 pub(crate) enum Operation {
     Account(crate::app::account::Command),
+    /// A Google sign-in for the account (`sid-server/docs/federated-sign-in.md`): the window runs it in the system
+    /// browser, then hands the ID token to the account worker. The server comes from the form when signing in.
+    AccountGoogle {
+        purpose: crate::app::account::GooglePurpose,
+        server: Option<String>,
+        device_name: String,
+    },
+    /// Show the code of this device's answer to a join request again, to approve or refuse it.
+    AccountJoinApprove(String),
     AccountShowRecovery,
     AccountSyncNow,
     AccountReceivedTab(String, bool),

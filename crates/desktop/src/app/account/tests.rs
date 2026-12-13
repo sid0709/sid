@@ -96,6 +96,45 @@ fn an_invite_code_that_is_too_long_or_has_control_characters_is_refused() {
 }
 
 #[test]
+fn a_page_can_open_or_refuse_a_join_request_but_never_grant_one() {
+    let fields = |value: &'static str| {
+        move |name: &str| match name {
+            "value" => value.to_owned(),
+            "recovery" => "ABCD-EFGH".to_owned(),
+            _ => String::new(),
+        }
+    };
+    assert!(matches!(
+        Command::parse("account-join-open", fields("j-1_A")),
+        Some(Command::OpenJoin(id)) if id == "j-1_A"
+    ));
+    assert!(matches!(
+        Command::parse("account-join-deny", fields("j1")),
+        Some(Command::DenyJoin(_))
+    ));
+    // Granting needs the codes compared and Touch ID, which only a window asks for.
+    for action in [
+        "account-join-grant",
+        "account-grant-join",
+        "account-join-approve",
+    ] {
+        assert!(Command::parse(action, fields("j1")).is_none(), "{action}");
+    }
+    assert!(Command::parse("account-join-open", fields("../j1")).is_none());
+    assert!(Command::parse("account-join-open", fields("")).is_none());
+    assert!(matches!(
+        Command::parse("account-pending-recovery", fields("")),
+        Some(Command::UnlockWithRecovery(_))
+    ));
+    assert!(Command::parse("account-pending-password", fields("")).is_none());
+    assert!(matches!(
+        Command::parse("account-google-cancel", fields("confirm")),
+        Some(Command::CancelProvider)
+    ));
+    assert!(Command::parse("account-google-cancel", fields("yes")).is_none());
+}
+
+#[test]
 fn a_worker_resumes_and_signs_out_a_profile_with_a_fake_server() {
     let credentials = Arc::new(MemoryCredentials::default());
     *lock(&credentials.0) = Some(sample_session());

@@ -46,6 +46,9 @@ impl BrowserWindow {
             Command::Authenticate(details) if self.signed_in_account().is_none() => {
                 Some(details.server.clone())
             }
+            Command::ProviderSignIn { server, .. } if self.signed_in_account().is_none() => {
+                Some(server.clone())
+            }
             _ => None,
         };
         if account.send(command) {

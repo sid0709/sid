@@ -1,6 +1,7 @@
 mod about;
 mod accessibility;
 mod account;
+mod account_google;
 mod agent;
 mod ai_features;
 mod annotations;

@@ -106,6 +106,8 @@ class Config:
     server_url: str = ""
     google_id: str = ""
     google_secret: str = field(default="", repr=False)
+    signin_id: str = ""
+    signin_secret: str = field(default="", repr=False)
     repo: str = DEFAULT_REPO
     token: str = ""
 
@@ -131,6 +133,8 @@ def config_from_env(env=None):
         server_url=env.get("SID_SERVER_URL", "").strip(),
         google_id=env.get("SID_GOOGLE_CLIENT_ID", "").strip(),
         google_secret=env.get("SID_GOOGLE_CLIENT_SECRET", "").strip(),
+        signin_id=env.get("SID_SIGNIN_GOOGLE_CLIENT_ID", "").strip(),
+        signin_secret=env.get("SID_SIGNIN_GOOGLE_CLIENT_SECRET", "").strip(),
         repo=env.get("SID_RELEASES_REPO", "").strip() or DEFAULT_REPO,
         token=env.get("SID_RELEASES_TOKEN", "").strip(),
     )
@@ -203,10 +207,20 @@ def tool_problems(config):
         problems += passkeys.certificate_problems(profile, passkeys.identity_fingerprints(config.identity, found))
     except passkeys.PasskeyError as error:
         problems.append(str(error))
+    return problems + client_problems(config)
+
+
+def client_problems(config):
+    """Each Google client is built in whole or not at all; says which are."""
+    problems = []
     if bool(config.google_id) != bool(config.google_secret):
         problems.append("set both SID_GOOGLE_CLIENT_ID and SID_GOOGLE_CLIENT_SECRET, or neither")
     else:
         say("Google client: " + ("built in" if config.google_id else "not set, so this build cannot connect Gmail or Calendar"))
+    if bool(config.signin_id) != bool(config.signin_secret):
+        problems.append("set both SID_SIGNIN_GOOGLE_CLIENT_ID and SID_SIGNIN_GOOGLE_CLIENT_SECRET, or neither")
+    else:
+        say("Google sign-in client: " + ("built in" if config.signin_id else "not set, so this build signs in with a password only"))
     return problems
 
 
@@ -237,11 +251,16 @@ def build_env(config, public):
         env["SID_SERVER_URL"] = config.server_url
     else:
         env.pop("SID_SERVER_URL", None)
-    google = {"SID_GOOGLE_CLIENT_ID": config.google_id, "SID_GOOGLE_CLIENT_SECRET": config.google_secret}
-    for name in google:  # compiled into the app (crates/desktop/src/services/google.rs) whole or not at all
-        env.pop(name, None)
-    if all(google.values()):
-        env.update(google)
+    # Compiled into the app whole or not at all: Gmail and Calendar (crates/desktop/src/services/google.rs), and Sid
+    # account sign-in (crates/desktop/src/services/google/identity.rs).
+    for client in (
+        {"SID_GOOGLE_CLIENT_ID": config.google_id, "SID_GOOGLE_CLIENT_SECRET": config.google_secret},
+        {"SID_SIGNIN_GOOGLE_CLIENT_ID": config.signin_id, "SID_SIGNIN_GOOGLE_CLIENT_SECRET": config.signin_secret},
+    ):
+        for name in client:
+            env.pop(name, None)
+        if all(client.values()):
+            env.update(client)
     return env
 
 

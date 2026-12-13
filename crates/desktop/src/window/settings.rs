@@ -1,5 +1,6 @@
 mod accessibility;
 mod account;
+mod account_google;
 pub(super) mod account_tabs;
 mod agent;
 mod agent_files;

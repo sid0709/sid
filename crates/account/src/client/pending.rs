@@ -25,6 +25,8 @@ pub(super) struct Welcome {
     pub session: SessionTokens,
 }
 
+/// Every call borrows: a host may wait on a join request on one thread while the person picks another way on another.
+/// Once one of them gave an [`Account`], the pending device is done with and dropped.
 pub struct PendingDevice {
     config: AccountConfig,
     api: Api,
@@ -169,19 +171,19 @@ impl PendingDevice {
     }
 
     /// The account, once this device holds its key: the session is refreshed for the scopes of a device with the key.
-    fn into_account(self, key: AccountKey, bound_to_account: bool) -> Result<Account> {
+    fn account_with(&self, key: AccountKey, bound_to_account: bool) -> Result<Account> {
         self.token(true)?;
         let info = server_info(&self.api)?;
         let session = lock(&self.session).clone();
         let account = Account::from_parts(
             &self.config,
-            self.api,
+            self.api.clone(),
             self.welcome.email.as_deref().unwrap_or(""),
             &self.welcome.account_id,
             &self.welcome.device_id,
             &info.kdf,
             key,
-            self.device,
+            DeviceKeys::from_secret_bytes(*self.device.secret_bytes()),
             &session,
         );
         if bound_to_account {
@@ -192,7 +194,7 @@ impl PendingDevice {
 
     /// Makes the keys of an account made on the website, which has none yet. The recovery key in the answer is shown
     /// once.
-    pub fn make_keys(self) -> Result<Registration> {
+    pub fn make_keys(&self) -> Result<Registration> {
         if self.welcome.keys {
             return Err(Error::Invalid("the account has its keys already"));
         }
@@ -200,7 +202,7 @@ impl PendingDevice {
         let (recovery, request) = self.new_keys(&key)?;
         self.call_empty(Method::Post, "/v1/account/keys", Some(&request))?;
         Ok(Registration {
-            account: self.into_account(key, true)?,
+            account: self.account_with(key, true)?,
             recovery_key: recovery.display(),
         })
     }
@@ -276,7 +278,7 @@ impl PendingDevice {
     }
 
     /// Opens the grant of a request this device showed a code for, and becomes the account.
-    pub fn finish_join(self, request: &JoinRequest) -> Result<Account> {
+    pub fn finish_join(&self, request: &JoinRequest) -> Result<Account> {
         // A grant counts only from the approver whose key the shown code covered.
         let (Some(_), Some(approver_key), Some(sealed)) =
             (&request.code, &request.approver_key, &request.sealed)
@@ -300,20 +302,20 @@ impl PendingDevice {
             ));
         }
         let bound = self.welcome.ak_check.is_some();
-        self.into_account(key, bound)
+        self.account_with(key, bound)
     }
 
-    /// Takes a request back.
-    pub fn withdraw_join(&self, request: &JoinRequest) -> Result<()> {
+    /// Takes a request back (by its id, so that a host whose waiting thread holds the request can still withdraw it).
+    pub fn withdraw_join(&self, request_id: &str) -> Result<()> {
         self.call_empty(
             Method::Post,
-            &format!("/v1/join/{}/deny", request.id),
+            &format!("/v1/join/{request_id}/deny"),
             None::<&()>,
         )
     }
 
     /// Unlocks the account key with the recovery key. No other device is signed out.
-    pub fn unlock_with_recovery_key(self, recovery_key: &str) -> Result<Account> {
+    pub fn unlock_with_recovery_key(&self, recovery_key: &str) -> Result<Account> {
         let recovery = RecoveryKey::parse(recovery_key)?;
         let answer: RecoveryEnrollResponse = self.call(
             Method::Post,
@@ -337,11 +339,11 @@ impl PendingDevice {
             ));
         }
         self.set_own_proof(&key)?;
-        self.into_account(key, check.is_some())
+        self.account_with(key, check.is_some())
     }
 
     /// Unlocks the account key with the account's password (an account that has one).
-    pub fn unlock_with_password(self, password: &str) -> Result<Account> {
+    pub fn unlock_with_password(&self, password: &str) -> Result<Account> {
         let email = self
             .welcome
             .email
@@ -378,12 +380,12 @@ impl PendingDevice {
             })?;
         *lock(&self.session) = answer.session;
         self.set_own_proof(&key)?;
-        self.into_account(key, false)
+        self.account_with(key, false)
     }
 
     /// Starts over when every device and the recovery key are lost: new keys, and everything synced is erased. Needs a
     /// fresh sign-in at the provider. The recovery key in the answer is shown once.
-    pub fn start_over(self, token: &IdentityToken) -> Result<Registration> {
+    pub fn start_over(&self, token: &IdentityToken) -> Result<Registration> {
         let key = AccountKey::generate();
         let (recovery, keys) = self.new_keys(&key)?;
         let request = ResetKeysRequest {
@@ -394,13 +396,13 @@ impl PendingDevice {
         };
         self.call_empty(Method::Post, "/v1/account/reset-keys", Some(&request))?;
         Ok(Registration {
-            account: self.into_account(key, true)?,
+            account: self.account_with(key, true)?,
             recovery_key: recovery.display(),
         })
     }
 
     /// Signs this device out without the key.
-    pub fn sign_out(self) -> Result<()> {
+    pub fn sign_out(&self) -> Result<()> {
         match self.call_empty(Method::Delete, "/v1/sessions", None::<&()>) {
             Ok(()) | Err(Error::SignedOut) => Ok(()),
             Err(error) => Err(error),

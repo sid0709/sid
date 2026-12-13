@@ -1,4 +1,4 @@
-use account::{Error, ErrorKind};
+use account::{Error, ErrorKind, IdentityToken};
 use url::{Host, Url};
 use zeroize::Zeroizing;
 
@@ -14,6 +14,38 @@ pub(crate) enum Command {
         new: Zeroizing<String>,
     },
     RemoveDevice(String),
+    /// A Google sign-in the window finished (`sid-server/docs/federated-sign-in.md` 4.1).
+    ProviderSignIn {
+        server: String,
+        device_name: String,
+        token: IdentityToken,
+    },
+    /// The person agreed to make an account for the identity that had none.
+    CreateWithProvider,
+    /// The person gave up the provider sign-in: the offered sign-up, or the device waiting for the key.
+    CancelProvider,
+    /// Ask the other devices again, after a refusal or a request that ran out.
+    RequestJoin,
+    UnlockWithRecovery(Zeroizing<String>),
+    UnlockWithPassword(Zeroizing<String>),
+    /// New keys when every device and the recovery key are lost; erases what was synced.
+    StartOver(IdentityToken),
+    DeleteWithIdentity(IdentityToken),
+    LinkIdentity(IdentityToken),
+    /// This device opens another device's request for the key: it gives its nonce and waits for the code.
+    OpenJoin(String),
+    /// Grants the key after the person said the codes match and passed Touch ID. Never from a page.
+    GrantJoin(String),
+    DenyJoin(String),
+}
+
+/// What a Google sign-in started from Settings is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GooglePurpose {
+    SignIn,
+    StartOver,
+    Delete,
+    Link,
 }
 
 pub(crate) struct Authentication {
@@ -79,21 +111,27 @@ impl Command {
                 current: secret("password")?,
                 new: secret("new-password")?,
             },
-            "account-remove-device" => {
-                let id = field("value");
-                if id.is_empty()
-                    || id.len() > 128
-                    || !id
-                        .bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-                {
-                    return None;
-                }
-                Self::RemoveDevice(id)
-            }
+            "account-remove-device" => Self::RemoveDevice(identifier(field("value"))?),
+            "account-google-create" if exact("confirm") => Self::CreateWithProvider,
+            "account-google-cancel" if exact("confirm") => Self::CancelProvider,
+            "account-join-again" if exact("ask") => Self::RequestJoin,
+            "account-pending-recovery" => Self::UnlockWithRecovery(secret("recovery")?),
+            "account-pending-password" => Self::UnlockWithPassword(secret("password")?),
+            "account-join-open" => Self::OpenJoin(identifier(field("value"))?),
+            "account-join-deny" => Self::DenyJoin(identifier(field("value"))?),
             _ => return None,
         })
     }
+}
+
+/// An id the server gave (a device's, a join request's): base64url characters only.
+pub(crate) fn identifier(id: String) -> Option<String> {
+    (!id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_')))
+    .then_some(id)
 }
 
 pub(crate) fn server_address(value: &str) -> Option<String> {

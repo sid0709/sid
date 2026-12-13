@@ -29,6 +29,13 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sid is trying to unlock a private window." => {
             "Sid에서 시크릿 창의 잠금을 해제하려고 합니다."
         }
+        "Sid is trying to let a new device into your Sid account." => {
+            "Sid에서 새 기기를 Sid 계정에 들이려고 합니다."
+        }
+        "Windows Hello or a PIN is needed to let a new device into your Sid account, and this PC has neither set up." => {
+            "새 기기를 Sid 계정에 들이려면 Windows Hello나 PIN이 필요한데, 이 PC에는 둘 다 설정되어 있지 않습니다."
+        }
+        "The new device was not let in." => "새 기기를 들이지 않았습니다.",
         // What Windows says when Windows Hello cannot be asked.
         "This PC has no Windows Hello device and no PIN is set up." => {
             "이 PC에는 Windows Hello 장치가 없고 PIN도 설정되어 있지 않습니다."

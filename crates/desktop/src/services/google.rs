@@ -1,5 +1,8 @@
 mod data;
+mod identity;
 mod loopback;
+
+pub(crate) use identity::{IdentitySignIn, available as sign_in_available};
 
 use std::{
     sync::atomic::{AtomicBool, Ordering},

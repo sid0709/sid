@@ -125,6 +125,7 @@ impl BrowserWindow {
             session_file,
             closing: false,
             google_sign_in: None,
+            account_google: None,
             system_light,
             lasso_watch: Default::default(),
             lasso_selection: None,

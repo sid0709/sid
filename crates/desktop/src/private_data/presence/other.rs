@@ -10,6 +10,11 @@ pub(super) async fn confirm_password_access(_reason: &str) -> Result<(), String>
 }
 
 /// Private windows are locked only where Sid can check who is at the computer.
+/// Nothing here can ask who is at the computer; the person already compared the codes and approved.
+pub(super) async fn confirm_device_approval() -> Result<(), String> {
+    Ok(())
+}
+
 pub(super) async fn confirm_unlock() -> Result<(), String> {
     Err("Sid cannot yet check who is using this computer here.".into())
 }
