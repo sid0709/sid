@@ -51,6 +51,32 @@ class Settings(unittest.TestCase):
         self.assertEqual(("a/b", "https://s", "https://x/cef"), (config.repo, config.server_url, config.cef_dist))
 
 
+class GoogleClient(unittest.TestCase):
+    """The Google desktop OAuth client reaches the compiler (option_env! in google.rs) whole or not at all."""
+
+    def build_env(self, shell=None, **settings):
+        env = {"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x", **settings}
+        config = release.config_from_env(env)
+        with mock.patch.dict(release.os.environ, shell or {}, clear=True):
+            return config, release.build_env(config, "PUBLIC")
+
+    def test_both_values_are_handed_to_the_compiler_trimmed(self):
+        config, env = self.build_env(SID_GOOGLE_CLIENT_ID=" id.apps ", SID_GOOGLE_CLIENT_SECRET=" s3cret-value\n")
+        self.assertEqual(("id.apps", "s3cret-value"), (env["SID_GOOGLE_CLIENT_ID"], env["SID_GOOGLE_CLIENT_SECRET"]))
+        self.assertEqual("PUBLIC", env["SID_UPDATE_PUBLIC_KEY"])
+        self.assertNotIn("s3cret-value", repr(config))
+
+    def test_half_a_client_is_left_out_even_when_the_shell_has_the_other_half(self):
+        _, env = self.build_env({"SID_GOOGLE_CLIENT_SECRET": "from-shell"}, SID_GOOGLE_CLIENT_ID="id.apps")
+        self.assertNotIn("SID_GOOGLE_CLIENT_ID", env)
+        self.assertNotIn("SID_GOOGLE_CLIENT_SECRET", env)
+
+    def test_without_a_client_the_build_carries_none(self):
+        config, env = self.build_env()
+        self.assertEqual(("", ""), (config.google_id, config.google_secret))
+        self.assertNotIn("SID_GOOGLE_CLIENT_ID", env)
+
+
 class Github(unittest.TestCase):
     def config(self, **more):
         env = {"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x", **more}

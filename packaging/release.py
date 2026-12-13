@@ -14,6 +14,8 @@ Settings come from the environment (the self-hosted runner's .env file, or your 
     SID_CEF_DIST                  the codec-enabled CEF with Sid's engine patches (a folder)
     SID_UPDATE_SIGNING_KEY_FILE   the Ed25519 PEM that signs SHA256SUMS (default ~/keys/sid-update-signing-key.pem)
     SID_SERVER_URL                optional: the account server the build offers by default
+    SID_GOOGLE_CLIENT_ID          optional, both or neither: the Google "Desktop app" OAuth client built into the app for
+    SID_GOOGLE_CLIENT_SECRET      Gmail and Calendar (without it, a Sid opened from Finder cannot connect them)
     SID_PROVISIONING_PROFILE      optional: the Developer ID provisioning profile that grants the browser passkey
                                   entitlement (packaging/macos/passkeys.py, docs/passkeys.md)
     SID_RELEASES_REPO             optional: where releases go (default sid0709/sid-releases)
@@ -38,7 +40,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,6 +98,8 @@ class Config:
     cef_dist: str
     key: Path
     server_url: str = ""
+    google_id: str = ""
+    google_secret: str = field(default="", repr=False)
     repo: str = DEFAULT_REPO
     token: str = ""
 
@@ -119,6 +123,8 @@ def config_from_env(env=None):
         cef_dist=cef,
         key=Path(env.get("SID_UPDATE_SIGNING_KEY_FILE", "").strip() or DEFAULT_KEY).expanduser(),
         server_url=env.get("SID_SERVER_URL", "").strip(),
+        google_id=env.get("SID_GOOGLE_CLIENT_ID", "").strip(),
+        google_secret=env.get("SID_GOOGLE_CLIENT_SECRET", "").strip(),
         repo=env.get("SID_RELEASES_REPO", "").strip() or DEFAULT_REPO,
         token=env.get("SID_RELEASES_TOKEN", "").strip(),
     )
@@ -191,6 +197,10 @@ def tool_problems(config):
         problems += passkeys.certificate_problems(profile, passkeys.identity_fingerprints(config.identity, found))
     except passkeys.PasskeyError as error:
         problems.append(str(error))
+    if bool(config.google_id) != bool(config.google_secret):
+        problems.append("set both SID_GOOGLE_CLIENT_ID and SID_GOOGLE_CLIENT_SECRET, or neither")
+    else:
+        say("Google client: " + ("built in" if config.google_id else "not set, so this build cannot connect Gmail or Calendar"))
     return problems
 
 
@@ -211,11 +221,8 @@ def dist_dir(version):
     return Path(meta["target_directory"]) / "dist" / version
 
 
-def build(config):
-    version = workspace_version()
-    dist = dist_dir(version)
-    shutil.rmtree(dist, ignore_errors=True)  # no stale file may end up in the checksums
-    public = sign_release.public_key_b64(sign_release.find_openssl(), config.key)
+def build_env(config, public):
+    """The environment packaging/build.py, and so the compiler, runs in."""
     env = dict(os.environ, SID_SIGN_IDENTITY=config.identity, SID_NOTARY_PROFILE=config.notary_profile,
                SID_UPDATE_PUBLIC_KEY=public, SID_CEF_DIST=config.cef_dist)
     env.pop("SID_SIGNING_LENIENT", None)  # a half-set signing setup must stop the build, not warn
@@ -224,6 +231,20 @@ def build(config):
         env["SID_SERVER_URL"] = config.server_url
     else:
         env.pop("SID_SERVER_URL", None)
+    google = {"SID_GOOGLE_CLIENT_ID": config.google_id, "SID_GOOGLE_CLIENT_SECRET": config.google_secret}
+    for name in google:  # compiled into the app (crates/desktop/src/services/google.rs) whole or not at all
+        env.pop(name, None)
+    if all(google.values()):
+        env.update(google)
+    return env
+
+
+def build(config):
+    version = workspace_version()
+    dist = dist_dir(version)
+    shutil.rmtree(dist, ignore_errors=True)  # no stale file may end up in the checksums
+    public = sign_release.public_key_b64(sign_release.find_openssl(), config.key)
+    env = build_env(config, public)
     say(f"Building Sid {version}: compile, sign, Apple's notarization, packaging (this takes a long time)")
     run([sys.executable, ROOT / "packaging/build.py"], env=env, capture=False)
     run([sys.executable, ROOT / "packaging/sign_release.py", "sign", dist, "--key", config.key, "--public-key", public],
