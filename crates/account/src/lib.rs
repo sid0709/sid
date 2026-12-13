@@ -68,7 +68,11 @@ pub mod session;
 pub mod sync;
 pub mod transport;
 
-pub use client::{Account, AccountConfig, DeviceEntry, DeviceInfo, Registration};
+pub use client::{
+    Account, AccountConfig, Approval, ApprovalProgress, DeviceEntry, DeviceInfo, IdentityToken,
+    JoinProgress, JoinRequest, JoinRequestEntry, PendingDevice, ProviderSignIn, Reauth,
+    Registration, Signup,
+};
 pub use crypto::{AccountKey, DeviceKeys, KdfParams, RecoveryKey};
 pub use error::{Error, ErrorKind, Result};
 pub use protocol::Collection;

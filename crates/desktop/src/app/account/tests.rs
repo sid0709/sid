@@ -143,6 +143,7 @@ fn sample_session() -> SessionState {
         access_expires_at: u64::MAX,
         refresh_token: "unit-test-refresh".into(),
         refresh_expires_at: u64::MAX,
+        keys_bound_to_account: false,
     }
 }
 

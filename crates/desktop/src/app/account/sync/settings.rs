@@ -119,6 +119,7 @@ mod tests {
                 access_expires_at: 0,
                 refresh_token: String::new(),
                 refresh_expires_at: 0,
+                keys_bound_to_account: false,
             },
         )
         .unwrap()

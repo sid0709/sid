@@ -4,8 +4,11 @@
 //! Every call blocks. Key derivation (Argon2id, 64 MiB) takes a second or more on a phone: call `register`, `login`,
 //! `recover` and the password calls from a background thread.
 
+mod approve;
 mod entry;
 mod manage;
+mod pending;
+mod provider;
 mod session;
 #[cfg(test)]
 mod tests;
@@ -19,6 +22,10 @@ use std::{
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
+pub use approve::{Approval, ApprovalProgress, JoinRequestEntry};
+pub use pending::{JoinProgress, JoinRequest};
+pub use provider::{IdentityToken, PendingDevice, ProviderSignIn, Signup};
+
 use crate::{
     api::Api,
     crypto::{
@@ -28,10 +35,10 @@ use crate::{
     error::{Error, Result},
     protocol::{
         AccountInfo, ChangePasswordRequest, DeviceList, DevicePatch, DeviceRegistration,
-        LoginRequest, LoginResponse, PreloginRequest, PreloginResponse, ReauthRequest,
-        RecoveryBeginRequest, RecoveryBeginResponse, RecoveryBlock, RecoveryCompleteRequest,
-        RefreshRequest, RefreshResponse, RegisterRequest, RegisterResponse, RotateRecoveryRequest,
-        ServerInfo, SessionTokens,
+        IdentityEntry, LoginRequest, LoginResponse, PreloginRequest, PreloginResponse,
+        ProofRequest, RecoveryBeginRequest, RecoveryBeginResponse, RecoveryBlock,
+        RecoveryCompleteRequest, RefreshRequest, RefreshResponse, RegisterRequest,
+        RegisterResponse, RotateRecoveryProofRequest, ServerInfo, SessionTokens,
     },
     record::random_id,
     schema::RecordIds,
@@ -44,6 +51,14 @@ pub const MIN_PASSWORD_CHARS: usize = 8;
 
 /// A callback with the state to keep, or `None` when the device was signed out.
 pub type StateListener = Arc<dyn Fn(Option<&SessionState>) + Send + Sync>;
+
+/// What proves the person again before deleting the account, exporting it or making a new recovery key: the password,
+/// or a fresh sign-in at an identity provider the account is linked to.
+#[derive(Clone, Copy, Debug)]
+pub enum Reauth<'a> {
+    Password(&'a str),
+    Identity(&'a IdentityToken),
+}
 
 /// How a device describes itself.
 #[derive(Clone, Debug)]

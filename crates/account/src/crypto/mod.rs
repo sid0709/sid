@@ -7,6 +7,7 @@
 
 mod aead;
 mod b64;
+mod join;
 mod kdf;
 mod keys;
 mod recovery;
@@ -14,6 +15,10 @@ mod sealed;
 
 pub use aead::{NONCE_LEN, TAG_LEN};
 pub use b64::{decode as b64_decode, decode_fixed as b64_decode_fixed, encode as b64_encode};
+pub use join::{
+    ApproverKeys, CodeInput, JoinNonce, ak_check, ak_check_matches, commitment_matches,
+    join_commitment, match_code, open_grant,
+};
 pub use kdf::{KdfParams, derive_master, email_salt, normalize_email};
 pub use keys::{
     AccountKey, CollectionKey, DeviceKeys, PasswordKeys, device_key_proof, key_proof_matches,

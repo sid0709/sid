@@ -71,16 +71,44 @@ impl Account {
         Ok(())
     }
 
+    /// What proves the person again: the password's key, or the sign-in at a provider the account is linked to.
+    fn proof<'a>(&self, reauth: Reauth<'a>) -> Result<ProofRequest<'a>> {
+        Ok(match reauth {
+            Reauth::Password(password) => ProofRequest {
+                auth_key: Some(self.auth_key_of(password)?),
+                identity: None,
+            },
+            Reauth::Identity(token) => ProofRequest {
+                auth_key: None,
+                identity: Some(token.wire()),
+            },
+        })
+    }
+
     /// Makes a new recovery key (the old one stops working) and returns it for the person to write down.
     pub fn rotate_recovery_key(&self, password: &str) -> Result<String> {
-        let auth_key = self.auth_key_of(password)?;
-        let email = self.with_state(|state| state.email.clone())?;
+        self.rotate_recovery_key_with(Reauth::Password(password))
+    }
+
+    pub fn rotate_recovery_key_with(&self, reauth: Reauth<'_>) -> Result<String> {
+        let (email, account_id, bound) = self.with_state(|state| {
+            (
+                state.email.clone(),
+                state.account_id.clone(),
+                state.keys_bound_to_account,
+            )
+        })?;
         let recovery = RecoveryKey::generate();
-        let request = RotateRecoveryRequest {
-            auth_key,
+        let wrapped = if bound {
+            recovery.wrap_for_account(&self.shared.key, &account_id)?
+        } else {
+            recovery.wrap(&self.shared.key, &email)?
+        };
+        let request = RotateRecoveryProofRequest {
+            proof: self.proof(reauth)?,
             recovery: RecoveryBlock {
                 auth: recovery.auth_b64(),
-                wrapped_ak: b64_encode(recovery.wrap(&self.shared.key, &email)?),
+                wrapped_ak: b64_encode(wrapped),
             },
         };
         self.authed_empty(Method::Post, "/v1/account/recovery-key", Some(&request))?;
@@ -89,9 +117,11 @@ impl Account {
 
     /// Deletes the account and everything the server holds for it. Local data stays.
     pub fn delete_account(&self, password: &str) -> Result<()> {
-        let request = ReauthRequest {
-            auth_key: self.auth_key_of(password)?,
-        };
+        self.delete_account_with(Reauth::Password(password))
+    }
+
+    pub fn delete_account_with(&self, reauth: Reauth<'_>) -> Result<()> {
+        let request = self.proof(reauth)?;
         self.authed_empty(Method::Post, "/v1/account/delete", Some(&request))?;
         self.end_session();
         Ok(())
@@ -99,10 +129,26 @@ impl Account {
 
     /// Everything the server holds, as the JSON document of protocol 4.6 (ciphertext and wrapped keys).
     pub fn export_server_data(&self, password: &str) -> Result<Value> {
-        let request = ReauthRequest {
-            auth_key: self.auth_key_of(password)?,
-        };
+        self.export_server_data_with(Reauth::Password(password))
+    }
+
+    pub fn export_server_data_with(&self, reauth: Reauth<'_>) -> Result<Value> {
+        let request = self.proof(reauth)?;
         self.authed(Method::Post, "/v1/account/export", Some(&request))
+    }
+
+    /// Links another identity provider to the account, with a fresh sign-in there.
+    pub fn link_identity(&self, token: &IdentityToken) -> Result<IdentityEntry> {
+        self.authed(Method::Post, "/v1/account/identities", Some(&token.wire()))
+    }
+
+    /// Unlinks an identity. The server refuses to take the last way to sign in.
+    pub fn unlink_identity(&self, identity_id: &str) -> Result<()> {
+        self.authed_empty(
+            Method::Delete,
+            &format!("/v1/account/identities/{identity_id}"),
+            None::<&()>,
+        )
     }
 
     /// Erases everything synced from the server ("reset sync"). Other devices notice at their next sync and upload

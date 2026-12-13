@@ -178,7 +178,7 @@ impl Account {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn from_parts(
+    pub(super) fn from_parts(
         config: &AccountConfig,
         api: Api,
         email: &str,
@@ -203,6 +203,7 @@ impl Account {
             access_expires_at: session.access_expires_at,
             refresh_token: session.refresh_token.clone(),
             refresh_expires_at: session.refresh_expires_at,
+            keys_bound_to_account: false,
         };
         let account = Self {
             shared: Arc::new(Shared {

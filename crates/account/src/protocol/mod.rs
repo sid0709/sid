@@ -62,6 +62,10 @@ impl Collection {
     }
 }
 
+mod providers;
+
+pub use providers::*;
+
 /// How a device describes itself when it signs in.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DeviceRegistration {
@@ -205,14 +209,33 @@ pub struct Quota {
 #[derive(Debug, Clone, Deserialize)]
 pub struct AccountInfo {
     pub id: String,
-    pub email: String,
+    /// The address; an account made with an identity provider that gave none has none.
+    #[serde(default)]
+    pub email: Option<String>,
     pub created_at: u64,
     #[serde(default)]
     pub verified: bool,
-    pub kdf: KdfParams,
+    /// The password's key derivation; none when the account has no password.
+    #[serde(default)]
+    pub kdf: Option<KdfParams>,
     pub quota: Quota,
     #[serde(default)]
     pub devices: u32,
+    /// Whether the account has a password, and keys (a website sign-up has none until a device makes them).
+    #[serde(default = "yes")]
+    pub password: bool,
+    #[serde(default = "yes")]
+    pub keys: bool,
+    /// Whether this device holds the account key.
+    #[serde(default = "yes")]
+    pub enrolled: bool,
+    /// The identity providers the account signs in with.
+    #[serde(default)]
+    pub identities: Vec<IdentityEntry>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// What `GET /v1/info` says about the server.
@@ -230,6 +253,9 @@ pub struct ServerInfo {
     pub collections: Vec<String>,
     #[serde(default)]
     pub push: Vec<String>,
+    /// The identity providers this server signs in with (`google`).
+    #[serde(default)]
+    pub providers: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

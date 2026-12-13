@@ -1,5 +1,7 @@
-//! Sealed boxes for send-tab: an ephemeral X25519 key, HKDF and XChaCha20-Poly1305 to a device's public key
-//! (protocol 3.6). The sender is anonymous at this layer; `sendtab` authenticates it with a tag made from AK.
+//! Sealed boxes: an ephemeral X25519 key, HKDF and XChaCha20-Poly1305 to a device's public key (protocol 3.6). Send-tab
+//! seals from a fresh key for every message, so the sender is anonymous at this layer (`sendtab` authenticates it
+//! with a tag made from AK); a join grant seals from the approver's one-time key, which the match code covers
+//! (`join`). The two use their own HKDF labels and associated data.
 
 use hkdf::Hkdf;
 use sha2::Sha256;
@@ -13,6 +15,7 @@ use super::{
 use crate::error::{Error, Result};
 
 const FORMAT: u8 = 1;
+const SENDTAB_INFO: &[u8] = b"sid sendtab v1";
 
 fn aad(recipient_device_id: &str) -> Vec<u8> {
     let mut aad = b"sid-sendtab-v1".to_vec();
@@ -21,36 +24,37 @@ fn aad(recipient_device_id: &str) -> Vec<u8> {
     aad
 }
 
-fn message_key(
+fn box_key(
     shared: &[u8; 32],
     ephemeral_public: &[u8; 32],
     recipient_public: &[u8; 32],
+    info: &[u8],
 ) -> Zeroizing<[u8; 32]> {
     let mut salt = [0u8; 64];
     salt[..32].copy_from_slice(ephemeral_public);
     salt[32..].copy_from_slice(recipient_public);
     let mut key = Zeroizing::new([0u8; 32]);
     Hkdf::<Sha256>::new(Some(&salt), shared)
-        .expand(b"sid sendtab v1", &mut *key)
+        .expand(info, &mut *key)
         .expect("32 bytes is a valid HKDF-SHA256 length");
     key
 }
 
-/// `plaintext` sealed to the device `recipient_device_id` whose public key is `recipient_public`:
-/// `0x01 || epk(32) || nonce(24) || ciphertext || tag(16)`.
-pub fn seal_to(
+/// `plaintext` sealed from `ephemeral` to `recipient_public`: `0x01 || epk(32) || nonce(24) || ciphertext || tag(16)`.
+pub(crate) fn seal_box(
+    ephemeral: &StaticSecret,
     recipient_public: &[u8; 32],
-    recipient_device_id: &str,
+    info: &[u8],
+    aad: &[u8],
     plaintext: &[u8],
 ) -> Result<Vec<u8>> {
-    let ephemeral = StaticSecret::from(random_bytes::<32>());
-    let ephemeral_public = PublicKey::from(&ephemeral).to_bytes();
+    let ephemeral_public = PublicKey::from(ephemeral).to_bytes();
     let shared = ephemeral.diffie_hellman(&PublicKey::from(*recipient_public));
     if !shared.was_contributory() {
         return Err(Error::Crypto("the recipient's key is not a valid point"));
     }
-    let key = message_key(shared.as_bytes(), &ephemeral_public, recipient_public);
-    let sealed = aead::seal(&key, &aad(recipient_device_id), plaintext)?;
+    let key = box_key(shared.as_bytes(), &ephemeral_public, recipient_public, info);
+    let sealed = aead::seal(&key, aad, plaintext)?;
     // `aead::seal` writes `format || nonce || ct`; the box puts the ephemeral key in front of the nonce.
     let mut out = Vec::with_capacity(1 + 32 + sealed.len() - 1);
     out.push(FORMAT);
@@ -59,10 +63,11 @@ pub fn seal_to(
     Ok(out)
 }
 
-/// The plaintext of a box sealed to this device.
-pub fn open_sealed(
+/// The plaintext of a box sealed to `device`.
+pub(crate) fn open_box(
     device: &DeviceKeys,
-    own_device_id: &str,
+    info: &[u8],
+    aad: &[u8],
     message: &[u8],
 ) -> Result<Zeroizing<Vec<u8>>> {
     // format + epk + nonce + tag
@@ -77,11 +82,41 @@ pub fn open_sealed(
     if !shared.was_contributory() {
         return Err(Error::Crypto("the sender's key is not a valid point"));
     }
-    let key = message_key(shared.as_bytes(), &ephemeral_public, &device.public_key());
+    let key = box_key(
+        shared.as_bytes(),
+        &ephemeral_public,
+        &device.public_key(),
+        info,
+    );
     let mut inner = Vec::with_capacity(message.len() - 32);
     inner.push(FORMAT);
     inner.extend_from_slice(&message[33..]);
-    aead::open(&key, &aad(own_device_id), &inner)
+    aead::open(&key, aad, &inner)
+}
+
+/// `plaintext` sealed to the device `recipient_device_id` whose public key is `recipient_public`, from a fresh key.
+pub fn seal_to(
+    recipient_public: &[u8; 32],
+    recipient_device_id: &str,
+    plaintext: &[u8],
+) -> Result<Vec<u8>> {
+    let ephemeral = StaticSecret::from(random_bytes::<32>());
+    seal_box(
+        &ephemeral,
+        recipient_public,
+        SENDTAB_INFO,
+        &aad(recipient_device_id),
+        plaintext,
+    )
+}
+
+/// The plaintext of a send-tab box sealed to this device.
+pub fn open_sealed(
+    device: &DeviceKeys,
+    own_device_id: &str,
+    message: &[u8],
+) -> Result<Zeroizing<Vec<u8>>> {
+    open_box(device, SENDTAB_INFO, &aad(own_device_id), message)
 }
 
 #[cfg(test)]
