@@ -75,12 +75,24 @@ impl Worker {
         }
         match Account::sign_in_with_provider(config, &token)? {
             ProviderSignIn::NoAccount(signup) => {
-                let email = signup.email().map(str::to_owned);
-                let mut state = lock(&self.state);
-                state.flow.signup = Some(Arc::from(signup));
-                state.view.signup = Some(SignupView { email });
-                bump(&mut state);
-                Ok(())
+                let signup: Arc<Signup> = Arc::from(signup);
+                // As with a Google account in Chrome, the first sign-in makes the Sid account at once. A server that
+                // asks for an invite code refuses it without spending the sign-up, which then stays on screen for the
+                // code, with the server's answer.
+                match signup.create_with_invite(None) {
+                    Ok(made) => {
+                        self.install(made.account, Some(Zeroizing::new(made.recovery_key)));
+                        self.refresh_devices()
+                    }
+                    Err(error) => {
+                        let email = signup.email().map(str::to_owned);
+                        let mut state = lock(&self.state);
+                        state.flow.signup = Some(signup);
+                        state.view.signup = Some(SignupView { email });
+                        bump(&mut state);
+                        Err(error)
+                    }
+                }
             }
             ProviderSignIn::Pending(pending) => {
                 let pending: Arc<PendingDevice> = Arc::from(pending);

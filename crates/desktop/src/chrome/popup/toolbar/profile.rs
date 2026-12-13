@@ -1,9 +1,6 @@
 use gpui::{App, Context, Div, FontWeight, div, prelude::*, px, rgb};
 
-use crate::{
-    app, icons::icon, lively::Palette, profile_picker::PickerMode, toolbar::round_button,
-    window::BrowserWindow,
-};
+use crate::{app, lively::Palette, profile_picker::PickerMode, window::BrowserWindow};
 
 use super::rows::{actionable, menu_row};
 
@@ -49,75 +46,51 @@ pub(in crate::chrome::popup) fn profile(
         .profiles()
         .iter()
         .filter(|profile| Some(profile.id) != current);
+    let unread = browser.received_tab_count();
 
     div()
         .flex()
         .flex_col()
         .p(px(12.))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(12.))
-                .px(px(8.))
-                .child(profile_mark(56., current, cx))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .truncate()
-                                .text_size(px(19.))
-                                .line_height(px(23.))
-                                .font_weight(FontWeight::BOLD)
-                                .child(browser.profile_name(cx)),
+        .child(account_card(browser, palette, cx))
+        .when_some(current, |panel, id| {
+            panel
+                .when(browser.account_available(), |panel| {
+                    panel.child(
+                        actionable(
+                            menu_row("passwords", "key", "Passwords and Autofill", palette),
+                            palette,
                         )
-                        .child(
-                            div()
-                                .mt(px(2.))
-                                .text_size(px(11.5))
-                                .line_height(px(14.))
-                                .text_color(rgb(palette.muted))
-                                .child(match current {
-                                    Some(0) => "The agent works in this profile",
-                                    Some(_) => "This window’s profile",
-                                    None => "This session is temporary",
-                                }),
-                        ),
-                )
-                .when_some(current, |header, id| {
-                    header.child(
-                        round_button("edit-profile", 30., palette, true)
-                            .child(icon("pencil", 14., palette.muted))
-                            .on_click(super::listen(cx, move |view, _, window, cx| {
-                                view.show_profile_picker(PickerMode::Rename(id), window, cx);
-                            })),
+                        .on_click(super::listen(
+                            cx,
+                            |view, _, window, cx| {
+                                view.close_popup(window, cx);
+                                view.open_builtin("sid://settings/sign-in", window, cx);
+                            },
+                        )),
                     )
-                }),
-        )
-        .when(browser.account_available(), |panel| {
-            let unread = browser.received_tab_count();
-            // As in Chrome's profile menu, a profile that is not signed in is offered sync.
-            let signed_in = browser.signed_in_account().is_some();
-            let label = if signed_in {
-                "Sid Account"
-            } else {
-                "Turn on sync…"
-            };
-            panel.child(
-                actionable(menu_row("sid-account", "people", label, palette), palette)
-                    .when(unread > 0, |row| {
-                        row.child(div().ml_auto().child(unread.to_string()))
-                    })
+                })
+                .child(
+                    actionable(
+                        menu_row("edit-profile", "pencil", "Customize Profile", palette),
+                        palette,
+                    )
                     .on_click(super::listen(cx, move |view, _, window, cx| {
-                        view.close_popup(window, cx);
-                        if signed_in {
-                            view.open_builtin("sid://settings/account", window, cx);
-                        } else {
-                            view.turn_on_sync(window, cx);
-                        }
+                        view.show_profile_picker(PickerMode::Rename(id), window, cx);
                     })),
+                )
+        })
+        .when(unread > 0, |panel| {
+            panel.child(
+                actionable(
+                    menu_row("received-tabs", "send", "Tabs from Your Devices", palette),
+                    palette,
+                )
+                .child(div().ml_auto().child(unread.to_string()))
+                .on_click(super::listen(cx, |view, _, window, cx| {
+                    view.close_popup(window, cx);
+                    view.open_builtin("sid://settings/account", window, cx);
+                })),
             )
         })
         .when(others.clone().next().is_some(), |panel| {
@@ -127,10 +100,9 @@ pub(in crate::chrome::popup) fn profile(
                     div()
                         .px(px(8.))
                         .pb(px(4.))
-                        .text_size(px(11.))
+                        .text_size(px(13.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(rgb(palette.muted))
-                        .child("OTHER PROFILES"),
+                        .child("Other Sid Profiles"),
                 )
                 .children(others.map(|profile| {
                     let id = profile.id;
@@ -153,9 +125,10 @@ pub(in crate::chrome::popup) fn profile(
                     }))
                 }))
         })
+        .child(profile_divider(palette))
         .child(
             actionable(
-                menu_row("add-profile", "plus", "Add Profile…", palette),
+                menu_row("add-profile", "plus", "Add Sid Profile", palette),
                 palette,
             )
             .on_click(super::listen(cx, |view, _, window, cx| {
@@ -164,17 +137,16 @@ pub(in crate::chrome::popup) fn profile(
         )
         .child(
             actionable(
-                menu_row("guest-window", "guest", "Open Guest Window", palette),
+                menu_row("guest-window", "guest", "Open Guest Profile", palette),
                 palette,
             )
             .on_click(super::listen(cx, |view, _, window, cx| {
                 view.open_profile(None, window, cx)
             })),
         )
-        .child(profile_divider(palette))
         .child(
             actionable(
-                menu_row("manage-profiles", "people", "Manage Profiles…", palette),
+                menu_row("manage-profiles", "people", "Manage Sid Profiles", palette),
                 palette,
             )
             .on_click(super::listen(cx, |view, _, window, cx| {
@@ -195,6 +167,125 @@ pub(in crate::chrome::popup) fn profile(
                 view.show_import(window, cx)
             })),
         )
+}
+
+/// The card at the top, as in Chrome's profile menu: the profile, then the offer to sign in, or
+/// the account it is signed in to and whether it syncs.
+fn account_card(browser: &BrowserWindow, palette: Palette, cx: &Context<BrowserWindow>) -> Div {
+    let current = browser.profile_id;
+    let card = div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(4.))
+        .mb(px(6.))
+        .px(px(16.))
+        .pt(px(18.))
+        .pb(px(16.))
+        .rounded(px(14.))
+        .bg(rgb(palette.wash))
+        .child(profile_mark(56., current, cx))
+        .child(
+            div()
+                .mt(px(6.))
+                .w_full()
+                .text_center()
+                .truncate()
+                .text_size(px(15.))
+                .line_height(px(19.))
+                .font_weight(FontWeight::BOLD)
+                .child(browser.profile_name(cx)),
+        );
+    if !browser.account_available() {
+        return card.child(caption(
+            match current {
+                Some(0) => "The agent works in this profile",
+                Some(_) => "This window’s profile",
+                None => "This session is temporary",
+            },
+            palette,
+        ));
+    }
+    if browser.signed_in_account().is_none() {
+        return card
+            .child(caption(
+                "Sign in to get your passwords, bookmarks, and more on all your devices",
+                palette,
+            ))
+            .child(
+                pill("sign-in-to-sid", "Sign in to Sid", palette, true).on_click(super::listen(
+                    cx,
+                    |view, _, window, cx| {
+                        view.close_popup(window, cx);
+                        view.sign_in_to_sid(window, cx);
+                    },
+                )),
+            );
+    }
+    let email = browser
+        .account_email()
+        .unwrap_or_else(|| "Sid account".into());
+    let status = if browser.profile.preferences.account.syncs_anything() {
+        "Sync is on"
+    } else {
+        "Sync is off"
+    };
+    card.child(caption(email, palette))
+        .child(
+            pill("sync-status", status, palette, false).on_click(super::listen(
+                cx,
+                |view, _, window, cx| {
+                    view.close_popup(window, cx);
+                    view.open_builtin("sid://settings/account", window, cx);
+                },
+            )),
+        )
+}
+
+fn caption(text: impl Into<gpui::SharedString>, palette: Palette) -> Div {
+    div()
+        .w_full()
+        .text_center()
+        .text_size(px(12.5))
+        .line_height(px(17.))
+        .text_color(rgb(palette.muted))
+        .child(text.into())
+}
+
+/// A rounded button of the card: filled with the accent for the offer to sign in, plain for the
+/// state of sync.
+fn pill(
+    id: &'static str,
+    label: &'static str,
+    palette: Palette,
+    filled: bool,
+) -> gpui::Stateful<Div> {
+    let button = div()
+        .id(id)
+        .mt(px(10.))
+        .h(px(34.))
+        .px(px(20.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .cursor_pointer()
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(label);
+    if filled {
+        button
+            .bg(rgb(crate::chrome::accent(palette)))
+            .text_color(rgb(0xffffff))
+            .hover(|style| style.opacity(0.9))
+    } else {
+        button
+            .bg(rgb(palette.surface))
+            .border_1()
+            .border_color(rgb(palette.outline))
+            .text_color(rgb(palette.ink))
+            .hover(move |style| style.bg(rgb(palette.line)))
+    }
 }
 
 fn profile_divider(palette: Palette) -> Div {

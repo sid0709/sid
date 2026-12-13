@@ -9,35 +9,6 @@ use super::{
     controls::*,
 };
 
-/// The Google row of the signed-out page, when this copy of Sid can sign in with Google.
-pub(super) fn sign_in_row(server: &str) -> String {
-    if !crate::services::google::sign_in_available() {
-        return String::new();
-    }
-    let fields = account_field(
-        "server",
-        "Account server address",
-        "url",
-        "url",
-        server,
-        "https://",
-        400,
-    ) + &account_field(
-        "device-name",
-        "Device name (optional)",
-        "text",
-        "off",
-        "",
-        "",
-        60,
-    );
-    row(
-        "Google",
-        "Sign in with your Google account. Your synced data stays end-to-end encrypted.",
-        &form("account-google", BACK, &fields, "Continue with Google"),
-    )
-}
-
 pub(super) fn signup(view: &SignupView) -> String {
     let detail = match view.email.as_deref() {
         Some(email) => phrase("No Sid account uses {} yet.", &[&email]),

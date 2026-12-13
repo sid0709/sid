@@ -188,7 +188,7 @@ pub(crate) fn open_browser(
     Ok(())
 }
 
-/// A profile just made: its window opens and asks, as Chrome's does, whether to turn on sync.
+/// A profile just made: its window opens and asks, as Chrome's does, whether to sign in.
 pub(crate) fn open_new_profile(id: u64, cx: &mut App) -> io::Result<()> {
     open_browser(Some(id), Vec::new(), cx)?;
     let first = cx
@@ -197,7 +197,7 @@ pub(crate) fn open_new_profile(id: u64, cx: &mut App) -> io::Result<()> {
         .get(&id)
         .and_then(|windows| windows.last().copied());
     if let Some(first) = first {
-        let _ = first.update(cx, |browser, window, cx| browser.offer_sync(window, cx));
+        let _ = first.update(cx, |browser, window, cx| browser.offer_sign_in(window, cx));
     }
     Ok(())
 }

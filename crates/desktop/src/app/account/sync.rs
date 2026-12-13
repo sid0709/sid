@@ -43,9 +43,10 @@ pub(crate) const CHOICES: &[(Collection, &str)] = &[
     (Collection::Autofill, "Addresses"),
 ];
 
-/// Chrome's two ways to choose: "Sync everything", which a sign-in turns on, and "Customize
-/// sync". Either way every collection's switch is on afterwards, as everything synced until then
-/// (and a Sid that does not know `sync_everything` reads the same choice from the list).
+/// Chrome's two ways to choose: "Sync everything", which "Yes, I'm in" after a sign-in turns on,
+/// and "Customize sync". Either way every collection's switch is on afterwards, as everything
+/// synced until then (and a Sid that does not know `sync_everything` reads the same choice from
+/// the list).
 pub(crate) fn choose_everything(choices: &mut AccountPreferences, everything: bool) {
     choices.sync_everything = everything;
     choices.sync = CHOICES

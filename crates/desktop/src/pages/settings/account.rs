@@ -47,75 +47,9 @@ pub(super) fn page(snapshot: &PageSnapshot) -> String {
     } else if let Some(signup) = view.and_then(|view| view.signup.as_ref()) {
         page.push_str(&super::account_google::signup(signup));
     } else {
-        page.push_str(&signed_out(snapshot.preferences.account.server.as_str()));
+        page.push_str(&super::account_sign_in::signed_out(snapshot));
     }
     page
-}
-
-fn signed_out(saved: &str) -> String {
-    let server = if saved.is_empty() {
-        option_env!("SID_SERVER_URL").unwrap_or_default()
-    } else {
-        saved
-    };
-    let sign_in = auth_fields(server, "current-password");
-    let register = auth_fields(server, "new-password")
-        + &account_field(
-            "invite",
-            "Invite code (only if the server asks for one)",
-            "text",
-            "off",
-            "",
-            "",
-            128,
-        );
-    let recovery = auth_fields(server, "new-password") + &secret("recovery", "Recovery key", "off");
-    let register = authentication_sheet(
-        "Create account",
-        "Keep the recovery key somewhere safe. It is needed if you forget your password.",
-        "account-register",
-        &register,
-    );
-    let recovery = authentication_sheet(
-        "Recover account",
-        "Enter your recovery key and choose a new password.",
-        "account-recover",
-        &recovery,
-    );
-    group(
-        "Sign in to Sid",
-        "Use an account to connect your devices and choose which data to sync.",
-        &(super::account_google::sign_in_row(server)
-            + &row(
-                "Account credentials",
-                "",
-                &form("account-login", BACK, &sign_in, "Sign in"),
-            )
-            + &row("New to Sid?", "", &register)
-            + &row("Forgot your password?", "", &recovery)),
-    )
-}
-
-fn auth_fields(server: &str, password_type: &str) -> String {
-    account_field(
-        "server",
-        "Account server address",
-        "url",
-        "url",
-        server,
-        "https://",
-        400,
-    ) + &account_field("email", "Email address", "email", "username", "", "", 254)
-        + &secret("password", "Password", password_type)
-        + &account_field(
-            "device-name",
-            "Device name (optional)",
-            "text",
-            "off",
-            "",
-            "",
-            60,
-        )
 }
 
 fn signed_in(view: &View) -> String {
@@ -313,7 +247,7 @@ fn received(view: &View) -> String {
     group("Received tabs", "", &rows)
 }
 
-fn authentication_sheet(
+pub(super) fn authentication_sheet(
     title: &'static str,
     description: &'static str,
     operation: &str,
@@ -472,17 +406,5 @@ mod tests {
         assert_eq!(html.matches(" disabled").count(), 0);
         assert!(html.contains("account-sync-passwords?back=account"));
         assert_eq!(html.matches(r#"aria-checked="true""#).count(), count - 1);
-    }
-
-    #[test]
-    fn recovery_and_passwords_are_posted_and_absent_from_the_address() {
-        let html = signed_out("https://example.org");
-        assert!(
-            html.contains(
-                r#"method="post" action="sid://settings/apply/account-login?back=account""#
-            )
-        );
-        assert!(html.contains(r#"type="password" name="password""#));
-        assert!(html.contains("<!--sid-form-token-->"));
     }
 }

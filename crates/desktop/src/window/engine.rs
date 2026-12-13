@@ -34,6 +34,7 @@ impl BrowserWindow {
         }
         self.apply_internal_pages(window, cx);
         self.watch_account(cx);
+        self.ask_sync_if_due(window, cx);
         self.poll_join_prompts(window, cx);
         self.poll_received_tab(window, cx);
         self.sync_agent_settings(window, cx);

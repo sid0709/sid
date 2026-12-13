@@ -208,6 +208,8 @@ pub(crate) struct BrowserWindow {
     google_sign_in: Option<settings::GoogleSignIn>,
     /// A Google sign-in for the Sid account, running in the system browser.
     account_google: Option<settings::GoogleSignIn>,
+    /// A sign-in this window asked for: once it is done, the window asks, as Chrome does, whether to turn on sync.
+    ask_sync_after_sign_in: bool,
     system_light: bool,
     lasso_watch: lasso::LiveWatch,
     lasso_selection: Option<(TabId, String, lasso::Selection)>,

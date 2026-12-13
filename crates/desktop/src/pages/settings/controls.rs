@@ -59,6 +59,22 @@ pub(super) fn row_link<'a>(
     )
 }
 
+/// A row that posts `value` to `key`, drawn as a link row with its chevron.
+pub(super) fn row_button<'a>(
+    key: &str,
+    value: &str,
+    back: &str,
+    title: impl IntoText<'a>,
+) -> String {
+    format!(
+        r#"<form class="row-form" method="post" action="{}"><!--sid-form-token--><button class="row row-link row-button" type="submit" name="value" value="{}">{}<span class="link-arrow">{}</span></button></form>"#,
+        esc(&action(key, back)),
+        esc(value),
+        description(title, ""),
+        icon("chevron-right", 14)
+    )
+}
+
 pub(super) fn action(key: &str, back: &str) -> String {
     format!("sid://settings/apply/{key}?back={back}")
 }

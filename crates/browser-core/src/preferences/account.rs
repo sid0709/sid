@@ -11,8 +11,9 @@ pub struct AccountPreferences {
     pub server: String,
     /// An empty address uses the build's alias endpoint if configured.
     pub alias_server: String,
-    /// Chrome's "Sync everything": every collection syncs, those a later Sid adds too. A sign-in
-    /// turns it on; "Customize sync" turns it off and leaves the choice to `sync`.
+    /// Chrome's "Sync everything": every collection syncs, those a later Sid adds too. "Yes, I'm
+    /// in" after a sign-in turns it on; "Customize sync" turns it off and leaves the choice to
+    /// `sync`.
     pub sync_everything: bool,
     /// The collections that sync while `sync_everything` is off. Nothing syncs until the profile
     /// signs in.

@@ -117,3 +117,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-strong)
 .lasso-preview > b { position: absolute; z-index: 1; top: 39px; right: 2px; width: 63px; height: 38px; border-radius: 6px; background: var(--control); box-shadow: 0 2px 4px #0003; }
 .lasso-preview > b::after { content: ""; position: absolute; top: 8px; left: 7px; width: 43px; height: 5px; border-radius: 3px; color: var(--subtle); opacity: .75; background: currentColor; box-shadow: -5px 10px 0 -1px, 2px 20px 0 -1px; }
 .lasso-prompts { color: var(--muted); font-size: 13px; }
+.row-form { margin: 0; }
+.row + .row-form, .row-form + .row-form { box-shadow: inset 0 1px 0 var(--line); }
+.row-button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.account-promo .card { overflow: hidden; }
+.account-promo-head strong { font-size: 18px; line-height: 23px; }
+.account-art { display: block; width: 100%; height: 150px; background: var(--accent-wash); }
+.account-art .sky { fill: var(--card); opacity: .6; }
+.account-art .device { fill: var(--card); stroke: var(--accent); stroke-width: 2.5; }
+.account-art .screen { fill: var(--accent-wash); }
+.account-art .tile { fill: var(--accent-strong); opacity: .8; }
+.account-art .dot-a { fill: var(--accent-strong); }
+.account-art .dot-b { fill: var(--mint); }
+.account-art .dot-c { fill: #e8a23a; }
+.account-art .dot-d { fill: #e05d7a; }

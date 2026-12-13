@@ -12,6 +12,17 @@ impl BrowserWindow {
         self.account.as_ref()?.signed_in_account()
     }
 
+    /// The signed-in account's address, for the profile menu: an account made with Google may
+    /// have none.
+    pub(crate) fn account_email(&self) -> Option<String> {
+        self.signed_in_account()?;
+        self.account
+            .as_ref()?
+            .view()
+            .email
+            .filter(|email| !email.is_empty())
+    }
+
     pub(in crate::window) fn watch_account(&mut self, cx: &mut Context<Self>) {
         let Some(account) = self.account.as_ref() else {
             return;
@@ -55,8 +66,10 @@ impl BrowserWindow {
             if let Some(server) = server {
                 let choices = &mut self.profile.preferences.account;
                 choices.server = server;
-                // As in Chrome, a sign-in syncs everything until the person customizes it.
-                sync::choose_everything(choices, true);
+                // Nothing syncs until the person answers Chrome's question, once the sign-in is done.
+                choices.sync_everything = false;
+                choices.sync.clear();
+                self.ask_sync_after_sign_in = true;
                 self.save_profile();
             }
         } else {
@@ -174,25 +187,60 @@ impl BrowserWindow {
         self.refresh_settings_page();
     }
 
-    /// A new profile's first window asks, as Chrome's does, whether to turn on sync.
-    pub(crate) fn offer_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// A new profile's first window asks, as Chrome's does, whether to sign in.
+    pub(crate) fn offer_sign_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.account.is_none() || self.signed_in_account().is_some() {
             return;
         }
         let t = crate::locale::t;
         let answer = window.prompt(
             PromptLevel::Info,
-            t("Turn on sync?"),
+            t("Set up your new Sid profile"),
             Some(t(
-                "Sign in to your Sid account to sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync.",
+                "Sign in to get your bookmarks, passwords, and more on all your devices.",
             )),
-            &[t("Turn on sync…"), t("Not now")],
+            &[t("Sign in"), t("Continue without an account")],
             cx,
         );
         cx.spawn_in(window, async move |view, cx| {
             if let Ok(0) = answer.await {
-                let _ = view.update_in(cx, |browser, window, cx| browser.turn_on_sync(window, cx));
+                let _ =
+                    view.update_in(cx, |browser, window, cx| browser.sign_in_to_sid(window, cx));
             }
+        })
+        .detach();
+    }
+
+    /// Once a sign-in this window asked for is done, Chrome's question: "Yes, I'm in" syncs
+    /// everything, and "No thanks" leaves the profile signed in with nothing synced. A new
+    /// account's recovery key, which only this device can show, is offered next.
+    pub(in crate::window) fn ask_sync_if_due(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.ask_sync_after_sign_in || self.signed_in_account().is_none() {
+            return;
+        }
+        self.ask_sync_after_sign_in = false;
+        let t = crate::locale::t;
+        let answer = window.prompt(
+            PromptLevel::Info,
+            t("Turn on sync?"),
+            Some(t(
+                "Sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync.",
+            )),
+            &[t("Yes, I’m in"), t("No thanks")],
+            cx,
+        );
+        cx.spawn_in(window, async move |view, cx| {
+            let yes = matches!(answer.await, Ok(0));
+            let _ = view.update_in(cx, |browser, window, cx| {
+                if yes {
+                    browser.set_account_sync_everything(true);
+                }
+                browser.show_recovery_key(window, cx);
+            });
         })
         .detach();
     }
@@ -201,7 +249,7 @@ impl BrowserWindow {
     /// signs in with Google and knows its account server, the Google sign-in starts at once, as
     /// Chrome's goes to Google; not while a Google sign-in already waits there (for the new
     /// account's invite code, or for the account key).
-    pub(crate) fn turn_on_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn sign_in_to_sid(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_builtin("sid://settings/account", window, cx);
         let waiting = self.account.as_ref().is_some_and(|account| {
             let view = account.view();

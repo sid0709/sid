@@ -109,10 +109,30 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         }
         "Manage what you sync" => "동기화할 항목 관리",
         "Turn on sync?" => "동기화를 사용 설정하시겠습니까?",
-        "Turn on sync…" => "동기화 사용 설정…",
-        "Sign in to your Sid account to sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync." => {
-            "Sid 계정에 로그인하면 모든 기기에서 북마크, 비밀번호, 방문 기록 등이 동기화됩니다. Sid는 동기화하기 전에 이 기기에서 데이터를 암호화합니다."
+        "Sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync." => {
+            "모든 기기에서 북마크, 비밀번호, 방문 기록 등을 동기화합니다. Sid는 동기화하기 전에 이 기기에서 데이터를 암호화합니다."
         }
+        "Yes, I’m in" => "사용",
+        "No thanks" => "사용 안함",
+        "Set up your new Sid profile" => "새 Sid 프로필 설정",
+        "Sign in to get your bookmarks, passwords, and more on all your devices." => {
+            "로그인하면 모든 기기에서 북마크, 비밀번호 등을 사용할 수 있습니다."
+        }
+        "Continue without an account" => "계정 없이 계속",
+        "Make Sid your own" => "나만의 Sid 만들기",
+        "To get your passwords, bookmarks, and more on all your devices, sign in to Sid" => {
+            "모든 기기에서 비밀번호, 북마크 등을 사용하려면 Sid에 로그인하세요"
+        }
+        "Customize profile" => "프로필 맞춤설정",
+        "Import bookmarks and settings" => "북마크 및 설정 가져오기",
+        "Use the email address and password of your Sid account." => {
+            "Sid 계정의 이메일 주소와 비밀번호를 입력하세요."
+        }
+        "Other ways to sign in" => "다른 방법으로 로그인",
+        "With an email address and a password, or on another account server." => {
+            "이메일 주소와 비밀번호로, 또는 다른 계정 서버에서 로그인합니다."
+        }
+        "Email and password" => "이메일과 비밀번호",
         "Sync everything" => "모두 동기화",
         "Customize sync" => "동기화 맞춤설정",
         "Syncing…" => "동기화 중…",
