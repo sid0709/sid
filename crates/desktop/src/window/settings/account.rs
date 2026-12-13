@@ -199,9 +199,17 @@ impl BrowserWindow {
 
     /// Settings > Sid Account, where the sign-in and what follows it show. When this copy of Sid
     /// signs in with Google and knows its account server, the Google sign-in starts at once, as
-    /// Chrome's goes to Google.
-    fn turn_on_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Chrome's goes to Google; not while a Google sign-in already waits there (for the new
+    /// account's invite code, or for the account key).
+    pub(crate) fn turn_on_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_builtin("sid://settings/account", window, cx);
+        let waiting = self.account.as_ref().is_some_and(|account| {
+            let view = account.view();
+            view.pending.is_some() || view.signup.is_some()
+        });
+        if waiting || self.signed_in_account().is_some() {
+            return;
+        }
         let server = sign_in_server(
             &self.profile.preferences.account.server,
             option_env!("SID_SERVER_URL"),

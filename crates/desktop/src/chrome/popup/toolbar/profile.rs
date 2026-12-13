@@ -98,18 +98,26 @@ pub(in crate::chrome::popup) fn profile(
         )
         .when(browser.account_available(), |panel| {
             let unread = browser.received_tab_count();
+            // As in Chrome's profile menu, a profile that is not signed in is offered sync.
+            let signed_in = browser.signed_in_account().is_some();
+            let label = if signed_in {
+                "Sid Account"
+            } else {
+                "Turn on sync…"
+            };
             panel.child(
-                actionable(
-                    menu_row("sid-account", "people", "Sid Account", palette),
-                    palette,
-                )
-                .when(unread > 0, |row| {
-                    row.child(div().ml_auto().child(unread.to_string()))
-                })
-                .on_click(super::listen(cx, |view, _, window, cx| {
-                    view.close_popup(window, cx);
-                    view.open_builtin("sid://settings/account", window, cx);
-                })),
+                actionable(menu_row("sid-account", "people", label, palette), palette)
+                    .when(unread > 0, |row| {
+                        row.child(div().ml_auto().child(unread.to_string()))
+                    })
+                    .on_click(super::listen(cx, move |view, _, window, cx| {
+                        view.close_popup(window, cx);
+                        if signed_in {
+                            view.open_builtin("sid://settings/account", window, cx);
+                        } else {
+                            view.turn_on_sync(window, cx);
+                        }
+                    })),
             )
         })
         .when(others.clone().next().is_some(), |panel| {
