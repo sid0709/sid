@@ -12,6 +12,7 @@
 
 #[cfg(target_os = "macos")]
 mod hotkey;
+mod parts;
 mod view;
 
 use browser_core::AskAnywhere;

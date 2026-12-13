@@ -1,23 +1,30 @@
-//! The box that asks Sid from any app: a field for the question and, under it, what came of it.
+//! The box that asks Sid from any app, drawn like Spotlight: a large field with Sid's mark, the
+//! page of Sid's window the question goes to, suggestions before anything is asked, and what came
+//! of the question under it, with the keys that work along the bottom.
 
 use std::time::{Duration, Instant};
 
 use gpui::{
-    App, AppContext as _, Bounds, ClipboardItem, Context, Entity, FocusHandle, Focusable as _,
-    KeyDownEvent, Render, Task, Timer, Window, WindowBackgroundAppearance, WindowBounds,
-    WindowHandle, WindowKind, WindowOptions, div, point, prelude::*, px, rgb, size,
+    App, AppContext as _, Bounds, BoxShadow, ClipboardItem, Context, Entity, FocusHandle,
+    Focusable as _, FontWeight, KeyDownEvent, Render, Task, Timer, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, div, point,
+    prelude::*, px, rgb, rgba, size,
 };
 
+use super::parts::{self, SUGGESTIONS, Target};
 use crate::{
     address_bar::{AddressBar, Submit},
+    icons::icon,
     lively::Palette,
     locale::t,
     sidebar::Glance,
     window::BrowserWindow,
 };
 
-const WIDTH: f32 = 600.;
-const HEIGHT: f32 = 340.;
+/// The box, and the clear margin around it that its shadow falls into.
+const WIDTH: f32 = 680.;
+const HEIGHT: f32 = 400.;
+const MARGIN: f32 = 18.;
 /// How often the box looks at the panel's chat while Sid works.
 const LOOK_EVERY: Duration = Duration::from_millis(300);
 /// A run that has not begun this long after its question was sent may still be starting.
@@ -37,25 +44,43 @@ pub(crate) struct AskBox {
     asked: Option<Asked>,
     /// Why the question could not be sent.
     note: Option<&'static str>,
+    /// The page the question goes to, read when the box opened.
+    target: Option<Target>,
+    /// The answer was just copied.
+    copied: bool,
     palette: Palette,
+    accent: u32,
     _looking: Option<Task<()>>,
 }
 
 /// Opens the box over whatever is in front, a little above the middle of the main display.
 pub(super) fn open(cx: &mut App) -> gpui::Result<WindowHandle<AskBox>> {
+    let target = super::target(cx).and_then(|browser| {
+        browser
+            .update(cx, |view, _, _| {
+                view.tabs.active().map(|tab| Target {
+                    title: tab.label().to_owned().into(),
+                    address: tab.address.clone(),
+                    icon: view.favicon(tab),
+                })
+            })
+            .ok()
+            .flatten()
+    });
+    let (width, height) = (WIDTH + 2. * MARGIN, HEIGHT + 2. * MARGIN);
     let origin = cx
         .primary_display()
         .map_or(point(px(240.), px(180.)), |display| {
             let area = display.bounds();
             point(
-                area.origin.x + (area.size.width - px(WIDTH)) / 2.,
-                area.origin.y + area.size.height * 0.2,
+                area.origin.x + (area.size.width - px(width)) / 2.,
+                area.origin.y + area.size.height * 0.18,
             )
         });
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(
             origin,
-            size(px(WIDTH), px(HEIGHT)),
+            size(px(width), px(height)),
         ))),
         titlebar: None,
         // A panel that takes the keys without bringing Sid's windows to the front.
@@ -68,20 +93,26 @@ pub(super) fn open(cx: &mut App) -> gpui::Result<WindowHandle<AskBox>> {
         window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
     };
-    cx.open_window(options, |window, cx| cx.new(|cx| AskBox::new(window, cx)))
+    cx.open_window(options, |window, cx| {
+        cx.new(|cx| AskBox::new(target, window, cx))
+    })
 }
 
 impl AskBox {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(target: Option<Target>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input =
             cx.new(|cx| AddressBar::with_placeholder(cx, "", t("Ask Sid anything")).multiline(4));
         window.focus(&input.focus_handle(cx));
+        let palette = crate::chrome::palette(crate::appearance::system_is_light(window));
         Self {
             input,
             focus: cx.focus_handle(),
             asked: None,
             note: None,
-            palette: crate::chrome::palette(crate::appearance::system_is_light(window)),
+            target,
+            copied: false,
+            palette,
+            accent: crate::chrome::accent(palette),
             _looking: None,
         }
     }
@@ -105,6 +136,7 @@ impl AskBox {
             return;
         };
         self.note = None;
+        self.copied = false;
         self.input.update(cx, |input, cx| input.set_text("", cx));
         self.asked = Some(Asked {
             browser,
@@ -122,6 +154,13 @@ impl AskBox {
             }
         }));
         cx.notify();
+    }
+
+    /// A suggestion was pressed: it is asked as if typed.
+    fn suggest(&mut self, text: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        self.input
+            .update(cx, |input, cx| input.set_text(t(text), cx));
+        self.submit(window, cx);
     }
 
     /// Reads what came of the question. True when there is nothing more to wait for.
@@ -167,63 +206,101 @@ impl AskBox {
         }
     }
 
-    /// What came of the question, under the field.
+    /// What is under the field: the suggestions before anything is asked, then what came of it.
     fn outcome(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let palette = self.palette;
-        let muted = |text: &'static str| {
-            div()
-                .text_color(rgb(palette.muted))
-                .child(t(text))
-                .into_any_element()
-        };
+        let (palette, accent) = (self.palette, self.accent);
         if let Some(note) = self.note {
-            return muted(note);
+            return parts::status(note, "warning", palette.amber, palette).into_any_element();
         }
         let Some(asked) = &self.asked else {
-            return muted(
-                "The question runs in the agent panel of your Sid window, which stays where it is. The answer shows here.",
-            );
-        };
-        let open = button("ask-open", t("Open in Sid"), palette)
-            .on_click(cx.listener(|this, _, window, cx| this.open_in_sid(window, cx)));
-        match &asked.glance {
-            Glance::Working(doing) => div()
+            return div()
                 .flex()
                 .flex_col()
-                .gap(px(6.))
-                .child(t("Sid is working…"))
-                .children(
-                    doing
-                        .clone()
-                        .map(|doing| div().text_color(rgb(palette.muted)).truncate().child(doing)),
+                .gap(px(2.))
+                .child(
+                    div()
+                        .px(px(10.))
+                        .pb(px(6.))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(palette.tertiary()))
+                        .child(t("Try asking")),
                 )
-                .into_any_element(),
+                .children(SUGGESTIONS.iter().enumerate().map(|(index, text)| {
+                    let text = *text;
+                    parts::suggestion(index, text, accent, palette).on_click(
+                        cx.listener(move |this, _, window, cx| this.suggest(text, window, cx)),
+                    )
+                }))
+                .into_any_element();
+        };
+        let open = parts::primary("ask-open", "Open in Sid", accent, palette)
+            .on_click(cx.listener(|this, _, window, cx| this.open_in_sid(window, cx)));
+        let actions = div().flex().gap(px(8.)).pt(px(4.)).child(open);
+        match &asked.glance {
+            Glance::Working(doing) => parts::working(doing.clone(), accent, palette),
             Glance::NeedsYou => div()
                 .flex()
                 .flex_col()
-                .gap(px(10.))
-                .child(t("Sid needs your answer in its panel."))
-                .child(div().flex().child(open))
+                .gap(px(14.))
+                .child(parts::status(
+                    "Sid needs your answer in its panel.",
+                    "question",
+                    palette.amber,
+                    palette,
+                ))
+                .child(actions)
                 .into_any_element(),
             Glance::Ended => div()
                 .flex()
                 .flex_col()
-                .gap(px(10.))
-                .child(t("Sid stopped without an answer."))
-                .child(div().flex().child(open))
+                .gap(px(14.))
+                .child(parts::status(
+                    "Sid stopped without an answer.",
+                    "stop",
+                    palette.muted,
+                    palette,
+                ))
+                .child(actions)
                 .into_any_element(),
             Glance::Answered(answer) => {
                 let copied = answer.clone();
+                let (glyph, label) = if self.copied {
+                    ("tick", "Copied")
+                } else {
+                    ("copy", "Copy")
+                };
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(10.))
-                    .child(div().child(answer.clone()))
-                    .child(div().flex().gap(px(8.)).child(open).child(
-                        button("ask-copy", t("Copy"), palette).on_click(move |_, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()))
-                        }),
-                    ))
+                    .gap(px(14.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(palette.tertiary()))
+                            .child(icon("check-circle-fill", 13., accent))
+                            .child(t("Sid's answer")),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .line_height(px(23.))
+                            .text_color(rgb(palette.ink))
+                            .child(answer.clone()),
+                    )
+                    .child(
+                        actions.child(parts::quiet("ask-copy", glyph, label, palette).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+                                this.copied = true;
+                                cx.notify();
+                            }),
+                        )),
+                    )
                     .into_any_element()
             }
         }
@@ -232,11 +309,60 @@ impl AskBox {
 
 impl Render for AskBox {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = self.palette;
+        let (palette, accent) = (self.palette, self.accent);
+        let line = parts::hairline(palette);
+        let tile = div()
+            .size(px(34.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(10.))
+            .bg(gpui::linear_gradient(
+                145.,
+                gpui::linear_color_stop(rgb(accent), 0.),
+                gpui::linear_color_stop(rgb(0x53d2f0), 1.),
+            ))
+            .shadow(palette.button_lift(accent, 0.35))
+            .child(icon("sid-mark", 15., 0xffffff).h(px(15. * 100. / 82.56)));
+        let header = div()
+            .flex()
+            .items_center()
+            .gap(px(14.))
+            .px(px(18.))
+            .py(px(16.))
+            .border_b_1()
+            .border_color(line)
+            .child(tile)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(px(19.))
+                    .child(self.input.clone()),
+            );
+        let footer = div()
+            .h(px(40.))
+            .flex_none()
+            .px(px(18.))
+            .flex()
+            .items_center()
+            .gap(px(14.))
+            .border_t_1()
+            .border_color(line)
+            .bg(rgb(if palette.dark { 0x1a1a1e } else { 0xf6f6f8 }))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(parts::target_chip(self.target.as_ref(), palette)),
+            )
+            .child(parts::key_hint("↩", "Ask", palette))
+            .child(parts::key_hint("esc", "Close", palette));
         div()
             .track_focus(&self.focus)
             .size_full()
-            .p(px(6.))
+            .p(px(MARGIN))
             .font_family(".SystemUIFont")
             .text_size(px(14.))
             .text_color(rgb(palette.ink))
@@ -249,50 +375,39 @@ impl Render for AskBox {
                     .size_full()
                     .flex()
                     .flex_col()
-                    .rounded(px(16.))
+                    .rounded(px(20.))
                     .border_1()
-                    .border_color(rgb(palette.outline))
-                    .bg(rgb(palette.surface))
-                    .shadow(palette.panel_lift())
+                    .border_color(line)
+                    .bg(rgb(parts::plane(palette)))
+                    .shadow(lift(palette))
                     .overflow_hidden()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(10.))
-                            .px(px(16.))
-                            .py(px(12.))
-                            .border_b_1()
-                            .border_color(rgb(palette.line))
-                            .child(crate::icons::mark(18.))
-                            .child(div().flex_1().min_w_0().child(self.input.clone())),
-                    )
+                    .child(header)
                     .child(
                         div()
                             .id("ask-outcome")
                             .flex_1()
                             .min_h_0()
                             .overflow_y_scroll()
-                            .px(px(16.))
+                            .px(px(12.))
                             .py(px(12.))
-                            .child(self.outcome(cx)),
-                    ),
+                            .child(div().px(px(6.)).child(self.outcome(cx))),
+                    )
+                    .child(footer),
             )
     }
 }
 
-fn button(id: &'static str, label: &'static str, palette: Palette) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .h(px(28.))
-        .px(px(12.))
-        .flex()
-        .items_center()
-        .rounded(px(8.))
-        .border_1()
-        .border_color(rgb(palette.outline))
-        .hover(|button| button.bg(rgb(palette.wash)))
-        .cursor_pointer()
-        .text_size(px(13.))
-        .child(label)
+/// The box floats over other apps, so its shadow is deeper than a panel's inside a window.
+fn lift(palette: Palette) -> Vec<BoxShadow> {
+    let shadow = |y: f32, blur: f32, alpha: u32| BoxShadow {
+        color: rgba(alpha).into(),
+        offset: point(px(0.), px(y)),
+        blur_radius: px(blur),
+        spread_radius: px(0.),
+    };
+    if palette.dark {
+        vec![shadow(1., 2., 0x0000008c), shadow(6., 12., 0x00000080)]
+    } else {
+        vec![shadow(1., 2., 0x0000001a), shadow(6., 12., 0x0000002e)]
+    }
 }

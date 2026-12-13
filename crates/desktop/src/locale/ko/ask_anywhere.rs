@@ -24,6 +24,13 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sid is working…" => "Sid가 작업 중…",
         "Sid needs your answer in its panel." => "Sid가 패널에서 답을 기다리고 있습니다.",
         "Sid stopped without an answer." => "Sid가 답 없이 멈췄습니다.",
+        "Summarize the page open in Sid" => "Sid에 열린 페이지 요약하기",
+        "List the key points as bullets" => "핵심을 목록으로 정리하기",
+        "Explain this page simply" => "이 페이지를 쉽게 설명하기",
+        "Try asking" => "이렇게 물어보세요",
+        "Asks Sid about" => "Sid에게 묻는 페이지",
+        "No Sid window can take questions" => "질문을 받을 Sid 창이 없습니다",
+        "Sid's answer" => "Sid의 답",
         _ => return None,
     })
 }

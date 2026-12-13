@@ -20,8 +20,8 @@ SID_SERVER_URL = https:/$()/browser.acornapply.com
 //            browser and use passkeys.
 SID_CAPABILITIES = none
 
-MARKETING_VERSION = 1.35.0
-CURRENT_PROJECT_VERSION = 185
+MARKETING_VERSION = 1.36.0
+CURRENT_PROJECT_VERSION = 186
 SDKROOT = iphoneos
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 IPHONEOS_DEPLOYMENT_TARGET = 17.0

@@ -6,6 +6,7 @@
 //! A pinch on a page that is zoomed in is the page's, which zooms out with it: the page bridge says
 //! when a page's pinch zoom changes (`PageEvent::Zoom`), and such a pinch never opens the overview.
 
+mod layout;
 #[cfg(target_os = "macos")]
 mod macos;
 mod pinch;

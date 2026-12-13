@@ -38,7 +38,7 @@ impl Render for BrowserWindow {
             return with_debugging_banner(agent.clone());
         }
         if self.tab_overview.is_open() {
-            return with_debugging_banner(self.tab_overview_view(cx));
+            return with_debugging_banner(self.tab_overview_view(window, cx));
         }
         self.browser_view(window, cx).into_any_element()
     }
