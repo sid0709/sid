@@ -2,6 +2,7 @@
 //! networking and credential storage. Every public method that can block is documented here.
 
 mod api;
+mod apple;
 mod approvals;
 mod google;
 mod internals;
@@ -106,6 +107,8 @@ pub struct MobileAccount {
     credential_failed: Arc<AtomicBool>,
     /// A Google sign-in between `google_begin` and `google_finish`.
     google: Mutex<Option<google::GoogleAttempt>>,
+    /// A Sign in with Apple between `apple_begin` and its finish.
+    apple: Mutex<Option<apple::AppleAttempt>>,
     /// What a provider sign-in left to do: the offer to make an account, or the wait for the key.
     flow: Mutex<joining::Flow>,
     /// Other devices' requests this device is answering, by request id.

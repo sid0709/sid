@@ -146,6 +146,40 @@ fn an_answer_for_another_sign_in_is_refused_before_anything_is_sent() {
 }
 
 #[test]
+fn sign_in_with_apple_sends_the_token_the_servers_nonce_and_apples_code() {
+    let transport = Arc::new(Scripted::default());
+    let account = phone(transport.clone());
+    let nonce = account.apple_begin(SERVER.into()).unwrap();
+    assert_eq!(
+        nonce, "nonce-1",
+        "the account server's nonce, for Apple's request"
+    );
+    let outcome = account
+        .apple_finish("h.b.s".into(), "apple-code".into())
+        .unwrap();
+    assert!(matches!(outcome, MobileProviderOutcome::SignUp { .. }));
+    let asked = lock(&transport.asked);
+    let (_, _, body) = asked
+        .iter()
+        .find(|(_, url, _)| url == "https://sid.test/v1/auth/provider")
+        .unwrap();
+    let sign_in: serde_json::Value = serde_json::from_slice(body).unwrap();
+    assert_eq!(sign_in["provider"], "apple");
+    assert_eq!(sign_in["id_token"], "h.b.s");
+    assert_eq!(sign_in["nonce"], "nonce-1");
+    assert_eq!(sign_in["code"], "apple-code");
+    drop(asked);
+    // Spent: the same answer cannot finish twice; a token that is no JWT is refused before anything is sent.
+    assert!(account.apple_finish("h.b.s".into(), "c".into()).is_err());
+    account.apple_begin(SERVER.into()).unwrap();
+    assert!(
+        account
+            .apple_finish("not a token".into(), "c".into())
+            .is_err()
+    );
+}
+
+#[test]
 fn without_a_sign_in_in_progress_every_step_says_so() {
     let account = phone(Arc::new(Scripted::default()));
     let nothing = |result: Result<(), SyncError>| assert!(result.is_err());
@@ -176,4 +210,8 @@ fn without_a_sign_in_in_progress_every_step_says_so() {
     signed_out(account.google_reauth_begin(CLIENT.into()).map(drop));
     signed_out(account.sign_in_methods().map(drop));
     nothing(account.delete_account_with_google("x:/y".into()));
+    nothing(account.apple_finish("h.b.s".into(), "c".into()).map(drop));
+    signed_out(account.apple_reauth_begin().map(drop));
+    nothing(account.delete_account_with_apple("h.b.s".into(), "c".into()));
+    account.apple_cancel();
 }

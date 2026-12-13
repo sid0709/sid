@@ -7,5 +7,11 @@
          "production" in its place when it exports for the App Store or TestFlight. -->
     <key>aps-environment</key>
     <string>development</string>
+    <!-- Sign in with Apple (Settings > Sid Account): a paid team's capability, like push. The App ID needs it too
+         (docs/ios-app-store.md). -->
+    <key>com.apple.developer.applesignin</key>
+    <array>
+        <string>Default</string>
+    </array>
 </dict>
 </plist>

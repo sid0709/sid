@@ -37,6 +37,9 @@
     "ios_push_join_title": {"en": "A device asks to join", "ko": "기기가 들어오려고 합니다"},
     "ios_push_join_body": {"en": "A device signed in to your Sid account and asks for its key. Open Sid to compare the codes.", "ko": "어떤 기기가 Sid 계정에 로그인해 키를 요청합니다. Sid를 열어 코드를 비교하세요."},
     "ios_push_delete_title": {"en": "Delete your Sid account?", "ko": "Sid 계정을 삭제할까요?"},
-    "ios_push_delete_body": {"en": "Deleting this account was asked for on the website. Open Sid to keep it or confirm.", "ko": "웹사이트에서 이 계정의 삭제를 요청했습니다. Sid를 열어 유지하거나 확인하세요."}
+    "ios_push_delete_body": {"en": "Deleting this account was asked for on the website. Open Sid to keep it or confirm.", "ko": "웹사이트에서 이 계정의 삭제를 요청했습니다. Sid를 열어 유지하거나 확인하세요."},
+    "ios_signin_note": {"en": "Apple or Google says who you are. The keys that encrypt your sync stay on your devices: a new device needs one you already have, or your recovery key.", "ko": "Apple이나 Google은 본인 확인만 합니다. 동기화를 암호화하는 키는 내 기기에만 있어, 새 기기에는 이미 쓰는 기기의 승인이나 복구 키가 필요합니다."},
+    "ios_apple_delete": {"en": "Delete with Apple", "ko": "Apple로 확인하고 삭제"},
+    "ios_apple_delete_body": {"en": "This account has no password: sign in with Apple again to delete it and everything synced to it. Sid also asks Apple to forget its sign-in. What is on this iPhone stays.", "ko": "이 계정은 비밀번호가 없어, 삭제하려면 Apple로 다시 로그인해야 합니다. 계정과 동기화된 모든 데이터가 삭제되고, Sid는 Apple에 로그인 기록을 지워 달라고 요청합니다. 이 iPhone에 있는 것은 남습니다."}
   }
 }

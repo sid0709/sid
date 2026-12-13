@@ -27,6 +27,8 @@ enum SidCapabilities {
 
     /// The app may ask APNs for a token and the server may wake it.
     static var push: Bool { level >= .push }
+    /// Sign in with Apple is in the signature (a paid team's, with push): the account page offers it.
+    static var signInWithApple: Bool { level >= .push }
     /// The default-browser entitlement is in the signature: Sid can be the default browser, and passkeys work.
     static var browser: Bool { level >= .browser }
     static var passkeys: Bool { browser }

@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The Google part of a signed-out account page (`sid-server/docs/federated-sign-in.md` 4.1–4.4): the button, then what
-/// the sign-in led to. The offer to make an account (with an invite code, for a server that asks for one), or this
+/// The Apple and Google part of a signed-out account page (`sid-server/docs/federated-sign-in.md` 4.1–4.4, 4.9): the
+/// buttons, then what the sign-in led to. The offer to make an account (with an invite code, for a server that asks for one), or this
 /// iPhone waiting for the account key: the six digits to compare once another device opened the request, the recovery
-/// key, or the account's password. Shown only when the build carries Sid's iOS client.
+/// key, or the account's password. Apple shows when the build is signed with it, Google when it carries Sid's iOS
+/// client.
 struct AccountGoogleSection: View {
     @Environment(\.sid) private var sid
     @ObservedObject var google: AccountGoogle
@@ -16,12 +17,23 @@ struct AccountGoogleSection: View {
     var body: some View {
         switch google.state {
         case .idle:
-            SettingsButton(
-                t("ios_google_continue"), look: .primary, spinning: google.busy, enabled: !google.busy && !server.isEmpty
-            ) {
-                Task { await google.signIn(server: server) }
+            // Apple first: guideline 4.8 asks that the private option be offered at least as plainly as Google.
+            if AccountGoogle.appleAvailable {
+                AppleIDButton(enabled: !google.busy && !server.isEmpty) {
+                    Task { await google.signInWithApple(server: server) }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
             }
-            SettingsNote(t("ios_google_note"))
+            if AccountGoogle.available {
+                SettingsButton(
+                    t("ios_google_continue"), look: .primary, spinning: google.busy,
+                    enabled: !google.busy && !server.isEmpty
+                ) {
+                    Task { await google.signIn(server: server) }
+                }
+            }
+            SettingsNote(t("ios_signin_note"))
             failure
             SettingsNote(t("ios_google_or_password"))
         case let .offer(email):

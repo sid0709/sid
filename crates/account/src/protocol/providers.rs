@@ -10,6 +10,9 @@ pub struct IdentityProofWire<'a> {
     pub provider: &'a str,
     pub id_token: &'a str,
     pub nonce: &'a str,
+    /// Sign in with Apple's authorization code: the server trades it for the token it revokes when the account goes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<&'a str>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -23,11 +23,12 @@ pub struct MobileGoogleStart {
     pub callback_scheme: String,
 }
 
-/// How the account signs in: whether it has a password, and whether a Google account is linked.
+/// How the account signs in: whether it has a password, and whether a Google account or an Apple ID is linked.
 #[derive(uniffi::Record)]
 pub struct MobileSignInMethods {
     pub password: bool,
     pub google: bool,
+    pub apple: bool,
 }
 
 /// One Google sign-in, from `google_begin` to `google_finish`.
@@ -87,12 +88,15 @@ impl MobileAccount {
     /// How the account signs in, for the delete button to ask for the password or for Google. Call off the UI thread.
     pub fn sign_in_methods(&self) -> Result<MobileSignInMethods, SyncError> {
         let info = self.operate(|device| device.sync.account().info())?;
+        let linked = |provider: &str| {
+            info.identities
+                .iter()
+                .any(|identity| identity.provider == provider)
+        };
         Ok(MobileSignInMethods {
             password: info.password,
-            google: info
-                .identities
-                .iter()
-                .any(|identity| identity.provider == "google"),
+            google: linked("google"),
+            apple: linked("apple"),
         })
     }
 
@@ -154,6 +158,7 @@ impl MobileAccount {
             provider: "google".into(),
             id_token: id_token.to_string(),
             nonce: attempt.nonce,
+            code: None,
         })
     }
 

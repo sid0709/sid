@@ -24,6 +24,7 @@ impl MobileAccount {
             projection: Mutex::default(),
             credential_failed: Arc::new(AtomicBool::new(false)),
             google: Mutex::default(),
+            apple: Mutex::default(),
             flow: Mutex::default(),
             approvals: Mutex::default(),
         }

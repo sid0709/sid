@@ -11,6 +11,7 @@ struct AccountSettingsPage: View {
     let open: (String) -> Void
     @State private var deleting = false
     @State private var deletingWithGoogle = false
+    @State private var deletingWithApple = false
     @State private var deletePassword = ""
 
     var body: some View {
@@ -45,6 +46,16 @@ struct AccountSettingsPage: View {
         } message: {
             Text(verbatim: t("ios_google_delete_body"))
         }
+        .alert(t("ios_account_delete_title"), isPresented: $deletingWithApple) {
+            Button(t("ios_apple_delete"), role: .destructive) {
+                Task {
+                    if await account.google.deleteAccountWithApple() { account.left(notice: t("ios_account_deleted")) }
+                }
+            }
+            Button(t("common_cancel"), role: .cancel) {}
+        } message: {
+            Text(verbatim: t("ios_apple_delete_body"))
+        }
     }
 
     /// Google first when this build can sign in with it; the email and password form under it, and alone while a
@@ -67,7 +78,9 @@ struct AccountSettingsPage: View {
     private func askToDelete() {
         Task {
             let methods = await account.google.signInMethods()
-            if methods?.password == false, AccountGoogle.available {
+            if methods?.password == false, methods?.apple == true, AccountGoogle.appleAvailable {
+                deletingWithApple = true
+            } else if methods?.password == false, AccountGoogle.available {
                 deletingWithGoogle = true
             } else {
                 deleting = true
@@ -171,7 +184,9 @@ private struct SignedOutAccount<Form: View>: View {
     @ViewBuilder let form: () -> Form
 
     var body: some View {
-        if AccountGoogle.available { AccountGoogleSection(google: google, server: server) }
+        if AccountGoogle.available || AccountGoogle.appleAvailable {
+            AccountGoogleSection(google: google, server: server)
+        }
         if google.state == .idle { form() }
     }
 }

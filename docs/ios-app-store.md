@@ -115,6 +115,22 @@ Connect key given to it.
 3. Do not use `sid/secrets/AuthKey_*.p8` for this: that is an App Store Connect API key (notarization, and the other
    app "HIDEA AI" uses it too). Never revoke or rotate it.
 
+## 3a. Sign in with Apple (the paid team's Account Holder)
+
+The account page offers Sign in with Apple before Google (review guideline 4.8; `sid-server/docs/federated-sign-in.md`
+4.9). A paid-team build carries the entitlement (`Signing/Push.entitlements`, `Signing/Browser.entitlements`); a
+free-team build does not, and the button hides.
+
+1. **The App ID**: Identifiers > `org.sid.browser` > tick **Sign in with Apple** (as the primary App ID), Save. With an
+   App Store Connect key the archive's `-allowProvisioningUpdates` can do this itself.
+2. **The key, for the account server**: Keys > +: a name, tick **Sign in with Apple**, Configure: primary App ID
+   `org.sid.browser`, Save, Continue, Register, Download `AuthKey_<KEY ID>.p8` (once). The APNs key of section 3 may be
+   the same key with both ticked. It is a secret and goes to the sync server only: `SID_APPLE_KEY_FILE` (the file, mode
+   600, readable by the service's user), `SID_APPLE_KEY_ID`, `SID_APPLE_TEAM_ID` (MKYG9C684S), and
+   `SID_OIDC_APPLE_CLIENT_IDS=org.sid.browser` (`sid-server/docs/deploy.md`). With it the server revokes an account's
+   Apple tokens when the account is deleted, which Apple asks of an app that offers Sign in with Apple.
+3. Sign in with Apple needs no review form; App Review checks it with the build.
+
 ## 4. The browser entitlement: default browser, and passkeys with it (owner, Account Holder)
 
 Request it with Apple's form: https://developer.apple.com/contact/request/default-browser-entitlement/ (Apple's page:

@@ -122,6 +122,8 @@
 "ios_account_sign_in" = "Sign in";
 "ios_account_tab_privacy" = "Sync shares regular tabs with your signed-in devices. Private tabs stay on this device.";
 "ios_address_field_label" = "Address and search";
+"ios_apple_delete" = "Delete with Apple";
+"ios_apple_delete_body" = "This account has no password: sign in with Apple again to delete it and everything synced to it. Sid also asks Apple to forget its sign-in. What is on this iPhone stays.";
 "ios_auth_password" = "Password";
 "ios_auth_signin" = "Sign in";
 "ios_auth_title" = "Sign in to %1$@";
@@ -327,6 +329,7 @@
 "ios_set_default_steps" = "In Settings, go to Apps, then Default Apps, then Browser App, and choose Sid.";
 "ios_set_tracking_summary" = "Always on. iOS stops websites from using cookies of other sites to follow you across the web.";
 "ios_set_tracking_title" = "Cross-site tracking protection";
+"ios_signin_note" = "Apple or Google says who you are. The keys that encrypt your sync stay on your devices: a new device needs one you already have, or your recovery key.";
 "ios_tab_card_private" = "Private tab";
 "ios_tab_card_selected" = "Selected";
 "ios_tabs_duplicate" = "Duplicate tab";

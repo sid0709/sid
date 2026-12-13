@@ -122,6 +122,8 @@
 "ios_account_sign_in" = "로그인";
 "ios_account_tab_privacy" = "일반 탭만 로그인한 기기와 공유합니다. 시크릿 탭은 이 기기에 남습니다.";
 "ios_address_field_label" = "주소 및 검색";
+"ios_apple_delete" = "Apple로 확인하고 삭제";
+"ios_apple_delete_body" = "이 계정은 비밀번호가 없어, 삭제하려면 Apple로 다시 로그인해야 합니다. 계정과 동기화된 모든 데이터가 삭제되고, Sid는 Apple에 로그인 기록을 지워 달라고 요청합니다. 이 iPhone에 있는 것은 남습니다.";
 "ios_auth_password" = "비밀번호";
 "ios_auth_signin" = "로그인";
 "ios_auth_title" = "%1$@에 로그인";
@@ -327,6 +329,7 @@
 "ios_set_default_steps" = "설정 > 앱 > 기본 앱 > 브라우저 앱에서 Sid를 선택하세요.";
 "ios_set_tracking_summary" = "항상 켜져 있습니다. iOS가 다른 사이트의 쿠키로 웹에서 나를 추적하지 못하게 합니다.";
 "ios_set_tracking_title" = "크로스 사이트 추적 방지";
+"ios_signin_note" = "Apple이나 Google은 본인 확인만 합니다. 동기화를 암호화하는 키는 내 기기에만 있어, 새 기기에는 이미 쓰는 기기의 승인이나 복구 키가 필요합니다.";
 "ios_tab_card_private" = "시크릿 탭";
 "ios_tab_card_selected" = "선택됨";
 "ios_tabs_duplicate" = "탭 복제";

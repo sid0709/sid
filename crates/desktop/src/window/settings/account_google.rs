@@ -27,6 +27,7 @@ fn google_token(server: &str, cancelled: &AtomicBool) -> Result<IdentityToken, S
         provider: "google".into(),
         id_token: id_token.to_string(),
         nonce,
+        code: None,
     })
 }
 

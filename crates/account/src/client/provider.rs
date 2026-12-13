@@ -16,13 +16,15 @@ use crate::{
 
 pub use super::pending::PendingDevice;
 
-/// A sign-in at an identity provider: the provider's name (`google`), the ID token it issued, and the nonce of the
-/// server the token carries.
+/// A sign-in at an identity provider: the provider's name (`google`, `apple`), the ID token it issued, and the nonce of
+/// the server the token carries. Sign in with Apple adds its authorization code, which the server trades for the token
+/// it must revoke when the account goes (`sid-server/docs/federated-sign-in.md` 4.9).
 #[derive(Clone)]
 pub struct IdentityToken {
     pub provider: String,
     pub id_token: String,
     pub nonce: String,
+    pub code: Option<String>,
 }
 
 impl IdentityToken {
@@ -31,6 +33,7 @@ impl IdentityToken {
             provider: &self.provider,
             id_token: &self.id_token,
             nonce: &self.nonce,
+            code: self.code.as_deref(),
         }
     }
 }

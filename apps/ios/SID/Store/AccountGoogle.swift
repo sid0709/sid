@@ -38,10 +38,14 @@ final class AccountGoogle: ObservableObject {
 
     static var available: Bool { clientID.hasSuffix(".apps.googleusercontent.com") }
 
+    /// Sign in with Apple is in this build's signature (a paid team's).
+    static var appleAvailable: Bool { SidCapabilities.signInWithApple }
+
     var onSignedIn: (@MainActor (_ recoveryKey: String?) async -> Void)?
 
     private let account: MobileAccount
     private let web = GoogleWebSignIn()
+    private let apple = AppleIDSignIn()
     private var waiter: Task<Void, Never>?
 
     init(account: MobileAccount) {
@@ -67,6 +71,54 @@ final class AccountGoogle: ObservableObject {
             account.googleCancel()
             failure = AccountGoogle.message(error)
         }
+    }
+
+    /// Apple's sheet, then what it led to: the same as with Google (`docs/federated-sign-in.md` 4.9).
+    func signInWithApple(server: String) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        failure = nil
+        let account = self.account
+        do {
+            let nonce = try await Task.detached { try account.appleBegin(server: server) }.value
+            let answer = try await apple.run(nonce: nonce)
+            let outcome = try await Task.detached {
+                try account.appleFinish(identityToken: answer.identityToken, authorizationCode: answer.authorizationCode)
+            }.value
+            await take(outcome)
+        } catch AppleIDSignIn.Failure.cancelled {
+            account.appleCancel()
+        } catch {
+            account.appleCancel()
+            failure = AccountGoogle.message(error)
+        }
+    }
+
+    /// A fresh Sign in with Apple to the signed-in account, then its deletion; the server revokes Apple's tokens. True
+    /// when the account is gone.
+    func deleteAccountWithApple() async -> Bool {
+        guard !busy else { return false }
+        busy = true
+        defer { busy = false }
+        failure = nil
+        let account = self.account
+        do {
+            let nonce = try await Task.detached { try account.appleReauthBegin() }.value
+            let answer = try await apple.run(nonce: nonce)
+            try await Task.detached {
+                try account.deleteAccountWithApple(
+                    identityToken: answer.identityToken, authorizationCode: answer.authorizationCode
+                )
+            }.value
+            return true
+        } catch AppleIDSignIn.Failure.cancelled {
+            account.appleCancel()
+        } catch {
+            account.appleCancel()
+            failure = AccountGoogle.message(error)
+        }
+        return false
     }
 
     /// Makes the account the sign-in offered. A refused invite leaves the offer on screen to try again.
