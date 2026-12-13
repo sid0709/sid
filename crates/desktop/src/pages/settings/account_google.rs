@@ -43,7 +43,17 @@ pub(super) fn signup(view: &SignupView) -> String {
         Some(email) => phrase("No Sid account uses {} yet.", &[&email]),
         None => Text::Words("No Sid account uses this Google account yet."),
     };
-    let actions = submit("account-google-create", "confirm", BACK, "Create account")
+    let fields = hidden("value", "confirm")
+        + &account_field(
+            "invite",
+            "Invite code (only if the server asks for one)",
+            "text",
+            "off",
+            "",
+            "",
+            128,
+        );
+    let actions = form("account-google-create", BACK, &fields, "Create account")
         + &submit("account-google-cancel", "confirm", BACK, "Cancel");
     group(
         "Create your Sid account",
@@ -257,5 +267,11 @@ mod tests {
         });
         assert!(missing.is_empty(), "missing Korean for {missing:?}");
         assert!(english.contains("account-join-open") && english.contains("Kim"));
+        // The sign-up posts its invite field, which may stay empty.
+        let offer = signup(&SignupView { email: None });
+        assert!(offer.contains("account-google-create") && offer.contains(r#"name="invite""#));
+        assert!(!offer.contains(
+            r#"name="invite" autocomplete="off" value="" placeholder="" maxlength="128" required"#
+        ));
     }
 }

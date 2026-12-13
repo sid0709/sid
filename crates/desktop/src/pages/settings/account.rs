@@ -322,7 +322,8 @@ pub(super) fn account_field(
     max: usize,
 ) -> String {
     let label = label.into_text().html();
-    let required = if name == "device-name" {
+    // The device name and the invite code may stay empty: the label of each says so.
+    let required = if name == "device-name" || name == "invite" {
         ""
     } else {
         " required"

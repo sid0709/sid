@@ -66,7 +66,14 @@ impl Signup {
     }
 
     /// Makes the account with keys made on this device and signs it in. The recovery key in the answer is shown once.
-    pub fn create(self) -> Result<Registration> {
+    /// The invite is the configuration's.
+    pub fn create(&self) -> Result<Registration> {
+        self.create_with_invite(self.config.invite.as_deref())
+    }
+
+    /// The same with the invite code of a server that is closed to the public. A refused invite leaves the sign-up
+    /// usable for another try: the server checks the invite before it spends the ticket (ten minutes).
+    pub fn create_with_invite(&self, invite: Option<&str>) -> Result<Registration> {
         let info = server_info(&self.api)?;
         let account_key = AccountKey::generate();
         let recovery = RecoveryKey::generate();
@@ -84,7 +91,7 @@ impl Signup {
             },
             ak_check: b64_encode(ak_check(&account_key, &account_id)),
             device: registration(&device_id, &self.config.device, &device, Some(proof)),
-            invite: self.config.invite.as_deref(),
+            invite: invite.map(str::trim).filter(|code| !code.is_empty()),
         };
         let answer: ProviderRegisterResponse =
             self.api
@@ -96,7 +103,7 @@ impl Signup {
         }
         let account = Account::from_parts(
             &self.config,
-            self.api,
+            self.api.clone(),
             self.email.as_deref().unwrap_or(""),
             &answer.account_id,
             &answer.device_id,

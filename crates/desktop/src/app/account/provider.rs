@@ -40,7 +40,7 @@ pub(crate) struct SignupView {
 /// The provider sign-in in progress, kept by the worker.
 #[derive(Default)]
 pub(super) struct Flow {
-    signup: Option<Box<Signup>>,
+    signup: Option<Arc<Signup>>,
     pending: Option<Arc<PendingDevice>>,
     request: Option<String>,
     stop: Option<Arc<AtomicBool>>,
@@ -77,7 +77,7 @@ impl Worker {
             ProviderSignIn::NoAccount(signup) => {
                 let email = signup.email().map(str::to_owned);
                 let mut state = lock(&self.state);
-                state.flow.signup = Some(signup);
+                state.flow.signup = Some(Arc::from(signup));
                 state.view.signup = Some(SignupView { email });
                 bump(&mut state);
                 Ok(())
@@ -107,14 +107,20 @@ impl Worker {
         }
     }
 
-    pub(super) fn create_with_provider(&self) -> Result<(), Error> {
-        let signup = {
+    /// Makes the account. A refused invite (or another failure) leaves the offer on screen to try again: the server
+    /// checks the invite before it spends the ten-minute ticket.
+    pub(super) fn create_with_provider(&self, invite: Option<&str>) -> Result<(), Error> {
+        let signup = lock(&self.state)
+            .flow
+            .signup
+            .clone()
+            .ok_or(Error::Invalid("no sign-up to finish"))?;
+        let made = signup.create_with_invite(invite)?;
+        {
             let mut state = lock(&self.state);
+            state.flow.signup = None;
             state.view.signup = None;
-            state.flow.signup.take()
         }
-        .ok_or(Error::Invalid("no sign-up to finish"))?;
-        let made = signup.create()?;
         self.install(made.account, Some(Zeroizing::new(made.recovery_key)));
         self.refresh_devices()
     }

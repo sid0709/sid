@@ -212,7 +212,7 @@ impl Worker {
                 device_name,
                 token,
             } => self.provider_sign_in(server, device_name, token),
-            Command::CreateWithProvider => self.create_with_provider(),
+            Command::CreateWithProvider { invite } => self.create_with_provider(invite.as_deref()),
             Command::CancelProvider => self.cancel_provider(),
             Command::RequestJoin => self.request_join(),
             Command::UnlockWithRecovery(key) => self.unlock_with_recovery(&key),

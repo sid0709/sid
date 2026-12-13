@@ -20,8 +20,11 @@ pub(crate) enum Command {
         device_name: String,
         token: IdentityToken,
     },
-    /// The person agreed to make an account for the identity that had none.
-    CreateWithProvider,
+    /// The person agreed to make an account for the identity that had none, with the invite code of a server closed
+    /// to the public when there is one.
+    CreateWithProvider {
+        invite: Option<String>,
+    },
     /// The person gave up the provider sign-in: the offered sign-up, or the device waiting for the key.
     CancelProvider,
     /// Ask the other devices again, after a refusal or a request that ran out.
@@ -112,7 +115,9 @@ impl Command {
                 new: secret("new-password")?,
             },
             "account-remove-device" => Self::RemoveDevice(identifier(field("value"))?),
-            "account-google-create" if exact("confirm") => Self::CreateWithProvider,
+            "account-google-create" if exact("confirm") => Self::CreateWithProvider {
+                invite: invite_code(&field("invite"))?,
+            },
             "account-google-cancel" if exact("confirm") => Self::CancelProvider,
             "account-join-again" if exact("ask") => Self::RequestJoin,
             "account-pending-recovery" => Self::UnlockWithRecovery(secret("recovery")?),
@@ -122,6 +127,15 @@ impl Command {
             _ => return None,
         })
     }
+}
+
+/// An invite code as typed: trimmed, none when empty; refused when too long or with control characters.
+fn invite_code(value: &str) -> Option<Option<String>> {
+    let value = value.trim();
+    if value.len() > 128 || value.chars().any(char::is_control) {
+        return None;
+    }
+    Some((!value.is_empty()).then(|| value.to_owned()))
 }
 
 /// An id the server gave (a device's, a join request's): base64url characters only.

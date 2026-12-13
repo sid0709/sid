@@ -135,6 +135,31 @@ fn a_page_can_open_or_refuse_a_join_request_but_never_grant_one() {
 }
 
 #[test]
+fn a_google_sign_up_takes_an_optional_invite_code() {
+    let fields = |value: &'static str, invite: &'static str| {
+        move |name: &str| match name {
+            "value" => value.to_owned(),
+            "invite" => invite.to_owned(),
+            _ => String::new(),
+        }
+    };
+    let invite =
+        |value, invite| match Command::parse("account-google-create", fields(value, invite)) {
+            Some(Command::CreateWithProvider { invite }) => Some(invite),
+            _ => None,
+        };
+    assert_eq!(
+        invite("confirm", " beta-123 "),
+        Some(Some("beta-123".into()))
+    );
+    assert_eq!(invite("confirm", ""), Some(None));
+    assert_eq!(invite("confirm", "a\nb"), None);
+    let long: &'static str = Box::leak("x".repeat(129).into_boxed_str());
+    assert_eq!(invite("confirm", long), None);
+    assert_eq!(invite("yes", "beta-123"), None);
+}
+
+#[test]
 fn a_worker_resumes_and_signs_out_a_profile_with_a_fake_server() {
     let credentials = Arc::new(MemoryCredentials::default());
     *lock(&credentials.0) = Some(sample_session());
