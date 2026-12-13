@@ -192,7 +192,10 @@ impl ProfilePicker {
         }
         self.show(PickerMode::List, window, cx);
         if existing.is_none() {
-            self.open(Some(id), window, cx);
+            match app::open_new_profile(id, cx) {
+                Ok(()) => window.remove_window(),
+                Err(error) => self.show_error(error, cx),
+            }
         }
     }
 

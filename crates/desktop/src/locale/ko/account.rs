@@ -108,6 +108,11 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "로그인한 기기와 공유할 데이터를 선택하세요. 데이터는 이 기기에서 암호화된 뒤 동기화됩니다."
         }
         "Manage what you sync" => "동기화할 항목 관리",
+        "Turn on sync?" => "동기화를 사용 설정하시겠습니까?",
+        "Turn on sync…" => "동기화 사용 설정…",
+        "Sign in to your Sid account to sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync." => {
+            "Sid 계정에 로그인하면 모든 기기에서 북마크, 비밀번호, 방문 기록 등이 동기화됩니다. Sid는 동기화하기 전에 이 기기에서 데이터를 암호화합니다."
+        }
         "Sync everything" => "모두 동기화",
         "Customize sync" => "동기화 맞춤설정",
         "Syncing…" => "동기화 중…",

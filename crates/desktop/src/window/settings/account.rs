@@ -3,7 +3,7 @@ use std::sync::Arc;
 use gpui::{ClipboardItem, Context, PromptLevel, Window};
 
 use crate::{
-    app::account::{AccountService, Command, sync},
+    app::account::{AccountService, Command, GooglePurpose, server_address, sync},
     window::BrowserWindow,
 };
 
@@ -174,6 +174,49 @@ impl BrowserWindow {
         self.refresh_settings_page();
     }
 
+    /// A new profile's first window asks, as Chrome's does, whether to turn on sync.
+    pub(crate) fn offer_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.account.is_none() || self.signed_in_account().is_some() {
+            return;
+        }
+        let t = crate::locale::t;
+        let answer = window.prompt(
+            PromptLevel::Info,
+            t("Turn on sync?"),
+            Some(t(
+                "Sign in to your Sid account to sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync.",
+            )),
+            &[t("Turn on sync…"), t("Not now")],
+            cx,
+        );
+        cx.spawn_in(window, async move |view, cx| {
+            if let Ok(0) = answer.await {
+                let _ = view.update_in(cx, |browser, window, cx| browser.turn_on_sync(window, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// Settings > Sid Account, where the sign-in and what follows it show. When this copy of Sid
+    /// signs in with Google and knows its account server, the Google sign-in starts at once, as
+    /// Chrome's goes to Google.
+    fn turn_on_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_builtin("sid://settings/account", window, cx);
+        let server = sign_in_server(
+            &self.profile.preferences.account.server,
+            option_env!("SID_SERVER_URL"),
+        );
+        if let Some(server) = server.filter(|_| crate::services::google::sign_in_available()) {
+            self.account_google(
+                GooglePurpose::SignIn,
+                Some(server),
+                String::new(),
+                window,
+                cx,
+            );
+        }
+    }
+
     pub(super) fn show_recovery_key(&self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(account) = self.account.clone() {
             prompt_recovery(account, window, cx);
@@ -204,4 +247,33 @@ fn prompt_recovery(account: AccountService, window: &mut Window, cx: &mut Contex
         _ => {}
     })
     .detach();
+}
+
+/// The account server a sign-in goes to: the profile's own, else the one this copy of Sid offers.
+fn sign_in_server(saved: &str, built_in: Option<&str>) -> Option<String> {
+    server_address(if saved.is_empty() {
+        built_in.unwrap_or_default()
+    } else {
+        saved
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sign_in_server;
+
+    #[test]
+    fn a_sign_in_goes_to_the_profiles_server_else_the_one_built_in() {
+        let built_in = Some("https://browser.example.org/");
+        assert_eq!(
+            sign_in_server("", built_in).as_deref(),
+            Some("https://browser.example.org")
+        );
+        assert_eq!(
+            sign_in_server("https://own.example.org", built_in).as_deref(),
+            Some("https://own.example.org")
+        );
+        assert_eq!(sign_in_server("", None), None);
+        assert_eq!(sign_in_server("http://plain.example.org", built_in), None);
+    }
 }
