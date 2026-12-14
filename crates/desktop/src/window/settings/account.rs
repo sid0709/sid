@@ -157,6 +157,9 @@ impl BrowserWindow {
             if let Ok(Some(applied)) = applied {
                 pending.applied(applied);
             }
+            let _ = view.update_in(cx, |browser, window, cx| {
+                browser.bring_chrome_if_due(window, cx);
+            });
         })
         .detach();
     }
@@ -238,7 +241,10 @@ impl BrowserWindow {
             let yes = matches!(answer.await, Ok(0));
             let _ = view.update_in(cx, |browser, window, cx| {
                 if yes {
+                    // Chrome on this computer comes along after the first sync.
+                    browser.profile.preferences.account.bring_chrome = true;
                     browser.set_account_sync_everything(true);
+                    browser.save_profile();
                 }
                 browser.show_recovery_key(window, cx);
             });

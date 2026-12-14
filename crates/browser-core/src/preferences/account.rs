@@ -18,6 +18,15 @@ pub struct AccountPreferences {
     /// The collections that sync while `sync_everything` is off. Nothing syncs until the profile
     /// signs in.
     pub sync: BTreeSet<String>,
+    /// Chrome on this computer is brought along once the first sync after "Yes, I'm in" is done,
+    /// so that what other devices already synced is not brought twice.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub bring_chrome: bool,
+    /// Chrome Web Store extensions this profile should have and does not have yet: brought from
+    /// Chrome or synced from another device. They sync as the profile's extensions and leave the
+    /// list once installed.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub pending_extensions: BTreeSet<String>,
 }
 
 impl AccountPreferences {
@@ -48,5 +57,9 @@ mod tests {
         // Profiles saved before the choice existed keep their own list.
         let older: AccountPreferences = serde_json::from_str(r#"{"sync":["tabs"]}"#).unwrap();
         assert!(!older.sync_everything && older.syncs("tabs") && !older.syncs("history"));
+        assert!(!older.bring_chrome && older.pending_extensions.is_empty());
+        // Nothing new is written while it is unused, so an older Sid reads the same file.
+        let written = serde_json::to_string(&AccountPreferences::default()).unwrap();
+        assert!(!written.contains("bring_chrome") && !written.contains("pending_extensions"));
     }
 }

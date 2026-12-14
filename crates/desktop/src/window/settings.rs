@@ -5,6 +5,7 @@ pub(super) mod account_tabs;
 mod agent;
 mod agent_files;
 mod aliases;
+mod chrome_along;
 mod command_line;
 mod folders;
 mod ip_protection;

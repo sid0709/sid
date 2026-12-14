@@ -137,6 +137,12 @@ fn chromium(root: PathBuf, name: &str) -> Vec<Source> {
     sources
 }
 
+/// One Chromium profile folder, read under `name`; none when it holds neither bookmarks nor
+/// history.
+pub(crate) fn chromium_profile(name: &str, folder: PathBuf) -> Option<Source> {
+    source(name.to_owned(), Format::Chromium, folder)
+}
+
 /// A Chromium browser with one profile, kept in the data folder itself (Opera).
 fn chromium_root(root: PathBuf, name: &str) -> Vec<Source> {
     source(name.to_owned(), Format::Chromium, root)

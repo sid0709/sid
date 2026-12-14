@@ -5,14 +5,32 @@ use super::*;
 pub(super) fn read_history(path: &Path, format: Format) -> io::Result<Vec<Link>> {
     // The browser may hold its database open and locked: read a copy.
     let copy = snapshot(path)?;
-    links(&copy.1, match format {
-        Format::Chromium => "SELECT COALESCE(title, ''), url FROM urls ORDER BY last_visit_time DESC LIMIT 1000",
-        Format::Safari => "SELECT COALESCE(v.title, ''), i.url FROM history_visits v JOIN history_items i ON v.history_item = i.id ORDER BY v.visit_time DESC LIMIT 1000",
-        Format::Firefox => "SELECT COALESCE(title, ''), url FROM moz_places WHERE last_visit_date IS NOT NULL AND hidden = 0 ORDER BY last_visit_date DESC LIMIT 1000",
+    // Each query gives a title, an address and the last visit in the browser's own clock, which
+    // `visit_seconds` turns into seconds since 1970.
+    let sql = match format {
+        Format::Chromium => "SELECT COALESCE(title, ''), url, last_visit_time FROM urls WHERE hidden = 0 ORDER BY last_visit_time DESC LIMIT ?1",
+        Format::Safari => "SELECT COALESCE(v.title, ''), i.url, CAST(v.visit_time AS INTEGER) FROM history_visits v JOIN history_items i ON v.history_item = i.id ORDER BY v.visit_time DESC LIMIT ?1",
+        Format::Firefox => "SELECT COALESCE(title, ''), url, last_visit_date FROM moz_places WHERE last_visit_date IS NOT NULL AND hidden = 0 ORDER BY last_visit_date DESC LIMIT ?1",
         // Arc's sidebar file holds no history; its visits are in its Chromium profile.
         Format::Arc => return Ok(Vec::new()),
-    })
-    .map_err(io::Error::other)
+    };
+    links(&copy.1, sql, format).map_err(io::Error::other)
+}
+
+/// Seconds between 1601, where Chromium's clock starts, and 1970.
+const CHROMIUM_EPOCH: i64 = 11_644_473_600;
+/// Seconds between 1970 and 2001, where Safari's clock starts.
+const SAFARI_EPOCH: i64 = 978_307_200;
+
+/// A visit time in the browser's clock as seconds since 1970; none when it is not a time.
+pub(super) fn visit_seconds(format: Format, time: i64) -> Option<u64> {
+    let seconds = match format {
+        Format::Chromium => (time / 1_000_000).checked_sub(CHROMIUM_EPOCH)?,
+        Format::Firefox => time / 1_000_000,
+        Format::Safari => time.checked_add(SAFARI_EPOCH)?,
+        Format::Arc => return None,
+    };
+    u64::try_from(seconds).ok().filter(|seconds| *seconds > 0)
 }
 
 /// A row of Firefox's bookmarks: id, kind (1 page, 2 folder), parent, title, address.
@@ -107,7 +125,7 @@ pub(super) fn firefox_bookmarks(path: &Path) -> Result<Vec<Bookmark>, rusqlite::
 
 /// A copy of a browser's database and its write-ahead log in a folder of its own, which goes
 /// with it: Firefox and Chrome keep theirs locked while they run.
-pub(super) fn snapshot(path: &Path) -> io::Result<(tempfile::TempDir, PathBuf)> {
+pub(crate) fn snapshot(path: &Path) -> io::Result<(tempfile::TempDir, PathBuf)> {
     let folder = tempfile::tempdir()?;
     let name = path
         .file_name()
@@ -123,23 +141,25 @@ pub(super) fn snapshot(path: &Path) -> io::Result<(tempfile::TempDir, PathBuf)> 
     Ok((folder, copy))
 }
 
-fn links(path: &Path, sql: &str) -> Result<Vec<Link>, rusqlite::Error> {
+fn links(path: &Path, sql: &str, format: Format) -> Result<Vec<Link>, rusqlite::Error> {
     // The copy is opened for writing so that SQLite can replay its log.
     let db = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     let mut query = db.prepare(sql)?;
+    let limit = i64::try_from(browser_core::HISTORY_LIMIT).unwrap_or(i64::MAX);
     query
-        .query_map([], |row| {
-            Ok(Link::new(
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-            ))
+        .query_map([limit], |row| {
+            let mut link = Link::new(row.get::<_, String>(0)?, row.get::<_, String>(1)?);
+            link.visited_at = row
+                .get::<_, Option<i64>>(2)?
+                .and_then(|time| visit_seconds(format, time));
+            Ok(link)
         })?
         .collect()
 }
 
-pub(super) fn open_json(path: &Path) -> io::Result<Value> {
+pub(crate) fn open_json(path: &Path) -> io::Result<Value> {
     serde_json::from_reader(BufReader::new(fs::File::open(path)?)).map_err(Into::into)
 }

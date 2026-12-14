@@ -2,6 +2,7 @@
 //! key derivation, HTTP and the credential store run on the worker.
 
 mod approvals;
+pub(crate) mod chrome;
 mod commands;
 mod credentials;
 mod provider;

@@ -5,6 +5,7 @@ mod account_google;
 mod account_microsoft;
 mod aliases;
 mod ask_anywhere;
+mod chrome_along;
 mod copy_and_time;
 mod crash_reports;
 mod devtools;
@@ -362,7 +363,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| gestures::word(english))
                 .or_else(|| run_history::word(english))
                 .or_else(|| ask_anywhere::word(english))
-                .or_else(|| passkeys::word(english));
+                .or_else(|| passkeys::word(english))
+                .or_else(|| chrome_along::word(english));
         }
     })
 }
