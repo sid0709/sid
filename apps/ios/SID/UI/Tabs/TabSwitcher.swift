@@ -116,7 +116,7 @@ private struct SwitcherScreen: View {
             if let group = editedGroup { TabGroupEditSheet(extras: store.tabExtras, group: group) }
         }
         .sidSheet(isPresented: $showArchive, label: t("ios_tx_archive_title")) { TabArchiveSheet(extras: store.tabExtras) }
-        .fullScreenCover(isPresented: $showAgent) { AgentDemoView(scene: .home, onClose: { showAgent = false }) }
+        .fullScreenCover(isPresented: $showAgent) { AgentLiveView(hub: AgentHub.shared(store: store), onClose: { showAgent = false }) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(t("ios_tabs_title"))
     }

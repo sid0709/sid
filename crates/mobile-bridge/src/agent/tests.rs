@@ -210,6 +210,7 @@ fn a_mission_with_no_key_ends_saying_so_the_app_hears_each_change_and_it_is_kept
         Arc::new(Scripted::default()),
         Arc::new(NoPage),
     );
+    assert_eq!(again.kept(10), std::slice::from_ref(&id));
     assert_eq!(again.restore(id.clone()), Ok(true));
     assert_eq!(again.mission(id).unwrap().title, mission.title);
 }

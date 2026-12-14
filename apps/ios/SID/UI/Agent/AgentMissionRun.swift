@@ -190,7 +190,7 @@ struct DoneCard: View {
                     AgBtn("Cancel sign-up", icon: "undo") { st.toast("Asked the club to cancel", sub: "Concept demo: nothing was sent") }
                 }
                 AgBtn("Record") { st.sheet = .detail(m) }
-                AgBtn("Clear") { st.missions.removeAll { $0.id == m.id } }
+                AgBtn("Clear") { st.clear(m) }
             }
         }
     }

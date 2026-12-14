@@ -97,7 +97,7 @@ struct BrowserView: View {
             if let text { chrome.showToast(text, announce: false) }
         }
         .fullScreenCover(isPresented: $showAgent) {
-            AgentDemoView(scene: .home, onClose: { showAgent = false })
+            AgentLiveView(hub: AgentHub.shared(store: store), onClose: { showAgent = false })
         }
     }
 

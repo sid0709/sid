@@ -90,6 +90,7 @@ extension AgentState {
     func submit(_ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { return }
+        if hub != nil { liveSubmit(t); return }
         goPane(1)
         let low = t.lowercased()
         func has(_ words: [String]) -> Bool { words.contains { low.contains($0) } }
@@ -183,6 +184,7 @@ extension AgentState {
     // MARK: missions
 
     func approve(_ m: AgMission) {
+        if hub != nil { liveApprove(m); return }
         update(m.id) {
             $0.state = .done
             $0.done = $0.stepCount
@@ -194,16 +196,19 @@ extension AgentState {
     }
 
     func pick(_ m: AgMission, _ o: AgOpt) {
+        if hub != nil { livePick(m, o); return }
         update(m.id) { $0.state = .running; $0.done = 4; $0.options = []; $0.optBody = "" }
         toast("Going with “\(o.label)”", sub: "I'll write up the shopping list next")
     }
 
     func drop(_ m: AgMission) {
+        if hub != nil { liveDrop(m); return }
         withAnimation(.agEase(0.4)) { missions.removeAll { $0.id == m.id } }
         toast("Dropped", sub: m.title)
     }
 
     func retry(_ m: AgMission) {
+        if hub != nil { liveRetry(m); return }
         update(m.id) { $0.state = .running; $0.err = nil }
         toast("Trying again", sub: m.title)
     }
@@ -214,10 +219,27 @@ extension AgentState {
         update(m.id) { $0.state = .running; $0.err = nil }
     }
 
-    func pause(_ m: AgMission) { update(m.id) { $0.state = .paused; $0.stepWait = false; $0.note = "Paused" } }
-    func resume(_ m: AgMission) { update(m.id) { $0.state = .running; $0.stepWait = false; $0.note = "" } }
+    func pause(_ m: AgMission) {
+        if hub != nil {
+            toast("Pausing comes later", sub: "Stop ends the run, and what it did stays")
+            return
+        }
+        update(m.id) { $0.state = .paused; $0.stepWait = false; $0.note = "Paused" }
+    }
+
+    func resume(_ m: AgMission) {
+        if hub != nil { liveResume(m); return }
+        update(m.id) { $0.state = .running; $0.stepWait = false; $0.note = "" }
+    }
+
+    /// Clears a finished mission off the record.
+    func clear(_ m: AgMission) {
+        if hub != nil { dropped.insert(m.id) }
+        missions.removeAll { $0.id == m.id }
+    }
 
     func stop(_ m: AgMission) {
+        if hub != nil { liveStop(m); return }
         update(m.id) { $0.state = .stopped; $0.ago = "just now" }
         toast("Stopped", sub: "What was done stays as it was")
     }

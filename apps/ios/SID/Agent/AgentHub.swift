@@ -12,6 +12,7 @@ final class AgentHub: ObservableObject {
 
     private let agent: MobileAgent
     private let page: AgentPage
+    private weak var store: BrowserStore?
     private let app = AgentApp()
     private var watch: AnyCancellable?
 
@@ -25,6 +26,7 @@ final class AgentHub: ObservableObject {
     }
 
     private init(store: BrowserStore) {
+        self.store = store
         page = AgentPage(store: store)
         agent = MobileAgent(folder: Self.folder().path, settings: AgentPrefs.shared.settings, page: page, app: app)
         agent.listen(listener: AgentListener(hub: self))
@@ -52,6 +54,27 @@ final class AgentHub: ObservableObject {
     /// The run works in this tab from now on.
     func work(in tab: UInt64) {
         page.work(in: tab)
+    }
+
+    /// A new mission on what the person asked, run in the tab in front: its id.
+    func start(_ request: String) -> String {
+        let mission = open()
+        if let tab = store?.state.active?.id { work(in: tab) }
+        send(mission, .type(text: request))
+        return mission
+    }
+
+    /// The missions kept from before, most recently changed first.
+    func kept(_ limit: UInt32) -> [String] {
+        agent.kept(limit: limit)
+    }
+
+    /// Takes up a kept mission and reads it; false when there was none.
+    @discardableResult
+    func restore(_ mission: String) -> Bool {
+        guard (try? agent.restore(id: mission)) == true else { return false }
+        refresh(mission)
+        return true
     }
 
     /// What the person did in a mission, carried out; nil when there is no such mission.

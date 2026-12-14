@@ -162,6 +162,23 @@ impl MobileAgent {
             .map_err(|reason| AgentError::Failed { reason })
     }
 
+    /// The missions kept in the app's folder, most recently changed first, at most `limit` of them:
+    /// each is taken up with `restore` before it is drawn.
+    pub fn kept(&self, limit: u32) -> Vec<String> {
+        self.runs
+            .host()
+            .store()
+            .map(|store| {
+                store
+                    .list()
+                    .into_iter()
+                    .take(limit as usize)
+                    .map(|summary| summary.id)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// Mission `id` as the screens draw it.
     pub fn mission(&self, id: String) -> Result<MobileMission, AgentError> {
         self.runs
