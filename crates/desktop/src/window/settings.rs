@@ -19,6 +19,7 @@ mod web_risk;
 
 pub(super) use aliases::AliasSession;
 pub(crate) use aliases::View as AliasView;
+pub(super) use account_google::AccountGoogle;
 pub(super) use services::GoogleSignIn;
 pub(super) use vault::VaultWatch;
 mod private_data;

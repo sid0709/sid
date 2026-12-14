@@ -1,5 +1,6 @@
-//! Signing in to a Sid account with Google (`sid-server/docs/federated-sign-in.md` 4.1): the system browser, OAuth 2.0
-//! with PKCE and a loopback redirect (RFC 8252), with Sid's own "Desktop app" client for sign-in. It asks for
+//! Signing in to a Sid account with Google (`sid-server/docs/federated-sign-in.md` 4.1): Google's page in a tab of
+//! Sid's own window, as Chrome signs in to Google in a tab of its own, OAuth 2.0 with PKCE and a loopback redirect
+//! (RFC 8252), with Sid's own "Desktop app" client for sign-in. It asks for
 //! `openid email profile` only, with the account server's nonce, and keeps nothing but the ID token, which goes to the
 //! account server at once. Gmail and Calendar connect with another client (`super::SignIn`).
 
@@ -51,7 +52,7 @@ pub(crate) struct IdentitySignIn {
 }
 
 impl IdentitySignIn {
-    /// Prepares the sign-in for the account server's `nonce`; open `url` in the system browser, then `finish`.
+    /// Prepares the sign-in for the account server's `nonce`; open `url` in a tab, then `finish`.
     pub(crate) fn begin(nonce: &str) -> Result<Self, String> {
         let client = Client::sign_in()?;
         let callback = loopback::Callback::bind()?;

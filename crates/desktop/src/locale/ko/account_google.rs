@@ -60,8 +60,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "계정과 동기화된 데이터를 서버에서 영구히 삭제합니다. 확인을 위해 Google로 다시 로그인하라고 요청합니다."
         }
         "Sid account" => "Sid 계정",
-        "Continue in your browser to sign in with Google." => {
-            "브라우저에서 Google 로그인을 계속하세요."
+        "Continue in the new tab to sign in with Google." => {
+            "새 탭에서 Google 로그인을 계속하세요."
         }
         "Signed in with Google. Finishing in Sid…" => {
             "Google로 로그인했습니다. Sid에서 마무리하는 중…"

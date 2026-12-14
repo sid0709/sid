@@ -1,13 +1,15 @@
 //! Settings > Sid Account with Google, on the window's side (`sid-server/docs/federated-sign-in.md`): the Google
-//! sign-in in the system browser, whose ID token the account worker takes, and the prompts of a join that another
-//! device asks this one for: the request, the code to compare, then Touch ID before the key is handed over.
+//! sign-in in a tab of this window, as Chrome signs in to Google in a tab of its own (not in another browser), whose
+//! ID token the account worker takes, and the prompts of a join that another device asks this one for: the request,
+//! the code to compare, then Touch ID before the key is handed over.
 
 use std::sync::{Arc, atomic::AtomicBool};
 
 use account::{Account, AccountConfig, IdentityToken};
+use browser_core::TabId;
 use gpui::{AppContext as _, Context, PromptLevel, Window};
 
-use super::{GoogleSignIn, services::open_for_sign_in};
+use super::GoogleSignIn;
 use crate::{
     app::account::{ApprovalView, Command, GooglePurpose, JoinView},
     locale::{phrase, t},
@@ -15,13 +17,46 @@ use crate::{
     window::BrowserWindow,
 };
 
-/// The ID token of a Google sign-in for the account server at `server`, made for a fresh nonce of that server.
-fn google_token(server: &str, cancelled: &AtomicBool) -> Result<IdentityToken, String> {
+/// A Google sign-in for the Sid account, and the tab of this window that shows Google's page once it is open.
+pub(in crate::window) struct AccountGoogle {
+    sign_in: GoogleSignIn,
+    tab: Option<TabId>,
+}
+
+/// What asking to sign in with Google does while a sign-in already waits.
+#[derive(Debug, PartialEq)]
+enum Again {
+    /// Google's page is still on its way.
+    Wait,
+    /// The sign-in waits in this tab: show it again.
+    Show(TabId),
+    /// Its tab was closed: that sign-in is given up and a new one starts.
+    StartOver,
+}
+
+fn again(tab: Option<TabId>, is_open: impl Fn(TabId) -> bool) -> Again {
+    match tab {
+        None => Again::Wait,
+        Some(tab) if is_open(tab) => Again::Show(tab),
+        Some(_) => Again::StartOver,
+    }
+}
+
+/// The account server's fresh nonce, and a Google sign-in made for it whose page is ready to open.
+fn prepare(server: &str) -> Result<(String, IdentitySignIn), String> {
     let config = AccountConfig::new(server, "Sid", std::env::consts::OS);
     let nonce = Account::provider_nonce(&config)
         .map_err(|_| crate::locale::t("Sid couldn’t reach the account server.").to_owned())?;
     let sign_in = IdentitySignIn::begin(&nonce)?;
-    open_for_sign_in(&sign_in.url)?;
+    Ok((nonce, sign_in))
+}
+
+/// Google's answer to `sign_in`, as the ID token the account server takes with its `nonce`.
+fn token(
+    nonce: String,
+    sign_in: IdentitySignIn,
+    cancelled: &AtomicBool,
+) -> Result<IdentityToken, String> {
     let id_token = sign_in.finish(cancelled)?;
     Ok(IdentityToken {
         provider: "google".into(),
@@ -52,8 +87,15 @@ impl BrowserWindow {
         let Some(service) = self.account.clone() else {
             return;
         };
-        if self.account_google.is_some() {
-            return;
+        if let Some(waiting) = self.account_google.as_ref().map(|current| current.tab) {
+            match again(waiting, |tab| self.has_tab(tab)) {
+                Again::Wait => return,
+                Again::Show(tab) => {
+                    self.activate(tab, window, cx);
+                    return;
+                }
+                Again::StartOver => self.account_google = None,
+            }
         }
         let Some(server) = server.or_else(|| Some(service.view().server).filter(|s| !s.is_empty()))
         else {
@@ -63,24 +105,29 @@ impl BrowserWindow {
             return;
         };
         let cancelled = Arc::new(AtomicBool::new(false));
-        self.account_google = Some(GoogleSignIn::new(cancelled.clone()));
+        self.account_google = Some(AccountGoogle {
+            sign_in: GoogleSignIn::new(cancelled.clone()),
+            tab: None,
+        });
         self.internal_pages
-            .status("Continue in your browser to sign in with Google.", false);
+            .status("Continue in the new tab to sign in with Google.", false);
         self.refresh_settings_page();
         let (work, address) = (cancelled.clone(), server.clone());
         cx.spawn_in(window, async move |view, cx| {
+            let prepared = cx.background_spawn(async move { prepare(&address) }).await;
+            let opened = view.update_in(cx, |browser, window, cx| {
+                browser.open_account_google(&cancelled, prepared, window, cx)
+            });
+            let Ok(Some((nonce, sign_in))) = opened else {
+                return;
+            };
             let result = cx
-                .background_spawn(async move { google_token(&address, &work) })
+                .background_spawn(async move { token(nonce, sign_in, &work) })
                 .await;
-            let _ = view.update_in(cx, |browser, _, _| {
-                if !browser
-                    .account_google
-                    .as_ref()
-                    .is_some_and(|current| current.is(&cancelled))
-                {
+            let _ = view.update_in(cx, |browser, window, cx| {
+                if !browser.end_account_google(&cancelled, window, cx) {
                     return;
                 }
-                browser.account_google = None;
                 match result {
                     Ok(token) => {
                         let command = match purpose {
@@ -104,6 +151,83 @@ impl BrowserWindow {
             });
         })
         .detach();
+    }
+
+    /// Opens Google's page of the sign-in made with `cancelled` in a new tab in front, if that sign-in is still this
+    /// window's, and gives back what waits for Google's answer; says what went wrong if it could not be made ready.
+    fn open_account_google(
+        &mut self,
+        cancelled: &Arc<AtomicBool>,
+        prepared: Result<(String, IdentitySignIn), String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<(String, IdentitySignIn)> {
+        if !self.is_account_google(cancelled) {
+            return None;
+        }
+        match prepared {
+            Ok((nonce, sign_in)) => {
+                self.dismiss_popup();
+                let tab = self.tabs.open(sign_in.url.clone());
+                self.selection_changed(window, cx);
+                self.focus_page(window);
+                cx.notify();
+                if let Some(current) = self.account_google.as_mut() {
+                    current.tab = Some(tab);
+                }
+                Some((nonce, sign_in))
+            }
+            Err(error) => {
+                self.account_google = None;
+                self.internal_pages.status(error, true);
+                self.refresh_settings_page();
+                None
+            }
+        }
+    }
+
+    /// The end of the sign-in made with `cancelled`, if it is still this window's: its tab closes, as Chrome closes
+    /// its sign-in tab, and Settings > Sid Account comes back to say how it went. False when another took its place.
+    fn end_account_google(
+        &mut self,
+        cancelled: &Arc<AtomicBool>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.is_account_google(cancelled) {
+            return false;
+        }
+        if let Some(tab) = self.account_google.take().and_then(|current| current.tab)
+            && self.has_tab(tab)
+        {
+            self.close(tab, window, cx);
+            self.open_builtin("sid://settings/account", window, cx);
+        }
+        true
+    }
+
+    /// Each poll: closing the tab of a sign-in gives that sign-in up, as closing Chrome's sign-in tab does.
+    pub(in crate::window) fn watch_account_google_tab(&mut self) {
+        let closed = self
+            .account_google
+            .as_ref()
+            .and_then(|current| current.tab)
+            .is_some_and(|tab| !self.has_tab(tab));
+        if closed {
+            self.account_google = None;
+            self.internal_pages.status("Sign-in canceled.", false);
+            self.refresh_settings_page();
+        }
+    }
+
+    fn is_account_google(&self, cancelled: &Arc<AtomicBool>) -> bool {
+        self.account_google
+            .as_ref()
+            .is_some_and(|current| current.sign_in.is(cancelled))
+    }
+
+    fn has_tab(&self, id: TabId) -> bool {
+        self.tabs.iter().any(|tab| tab.id == id)
     }
 
     /// Each poll: the next request or code no window has shown yet, in the window in front. When Sid is in the
@@ -246,4 +370,21 @@ fn prompt_join(request: JoinView, window: &mut Window, cx: &mut Context<BrowserW
         let _ = view.update(cx, |browser, _| browser.run_account_command(command));
     })
     .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asking_again_shows_the_waiting_tab_and_starts_over_once_it_is_closed() {
+        let mut tabs = browser_core::Tabs::default();
+        let google = tabs.open("https://accounts.google.com/".into());
+        assert_eq!(again(None, |_| true), Again::Wait);
+        assert_eq!(
+            again(Some(google), |tab| tab == google),
+            Again::Show(google)
+        );
+        assert_eq!(again(Some(google), |_| false), Again::StartOver);
+    }
 }
