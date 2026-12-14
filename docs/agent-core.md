@@ -21,7 +21,7 @@ All four are one agent. `sid-harness` holds as much of the agent as it can. "Hea
 |---|---|---|
 | H0 | One agent on the desktop: Full Agent is a view of the panel's chats | done (082ad6e) |
 | H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | done (H1.1 to H1.4); H2 next |
-| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | H2.1 to H2.5 done |
+| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | done (H2.1 to H2.6); the measure after waits for runs on the new build |
 | H3 | One page script and a small page port; reading and acting on pages in the harness | |
 | H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | |
 
@@ -406,7 +406,20 @@ H2 lands in six steps. The order comes from what each file needs of the desktop:
 | H2.4.4 | The conductor (`conduct`, `conduct/*`) and the question loop (`conduct::execution`), on `RunHost`, `RunBrowser` and `RunTools` (`conduct::host`, with `Job` and `Lines`). `TabBrowser` implements `RunBrowser` (`browser/run_port.rs`), the window `RunHost` (`host.rs`). The vault's `keepable` and `is_yes_no` moved in too (memory-vault re-exports them). The tool catalog and `ask_picked` stay the app's until H2.5 | done: `sid-harness` d531894, app bd2ad23 (1.53.9) |
 | H2.5.1 | The run's tools (`conduct::toolbox`): the platform's own (the clock, the page's site, the person's browser data) and the connected apps' tool definitions, with their read and write rules, argument checks, refusals and answers. The platform answers through `ToolHost`: the page's address, a request made through the page, the person's browser data and a connected app's call. The app keeps reading its store into the list of connected apps, and answering those four asks (Chromium, the profile, the Google and MCP services) | done: `sid-harness` a52b254, app 243bc3a (1.53.10) |
 | H2.5.2 | The scheduled run's site rule and gate stay in browser-core, the shared Rust core the phones reach through mobile-bridge, so nothing of them is written twice. The harness asks them through `RunHost::on_sites` and the platform's `RunBrowser` | decided: no move |
-| H2.6 | The harness test (route, intake, browse and answer with a scripted model and a fake page), and the runs measured before and after | next |
+| H2.6 | The harness test (route, intake, browse and answer with a scripted model and a fake page), and the runs measured before and after | done: `sid-harness` bbba99e (`conduct::end_to_end`: a conversation, a request for the web, a stopped run); the measure before is below, the measure after waits for runs on 1.53.10 or later |
+
+The measure before H2, from `python3 packaging/agent_runs.py --since 20261212` (the runs of 12-12 to 12-14 02:45, all made
+before the conductor moved):
+
+- 10 legs: 5 runs answered, 6 stopped; 6 legs (60%) recorded no end of their own.
+- The driving model (claude-haiku-5-5): 155 calls, median 9.4 s, p90 15.2 s; 79% of a run's wall time is spent waiting on
+  it. Input per step: median 53k tokens, p90 131k; the prompt cache served 38% of the input and wrote 39%. 34 of the 155
+  calls had a history over its budget.
+- Looks with no picture: 0 of 170. Decision-model checks: 249, median 0.4 s.
+
+The measure after is the same command on the runs of 1.53.10 or later: `python3 packaging/agent_runs.py --since
+20261214-0800` (a run's folder is named by its local time, so a moment parts the runs of one day by a build). H2 moved code
+and did not mean to change what a run does: the numbers should hold, and a change in them is a finding.
 
 **H3 One page script and the page port (L).**
 

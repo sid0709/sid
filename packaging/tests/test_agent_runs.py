@@ -68,6 +68,12 @@ class AgentRunsTests(unittest.TestCase):
         legs = runs.read_legs(self.root, "20261211")
         self.assertEqual([leg.run for leg in legs], ["20261211-120000-bbbb"])
 
+    def test_since_keeps_the_runs_from_that_moment_of_a_day(self):
+        # A build that came in at 11:00 parts the day's runs: the one begun at 12:00 is after it, none after 12:30.
+        legs = runs.read_legs(self.root, "20261211-1100")
+        self.assertEqual([leg.run for leg in legs], ["20261211-120000-bbbb"])
+        self.assertEqual(runs.read_legs(self.root, "20261211-1230"), [])
+
     def test_nothing_a_run_was_asked_or_saw_is_printed(self):
         out = io.StringIO()
         with redirect_stdout(out):

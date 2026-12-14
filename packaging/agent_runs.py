@@ -7,6 +7,8 @@ It prints numbers only: never a request, an address, a title or anything a page 
 
     python3 packaging/agent_runs.py                    every run in Sid's data folder
     python3 packaging/agent_runs.py --since 20261211   the runs that began on or after that day
+    python3 packaging/agent_runs.py --since 20261214-0800   or on or after that moment (a run's folder is named by
+                                                       its local time), to part the runs of one day by a build
     python3 packaging/agent_runs.py --runs <folder>    another folder of runs (SID_DATA_DIR/runs, say)
 """
 from __future__ import annotations
@@ -219,7 +221,7 @@ def default_runs() -> Path:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=Path, default=None, help="the folder of runs (default: Sid's data folder)")
-    parser.add_argument("--since", default="", help="only the runs that began on or after this day (YYYYMMDD)")
+    parser.add_argument("--since", default="", help="only the runs that began on or after this day (YYYYMMDD) or moment (YYYYMMDD-HHMM)")
     parser.add_argument("--last", type=int, default=15, help="how many legs to list one by one")
     args = parser.parse_args(argv)
     folder = args.runs or default_runs()
