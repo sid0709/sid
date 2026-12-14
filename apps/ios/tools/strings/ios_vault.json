@@ -205,8 +205,8 @@
       "ko": "저장하지 못했어요. iPhone이 잠금 해제되어 있나요?"
     },
     "ios_vault_save_hint": {
-      "en": "It is kept on this iPhone only and filled in with Face ID.",
-      "ko": "이 iPhone에만 보관되고 Face ID로 입력돼요."
+      "en": "Filled in with Face ID. If you sync passwords, it is encrypted on this iPhone before it reaches your other devices.",
+      "ko": "Face ID로 입력돼요. 비밀번호를 동기화하면 이 iPhone에서 암호화된 뒤 다른 기기로 전달돼요."
     },
     "ios_vault_save_title": {
       "en": "Save password?",
@@ -225,8 +225,8 @@
       "ko": "비밀번호 및 자동 완성"
     },
     "ios_vault_settings_note": {
-      "en": "Everything is kept in the Keychain of this iPhone, opened with Face ID, and never leaves it. A card's security code is never saved.",
-      "ko": "모든 항목은 이 iPhone의 키체인에 보관되고 Face ID로 열려요. 기기 밖으로 나가지 않으며 카드 보안 코드는 저장하지 않아요."
+      "en": "Everything is kept in the Keychain of this iPhone and opened with Face ID. Passwords and addresses leave it only when you sync them with your Sid account, encrypted on this iPhone first. Cards never leave it, and a card's security code is never saved.",
+      "ko": "모든 항목은 이 iPhone의 키체인에 보관되고 Face ID로 열려요. 비밀번호와 주소는 Sid 계정으로 동기화할 때만 이 iPhone에서 암호화된 뒤 기기 밖으로 나가요. 카드는 기기 밖으로 나가지 않으며 카드 보안 코드는 저장하지 않아요."
     },
     "ios_vault_show": {
       "en": "Show",

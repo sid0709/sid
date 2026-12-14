@@ -1,0 +1,23 @@
+{
+  "strings": {
+    "ios_sync_question_title": {"en": "Turn on sync?", "ko": "동기화를 사용 설정하시겠습니까?"},
+    "ios_sync_question_body": {"en": "Sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync.", "ko": "모든 기기에서 북마크, 비밀번호, 방문 기록 등을 동기화합니다. Sid는 동기화하기 전에 이 기기에서 데이터를 암호화합니다."},
+    "ios_sync_question_yes": {"en": "Yes, I’m in", "ko": "사용"},
+    "ios_sync_question_no": {"en": "No thanks", "ko": "사용 안함"},
+    "ios_sync_manage_title": {"en": "Manage what you sync", "ko": "동기화할 항목 관리"},
+    "ios_sync_everything": {"en": "Sync everything", "ko": "모두 동기화"},
+    "ios_sync_bookmarks": {"en": "Bookmarks", "ko": "북마크"},
+    "ios_sync_history": {"en": "History", "ko": "방문 기록"},
+    "ios_sync_reading_list": {"en": "Reading list", "ko": "읽기 목록"},
+    "ios_sync_open_tabs": {"en": "Open tabs", "ko": "열린 탭"},
+    "ios_sync_passwords": {"en": "Passwords", "ko": "비밀번호"},
+    "ios_sync_addresses": {"en": "Addresses", "ko": "주소"},
+    "ios_sync_needs_passcode": {"en": "Needs a passcode on this iPhone", "ko": "이 iPhone에 암호가 필요해요"},
+    "ios_sync_note": {"en": "Sid encrypts what it syncs on this device first. Payment cards stay on this iPhone.", "ko": "Sid는 동기화할 데이터를 이 기기에서 먼저 암호화합니다. 결제 카드는 이 iPhone에만 남습니다."},
+    "ios_sync_on": {"en": "Sync is on", "ko": "동기화 사용 중"},
+    "ios_sync_off": {"en": "Sync is off", "ko": "동기화 사용 안함"},
+    "ios_sync_promo_title": {"en": "Make Sid your own", "ko": "나만의 Sid 만들기"},
+    "ios_sync_promo_body": {"en": "Sign in to get your passwords, bookmarks, and more on all your devices.", "ko": "로그인하면 모든 기기에서 비밀번호, 북마크 등을 사용할 수 있습니다."},
+    "ios_sync_promo_button": {"en": "Sign in to Sid", "ko": "Sid에 로그인"}
+  }
+}

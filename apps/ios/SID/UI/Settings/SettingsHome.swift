@@ -21,6 +21,9 @@ struct SettingsHome: View {
 
     var body: some View {
         let settings = store.settings
+        if sections.contains(.account) {
+            SettingsAccountCard(account: store.account, choices: store.account.choices) { onOpenSection(.account) }
+        }
         SettingsGroup(title: t("settings_ui_bar_heading")) {
             SettingsBarPicker(
                 onTop: chrome.barOnTop, onChange: { chrome.barOnTop = $0 },
@@ -91,7 +94,7 @@ struct SettingsHome: View {
         SettingsGroup(title: t("sid_set_general")) {
             SettingsCard {
                 TextSizeRows()
-                ForEach(sections.filter { ![.shields, .proxy, .permissions, .appearance, .privacy].contains($0) }, id: \.self) { section in
+                ForEach(sections.filter { ![.shields, .proxy, .permissions, .appearance, .privacy, .account].contains($0) }, id: \.self) { section in
                     SettingsEntryRow(title: section.title, summary: summary(of: section)) { onOpenSection(section) }
                 }
                 SettingsEntryRow(title: t("sid_set_tips_again"), summary: nil) {
@@ -105,7 +108,6 @@ struct SettingsHome: View {
 
     private func summary(of section: SettingsSection) -> String? {
         switch section {
-        case .account: return t("ios_account_settings_summary")
         case .defaultBrowser: return t("settings_default_browser_summary")
         default: return nil
         }

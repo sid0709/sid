@@ -126,6 +126,10 @@ final class AccountGoogle: ObservableObject {
         guard !busy, case .offer = state else { return }
         busy = true
         defer { busy = false }
+        await make(invite: invite)
+    }
+
+    private func make(invite: String) async {
         failure = nil
         let account = self.account
         do {
@@ -196,7 +200,10 @@ final class AccountGoogle: ObservableObject {
     private func take(_ outcome: MobileProviderOutcome) async {
         switch outcome {
         case let .signUp(email):
+            // Chrome's way: a first sign-in makes the account at once. The offer, with its invite field, stays on
+            // screen only when the server asks for an invite or the making failed.
             state = .offer(email: email)
+            await make(invite: "")
         case let .signedIn(recoveryKey):
             state = .idle
             await onSignedIn?(recoveryKey)

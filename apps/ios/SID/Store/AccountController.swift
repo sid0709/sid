@@ -6,40 +6,18 @@ import UserNotifications
 
 @MainActor
 final class AccountController: ObservableObject {
-    enum AuthMode: String, CaseIterable, Sendable {
-        case signIn, register, recover
-
-        var title: String {
-            switch self {
-            case .signIn: t("ios_account_sign_in")
-            case .register: t("ios_account_register")
-            case .recover: t("ios_account_recover")
-            }
-        }
-    }
-
-    enum LibraryCollection: String, CaseIterable, Hashable, Sendable {
-        case bookmarks, history, readingList
-
-        var title: String {
-            switch self {
-            case .bookmarks: t("menu_bookmarks")
-            case .history: t("menu_history")
-            case .readingList: t("menu_reading_list")
-            }
-        }
-    }
-
     @Published private(set) var view: MobileAccountView
-    @Published private(set) var libraryCollections: Set<LibraryCollection>
     @Published private(set) var inbox: [MobileInboxTab] = []
     @Published private(set) var busy = false
     @Published private(set) var failure: String?
     @Published var recoveryKey: String?
     /// A word for the signed-out page, after the account was deleted.
     @Published var notice: String?
-    @Published var shareTabs: Bool
     @Published var notifications: Bool
+    /// "Turn on sync?" waits for the person's answer after a sign-in (`AccountPrompts`).
+    @Published private(set) var askSync = false
+    /// What this device syncs: everything, or the kinds chosen in Settings.
+    let choices = AccountSyncChoices()
     /// Signing in with Google, and what this device answers for the account (other devices' requests, deletions).
     let google: AccountGoogle
     let approvals: AccountApprovals
@@ -67,9 +45,12 @@ final class AccountController: ObservableObject {
     /// The received tabs already announced, kept across launches (a push can wake a new process for the same inbox).
     private var announced = Set(UserDefaults.standard.stringArray(forKey: AccountController.announcedKey) ?? [])
     private var observers: [NSObjectProtocol] = []
+    /// A new account's recovery key, shown once "Turn on sync?" is answered.
+    private var keyAfterAnswer: String?
 
     private struct Foreground {
         let library: MobileLibrary
+        let vault: Vault
         let tabs: @MainActor () -> [MobileOpenTab]?
         let libraryChanged: @MainActor () -> Void
     }
@@ -82,11 +63,6 @@ final class AccountController: ObservableObject {
         google = AccountGoogle(account: account)
         approvals = AccountApprovals(account: account)
         view = account.view()
-        shareTabs = UserDefaults.standard.bool(forKey: "sid.account.syncTabs")
-        libraryCollections = Set(
-            (UserDefaults.standard.stringArray(forKey: "sid.account.syncLibrary") ?? [])
-                .compactMap(LibraryCollection.init(rawValue:))
-        )
         notifications = UserDefaults.standard.bool(forKey: "sid.account.notifications")
         AccountPush.shared.attach(self)
         observeNotificationTaps()
@@ -96,12 +72,13 @@ final class AccountController: ObservableObject {
 
     func start(
         library: MobileLibrary,
+        vault: Vault,
         tabs: @escaping @MainActor () -> [MobileOpenTab]?,
         libraryChanged: @escaping @MainActor () -> Void
     ) {
         guard syncEnabled() else { return }
         pauseForeground()
-        foreground = Foreground(library: library, tabs: tabs, libraryChanged: libraryChanged)
+        foreground = Foreground(library: library, vault: vault, tabs: tabs, libraryChanged: libraryChanged)
         timer = Task { [weak self] in
             while !Task.isCancelled {
                 if let self, self.foreground?.tabs() != nil {
@@ -177,6 +154,7 @@ final class AccountController: ObservableObject {
         await refresh(tabs: tabs)
         guard !Task.isCancelled, foreground.tabs() != nil else { return }
         if await refreshLibrary(foreground.library) { foreground.libraryChanged() }
+        await refreshVault()
     }
 
     func resume() async {
@@ -219,11 +197,9 @@ final class AccountController: ObservableObject {
 
     /// This device holds the account now (a password, a Google sign-in, another device's yes or the recovery key).
     func signedIn(recoveryKey key: String?) async {
-        shareTabs = false
-        libraryCollections = []
-        UserDefaults.standard.removeObject(forKey: "sid.account.syncLibrary")
-        UserDefaults.standard.set(false, forKey: "sid.account.syncTabs")
-        recoveryKey = key
+        choices.clear()
+        keyAfterAnswer = key
+        askSync = true
         failure = nil
         notice = nil
         loaded = true
@@ -245,6 +221,8 @@ final class AccountController: ObservableObject {
             inbox = []
             remember(announced: [])
             recoveryKey = nil
+            askSync = false
+            keyAfterAnswer = nil
             view = account.view()
             // The server forgot the device, and its push token with it.
             UserDefaults.standard.removeObject(forKey: Self.pushSentKey)
@@ -282,6 +260,8 @@ final class AccountController: ObservableObject {
         inbox = []
         remember(announced: [])
         recoveryKey = nil
+        askSync = false
+        keyAfterAnswer = nil
         UserDefaults.standard.removeObject(forKey: Self.pushSentKey)
         approvals.reset()
         view = account.view()
@@ -293,7 +273,7 @@ final class AccountController: ObservableObject {
         refreshing = true
         defer { refreshing = false }
         let account = self.account
-        let shouldShare = shareTabs && !inboxOnly
+        let shouldShare = choices.syncs(.openTabs) && !inboxOnly
         do {
             let incoming = try await Task.detached {
                 try account.refresh(tabs: tabs, shareTabs: shouldShare)
@@ -309,23 +289,43 @@ final class AccountController: ObservableObject {
         view = account.view()
     }
 
-    func setLibraryCollection(_ collection: LibraryCollection, enabled: Bool, library: MobileLibrary) async -> Bool {
-        if enabled {
-            libraryCollections.insert(collection)
-        } else {
-            libraryCollections.remove(collection)
+    /// The answer to "Turn on sync?": Chrome's "Yes, I'm in" syncs everything now, "No thanks" nothing yet (the switches
+    /// stay in Settings). A new account's recovery key comes next.
+    func answerSync(_ yes: Bool) async {
+        askSync = false
+        recoveryKey = keyAfterAnswer
+        keyAfterAnswer = nil
+        guard yes else { return }
+        choices.chooseEverything(true)
+        await foregroundRefresh()
+    }
+
+    /// One switch of "Manage what you sync", or "Sync everything" itself when `item` is nil. What it turned on syncs
+    /// now; open tabs it turned off leave the account. True when the library changed.
+    func setSync(_ item: AccountSyncChoices.Item?, on: Bool, tabs: [MobileOpenTab], library: MobileLibrary) async -> Bool {
+        let shared = choices.syncs(.openTabs)
+        if let item { choices.set(item, on) } else { choices.chooseEverything(on) }
+        if shared, !choices.syncs(.openTabs) {
+            let account = self.account
+            do {
+                try await Task.detached { try account.clearSharedTabs() }.value
+                failure = nil
+            } catch {
+                failure = Self.message(error)
+            }
         }
-        UserDefaults.standard.set(libraryCollections.map(\.rawValue), forKey: "sid.account.syncLibrary")
-        return enabled ? await refreshLibrary(library, reportError: true) : false
+        await refresh(tabs: tabs, reportError: true)
+        await refreshVault(reportError: true)
+        return await refreshLibrary(library, reportError: true)
     }
 
     func refreshLibrary(_ library: MobileLibrary, reportError: Bool = false) async -> Bool {
-        guard view.email != nil, !libraryCollections.isEmpty else { return false }
         let choices = MobileLibrarySyncChoices(
-            bookmarks: libraryCollections.contains(.bookmarks),
-            history: libraryCollections.contains(.history),
-            readingList: libraryCollections.contains(.readingList)
+            bookmarks: self.choices.syncs(.bookmarks),
+            history: self.choices.syncs(.history),
+            readingList: self.choices.syncs(.readingList)
         )
+        guard view.email != nil, choices.bookmarks || choices.history || choices.readingList else { return false }
         let account = self.account
         do {
             return try await Task.detached {
@@ -338,19 +338,23 @@ final class AccountController: ObservableObject {
         }
     }
 
-    func setShareTabs(_ enabled: Bool, tabs: [MobileOpenTab]) async {
-        shareTabs = enabled
-        UserDefaults.standard.set(enabled, forKey: "sid.account.syncTabs")
-        if enabled {
-            await refresh(tabs: tabs, reportError: true)
-        } else {
-            let account = self.account
-            do {
-                try await Task.detached { try account.clearSharedTabs() }.value
-                failure = nil
-            } catch {
-                failure = Self.message(error)
-            }
+    /// The vault's passwords and addresses, when they are synced and the vault can be read whole: in the foreground, on
+    /// an unlocked device with a passcode. A vault read in part is never synced (what is missing would go everywhere).
+    func refreshVault(reportError: Bool = false) async {
+        let wanted = MobileVaultSyncChoices(passwords: choices.syncs(.passwords), addresses: choices.syncs(.addresses))
+        guard view.email != nil, wanted.passwords || wanted.addresses, let foreground,
+              let snapshot = foreground.vault.syncSnapshot() else { return }
+        let account = self.account
+        let library = foreground.library
+        let wire = snapshot.wire
+        do {
+            let edits = try await Task.detached {
+                try account.refreshVault(library: library, snapshot: wire, choices: wanted)
+            }.value
+            foreground.vault.applySync(edits, snapshot: snapshot)
+        } catch {
+            if reportError { failure = Self.message(error) }
+            view = account.view()
         }
     }
 

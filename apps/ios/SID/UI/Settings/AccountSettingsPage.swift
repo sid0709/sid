@@ -92,31 +92,12 @@ struct AccountSettingsPage: View {
     @ViewBuilder
     private func signedIn(_ email: String) -> some View {
         let enabled = !account.busy
+        ManageSync(
+            account: account, choices: account.choices, email: email, enabled: enabled,
+            regularTabs: regularTabs, library: library, onLibraryChange: onLibraryChange
+        )
         SettingsGroup {
             SettingsCard {
-                SettingsRow(title: email, summary: account.view.server)
-            }
-        }
-        SettingsGroup {
-            SettingsCard {
-                SettingsSwitchRow(
-                    title: t("sync_share_tabs"), summary: t("sync_share_tabs_detail"),
-                    checked: account.shareTabs, enabled: enabled
-                ) { value in
-                    Task { await account.setShareTabs(value, tabs: regularTabs()) }
-                }
-                ForEach(AccountController.LibraryCollection.allCases, id: \.self) { collection in
-                    SettingsSwitchRow(
-                        title: collection.switchTitle,
-                        checked: account.libraryCollections.contains(collection), enabled: enabled
-                    ) { value in
-                        Task {
-                            if await account.setLibraryCollection(collection, enabled: value, library: library) {
-                                onLibraryChange()
-                            }
-                        }
-                    }
-                }
                 SettingsSwitchRow(
                     title: t("sync_received_notifications"), checked: account.notifications, enabled: enabled
                 ) { value in
@@ -153,6 +134,7 @@ struct AccountSettingsPage: View {
         Task {
             await account.refresh(tabs: regularTabs(), reportError: true)
             if await account.refreshLibrary(library, reportError: true) { onLibraryChange() }
+            await account.refreshVault(reportError: true)
         }
     }
 
@@ -191,13 +173,50 @@ private struct SignedOutAccount<Form: View>: View {
     }
 }
 
-private extension AccountController.LibraryCollection {
-    /// The words of its switch: what is synced, as the Android account page says it.
-    var switchTitle: String {
-        switch self {
-        case .bookmarks: return t("sync_library_bookmarks")
-        case .history: return t("sync_library_history")
-        case .readingList: return t("sync_library_reading_list")
+/// Who is signed in and whether sync is on, then Chrome's "Manage what you sync": "Sync everything", and under it each
+/// kind, locked on while everything syncs.
+private struct ManageSync: View {
+    @ObservedObject var account: AccountController
+    @ObservedObject var choices: AccountSyncChoices
+    let email: String
+    let enabled: Bool
+    let regularTabs: () -> [MobileOpenTab]
+    let library: MobileLibrary
+    let onLibraryChange: () -> Void
+
+    var body: some View {
+        SettingsGroup {
+            SettingsCard {
+                SettingsRow(title: email, summary: status)
+            }
+        }
+        SettingsGroup(title: t("ios_sync_manage_title")) {
+            SettingsCard {
+                SettingsSwitchRow(title: t("ios_sync_everything"), checked: choices.everything, enabled: enabled) { on in
+                    set(nil, on)
+                }
+                ForEach(AccountSyncChoices.Item.allCases, id: \.self) { item in
+                    SettingsSwitchRow(
+                        title: item.title, summary: item.inVault && !Biometrics.canAsk ? t("ios_sync_needs_passcode") : nil,
+                        checked: choices.syncs(item), enabled: enabled && !choices.everything
+                    ) { on in
+                        set(item, on)
+                    }
+                }
+            }
+            SettingsNote(t("ios_sync_note"))
+        }
+    }
+
+    private var status: String {
+        let sync = choices.syncsAnything ? t("ios_sync_on") : t("ios_sync_off")
+        guard let server = account.view.server else { return sync }
+        return sync + " · " + displayHost(address: server)
+    }
+
+    private func set(_ item: AccountSyncChoices.Item?, _ on: Bool) {
+        Task {
+            if await account.setSync(item, on: on, tabs: regularTabs(), library: library) { onLibraryChange() }
         }
     }
 }

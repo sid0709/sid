@@ -1,18 +1,20 @@
 import SwiftUI
 
 /// The account's questions for this device, over everything like the other prompts: another device asks for the
-/// account key (show the code, compare it, approve after Face ID), and a deletion asked for on the website waits for this
-/// device's yes. Each is a sheet while `AccountApprovals` holds it.
+/// account key (show the code, compare it, approve after Face ID), a deletion asked for on the website waits for this
+/// device's yes, and a sign-in asks Chrome's "Turn on sync?". Each is a sheet while `AccountApprovals` or the account
+/// holds it.
 struct AccountPrompts: View {
     @EnvironmentObject private var store: BrowserStore
 
     var body: some View {
-        AccountPromptsBody(approvals: store.account.approvals)
+        AccountPromptsBody(approvals: store.account.approvals, account: store.account)
     }
 }
 
 private struct AccountPromptsBody: View {
     @ObservedObject var approvals: AccountApprovals
+    @ObservedObject var account: AccountController
 
     var body: some View {
         ZStack {
@@ -20,6 +22,8 @@ private struct AccountPromptsBody: View {
                 JoinRequestSheet(approvals: approvals, request: request).id(request.id)
             } else if let deletion = approvals.deletion {
                 DeletionRequestSheet(approvals: approvals).id(deletion.id)
+            } else if account.askSync {
+                TurnOnSyncSheet(account: account)
             }
         }
     }
@@ -86,6 +90,26 @@ private struct DeletionRequestSheet: View {
             } buttons: {
                 SheetButton(t("ios_delete_request_keep"), kind: .primary) { Task { await approvals.keepAccount() } }
                 SheetButton(t("ios_delete_request_delete"), kind: .danger) { Task { await approvals.deleteAccount() } }
+            }
+        }
+    }
+}
+
+/// Chrome's "Turn on sync?" after a sign-in: everything syncs, or nothing yet (the switches wait in Settings). Closing
+/// the sheet is "No thanks".
+private struct TurnOnSyncSheet: View {
+    @Environment(\.sid) private var sid
+    let account: AccountController
+
+    var body: some View {
+        SidSheet(onDismiss: { Task { await account.answerSync(false) } }, label: t("ios_sync_question_title")) {
+            AccountSheetBody {
+                SheetText(t("ios_sync_question_title"), size: 20, weight: 700, spacing: -0.02)
+                    .accessibilityAddTraits(.isHeader)
+                SheetText(t("ios_sync_question_body"), size: 14, color: sid.muted, lineHeight: 1.55)
+            } buttons: {
+                SheetButton(t("ios_sync_question_yes"), kind: .primary) { Task { await account.answerSync(true) } }
+                SheetButton(t("ios_sync_question_no")) { Task { await account.answerSync(false) } }
             }
         }
     }

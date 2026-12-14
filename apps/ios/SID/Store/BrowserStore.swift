@@ -455,7 +455,7 @@ final class BrowserStore: ObservableObject {
             account.pauseForeground()
             return
         }
-        account.start(library: library, tabs: { [weak self] in
+        account.start(library: library, vault: vault, tabs: { [weak self] in
             guard let self, !state.privateMode else { return nil }
             return browser.syncTabs()
         }, libraryChanged: { [weak self] in self?.accountLibraryChanged() })
