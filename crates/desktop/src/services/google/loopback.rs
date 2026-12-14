@@ -5,13 +5,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub(super) struct Callback {
+pub(in crate::services) struct Callback {
     listener: TcpListener,
-    pub(super) url: String,
+    pub(in crate::services) url: String,
 }
 
 impl Callback {
-    pub(super) fn bind() -> Result<Self, String> {
+    pub(in crate::services) fn bind() -> Result<Self, String> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .map_err(|_| "Could not open a local sign-in listener.")?;
         listener
@@ -27,7 +27,11 @@ impl Callback {
         })
     }
 
-    pub(super) fn wait(&self, expected: &str, cancelled: &AtomicBool) -> Result<String, String> {
+    pub(in crate::services) fn wait(
+        &self,
+        expected: &str,
+        cancelled: &AtomicBool,
+    ) -> Result<String, String> {
         let deadline = Instant::now() + Duration::from_secs(180);
         while Instant::now() < deadline && !cancelled.load(Ordering::Relaxed) {
             match self.listener.accept() {

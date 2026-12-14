@@ -2,7 +2,10 @@ use std::collections::HashMap;
 
 use zeroize::Zeroizing;
 
-use crate::app::account::{Command, GooglePurpose, server_address};
+use crate::{
+    app::account::{Command, GooglePurpose, server_address},
+    services::sign_in::Provider,
+};
 
 use super::{Operation, State};
 
@@ -15,14 +18,7 @@ impl State {
             .map(|(key, value)| (key, Zeroizing::new(value.into_owned())))
             .collect();
         let field = |name: &str| fields.get(name).map_or("", |value| value.as_str());
-        let google = match (action, field("value")) {
-            ("account-google", _) => Some(GooglePurpose::SignIn),
-            ("account-google-start-over", "confirm") => Some(GooglePurpose::StartOver),
-            ("account-google-delete", "confirm") => Some(GooglePurpose::Delete),
-            ("account-google-link", "link") => Some(GooglePurpose::Link),
-            _ => None,
-        };
-        let command = if let Some(purpose) = google {
+        let command = if let Some((purpose, provider)) = provider_sign_in(action, field("value")) {
             let (server, device_name) = if purpose == GooglePurpose::SignIn {
                 let Some(server) = server_address(field("server")) else {
                     return false;
@@ -37,6 +33,7 @@ impl State {
             };
             Operation::AccountGoogle {
                 purpose,
+                provider,
                 server,
                 device_name,
             }
@@ -102,6 +99,24 @@ impl State {
     }
 }
 
+/// A sign-in with Google or Microsoft a page asks for (`account-google`, `account-microsoft-link`, ...), and what for.
+fn provider_sign_in(action: &str, value: &str) -> Option<(GooglePurpose, Provider)> {
+    let (provider, rest) = Provider::ALL.into_iter().find_map(|provider| {
+        let rest = action
+            .strip_prefix("account-")?
+            .strip_prefix(provider.name())?;
+        Some((provider, rest))
+    })?;
+    let purpose = match (rest, value) {
+        ("", _) => GooglePurpose::SignIn,
+        ("-start-over", "confirm") => GooglePurpose::StartOver,
+        ("-delete", "confirm") => GooglePurpose::Delete,
+        ("-link", "link") => GooglePurpose::Link,
+        _ => return None,
+    };
+    Some((purpose, provider))
+}
+
 /// The choice of Chrome's "Manage what you sync": "Sync everything" or "Customize sync".
 fn sync_everything(value: &str) -> Option<bool> {
     match value {
@@ -113,6 +128,38 @@ fn sync_everything(value: &str) -> Option<bool> {
 
 #[cfg(test)]
 mod tests {
+    use super::{GooglePurpose, Provider, provider_sign_in};
+
+    #[test]
+    fn google_and_microsoft_sign_ins_are_asked_for_the_same_way() {
+        assert_eq!(
+            provider_sign_in("account-google", ""),
+            Some((GooglePurpose::SignIn, Provider::Google))
+        );
+        assert_eq!(
+            provider_sign_in("account-microsoft", ""),
+            Some((GooglePurpose::SignIn, Provider::Microsoft))
+        );
+        assert_eq!(
+            provider_sign_in("account-microsoft-link", "link"),
+            Some((GooglePurpose::Link, Provider::Microsoft))
+        );
+        assert_eq!(
+            provider_sign_in("account-microsoft-delete", "confirm"),
+            Some((GooglePurpose::Delete, Provider::Microsoft))
+        );
+        assert_eq!(
+            provider_sign_in("account-google-start-over", "confirm"),
+            Some((GooglePurpose::StartOver, Provider::Google))
+        );
+        // Unconfirmed, other actions of the same name, and providers this computer has no sign-in for.
+        assert_eq!(provider_sign_in("account-microsoft-delete", ""), None);
+        assert_eq!(provider_sign_in("account-google-create", "confirm"), None);
+        assert_eq!(provider_sign_in("account-google-cancel", "confirm"), None);
+        assert_eq!(provider_sign_in("account-apple", ""), None);
+        assert_eq!(provider_sign_in("account-googlex", ""), None);
+    }
+
     #[test]
     fn the_sync_mode_is_everything_or_customize_and_nothing_else() {
         assert_eq!(super::sync_everything("everything"), Some(true));

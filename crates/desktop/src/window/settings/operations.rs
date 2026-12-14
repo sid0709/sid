@@ -24,9 +24,10 @@ impl BrowserWindow {
                 Operation::AccountShowRecovery => self.show_recovery_key(window, cx),
                 Operation::AccountGoogle {
                     purpose,
+                    provider,
                     server,
                     device_name,
-                } => self.account_google(purpose, server, device_name, window, cx),
+                } => self.account_google(purpose, provider, server, device_name, window, cx),
                 Operation::AccountJoinApprove(id) => self.approve_join_again(&id, window, cx),
                 Operation::AccountDeletionConfirm => self.prompt_deletion(window, cx),
                 Operation::AccountSyncNow => self.sync_profile(true, window, cx),

@@ -1,4 +1,4 @@
-//! Signing in with Google on this computer (`sid-server/docs/federated-sign-in.md` 4.1 to 4.5): the sign-up offered for
+//! Signing in with Google or Microsoft on this computer (`sid-server/docs/federated-sign-in.md` 4.1 to 4.5): the sign-up offered for
 //! an identity with no account, and a device that waits for the account key. A thread of its own waits on the join
 //! request, so that the worker stays free for the other ways to the key (the recovery key, the password, starting over).
 
@@ -7,10 +7,13 @@ use std::sync::{Weak, atomic::AtomicBool};
 use account::{IdentityToken, JoinProgress, JoinRequest, PendingDevice, ProviderSignIn, Signup};
 
 use super::*;
+use crate::services::sign_in::Provider;
 
-/// What the interface shows while a Google sign-in waits for the account key.
+/// What the interface shows while a provider sign-in waits for the account key.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PendingView {
+    /// The provider this computer signed in with, which starting over signs in with again.
+    pub(crate) provider: Provider,
     pub(crate) email: Option<String>,
     pub(crate) password: bool,
     pub(crate) recovery: bool,
@@ -34,6 +37,7 @@ pub(crate) enum JoinStatus {
 /// The sign-up offered for an identity that has no account yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SignupView {
+    pub(crate) provider: Provider,
     pub(crate) email: Option<String>,
 }
 
@@ -73,6 +77,7 @@ impl Worker {
         if !device_name.is_empty() {
             config.device.name = device_name;
         }
+        let provider = Provider::from_name(&token.provider).unwrap_or(Provider::Google);
         match Account::sign_in_with_provider(config, &token)? {
             ProviderSignIn::NoAccount(signup) => {
                 let signup: Arc<Signup> = Arc::from(signup);
@@ -88,7 +93,7 @@ impl Worker {
                         let email = signup.email().map(str::to_owned);
                         let mut state = lock(&self.state);
                         state.flow.signup = Some(signup);
-                        state.view.signup = Some(SignupView { email });
+                        state.view.signup = Some(SignupView { provider, email });
                         bump(&mut state);
                         Err(error)
                     }
@@ -105,6 +110,7 @@ impl Worker {
                 {
                     let mut state = lock(&self.state);
                     state.view.pending = Some(PendingView {
+                        provider,
                         email: pending.email().map(str::to_owned),
                         password: pending.account_has_password(),
                         recovery: pending.account_has_recovery_key(),

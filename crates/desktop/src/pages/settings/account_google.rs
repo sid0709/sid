@@ -1,18 +1,66 @@
-//! Settings > Sid Account with Google (`sid-server/docs/federated-sign-in.md`): the Google button, the sign-up offered
-//! for a Google account with no Sid account, this computer waiting for the account key, and other devices asking this
-//! one for it.
+//! Settings > Sid Account with Google or Microsoft (`sid-server/docs/federated-sign-in.md`): the sign-up offered for
+//! a provider account with no Sid account, this computer waiting for the account key, other devices asking this one
+//! for it, and the providers of a signed-in account.
 
-use crate::app::account::{JoinStatus, PendingView, SignupView, View};
+use crate::{
+    app::account::{JoinStatus, PendingView, SignupView, View},
+    services::sign_in::Provider,
+};
 
 use super::{
     account::{BACK, account_field, device_time, secret},
     controls::*,
 };
 
+/// What the pages say of one provider.
+struct Words {
+    name: &'static str,
+    no_account: &'static str,
+    signed_in_as: &'static str,
+    signed_in: &'static str,
+    start_over: &'static str,
+    signs_in: &'static str,
+    also: &'static str,
+    link: &'static str,
+    delete: &'static str,
+}
+
+fn words(provider: Provider) -> Words {
+    match provider {
+        Provider::Google => Words {
+            name: "Google sign-in",
+            no_account: "No Sid account uses this Google account yet.",
+            signed_in_as: "Signed in with Google as {}.",
+            signed_in: "Signed in with Google.",
+            start_over: "This makes new keys and erases everything synced to this account. Your other devices are signed out. Sid asks you to sign in with Google again first.",
+            signs_in: "This account signs in with Google.",
+            also: "Also sign in to this account with your Google account.",
+            link: "Link Google account",
+            delete: "This permanently deletes your account and its synced data from the server. Sid asks you to sign in with Google again to confirm.",
+        },
+        Provider::Microsoft => Words {
+            name: "Microsoft sign-in",
+            no_account: "No Sid account uses this Microsoft account yet.",
+            signed_in_as: "Signed in with Microsoft as {}.",
+            signed_in: "Signed in with Microsoft.",
+            start_over: "This makes new keys and erases everything synced to this account. Your other devices are signed out. Sid asks you to sign in with Microsoft again first.",
+            signs_in: "This account signs in with Microsoft.",
+            also: "Also sign in to this account with your Microsoft account.",
+            link: "Link Microsoft account",
+            delete: "This permanently deletes your account and its synced data from the server. Sid asks you to sign in with Microsoft again to confirm.",
+        },
+    }
+}
+
+/// A page's action for a sign-in with `provider`: `account-google-link`, `account-microsoft-delete`, ...
+fn action_for(provider: Provider, what: &str) -> String {
+    format!("account-{}{what}", provider.name())
+}
+
 pub(super) fn signup(view: &SignupView) -> String {
     let detail = match view.email.as_deref() {
         Some(email) => phrase("No Sid account uses {} yet.", &[&email]),
-        None => Text::Words("No Sid account uses this Google account yet."),
+        None => Text::Words(words(view.provider).no_account),
     };
     let fields = hidden("value", "confirm")
         + &account_field(
@@ -84,11 +132,11 @@ pub(super) fn pending(view: &PendingView, password: bool) -> String {
             "Lost every device and the recovery key?",
             "",
             &confirm(
-                "account-google-start-over",
+                &action_for(view.provider, "-start-over"),
                 "confirm",
                 BACK,
                 "Start over",
-                "This makes new keys and erases everything synced to this account. Your other devices are signed out. Sid asks you to sign in with Google again first.",
+                words(view.provider).start_over,
             ),
         ));
     }
@@ -97,9 +145,10 @@ pub(super) fn pending(view: &PendingView, password: bool) -> String {
         "",
         &submit("account-google-cancel", "confirm", BACK, "Cancel sign-in"),
     ));
+    let said = words(view.provider);
     let detail = match view.email.as_deref() {
-        Some(email) => phrase("Signed in with Google as {}.", &[&email]),
-        None => Text::Words("Signed in with Google."),
+        Some(email) => phrase(said.signed_in_as, &[&email]),
+        None => Text::Words(said.signed_in),
     };
     group("Finish signing in", detail, &rows)
 }
@@ -131,7 +180,7 @@ pub(super) fn requests(view: &View) -> String {
     }
     group(
         "Sign-in requests",
-        "A device that signed in with Google asks for this account’s key. Approve only your own device, after comparing the codes.",
+        "A device that signed in to this account asks for its key. Approve only your own device, after comparing the codes.",
         &rows,
     )
 }
@@ -157,32 +206,38 @@ pub(super) fn deletion(view: &View) -> String {
     group("Account deletion", "", &row)
 }
 
-/// The Google rows of the signed-in page: linking Google, and deleting an account that has no password.
+/// The provider rows of the signed-in page: each provider linked or to link, and deleting an account that has no
+/// password with a fresh sign-in at one of its own providers.
 pub(super) fn signed_in_rows(view: &View) -> String {
+    signed_in_rows_with(view, Provider::available)
+}
+
+fn signed_in_rows_with(view: &View, available: impl Fn(Provider) -> bool) -> String {
+    let linked = |provider: Provider| view.providers.iter().any(|name| name == provider.name());
     let mut rows = String::new();
-    if view.providers.iter().any(|provider| provider == "google") {
-        rows.push_str(&row(
-            "Google sign-in",
-            "This account signs in with Google.",
-            "",
-        ));
-    } else if crate::services::google::sign_in_available() {
-        rows.push_str(&row(
-            "Google sign-in",
-            "Also sign in to this account with your Google account.",
-            &submit("account-google-link", "link", BACK, "Link Google account"),
-        ));
+    for provider in Provider::ALL {
+        let said = words(provider);
+        if linked(provider) {
+            rows.push_str(&row(said.name, said.signs_in, ""));
+        } else if available(provider) {
+            let link = submit(&action_for(provider, "-link"), "link", BACK, said.link);
+            rows.push_str(&row(said.name, said.also, &link));
+        }
     }
     if !view.password {
+        let proof = Provider::ALL
+            .into_iter()
+            .find(|provider| linked(*provider) && available(*provider))
+            .unwrap_or(Provider::Google);
         rows.push_str(&row(
             "Permanently delete your Sid account",
             "",
             &confirm(
-                "account-google-delete",
+                &action_for(proof, "-delete"),
                 "confirm",
                 BACK,
                 "Delete account",
-                "This permanently deletes your account and its synced data from the server. Sid asks you to sign in with Google again to confirm.",
+                words(proof).delete,
             ),
         ));
     }
@@ -222,6 +277,7 @@ mod tests {
     #[test]
     fn the_waiting_page_offers_each_way_to_the_key_in_english_and_korean() {
         let view = PendingView {
+            provider: Provider::Google,
             email: Some("kim@gmail.com".into()),
             password: false,
             recovery: true,
@@ -276,14 +332,22 @@ mod tests {
                 + &deletion(&scheduled)
                 + &requests(&view)
                 + &signup(&SignupView {
+                    provider: Provider::Google,
                     email: Some("kim@gmail.com".into()),
                 })
-                + &signed_in_rows(&view)
+                + &signup(&SignupView {
+                    provider: Provider::Microsoft,
+                    email: None,
+                })
+                + &signed_in_rows_with(&view, |_| true)
         });
         assert!(missing.is_empty(), "missing Korean for {missing:?}");
         assert!(english.contains("account-join-open") && english.contains("Kim"));
         // The sign-up posts its invite field, which may stay empty.
-        let offer = signup(&SignupView { email: None });
+        let offer = signup(&SignupView {
+            provider: Provider::Google,
+            email: None,
+        });
         assert!(offer.contains("account-google-create") && offer.contains(r#"name="invite""#));
         assert!(!offer.contains(
             r#"name="invite" autocomplete="off" value="" placeholder="" maxlength="128" required"#

@@ -1,7 +1,8 @@
 //! Settings > Sid Account before a sign-in, as Chrome's "You and Google" is: one card with the offer to sign in (with
-//! Google, when this copy of Sid has a Google client) and the profile's own rows, then the other ways to sign in.
+//! Google or Microsoft, when this copy of Sid has their clients) and the profile's own rows, then the other ways to
+//! sign in.
 
-use crate::app::account::server_address;
+use crate::{app::account::server_address, services::sign_in::Provider};
 
 use super::{
     PageSnapshot,
@@ -27,16 +28,7 @@ pub(super) fn signed_out(snapshot: &PageSnapshot) -> String {
 
 /// Chrome's "Make Chrome your own": the art, one button, and the profile's rows.
 fn promo(server: &str, profile: Option<u64>) -> String {
-    let sign_in = if crate::services::google::sign_in_available() {
-        google_button(server)
-    } else {
-        // Without a Google client the same button opens the sign-in with an email address.
-        email_sign_in(server, "Sign in to Sid").replacen(
-            r#"class="button" data-open-sheet"#,
-            r#"class="button primary" data-open-sheet"#,
-            1,
-        )
-    };
+    let sign_in = sign_in_buttons(server, &Provider::offered());
     let mut rows = format!(
         r#"<div class="row account-promo-head">{}{sign_in}</div>"#,
         description(
@@ -63,8 +55,33 @@ fn promo(server: &str, profile: Option<u64>) -> String {
     )
 }
 
-/// The Google sign-in. Chrome asks for no server: a known one goes along unseen.
-fn google_button(server: &str) -> String {
+/// With one provider, "Sign in to Sid" goes to it, as Chrome's one button goes to Google. With both, "Continue with
+/// Google" is the main button and "Continue with Microsoft" is beside it. Without any, the same button opens the
+/// sign-in with an email address.
+fn sign_in_buttons(server: &str, offered: &[Provider]) -> String {
+    match offered {
+        [] => email_sign_in(server, "Sign in to Sid").replacen(
+            r#"class="button" data-open-sheet"#,
+            r#"class="button primary" data-open-sheet"#,
+            1,
+        ),
+        [one] => provider_button(server, *one, "Sign in to Sid", true),
+        many => many
+            .iter()
+            .enumerate()
+            .map(|(at, provider)| {
+                let label = match provider {
+                    Provider::Google => "Continue with Google",
+                    Provider::Microsoft => "Continue with Microsoft",
+                };
+                provider_button(server, *provider, label, at == 0)
+            })
+            .collect(),
+    }
+}
+
+/// A provider's sign-in. Chrome asks for no server: a known one goes along unseen.
+fn provider_button(server: &str, provider: Provider, label: &'static str, primary: bool) -> String {
     let server_field = if server_address(server).is_some() {
         hidden("server", server)
     } else {
@@ -79,9 +96,10 @@ fn google_button(server: &str) -> String {
         )
     };
     format!(
-        r#"<form class="form-controls" method="post" action="{}"><!--sid-form-token-->{server_field}<button class="button primary" type="submit">{}</button></form>"#,
-        esc(&action("account-google", BACK)),
-        "Sign in to Sid".into_text().html(),
+        r#"<form class="form-controls" method="post" action="{}"><!--sid-form-token-->{server_field}<button class="button{}" type="submit">{}</button></form>"#,
+        esc(&action(&format!("account-{}", provider.name()), BACK)),
+        if primary { " primary" } else { "" },
+        label.into_text().html(),
     )
 }
 
@@ -182,6 +200,33 @@ mod tests {
                 r#"<input type="hidden" name="server" value="https://sync.example.org">"#
             ));
         }
+    }
+
+    #[test]
+    fn google_and_microsoft_each_get_a_button_and_one_is_the_main_one() {
+        let server = "https://sync.example.org";
+        let both = [Provider::Google, Provider::Microsoft];
+        let (english, _) =
+            crate::locale::testing::drawn_in(false, || sign_in_buttons(server, &both));
+        let (korean, missing) =
+            crate::locale::testing::drawn_in(true, || sign_in_buttons(server, &both));
+        assert!(missing.is_empty(), "missing Korean for {missing:?}");
+        assert!(
+            english.contains("Continue with Google") && english.contains("Continue with Microsoft")
+        );
+        assert!(korean.contains("Microsoft로 계속하기"));
+        assert_eq!(english.matches("button primary").count(), 1);
+        assert!(english.contains(r#"action="sid://settings/apply/account-google?back=account""#));
+        assert!(
+            english.contains(r#"action="sid://settings/apply/account-microsoft?back=account""#)
+        );
+        assert!(
+            english.find("account-google").unwrap() < english.find("account-microsoft").unwrap()
+        );
+        let only = sign_in_buttons(server, &[Provider::Microsoft]);
+        assert!(only.contains("Sign in to Sid") && only.contains("account-microsoft"));
+        assert_eq!(only.matches("button primary").count(), 1);
+        assert!(!sign_in_buttons(server, &[]).contains("account-google"));
     }
 
     #[test]

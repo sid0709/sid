@@ -39,10 +39,11 @@ pub(crate) enum ControlAction {
 
 pub(crate) enum Operation {
     Account(crate::app::account::Command),
-    /// A Google sign-in for the account (`sid-server/docs/federated-sign-in.md`): the window runs it in the system
-    /// browser, then hands the ID token to the account worker. The server comes from the form when signing in.
+    /// A Google or Microsoft sign-in for the account (`sid-server/docs/federated-sign-in.md`): the window runs it in
+    /// a tab of its own, then hands the ID token to the account worker. The server comes from the form when signing in.
     AccountGoogle {
         purpose: crate::app::account::GooglePurpose,
+        provider: crate::services::sign_in::Provider,
         server: Option<String>,
         device_name: String,
     },

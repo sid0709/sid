@@ -1,7 +1,7 @@
-//! Settings > Sid Account with Google, on the window's side (`sid-server/docs/federated-sign-in.md`): the Google
-//! sign-in in a tab of this window, as Chrome signs in to Google in a tab of its own (not in another browser), whose
-//! ID token the account worker takes, and the prompts of a join that another device asks this one for: the request,
-//! the code to compare, then Touch ID before the key is handed over.
+//! Settings > Sid Account with Google or Microsoft, on the window's side (`sid-server/docs/federated-sign-in.md`): the
+//! provider's sign-in in a tab of this window, as Chrome signs in to Google in a tab of its own (not in another
+//! browser), whose ID token the account worker takes, and the prompts of a join that another device asks this one
+//! for: the request, the code to compare, then Touch ID before the key is handed over.
 
 use std::sync::{Arc, atomic::AtomicBool};
 
@@ -13,20 +13,21 @@ use super::GoogleSignIn;
 use crate::{
     app::account::{ApprovalView, Command, GooglePurpose, JoinView},
     locale::{phrase, t},
-    services::google::IdentitySignIn,
+    services::sign_in::{IdentitySignIn, Provider},
     window::BrowserWindow,
 };
 
-/// A Google sign-in for the Sid account, and the tab of this window that shows Google's page once it is open.
+/// A Google or Microsoft sign-in for the Sid account, and the tab of this window that shows the provider's page once
+/// it is open.
 pub(in crate::window) struct AccountGoogle {
     sign_in: GoogleSignIn,
     tab: Option<TabId>,
 }
 
-/// What asking to sign in with Google does while a sign-in already waits.
+/// What asking to sign in does while a sign-in already waits.
 #[derive(Debug, PartialEq)]
 enum Again {
-    /// Google's page is still on its way.
+    /// The provider's page is still on its way.
     Wait,
     /// The sign-in waits in this tab: show it again.
     Show(TabId),
@@ -42,28 +43,43 @@ fn again(tab: Option<TabId>, is_open: impl Fn(TabId) -> bool) -> Again {
     }
 }
 
-/// The account server's fresh nonce, and a Google sign-in made for it whose page is ready to open.
-fn prepare(server: &str) -> Result<(String, IdentitySignIn), String> {
+/// The account server's fresh nonce, and a sign-in with `provider` made for it whose page is ready to open.
+fn prepare(server: &str, provider: Provider) -> Result<(String, IdentitySignIn), String> {
     let config = AccountConfig::new(server, "Sid", std::env::consts::OS);
     let nonce = Account::provider_nonce(&config)
         .map_err(|_| crate::locale::t("Sid couldn’t reach the account server.").to_owned())?;
-    let sign_in = IdentitySignIn::begin(&nonce)?;
+    let sign_in = IdentitySignIn::begin(provider, &nonce)?;
     Ok((nonce, sign_in))
 }
 
-/// Google's answer to `sign_in`, as the ID token the account server takes with its `nonce`.
+/// The provider's answer to `sign_in`, as the ID token the account server takes with its `nonce`.
 fn token(
     nonce: String,
+    provider: Provider,
     sign_in: IdentitySignIn,
     cancelled: &AtomicBool,
 ) -> Result<IdentityToken, String> {
-    let id_token = sign_in.finish(cancelled)?;
+    let signed_in = sign_in.finish(cancelled)?;
     Ok(IdentityToken {
-        provider: "google".into(),
-        id_token: id_token.to_string(),
+        provider: provider.name().into(),
+        id_token: signed_in.id_token.to_string(),
         nonce,
         code: None,
     })
+}
+
+/// What the page says while the provider's tab is open, and once its token came back.
+fn statuses(provider: Provider) -> (&'static str, &'static str) {
+    match provider {
+        Provider::Google => (
+            "Continue in the new tab to sign in with Google.",
+            "Signed in with Google. Finishing in Sid…",
+        ),
+        Provider::Microsoft => (
+            "Continue in the new tab to sign in with Microsoft.",
+            "Signed in with Microsoft. Finishing in Sid…",
+        ),
+    }
 }
 
 /// Six digits as two groups of three.
@@ -79,6 +95,7 @@ impl BrowserWindow {
     pub(super) fn account_google(
         &mut self,
         purpose: GooglePurpose,
+        provider: Provider,
         server: Option<String>,
         device_name: String,
         window: &mut Window,
@@ -109,12 +126,14 @@ impl BrowserWindow {
             sign_in: GoogleSignIn::new(cancelled.clone()),
             tab: None,
         });
-        self.internal_pages
-            .status("Continue in the new tab to sign in with Google.", false);
+        let (opening, finishing) = statuses(provider);
+        self.internal_pages.status(opening, false);
         self.refresh_settings_page();
         let (work, address) = (cancelled.clone(), server.clone());
         cx.spawn_in(window, async move |view, cx| {
-            let prepared = cx.background_spawn(async move { prepare(&address) }).await;
+            let prepared = cx
+                .background_spawn(async move { prepare(&address, provider) })
+                .await;
             let opened = view.update_in(cx, |browser, window, cx| {
                 browser.open_account_google(&cancelled, prepared, window, cx)
             });
@@ -122,7 +141,7 @@ impl BrowserWindow {
                 return;
             };
             let result = cx
-                .background_spawn(async move { token(nonce, sign_in, &work) })
+                .background_spawn(async move { token(nonce, provider, sign_in, &work) })
                 .await;
             let _ = view.update_in(cx, |browser, window, cx| {
                 if !browser.end_account_google(&cancelled, window, cx) {
@@ -140,9 +159,7 @@ impl BrowserWindow {
                             GooglePurpose::Delete => Command::DeleteWithIdentity(token),
                             GooglePurpose::Link => Command::LinkIdentity(token),
                         };
-                        browser
-                            .internal_pages
-                            .status("Signed in with Google. Finishing in Sid…", false);
+                        browser.internal_pages.status(finishing, false);
                         browser.run_account_command(command);
                     }
                     Err(error) => browser.internal_pages.status(error, true),
@@ -153,7 +170,7 @@ impl BrowserWindow {
         .detach();
     }
 
-    /// Opens Google's page of the sign-in made with `cancelled` in a new tab in front, if that sign-in is still this
+    /// Opens the provider's page of the sign-in made with `cancelled` in a new tab in front, if that sign-in is still this
     /// window's, and gives back what waits for Google's answer; says what went wrong if it could not be made ready.
     fn open_account_google(
         &mut self,
@@ -168,7 +185,7 @@ impl BrowserWindow {
         match prepared {
             Ok((nonce, sign_in)) => {
                 self.dismiss_popup();
-                let tab = self.tabs.open(sign_in.url.clone());
+                let tab = self.tabs.open(sign_in.url().to_owned());
                 self.selection_changed(window, cx);
                 self.focus_page(window);
                 cx.notify();
@@ -350,7 +367,7 @@ impl BrowserWindow {
 
 fn prompt_join(request: JoinView, window: &mut Window, cx: &mut Context<BrowserWindow>) {
     let detail = phrase(
-        "{} ({}) asks for your Sid account’s key. Continue only if it is your device and you just signed in on it with Google.",
+        "{} ({}) asks for your Sid account’s key. Continue only if it is your device and you just signed in on it.",
         &[&request.name, &request.platform],
     );
     let answer = window.prompt(
@@ -375,6 +392,22 @@ fn prompt_join(request: JoinView, window: &mut Window, cx: &mut Context<BrowserW
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_provider_has_its_own_words_in_both_languages() {
+        for provider in Provider::ALL {
+            let (opening, finishing) = statuses(provider);
+            let name = match provider {
+                Provider::Google => "Google",
+                Provider::Microsoft => "Microsoft",
+            };
+            assert!(opening.contains(name) && finishing.contains(name));
+            for words in [opening, finishing] {
+                let (_, missing) = crate::locale::testing::drawn_in(true, || t(words).to_owned());
+                assert!(missing.is_empty(), "missing Korean for {missing:?}");
+            }
+        }
+    }
 
     #[test]
     fn asking_again_shows_the_waiting_tab_and_starts_over_once_it_is_closed() {

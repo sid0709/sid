@@ -108,6 +108,28 @@ class SignInClient(unittest.TestCase):
         self.assertEqual("a", whole["SID_SIGNIN_GOOGLE_CLIENT_ID"])
 
 
+class MicrosoftSignInClient(unittest.TestCase):
+    """Sid's Microsoft app registration (services/microsoft.rs) is one public id: it reaches the compiler or nothing does."""
+
+    def build_env(self, shell=None, **settings):
+        env = {"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x", **settings}
+        config = release.config_from_env(env)
+        with mock.patch.dict(release.os.environ, shell or {}, clear=True):
+            return config, release.build_env(config, "PUBLIC")
+
+    def test_the_microsoft_client_reaches_the_compiler_trimmed(self):
+        config, env = self.build_env(SID_SIGNIN_MICROSOFT_CLIENT_ID=" 11111111-2222-3333-4444-555555555555 ")
+        self.assertEqual("11111111-2222-3333-4444-555555555555", env["SID_SIGNIN_MICROSOFT_CLIENT_ID"])
+        self.assertNotIn("SID_SIGNIN_GOOGLE_CLIENT_ID", env)
+        with mock.patch.object(release, "say") as said:
+            self.assertEqual([], release.client_problems(config))
+        self.assertIn("Microsoft sign-in client: built in", [call.args[0] for call in said.call_args_list])
+
+    def test_without_it_the_shells_value_is_not_built_in(self):
+        _, env = self.build_env({"SID_SIGNIN_MICROSOFT_CLIENT_ID": "from-shell"})
+        self.assertNotIn("SID_SIGNIN_MICROSOFT_CLIENT_ID", env)
+
+
 class Github(unittest.TestCase):
     def config(self, **more):
         env = {"SID_SIGN_IDENTITY": IDENTITY, "SID_NOTARY_PROFILE": "p", "SID_CEF_DIST": "/x", **more}

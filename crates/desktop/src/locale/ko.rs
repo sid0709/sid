@@ -2,6 +2,7 @@
 
 mod account;
 mod account_google;
+mod account_microsoft;
 mod aliases;
 mod ask_anywhere;
 mod copy_and_time;
@@ -349,6 +350,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| ip_protection::word(english))
                 .or_else(|| account::word(english))
                 .or_else(|| account_google::word(english))
+                .or_else(|| account_microsoft::word(english))
                 .or_else(|| small_gaps::word(english))
                 .or_else(|| voice::word(english))
                 .or_else(|| platform::word(english))

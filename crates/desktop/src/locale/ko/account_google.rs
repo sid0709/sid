@@ -47,9 +47,6 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Deny" => "거절",
         "Not now" => "나중에",
         "Sign-in requests" => "로그인 요청",
-        "A device that signed in with Google asks for this account’s key. Approve only your own device, after comparing the codes." => {
-            "Google로 로그인한 기기가 이 계정의 키를 요청합니다. 코드를 비교한 뒤 내 기기만 승인하세요."
-        }
         "Google sign-in" => "Google 로그인",
         "This account signs in with Google." => "이 계정은 Google로 로그인합니다.",
         "Also sign in to this account with your Google account." => {
@@ -67,9 +64,6 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
             "Google로 로그인했습니다. Sid에서 마무리하는 중…"
         }
         "A device wants to join your Sid account" => "기기가 Sid 계정에 들어오려고 합니다",
-        "{} ({}) asks for your Sid account’s key. Continue only if it is your device and you just signed in on it with Google." => {
-            "{}({})이(가) Sid 계정의 키를 요청합니다. 내 기기이고 방금 그 기기에서 Google로 로그인한 경우에만 계속하세요."
-        }
         "Does {} show {}?" => "{}에 {}이(가) 보이나요?",
         "Approve only if the other device shows the same code. If the codes differ, someone else may be trying to get in: deny." => {
             "다른 기기에 같은 코드가 보일 때만 승인하세요. 코드가 다르면 다른 사람이 들어오려는 것일 수 있으니 거절하세요."

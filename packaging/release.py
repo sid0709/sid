@@ -16,6 +16,7 @@ Settings come from the environment (the self-hosted runner's .env file, or your 
     SID_SERVER_URL                optional: the account server the build offers by default
     SID_GOOGLE_CLIENT_ID          optional, both or neither: the Google "Desktop app" OAuth client built into the app for
     SID_GOOGLE_CLIENT_SECRET      Gmail and Calendar (without it, a Sid opened from Finder cannot connect them)
+    SID_SIGNIN_MICROSOFT_CLIENT_ID  optional: Sid's Microsoft Entra app registration, for Continue with Microsoft
     SID_PROVISIONING_PROFILE      optional: the Developer ID provisioning profile that grants the browser passkey
                                   entitlement (packaging/macos/passkeys.py, docs/passkeys.md)
     SID_RELEASES_REPO             optional: where releases go (default sid0709/sid-releases)
@@ -108,6 +109,7 @@ class Config:
     google_secret: str = field(default="", repr=False)
     signin_id: str = ""
     signin_secret: str = field(default="", repr=False)
+    microsoft_id: str = ""
     repo: str = DEFAULT_REPO
     token: str = ""
 
@@ -135,6 +137,7 @@ def config_from_env(env=None):
         google_secret=env.get("SID_GOOGLE_CLIENT_SECRET", "").strip(),
         signin_id=env.get("SID_SIGNIN_GOOGLE_CLIENT_ID", "").strip(),
         signin_secret=env.get("SID_SIGNIN_GOOGLE_CLIENT_SECRET", "").strip(),
+        microsoft_id=env.get("SID_SIGNIN_MICROSOFT_CLIENT_ID", "").strip(),
         repo=env.get("SID_RELEASES_REPO", "").strip() or DEFAULT_REPO,
         token=env.get("SID_RELEASES_TOKEN", "").strip(),
     )
@@ -221,6 +224,7 @@ def client_problems(config):
         problems.append("set both SID_SIGNIN_GOOGLE_CLIENT_ID and SID_SIGNIN_GOOGLE_CLIENT_SECRET, or neither")
     else:
         say("Google sign-in client: " + ("built in" if config.signin_id else "not set, so this build signs in with a password only"))
+    say("Microsoft sign-in client: " + ("built in" if config.microsoft_id else "not set, so this build has no Continue with Microsoft"))
     return problems
 
 
@@ -252,10 +256,11 @@ def build_env(config, public):
     else:
         env.pop("SID_SERVER_URL", None)
     # Compiled into the app whole or not at all: Gmail and Calendar (crates/desktop/src/services/google.rs), and Sid
-    # account sign-in (crates/desktop/src/services/google/identity.rs).
+    # account sign-in (crates/desktop/src/services/google/identity.rs, and microsoft.rs, whose client has no secret).
     for client in (
         {"SID_GOOGLE_CLIENT_ID": config.google_id, "SID_GOOGLE_CLIENT_SECRET": config.google_secret},
         {"SID_SIGNIN_GOOGLE_CLIENT_ID": config.signin_id, "SID_SIGNIN_GOOGLE_CLIENT_SECRET": config.signin_secret},
+        {"SID_SIGNIN_MICROSOFT_CLIENT_ID": config.microsoft_id},
     ):
         for name in client:
             env.pop(name, None)

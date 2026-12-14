@@ -4,6 +4,7 @@ use gpui::{ClipboardItem, Context, PromptLevel, Window};
 
 use crate::{
     app::account::{AccountService, Command, GooglePurpose, server_address, sync},
+    services::sign_in::Provider,
     window::BrowserWindow,
 };
 
@@ -246,9 +247,9 @@ impl BrowserWindow {
     }
 
     /// Settings > Sid Account, where the sign-in and what follows it show. When this copy of Sid
-    /// signs in with Google and knows its account server, the Google sign-in starts at once, as
-    /// Chrome's goes to Google; not while a Google sign-in already waits there (for the new
-    /// account's invite code, or for the account key).
+    /// signs in with one provider and knows its account server, that sign-in starts at once, as
+    /// Chrome's goes to Google; with Google and Microsoft both, the page offers the two. Not while
+    /// a sign-in already waits there (for the new account's invite code, or for the account key).
     pub(crate) fn sign_in_to_sid(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_builtin("sid://settings/account", window, cx);
         let waiting = self.account.as_ref().is_some_and(|account| {
@@ -262,9 +263,10 @@ impl BrowserWindow {
             &self.profile.preferences.account.server,
             option_env!("SID_SERVER_URL"),
         );
-        if let Some(server) = server.filter(|_| crate::services::google::sign_in_available()) {
+        if let (Some(server), [provider]) = (server, Provider::offered().as_slice()) {
             self.account_google(
                 GooglePurpose::SignIn,
+                *provider,
                 Some(server),
                 String::new(),
                 window,
