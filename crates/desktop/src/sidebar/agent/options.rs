@@ -283,8 +283,10 @@ impl RunOptions {
 
     /// The decision API of a key: the run's own, or on a plan the key the person keeps beside it.
     pub(super) fn decisions(&self) -> Decisions {
+        let keyed = self.provider.keyed().unwrap_or(&self.provider);
         Decisions::new(
-            self.provider.keyed().unwrap_or(&self.provider),
+            keyed.provider == crate::agent_settings::KeyProvider::OpenRouter,
+            keyed.bearer(),
             &self.settings.decider,
         )
     }
