@@ -23,7 +23,7 @@ All four are one agent. `sid-harness` holds as much of the agent as it can. "Hea
 | H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | done (H1.1 to H1.4); H2 next |
 | H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | done (H2.1 to H2.6); the measure after waits for runs on the new build |
 | H3 | One page script and a small page port; reading and acting on pages in the harness | done (H3.1 to H3.5); the measure after waits for runs on the new build; H4 next |
-| H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | |
+| H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | in progress (H4.1 done) |
 
 **The owner's decisions** are in §8. All three were made on 2026-12-14, so H1 can start.
 
@@ -452,6 +452,17 @@ Left from H3.3 for H4: the look's words still name the engine ("Chromium could n
 - Android follows, with its web view and Compose.
 
 *Done when:* one scripted mission runs in the iOS app's unit tests (a scripted model and a local page), and the owner runs a real mission on an iPhone by hand.
+
+H4 is done in steps, each leaving the apps working:
+
+| Step | What | State |
+|---|---|---|
+| H4.1 | The runs of a platform's missions in the harness (`mission::Runs`): the person's intent carried out (the run told, a run begun or stopped, as the desktop's window does), each run on a thread of its own over the platform's ports (`runs::Platform`: the job, the run's host), and what the run says recorded as its mission's changes. A key's model clients (`conduct::KeyClients`: OpenRouter, or OpenAI and a server of its kind), which the phones use; the desktop's key path can use them later. Tested on the scripted platform: a request begins a run that answers, a stop ends one at once | done: `sid-harness` ea64993 |
+| H4.2 | mobile-bridge exposes the missions to Swift and Kotlin: the shapes the screens draw (one projection of `MissionSnapshot`, in Rust), the intents, `MobileAgent` over `Runs`, and the page port in FFI shapes (`MobilePage`: the page script's call as a function body, JSON as text, pictures as bytes), wrapped as the harness's `Page`. Tested on the Mac with a scripted page and a scripted model | next |
+| H4.3 | iOS: `MobilePage` on WKWebView. The harness's page script runs in a content world of its own (`callAsyncJavaScript`), the picture is `takeSnapshot` as a JPEG, loads and history are the web view's, and pages read out of sight get web views of their own. Every call hops to the main thread and waits; the harness never calls on the main thread | |
+| H4.4 | Input with no real input: page-script operations that click, type and press keys by script events, used where the port has no real input; what they cannot do (a drag, a file picker) goes to the person (`Tab`'s seam). The look's words lose the engine's name, and the translations follow | |
+| H4.5 | iOS screens: the simple Sid and the full agent draw `MobileMission` and send intents in place of the demo data; the key is kept in the keychain | |
+| H4.6 | One scripted mission in the iOS unit tests (a scripted model and a local page); the owner runs a real mission on an iPhone by hand; Android follows | |
 
 ## 5. How this fits the Full Agent plan
 
