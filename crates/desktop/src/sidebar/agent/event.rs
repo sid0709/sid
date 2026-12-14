@@ -32,6 +32,9 @@ pub(crate) enum Event {
     TabState(Sender<PageReply>),
     TabAction(Kind, Sender<PageReply>),
     OpenResearch(Vec<String>, Sender<PageReply>),
+    /// A request on the page of a site the run's skills reach, kept out of sight (`site_pages.rs`):
+    /// the site's origin, the address on it to open first, and the request.
+    SitePage((String, String), PageRequest, Sender<PageReply>),
     ResearchPage(usize, PageRequest, Sender<PageReply>),
     CloseResearch,
     CursorWorld(i64),
@@ -62,6 +65,7 @@ impl Event {
             Self::TabState(..) => "tab_state",
             Self::TabAction(..) => "tab_action",
             Self::OpenResearch(..) => "open_research",
+            Self::SitePage(..) => "site_page",
             Self::ResearchPage(..) => "research_page",
             Self::CloseResearch => "close_research",
             Self::CursorWorld(..) => "cursor_world",

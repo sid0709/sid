@@ -19,7 +19,7 @@ use sid_harness::{
     action::Kind,
     browse::{
         FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace, Page,
-        PageError, PageId, SessionFetch,
+        PageError, PageId, SessionFetch, SitePage,
     },
 };
 
@@ -71,7 +71,7 @@ impl CefPage {
 
     /// [`Self::call`], waiting up to `wait` for the answer: a request over the network takes longer
     /// than a page.
-    fn call_for(&self, send: impl FnOnce(Sender<PageReply>) -> Event, wait: Duration) -> PageReply {
+    pub(super) fn call_for(&self, send: impl FnOnce(Sender<PageReply>) -> Event, wait: Duration) -> PageReply {
         self.pace.wait_for_unpause()?;
         let (reply, result) = mpsc::channel();
         self.events
@@ -374,6 +374,10 @@ impl Page for CefPage {
         };
         self.call_for(|reply| Event::SessionFetch(request, reply), FETCH_WAIT)
             .map_err(failed)
+    }
+
+    fn site_page(&self, call: SitePage) -> Result<Value, PageError> {
+        self.site_function(call)
     }
 
     fn session_cookies(&self, address: &str) -> Result<Value, PageError> {

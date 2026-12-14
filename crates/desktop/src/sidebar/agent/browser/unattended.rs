@@ -158,6 +158,29 @@ fn approved_document_is_current(frame: &Value, observed: Option<&(String, String
 /// opened; one the browser would not open is no web page. None for the kinds the browser itself
 /// refuses.
 fn judge_action(action: &Action, page: &str, sites: &[String]) -> Option<Verdict> {
+    // A script that calls skills' functions reaches each site its skills declare, as opening it
+    // would: every one is held to the task's sites, and the first that is not allowed decides.
+    if let Kind::Eval { origin, skills, .. } = &action.kind
+        && !skills.is_empty()
+    {
+        let mut reached: Vec<String> = sid_harness::skillset::sites(skills)
+            .into_iter()
+            .map(|site| site.replace("https://*.", "https://"))
+            .collect();
+        if !origin.is_empty() {
+            reached.push(origin.clone());
+        }
+        let mut verdict = Verdict::Allow;
+        for url in &reached {
+            match browser_core::judge(Step::Navigate { url }, page, sites) {
+                Verdict::Allow => {}
+                Verdict::Refuse(why) => return Some(Verdict::Refuse(why)),
+                ask @ Verdict::Ask(_) if matches!(verdict, Verdict::Allow) => verdict = ask,
+                Verdict::Ask(_) => {}
+            }
+        }
+        return Some(verdict);
+    }
     let address = match &action.kind {
         Kind::Navigate { url } => match web_address(url) {
             Some(address) => Some(address),
@@ -363,6 +386,36 @@ mod tests {
             ),
             Verdict::Ask(Ask::Serious(Sensitivity::Delete))
         );
+    }
+
+    #[test]
+    fn a_script_of_skills_is_held_to_every_site_its_skills_reach() {
+        let eval = |skills: &[&str], origin: &str| {
+            Action::new(
+                "a",
+                Kind::Eval {
+                    origin: origin.into(),
+                    source: "return 1;".into(),
+                    write: false,
+                    skills: skills.iter().map(|name| (*name).to_owned()).collect(),
+                    allowed: Vec::new(),
+                },
+            )
+        };
+        assert_eq!(verdict(&eval(&["gmail"], ""), "", &["mail.google.com"]), Verdict::Allow);
+        assert_eq!(
+            verdict(&eval(&["gmail", "google-accounts"], ""), "", &["google.com"]),
+            Verdict::Allow,
+            "a site's subdomains are the site's"
+        );
+        assert!(matches!(
+            verdict(&eval(&["gmail", "slack"], ""), "", &["mail.google.com"]),
+            Verdict::Refuse(Refusal::OutsideSites)
+        ));
+        assert!(matches!(
+            verdict(&eval(&["gmail"], "https://evil.example"), "", &["mail.google.com"]),
+            Verdict::Refuse(Refusal::OutsideSites)
+        ));
     }
 
     #[test]

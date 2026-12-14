@@ -11,6 +11,7 @@ mod options;
 mod pictures;
 mod scheduled;
 mod sight;
+mod site_pages;
 mod tabs;
 mod talk;
 #[cfg(test)]
@@ -56,6 +57,8 @@ pub(crate) struct Run {
     pub tab: TabId,
     tab_set: Option<tabs::RunTabs>,
     research: Vec<(TabId, String)>,
+    /// The pages of the sites its skills reach, out of sight (`site_pages.rs`).
+    site_pages: site_pages::SitePages,
     started: Instant,
     cursor_world: Option<i64>,
     pressed_mouse: Option<Value>,
@@ -122,6 +125,7 @@ impl Run {
             tab,
             tab_set: Some(tabs::RunTabs::new(tab)),
             research: Vec::new(),
+            site_pages: site_pages::SitePages::default(),
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,
@@ -169,6 +173,7 @@ impl Run {
     pub(crate) fn cleanup(mut self, engine: &mut Engine, tabs: &mut Tabs) {
         self.cancelled.store(true, Ordering::Release);
         self.close_research(engine);
+        self.site_pages.close(engine);
         if let Some(mut mouse) = self.pressed_mouse.take() {
             mouse["type"] = json!("mouseReleased");
             mouse["buttons"] = json!(0);
@@ -226,7 +231,7 @@ impl Run {
     }
 
     pub(crate) fn research_owns(&self, tab: TabId) -> bool {
-        self.research.iter().any(|(id, _)| *id == tab)
+        self.research.iter().any(|(id, _)| *id == tab) || self.site_pages.owns(tab)
     }
 
     fn close_research(&mut self, engine: &mut Engine) {
@@ -287,6 +292,9 @@ impl Run {
                 }
             }
             Event::CloseResearch => self.close_research(engine),
+            Event::SitePage(site, request, reply) => {
+                return self.site_pages.ask(site, request, reply, self.tab, engine, tabs);
+            }
             Event::Tabs(reply) => {
                 let current = self.tab;
                 let list = self

@@ -3,6 +3,7 @@
 //! task's gate (`unattended.rs`).
 
 mod cef_page;
+mod site_page;
 #[cfg(test)]
 mod tests;
 mod unattended;

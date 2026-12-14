@@ -4,6 +4,7 @@ mod annotate;
 mod answers;
 mod interaction;
 mod limits;
+mod site_function;
 mod traffic;
 mod translation;
 
@@ -29,6 +30,8 @@ pub type PageReply = Result<Value, String>;
 pub enum PageRequest {
     Frame,
     World(String),
+    /// A function of the harness's run with its argument in an isolated world of the page, awaited (`site_function.rs`).
+    Function { world: i64, source: String, argument: Value },
     Translation(TranslationRequest),
     Interact(PageInteraction),
     /// A limit the profile puts on the page: a slower network or processor.
@@ -150,6 +153,7 @@ impl PageRequest {
             Self::GoToHistoryEntry(entry) => {
                 ("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
             }
+            Self::Function { world, source, argument } => site_function::protocol(world, &source, &argument),
             Self::World(frame_id) => (
                 "Page.createIsolatedWorld",
                 json!({ "frameId": frame_id, "worldName": "Sid Agent Panel" }),

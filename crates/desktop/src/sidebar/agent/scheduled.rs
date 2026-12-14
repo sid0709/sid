@@ -128,6 +128,7 @@ impl Run {
             tab,
             tab_set: None,
             research: Vec::new(),
+            site_pages: Default::default(),
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,
