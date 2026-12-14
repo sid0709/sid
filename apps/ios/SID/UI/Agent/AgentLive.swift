@@ -227,18 +227,27 @@ extension AgentState {
         hub?.send(m.id, .continue)
     }
 
-    /// A card's danger button: a decision answered no, or the mission stopped and its card gone.
+    /// A card's danger button: a decision answered no, Stop while the person's part on the page waits (the mission
+    /// stays, stopped), or the mission stopped and its card gone.
     func liveDrop(_ m: AgMission) {
         guard let hub else { return }
-        if let mission = hub.missions[m.id], case .awaiting(let id) = mission.run,
-           let ask = mission.asks.first(where: { $0.id == id }) {
-            switch ask.kind {
-            case .permission, .toolPermission:
+        switch hub.missions[m.id]?.run {
+        case .awaiting(let id)?:
+            switch hub.missions[m.id]?.asks.first(where: { $0.id == id })?.kind {
+            case .permission?, .toolPermission?:
                 hub.send(m.id, .answer(ask: id, answer: .decision(allow: false, said: "Don't allow")))
+                return
+            case .private?:
+                liveStop(m)
                 return
             default:
                 break
             }
+        case .handoff?:
+            liveStop(m)
+            return
+        default:
+            break
         }
         if hub.running(m.id) { hub.send(m.id, .stop) }
         dropped.insert(m.id)

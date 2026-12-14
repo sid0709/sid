@@ -346,10 +346,12 @@ struct BlockedCard: View {
                     case .login: AgBtn(e.primary, kind: .primary, icon: "ext") { st.toast("Opening your tab", sub: "Sid never types passwords") }
                     default: AgBtn(e.primary, kind: .primary, icon: "reload") { st.retry(m) }
                     }
-                    if e.kind == .site || e.kind == .net {
-                        AgBtn("Do it in the tab myself") { st.toast("Opening your tab", sub: "You can finish this one yourself") }
+                    if st.hub == nil {
+                        if e.kind == .site || e.kind == .net {
+                            AgBtn("Do it in the tab myself") { st.toast("Opening your tab", sub: "You can finish this one yourself") }
+                        }
+                        AgBtn("Record") { st.sheet = .detail(m) }
                     }
-                    AgBtn("Record") { st.sheet = .detail(m) }
                     AgBtn("Drop it", kind: .danger) { st.drop(m) }
                 }
             }

@@ -82,6 +82,8 @@ struct RunCard: View {
 
     private var sub: String {
         if m.state == .queued { return "I'll tell you when it's your turn" }
+        // A live mission works in the tab that was in front when it started.
+        if st.hub != nil { return (m.sites.first.map { "\($0) · " } ?? "") + "Working in the tab you had in front" }
         switch m.device {
         case .mac: return "Working on MacBook Pro · your phone only gets requests to confirm"
         case .cloud: return "Working on a server · keeps going if you turn your phone off"
@@ -120,11 +122,14 @@ struct RunCard: View {
                     AgBtn("Start now", kind: .primary, icon: "play") { st.startNow(m) }
                     AgBtn("Cancel", kind: .danger) { st.drop(m) }
                 case .running:
-                    AgBtn("Pause", icon: "pause") { st.pause(m) }
+                    // The live home shows only what a run does: pausing, moving it and its record are the design's.
+                    if st.hub == nil { AgBtn("Pause", icon: "pause") { st.pause(m) } }
                     AgBtn("Stop", kind: .danger, icon: "stop") { st.stop(m) }
-                    if !remote { AgBtn("See tab") { st.toast("Opening the agent tab", sub: m.sites.first ?? "") } }
-                    AgBtn(remote ? "Where to run" : "To Mac", icon: "desktop") { st.sheet = .where_(threadIndex: -1, mission: m) }
-                    AgBtn("Record") { st.sheet = .detail(m) }
+                    if st.hub == nil {
+                        if !remote { AgBtn("See tab") { st.toast("Opening the agent tab", sub: m.sites.first ?? "") } }
+                        AgBtn(remote ? "Where to run" : "To Mac", icon: "desktop") { st.sheet = .where_(threadIndex: -1, mission: m) }
+                        AgBtn("Record") { st.sheet = .detail(m) }
+                    }
                 case .paused:
                     AgBtn(m.stepWait ? "Next step" : "Continue", kind: .primary, icon: "play") { st.resume(m) }
                     AgBtn("Stop", kind: .danger) { st.stop(m) }
@@ -189,7 +194,7 @@ struct DoneCard: View {
                 if m.key == "club" && m.state == .done {
                     AgBtn("Cancel sign-up", icon: "undo") { st.toast("Asked the club to cancel", sub: "Concept demo: nothing was sent") }
                 }
-                AgBtn("Record") { st.sheet = .detail(m) }
+                if st.hub == nil { AgBtn("Record") { st.sheet = .detail(m) } }
                 AgBtn("Clear") { st.clear(m) }
             }
         }
