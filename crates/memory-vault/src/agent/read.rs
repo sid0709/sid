@@ -6,50 +6,12 @@ use std::{
 use serde::Deserialize;
 use serde_json::Value;
 use sid_harness::{
+    handed::RunVault,
     task::Resource,
-    vault::{Answer, Field, Policy, Vault},
+    vault::{Answer, Field, Policy},
 };
 
 use super::{load, media_type, resources};
-
-/// What a run is given of the vault in `directory`.
-#[derive(Clone, Debug, Default)]
-pub struct RunVault {
-    pub vault: Vault,
-    /// The files the task may upload, in the order they are shown.
-    pub resources: Vec<Resource>,
-    /// The copy on disk each file stands for, by id.
-    pub files: Vec<(String, PathBuf)>,
-}
-
-impl RunVault {
-    /// The copy an upload hands the page: the file it names, else the default, else the only one
-    /// there is. Never the first of several: that is not a choice.
-    pub fn file_for(&self, id: &str) -> Option<&Path> {
-        let id = match id {
-            "" => match self.resources.iter().find(|resource| resource.default) {
-                Some(resource) => &resource.id,
-                None if self.files.len() == 1 => &self.files[0].0,
-                None => return None,
-            },
-            named => named,
-        };
-        self.files
-            .iter()
-            .find(|(known, _)| known == id)
-            .map(|(_, path)| path.as_path())
-    }
-
-    /// Where the person keeps the file an upload attached: what its result says.
-    pub fn label_of(&self, path: &Path) -> Option<&str> {
-        let id = &self.files.iter().find(|(_, known)| known == path)?.0;
-        self.resources
-            .iter()
-            .find(|resource| &resource.id == id)
-            .map(|resource| resource.description.as_str())
-            .filter(|description| !description.is_empty())
-    }
-}
 
 #[derive(Deserialize, Default)]
 struct RawVault {

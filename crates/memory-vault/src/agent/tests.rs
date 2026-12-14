@@ -2,9 +2,6 @@ use std::fs;
 
 use super::*;
 use serde_json::json;
-use sid_harness::observe::Focus;
-use sid_harness::observe::{ActionResult, Observation};
-use sid_harness::page::{PageMap, PageNode};
 
 fn put(base: &Path, path: &str, bytes: &[u8]) {
     let file = base.join(FILES_FOLDER).join(path);
@@ -305,66 +302,4 @@ fn a_vault_not_moved_yet_is_still_read() {
         Some(dir.path().join("resumes/a.pdf").as_path())
     );
     assert!(read(&dir.path().join("nowhere")).vault.is_empty());
-}
-
-#[test]
-fn what_the_page_reports_of_a_typed_secret_is_taken_out_and_pictures_are_not_touched() {
-    let secrets = Secrets::default();
-    secrets.set(BTreeMap::from([
-        ("national_id".to_owned(), "123-45-6789".to_owned()),
-        ("short".to_owned(), "ab".to_owned()),
-    ]));
-    let mut observation = Observation {
-        screenshot: "data:image/png;base64,MTIzLTQ1LTY3ODk=".into(),
-        url: "https://jobs.test/apply?ref=123-45-6789".into(),
-        focus: Some(Focus {
-            tag: "input".into(),
-            label: "National ID".into(),
-            value: "123-45-6789".into(),
-            ..Default::default()
-        }),
-        notes: vec!["The field shows 123-45-6789 now.".into()],
-        page: Some(PageMap {
-            nodes: vec![
-                PageNode {
-                    id: 3,
-                    role: "textbox".into(),
-                    name: "National ID".into(),
-                    value: "123-45-6789".into(),
-                    ..Default::default()
-                },
-                PageNode {
-                    id: 4,
-                    role: "text".into(),
-                    name: "A label about abc".into(),
-                    ..Default::default()
-                },
-            ],
-        }),
-        ..Default::default()
-    };
-    secrets.scrub(&mut observation);
-    assert!(
-        !serde_json::to_string(&observation)
-            .unwrap()
-            .contains("123-45-6789")
-    );
-    assert_eq!(observation.focus.as_ref().unwrap().value, PRIVATE);
-    assert_eq!(
-        observation.page.as_ref().unwrap().nodes[1].name,
-        "A label about abc"
-    );
-    assert_eq!(
-        observation.screenshot,
-        "data:image/png;base64,MTIzLTQ1LTY3ODk="
-    );
-    let mut results = [ActionResult {
-        id: "s1".into(),
-        ok: true,
-        detail: "typed 11 characters: 123-45-6789".into(),
-        ..Default::default()
-    }];
-    secrets.scrub_results(&mut results);
-    assert_eq!(results[0].detail, "typed 11 characters: [private]");
-    assert_eq!(format!("{secrets:?}"), "Secrets(2 held)");
 }
