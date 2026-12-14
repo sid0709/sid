@@ -5,6 +5,7 @@ mod decisions;
 mod event;
 mod execution;
 mod guard;
+mod host;
 pub(crate) mod input;
 mod options;
 mod pictures;
@@ -16,14 +17,13 @@ mod talk;
 #[cfg(test)]
 mod tests;
 mod tools;
-mod watch;
 
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
-pub(crate) use event::{DataAsk, Event, tab_state};
+pub(crate) use event::{DataAsk, Event, tab_state, teller};
 pub(crate) use pictures::Picture;
 pub(crate) use scheduled::Started;
-pub(crate) use sid_harness::mission::{DraftNote, RunCommand, Told};
+pub(crate) use sid_harness::mission::{RunCommand, Told};
 pub(crate) use talk::Picked;
 
 use std::{
@@ -90,25 +90,33 @@ impl Run {
         let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
-        let window = conduct::Window {
-            events,
-            commands: commands_rx,
-            cancelled: cancelled.clone(),
-        };
+        let stop = cancelled.clone();
         thread::Builder::new()
             .name("sid-agent".into())
             .spawn(move || {
                 // A window with no vault, or one that closed meanwhile, hands out nothing.
                 let kit = kit.recv().unwrap_or_default();
-                let result = if window.cancelled.load(Ordering::Acquire) {
+                let result = if stop.load(Ordering::Acquire) {
                     Err("Stopped.".into())
                 } else {
                     guard::guarded(|| {
-                        job(&hub, goal, chat, &preferences, store, kit)
-                            .and_then(|job| conduct::conduct(job, &window))
+                        let job = job(&hub, goal, chat, &preferences, store, &kit, &events)?;
+                        let lines = conduct::Lines {
+                            teller: teller(&events),
+                            commands: commands_rx,
+                            cancelled: stop.clone(),
+                            host: Box::new(host::TabHost {
+                                events: events.clone(),
+                                cancelled: stop.clone(),
+                                kit,
+                                gate: None,
+                            }),
+                            on_call: Some(crate::agent_settings::stop_calls_with),
+                        };
+                        conduct::conduct(job, &lines)
                     })
                 };
-                let _ = window.events.send(Event::Finished(result));
+                let _ = events.send(Event::Finished(result));
             })
             .map_err(|err| crate::locale::phrase("Could not start the agent: {}", &[&err]))?;
         Ok(Self {
@@ -441,21 +449,29 @@ fn job(
     chat: Chat,
     preferences: &BrowserPreferences,
     store: Option<crate::private_data::Store>,
-    kit: Kit,
+    kit: &Kit,
+    events: &Sender<Event>,
 ) -> Result<conduct::Job, String> {
     let options = options::run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
     // A window that keeps nothing keeps no yes either.
     let grants = store.is_some().then(|| hub.root().join("grants.json"));
-    let (tools, catalog) = tools::Tools::catalog(store)?;
+    let (mut tools, mut catalog) = tools::Tools::catalog(store)?;
+    // The computer's clock is a tool of every run: the date and the time of day are read from it,
+    // not guessed.
+    let clock = tools.with_clock();
+    catalog.push(clock);
+    // The site of the page in view, through its own requests, whatever the site (`tools::site`).
+    catalog.extend(tools.with_site(events.clone()));
+    // The person's history and bookmarks, from the window (`tools::browser_data`).
+    catalog.extend(tools.with_browser(events.clone()));
     Ok(conduct::Job {
         goal,
         chat,
         options,
-        tools,
+        tools: Box::new(tools),
         catalog,
         runs: hub.runs_folder(),
         grants,
-        kit,
-        gate: None,
+        files: kit.run.resources.clone(),
     })
 }

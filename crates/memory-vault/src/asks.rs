@@ -2,7 +2,9 @@
 //! no a run stopped on, and the answers a run offers to keep. The words are those the person and
 //! the run are told.
 
-use sid_harness::learn::Proposal;
+// Whether a question is a yes-or-no one, and which answers a run offers may be kept, are the harness's now
+// (docs/agent-core.md H2.4.4): its question loop asks them.
+pub use sid_harness::{learn::keepable, run::is_yes_no};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{Entry, Store};
@@ -176,53 +178,6 @@ pub fn fact_title(question: &str) -> String {
     format!("{cut}…")
 }
 
-/// Whether a question is put to be answered with yes or no: it starts with an auxiliary verb and
-/// ends with a question mark.
-pub fn is_yes_no(question: &str) -> bool {
-    let text = question.trim();
-    if !text.ends_with('?') {
-        return false;
-    }
-    text.split(' ')
-        .find(|word| !word.is_empty())
-        .is_some_and(|first| {
-            matches!(
-                first.to_lowercase().as_str(),
-                "do" | "does"
-                    | "did"
-                    | "are"
-                    | "is"
-                    | "am"
-                    | "was"
-                    | "were"
-                    | "have"
-                    | "has"
-                    | "had"
-                    | "will"
-                    | "would"
-                    | "can"
-                    | "could"
-                    | "should"
-                    | "shall"
-                    | "may"
-                    | "might"
-            )
-        })
-}
-
-/// The answers of a run's proposals that can be kept, each with its title and its words trimmed.
-pub fn keepable(proposals: Vec<Proposal>) -> Vec<Proposal> {
-    proposals
-        .into_iter()
-        .filter(|proposal| matches!(proposal.kind.as_str(), "" | "answer"))
-        .filter_map(|mut proposal| {
-            proposal.text = proposal.text.trim().to_owned();
-            proposal.title = proposal.title.trim().to_owned();
-            (!proposal.text.is_empty()).then_some(proposal)
-        })
-        .collect()
-}
-
 /// What the person is told of the answers a run offers to keep.
 pub fn offer(count: usize) -> String {
     let count = if count == 1 {
@@ -235,6 +190,7 @@ pub fn offer(count: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    use sid_harness::learn::Proposal;
     use std::{
         cell::{Cell, RefCell},
         collections::BTreeMap,

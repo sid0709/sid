@@ -2,6 +2,7 @@ mod actions;
 mod markdown;
 mod profile;
 mod research;
+mod run_port;
 mod unattended;
 mod vault;
 

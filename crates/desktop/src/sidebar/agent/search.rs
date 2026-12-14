@@ -1,6 +1,5 @@
-//! The web search asked while the run gets ready, and where a run starts from what it found, live
-//! in the harness now (`sid_harness::conduct::search`, docs/agent-core.md H2.4.2, and
-//! `sid_harness::sites`, H2.2). They are named here where the run's code names them.
+//! Where a run starts from what the web search found, and which pages are its task's, live in the
+//! harness (`sid_harness::sites`, docs/agent-core.md H2.2); the search itself is the conductor's
+//! (`sid_harness::conduct::search`, H2.4.2). The browser names the one it asks here.
 
-pub(super) use sid_harness::conduct::search::{DRAFT_WAIT, SEARCH_WAIT, start};
-pub(super) use sid_harness::sites::{is_home, on_task_site, result_line, same_page, search_start};
+pub(super) use sid_harness::sites::same_page;

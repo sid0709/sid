@@ -80,6 +80,20 @@ impl Event {
 pub(crate) fn teller(events: &Sender<Event>) -> Teller {
     let events = events.clone();
     Teller::new(move |told| {
+        // A picture is shown from its file: its image is decoded here, on the run's thread, and
+        // goes ahead of what names it. One that does not decode is not shown.
+        if let Told::Picture(path) = &told {
+            let Some(image) = std::fs::read(path)
+                .ok()
+                .and_then(|bytes| pictures::shown(&bytes))
+            else {
+                return;
+            };
+            let _ = events.send(Event::Shown(pictures::Picture {
+                image,
+                path: path.clone(),
+            }));
+        }
         let _ = events.send(Event::Told(told));
     })
 }

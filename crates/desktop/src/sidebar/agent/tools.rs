@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::mpsc::Sender};
 
 use engine_cef::PageRequest;
 use serde_json::Value;
-use sid_harness::{ports::ToolPort, resource::ResourceKind, tools::Tool};
+use sid_harness::{conduct::RunTools, ports::ToolPort, resource::ResourceKind, tools::Tool};
 
 use super::Event;
 use crate::{
@@ -186,6 +186,13 @@ impl Tools {
             self.targets.insert(id.to_owned(), target);
         }
         browser_data::catalog()
+    }
+}
+
+/// What the harness's conductor asks of the tools: which of a run's are a connected app's.
+impl RunTools for Tools {
+    fn connected(&self, tools: &[Tool]) -> bool {
+        has_connected(tools)
     }
 }
 

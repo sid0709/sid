@@ -18,6 +18,8 @@ use super::{
     Chat, Event, Run,
     browser::{Gate, Request},
     conduct,
+    event::teller,
+    host::TabHost,
     options::{Limits, Unattended, run_options},
 };
 use crate::{agent_settings::AgentHub, locale::phrase, vault::Kit};
@@ -90,30 +92,36 @@ impl Run {
             goal: prompt.to_owned(),
             chat: Chat::default(),
             options,
-            tools,
+            tools: Box::new(tools),
             catalog,
             runs,
             grants: None,
-            kit,
-            gate: Some(gate),
+            files: kit.run.resources.clone(),
         };
         let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
-        let window = conduct::Window {
-            events,
+        let lines = conduct::Lines {
+            teller: teller(&events),
             commands: commands_rx,
             cancelled: cancelled.clone(),
+            host: Box::new(TabHost {
+                events: events.clone(),
+                cancelled: cancelled.clone(),
+                kit,
+                gate: Some(gate),
+            }),
+            on_call: Some(crate::agent_settings::stop_calls_with),
         };
         thread::Builder::new()
             .name("sid-scheduled".into())
             .spawn(move || {
-                let result = if window.cancelled.load(std::sync::atomic::Ordering::Acquire) {
+                let result = if lines.cancelled.load(std::sync::atomic::Ordering::Acquire) {
                     Err("Stopped.".into())
                 } else {
-                    super::guard::guarded(|| conduct::conduct_unattended(job, prepared, &window))
+                    super::guard::guarded(|| conduct::conduct_unattended(job, prepared, &lines))
                 };
-                let _ = window.events.send(Event::Finished(result));
+                let _ = events.send(Event::Finished(result));
             })
             .map_err(|err| phrase("Could not start the agent: {}", &[&err]))?;
         let run = Run {

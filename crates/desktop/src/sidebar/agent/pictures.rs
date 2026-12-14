@@ -1,16 +1,12 @@
 //! A picture the person asks for ("draw a cat"): the harness draws it and keeps it as a file
 //! (`sid_harness::mission::picture`, docs/agent-core.md H2.3), drawn by whoever the run's clients
-//! name (`options::ProviderClients`). What stays here is the picture as the chat shows it.
+//! name (`options::ProviderClients`). What stays here is the picture as the chat shows it, which
+//! the run's teller decodes from the file (`event::teller`).
 
-use std::{
-    io::Cursor,
-    path::{Path, PathBuf},
-    sync::{Arc, atomic::AtomicBool},
-};
+use std::{io::Cursor, path::PathBuf, sync::Arc};
 
 use gpui::RenderImage;
 use image::{ImageReader, Limits};
-use sid_harness::mission::picture::{self, Drawer};
 
 #[derive(Clone)]
 pub(crate) struct Picture {
@@ -18,34 +14,8 @@ pub(crate) struct Picture {
     pub path: PathBuf,
 }
 
-/// What came of asking for a picture: the words of the answer, and the picture when it can be
-/// shown.
-pub(super) struct Drawing {
-    pub answer: String,
-    pub picture: Option<Picture>,
-}
-
-/// Draws the picture by `drawer` (`Clients::drawer`), and makes it ready for the chat.
-pub(super) fn draw(
-    drawer: &Drawer,
-    model: &str,
-    request: &str,
-    folder: &Path,
-    cancelled: &AtomicBool,
-) -> Result<Drawing, String> {
-    let drawn = picture::draw(drawer, model, request, folder, cancelled)?;
-    let picture = shown(&drawn.bytes).map(|image| Picture {
-        image,
-        path: drawn.path,
-    });
-    Ok(Drawing {
-        answer: drawn.answer,
-        picture,
-    })
-}
-
 /// The picture as the chat shows it: small, and in the order of colours GPUI draws.
-fn shown(bytes: &[u8]) -> Option<Arc<RenderImage>> {
+pub(super) fn shown(bytes: &[u8]) -> Option<Arc<RenderImage>> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .ok()?;
