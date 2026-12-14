@@ -264,7 +264,9 @@ impl Platform for Phone {
                 download_folder: None,
                 profile: Profile::new(DEFAULT_FACTS),
                 resources: Vec::new(),
-                skills: Vec::new(),
+                // The phone has no list of skills to turn on: a run is given the skills that work with the
+                // person's signed-in session (`sid_harness::skillset`), whose functions read their sites with no tab.
+                skills: sid_harness::skillset::SKILLS.iter().filter_map(|skill| sid_harness::skill::built_in(skill.name)).collect(),
                 unattended: None,
             },
             tools: Box::new(tools),

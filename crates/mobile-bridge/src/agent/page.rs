@@ -6,12 +6,14 @@
 //! real input: the harness works the page by the page script's events instead, and what those
 //! cannot do (a drag, a file to attach) is the person's (`Tab`, docs/agent-core.md H4.4).
 
+mod site;
+
 use std::sync::Arc;
 
 use serde_json::{Value, json};
 use sid_harness::{
     action::Kind,
-    browse::{FileAsk, Frame, Input, Navigation, Page, PageError, PageId, SessionFetch},
+    browse::{FileAsk, Frame, Input, Navigation, Page, PageError, PageId, SessionFetch, SitePage},
     page::SCRIPT,
 };
 
@@ -101,6 +103,11 @@ pub trait MobilePage: Send + Sync {
     fn close_research(&self);
     /// The names, never the values, of the cookies the run's tab would send to `address`.
     fn cookie_names(&self, address: String) -> Result<Vec<String>, PageFailure>;
+    /// Runs `body` as the body of an async function in the agent's content world of a web view of
+    /// `origin` the app keeps out of sight for the run (opening `origin` + `path` first, with the run's
+    /// tab's data store), and gives the text it returned; empty when it returned nothing. It may wait
+    /// for the page to load, and then up to `timeout_ms` for the body.
+    fn site_page(&self, origin: String, path: String, body: String, timeout_ms: u64) -> Result<String, PageFailure>;
     /// A look was taken, which the app may show.
     fn looked(&self);
 }
@@ -209,10 +216,12 @@ impl Page for ForeignPage {
         ))
     }
 
-    fn session_fetch(&self, _request: SessionFetch) -> Result<Value, PageError> {
-        Err(PageError::new(
-            "A session script sends no request here yet.",
-        ))
+    fn session_fetch(&self, request: SessionFetch) -> Result<Value, PageError> {
+        site::fetch(&*self.0, request)
+    }
+
+    fn site_page(&self, call: SitePage) -> Result<Value, PageError> {
+        site::run(&*self.0, call)
     }
 
     fn session_cookies(&self, address: &str) -> Result<Value, PageError> {

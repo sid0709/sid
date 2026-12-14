@@ -20,6 +20,11 @@ final class AgentPage: MobilePage, @unchecked Sendable {
     /// The tab the run works in, when the app has set one; else the tab in front.
     private var tabID: UInt64?
     private var research: [(view: WKWebView, watcher: ResearchWatcher)] = []
+    /// The pages of the sites the skills reach, kept out of sight for the run, by origin (`sitePage`).
+    private var sites: [(origin: String, view: WKWebView, watcher: SiteWatcher)] = []
+    /// How long a site's page may take to open, and how many are kept.
+    private static let siteOpenWait: TimeInterval = 30
+    private static let mostSites = 6
 
     private let world = WKContentWorld.world(name: "SidAgent")
 
@@ -28,10 +33,11 @@ final class AgentPage: MobilePage, @unchecked Sendable {
         self.store = store
     }
 
-    /// Sets the tab the run works in; nil for the tab in front.
+    /// Sets the tab the run works in; nil for the tab in front. The pages of sites a run before it opened are let go.
     @MainActor
     func work(in tab: UInt64?) {
         tabID = tab
+        closeSites()
     }
 
     // MARK: MobilePage
@@ -177,6 +183,52 @@ final class AgentPage: MobilePage, @unchecked Sendable {
         }
     }
 
+    /// A skill's function in a page of its site, kept out of sight (docs/skills.md in the harness): `origin` + `path` is
+    /// opened once in a web view of its own, with the run's tab's data store so the person's login holds there, and `body`
+    /// runs in the agent's content world when it has loaded. What the site's page holds for its requests stays in it.
+    func sitePage(origin: String, path: String, body: String, timeoutMs: UInt64) throws -> String {
+        try onMain(Self.siteOpenWait + TimeInterval(timeoutMs) / 1000) { done in
+            let run: @MainActor (WKWebView) -> Void = { view in
+                view.callAsyncJavaScript(body, arguments: [:], in: nil, in: self.world) { result in
+                    switch result {
+                    case .success(let value): done(.success(value as? String ?? ""))
+                    case .failure(let error): done(.failure(.Failed(reason: error.localizedDescription)))
+                    }
+                }
+            }
+            let opened: @MainActor (WKWebView, String?) -> Void = { view, failure in
+                if let failure {
+                    // A page that did not open is let go, so the next ask opens it again.
+                    self.sites.removeAll { $0.view === view }
+                    done(.failure(.Failed(reason: "The page of \(origin) did not open: \(failure)")))
+                } else {
+                    run(view)
+                }
+            }
+            if let site = self.sites.first(where: { $0.origin == origin }) {
+                site.watcher.whenLoaded { opened(site.view, $0) }
+                return
+            }
+            guard let url = URL(string: origin + path) else {
+                return done(.failure(.Failed(reason: "\(origin)\(path) is no address.")))
+            }
+            guard let configuration = self.siteConfiguration() else {
+                return done(.failure(.Failed(reason: "The run's tab is closed, or private: its login is its own, and no skill's page opens with it.")))
+            }
+            if self.sites.count >= Self.mostSites {
+                let oldest = self.sites.removeFirst()
+                oldest.view.stopLoading()
+                oldest.view.navigationDelegate = nil
+            }
+            let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
+            let watcher = SiteWatcher()
+            view.navigationDelegate = watcher
+            self.sites.append((origin, view, watcher))
+            watcher.whenLoaded { opened(view, $0) }
+            view.load(URLRequest(url: url))
+        }
+    }
+
     /// The app shows nothing for a look yet.
     func looked() {}
 
@@ -202,6 +254,25 @@ final class AgentPage: MobilePage, @unchecked Sendable {
         case .run: runTab()?.0?.webView
         case .research(let index): researchPage(index)?.0
         }
+    }
+
+    /// The configuration a site's page is made with: the run's tab's own, with its data store; else the profile's store for a
+    /// tab with no page yet. None for a private tab with no page, whose store is its own.
+    @MainActor
+    private func siteConfiguration() -> WKWebViewConfiguration? {
+        guard let (controller, tab) = runTab() else { return nil }
+        if let controller { return controller.webView.configuration }
+        if tab.private { return nil }
+        return WebConfiguration.make(dataStore: ProxyPrefs.shared.attached(.default()))
+    }
+
+    @MainActor
+    private func closeSites() {
+        for site in sites {
+            site.view.stopLoading()
+            site.view.navigationDelegate = nil
+        }
+        sites.removeAll()
     }
 
     @MainActor
@@ -299,5 +370,38 @@ private final class ResearchWatcher: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         failure = error.localizedDescription
+    }
+}
+
+/// When a site's page kept out of sight has loaded, or why it did not: what waits for it runs then, or at once when it has.
+@MainActor
+private final class SiteWatcher: NSObject, WKNavigationDelegate {
+    private var loaded = false
+    private var failure: String?
+    private var waiting: [@MainActor (String?) -> Void] = []
+
+    func whenLoaded(_ then: @escaping @MainActor (String?) -> Void) {
+        if loaded { then(failure) } else { waiting.append(then) }
+    }
+
+    private func settle(_ failure: String?) {
+        guard !loaded else { return }
+        loaded = true
+        self.failure = failure
+        let ready = waiting
+        waiting.removeAll()
+        for then in ready { then(failure) }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        settle(nil)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        settle(error.localizedDescription)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        settle(error.localizedDescription)
     }
 }

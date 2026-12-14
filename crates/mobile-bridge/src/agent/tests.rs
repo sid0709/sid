@@ -110,6 +110,16 @@ impl MobilePage for Scripted {
         Ok(vec!["session".into()])
     }
 
+    fn site_page(&self, origin: String, path: String, body: String, _timeout_ms: u64) -> Result<String, PageFailure> {
+        self.asked.lock().unwrap().push(format!("site {origin}{path}"));
+        // A request of a session script is made from a page of its own site; a skill's function is run as it is.
+        if body.contains("credentials: 'include'") && body.contains("\"url\":\"https://www.example.com/api/items\"") {
+            return Ok(json!({"status": 200, "text": "{\"items\":[1]}", "cut": false}).to_string());
+        }
+        assert!(body.starts_with("const value = await (async (a) => a.n + 1)({\"n\":1});"), "{body}");
+        Ok("2".into())
+    }
+
     fn looked(&self) {}
 }
 
@@ -345,4 +355,19 @@ fn a_mission_is_drawn_with_its_lines_its_questions_and_its_end() {
             text: "Booked for 7 pm.".into()
         })
     );
+}
+
+#[test]
+fn a_skills_function_and_a_session_request_go_to_a_page_of_their_site() {
+    use sid_harness::browse::{Page, SessionFetch, SitePage};
+    let web_view = Arc::new(Scripted::default());
+    let page = super::page::ForeignPage(web_view.clone());
+    let call = SitePage { origin: "https://app.slack.com".into(), path: "/robots.txt".into(), function: "async (a) => a.n + 1".into(), argument: json!({"n": 1}), timeout_ms: 5_000 };
+    assert_eq!(page.site_page(call).unwrap(), json!(2));
+    let request = SessionFetch { url: "https://www.example.com/api/items".into(), method: "GET".into(), ..SessionFetch::default() };
+    let answer = page.session_fetch(request).unwrap();
+    assert_eq!((answer["status"].clone(), answer["text"].clone()), (json!(200), json!("{\"items\":[1]}")));
+    assert_eq!(web_view.asked(), ["site https://app.slack.com/robots.txt", "site https://www.example.com/robots.txt"]);
+    let refused = page.session_fetch(SessionFetch { url: "http://www.example.com/".into(), method: "GET".into(), ..SessionFetch::default() });
+    assert!(refused.unwrap_err().message.contains("not an https address"));
 }
