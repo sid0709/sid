@@ -3,7 +3,8 @@
 //! page script, which this side writes the calls of. The app runs a call as the body of an async
 //! function in a content world of the agent's own and hands back its JSON as text; it takes the
 //! page's picture, goes where it is told and opens the pages read out of sight. A web view has no
-//! real input: the steps that need it are the person's (`Tab`).
+//! real input: the harness works the page by the page script's events instead, and what those
+//! cannot do (a drag, a file to attach) is the person's (`Tab`, docs/agent-core.md H4.4).
 
 use std::sync::Arc;
 
@@ -203,7 +204,9 @@ impl Page for ForeignPage {
     }
 
     fn files(&self, _ask: FileAsk) -> Result<Value, PageError> {
-        Err(PageError::new("Files are not handed to a page here yet."))
+        Err(PageError::new(
+            "A file cannot be handed to the page here: ask the person to attach it on the page, then go on.",
+        ))
     }
 
     fn session_fetch(&self, _request: SessionFetch) -> Result<Value, PageError> {

@@ -38,7 +38,7 @@ impl Scripted {
 }
 
 fn operation(body: &str) -> &'static str {
-    ["snapshot", "measure", "cursor", "target", "scroll"]
+    ["snapshot", "measure", "cursor", "target", "scroll", "input"]
         .into_iter()
         .find(|operation| body.contains(&format!("(\"{operation}\",")))
         .unwrap_or("other")
@@ -70,7 +70,10 @@ impl MobilePage for Scripted {
                 "name": "Open 9 to 5", "x": 10, "y": 10, "w": 200, "h": 20}]}})
                 .to_string()
             }
-            "measure" => json!({"url": URL, "viewport": viewport, "revision": 0}).to_string(),
+            "measure" => json!({"url": URL, "viewport": viewport, "revision": 0, "editable": true})
+                .to_string(),
+            // The page script's events in place of real input.
+            "input" => "true".into(),
             // What returns nothing comes back empty.
             _ => String::new(),
         })
@@ -235,7 +238,7 @@ fn the_web_view_is_asked_as_the_harness_asks_a_page() {
             "script Run cursor"
         ]
     );
-    // A web view has no real input: a key is the person's to press, and nothing reaches the page.
+    // A web view has no real input: a key is pressed by the page script's events.
     let results = browser
         .act(&[Action::new(
             "k",
@@ -244,11 +247,8 @@ fn the_web_view_is_asked_as_the_harness_asks_a_page() {
             },
         )])
         .unwrap();
-    assert!(
-        results[0].error.contains("Ask the person"),
-        "{}",
-        results[0].error
-    );
+    assert!(results[0].ok, "{}", results[0].error);
+    assert!(page.asked().contains(&"script Run input".to_owned()));
     // Going to a page is the web view's.
     browser
         .act(&[Action::new(

@@ -296,17 +296,17 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Moving the pointer" => "포인터를 이동하는 중",
         "Interacting with the page" => "페이지와 상호작용하는 중",
         "Waiting for the page to load" => "페이지가 로드되기를 기다리는 중",
-        "Chromium could not open the page ({})." => "Chromium이 페이지를 열 수 없습니다({}).",
+        "The browser could not open the page ({})." => "브라우저가 페이지를 열 수 없습니다({}).",
         "Timed out waiting for a readable page. {}" => {
             "읽을 수 있는 페이지를 기다리다 시간이 초과되었습니다. {}"
         }
         "The page navigated during the survey." => "훑어보는 동안 페이지가 이동했습니다.",
-        "Waiting for Chromium to commit the navigation." => {
-            "Chromium이 페이지 이동을 확정하기를 기다리는 중입니다."
+        "Waiting for the browser to commit the navigation." => {
+            "브라우저가 페이지 이동을 확정하기를 기다리는 중입니다."
         }
         "Sid needs a regular web page to continue." => "계속하려면 일반 웹 페이지가 필요합니다.",
         "The page is still loading." => "페이지를 아직 로드하는 중입니다.",
-        "Chromium reported an empty viewport." => "Chromium이 빈 뷰포트를 보고했습니다.",
+        "The browser reported an empty viewport." => "브라우저가 빈 뷰포트를 보고했습니다.",
         "The page changed during observation." => "관찰하는 동안 페이지가 바뀌었습니다.",
         // A model that is slow to answer or does not: the panel's header while it is waited for, the line that says it
         // failed, and what the person is told when the run ends on it.
