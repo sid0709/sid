@@ -333,6 +333,7 @@
 "ios_sync_addresses" = "Addresses";
 "ios_sync_bookmarks" = "Bookmarks";
 "ios_sync_everything" = "Sync everything";
+"ios_sync_first_skip" = "Continue without an account";
 "ios_sync_history" = "History";
 "ios_sync_manage_title" = "Manage what you sync";
 "ios_sync_needs_passcode" = "Needs a passcode on this iPhone";

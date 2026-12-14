@@ -81,6 +81,12 @@ struct SettingsScreen: View {
             .recoveryKeySheet(account: store.account)
         }
         .ignoresSafeArea(.container)
+        .onAppear {
+            if let section = store.settingsSection {
+                openSection = section
+                store.settingsSection = nil
+            }
+        }
     }
 
     // MARK: Header and panes

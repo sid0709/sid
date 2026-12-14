@@ -333,6 +333,7 @@
 "ios_sync_addresses" = "주소";
 "ios_sync_bookmarks" = "북마크";
 "ios_sync_everything" = "모두 동기화";
+"ios_sync_first_skip" = "계정 없이 계속";
 "ios_sync_history" = "방문 기록";
 "ios_sync_manage_title" = "동기화할 항목 관리";
 "ios_sync_needs_passcode" = "이 iPhone에 암호가 필요해요";

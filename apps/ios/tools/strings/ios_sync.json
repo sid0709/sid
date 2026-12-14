@@ -18,6 +18,7 @@
     "ios_sync_off": {"en": "Sync is off", "ko": "동기화 사용 안함"},
     "ios_sync_promo_title": {"en": "Make Sid your own", "ko": "나만의 Sid 만들기"},
     "ios_sync_promo_body": {"en": "Sign in to get your passwords, bookmarks, and more on all your devices.", "ko": "로그인하면 모든 기기에서 비밀번호, 북마크 등을 사용할 수 있습니다."},
-    "ios_sync_promo_button": {"en": "Sign in to Sid", "ko": "Sid에 로그인"}
+    "ios_sync_promo_button": {"en": "Sign in to Sid", "ko": "Sid에 로그인"},
+    "ios_sync_first_skip": {"en": "Continue without an account", "ko": "계정 없이 계속"}
   }
 }

@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The account's questions for this device, over everything like the other prompts: another device asks for the
 /// account key (show the code, compare it, approve after Face ID), a deletion asked for on the website waits for this
-/// device's yes, and a sign-in asks Chrome's "Turn on sync?". Each is a sheet while `AccountApprovals` or the account
-/// holds it.
+/// device's yes, a sign-in asks Chrome's "Turn on sync?", and a first run offers to sign in. Each is a sheet while
+/// `AccountApprovals` or the account holds it.
 struct AccountPrompts: View {
     @EnvironmentObject private var store: BrowserStore
 
@@ -13,8 +13,12 @@ struct AccountPrompts: View {
 }
 
 private struct AccountPromptsBody: View {
+    @EnvironmentObject private var store: BrowserStore
     @ObservedObject var approvals: AccountApprovals
     @ObservedObject var account: AccountController
+    /// Chrome's first-run question was answered, or this device was signed in already: it is never asked again.
+    @AppStorage("sid.account.firstRunAsked") private var firstRunAsked = false
+    @State private var firstRun = false
 
     var body: some View {
         ZStack {
@@ -24,6 +28,43 @@ private struct AccountPromptsBody: View {
                 DeletionRequestSheet(approvals: approvals).id(deletion.id)
             } else if account.askSync {
                 TurnOnSyncSheet(account: account)
+            } else if firstRun, account.view.email == nil, !store.state.privateMode, store.overlay == nil {
+                FirstSignInSheet(onSignIn: { answerFirstRun(signIn: true) }, onSkip: { answerFirstRun(signIn: false) })
+            }
+        }
+        .task {
+            guard !firstRunAsked, syncEnabled() else { return }
+            await account.resume()
+            if account.view.email == nil { firstRun = true } else { firstRunAsked = true }
+        }
+    }
+
+    /// Signing in opens the account's page, where Apple and Google are offered side by side.
+    private func answerFirstRun(signIn: Bool) {
+        firstRunAsked = true
+        firstRun = false
+        guard signIn else { return }
+        store.settingsSection = .account
+        store.overlay = .settings
+    }
+}
+
+/// Chrome's first-run question, once: sign in to get everything on every device, or use Sid without an account.
+/// Closing the sheet is "Continue without an account"; the account card atop Settings still offers it.
+private struct FirstSignInSheet: View {
+    @Environment(\.sid) private var sid
+    let onSignIn: () -> Void
+    let onSkip: () -> Void
+
+    var body: some View {
+        SidSheet(onDismiss: onSkip, label: t("ios_sync_promo_title")) {
+            AccountSheetBody {
+                SheetText(t("ios_sync_promo_title"), size: 20, weight: 700, spacing: -0.02)
+                    .accessibilityAddTraits(.isHeader)
+                SheetText(t("ios_sync_promo_body"), size: 14, color: sid.muted, lineHeight: 1.55)
+            } buttons: {
+                SheetButton(t("ios_sync_promo_button"), kind: .primary) { onSignIn() }
+                SheetButton(t("ios_sync_first_skip")) { onSkip() }
             }
         }
     }
