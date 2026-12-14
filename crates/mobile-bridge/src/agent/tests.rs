@@ -23,16 +23,16 @@ use crate::agent::{
     view::{MobileAskId, MobileAskKind, MobileEnding, MobileHow, MobileLine, MobileRunState},
 };
 
-const URL: &str = "https://example.org/hours";
+pub(super) const URL: &str = "https://example.org/hours";
 
 /// A web view that answers as WebKit would, and keeps what it was asked.
 #[derive(Default)]
-struct Scripted {
+pub(super) struct Scripted {
     asked: Mutex<Vec<String>>,
 }
 
 impl Scripted {
-    fn asked(&self) -> Vec<String> {
+    pub(super) fn asked(&self) -> Vec<String> {
         self.asked.lock().unwrap().clone()
     }
 }
@@ -113,7 +113,7 @@ impl MobilePage for Scripted {
     fn looked(&self) {}
 }
 
-struct NoPage;
+pub(super) struct NoPage;
 
 impl MobileAgentApp for NoPage {
     fn page_in_view(&self) -> Option<MobilePageInView> {

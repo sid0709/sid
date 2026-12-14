@@ -6,6 +6,8 @@
 //! goes to the run and is not kept (`sid_harness::mission::Unkept`).
 
 mod intent;
+#[cfg(test)]
+mod own_server;
 mod page;
 #[cfg(test)]
 mod tests;
@@ -232,19 +234,26 @@ impl Platform for Phone {
         };
         let (mut tools, mut catalog) = Toolbox::new(None, Box::new(PhoneTools));
         catalog.push(tools.with_clock());
+        // A blank driving model is Sid's default on every platform.
+        let driving = if settings.driving_model.trim().is_empty() {
+            browser_core::DEFAULT_AGENT_MODEL.to_owned()
+        } else {
+            settings.driving_model
+        };
+        // A server of the person's own has no provider's decision model: with none named, its driving model decides.
+        let decider = if settings.server.is_some() && settings.decision_model.trim().is_empty() {
+            driving.clone()
+        } else {
+            settings.decision_model
+        };
         Ok(Job {
             goal: goal.to_owned(),
             chat,
             options: RunOptions {
                 clients: Arc::new(KeyClients::new(provider, settings.key, settings.server)),
                 models: Models {
-                    // A blank driving model is Sid's default on every platform.
-                    driving: if settings.driving_model.trim().is_empty() {
-                        browser_core::DEFAULT_AGENT_MODEL.to_owned()
-                    } else {
-                        settings.driving_model
-                    },
-                    decider: settings.decision_model,
+                    driving,
+                    decider,
                     ..Models::default()
                 },
                 read_only: false,

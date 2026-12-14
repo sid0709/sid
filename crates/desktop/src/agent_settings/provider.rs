@@ -136,6 +136,11 @@ impl ProviderConfig {
         })
     }
 
+    /// Whether the calls go to a model server of the person's own.
+    pub(crate) fn own_server(&self) -> bool {
+        self.subscription.is_none() && self.server.is_some()
+    }
+
     pub(crate) fn endpoint(&self) -> &str {
         if self.subscription.is_some() {
             return "";

@@ -15,6 +15,7 @@ use sid_harness::{
     ports::{Decider, Model},
     profile::Profile,
     skill::{Skill, built_in},
+    spoken::{SERVER_CHECK_LIMIT, SERVER_ROUTE_LIMIT, Spoken},
     task::Mode,
 };
 
@@ -88,7 +89,13 @@ fn models(settings: &AgentSettings) -> Models {
         },
         image: chosen(&settings.image),
         search: chosen(&settings.search),
-        decider: settings.decider.clone(),
+        // A server of the person's own has no provider's decision model: with none named, its
+        // driving model decides.
+        decider: if !settings.local_server.trim().is_empty() && settings.decider.trim().is_empty() {
+            settings.driving_model().to_owned()
+        } else {
+            settings.decider.clone()
+        },
     }
 }
 
@@ -146,6 +153,12 @@ impl Clients for ProviderClients {
     fn decider(&self, model: &str) -> Box<dyn Decider + Send + Sync> {
         match self.provider.subscription() {
             Some(plan) if self.provider.keyed().is_none() => Box::new(CliDecider::new(plan, model)),
+            // A server of the person's own has no Decisions API, and every call goes to it: its
+            // chat model is asked in words.
+            _ if self.provider.own_server() => Box::new(Spoken::new(Box::new(
+                self.provider
+                    .engine(model, "none", Some(SERVER_CHECK_LIMIT)),
+            ))),
             _ => Box::new(self.decisions(model)),
         }
     }
@@ -155,6 +168,10 @@ impl Clients for ProviderClients {
             Some(plan) if self.provider.keyed().is_none() => {
                 Box::new(CliDecider::routing(plan, model))
             }
+            _ if self.provider.own_server() => Box::new(Spoken::new(Box::new(
+                self.provider
+                    .engine(model, "none", Some(SERVER_ROUTE_LIMIT)),
+            ))),
             _ => Box::new(self.decisions(model).routing()),
         }
     }
