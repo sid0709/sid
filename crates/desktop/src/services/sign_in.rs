@@ -6,7 +6,7 @@ use std::sync::atomic::AtomicBool;
 
 use zeroize::Zeroizing;
 
-use super::{google, microsoft};
+use super::{google, microsoft, profile_picture};
 
 /// A provider of this computer's sign-in, by its name on the wire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,9 +49,11 @@ impl Provider {
     }
 }
 
-/// A finished sign-in: the ID token for the account server.
+/// A finished sign-in: the ID token for the account server, and the account's picture for the profile when the
+/// provider has one.
 pub(crate) struct SignedIn {
     pub(crate) id_token: Zeroizing<String>,
+    pub(crate) picture: Option<String>,
 }
 
 /// One sign-in with a provider, from its page to its token.
@@ -76,17 +78,24 @@ impl IdentitySignIn {
         }
     }
 
-    /// Waits for the provider to send the person back, and takes the token.
+    /// Waits for the provider to send the person back, and takes the token and the picture. The picture is fetched
+    /// once, here; Microsoft's access token is dropped after it.
     pub(crate) fn finish(self, cancelled: &AtomicBool) -> Result<SignedIn, String> {
         Ok(match self {
-            Self::Google(sign_in) => SignedIn {
-                id_token: sign_in.finish(cancelled)?,
-            },
+            Self::Google(sign_in) => {
+                let id_token = sign_in.finish(cancelled)?;
+                let picture = profile_picture::google(&id_token);
+                SignedIn { id_token, picture }
+            }
             Self::Microsoft(sign_in) => {
                 let tokens = sign_in.finish(cancelled)?;
-                drop(tokens.access_token);
+                let picture = tokens
+                    .access_token
+                    .as_deref()
+                    .and_then(|token| profile_picture::microsoft(token));
                 SignedIn {
                     id_token: tokens.id_token,
+                    picture,
                 }
             }
         })

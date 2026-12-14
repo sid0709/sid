@@ -22,6 +22,22 @@ pub struct ProfileIdentity {
     /// the route can be set before Chromium opens the profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ip_protection: Option<IpProtection>,
+    /// The picture of the account the profile signed in with, as Chrome shows the Google account's: a small square
+    /// PNG, in base64 ([`is_picture`]). It stands for the profile in place of its color.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
+}
+
+/// The longest picture a profile keeps, in base64 characters.
+pub const MAX_PICTURE: usize = 64 * 1024;
+
+/// Whether `text` may be a profile's picture: base64, and no longer than [`MAX_PICTURE`].
+pub fn is_picture(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= MAX_PICTURE
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'='))
 }
 
 impl ProfileIdentity {
@@ -48,6 +64,7 @@ impl ProfileDirectory {
                 blocks_ads: None,
                 proxy: None,
                 ip_protection: None,
+                picture: None,
             }],
             next_id: 1,
             show_on_startup: false,
@@ -80,6 +97,7 @@ impl ProfileDirectory {
             blocks_ads: None,
             proxy: None,
             ip_protection: None,
+            picture: None,
         });
         Ok(id)
     }
@@ -100,6 +118,15 @@ impl ProfileDirectory {
             .find(|profile| profile.id == id)
             .ok_or_else(|| io::Error::other("This profile is no longer available"))?
             .color = color;
+        Ok(())
+    }
+
+    /// Sets the profile's picture, or takes it away. One that is not a picture is refused.
+    pub fn set_picture(&mut self, id: u64, picture: Option<String>) -> io::Result<()> {
+        if picture.as_deref().is_some_and(|text| !is_picture(text)) {
+            return Err(io::Error::other("This picture cannot be used"));
+        }
+        self.profile_mut(id)?.picture = picture;
         Ok(())
     }
 
@@ -203,6 +230,29 @@ mod tests {
         let restored = ProfileDirectory::load(&path, "Ignored".into()).unwrap();
         assert!(!restored.get(work).unwrap().blocks());
         assert_eq!(restored.get(work).unwrap().proxy.as_ref(), Some(&proxy));
+    }
+
+    #[test]
+    fn a_picture_is_kept_taken_away_and_a_bad_one_refused() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("profiles.json");
+        let mut profiles = ProfileDirectory::load(&path, "Personal".into()).unwrap();
+        profiles
+            .set_picture(0, Some("iVBORw0KGgo=".into()))
+            .unwrap();
+        profiles.save(&path).unwrap();
+        let loaded = ProfileDirectory::load(&path, "Personal".into()).unwrap();
+        assert_eq!(
+            loaded.get(0).unwrap().picture.as_deref(),
+            Some("iVBORw0KGgo=")
+        );
+        for bad in ["", "<svg onload=x>", &"A".repeat(super::MAX_PICTURE + 1)] {
+            assert!(profiles.set_picture(0, Some(bad.into())).is_err());
+        }
+        assert!(profiles.set_picture(9, Some("AAAA".into())).is_err());
+        profiles.set_picture(0, None).unwrap();
+        profiles.save(&path).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("picture"));
     }
 
     #[test]

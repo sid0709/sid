@@ -1,4 +1,7 @@
-use gpui::{App, Context, Div, FontWeight, div, prelude::*, px, rgb};
+use std::{cell::RefCell, collections::HashMap, sync::Arc};
+
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use gpui::{App, Context, Div, FontWeight, RenderImage, div, img, prelude::*, px, rgb};
 
 use crate::{app, lively::Palette, profile_picker::PickerMode, window::BrowserWindow};
 
@@ -7,7 +10,20 @@ use super::rows::{actionable, menu_row};
 pub(crate) const PROFILE_COLORS: [u32; 6] =
     [0x4285f4, 0xea579e, 0x70adf0, 0x9b79ee, 0x45ad92, 0xe99846];
 
+/// The profile's mark: the picture of the account it signed in with, else a ring of its color.
 pub(crate) fn profile_mark(size: f32, id: Option<u64>, cx: &App) -> Div {
+    let picture = id
+        .and_then(|id| app::directory(cx).get(id))
+        .and_then(|profile| profile.picture.as_deref())
+        .and_then(picture_image);
+    if let Some(picture) = picture {
+        return div()
+            .flex_none()
+            .size(px(size))
+            .rounded_full()
+            .overflow_hidden()
+            .child(img(picture).size(px(size)).rounded_full());
+    }
     let color = id.map_or(0x9396a1, |id| {
         let selected = app::directory(cx)
             .get(id)
@@ -16,6 +32,34 @@ pub(crate) fn profile_mark(size: f32, id: Option<u64>, cx: &App) -> Div {
         PROFILE_COLORS[selected % PROFILE_COLORS.len()]
     });
     avatar_ring(size, color)
+}
+
+thread_local! {
+    /// The pictures drawn so far, by their text: a profile's picture is decoded once, not on every frame.
+    static PICTURES: RefCell<HashMap<String, Arc<RenderImage>>> = RefCell::new(HashMap::new());
+}
+
+/// A profile's picture (a PNG in base64) as GPUI draws it, with its channels in GPUI's order.
+fn picture_image(text: &str) -> Option<Arc<RenderImage>> {
+    if let Some(image) = PICTURES.with(|pictures| pictures.borrow().get(text).cloned()) {
+        return Some(image);
+    }
+    let bytes = STANDARD.decode(text).ok()?;
+    let mut buffer = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+        .ok()?
+        .to_rgba8();
+    for pixel in buffer.pixels_mut() {
+        pixel.0.swap(0, 2);
+    }
+    let image = Arc::new(RenderImage::new([image::Frame::new(buffer)]));
+    PICTURES.with(|pictures| {
+        let mut pictures = pictures.borrow_mut();
+        if pictures.len() >= 16 {
+            pictures.clear();
+        }
+        pictures.insert(text.to_owned(), image.clone());
+    });
+    Some(image)
 }
 
 /// The mark of a profile of the `index`th color, for one being made.
@@ -290,4 +334,31 @@ fn pill(
 
 fn profile_divider(palette: Palette) -> Div {
     div().h(px(1.)).my(px(11.)).bg(rgb(palette.line))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_profile_picture_is_decoded_once_and_a_bad_one_is_not_drawn() {
+        let photo = image::RgbImage::from_pixel(120, 80, image::Rgb([10, 20, 250]));
+        let mut jpeg = Vec::new();
+        image::DynamicImage::ImageRgb8(photo)
+            .write_to(
+                &mut std::io::Cursor::new(&mut jpeg),
+                image::ImageFormat::Jpeg,
+            )
+            .unwrap();
+        let kept = crate::services::profile_picture::kept(&jpeg).unwrap();
+        let first = picture_image(&kept).expect("drawn");
+        let side = crate::services::profile_picture::SIDE as i32;
+        assert_eq!(
+            (first.size(0).width.0, first.size(0).height.0),
+            (side, side)
+        );
+        assert!(Arc::ptr_eq(&first, &picture_image(&kept).unwrap()));
+        assert!(picture_image("not base64!").is_none());
+        assert!(picture_image("AAAA").is_none());
+    }
 }

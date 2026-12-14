@@ -127,6 +127,7 @@ impl BrowserWindow {
             closing: false,
             google_sign_in: None,
             account_google: None,
+            account_picture: Default::default(),
             ask_sync_after_sign_in: false,
             system_light,
             lasso_watch: Default::default(),

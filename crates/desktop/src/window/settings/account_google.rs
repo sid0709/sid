@@ -52,20 +52,22 @@ fn prepare(server: &str, provider: Provider) -> Result<(String, IdentitySignIn),
     Ok((nonce, sign_in))
 }
 
-/// The provider's answer to `sign_in`, as the ID token the account server takes with its `nonce`.
+/// The provider's answer to `sign_in`, as the ID token the account server takes with its `nonce`, and the account's
+/// picture for the profile.
 fn token(
     nonce: String,
     provider: Provider,
     sign_in: IdentitySignIn,
     cancelled: &AtomicBool,
-) -> Result<IdentityToken, String> {
+) -> Result<(IdentityToken, Option<String>), String> {
     let signed_in = sign_in.finish(cancelled)?;
-    Ok(IdentityToken {
+    let token = IdentityToken {
         provider: provider.name().into(),
         id_token: signed_in.id_token.to_string(),
         nonce,
         code: None,
-    })
+    };
+    Ok((token, signed_in.picture))
 }
 
 /// What the page says while the provider's tab is open, and once its token came back.
@@ -148,7 +150,11 @@ impl BrowserWindow {
                     return;
                 }
                 match result {
-                    Ok(token) => {
+                    Ok((token, picture)) => {
+                        // Signing in, or adding this provider, makes its account the profile's picture.
+                        if matches!(purpose, GooglePurpose::SignIn | GooglePurpose::Link) {
+                            browser.account_picture.wait(picture);
+                        }
                         let command = match purpose {
                             GooglePurpose::SignIn => Command::ProviderSignIn {
                                 server,

@@ -36,6 +36,7 @@ impl BrowserWindow {
         self.front_carried(window, cx);
         self.watch_account(cx);
         self.watch_account_google_tab();
+        self.watch_account_picture(cx);
         self.ask_sync_if_due(window, cx);
         self.poll_join_prompts(window, cx);
         self.poll_received_tab(window, cx);
