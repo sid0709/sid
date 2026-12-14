@@ -20,7 +20,7 @@ All four are one agent. `sid-harness` holds as much of the agent as it can. "Hea
 | Package | What | State |
 |---|---|---|
 | H0 | One agent on the desktop: Full Agent is a view of the panel's chats | done (082ad6e) |
-| H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | H1.1 to H1.3 done; H1.4 next |
+| H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | done (H1.1 to H1.4); H2 next |
 | H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | |
 | H3 | One page script and a small page port; reading and acting on pages in the harness | |
 | H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | |
@@ -289,7 +289,13 @@ H1 lands in four steps:
 | H1.1 | `sid-harness/src/mission`: `protocol` (changes, snapshot, intents, run commands), `reduce` (`MissionSnapshot::apply`) and `intend`, with the vault as a port (`MissionVault`). 26 tests. | done: `sid-harness` 2831f8d |
 | H1.2 | The store (event log and snapshot, written atomically) and `MissionHost`: it numbers changes, applies them, keeps them, tells its listeners, and turns intents into run commands. Slots, the crash guard and the watchdog need the run threads, so they come with H2. | done: `sid-harness` 63a6c2f |
 | H1.3 | The desktop builds the sibling harness (AGENTS.md, Dependencies). Each panel chat keeps a `MissionSnapshot`, fed by one translation of run events in `poll_chat_run`. Every intent of both views goes through `intend`, with a `MissionVault` over `memory-vault`. A desktop test shows that the two views' inputs give the same intents. | done: 58b0f3a (1.51.0), on `sid-harness` 63a6c2f through the sibling patch |
-| H1.4 | The two views draw the snapshot. `sidebar/full_view.rs` and `sidebar/events.rs` become views of it. | |
+| H1.4 | Both views draw the mission's changes, never the run's own events: one `show_change` draws each change in the panel and, for its mission, the Full Agent. A question answered in one view closes in the other. | done: 58b8ba0 (1.53.0) |
+
+What H1 leaves for later:
+
+- **The views' own models.** Each view keeps its own render model (the panel's lines and cards, Full Agent's AgentHome model), but now fills it only from the mission's changes. A phone draws the same changes into its own.
+- **Where chats are kept.** The panel still keeps its chats in `agent-chats`. Keeping them as missions in a `MissionStore` would let a chat and a mission be read back as one thing. It belongs with resume (WP1.3), in H2.
+- **Two gaps of the Full Agent.** It does not yet show words typed for its mission in the panel, nor a slow call's status. Neither changes what the run is told.
 
 The rules that H1.1 settled:
 
