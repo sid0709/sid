@@ -7,7 +7,7 @@ use std::time::Duration;
 use browser_core::{NavigationCommand, TabId};
 use engine_cef::{PageReply, PageRequest};
 use serde_json::Value;
-use sid_harness::{action::Kind, learn::Proposal, run::Question};
+use sid_harness::{action::Kind, mission::Told};
 
 use super::pictures;
 
@@ -31,28 +31,13 @@ pub(crate) enum Event {
     ResearchPage(usize, PageRequest, Sender<PageReply>),
     CloseResearch,
     CursorWorld(i64),
-    Progress(String),
-    /// What the run is held up by, as the header shows it while it lasts; none when the wait is over.
-    Status(Option<String>),
-    Resources(Vec<sid_harness::resource::ResourceEvent>),
-    Plan(sid_harness::milestones::Milestones),
-    Action(String),
-    Question(Question),
-    Paused(String),
-    /// The run has nothing else left to do, and waits for the answer to this question.
-    Awaiting(String),
-    /// The wait for the person is over, and the run goes on.
-    Resumed,
-    /// Answers the run typed that the vault does not have, which the person may keep.
-    Proposals(Vec<Proposal>),
-    /// A yes-or-no question about the person that the run stopped on.
-    Fact(String),
+    /// What the run tells the person (docs/agent-core.md §3.8): the window records it as a change
+    /// of the chat's mission.
+    Told(Told),
     Finished(Result<String, String>),
-    Picture(pictures::Picture),
-    /// A line of what the run is doing, such as what it understood of the request.
-    Note(Note),
-    /// The answer a web search drafted, while it is checked on its page.
-    Draft(DraftNote),
+    /// The image of a picture the run made, decoded on the run's thread, ahead of the `Told`
+    /// that names its file.
+    Shown(pictures::Picture),
     TabChanged,
     TabPreload(TabId, String),
     ResearchPreload(Vec<(TabId, String)>),
@@ -76,21 +61,9 @@ impl Event {
             Self::ResearchPage(..) => "research_page",
             Self::CloseResearch => "close_research",
             Self::CursorWorld(..) => "cursor_world",
-            Self::Progress(..) => "progress",
-            Self::Status(..) => "status",
-            Self::Resources(..) => "resources",
-            Self::Plan(..) => "plan",
-            Self::Action(..) => "action",
-            Self::Question(..) => "question",
-            Self::Paused(..) => "paused",
-            Self::Awaiting(..) => "awaiting",
-            Self::Resumed => "resumed",
-            Self::Proposals(..) => "proposals",
-            Self::Fact(..) => "fact",
+            Self::Told(told) => told.name(),
             Self::Finished(..) => "finished",
-            Self::Picture(..) => "picture",
-            Self::Note(..) => "note",
-            Self::Draft(..) => "draft",
+            Self::Shown(..) => "shown",
             Self::TabChanged => "tab_changed",
             Self::TabPreload(..) => "tab_preload",
             Self::ResearchPreload(..) => "research_preload",
@@ -109,26 +82,6 @@ pub(crate) enum DataAsk {
     Bookmarks(String),
     /// Bookmarks a web page.
     AddBookmark { title: String, url: String },
-}
-
-pub(crate) struct Note {
-    pub text: String,
-    pub detail: String,
-}
-
-pub(crate) enum DraftNote {
-    /// The answer as the search is still writing it.
-    Writing(String),
-    /// What was shown as it was written is taken back.
-    Withdrawn,
-    /// The answer the search found, being checked on its page.
-    Checking {
-        answer: String,
-        url: String,
-        title: String,
-    },
-    /// The browser run ended; `checked` when the page confirmed the draft.
-    Settled { checked: bool },
 }
 
 /// How long the sidebar is given to say what the run's tab shows (`Event::TabState`): it answers from its own tab strip, at once.

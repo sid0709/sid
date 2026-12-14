@@ -16,7 +16,7 @@ use sid_harness::{
 // Where a run starts and which pages are its task's live in the harness now (docs/agent-core.md H2.2).
 pub(super) use sid_harness::sites::{is_home, on_task_site, result_line, same_page, search_start};
 
-use super::{DraftNote, Event, decisions::Decisions};
+use super::{DraftNote, Event, Told, decisions::Decisions};
 
 /// How long a run waits for the search before it starts, when what it found is needed to start.
 pub(super) const SEARCH_WAIT: Duration = Duration::from_secs(8);
@@ -45,7 +45,7 @@ pub(super) fn start(
                 if drafts && shown_at.is_none_or(|at| at.elapsed() >= STREAM_EVERY) {
                     shown_at = Some(Instant::now());
                     streamed = true;
-                    let _ = events.send(Event::Draft(DraftNote::Writing(answer.into())));
+                    let _ = events.send(Event::Told(Told::Draft(DraftNote::Writing { answer: answer.into() })));
                 }
             };
             let online = match lookup::draft_online(&sonar, &goal, &mut show) {
@@ -76,18 +76,18 @@ pub(super) fn start(
                 .iter()
                 .map(|hit| (hit.title.clone(), hit.url.clone()))
                 .collect();
-            let _ = events.send(Event::Note(searched(pages)));
+            let _ = events.send(Event::Told(searched(pages)));
             match &online.draft {
                 Some(draft) => {
-                    let _ = events.send(Event::Draft(DraftNote::Checking {
+                    let _ = events.send(Event::Told(Told::Draft(DraftNote::Checking {
                         answer: draft.answer.clone(),
                         url: draft.url.clone(),
                         title: draft.title.clone(),
-                    }));
+                    })));
                 }
                 // Shown as it was written, and not kept: taken back.
                 None if streamed => {
-                    let _ = events.send(Event::Draft(DraftNote::Withdrawn));
+                    let _ = events.send(Event::Told(Told::Draft(DraftNote::Withdrawn)));
                 }
                 None => {}
             }
@@ -100,7 +100,7 @@ pub(super) fn start(
 }
 
 /// The search as the chat tells it, with the first pages it found.
-fn searched(pages: Vec<(String, String)>) -> super::Note {
+fn searched(pages: Vec<(String, String)>) -> Told {
     let text = if pages.is_empty() {
         crate::locale::t("Searched the web: nothing found").into()
     } else {
@@ -115,5 +115,5 @@ fn searched(pages: Vec<(String, String)>) -> super::Note {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    super::Note { text, detail }
+    Told::Note { text, detail }
 }

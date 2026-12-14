@@ -41,7 +41,7 @@ use sid_harness::{
 };
 
 use super::{
-    Chat, Command, DraftNote, Event, Note, Picked,
+    Chat, DraftNote, Event, Picked, RunCommand, Told,
     chat::Ending,
     execution::run,
     options::RunOptions,
@@ -79,7 +79,7 @@ pub(super) struct Job {
 /// The run's lines to and from the window.
 pub(super) struct Window {
     pub events: Sender<Event>,
-    pub commands: Receiver<Command>,
+    pub commands: Receiver<RunCommand>,
     pub cancelled: Arc<AtomicBool>,
 }
 
@@ -235,7 +235,7 @@ fn conduct_in(
             return browse(&job, leg, folder, &outcome, window);
         }
         if route == Some(Route::Talk) {
-            let _ = events.send(Event::Progress(t("Writing a reply").into()));
+            let _ = events.send(Event::Told(Told::Progress(t("Writing a reply").into())));
             let writer = answering
                 .or_else(|| job.options.planning().map(str::to_owned))
                 .unwrap_or_else(|| job.options.driving().to_owned());
@@ -260,7 +260,7 @@ fn conduct_in(
                     0,
                 );
                 if !activity.is_empty() {
-                    let _ = events.send(Event::Resources(activity));
+                    let _ = events.send(Event::Told(Told::Resources(activity)));
                 }
                 reply.answer
             });
@@ -271,7 +271,7 @@ fn conduct_in(
     if route == Some(Route::Image)
         && let Some(model) = job.options.image()
     {
-        let _ = events.send(Event::Progress(t("Drawing the picture").into()));
+        let _ = events.send(Event::Told(Told::Progress(t("Drawing the picture").into())));
         let drawing = job
             .options
             .download_folder
@@ -290,7 +290,9 @@ fn conduct_in(
         check(cancelled)?;
         let answer = drawing.map(|drawing| {
             if let Some(picture) = drawing.picture {
-                let _ = events.send(Event::Picture(picture));
+                let path = picture.path.clone();
+                let _ = events.send(Event::Shown(picture));
+                let _ = events.send(Event::Told(Told::Picture(path)));
             }
             drawing.answer
         });

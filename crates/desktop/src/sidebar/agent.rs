@@ -20,9 +20,10 @@ mod watch;
 
 pub(crate) use browser::Request;
 pub(crate) use chat::Chat;
-pub(crate) use event::{DataAsk, DraftNote, Event, Note, tab_state};
+pub(crate) use event::{DataAsk, Event, tab_state};
 pub(crate) use pictures::Picture;
 pub(crate) use scheduled::Started;
+pub(crate) use sid_harness::mission::{DraftNote, RunCommand, Told};
 pub(crate) use talk::Picked;
 
 use std::{
@@ -52,26 +53,6 @@ pub(crate) fn ask_picked(
     conduct::ask_picked(hub, chat, picked, prompt, language)
 }
 
-pub(crate) enum Command {
-    Message(String),
-    Answer {
-        id: String,
-        text: String,
-        allow: Option<bool>,
-    },
-    /// The person will not answer a question for a detail of theirs.
-    Skip(String),
-    /// The answer to a question for a detail, given privately: the vault keeps it as the private
-    /// note `key`, named `label`, and only the run's browser is told its words.
-    Private {
-        id: String,
-        key: String,
-        label: String,
-        value: String,
-    },
-    Continue,
-}
-
 pub(crate) struct Run {
     pub tab: TabId,
     tab_set: Option<tabs::RunTabs>,
@@ -90,7 +71,7 @@ pub(crate) struct Run {
     /// The run pictures its page while it is parked out of sight (`sight.rs`).
     sees_parked: bool,
     pub events: Receiver<Event>,
-    commands: Sender<Command>,
+    commands: Sender<RunCommand>,
     cancelled: Arc<AtomicBool>,
 }
 
@@ -165,7 +146,7 @@ impl Run {
         self.started.elapsed().as_secs()
     }
 
-    pub(crate) fn send(&self, command: Command) -> Result<(), SendError<Command>> {
+    pub(crate) fn send(&self, command: RunCommand) -> Result<(), SendError<RunCommand>> {
         self.commands.send(command)
     }
 
@@ -405,7 +386,7 @@ impl Run {
                 }
             }
             Event::CursorWorld(world) => self.cursor_world = Some(world),
-            Event::Paused(_) | Event::Awaiting(_) => {
+            Event::Told(Told::Paused(_)) | Event::Told(Told::Awaiting(_)) => {
                 self.last_input = None;
                 return Some(event);
             }

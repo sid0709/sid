@@ -30,7 +30,7 @@ use sid_harness::{
     ports::{Browser, Error, ErrorKind},
 };
 
-use super::{Event, input, search};
+use super::{Event, Told, input, search};
 use crate::{locale::t, vault::Kit};
 
 /// What a page request that got no answer in time ends with.

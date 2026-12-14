@@ -74,7 +74,7 @@ impl BrowserWindow {
             self.record_agent_run(full, outcome, run.elapsed());
         }
         // A picture is shown from the file the change names; its image is kept for the views.
-        if let Event::Picture(picture) = &event {
+        if let Event::Shown(picture) = &event {
             self.sidebar
                 .pictures
                 .insert(picture.path.clone(), picture.image.clone());

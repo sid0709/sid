@@ -52,7 +52,9 @@ impl Browser for TabBrowser {
                 Err(ObservationError::Retry(_)) => {}
             }
             if !announced && started.elapsed() >= Duration::from_secs(1) {
-                self.event(Event::Progress(t("Waiting for the page to load").into()));
+                self.event(Event::Told(Told::Progress(
+                    t("Waiting for the page to load").into(),
+                )));
                 announced = true;
             }
             self.wait(Duration::from_millis(250))
@@ -141,13 +143,13 @@ impl Browser for TabBrowser {
                     Kind::Hover { .. } => t("Moving the pointer"),
                     _ => t("Interacting with the page"),
                 };
-                self.event(Event::Action(
+                self.event(Event::Told(Told::Action(
                     if action.label.is_empty() || matches!(action.kind, Kind::Type { .. }) {
                         label.into()
                     } else {
                         format!("{label} · {}", action.label)
                     },
-                ));
+                )));
                 let started = Instant::now();
                 match self.act_one(action) {
                     Ok(detail) => {

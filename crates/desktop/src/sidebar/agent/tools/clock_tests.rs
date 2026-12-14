@@ -24,7 +24,7 @@ use sid_harness::{
 use super::{Tools, has_connected};
 use crate::{
     clock,
-    sidebar::agent::{Event, browser::TabBrowser, conduct::Journey, execution::run},
+    sidebar::agent::{Event, Told, browser::TabBrowser, conduct::Journey, execution::run},
 };
 
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -152,13 +152,13 @@ fn a_model_that_asks_for_the_time_is_given_it_without_a_question() {
             Event::Page(PageRequest::Frame, reply) => {
                 reply.send(Ok(json!({"startPage": true}))).unwrap();
             }
-            Event::Question(question) => {
+            Event::Told(Told::Question(question)) => {
                 panic!(
                     "the clock needs no answer from the person: {}",
                     question.text
                 )
             }
-            Event::Resources(events) => {
+            Event::Told(Told::Resources(events)) => {
                 for event in events {
                     activity.push((event.kind, event.status, event.title));
                 }

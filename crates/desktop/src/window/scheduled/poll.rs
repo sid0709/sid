@@ -58,7 +58,7 @@ impl BrowserWindow {
                             let _ = reply.send(allow);
                         }
                         Slot::Question(question) => {
-                            let _ = hosted.run.send(Command::Answer {
+                            let _ = hosted.run.send(RunCommand::Answer {
                                 id: question,
                                 text: if allow { "Yes" } else { "No" }.into(),
                                 allow: Some(allow),
@@ -112,9 +112,11 @@ impl BrowserWindow {
                 continue;
             };
             match event {
-                Event::Progress(text) | Event::Action(text) => note(&mut hosted, &text),
-                Event::Note(line) => note(&mut hosted, &line.text),
-                Event::Question(question) => {
+                Event::Told(Told::Progress(text)) | Event::Told(Told::Action(text)) => {
+                    note(&mut hosted, &text)
+                }
+                Event::Told(Told::Note { text, .. }) => note(&mut hosted, &text),
+                Event::Told(Told::Question(question)) => {
                     if !hosted.questions.insert(question.id.clone()) {
                         continue;
                     }
@@ -137,7 +139,7 @@ impl BrowserWindow {
                                 slot: Slot::Question(question.id.clone()),
                             });
                         } else {
-                            let _ = hosted.run.send(Command::Answer {
+                            let _ = hosted.run.send(RunCommand::Answer {
                                 id: question.id.clone(),
                                 text: "No".into(),
                                 allow: Some(false),
@@ -145,10 +147,12 @@ impl BrowserWindow {
                         }
                     } else {
                         // A question for a detail of the person's: nobody is there to answer it.
-                        let _ = hosted.run.send(Command::Skip(question.id.clone()));
+                        let _ = hosted.run.send(RunCommand::Skip {
+                            id: question.id.clone(),
+                        });
                     }
                 }
-                Event::Paused(message) | Event::Awaiting(message) => {
+                Event::Told(Told::Paused(message)) | Event::Told(Told::Awaiting(message)) => {
                     // The run waits for the person to decide something above, or it needs them
                     // for what no approval covers: it ends there.
                     if hosted.waiting.is_empty() {

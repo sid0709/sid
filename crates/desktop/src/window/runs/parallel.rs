@@ -229,7 +229,7 @@ impl BrowserWindow {
                     let _ = reply.send(allow);
                 }
                 Decision::Question(id) => {
-                    let _ = task.run.send(Command::Answer {
+                    let _ = task.run.send(RunCommand::Answer {
                         id,
                         text: if allow { "Yes" } else { "No" }.into(),
                         allow: Some(allow),

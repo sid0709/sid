@@ -31,9 +31,9 @@ use sid_harness::{
 
 use crate::{address_bar::AddressBar, agent_settings::AgentHub, window::BrowserWindow};
 
-use agent::{Chat, Command, Event, Run};
-pub(crate) use glance::Glance;
+use agent::{Chat, Event, Run, RunCommand};
 use draft::Draft;
+pub(crate) use glance::Glance;
 
 /// What the empty field asks for, and while a run is on.
 const IDLE: &str = "Ask Sid to do something on this page";

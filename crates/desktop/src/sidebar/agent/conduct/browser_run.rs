@@ -33,7 +33,7 @@ use super::super::{
     watch::{Watch, Watched},
 };
 use super::history::{Outcome, history_budget};
-use super::{Chat, DraftNote, Event, Job, RunOptions, Window, allowed_phrase, check, run};
+use super::{Chat, DraftNote, Event, Job, RunOptions, Told, Window, allowed_phrase, check, run};
 
 /// The draft of a fact's answer: in hand, or on its way from the search.
 pub(super) enum Drafting {
@@ -239,10 +239,12 @@ pub(super) fn browse(
     journey.start_url = task.start_url.clone();
     journey.keeping = job.grants.clone().map(|path| (path, job.goal.clone()));
     if !task.milestones.is_empty() {
-        let _ = window.events.send(Event::Plan(Milestones::with_tools(
-            &task.milestones,
-            has_connected(&task.tools),
-        )));
+        let _ = window
+            .events
+            .send(Event::Told(Told::Plan(Milestones::with_tools(
+                &task.milestones,
+                has_connected(&task.tools),
+            ))));
     }
     let watch = Watch {
         events: window.events.clone(),
@@ -256,7 +258,7 @@ pub(super) fn browse(
     if job.options.unattended.is_none()
         && let Ok(Some(offer)) = agent.offer_tool_grant(&id, &job.tools)
     {
-        let _ = window.events.send(Event::Question(offer));
+        let _ = window.events.send(Event::Told(Told::Question(offer)));
     }
     let result = run(
         &agent,
@@ -270,9 +272,11 @@ pub(super) fn browse(
     browser.hide_cursor();
     agent.end(&id);
     if by == "browser" {
-        let _ = window.events.send(Event::Draft(DraftNote::Settled {
-            checked: journey.checked_draft,
-        }));
+        let _ = window
+            .events
+            .send(Event::Told(Told::Draft(DraftNote::Settled {
+                checked: journey.checked_draft,
+            })));
     }
     let stopped = cancelled.load(Ordering::Acquire);
     match (&journey.last, &result) {

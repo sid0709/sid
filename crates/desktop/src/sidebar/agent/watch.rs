@@ -21,7 +21,7 @@ use sid_harness::{
 
 use crate::locale::{phrase, t};
 
-use super::{Event, Note};
+use super::{Event, Told};
 
 /// How often a call that is waited for is looked at, for a Stop.
 const POLL: Duration = Duration::from_millis(200);
@@ -66,12 +66,12 @@ impl Watched {
     }
 
     fn status(&self, status: Option<String>) {
-        let _ = self.watch.events.send(Event::Status(status));
+        let _ = self.watch.events.send(Event::Told(Told::Status(status)));
     }
 
     /// Says that a call failed, in words, with the provider's own as the detail.
     fn failed(&self, error: &Error) {
-        let _ = self.watch.events.send(Event::Note(Note {
+        let _ = self.watch.events.send(Event::Told(Told::Note {
             text: failure(&self.name, error),
             detail: clipped(&error.message),
         }));
@@ -304,7 +304,7 @@ mod tests {
         let statuses: Vec<_> = events
             .iter()
             .filter_map(|event| match event {
-                Event::Status(status) => Some(status.clone()),
+                Event::Told(Told::Status(status)) => Some(status.clone()),
                 _ => None,
             })
             .collect();
@@ -319,7 +319,9 @@ mod tests {
         );
         assert_eq!(statuses.last(), Some(&None), "the wait is over");
         assert!(
-            !events.iter().any(|event| matches!(event, Event::Note(_))),
+            !events
+                .iter()
+                .any(|event| matches!(event, Event::Told(Told::Note { .. }))),
             "an answer is no failure"
         );
     }
@@ -350,7 +352,7 @@ mod tests {
         let events = told(&seen);
         assert_eq!(
             events.iter().rev().find_map(|event| match event {
-                Event::Status(status) => Some(status.clone()),
+                Event::Told(Told::Status(status)) => Some(status.clone()),
                 _ => None,
             }),
             Some(None),
@@ -381,13 +383,13 @@ mod tests {
         let notes: Vec<_> = told(&seen)
             .into_iter()
             .filter_map(|event| match event {
-                Event::Note(note) => Some(note),
+                Event::Told(Told::Note { text, detail }) => Some((text, detail)),
                 _ => None,
             })
             .collect();
         assert_eq!(notes.len(), 1);
-        assert!(notes[0].text.contains("takes") && notes[0].text.contains("in time"));
-        assert_eq!(notes[0].detail, "read model response: timeout: global");
+        assert!(notes[0].0.contains("takes") && notes[0].0.contains("in time"));
+        assert_eq!(notes[0].1, "read model response: timeout: global");
     }
 
     #[test]

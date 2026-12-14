@@ -180,7 +180,7 @@ impl BrowserWindow {
     }
 
     /// Sends the run a command. Whether it took it.
-    pub(super) fn tell_agent(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
+    pub(super) fn tell_agent(&mut self, command: RunCommand, cx: &mut Context<Self>) -> bool {
         let Some(run) = &self.sidebar.run else {
             return false;
         };

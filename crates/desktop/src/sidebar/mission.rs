@@ -7,13 +7,13 @@
 use gpui::{Context, Entity};
 use memory_vault::asks::{self, Answered, Reply};
 use sid_harness::mission::{
-    AskAnswer, AskId, Change, DetailReply, DraftNote as Drafting, Effects, Intent, KeptDetail,
-    KeptFact, MissionVault, Refusal, RunCommand, Source, intend,
+    AskAnswer, AskId, Change, DetailReply, Effects, Intent, KeptDetail, KeptFact, MissionVault,
+    Refusal, Source, intend,
 };
 
 use super::{
-    Command, Entry,
-    agent::{DraftNote, Event},
+    Entry,
+    agent::{Event, Told},
     sources,
 };
 use crate::{
@@ -61,44 +61,10 @@ impl BrowserWindow {
 
     fn change_of(&self, event: &Event) -> Option<Change> {
         Some(match event {
-            Event::Progress(text) | Event::Action(text) => Change::Step { text: text.clone() },
-            Event::Note(note) => Change::Note {
-                text: note.text.clone(),
-                detail: note.detail.clone(),
-            },
-            Event::Status(status) => Change::Status {
-                status: status.clone(),
-            },
-            Event::Resources(events) => Change::Resources {
-                events: events.clone(),
-            },
-            Event::Plan(plan) => Change::Plan { plan: plan.clone() },
-            Event::Question(question) => Change::Asked {
-                question: question.clone(),
-            },
-            Event::Awaiting(id) => Change::Awaiting {
-                ask: AskId {
-                    leg: self.sidebar.leg(),
-                    id: id.clone(),
-                },
-            },
-            Event::Resumed => Change::Resumed,
-            Event::Paused(message) => Change::Handoff {
-                message: message.clone(),
-            },
             // A window with no vault keeps nothing, and is offered nothing to keep.
-            Event::Proposals(proposals) if self.keeps_vault() => Change::Offered {
-                proposals: proposals.clone(),
-            },
-            Event::Fact(question) => Change::Fact {
-                question: question.clone(),
-            },
-            Event::Picture(picture) => Change::Picture {
-                path: picture.path.clone(),
-            },
-            Event::Draft(note) => Change::Draft {
-                note: drafting(note),
-            },
+            Event::Told(Told::Proposals(_)) if !self.keeps_vault() => return None,
+            // What the run told is the same change of the mission on every platform.
+            Event::Told(told) => told.change(self.sidebar.leg()),
             Event::Finished(result) => {
                 let sources = match (result, &self.sidebar.run) {
                     (Ok(_), Some(run)) => sources::labelled(run.visited(), &self.tabs),
@@ -159,7 +125,7 @@ impl BrowserWindow {
             self.sidebar.ask_note(ask, note);
         }
         for command in effects.commands.iter().cloned() {
-            if !self.tell_agent(command_of(command), cx) {
+            if !self.tell_agent(command, cx) {
                 break;
             }
         }
@@ -187,42 +153,6 @@ pub(super) fn shown_said(said: &str) -> String {
     match said.strip_suffix(": given privately") {
         Some(title) => phrase("{}: given privately", &[&title]),
         None => said.to_owned(),
-    }
-}
-
-/// The run's command for the harness's.
-fn command_of(command: RunCommand) -> Command {
-    match command {
-        RunCommand::Message { text } => Command::Message(text),
-        RunCommand::Answer { id, text, allow } => Command::Answer { id, text, allow },
-        RunCommand::Skip { id } => Command::Skip(id),
-        RunCommand::Private {
-            id,
-            key,
-            label,
-            value,
-        } => Command::Private {
-            id,
-            key,
-            label,
-            value,
-        },
-        RunCommand::Continue => Command::Continue,
-    }
-}
-
-fn drafting(note: &DraftNote) -> Drafting {
-    match note {
-        DraftNote::Writing(answer) => Drafting::Writing {
-            answer: answer.clone(),
-        },
-        DraftNote::Withdrawn => Drafting::Withdrawn,
-        DraftNote::Checking { answer, url, title } => Drafting::Checking {
-            answer: answer.clone(),
-            url: url.clone(),
-            title: title.clone(),
-        },
-        DraftNote::Settled { checked } => Drafting::Settled { checked: *checked },
     }
 }
 

@@ -76,7 +76,7 @@ pub(super) fn tell(events: &Sender<Event>, summary: &str, task: &Task) {
 }
 
 pub(super) fn note(events: &Sender<Event>, text: &str, detail: String) {
-    let _ = events.send(Event::Note(Note {
+    let _ = events.send(Event::Told(Told::Note {
         text: text.to_owned(),
         detail,
     }));

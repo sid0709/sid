@@ -16,7 +16,7 @@ use sid_harness::{
 use crate::locale::{phrase, t};
 
 use super::{
-    Command, Event, Note,
+    Event, RunCommand, Told,
     browser::TabBrowser,
     conduct::{DraftPage, Journey},
     watch::run_failure,
@@ -41,7 +41,7 @@ pub(super) fn run(
     agent: &Agent,
     id: &str,
     browser: &mut TabBrowser,
-    commands: &Receiver<Command>,
+    commands: &Receiver<RunCommand>,
     tools: &dyn ToolPort,
     journey: &mut Journey,
 ) -> Result<String, String> {
@@ -58,7 +58,7 @@ pub(super) fn run(
         }
         // The request, read while the run went on, is told to the run when it is read; the question for what it writes comes with it.
         if let Some(offer) = journey.apply_sheet(agent, id, tools) {
-            browser.event(Event::Question(offer));
+            browser.event(Event::Told(Told::Question(offer)));
         }
         browser.survey_focus.clone_from(&focus);
         let mut observation = match browser.observe(survey) {
@@ -68,10 +68,10 @@ pub(super) fn run(
                 browser.release_pickers();
                 browser.hide_cursor();
                 journey.waiting = Some(error.message.clone());
-                browser.event(Event::Paused(error.message));
+                browser.event(Event::Told(Told::Paused(error.message)));
                 let command = commands.recv().map_err(|_| "Stopped.".to_owned())?;
                 journey.waiting = None;
-                browser.event(Event::Resumed);
+                browser.event(Event::Told(Told::Resumed));
                 apply(agent, id, command, &mut asked, tools, browser, journey)?;
                 continue;
             }
@@ -104,22 +104,24 @@ pub(super) fn run(
             }
         }
         if !step.resource_events.is_empty() {
-            browser.event(Event::Resources(std::mem::take(&mut step.resource_events)));
+            browser.event(Event::Told(Told::Resources(std::mem::take(
+                &mut step.resource_events,
+            ))));
         }
         if let Some(milestones) = step.milestones.take()
             && plan.as_ref() != Some(&milestones)
         {
             plan = Some(milestones.clone());
-            browser.event(Event::Plan(milestones));
+            browser.event(Event::Told(Told::Plan(milestones)));
         }
         if step.status == Status::Working && !step.message.trim().is_empty() {
-            browser.event(Event::Progress(step.message.clone()));
+            browser.event(Event::Told(Told::Progress(step.message.clone())));
         }
         if step.waiting_for_tool
             && let Some(question) = step.questions.iter().find(|question| question.tool)
             && agent
                 .resolve_approved_read(id, &question.id, tools, |event| {
-                    browser.event(Event::Resources(vec![event.clone()]));
+                    browser.event(Event::Told(Told::Resources(vec![event.clone()])));
                 })
                 .map_err(|error| error.to_string())?
         {
@@ -132,7 +134,7 @@ pub(super) fn run(
             if question.needs_decision() {
                 asked.permissions.insert(question.id.clone());
             }
-            browser.event(Event::Question(question.clone()));
+            browser.event(Event::Told(Told::Question(question.clone())));
         }
         match step.status {
             Status::Done | Status::Stuck => {
@@ -165,14 +167,14 @@ pub(super) fn run(
             browser.release_pickers();
             browser.hide_cursor();
             journey.waiting = Some(step.message.clone());
-            browser.event(Event::Awaiting(question.clone()));
+            browser.event(Event::Told(Told::Awaiting(question.clone())));
             let command = match commands.recv_timeout(ANSWER_WAIT) {
                 Ok(command) => Some(command),
                 Err(RecvTimeoutError::Timeout) => None,
                 Err(RecvTimeoutError::Disconnected) => return Err("Stopped.".into()),
             };
             journey.waiting = None;
-            browser.event(Event::Resumed);
+            browser.event(Event::Told(Told::Resumed));
             match command {
                 Some(command) => {
                     apply(agent, id, command, &mut asked, tools, browser, journey)?;
@@ -203,15 +205,15 @@ pub(super) fn run(
             if stopped {
                 offer(agent, id, browser, &mut offered);
             }
-            browser.event(Event::Paused(message));
+            browser.event(Event::Told(Told::Paused(message)));
             if let Some(question) = stopped_on_fact(&step) {
-                browser.event(Event::Fact(question));
+                browser.event(Event::Told(Told::Fact(question)));
             }
             let command = loop {
                 match commands.recv().map_err(|_| "Stopped.".to_owned())? {
                     // A detail left unanswered while the run is stopped changes nothing yet:
                     // it goes on once the person says so.
-                    Command::Skip(question) if stopped => {
+                    RunCommand::Skip { id: question } if stopped => {
                         agent
                             .decline(id, &question)
                             .map_err(|error| error.to_string())?;
@@ -220,7 +222,7 @@ pub(super) fn run(
                 }
             };
             journey.waiting = None;
-            browser.event(Event::Resumed);
+            browser.event(Event::Told(Told::Resumed));
             if stopped {
                 agent.resume(id).map_err(|error| error.to_string())?;
             }
@@ -302,7 +304,7 @@ fn offer(agent: &Agent, id: &str, browser: &TabBrowser, offered: &mut HashSet<(S
         .filter(|proposal| offered.insert((proposal.title.clone(), proposal.text.clone())))
         .collect();
     if !new.is_empty() {
-        browser.event(Event::Proposals(new));
+        browser.event(Event::Told(Told::Proposals(new)));
     }
 }
 
@@ -351,18 +353,18 @@ fn closing_message(step: &Step) -> String {
 fn apply(
     agent: &Agent,
     id: &str,
-    command: Command,
+    command: RunCommand,
     asked: &mut Asked,
     tools: &dyn ToolPort,
     browser: &TabBrowser,
     journey: &Journey,
 ) -> Result<(), String> {
     match command {
-        Command::Message(text) => {
+        RunCommand::Message { text } => {
             journey.said(&text);
             agent.say(id, &text)
         }
-        Command::Answer {
+        RunCommand::Answer {
             id: question,
             text,
             allow,
@@ -374,7 +376,7 @@ fn apply(
                     browser.check()?;
                     return agent
                         .resolve_tool(id, &question, allow, tools, |event| {
-                            browser.event(Event::Resources(vec![event.clone()]));
+                            browser.event(Event::Told(Told::Resources(vec![event.clone()])));
                         })
                         .map_err(|error| error.to_string());
                 }
@@ -382,7 +384,7 @@ fn apply(
             let heard = agent.answer_decided(id, &question, &text, allow);
             if heard.is_ok() {
                 for line in journey.keep_grants(agent, id) {
-                    browser.event(Event::Note(Note {
+                    browser.event(Event::Told(Told::Note {
                         text: line,
                         detail: String::new(),
                     }));
@@ -390,11 +392,11 @@ fn apply(
             }
             heard
         }
-        Command::Skip(question) => {
+        RunCommand::Skip { id: question } => {
             asked.permissions.remove(&question);
             agent.decline(id, &question)
         }
-        Command::Private {
+        RunCommand::Private {
             id: question,
             key,
             label,
@@ -403,7 +405,7 @@ fn apply(
             browser.keep_secret(&key, &value);
             agent.answer_private(id, &question, &key, &label)
         }
-        Command::Continue => agent.say(
+        RunCommand::Continue => agent.say(
             id,
             "I’m ready for you to continue. Check the page as it is now.",
         ),
