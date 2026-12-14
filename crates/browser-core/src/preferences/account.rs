@@ -1,6 +1,6 @@
 //! Nonsecret choices for the profile's account and encrypted sync.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -22,11 +22,24 @@ pub struct AccountPreferences {
     /// so that what other devices already synced is not brought twice.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub bring_chrome: bool,
-    /// Chrome Web Store extensions this profile should have and does not have yet: brought from
-    /// Chrome or synced from another device. They sync as the profile's extensions and leave the
-    /// list once installed.
+    /// Chrome Web Store extensions this profile should have and does not have yet, by id: those
+    /// brought from Chrome. They sync as the profile's extensions and leave the list once
+    /// installed.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub pending_extensions: BTreeMap<String, PendingExtension>,
+    /// Synced extensions this device already asked its engine to install. Each is asked for once,
+    /// so that one the person removes here does not come back by itself.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
-    pub pending_extensions: BTreeSet<String>,
+    pub offered_extensions: BTreeSet<String>,
+}
+
+/// An extension waiting to be installed, as it was where it came from.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PendingExtension {
+    pub name: String,
+    /// The version installed there, which the install asks for (empty when unknown).
+    pub version: String,
 }
 
 impl AccountPreferences {
@@ -60,6 +73,6 @@ mod tests {
         assert!(!older.bring_chrome && older.pending_extensions.is_empty());
         // Nothing new is written while it is unused, so an older Sid reads the same file.
         let written = serde_json::to_string(&AccountPreferences::default()).unwrap();
-        assert!(!written.contains("bring_chrome") && !written.contains("pending_extensions"));
+        assert_eq!(written, r#"{"server":"","alias_server":"","sync_everything":false,"sync":[]}"#);
     }
 }

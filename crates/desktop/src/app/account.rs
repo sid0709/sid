@@ -57,7 +57,7 @@ pub(crate) struct View {
     pub(crate) last_sync: Option<u64>,
     pub(crate) sync_error: Option<Failure>,
     pub(crate) other_tabs: Vec<sync::RemoteDevice>,
-    pub(crate) extensions_to_install: Vec<String>,
+    pub(crate) extensions_to_install: Vec<sync::SyncedExtension>,
     pub(crate) inbox: Vec<InboxTab>,
     /// Whether the signed-in account has a password, and the identity providers it signs in with.
     pub(crate) password: bool,

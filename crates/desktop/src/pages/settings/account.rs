@@ -181,11 +181,16 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
         rows.push_str(&row("Last sync error", failure(error), ""));
     }
     if choices.syncs("extensions") {
-        for id in &view.extensions_to_install {
-            let href = format!("https://chromewebstore.google.com/detail/{id}");
+        for extension in &view.extensions_to_install {
+            let href = format!("https://chromewebstore.google.com/detail/{}", extension.id);
+            let name = if extension.name.is_empty() {
+                &extension.id
+            } else {
+                &extension.name
+            };
             rows.push_str(&row_link(
                 "Install extension on this device",
-                data(id),
+                data(name),
                 &href,
             ));
         }

@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 
 use browser_core::{Bookmark, Link};
 
+pub(crate) use extensions::Extension;
+
 use crate::private_data::Login;
 
 /// What was read from Chrome.
@@ -21,7 +23,7 @@ pub(crate) struct Brought {
     pub(crate) bookmarks: Vec<Bookmark>,
     pub(crate) history: Vec<Link>,
     /// Chrome Web Store extensions the person installed and kept on.
-    pub(crate) extensions: Vec<String>,
+    pub(crate) extensions: Vec<Extension>,
     /// Saved sign-ins, already left out when the vault has the same site and username.
     pub(crate) logins: Vec<Login>,
     pub(crate) errors: Vec<String>,

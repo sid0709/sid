@@ -46,7 +46,7 @@ No contract of other streams changes: `Engine`'s public methods (`show`, `resize
 
 ### Extensions
 
-- **Install**: from the Web Store in a normal tab (Chrome style: `chrome.webstorePrivate` and Chrome's own prompt); from a CRX or an unpacked folder through `chrome://extensions` (Developer mode, Load unpacked, drop a CRX), which Settings opens in a tab.
+- **Install**: from the Web Store in a normal tab (Chrome style: `chrome.webstorePrivate` and Chrome's own prompt); from a CRX or an unpacked folder through `chrome://extensions` (Developer mode, Load unpacked, drop a CRX), which Settings opens in a tab. Extensions that Sid's sync or Chrome on the same computer brings are installed without a prompt on Sid's own engine (`sid_engine_extension_install`, [`engine-patches.md`](engine-patches.md)); on stock CEF, Settings > Sid Account lists them with the Store page of each.
 - **"Add to Sid"**: `extensions/store_words.js` for `chromewebstore.google.com` and `chrome.google.com/webstore`, run as a Store page starts loading; not in private windows; given back for an agent.
 - **Per profile**: a profile's request context is a Chrome profile of its own, so its extensions, pins and data are its own. A private window's context is off the record; Sid shows no extension UI there.
 - **List, pins, manage**: read from the profile's preferences (`extensions/records.rs`), pins written to `extensions.pinned_extensions`. Sid's toolbar draws pinned buttons and the extensions menu; Settings > Extensions shows each extension and opens Chromium's manager in a tab.

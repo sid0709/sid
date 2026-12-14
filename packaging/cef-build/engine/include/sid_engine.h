@@ -18,13 +18,18 @@ extern "C" {
 #endif
 
 // The revision of Sid's engine patches (a whole number, raised with every change that Sid's Rust side could notice).
-#define SID_ENGINE_REVISION 1
+#define SID_ENGINE_REVISION 2
 
 // What `sid_engine_extension_action_run` answers.
 #define SID_ACTION_FAILED (-1)            // no such page or extension, not on the UI thread, or the page has no action runner
 #define SID_ACTION_DONE 0                 // nothing for Sid to show: `chrome.action.onClicked` was fired, or the click did nothing
 #define SID_ACTION_SHOW_POPUP 1           // Sid shows the extension's popup page (`popup` in the snapshot)
 #define SID_ACTION_TOGGLE_SIDE_PANEL 2    // the extension asked for its side panel (Sid has no engine support for one yet)
+
+// What `sid_engine_extension_install` answers.
+#define SID_INSTALL_FAILED 0      // no such page, not an extension id, a private profile, or not on the UI thread
+#define SID_INSTALL_STARTED 1     // Chromium fetches it from the Chrome Web Store and installs it (or was already going to)
+#define SID_INSTALL_INSTALLED 2   // the profile has it already
 
 #if defined(SID_ENGINE_IMPLEMENTATION)
 #if defined(_WIN32)
@@ -68,6 +73,13 @@ SID_ENGINE_EXPORT int sid_engine_extension_action_run(int browser_id, const char
 // by itself when the popup's page goes away).
 SID_ENGINE_EXPORT int sid_engine_extension_popup_attach(int popup_browser_id, int owner_browser_id);
 SID_ENGINE_EXPORT void sid_engine_extension_popup_detach(int popup_browser_id);
+
+// Installs extension `extension_id` from the Chrome Web Store into the profile of the page `browser_id` shows, as Chrome Sync installs
+// an extension another device has: it becomes one of Chromium's pending installs (`PendingExtensionManager::AddFromSync`), the
+// extension updater fetches it soon and installs it without a prompt. `version` is the version installed where Sid's sync or Chrome
+// on this computer had it (may be empty): the extension gets its permissions at install only when the Store gives that version;
+// otherwise it is installed and kept off until the person allows them, as in Chrome. Returns one of the SID_INSTALL_ values.
+SID_ENGINE_EXPORT int sid_engine_extension_install(int browser_id, const char* extension_id, const char* version);
 
 // Frees a string the engine returned.
 SID_ENGINE_EXPORT void sid_engine_free_string(char* text);

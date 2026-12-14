@@ -5,6 +5,7 @@
 
 use std::sync::Mutex;
 
+use browser_core::PendingExtension;
 use gpui::{AppContext as _, Context, Window};
 
 use crate::{
@@ -78,12 +79,17 @@ impl BrowserWindow {
             .collect();
         let pending = &mut self.profile.preferences.account.pending_extensions;
         let before = pending.len();
-        pending.extend(
-            brought
-                .extensions
-                .into_iter()
-                .filter(|id| !installed.contains(id)),
-        );
+        for extension in brought.extensions {
+            if !installed.contains(&extension.id) {
+                pending.insert(
+                    extension.id,
+                    PendingExtension {
+                        name: extension.name,
+                        version: extension.version,
+                    },
+                );
+            }
+        }
         let extensions = pending.len() - before;
         let (bookmarks, history) =
             self.profile

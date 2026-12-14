@@ -70,7 +70,8 @@ fn the_chrome_profile_of_the_google_account_is_read() {
         urls(&brought.bookmarks),
         ["https://mail.example/", "https://board.example/"]
     );
-    assert_eq!(brought.extensions, [EXTENSION]);
+    let ids: Vec<_> = brought.extensions.iter().map(|found| found.id.as_str()).collect();
+    assert_eq!(ids, [EXTENSION]);
     // The made-up profile has no History or Login Data, and no passwords were asked for.
     assert!(brought.logins.is_empty() && brought.history.is_empty());
 

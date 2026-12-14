@@ -25,7 +25,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-pub use account::AccountPreferences;
+pub use account::{AccountPreferences, PendingExtension};
 pub use ask_anywhere::AskAnywhere;
 pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
 pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};

@@ -2,6 +2,7 @@
 //! app thread, against the snapshot they were based on, through the ordinary profile commit.
 
 mod bookmarks;
+mod extensions;
 mod links;
 mod look;
 mod settings;
@@ -18,14 +19,15 @@ use std::{
 use account::{
     Account, Collection, Error, PlainRecord, SyncEngine,
     schema::{
-        ExtensionRecord, HistoryRecord, ReadingListRecord, RecordIds, RemoteTab, RemoteTabWindow,
-        Schema, TabsRecord,
+        HistoryRecord, ReadingListRecord, RecordIds, RemoteTab, RemoteTabWindow, Schema,
+        TabsRecord,
     },
 };
 use browser_core::{AccountPreferences, HISTORY_LIMIT, Link, Profile};
 pub(crate) use profile_sync::{title, web_url};
 use serde::{Deserialize, Serialize};
 
+pub(crate) use extensions::SyncedExtension;
 use store::File;
 
 use links::{history, reading_list, visit_records};
@@ -63,7 +65,8 @@ pub(crate) struct Input {
     /// The profile's name, color and picture, from the profile list (none for a profile that is not in it).
     pub(crate) look: Option<ProfileLook>,
     pub(crate) windows: Vec<TabWindow>,
-    pub(crate) extension_ids: Vec<String>,
+    /// The Chrome Web Store extensions installed in this profile.
+    pub(crate) extensions: Vec<SyncedExtension>,
 }
 
 pub(crate) struct Output {
@@ -117,17 +120,14 @@ impl Output {
         devices
     }
 
-    pub(crate) fn suggested_extensions(&self) -> Vec<String> {
-        self.incoming
-            .get(&Collection::Extensions)
-            .into_iter()
-            .flatten()
-            .filter_map(|record| ExtensionRecord::from_record(record).ok())
-            .map(|extension| extension.id)
-            .filter(|id| {
-                account::schema::is_extension_id(id) && !self.local_extension_ids.contains(id)
-            })
-            .collect()
+    /// The synced extensions this profile has not installed: from other devices, and those
+    /// brought from Chrome here.
+    pub(crate) fn suggested_extensions(&self) -> Vec<SyncedExtension> {
+        let records = self.incoming.get(&Collection::Extensions);
+        extensions::wanted(
+            records.map_or(&[][..], Vec::as_slice),
+            &self.local_extension_ids,
+        )
     }
 
     /// The profile's look as the synced settings have it, when that differs from `current`.
@@ -256,20 +256,11 @@ pub(super) fn run(
                 vault_records.insert(collection, observed);
                 records
             }
-            Collection::Extensions => input
-                .extension_ids
-                .iter()
-                .filter(|id| account::schema::is_extension_id(id))
-                .filter_map(|id| {
-                    ExtensionRecord {
-                        id: id.clone(),
-                        name: String::new(),
-                        enabled: true,
-                    }
-                    .to_record(ids.keyed(Collection::Extensions, id), 1)
-                    .ok()
-                })
-                .collect(),
+            Collection::Extensions => extensions::capture(
+                &input.extensions,
+                &input.profile.preferences.account.pending_extensions,
+                &ids,
+            ),
             Collection::Tabs => tabs_record(&state, &input.windows, now)
                 .into_iter()
                 .collect(),
@@ -332,7 +323,11 @@ pub(super) fn run(
         base: input.profile,
         base_look: input.look,
         incoming,
-        local_extension_ids: input.extension_ids,
+        local_extension_ids: input
+            .extensions
+            .into_iter()
+            .map(|extension| extension.id)
+            .collect(),
     })
 }
 

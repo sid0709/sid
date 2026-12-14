@@ -10,6 +10,11 @@ pub struct ExtensionRecord {
     pub id: String,
     pub name: String,
     pub enabled: bool,
+    /// The version installed where the record was written, as Chrome Sync carries it: an install
+    /// elsewhere gets the extension's permissions only when it fetches that same version. Empty
+    /// in records of an older Sid.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
 }
 
 impl Schema for ExtensionRecord {

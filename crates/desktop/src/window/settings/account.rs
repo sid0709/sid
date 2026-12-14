@@ -113,12 +113,16 @@ impl BrowserWindow {
                 } else {
                     Vec::new()
                 };
-                let extension_ids = if enabled.syncs("extensions") {
+                let extensions = if enabled.syncs("extensions") {
                     self.extension_bar
                         .all()
                         .iter()
                         .filter(|extension| !extension.unpacked)
-                        .map(|extension| extension.id.clone())
+                        .map(|extension| sync::SyncedExtension {
+                            id: extension.id.clone(),
+                            name: extension.name.clone(),
+                            version: extension.version.clone(),
+                        })
                         .collect()
                 } else {
                     Vec::new()
@@ -131,7 +135,7 @@ impl BrowserWindow {
                     profile: self.profile.clone(),
                     look,
                     windows,
-                    extension_ids,
+                    extensions,
                 }
             },
             manual,
@@ -164,6 +168,7 @@ impl BrowserWindow {
             }
             let _ = view.update_in(cx, |browser, window, cx| {
                 browser.bring_chrome_if_due(window, cx);
+                browser.install_synced_extensions(cx);
             });
         })
         .detach();
