@@ -257,8 +257,9 @@ impl PageRequest {
 }
 
 fn evaluate(world: i64, operation: &str, args: Value) -> (&'static str, Value) {
-    // The script is bundled with CEF's adapter. Arguments are JSON data from typed operations.
-    let script = include_str!("automation/page.js");
+    // The page script is the harness's, the one every platform runs (docs/agent-core.md H3.1).
+    // Arguments are JSON data from typed operations.
+    let script = sid_harness::page::SCRIPT;
     let expression = format!("({script})({operation:?}, {args})");
     (
         "Runtime.evaluate",

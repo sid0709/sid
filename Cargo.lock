@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "account"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "account-web"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "account",
  "getrandom 0.4.3",
@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "agent-home"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "gpui",
  "image",
@@ -1066,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "browser-core"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "serde",
  "serde_json",
@@ -1973,7 +1973,7 @@ dependencies = [
 
 [[package]]
 name = "desktop"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "account",
  "agent-home",
@@ -2260,7 +2260,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine-cef"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "adblock",
  "base64 0.22.1",
@@ -2274,6 +2274,7 @@ dependencies = [
  "ring",
  "serde",
  "serde_json",
+ "sid-harness",
  "tempfile",
  "time",
  "tungstenite",
@@ -4223,7 +4224,7 @@ dependencies = [
 
 [[package]]
 name = "memory-vault"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "icu_normalizer",
  "ring",
@@ -4310,7 +4311,7 @@ dependencies = [
 
 [[package]]
 name = "mobile-bridge"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "account",
  "adblock",
@@ -5074,14 +5075,14 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "platform-linux"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "zbus",
 ]
 
 [[package]]
 name = "platform-windows"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "windows 0.61.3",
  "windows-core 0.61.2",
@@ -5257,7 +5258,7 @@ dependencies = [
 
 [[package]]
 name = "profile-sync"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "account",
  "browser-core",
@@ -5285,7 +5286,7 @@ dependencies = [
 
 [[package]]
 name = "proxy-relay"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "rustls",
  "serde",
@@ -6295,7 +6296,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sid-bench"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "libc",
  "serde",
@@ -7222,7 +7223,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tor-host"
-version = "1.53.10"
+version = "1.53.11"
 dependencies = [
  "base64 0.22.1",
  "flate2",
