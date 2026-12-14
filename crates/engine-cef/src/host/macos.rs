@@ -5,6 +5,7 @@ pub(crate) mod capture;
 pub(crate) mod chrome;
 mod download_drag;
 mod inspector;
+mod occlusion;
 mod overlay;
 pub(crate) mod stray;
 mod termination;
@@ -23,6 +24,7 @@ use super::{OverlayRect, Viewport};
 
 pub(crate) use application::{install_application_methods, load_framework};
 pub(crate) use inspector::InspectorHost;
+pub(crate) use occlusion::stop_occlusion_checker;
 pub(crate) use termination::{allow_quit, arm_quit, install_quit_handler, quit_requested};
 
 /// The name of an AppKit object's class, for the diagnostics log.

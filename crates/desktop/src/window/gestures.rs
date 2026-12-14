@@ -201,6 +201,10 @@ impl BrowserWindow {
                 self.full_agent
             ),
         );
+        if self.full_agent || bounds.is_none() {
+            // Not shown: Chromium is told so, and does not wait on it.
+            self.engine.cancel_page_menu();
+        }
         if !self.full_agent
             && let Some(bounds) = bounds
         {
