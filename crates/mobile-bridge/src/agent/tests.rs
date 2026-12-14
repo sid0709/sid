@@ -1,0 +1,347 @@
+//! The phones' agent on the Mac, with a web view made of scripts: a mission as the app drives and
+//! hears it, the web view asked as the harness asks a page, and a mission as the screens draw it.
+
+use std::{
+    io::Cursor,
+    sync::{Arc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
+
+use serde_json::json;
+use sid_harness::{
+    action::{Action, Kind},
+    image,
+    mission::{Change, MissionHost, Source},
+    page::SCRIPT,
+    run::Question,
+};
+
+use super::*;
+use crate::agent::{
+    page::{MobileFrame, MobileHistory, MobileNavigation, MobilePageId, PageFailure, script_body},
+    view::{MobileAskId, MobileAskKind, MobileEnding, MobileHow, MobileLine, MobileRunState},
+};
+
+const URL: &str = "https://example.org/hours";
+
+/// A web view that answers as WebKit would, and keeps what it was asked.
+#[derive(Default)]
+struct Scripted {
+    asked: Mutex<Vec<String>>,
+}
+
+impl Scripted {
+    fn asked(&self) -> Vec<String> {
+        self.asked.lock().unwrap().clone()
+    }
+}
+
+fn operation(body: &str) -> &'static str {
+    ["snapshot", "measure", "cursor", "target", "scroll"]
+        .into_iter()
+        .find(|operation| body.contains(&format!("(\"{operation}\",")))
+        .unwrap_or("other")
+}
+
+impl MobilePage for Scripted {
+    fn frame(&self, page: MobilePageId) -> Result<MobileFrame, PageFailure> {
+        self.asked.lock().unwrap().push(format!("frame {page:?}"));
+        Ok(MobileFrame {
+            url: URL.into(),
+            document: "1".into(),
+            load_failure: None,
+            start_page: false,
+        })
+    }
+
+    fn run_script(&self, page: MobilePageId, body: String) -> Result<String, PageFailure> {
+        assert!(body.contains(SCRIPT), "the harness's own page script runs");
+        let operation = operation(&body);
+        self.asked
+            .lock()
+            .unwrap()
+            .push(format!("script {page:?} {operation}"));
+        let viewport = json!({"width": 390, "height": 700, "scrollX": 0, "scrollY": 0, "pageWidth": 390, "pageHeight": 700});
+        Ok(match operation {
+            "snapshot" => {
+                json!({"screenshot": "", "url": URL, "title": "Hours", "viewport": viewport,
+                "load": {"drawn": true}, "page": {"nodes": [{"id": 1, "role": "text", "depth": 0,
+                "name": "Open 9 to 5", "x": 10, "y": 10, "w": 200, "h": 20}]}})
+                .to_string()
+            }
+            "measure" => json!({"url": URL, "viewport": viewport, "revision": 0}).to_string(),
+            // What returns nothing comes back empty.
+            _ => String::new(),
+        })
+    }
+
+    fn picture(&self, page: MobilePageId) -> Result<Vec<u8>, PageFailure> {
+        self.asked.lock().unwrap().push(format!("picture {page:?}"));
+        let mut bytes = Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgb8(image::RgbImage::new(390, 700))
+            .write_to(&mut bytes, image::ImageFormat::Jpeg)
+            .unwrap();
+        Ok(bytes.into_inner())
+    }
+
+    fn navigate(&self, to: MobileNavigation) -> Result<(), PageFailure> {
+        self.asked.lock().unwrap().push(format!("navigate {to:?}"));
+        Ok(())
+    }
+
+    fn history(&self) -> Result<MobileHistory, PageFailure> {
+        Ok(MobileHistory {
+            can_go_back: true,
+            can_go_forward: false,
+        })
+    }
+
+    fn open_research(&self, _urls: Vec<String>) -> Result<(), PageFailure> {
+        Ok(())
+    }
+
+    fn close_research(&self) {}
+
+    fn cookie_names(&self, _address: String) -> Result<Vec<String>, PageFailure> {
+        Ok(vec!["session".into()])
+    }
+
+    fn looked(&self) {}
+}
+
+struct NoPage;
+
+impl MobileAgentApp for NoPage {
+    fn page_in_view(&self) -> Option<MobilePageInView> {
+        None
+    }
+}
+
+/// What the app was told, in order.
+#[derive(Default)]
+struct Heard(Mutex<Vec<(String, u64)>>);
+
+impl MobileAgentListener for Heard {
+    fn changed(&self, mission: String, seq: u64) {
+        self.0.lock().unwrap().push((mission, seq));
+    }
+}
+
+fn settings(key: &str) -> MobileAgentSettings {
+    MobileAgentSettings {
+        provider: MobileKeyProvider::OpenRouter,
+        key: key.into(),
+        server: None,
+        driving_model: "driving".into(),
+        decision_model: "decider".into(),
+        language: String::new(),
+    }
+}
+
+#[test]
+fn a_mission_with_no_key_ends_saying_so_the_app_hears_each_change_and_it_is_kept() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().to_string_lossy().into_owned();
+    let agent = MobileAgent::new(
+        path.clone(),
+        settings(" "),
+        Arc::new(Scripted::default()),
+        Arc::new(NoPage),
+    );
+    let heard = Arc::new(Heard::default());
+    agent.listen(heard.clone());
+    let id = agent.open();
+    let sent = agent
+        .send(
+            id.clone(),
+            MobileIntent::Type {
+                text: "When is the library open?".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        sent,
+        MobileSent {
+            began: true,
+            stopped: false,
+            refused: None
+        }
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mission = loop {
+        let mission = agent.mission(id.clone()).unwrap();
+        if mission.ended.is_some() && !agent.running(id.clone()) {
+            break mission;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the run did not end: {mission:#?}"
+        );
+        thread::sleep(Duration::from_millis(20));
+    };
+    let ended = mission.ended.clone().unwrap();
+    assert_eq!(ended.how, MobileHow::Failed);
+    assert!(ended.text.contains("model key"), "{}", ended.text);
+    assert!(
+        mission.lines.contains(&MobileLine::Person {
+            text: "When is the library open?".into()
+        }),
+        "{:#?}",
+        mission.lines
+    );
+    let heard = heard.0.lock().unwrap().clone();
+    assert!(heard.iter().all(|(told, _)| *told == id));
+    assert_eq!(
+        heard.iter().map(|(_, seq)| *seq).collect::<Vec<_>>(),
+        (1..=mission.seq).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        agent.send("m-none".into(), MobileIntent::Stop),
+        Err(AgentError::NoMission)
+    );
+    // The mission is kept in the app's folder, and taken up again by a new agent.
+    let again = MobileAgent::new(
+        path,
+        settings(" "),
+        Arc::new(Scripted::default()),
+        Arc::new(NoPage),
+    );
+    assert_eq!(again.restore(id.clone()), Ok(true));
+    assert_eq!(again.mission(id).unwrap().title, mission.title);
+}
+
+#[test]
+fn the_web_view_is_asked_as_the_harness_asks_a_page() {
+    let page = Arc::new(Scripted::default());
+    let host = PhoneHost {
+        page: page.clone(),
+        app: Arc::new(NoPage),
+        cancelled: Arc::default(),
+        teller: Teller::new(|_| {}),
+    };
+    let mut browser = host.browser(false, false);
+    let look = browser.observe(false).unwrap();
+    assert_eq!((look.url.as_str(), look.title.as_str()), (URL, "Hours"));
+    assert!(look.screenshot.starts_with("data:image/jpeg;base64,"));
+    assert!(look.shell.is_some_and(|shell| shell.can_go_back));
+    assert_eq!(
+        page.asked(),
+        [
+            "frame Run",
+            "script Run snapshot",
+            "picture Run",
+            "script Run measure",
+            "script Run cursor"
+        ]
+    );
+    // A web view has no real input: a key is the person's to press, and nothing reaches the page.
+    let results = browser
+        .act(&[Action::new(
+            "k",
+            Kind::Key {
+                keys: "Enter".into(),
+            },
+        )])
+        .unwrap();
+    assert!(
+        results[0].error.contains("Ask the person"),
+        "{}",
+        results[0].error
+    );
+    // Going to a page is the web view's.
+    browser
+        .act(&[Action::new(
+            "n",
+            Kind::Navigate {
+                url: "https://example.org/next".into(),
+            },
+        )])
+        .unwrap();
+    assert!(
+        page.asked()
+            .contains(&"navigate Load { url: \"https://example.org/next\" }".to_owned())
+    );
+}
+
+#[test]
+fn a_script_call_returns_its_value_as_json_text_or_nothing() {
+    let body = script_body("target", &json!([3, true]));
+    assert!(body.contains("(\"target\", [3,true])"), "{body}");
+    assert!(body.ends_with("return value === undefined ? undefined : JSON.stringify(value);"));
+    assert!(body.starts_with("const value = await ("));
+}
+
+#[test]
+fn a_mission_is_drawn_with_its_lines_its_questions_and_its_end() {
+    let mut host = MissionHost::new(None);
+    let id = host.open();
+    host.record(
+        &id,
+        Change::Begun {
+            goal: "Book a table".into(),
+        },
+    );
+    host.record(
+        &id,
+        Change::Step {
+            text: "Opening the page".into(),
+        },
+    );
+    host.record(
+        &id,
+        Change::Asked {
+            question: Question {
+                id: "q1".into(),
+                text: "Which time?".into(),
+                options: vec!["7 pm".into(), "8 pm".into()],
+                ..Question::default()
+            },
+        },
+    );
+    host.record(
+        &id,
+        Change::Finished {
+            answered: true,
+            text: "Booked for 7 pm.".into(),
+            sources: vec![Source {
+                label: "Restaurant".into(),
+                url: "https://example.org/".into(),
+            }],
+        },
+    );
+    let drawn = view::mission(&id, host.snapshot(&id).unwrap());
+    assert_eq!(drawn.title, "Book a table");
+    assert_eq!(drawn.run, MobileRunState::Idle);
+    assert!(drawn.lines.contains(&MobileLine::Step {
+        text: "Opening the page".into()
+    }));
+    let ask = &drawn.asks[0];
+    assert_eq!(
+        (
+            ask.id.clone(),
+            ask.text.as_str(),
+            ask.options.clone(),
+            &ask.kind
+        ),
+        (
+            MobileAskId {
+                leg: 1,
+                id: "q1".into()
+            },
+            "Which time?",
+            vec!["7 pm".to_owned(), "8 pm".to_owned()],
+            &MobileAskKind::Reply
+        )
+    );
+    assert!(drawn.lines.contains(&MobileLine::Ask {
+        ask: ask.id.clone()
+    }));
+    assert_eq!(
+        drawn.ended,
+        Some(MobileEnding {
+            how: MobileHow::Done,
+            text: "Booked for 7 pm.".into()
+        })
+    );
+}

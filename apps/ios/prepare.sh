@@ -25,6 +25,10 @@ case "${1:-simulator}" in
     device) sdk=iphoneos; arch=arm64; target=aarch64-apple-ios ;;
     *) echo "Usage: $0 [simulator|device]" >&2; exit 2 ;;
 esac
+# The library is built for the app's own oldest iOS, the C code inside it too (ring's, under the
+# agent's HTTPS): left alone, the C compiler takes the SDK's version and the linker warns.
+IPHONEOS_DEPLOYMENT_TARGET="$(sed -n 's/^IPHONEOS_DEPLOYMENT_TARGET = //p' "$root/apps/ios/Common.xcconfig")"
+export IPHONEOS_DEPLOYMENT_TARGET
 cargo build --locked -p mobile-bridge --target "$target" --release
 mkdir -p "$generated/$sdk/$arch"
 cp "$target_dir/$target/release/libsid_mobile.a" "$generated/$sdk/$arch/"

@@ -28,6 +28,8 @@ browser-core.workspace = true
 profile-sync.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The phones' agent: the harness runs the missions (docs/agent-core.md H4.2).
+sid-harness.workspace = true
 tempfile = "3"
 uniffi = "=0.32.2"
 url.workspace = true
