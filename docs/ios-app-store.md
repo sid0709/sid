@@ -121,8 +121,11 @@ The account page offers Sign in with Apple before Google (review guideline 4.8; 
 4.9). A paid-team build carries the entitlement (`Signing/Push.entitlements`, `Signing/Browser.entitlements`); a
 free-team build does not, and the button hides.
 
-1. **The App ID**: Identifiers > `org.sid.browser` > tick **Sign in with Apple** (as the primary App ID), Save. With an
-   App Store Connect key the archive's `-allowProvisioningUpdates` can do this itself.
+1. **The App ID**: Identifiers > `org.sid.browser` > tick **Sign in with Apple** > Configure: **Enable as a primary App
+   ID**, and **Server-to-Server Notification Endpoint** `https://browser.acornapply.com/v1/auth/apple/notifications`
+   (Apple requires it of developers based in Korea since 2026; the account server's answer to it is
+   `sid-server/docs/federated-sign-in.md` 4.10). Done, Save. With an App Store Connect key the archive's
+   `-allowProvisioningUpdates` can tick the capability itself, but not give the endpoint.
 2. **The key, for the account server**: Keys > +: a name, tick **Sign in with Apple**, Configure: primary App ID
    `org.sid.browser`, Save, Continue, Register, Download `AuthKey_<KEY ID>.p8` (once). The APNs key of section 3 may be
    the same key with both ticked. It is a secret and goes to the sync server only: `SID_APPLE_KEY_FILE` (the file, mode
