@@ -9,8 +9,21 @@
 
 ## Dependencies
 
-- Build and test with the published `sid-harness` crate from crates.io. Keep
-  its Cargo resolution pinned to the registry in `Cargo.lock`.
+- `main` builds and tests with the published `sid-harness` crate from
+  crates.io, pinned to the registry in `Cargo.lock`.
+- While a change needs harness code that is not published yet, its branch
+  builds against the sibling checkout. Add
+  `sid-harness = { path = "../sid-harness" }` to the root `Cargo.toml`'s
+  `[patch.crates-io]`, keep the `sid-harness` requirement at the sibling's
+  version (or Cargo does not use the patch), and commit both with the change,
+  so every session on the branch builds the same harness. Commit the harness
+  change in `sid-harness` first, and name that commit in the app's commit
+  message.
+- Before the branch goes into `main`, publish the harness release it needs
+  (with the owner's yes, as for every publish), make the requirement name it,
+  remove the patch line and run `cargo update -p sid-harness`.
+  `python3 packaging/harness_pin.py` checks this, and CI runs it on every pull
+  request into `main`.
 
 ## File size
 

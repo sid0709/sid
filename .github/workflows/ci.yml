@@ -79,6 +79,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 -m unittest discover -s packaging/tests
+      # main builds the published sid-harness: a branch's patch to the sibling checkout goes before it merges.
+      - run: python3 packaging/harness_pin.py
       - run: python3 packaging/cef-build/build.py --dry-run --cef-version 158.0.7+g8900448+chromium-158.0.8127.108 --work-dir "$RUNNER_TEMP/cef" --install-root "$RUNNER_TEMP/cef-out"
       - run: python3 packaging/sign.py status
 

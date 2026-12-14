@@ -25,7 +25,7 @@ All four are one agent. `sid-harness` holds as much of the agent as it can. "Hea
 | H3 | One page script and a small page port; reading and acting on pages in the harness | |
 | H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | |
 
-**Decisions for the owner** are in §8. The first one is needed before H1: how the app picks up harness changes while the app pins the published crate.
+**The owner's decisions** are in §8. All three were made on 2026-12-14, so H1 can start.
 
 ## 1. Where the agent is today
 
@@ -334,7 +334,7 @@ What a vault value may be used for is the harness's rule (`person/vault`). Only 
 
 ## 7. Risks
 
-1. **Slower releases.** The app pins the published harness (AGENTS.md). With most of the agent in the harness, every change to the agent needs a release. See §8, decision 1.
+1. **Slower releases.** With most of the agent in the harness, a change to the agent waits for a harness release before it reaches `main`. A branch builds against the sibling checkout meanwhile (§8, decision 1), so only the merge waits.
 2. **A harness that is no longer general.** The harness's README says the host supplies the browser and the model. Sid's settings, the data behind its tools and the plans' programs stay behind ports or in `browser-core`. Otherwise the harness becomes Sid's app crate under another name.
 3. **Moves that change behavior.** Move code as it is, one package per series of commits, with the tests green at each commit, and measure the runs.
 4. **Threads on iOS.** A port called on the main thread deadlocks, so the rule of §3.6 holds everywhere.
@@ -343,9 +343,8 @@ What a vault value may be used for is the harness's rule (`person/vault`). Only 
 
 ## 8. Decisions for the owner
 
-1. **How the app picks up harness changes.**
-   - (a) Keep the pin and publish a harness release for every agent change.
-   - (b) Recommended: build against the sibling checkout (`sid-harness = { path = "../sid-harness" }`) while developing, as the harness's README suggests, and pin the published release on `main` only. Work stays fast and releases stay reproducible.
-   - (c) Bring the harness into the `sid` workspace.
-2. **Which phone first.** iOS, then Android (recommended: the iPhone release is under way), or both together.
-3. **iOS without real input.** Use script events and hand a step that needs real input to the person (recommended), or keep such missions on the desktop.
+All three were made on 2026-12-14.
+
+1. **How the app picks up harness changes.** A branch builds against the sibling checkout while the harness change it needs is not published: a `sid-harness = { path = "../sid-harness" }` line in the root `Cargo.toml`'s `[patch.crates-io]`, as the harness's README suggests. `main` builds only the published release, pinned in `Cargo.lock`. AGENTS.md (Dependencies) has the steps. `packaging/harness_pin.py` checks `main`, and CI runs it on every pull request into `main`. The other choices were to publish a release for every agent change, or to bring the harness into the `sid` workspace.
+2. **Which phone first.** iOS, then Android: the iPhone release is under way.
+3. **iOS without real input.** The iOS page port sends script events. A step that needs real input is handed to the person (§3.3).
