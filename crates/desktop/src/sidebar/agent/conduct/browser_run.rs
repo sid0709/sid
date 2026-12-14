@@ -28,6 +28,7 @@ use crate::agent_settings::Engine;
 
 use super::super::{
     browser::TabBrowser,
+    event::teller,
     search::{self, DRAFT_WAIT},
     tools::has_connected,
     watch::{Watch, Watched},
@@ -247,8 +248,9 @@ pub(super) fn browse(
             ))));
     }
     let watch = Watch {
-        events: window.events.clone(),
+        teller: teller(&window.events),
         cancelled: window.cancelled.clone(),
+        on_call: Some(crate::agent_settings::stop_calls_with),
     };
     let agent = agent(&job.options, &model, folder, &watch);
     let id = agent.start(task, job.options.profile.clone());

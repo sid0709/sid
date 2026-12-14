@@ -43,6 +43,7 @@ use sid_harness::{
 use super::{
     Chat, DraftNote, Event, Picked, RunCommand, Told,
     chat::Ending,
+    event::teller,
     execution::run,
     options::RunOptions,
     pictures,
@@ -178,7 +179,7 @@ fn conduct_in(
                 job.options.decisions(),
                 job.goal.clone(),
                 routing.drafts(),
-                events.clone(),
+                teller(events),
             ))
         });
     // What the person said is the first thing the thread holds of this run, once the route is

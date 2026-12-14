@@ -7,7 +7,10 @@ use std::time::Duration;
 use browser_core::{NavigationCommand, TabId};
 use engine_cef::{PageReply, PageRequest};
 use serde_json::Value;
-use sid_harness::{action::Kind, mission::Told};
+use sid_harness::{
+    action::Kind,
+    mission::{Teller, Told},
+};
 
 use super::pictures;
 
@@ -70,6 +73,15 @@ impl Event {
             Self::Observed => "observed",
         }
     }
+}
+
+/// Where the run's parts that the harness runs (its web search, its watched model calls) tell
+/// the window what they do: as `Event::Told`, on the run's channel.
+pub(crate) fn teller(events: &Sender<Event>) -> Teller {
+    let events = events.clone();
+    Teller::new(move |told| {
+        let _ = events.send(Event::Told(told));
+    })
 }
 
 /// What a run's tool asks of the browser's own data.
