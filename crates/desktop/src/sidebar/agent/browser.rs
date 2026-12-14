@@ -1,6 +1,5 @@
 mod actions;
 mod cef_page;
-mod markdown;
 mod profile;
 mod research;
 mod run_port;
@@ -10,6 +9,8 @@ mod vault;
 pub(crate) use unattended::{Gate, Request};
 
 use cef_page::CefPage;
+// The Markdown a paste carries is written by the harness (docs/agent-core.md H3.4).
+use sid_harness::browse::markdown;
 
 #[cfg(test)]
 use std::sync::mpsc;
