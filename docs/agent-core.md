@@ -21,7 +21,7 @@ All four are one agent. `sid-harness` holds as much of the agent as it can. "Hea
 |---|---|---|
 | H0 | One agent on the desktop: Full Agent is a view of the panel's chats | done (082ad6e) |
 | H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | done (H1.1 to H1.4); H2 next |
-| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | |
+| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | H2.1 done |
 | H3 | One page script and a small page port; reading and acting on pages in the harness | |
 | H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | |
 
@@ -312,6 +312,24 @@ The rules that H1.1 settled:
 - the desktop's agent folder holds only the CEF port, the plans' programs and the settings mapping;
 - a harness test runs route, intake, browse and answer with a scripted model and a fake page;
 - runs measured before and after show no extra model call and no slower step.
+
+H2 lands in six steps. The order comes from what each file needs of the desktop:
+
+- the person's language (`locale`), now behind the harness's `words`;
+- the provider settings (`agent_settings`);
+- the clock tool (the `time` crate's local zone);
+- `memory-vault`, which depends on the harness itself, so it stays behind ports;
+- `engine-cef`'s page types, which go with H3;
+- GPUI's images.
+
+| Step | What | State |
+|---|---|---|
+| H2.1 | The words a run says and its diagnostics (`sid_harness::words`, which the app sets at start); the chat's thread handle (`chat`), the run's `ending.json` (`ending`) and the guard of a run's thread (`mission::guarded`), moved as they were | done: `sid-harness` 9735afe, app 6e2793d (1.53.1) |
+| H2.2 | The clock tool and the model clients (the decision model, the web search's client, the watchdog). The provider becomes a harness description (key provider, key, server); the plans' programs stay on the desktop | next |
+| H2.3 | Talk, the drawing route (its picture as a file, which the desktop decodes) and the run's options | |
+| H2.4 | The run protocol: what a run tells its host and is told, as harness types, with the host's requests behind a trait. Then the conductor (`conduct`) and the question loop (`execution`) move | |
+| H2.5 | The generic tools and the unattended run | |
+| H2.6 | The harness test (route, intake, browse and answer with a scripted model and a fake page), and the runs measured before and after | |
 
 **H3 One page script and the page port (L).**
 
