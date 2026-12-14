@@ -200,6 +200,12 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             eprintln!("Sid: could not restore the window capture preference: {error}");
         }
         crate::locale::init(engine_settings.preferences().ui_language);
+        // The agent's harness says its words in the person's language and logs where Sid logs.
+        sid_harness::words::set(sid_harness::words::Words {
+            sentence: crate::locale::t,
+            phrase: crate::locale::phrase,
+            diagnostic: engine_cef::diagnostic,
+        });
         crate::chrome::motion::refresh(engine_settings.preferences().reduce_motion);
         crate::shortcuts::load(&root);
         engine_cef::set_custom_shortcuts(crate::shortcuts::engine_overrides());
