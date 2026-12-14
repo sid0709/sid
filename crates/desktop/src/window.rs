@@ -48,6 +48,7 @@ mod control;
 mod control_bar;
 mod describe_image;
 mod file_drop;
+mod follow_layout;
 mod gestures;
 mod hide_elements;
 mod https_fallback;

@@ -12,6 +12,7 @@ mod extension_actions;
 mod extension_panel;
 mod extensions;
 mod identity;
+mod layout;
 mod network;
 mod page_menu;
 mod page_tools;

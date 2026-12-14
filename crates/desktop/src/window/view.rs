@@ -234,6 +234,7 @@ impl BrowserWindow {
             root.child(gpui::deferred(tabs::flyout(self, palette, cx)).with_priority(1))
         })
         .child(super::tab_transfer::tear_off_listener(cx.weak_entity()))
+        .child(self.layout_follower(cx))
         .when_some(self.split_drop_zone(palette), |root, zone| {
             root.child(gpui::deferred(zone).with_priority(1))
         })
