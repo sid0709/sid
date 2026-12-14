@@ -20,7 +20,7 @@ All four are one agent. `sid-harness` holds as much of the agent as it can. "Hea
 | Package | What | State |
 |---|---|---|
 | H0 | One agent on the desktop: Full Agent is a view of the panel's chats | done (082ad6e) |
-| H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | next |
+| H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | H1.1 done (protocol, reducer, intents) |
 | H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | |
 | H3 | One page script and a small page port; reading and acting on pages in the harness | |
 | H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | |
@@ -281,6 +281,20 @@ What a vault value may be used for is the harness's rule (`person/vault`). Only 
 - This takes in `full-agent-harness.md` WP1.1, WP1.2 and the rest of WP1.5.
 
 *Done when:* a harness test drives one scripted mission through the intents of either view and gets the same commands and the same snapshot (the view-parity test), and the desktop's tests pass.
+
+H1 lands in four steps:
+
+| Step | What | State |
+|---|---|---|
+| H1.1 | `sid-harness/src/mission`: `protocol` (changes, snapshot, intents, run commands), `reduce` (`MissionSnapshot::apply`) and `intend`, with the vault as a port (`MissionVault`). 26 tests. | done: `sid-harness` 2831f8d |
+| H1.2 | The store (event log and snapshot, written atomically) and `MissionHost`: it numbers changes, applies them, and turns intents into run commands. | next |
+| H1.3 | The desktop builds the sibling harness (AGENTS.md, Dependencies). Each panel chat keeps a `MissionSnapshot`, fed by one translation of run events in `poll_chat_run`. Every intent of both views goes through `intend`, with a `MissionVault` over `memory-vault`. A desktop test shows that the two views' inputs give the same intents. | |
+| H1.4 | The two views draw the snapshot. `sidebar/full_view.rs` and `sidebar/events.rs` become views of it. | |
+
+The rules that H1.1 settled:
+
+- **Typed words.** The one rule for words typed in the composer is the panel's. With no run going on, they begin one. Otherwise they answer the run's first open question that is not for a detail, or they steer the run. A question for a detail is answered in its own field. A decision is answered by its buttons. A view whose composer serves as a question's field, as Full Agent's does for a detail, sends an `Answer` itself.
+- **Private questions.** One change came from Full Agent: typed words never answer a private question that has no name in the vault, since the run would read them. The person enters such a value on the page and continues.
 
 **H2 The conductor into the harness (L).**
 
