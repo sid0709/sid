@@ -430,6 +430,16 @@ and did not mean to change what a run does: the numbers should hold, and a chang
 
 *Done when:* the harness's Chromium tests pass with the real script, the desktop's `browser/` is the CEF `Page` and nothing else, and the map-only looks and the step times are unchanged.
 
+H3 is done in steps, each leaving the app working:
+
+| Step | What | State |
+|---|---|---|
+| H3.1 | One page script: `page.js` and its tests move into the harness (`see/page.js`, `sid_harness::page::SCRIPT`), and the CEF engine runs the harness's copy. Its snapshot was already the harness's `Observation` | next |
+| H3.2 | The `Page` port (§3.3) in the harness, with the site tool's page script (`site_call.js`). The desktop implements it on CEF, over the requests `TabBrowser` sends today | |
+| H3.3 | The look in the harness over `Page`: the map, the picture, the survey, the waits for a page that loads | |
+| H3.4 | The actions in the harness over `Page`: clicks, typing, scrolling, choosing, pasting, files, the research pages and the run's tabs; real input where the port has it, else script events or the person (iOS) | |
+| H3.5 | The harness's test browser is a `Page` on Playwright, running the real script; the Chromium tests pass with it; the runs are measured | |
+
 **H4 The phones (L, iOS first).**
 
 - mobile-bridge exposes `MissionHost`.
