@@ -84,7 +84,8 @@ impl Run {
         let kit = Kit::default();
         let mut options = run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
         options.unattended = Some(unattended);
-        let (tools, catalog) = super::tools::Tools::catalog(None)?;
+        let (events, events_rx) = mpsc::channel();
+        let (tools, catalog) = super::tools::toolbox(None, &events)?;
         let runs = hub.runs_folder();
         let prepared = conduct::prepare_folder(&runs, prompt)?;
         let folder = prepared.1.clone();
@@ -98,7 +99,6 @@ impl Run {
             grants: None,
             files: kit.run.resources.clone(),
         };
-        let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
         let lines = conduct::Lines {

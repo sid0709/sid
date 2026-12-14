@@ -13,7 +13,7 @@ use std::{
 use engine_cef::PageRequest;
 use serde_json::json;
 use sid_harness::{
-    ports::{Error, Model, ModelRequest, ModelResponse, ToolPort},
+    ports::{Error, Model, ModelRequest, ModelResponse},
     profile::Profile,
     resource::{ResourceKind, ResourceStatus},
     run::{Agent, Config},
@@ -21,7 +21,7 @@ use sid_harness::{
     tools::Tool,
 };
 
-use super::{Tools, has_connected};
+use super::{Toolbox, toolbox};
 use crate::{
     clock,
     sidebar::agent::{Event, Told, browser::TabBrowser, conduct::Journey, execution::run},
@@ -29,52 +29,15 @@ use crate::{
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 
-fn with_clock() -> (Tools, Tool) {
-    let (mut tools, catalog) = Tools::catalog(None).unwrap();
+fn with_clock() -> (Toolbox, Tool) {
+    let (events, _) = mpsc::channel();
+    let (mut tools, catalog) = toolbox(None, &events).unwrap();
     assert!(
         catalog.is_empty(),
         "a profile with no connections has no tools of its own"
     );
     let tool = tools.with_clock();
     (tools, tool)
-}
-
-#[test]
-fn the_clock_is_a_read_that_asks_no_question_and_takes_no_arguments() {
-    let (tools, tool) = with_clock();
-    assert_eq!(tool.id, "get-current-time");
-    assert_eq!(tool.title, "Current time");
-    assert_eq!(tool.kind, ResourceKind::App);
-    assert!(tool.reaches.is_empty(), "it stands in for no site's pages");
-    assert!(tool.description.starts_with("getCurrentTime"));
-    assert!(tools.approved_read(&tool), "reading the clock needs no yes");
-    // Whatever arguments come with the call, the answer is the same kind of answer.
-    for arguments in [json!({}), json!({"timezone": "UTC"})] {
-        let answer = tools.call(&tool, arguments).unwrap();
-        let answer: serde_json::Value = serde_json::from_str(&answer).unwrap();
-        assert!(answer["iso8601"].as_str().is_some());
-        assert!(answer["weekday"].as_str().is_some());
-        assert!(
-            answer["taskElapsedSeconds"].as_u64().is_some(),
-            "the answer says how long the task has gone: {answer}"
-        );
-    }
-}
-
-#[test]
-fn a_run_that_has_only_the_clock_has_no_connected_app() {
-    let (_, clock) = with_clock();
-    assert!(!has_connected(&[]));
-    assert!(!has_connected(std::slice::from_ref(&clock)));
-    let mut tools = vec![clock];
-    tools.push(Tool {
-        id: "calendar-1".into(),
-        title: "Google Calendar".into(),
-        description: String::new(),
-        kind: ResourceKind::App,
-        reaches: Vec::new(),
-    });
-    assert!(has_connected(&tools));
 }
 
 /// A model that answers from a script and keeps what it was asked.

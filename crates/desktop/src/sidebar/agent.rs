@@ -417,7 +417,7 @@ pub(crate) fn resource_catalog(
 ) -> Vec<agent_home::ResourceInfo> {
     use sid_harness::resource::{ResourceKey, ResourceKind};
 
-    let tools = tools::Tools::catalog(store).map_or_else(|_| Vec::new(), |(_, catalog)| catalog);
+    let tools = tools::catalog(store).unwrap_or_default();
     let tools = tools.into_iter().map(|tool| agent_home::ResourceInfo {
         key: ResourceKey {
             kind: tool.kind,
@@ -455,15 +455,15 @@ fn job(
     let options = options::run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
     // A window that keeps nothing keeps no yes either.
     let grants = store.is_some().then(|| hub.root().join("grants.json"));
-    let (mut tools, mut catalog) = tools::Tools::catalog(store)?;
+    let (mut tools, mut catalog) = tools::toolbox(store, events)?;
     // The computer's clock is a tool of every run: the date and the time of day are read from it,
     // not guessed.
     let clock = tools.with_clock();
     catalog.push(clock);
     // The site of the page in view, through its own requests, whatever the site (`tools::site`).
-    catalog.extend(tools.with_site(events.clone()));
+    catalog.extend(tools.with_site());
     // The person's history and bookmarks, from the window (`tools::browser_data`).
-    catalog.extend(tools.with_browser(events.clone()));
+    catalog.extend(tools.with_browser());
     Ok(conduct::Job {
         goal,
         chat,

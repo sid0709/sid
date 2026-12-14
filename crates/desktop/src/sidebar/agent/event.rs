@@ -7,6 +7,7 @@ use std::time::Duration;
 use browser_core::{NavigationCommand, TabId};
 use engine_cef::{PageReply, PageRequest};
 use serde_json::Value;
+pub(crate) use sid_harness::conduct::toolbox::DataAsk;
 use sid_harness::{
     action::Kind,
     mission::{Teller, Told},
@@ -96,18 +97,6 @@ pub(crate) fn teller(events: &Sender<Event>) -> Teller {
         }
         let _ = events.send(Event::Told(told));
     })
-}
-
-/// What a run's tool asks of the browser's own data.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum DataAsk {
-    /// The visits whose title or address hold all these words (the latest when there are none),
-    /// the newest first.
-    History(String),
-    /// The bookmarks whose title, address or folder hold all these words (all when none).
-    Bookmarks(String),
-    /// Bookmarks a web page.
-    AddBookmark { title: String, url: String },
 }
 
 /// How long the sidebar is given to say what the run's tab shows (`Event::TabState`): it answers from its own tab strip, at once.
