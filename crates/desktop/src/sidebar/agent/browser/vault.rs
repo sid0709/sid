@@ -81,7 +81,7 @@ impl TabBrowser {
 
     /// File pickers are held back while the run acts, so that none opens in front of the person.
     pub(super) fn hold_pickers(&mut self) {
-        if self.ready && self.port.files(FileAsk::Hold(true)).is_ok() {
+        if self.look.ready() && self.port.files(FileAsk::Hold(true)).is_ok() {
             self.holding = true;
         }
     }

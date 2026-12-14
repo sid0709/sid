@@ -2,8 +2,6 @@ mod port;
 #[cfg(test)]
 mod tests;
 
-use crate::locale::phrase;
-
 use super::*;
 
 impl TabBrowser {
@@ -14,16 +12,7 @@ impl TabBrowser {
         absolute: bool,
         id: Option<u32>,
     ) -> Result<(), String> {
-        if !x.is_finite() || !y.is_finite() {
-            return Err("The requested scroll position is invalid.".into());
-        }
-        let result = self
-            .port
-            .script(PageId::Run, "scroll", json!([x, y, absolute, id]))?;
-        if result.as_bool() != Some(true) {
-            return Err("The scroll target is no longer on the page.".into());
-        }
-        Ok(())
+        sid_harness::browse::scroll(&self.port, x, y, absolute, id)
     }
 
     fn mouse(
@@ -61,8 +50,8 @@ impl TabBrowser {
 
     fn in_viewport(&self, x: f64, y: f64) -> Result<(f64, f64), String> {
         let viewport = self
-            .observation
-            .as_ref()
+            .look
+            .observation()
             .map(|(_, viewport)| *viewport)
             .unwrap_or_default();
         if (0.0..f64::from(viewport.width)).contains(&x)
@@ -144,7 +133,7 @@ impl TabBrowser {
             self.hide_cursor();
             let result = self.port.tab(&action.kind)?;
             if result["switched"].as_bool() == Some(true) {
-                self.reset_page();
+                self.look.reset_page();
             }
             return Ok(String::new());
         }
@@ -159,26 +148,26 @@ impl TabBrowser {
                     .filter(|url| url != NEW_TAB)
                     .ok_or_else(|| "Sid can navigate to HTTP and HTTPS addresses.".to_owned())?;
                 if self
-                    .observation
-                    .as_ref()
+                    .look
+                    .observation()
                     .is_some_and(|(current, _)| *current == url)
                 {
                     return Ok(String::new());
                 }
                 self.port.navigate(Navigation::Load(url))?;
-                self.waiting_for_document = true;
+                self.look.navigated();
                 self.wait(Duration::from_millis(450))?;
                 return Ok(String::new());
             }
             Kind::Back => {
                 self.port.navigate(Navigation::Back)?;
-                self.waiting_for_document = true;
+                self.look.navigated();
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
             }
             Kind::Forward => {
                 self.port.navigate(Navigation::Forward)?;
-                self.waiting_for_document = true;
+                self.look.navigated();
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
             }
@@ -186,7 +175,7 @@ impl TabBrowser {
                 self.port.navigate(Navigation::Reload {
                     ignore_cache: *hard,
                 })?;
-                self.waiting_for_document = true;
+                self.look.navigated();
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
             }
@@ -227,25 +216,25 @@ impl TabBrowser {
                 url.query_pairs_mut().append_pair("q", query);
                 let url = url.to_string();
                 if self
-                    .observation
-                    .as_ref()
+                    .look
+                    .observation()
                     .is_some_and(|(current, _)| *current == url)
                 {
                     return Ok(String::new());
                 }
                 self.port.navigate(Navigation::Load(url))?;
-                self.waiting_for_document = true;
+                self.look.navigated();
                 self.wait(Duration::from_millis(450))?;
                 return Ok("Opened the search results in this tab.".into());
             }
             _ => {}
         }
-        self.ready_to_act()?;
+        self.look.ready_to_act()?;
         let state = self.measured()?;
         if action.point().is_some()
             && action.target.is_none()
             && action.scroll_to.is_none()
-            && let Some((_, viewport)) = self.observation.as_ref()
+            && let Some((_, viewport)) = self.look.observation()
             && let Ok(current) = serde_json::from_value::<Viewport>(state["viewport"].clone())
             && ((current.scroll_y - viewport.scroll_y).abs() > 2.
                 || (current.scroll_x - viewport.scroll_x).abs() > 2.)

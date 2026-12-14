@@ -67,8 +67,8 @@ impl TabBrowser {
             return Ok(None);
         };
         let page = self
-            .observation
-            .as_ref()
+            .look
+            .observation()
             .map(|(url, _)| url.clone())
             .unwrap_or_default();
         let Some(verdict) = judge_action(action, &page, &gate.sites) else {
@@ -83,7 +83,7 @@ impl TabBrowser {
                     // document, and check its browser-owned loader before using its controls.
                     self.check()?;
                     let current = self.port.frame_tree().is_ok_and(|frame| {
-                        approved_document_is_current(&frame, self.last_document.as_ref())
+                        approved_document_is_current(&frame, self.look.document())
                     });
                     Ok((!current).then(|| {
                         crate::locale::t("The page changed while Sid was waiting for approval.")
@@ -116,7 +116,7 @@ impl TabBrowser {
             .map_err(|_| "The browser window closed.".to_owned())?;
         let mut deadline = Instant::now() + APPROVAL_WAIT;
         loop {
-            deadline += self.port.wait_for_unpause()?;
+            deadline += self.port.pace().wait_for_unpause()?;
             match answer.recv_timeout(Duration::from_millis(100)) {
                 Ok(true) => return Ok(Decision::Allow),
                 Ok(false) => return Ok(Decision::Skip),

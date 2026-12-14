@@ -42,6 +42,6 @@ impl RunBrowser for TabBrowser {
     }
 
     fn focus_survey(&mut self, focus: Vec<f64>) {
-        self.survey_focus = focus;
+        self.look.focus_survey(focus);
     }
 }

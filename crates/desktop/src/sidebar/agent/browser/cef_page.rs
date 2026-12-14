@@ -1,16 +1,16 @@
 //! The run's tab on Chromium as the harness's page (`sid_harness::browse::Page`, docs/agent-core.md
 //! H3.2): each ask is the request the window answers on CEF (`PageRequest`, `Event`), with the
-//! waits and the stop the run's browser had. What a look and an action make of the answers is
-//! the browser's (`TabBrowser`), and the harness's next.
+//! waits and the stop the run's browser had (the harness's `Pace`). What a look makes of the
+//! answers is the harness's (`sid_harness::browse::Look`), and what an action makes of them the
+//! browser's (`TabBrowser`) until the actions move there too (H3.4).
 
 use std::{
     collections::HashMap,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::AtomicBool,
         mpsc::{self, RecvTimeoutError, Sender},
     },
-    thread,
     time::{Duration, Instant},
 };
 
@@ -20,8 +20,8 @@ use serde_json::{Value, json};
 use sid_harness::{
     action::Kind,
     browse::{
-        FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Page, PageError,
-        PageId, SessionFetch,
+        FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Pace, Page,
+        PageError, PageId, SessionFetch,
     },
 };
 
@@ -39,9 +39,9 @@ const FETCH_WAIT: Duration = Duration::from_secs(45);
 /// The run's tab, and the pages it reads out of sight, as the window answers for them.
 pub(super) struct CefPage {
     events: Sender<Event>,
-    cancelled: Arc<AtomicBool>,
-    /// What holds a scheduled run's browser while its owner is asked.
-    paused: Option<Arc<AtomicBool>>,
+    /// The run's stop, and what holds a scheduled run's browser while its owner is asked: each
+    /// wait for an answer goes by it.
+    pace: Pace,
     /// The isolated world the page script runs in, on each page: made afresh at each look.
     worlds: Mutex<HashMap<PageId, i64>>,
     /// The main frame each page showed last, which its world is made in.
@@ -52,38 +52,24 @@ impl CefPage {
     pub(super) fn new(events: Sender<Event>, cancelled: Arc<AtomicBool>) -> Self {
         Self {
             events,
-            cancelled,
-            paused: None,
+            pace: Pace::new(cancelled),
             worlds: Mutex::default(),
             frames: Mutex::default(),
         }
     }
 
     pub(super) fn with_pause(mut self, paused: Option<Arc<AtomicBool>>) -> Self {
-        self.paused = paused;
+        self.pace = self.pace.with_pause(paused);
         self
+    }
+
+    /// The run's pace: stopped, or held while a scheduled run's owner is asked.
+    pub(super) fn pace(&self) -> &Pace {
+        &self.pace
     }
 
     pub(super) fn event(&self, event: Event) {
         let _ = self.events.send(event);
-    }
-
-    /// Whether the run may go on: stopped, or held while a scheduled run's owner is asked.
-    pub(super) fn wait_for_unpause(&self) -> Result<Duration, String> {
-        let started = Instant::now();
-        loop {
-            if self.cancelled.load(Ordering::Acquire) {
-                return Err("Stopped.".into());
-            }
-            if self
-                .paused
-                .as_ref()
-                .is_none_or(|paused| !paused.load(Ordering::Acquire))
-            {
-                return Ok(started.elapsed());
-            }
-            thread::sleep(Duration::from_millis(40));
-        }
     }
 
     fn call(&self, send: impl FnOnce(Sender<PageReply>) -> Event) -> PageReply {
@@ -93,14 +79,14 @@ impl CefPage {
     /// [`Self::call`], waiting up to `wait` for the answer: a request over the network takes longer
     /// than a page.
     fn call_for(&self, send: impl FnOnce(Sender<PageReply>) -> Event, wait: Duration) -> PageReply {
-        self.wait_for_unpause()?;
+        self.pace.wait_for_unpause()?;
         let (reply, result) = mpsc::channel();
         self.events
             .send(send(reply))
             .map_err(|_| "The browser window closed.".to_owned())?;
         let mut deadline = Instant::now() + wait;
         loop {
-            deadline += self.wait_for_unpause()?;
+            deadline += self.pace.wait_for_unpause()?;
             match result.recv_timeout(Duration::from_millis(40)) {
                 Ok(result) => return result,
                 Err(RecvTimeoutError::Timeout) if Instant::now() < deadline => {}

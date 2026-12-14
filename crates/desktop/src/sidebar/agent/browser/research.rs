@@ -116,13 +116,18 @@ mod tests {
         let worker = thread::spawn(move || {
             let mut browser =
                 TabBrowser::new(send, Arc::new(AtomicBool::new(false))).with_tabs(true);
-            browser.observation =
-                Some(("https://writer.example/draft".into(), Viewport::default()));
+            browser
+                .look
+                .saw("https://writer.example/draft".into(), Viewport::default());
             let result = browser.read_pages(&[
                 "https://first.example/".into(),
                 "https://second.example/".into(),
             ]);
-            (result, browser.pages_read, browser.observation)
+            (
+                result,
+                browser.pages_read,
+                browser.look.observation().cloned(),
+            )
         });
         let wait = || events.recv_timeout(Duration::from_secs(3)).unwrap();
         let Event::OpenResearch(urls, opened) = wait() else {
