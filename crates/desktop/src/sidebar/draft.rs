@@ -10,7 +10,9 @@ use crate::{
     window::BrowserWindow,
 };
 
-use super::{Entry, Sidebar, agent::DraftNote, copy::copy_button, words::Words};
+use sid_harness::mission::DraftNote;
+
+use super::{Entry, Sidebar, copy::copy_button, words::Words};
 
 #[derive(Clone)]
 pub(super) struct Draft {
@@ -51,22 +53,23 @@ impl State {
 }
 
 impl Sidebar {
-    pub(super) fn show_draft(&mut self, note: DraftNote) {
+    /// Shows the note of a web search's draft, as its mission's change carries it.
+    pub(super) fn show_draft(&mut self, note: &DraftNote) {
         let shown = self
             .transcript
             .iter()
             .rposition(|entry| matches!(entry, Entry::Draft(draft) if draft.state.open()));
         let draft = match note {
-            DraftNote::Writing(answer) => Draft {
-                answer,
+            DraftNote::Writing { answer } => Draft {
+                answer: answer.clone(),
                 url: String::new(),
                 title: String::new(),
                 state: State::Writing,
             },
             DraftNote::Checking { answer, url, title } => Draft {
-                answer,
-                url,
-                title,
+                answer: answer.clone(),
+                url: url.clone(),
+                title: title.clone(),
                 state: State::Checking,
             },
             DraftNote::Withdrawn => {
@@ -79,7 +82,7 @@ impl Sidebar {
                 if let Some(index) = shown
                     && let Entry::Draft(draft) = &mut self.transcript[index]
                 {
-                    draft.state = if checked {
+                    draft.state = if *checked {
                         State::Confirmed
                     } else {
                         State::Unconfirmed

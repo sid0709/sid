@@ -8,7 +8,7 @@ use gpui::{Context, Entity};
 use memory_vault::asks::{self, Answered, Reply};
 use sid_harness::mission::{
     AskAnswer, AskId, Change, DetailReply, DraftNote as Drafting, Effects, Intent, KeptDetail,
-    KeptFact, MissionVault, Refusal, RunCommand, Source,
+    KeptFact, MissionVault, Refusal, RunCommand, Source, intend,
 };
 
 use super::{
@@ -34,11 +34,29 @@ pub(super) struct Acted {
 impl BrowserWindow {
     /// Records what the run of the chat on screen said as a change of its mission. Requests of the window (tabs,
     /// pages, browser data) are no change of the mission.
-    pub(super) fn record_run_event(&mut self, event: &Event) {
-        if let Some(change) = self.change_of(event) {
-            let mission = self.sidebar.mission.clone();
-            self.sidebar.missions.record(&mission, change);
+    pub(super) fn record_run_event(&mut self, event: &Event) -> Option<Change> {
+        let change = self.change_of(event)?;
+        self.record_change(change)
+    }
+
+    /// Records a change of the mission of the chat on screen, and gives it back to be shown.
+    pub(super) fn record_change(&mut self, change: Change) -> Option<Change> {
+        let mission = self.sidebar.mission.clone();
+        self.sidebar
+            .missions
+            .record(&mission, change)
+            .map(|event| event.change)
+    }
+
+    /// Shows a change of the chat's mission in both views: in the panel's chat always, and in the
+    /// Full Agent when the chat is its mission. Every change is shown this way: what the run said,
+    /// what the person did in either view, and the beginning of a run.
+    pub(super) fn show_change(&mut self, change: &Change, cx: &mut Context<Self>) {
+        self.show_in_panel(change, cx);
+        if self.shows_in_full_agent() {
+            self.show_in_full_agent(change, cx);
         }
+        cx.notify();
     }
 
     fn change_of(&self, event: &Event) -> Option<Change> {
@@ -113,13 +131,28 @@ impl BrowserWindow {
             note: None,
         };
         let mission = self.sidebar.mission.clone();
-        let effects = self
-            .sidebar
-            .missions
-            .intend(&mission, intent, &mut kept)
-            .unwrap_or_default();
+        let effects = match self.sidebar.missions.snapshot(&mission) {
+            Some(snapshot) => intend(snapshot, intent, &mut kept),
+            None => Effects::default(),
+        };
         let vault_note = kept.note;
-        self.show_effects(&effects, cx);
+        for change in effects.changes.iter().cloned() {
+            if let Some(change) = self.record_change(change) {
+                self.show_change(&change, cx);
+            }
+        }
+        let note = match &effects.refused {
+            Some(Refusal::UseDecision) => {
+                Some(t("Use the approval buttons to answer Sid’s request."))
+            }
+            Some(Refusal::EnterOnPage) => Some(t(
+                "Enter this private value on the page itself, then choose Continue.",
+            )),
+            _ => None,
+        };
+        if let Some(note) = note {
+            self.sidebar.append(Entry::Activity(note.into()));
+        }
         if let (Some(Refusal::Vault { .. }), Some(ask), Some(note)) =
             (&effects.refused, &asked, vault_note)
         {
@@ -145,46 +178,6 @@ impl BrowserWindow {
             vault_note,
             began,
         }
-    }
-
-    /// Shows in the panel's lines and cards what an intent changed, as the panel showed it before.
-    fn show_effects(&mut self, effects: &Effects, cx: &mut Context<Self>) {
-        for change in &effects.changes {
-            match change {
-                Change::Said { text } => {
-                    self.sidebar.append(Entry::User(text.clone()));
-                    self.sidebar.told();
-                }
-                Change::Answered { ask, said, card } => {
-                    self.sidebar
-                        .questions
-                        .retain(|question| question.id != ask.id);
-                    self.sidebar.ask_answered(ask, card);
-                    self.sidebar.append(Entry::User(shown_said(said)));
-                    self.sidebar.told();
-                }
-                Change::Skipped { ask } => self.sidebar.ask_skipped(ask),
-                Change::FactAnswered {
-                    question, saved, ..
-                } => self.sidebar.fact_pressed(question, saved),
-                Change::Kept { offer, kept } => self.sidebar.offer_kept(offer, *kept),
-                Change::Resumed => self.sidebar.told(),
-                _ => {}
-            }
-        }
-        let note = match &effects.refused {
-            Some(Refusal::UseDecision) => {
-                Some(t("Use the approval buttons to answer Sid’s request."))
-            }
-            Some(Refusal::EnterOnPage) => Some(t(
-                "Enter this private value on the page itself, then choose Continue.",
-            )),
-            _ => None,
-        };
-        if let Some(note) = note {
-            self.sidebar.append(Entry::Activity(note.into()));
-        }
-        cx.notify();
     }
 }
 

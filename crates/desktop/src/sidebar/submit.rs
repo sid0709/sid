@@ -130,34 +130,29 @@ impl BrowserWindow {
             Ok(mut run) => {
                 // The tabs the run works in show as a group of their own while it works.
                 run.group_tabs(&mut self.tabs);
-                self.sidebar.append(Entry::User(text.clone()));
-                let mut steps = Vec::new();
+                let mut changes = vec![sid_harness::mission::Change::Begun { goal: text }];
                 if let Some(context) = context {
-                    steps.push(crate::locale::phrase(
+                    let text = crate::locale::phrase(
                         if context.count == 1 {
                             "Reading {} tab given as reference"
                         } else {
                             "Reading {} tabs given as reference"
                         },
                         &[&context.count],
-                    ));
+                    );
+                    changes.push(sid_harness::mission::Change::Step { text });
                 }
-                steps.push(crate::locale::t("Looking at the current tab").to_owned());
-                for step in &steps {
-                    self.sidebar.append(Entry::Activity(step.clone()));
-                }
+                let text = crate::locale::t("Looking at the current tab").to_owned();
+                changes.push(sid_harness::mission::Change::Step { text });
                 self.sidebar.runs += 1;
                 self.sidebar.run = Some(run);
                 self.sidebar.begin_task();
-                // The run begins in the chat's mission too, with the person's words and its first lines.
-                let mission = self.sidebar.mission.clone();
-                self.sidebar
-                    .missions
-                    .record(&mission, sid_harness::mission::Change::Begun { goal: text });
-                for text in steps {
-                    self.sidebar
-                        .missions
-                        .record(&mission, sid_harness::mission::Change::Step { text });
+                // The run begins in the chat's mission, with the person's words and its first
+                // lines, and both views show it from there (`show_change`).
+                for change in changes {
+                    if let Some(change) = self.record_change(change) {
+                        self.show_change(&change, cx);
+                    }
                 }
                 true
             }

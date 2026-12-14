@@ -143,6 +143,8 @@ pub(crate) struct Sidebar {
     holding: bool,
     /// The missions of the window's chats, one each (`mission.rs`).
     missions: MissionHost,
+    /// The images of the pictures runs made, by the file a mission's change names.
+    pictures: std::collections::HashMap<std::path::PathBuf, std::sync::Arc<gpui::RenderImage>>,
     /// The mission of the chat on screen.
     mission: String,
 }
@@ -188,6 +190,7 @@ impl Sidebar {
             parked: Vec::new(),
             holding: false,
             missions,
+            pictures: Default::default(),
             mission,
         }
     }
@@ -396,6 +399,12 @@ impl Sidebar {
         if let Some(run) = self.run.take() {
             run.cleanup(engine, tabs);
         }
+        self.end_run();
+    }
+
+    /// What the end of a run leaves in the chat on screen: no question open, no wait, no status
+    /// and no draft being checked.
+    fn end_run(&mut self) {
         self.waiting = false;
         self.status = None;
         self.awaiting = false;

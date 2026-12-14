@@ -173,6 +173,34 @@ impl AgentHome {
         cx.notify();
     }
 
+    /// The question `id` of the mission was answered or skipped in the other view of the same
+    /// mission (the panel): its card closes, with what the person is shown to have said when they
+    /// answered. Nothing when it is no longer open here, as after an answer given here.
+    pub fn live_question_closed(&mut self, id: &str, said: Option<String>, cx: &mut Context<Self>) {
+        let Some(active) = self.live.as_mut().and_then(|live| live.active.as_mut()) else {
+            return;
+        };
+        let Some(index) = active
+            .questions
+            .iter()
+            .position(|(_, question)| question.id == id)
+        else {
+            return;
+        };
+        let (message, _) = active.questions.remove(index);
+        let mission = active.id;
+        self.close_prompt(message, said.clone());
+        if let Some(said) = said {
+            self.push_user(said);
+        }
+        if let Some(found) = self.missions.iter_mut().find(|found| found.id == mission) {
+            found.status = MissionStatus::Running;
+        }
+        self.set_sid(SidClip::Think, "Analyzing".into(), " · continuing".into());
+        self.mask_for_question(cx);
+        cx.notify();
+    }
+
     /// What is typed is hidden while it answers a question for a detail kept private.
     pub(super) fn mask_for_question(&mut self, cx: &mut Context<Self>) {
         let private = self

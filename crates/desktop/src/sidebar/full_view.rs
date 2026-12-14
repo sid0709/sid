@@ -11,14 +11,11 @@ use browser_core::NEW_TAB;
 use gpui::{Context, Window};
 use memory_vault::asks;
 use sid_harness::{
-    mission::{AskKind, Change, Intent, OfferState},
+    mission::{AskKind, Change, DraftNote, Intent, OfferState},
     run::Question,
 };
 
-use super::{
-    agent::{DraftNote, Event},
-    mission::{live_intent, shown_said},
-};
+use super::mission::{live_intent, shown_said};
 use crate::{agent_settings::AgentHub, locale::t, window::BrowserWindow};
 
 impl BrowserWindow {
@@ -114,24 +111,12 @@ impl BrowserWindow {
         let Some(home) = self.agent.clone() else {
             return;
         };
-        if let Some(message) = card {
-            let said = acted
-                .effects
-                .changes
-                .iter()
-                .find_map(|change| match change {
-                    Change::Answered { said, .. } => Some(shown_said(said)),
-                    _ => None,
-                });
-            match (said, acted.vault_note) {
-                (Some(said), _) => {
-                    home.update(cx, |home, cx| home.live_detail_answered(message, said, cx))
-                }
-                (None, Some(note)) => {
-                    home.update(cx, |home, cx| home.live_note(t(note).into(), cx))
-                }
-                (None, None) => {}
-            }
+        // The detail's card closed when its answer was shown (`show_in_full_agent`). When the
+        // vault could not keep it, the card stays open and says why.
+        if card.is_some()
+            && let Some(note) = acted.vault_note
+        {
+            home.update(cx, |home, cx| home.live_note(t(note).into(), cx));
         }
         // What the vault kept of a Yes or No.
         if let Some(saved) = acted.effects.note.filter(|saved| !saved.is_empty()) {
@@ -185,7 +170,7 @@ impl BrowserWindow {
         cx.notify();
     }
 
-    fn focus_full_prompt(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn focus_full_prompt(&self, window: &mut Window, cx: &mut Context<Self>) {
         if self.full_agent
             && let Some(home) = &self.agent
         {
@@ -204,45 +189,47 @@ impl BrowserWindow {
         }
     }
 
-    /// Shows in the Full Agent what the mission's run said, after the panel's pump heard it. What
-    /// the window does for a run (its tabs, its pages, the person's browser data) is done once, by
-    /// the pump.
-    pub(super) fn show_in_full_agent(
-        &mut self,
-        event: &Event,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// Shows a change of its mission in the Full Agent, as the panel shows it in its chat
+    /// (`events.rs`): both draw the same changes. The person's own words in the Full Agent are
+    /// already on its screen; a question answered or skipped in the panel closes here too.
+    pub(super) fn show_in_full_agent(&mut self, change: &Change, cx: &mut Context<Self>) {
         let Some(home) = self.agent.clone() else {
             return;
         };
-        match event {
-            Event::Progress(text) | Event::Action(text) => {
+        match change {
+            Change::Step { text } | Change::Note { text, .. } => {
                 home.update(cx, |home, cx| home.live_progress(text.clone(), cx));
             }
-            Event::Note(note) => {
-                home.update(cx, |home, cx| home.live_progress(note.text.clone(), cx));
-            }
-            Event::Draft(DraftNote::Checking { answer, .. }) => {
+            Change::Draft {
+                note: DraftNote::Checking { answer, .. },
+            } => {
                 let text =
                     format!("A web search drafted an answer, being checked on the page: {answer}");
                 home.update(cx, |home, cx| home.live_progress(text, cx));
             }
-            Event::Resources(events) => {
+            Change::Resources { events } => {
                 home.update(cx, |home, cx| home.live_resources(events.clone(), cx));
             }
-            Event::Plan(plan) => home.update(cx, |home, cx| home.live_plan(plan.clone(), cx)),
-            Event::Question(question) => {
+            Change::Plan { plan } => home.update(cx, |home, cx| home.live_plan(plan.clone(), cx)),
+            Change::Asked { question } => {
                 let question = live_question(question);
                 home.update(cx, |home, cx| home.live_question(question, cx));
             }
-            Event::Paused(message) => {
+            Change::Handoff { message } => {
                 home.update(cx, |home, cx| home.live_paused(message.clone(), cx));
             }
-            Event::Awaiting(_) => home.update(cx, |home, cx| home.live_awaiting(cx)),
-            Event::Resumed => home.update(cx, |home, cx| home.live_resumed(cx)),
-            // A window with no vault keeps nothing, and is offered nothing to keep.
-            Event::Proposals(proposals) if self.keeps_vault() => {
+            Change::Awaiting { .. } => home.update(cx, |home, cx| home.live_awaiting(cx)),
+            Change::Resumed => home.update(cx, |home, cx| home.live_resumed(cx)),
+            Change::Answered { ask, said, .. } => {
+                let said = shown_said(said);
+                home.update(cx, |home, cx| {
+                    home.live_question_closed(&ask.id, Some(said), cx)
+                });
+            }
+            Change::Skipped { ask } => {
+                home.update(cx, |home, cx| home.live_question_closed(&ask.id, None, cx));
+            }
+            Change::Offered { proposals } => {
                 let headline = asks::offer(proposals.len());
                 let answers = proposals
                     .iter()
@@ -250,21 +237,34 @@ impl BrowserWindow {
                     .collect();
                 home.update(cx, |home, cx| home.live_offer(headline, answers, cx));
             }
-            Event::Fact(question) => {
+            Change::Fact { question } => {
                 let kept = self.keeps_vault();
                 home.update(cx, |home, cx| home.live_fact(question.clone(), kept, cx));
             }
-            Event::Picture(picture) => {
-                let (image, path) = (picture.image.clone(), picture.path.clone());
-                home.update(cx, |home, cx| home.live_picture(image, path, cx));
+            Change::Picture { path } => {
+                if let Some(image) = self.sidebar.pictures.get(path).cloned() {
+                    let path = path.clone();
+                    home.update(cx, |home, cx| home.live_picture(image, path, cx));
+                }
             }
-            Event::Finished(result) => {
-                self.end_full_mission(result.clone(), cx);
-                self.focus_full_prompt(window, cx);
+            Change::Finished { answered, text, .. } => {
+                let result = if *answered {
+                    Ok(text.clone())
+                } else {
+                    Err(text.clone())
+                };
+                self.end_full_mission(result, cx);
             }
-            // What only the panel draws (a slow call's status, the drafts, the sources), and what
-            // the pump does for every run.
-            _ => {}
+            // What only the panel draws (a slow call's status, the drafts being written, the
+            // sources), what the Full Agent shows as the person does it (a new run, their words,
+            // a yes-or-no, a kept answer), and a stop, which `stop_agent` tells it.
+            Change::Begun { .. }
+            | Change::Said { .. }
+            | Change::Status { .. }
+            | Change::Draft { .. }
+            | Change::Kept { .. }
+            | Change::FactAnswered { .. }
+            | Change::Stopped { .. } => {}
         }
     }
 }
