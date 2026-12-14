@@ -436,9 +436,11 @@ H3 is done in steps, each leaving the app working:
 |---|---|---|
 | H3.1 | One page script: `page.js` and its tests move into the harness (`see/page.js`, `sid_harness::page::SCRIPT`), and the CEF engine runs the harness's copy. Its snapshot was already the harness's `Observation` | done: `sid-harness` 2f417df, app 552cb69 (1.53.11) |
 | H3.2 | The `Page` port (§3.3) in the harness (`browse::Page`), with the site tool's page script (`site_call.js`, `toolbox::SITE_CALL`). The desktop implements it on CEF (`browser/cef_page.rs`), and `TabBrowser` asks its tab only through it; the CDP shapes (frame tree, world, a script's value, a file control's handle) stay in the implementation | done: `sid-harness` 81bdde5, app 2f03188 (1.57.1) and 862c039 (1.58.1) |
-| H3.3 | The look in the harness over `Page`: the map, the picture, the survey, the waits for a page that loads | next |
-| H3.4 | The actions in the harness over `Page`: clicks, typing, scrolling, choosing, pasting, files, the research pages and the run's tabs; real input where the port has it, else script events or the person (iOS) | |
+| H3.3 | The look in the harness over `Page` (`browse::Look`): the start page, the wait for a navigation's document, the map, the picture brought to the viewport's size, the survey, the browser's buttons, the time notes, the run's tabs and the twenty-second wait for a readable page; the run's stop and a scheduled run's hold (`browse::Pace`); which pages the run works on (`browse::web_address`). `TabBrowser` holds a `Look` and adds what only the app has (the pages read out of sight, the vault's secrets taken out); its actions use the look through `Look`'s methods until H3.4 | done: `sid-harness` a05b25e, app 643557b (1.58.2) |
+| H3.4 | The actions in the harness over `Page`: clicks, typing, scrolling, choosing, pasting, files, the research pages and the run's tabs; real input where the port has it, else script events or the person (iOS). The look's interim methods for the app's actions (`observation`, `saw`, `document`, `navigated`, `layout_revision`, `ready`) become the harness's own then | next |
 | H3.5 | The harness's test browser is a `Page` on Playwright, running the real script; the Chromium tests pass with it; the runs are measured | |
+
+Left from H3.3 for H4: the look's words still name the engine ("Chromium could not open the page", "Waiting for Chromium to commit the navigation" and two more). They are the keys of the app's translations, so they stay until the phone's words are written, when they become the browser's and the catalogs follow.
 
 **H4 The phones (L, iOS first).**
 
