@@ -39,6 +39,13 @@ impl Favicons {
         let (address, image) = self.0.get(&tab.id)?;
         same_site(address, &tab.address).then(|| image.clone())
     }
+
+    /// The icon kept under `id` while its page is on the site at `address`: for a page that is
+    /// no tab, such as a link's preview.
+    pub(super) fn of(&self, id: TabId, address: &str) -> Option<Arc<RenderImage>> {
+        let (site, image) = self.0.get(&id)?;
+        same_site(site, address).then(|| image.clone())
+    }
 }
 
 /// Whether two addresses are of the same site (scheme, host and port), which share an icon.

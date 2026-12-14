@@ -69,6 +69,7 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "No groups found" => "묶을 그룹을 찾을 수 없습니다",
         "The model found no tabs that belong together." => "모델이 함께 묶을 탭을 찾지 못했습니다.",
         "Could not move the tab" => "탭을 이동할 수 없습니다",
+        "Could not preview the link" => "링크를 미리 볼 수 없습니다",
         "Tab groups" => "탭 그룹",
         "Could not share this page" => "이 페이지를 공유할 수 없습니다",
         "Only web pages can be shared." => "웹 페이지에서만 공유할 수 있습니다.",

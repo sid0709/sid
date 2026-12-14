@@ -110,6 +110,10 @@ impl BrowserWindow {
             let Some(event) = self.web_app_event(event, cx) else {
                 continue;
             };
+            // What a link's preview tells is the preview's.
+            let Some(event) = self.link_preview_event(event, window, cx) else {
+                continue;
+            };
             match event {
                 EngineEvent::FindResult { tab, count, active } => {
                     self.find_result(tab, count, active, window, cx);
@@ -215,7 +219,7 @@ impl BrowserWindow {
                     self.forget_https_fallback(id, None);
                     self.forget_fill_offer(id, None);
                     self.media_tabs.remove(&id);
-                    self.forget_link_preview(id);
+                    self.forget_link_preview(id, window);
                     self.discard_tab_preview(id, window);
                     if self.change_tabs(|tabs| tabs.close(id)) {
                         self.ensure_tab(window, cx);
@@ -293,23 +297,32 @@ impl BrowserWindow {
             };
             crate::app::ask_anywhere::want(keys, Window::window_handle(window), cx);
         }
-        let hide_primary = self.full_agent
+        // A link's preview over the page is shown in place of the pages behind it.
+        let previewing = self.show_link_preview(window, cx);
+        let hide_primary = previewing
+            || self.full_agent
             || self.tab_overview.is_open()
             || self.private_lock.locked()
             || self.shows_start_page()
             || self.shows_renderer_exit_page();
         let shown = [
-            self.tabs
-                .active()
-                .filter(|_| !hide_primary)
-                .map(|tab| tab.id),
+            if previewing {
+                self.link_preview_page().map(|(page, _)| page)
+            } else {
+                self.tabs
+                    .active()
+                    .filter(|_| !hide_primary)
+                    .map(|tab| tab.id)
+            },
             self.visible_split_partner()
-                .filter(|_| !self.private_lock.locked()),
+                .filter(|_| !self.private_lock.locked() && !previewing),
         ];
         self.park_scheduled(window, &shown);
         self.park_parallel_runs(window, &shown);
         self.park_agent_runs(window, &shown);
-        if hide_primary {
+        if previewing {
+            // The preview's page is the page in front (`show_link_preview`).
+        } else if hide_primary {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
                 self.engine.hide_active();

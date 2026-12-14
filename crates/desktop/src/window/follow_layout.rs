@@ -45,8 +45,12 @@ impl BrowserWindow {
         }
     }
 
-    /// Where the last frame drew the page of `id`, which is on show.
+    /// Where the last frame drew the page of `id`, which is on show: in a link's preview, or in
+    /// the page area.
     fn shown_page_bounds(&self, id: TabId) -> Option<Viewport> {
+        if let Some((page, bounds)) = self.link_preview_page() {
+            return (page == id).then_some(bounds);
+        }
         self.viewport.bounds_for(id)
     }
 }

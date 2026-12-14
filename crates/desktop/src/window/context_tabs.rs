@@ -132,7 +132,9 @@ impl BrowserWindow {
     }
 
     pub(super) fn sync_split(&mut self, window: &Window) {
+        // A link's preview over the page hides both pages of a split view behind it.
         if !self.private_lock.locked()
+            && self.link_preview_page().is_none()
             && let (Some(id), Ok(parent)) = (
                 self.visible_split_partner(),
                 raw_window_handle::HasWindowHandle::window_handle(window),

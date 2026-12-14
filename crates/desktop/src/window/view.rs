@@ -327,7 +327,6 @@ impl BrowserWindow {
             .children(self.https_fallback_bar(palette, cx))
             .children(self.control_bar_shown(palette, cx))
             .children(self.fill_bar(palette, cx))
-            .children(self.link_preview_bar(palette, cx))
             .children(self.sign_in_bar(palette, cx))
             .children(self.received_tab_bar(palette, cx))
             .child(
@@ -340,7 +339,8 @@ impl BrowserWindow {
                     .min_h_0()
                     .flex()
                     .flex_col()
-                    .child(self.viewport.render(self, page_width, palette, window, cx)),
+                    .child(self.viewport.render(self, page_width, palette, window, cx))
+                    .children(self.link_preview_modal(palette, cx)),
             )
     }
 }
@@ -415,6 +415,8 @@ impl BrowserWindow {
                     // The tabs dragged stay where they were, and that was all Escape was for.
                 } else if view.popup.is_some() {
                     view.close_popup(window, cx);
+                } else if view.close_link_preview(window, cx) {
+                    // The link's preview closed, and that was all Escape was for.
                 } else if view.dismiss_peek(cx) {
                     // The flyout closed, and that was all Escape was for.
                 } else if view.hide_find() {

@@ -21,9 +21,9 @@ pub(super) fn page(snap: &PageSnapshot) -> String {
     let peek = card(&row(
         "Preview links by holding them",
         if cfg!(target_os = "macos") {
-            "Press and hold a link for a moment, or click it with Shift and Option, to see it beside the page without leaving it. Preview Link in a link’s menu does the same."
+            "Press and hold a link for a moment, or click it with Shift and Option, to see it in a preview over the page without leaving it. Preview Link in a link’s menu does the same."
         } else {
-            "Press and hold a link for a moment, or click it with Shift and Alt, to see it beside the page without leaving it. Preview Link in a link’s menu does the same."
+            "Press and hold a link for a moment, or click it with Shift and Alt, to see it in a preview over the page without leaving it. Preview Link in a link’s menu does the same."
         },
         &switch(
             "peek-links",

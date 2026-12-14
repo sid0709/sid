@@ -168,8 +168,8 @@ pub(crate) struct BrowserWindow {
     pub(crate) extension_bar: extensions::ExtensionBar,
     /// The extension whose popup is open under its button.
     pub(crate) extension_popup: Option<String>,
-    /// The tab that shows a link's preview beside the page.
-    link_preview: Option<TabId>,
+    /// A link's preview over the page, while it is open.
+    link_preview: Option<link_preview::LinkPreview>,
     pub(crate) rail: RailMotion,
     /// Whether the collapsed sidebar is opened over the page, and where the pointer is.
     pub(crate) peek: rail_peek::RailPeek,
