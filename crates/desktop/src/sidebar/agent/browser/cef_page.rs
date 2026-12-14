@@ -1,14 +1,12 @@
 //! The run's tab on Chromium as the harness's page (`sid_harness::browse::Page`, docs/agent-core.md
 //! H3.2): each ask is the request the window answers on CEF (`PageRequest`, `Event`), with the
-//! waits and the stop the run's browser had (the harness's `Pace`). What a look makes of the
-//! answers is the harness's (`sid_harness::browse::Look`), and what an action makes of them the
-//! browser's (`TabBrowser`) until the actions move there too (H3.4).
+//! waits and the stop of the run (the harness's `Pace`). What a look and an action make of the
+//! answers is the harness's (`sid_harness::browse::Tab`, H3.3 and H3.4).
 
 use std::{
     collections::HashMap,
     sync::{
-        Arc, Mutex,
-        atomic::AtomicBool,
+        Mutex,
         mpsc::{self, RecvTimeoutError, Sender},
     },
     time::{Duration, Instant},
@@ -49,18 +47,13 @@ pub(super) struct CefPage {
 }
 
 impl CefPage {
-    pub(super) fn new(events: Sender<Event>, cancelled: Arc<AtomicBool>) -> Self {
+    pub(super) fn new(events: Sender<Event>, pace: Pace) -> Self {
         Self {
             events,
-            pace: Pace::new(cancelled),
+            pace,
             worlds: Mutex::default(),
             frames: Mutex::default(),
         }
-    }
-
-    pub(super) fn with_pause(mut self, paused: Option<Arc<AtomicBool>>) -> Self {
-        self.pace = self.pace.with_pause(paused);
-        self
     }
 
     /// The run's pace: stopped, or held while a scheduled run's owner is asked.

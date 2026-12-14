@@ -1,6 +1,6 @@
 //! One request from the chat is carried out by the harness (`sid_harness::conduct`,
 //! docs/agent-core.md H2.4.4): the window answers it through its host (`host.rs`), its browser
-//! (`TabBrowser`) and its tools. What stays here is a question about something picked on a page,
+//! (`browser::tab_browser`) and its tools. What stays here is a question about something picked on a page,
 //! which reads the person's settings.
 
 use std::time::Instant;

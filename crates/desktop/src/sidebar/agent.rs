@@ -10,7 +10,6 @@ pub(crate) mod input;
 mod options;
 mod pictures;
 mod scheduled;
-mod search;
 mod sight;
 mod tabs;
 mod talk;

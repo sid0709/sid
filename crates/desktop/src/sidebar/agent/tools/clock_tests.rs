@@ -24,7 +24,7 @@ use sid_harness::{
 use super::{Toolbox, toolbox};
 use crate::{
     clock,
-    sidebar::agent::{Event, Told, browser::TabBrowser, conduct::Journey, execution::run},
+    sidebar::agent::{Event, Told, browser::tab_browser, conduct::Journey, execution::run},
 };
 
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -97,7 +97,8 @@ fn a_model_that_asks_for_the_time_is_given_it_without_a_question() {
             task.mode = Mode::Dom;
             task.tools.push(tool);
             let id = agent.start(task, Profile::default());
-            let mut browser = TabBrowser::new(events_tx, Arc::new(AtomicBool::new(false)));
+            let finished = events_tx.clone();
+            let mut browser = tab_browser(events_tx, Arc::new(AtomicBool::new(false)), None);
             let result = run(
                 &agent,
                 &id,
@@ -106,7 +107,7 @@ fn a_model_that_asks_for_the_time_is_given_it_without_a_question() {
                 &tools,
                 &mut Journey::default(),
             );
-            browser.event(Event::Finished(result));
+            let _ = finished.send(Event::Finished(result));
         })
     };
     let mut activity = Vec::new();

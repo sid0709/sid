@@ -1,5 +1,6 @@
 //! The window as a run's platform (`sid_harness::conduct::RunHost`, docs/agent-core.md H2.4.4):
-//! the page the person has open, the browser the run works in on Chromium (`TabBrowser`), and the
+//! the page the person has open, the browser the run works in on Chromium (`browser::tab_browser`,
+//! the harness's `Tab`), and the
 //! sites a scheduled task's browser is held to.
 
 use std::sync::{Arc, atomic::AtomicBool, mpsc::Sender};
@@ -8,7 +9,7 @@ use sid_harness::conduct::{RunBrowser, RunHost};
 
 use super::{
     Event,
-    browser::{Gate, TabBrowser},
+    browser::{Gate, tab_browser},
     tab_state,
 };
 use crate::vault::Kit;
@@ -35,11 +36,14 @@ impl RunHost for TabHost {
 
     fn browser(&self, tabs: bool, read_only: bool) -> Box<dyn RunBrowser> {
         Box::new(
-            TabBrowser::new(self.events.clone(), self.cancelled.clone())
-                .with_tabs(tabs)
-                .with_vault(self.kit.clone())
-                .reading_only(read_only)
-                .with_gate(self.gate.clone()),
+            tab_browser(
+                self.events.clone(),
+                self.cancelled.clone(),
+                self.gate.clone(),
+            )
+            .with_tabs(tabs)
+            .with_vault(self.kit.run.clone(), self.kit.secrets.clone())
+            .reading_only(read_only),
         )
     }
 

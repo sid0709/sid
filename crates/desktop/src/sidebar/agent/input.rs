@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 // The modifier names of a chord are the harness's (docs/agent-core.md H3.4).
-pub(super) use sid_harness::browse::modifiers;
+use sid_harness::browse::modifiers;
 
 pub(crate) fn key(chord: &str) -> Result<Value, String> {
     let (held, key) = chord.rsplit_once('+').unwrap_or(("", chord));

@@ -15,9 +15,12 @@ use std::{
 
 use browser_core::{Ask, Step, Verdict, web_address};
 use serde_json::Value;
-use sid_harness::action::{Action, Commit, Kind};
+use sid_harness::{
+    action::{Action, Commit, Kind},
+    browse::Judge,
+};
 
-use super::TabBrowser;
+use super::cef_page::CefPage;
 
 /// How long an action waits for the owner before the run ends: a forgotten question does not keep a
 /// page open for ever.
@@ -50,51 +53,18 @@ enum Decision {
     Skip,
 }
 
-impl TabBrowser {
-    /// The browser held to a gate.
-    pub(in super::super) fn with_gate(mut self, gate: Option<Gate>) -> Self {
-        self.port = self
-            .port
-            .with_pause(gate.as_ref().map(|gate| gate.paused.clone()));
-        self.gate = gate;
-        self
-    }
+/// A scheduled task's gate as the run's browser asks it (`sid_harness::browse::Judge`): the policy
+/// in `browser-core`, and the owner's answer on the window's channel. It asks the run's tab for the
+/// frame it approved itself (`window`).
+pub(super) struct Gated {
+    gate: Gate,
+    /// The run's tab as the window answers for it, at the run's pace.
+    window: CefPage,
+}
 
-    /// Whether the run may carry out `action`. `Ok(None)`: it may. `Ok(Some(error))`: it may not,
-    /// and the model is told `error`. `Err`: the run is over (stopped, or nobody answered).
-    pub(super) fn gate_action(&mut self, action: &Action) -> Result<Option<String>, String> {
-        let Some(gate) = self.gate.clone() else {
-            return Ok(None);
-        };
-        let page = self
-            .look
-            .observation()
-            .map(|(url, _)| url.clone())
-            .unwrap_or_default();
-        let Some(verdict) = judge_action(action, &page, &gate.sites) else {
-            return Ok(None);
-        };
-        match verdict {
-            Verdict::Allow => Ok(None),
-            Verdict::Refuse(why) => Ok(Some(why.message().to_owned())),
-            Verdict::Ask(ask) => match self.ask_owner(&gate, ask, describe(action), page)? {
-                Decision::Allow => {
-                    // The URL can stay the same through a reload. Approve the observed
-                    // document, and check its browser-owned loader before using its controls.
-                    self.check()?;
-                    let current = self.port.frame_tree().is_ok_and(|frame| {
-                        approved_document_is_current(&frame, self.look.document())
-                    });
-                    Ok((!current).then(|| {
-                        crate::locale::t("The page changed while Sid was waiting for approval.")
-                            .to_owned()
-                    }))
-                }
-                Decision::Skip => Ok(Some(
-                    "not run: the owner did not allow this action in the scheduled task".into(),
-                )),
-            },
-        }
+impl Gated {
+    pub(super) fn new(gate: Gate, window: CefPage) -> Self {
+        Self { gate, window }
     }
 
     /// Sends the owner a request and waits for the answer, looking for a stop meanwhile.
@@ -116,7 +86,7 @@ impl TabBrowser {
             .map_err(|_| "The browser window closed.".to_owned())?;
         let mut deadline = Instant::now() + APPROVAL_WAIT;
         loop {
-            deadline += self.port.pace().wait_for_unpause()?;
+            deadline += self.window.pace().wait_for_unpause()?;
             match answer.recv_timeout(Duration::from_millis(100)) {
                 Ok(true) => return Ok(Decision::Allow),
                 Ok(false) => return Ok(Decision::Skip),
@@ -125,6 +95,46 @@ impl TabBrowser {
                     return Err("Nobody answered the question in time, so the task ended.".into());
                 }
                 Err(RecvTimeoutError::Disconnected) => return Err("Stopped.".into()),
+            }
+        }
+    }
+}
+
+impl Judge for Gated {
+    /// Whether the run may carry out `action`. `Ok(None)`: it may. `Ok(Some(error))`: it may not,
+    /// and the model is told `error`. `Err`: the run is over (stopped, or nobody answered).
+    fn judge(
+        &self,
+        action: &Action,
+        page: &str,
+        document: Option<&(String, String)>,
+    ) -> Result<Option<String>, String> {
+        let gate = &self.gate;
+        let Some(verdict) = judge_action(action, page, &gate.sites) else {
+            return Ok(None);
+        };
+        match verdict {
+            Verdict::Allow => Ok(None),
+            Verdict::Refuse(why) => Ok(Some(why.message().to_owned())),
+            Verdict::Ask(ask) => {
+                match self.ask_owner(gate, ask, describe(action), page.to_owned())? {
+                    Decision::Allow => {
+                        // The URL can stay the same through a reload. Approve the observed
+                        // document, and check its browser-owned loader before using its controls.
+                        self.window.pace().check()?;
+                        let current = self
+                            .window
+                            .frame_tree()
+                            .is_ok_and(|frame| approved_document_is_current(&frame, document));
+                        Ok((!current).then(|| {
+                            crate::locale::t("The page changed while Sid was waiting for approval.")
+                                .to_owned()
+                        }))
+                    }
+                    Decision::Skip => Ok(Some(
+                        "not run: the owner did not allow this action in the scheduled task".into(),
+                    )),
+                }
             }
         }
     }

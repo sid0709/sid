@@ -11,7 +11,7 @@ use sid_harness::{
     vault::{Answer, Vault},
 };
 
-use super::{browser::TabBrowser, conduct::Journey, execution::run, *};
+use super::{browser::tab_browser, conduct::Journey, execution::run, *};
 
 mod vault;
 
@@ -91,7 +91,8 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             ..Vault::default()
         });
         let id = agent.start(task, profile);
-        let mut browser = TabBrowser::new(event_tx, Arc::new(AtomicBool::new(false)));
+        let finished = event_tx.clone();
+        let mut browser = tab_browser(event_tx, Arc::new(AtomicBool::new(false)), None);
         let result = run(
             &agent,
             &id,
@@ -100,7 +101,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             &Calendar(tool_gate),
             &mut Journey::default(),
         );
-        browser.event(Event::Finished(result));
+        let _ = finished.send(Event::Finished(result));
     });
 
     let mut approval = None;

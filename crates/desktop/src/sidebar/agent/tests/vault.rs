@@ -8,12 +8,13 @@ use engine_cef::FileTarget;
 use memory_vault::agent::{RunVault, Secrets};
 use sid_harness::{
     action::{Action, Kind, Target},
+    browse::Tab,
     observe::{Observation, Opened},
     ports::Browser,
     task::Resource,
 };
 
-use super::super::{browser::TabBrowser, *};
+use super::super::{browser::tab_browser, *};
 use crate::vault::Kit;
 
 const PAGE: &str = "https://example.com/apply";
@@ -134,7 +135,7 @@ impl Chromium {
 }
 
 /// A browser holding `kit` that has looked at a page answering as `page` says.
-fn looking(page: Page, kit: Kit) -> (TabBrowser, thread::JoinHandle<Vec<String>>, Observation) {
+fn looking(page: Page, kit: Kit) -> (Tab, thread::JoinHandle<Vec<String>>, Observation) {
     let (events, received) = mpsc::channel();
     let chromium = thread::spawn(move || {
         let mut chromium = Chromium::new(page);
@@ -145,7 +146,8 @@ fn looking(page: Page, kit: Kit) -> (TabBrowser, thread::JoinHandle<Vec<String>>
         }
         chromium.done
     });
-    let mut browser = TabBrowser::new(events, Arc::new(AtomicBool::new(false))).with_vault(kit);
+    let mut browser = tab_browser(events, Arc::new(AtomicBool::new(false)), None)
+        .with_vault(kit.run, kit.secrets);
     let look = browser.observe(false).expect("the page is looked at");
     (browser, chromium, look)
 }

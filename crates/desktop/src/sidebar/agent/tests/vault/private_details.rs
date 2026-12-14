@@ -121,7 +121,8 @@ fn a_run_waits_for_a_private_detail_and_types_it_without_ever_reading_it() {
         let mut task = Task::new("Apply with my details");
         task.mode = Mode::Dom;
         let id = agent.start(task, Profile::default());
-        let mut browser = TabBrowser::new(events, Arc::new(AtomicBool::new(false)));
+        let finished = events.clone();
+        let mut browser = tab_browser(events, Arc::new(AtomicBool::new(false)), None);
         let result = run(
             &agent,
             &id,
@@ -130,7 +131,7 @@ fn a_run_waits_for_a_private_detail_and_types_it_without_ever_reading_it() {
             &NoTools,
             &mut Journey::default(),
         );
-        browser.event(Event::Finished(result));
+        let _ = finished.send(Event::Finished(result));
     });
 
     let mut chromium = Chromium::new(Page {
