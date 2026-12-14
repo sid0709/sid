@@ -21,7 +21,7 @@ All four are one agent. `sid-harness` holds as much of the agent as it can. "Hea
 |---|---|---|
 | H0 | One agent on the desktop: Full Agent is a view of the panel's chats | done (082ad6e) |
 | H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | done (H1.1 to H1.4); H2 next |
-| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | H2.1 to H2.4.3 done |
+| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | H2.1 to H2.4 done |
 | H3 | One page script and a small page port; reading and acting on pages in the harness | |
 | H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | |
 
@@ -403,8 +403,8 @@ H2 lands in six steps. The order comes from what each file needs of the desktop:
 | H2.4.1 | The run protocol (§3.8): `Told`, its change of the mission and the `Teller`. The app sends `Event::Told` in place of the 14 variants it replaced (a picture's image goes ahead of it as `Event::Shown`), and passes `RunCommand` to the run | done: `sid-harness` fe0908c, app 81162cd (1.53.4) |
 | H2.4.2 | The watchdog (`conduct::watch`) and the web search's thread (`conduct::search`), which tell through a `Teller`. The plans' hook that stops a call's program stays the app's, handed to the watchdog (`Watch::on_call`) | done: `sid-harness` a1aa9b4, app d25c25d (1.53.5) |
 | H2.4.3 | The run's input: `conduct::options` (`RunOptions` with `Models`, and the platform's `Clients`) in place of `options.rs`, which keeps reading the app's settings and implements `Clients` (`ProviderClients`). A scheduled run's gate is the job's | done: `sid-harness` 4a6e68c, app be440f0 (1.53.6) |
-| H2.4.4 | The conductor (`conduct`, `conduct/*`) and the question loop (`execution`), on `RunHost` and `RunBrowser`. `TabBrowser` implements `RunBrowser`; the tool catalog and `ask_picked` stay the app's until H2.5 | next |
-| H2.5 | The generic tools and the unattended run | |
+| H2.4.4 | The conductor (`conduct`, `conduct/*`) and the question loop (`conduct::execution`), on `RunHost`, `RunBrowser` and `RunTools` (`conduct::host`, with `Job` and `Lines`). `TabBrowser` implements `RunBrowser` (`browser/run_port.rs`), the window `RunHost` (`host.rs`). The vault's `keepable` and `is_yes_no` moved in too (memory-vault re-exports them). The tool catalog and `ask_picked` stay the app's until H2.5 | done: `sid-harness` d531894, app bd2ad23 (1.53.9) |
+| H2.5 | The generic tools (the clock's registration, the page's site, the person's browser data, the connected apps' catalog) and what is left of the unattended run on the app (its start page's site rule, the gate) | next |
 | H2.6 | The harness test (route, intake, browse and answer with a scripted model and a fake page), and the runs measured before and after | |
 
 **H3 One page script and the page port (L).**
