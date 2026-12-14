@@ -145,6 +145,15 @@ struct SidChatSheet: View {
             .font(agFont(15.5))
             .foregroundStyle(sid.ink)
             .lineSpacing(5)
+            if !message.choices.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(message.choices) { choice in
+                            chip(choice.label, primary: choice.id == message.choices.first?.id) { model.choose(choice) }
+                        }
+                    }
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -159,11 +168,16 @@ struct SidChatSheet: View {
 
     @ViewBuilder
     private var quickActions: some View {
-        if model.onPage {
+        if model.onPage || model.agentRunning {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    chip(t("sid_chip_summary"), mark: true, primary: true) { model.summarize() }
-                    chip(t("sid_chip_lasso"), icon: "lasso") { model.startLasso() }
+                    if model.agentRunning {
+                        chip(t("sid_agent_stop"), primary: true) { model.stopAgent() }
+                    }
+                    if model.onPage {
+                        chip(t("sid_chip_summary"), mark: true, primary: !model.agentRunning) { model.summarize() }
+                        chip(t("sid_chip_lasso"), icon: "lasso") { model.startLasso() }
+                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 2)

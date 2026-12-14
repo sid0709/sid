@@ -1,0 +1,84 @@
+{
+  "strings": {
+    "ios_agent_settings_title": {
+      "en": "Agent",
+      "ko": "에이전트"
+    },
+    "ios_agent_settings_on": {
+      "en": "Runs on your key",
+      "ko": "내 키로 실행"
+    },
+    "ios_agent_settings_off": {
+      "en": "Add a model key",
+      "ko": "모델 키를 추가하세요"
+    },
+    "ios_agent_provider_heading": {
+      "en": "Model provider",
+      "ko": "모델 제공자"
+    },
+    "ios_agent_key": {
+      "en": "Key",
+      "ko": "키"
+    },
+    "ios_agent_key_hint": {
+      "en": "Paste your key",
+      "ko": "키를 붙여 넣으세요"
+    },
+    "ios_agent_models_heading": {
+      "en": "Models",
+      "ko": "모델"
+    },
+    "ios_agent_driving": {
+      "en": "Drives the page",
+      "ko": "페이지를 움직이는 모델"
+    },
+    "ios_agent_decision": {
+      "en": "Quick decisions",
+      "ko": "빠른 판단 모델"
+    },
+    "ios_agent_decision_hint": {
+      "en": "The provider's own",
+      "ko": "제공자 기본값"
+    },
+    "ios_agent_note": {
+      "en": "The key stays in this iPhone's Keychain and goes only to the provider you chose. With a key, Sid works on the page for you; without one, it answers from the page's text alone.",
+      "ko": "키는 이 iPhone의 키체인에만 보관되고 선택한 제공자에게만 전송됩니다. 키가 있으면 Sid가 페이지에서 직접 작업하고, 없으면 페이지 글만으로 답합니다."
+    },
+    "sid_agent_working": {
+      "en": "Working on it",
+      "ko": "작업하는 중"
+    },
+    "sid_agent_deny": {
+      "en": "Don't allow",
+      "ko": "허용 안 함"
+    },
+    "sid_agent_yes": {
+      "en": "Yes",
+      "ko": "예"
+    },
+    "sid_agent_no": {
+      "en": "No",
+      "ko": "아니요"
+    },
+    "sid_agent_done_on_page": {
+      "en": "Done on the page",
+      "ko": "페이지에서 마침"
+    },
+    "sid_agent_skip": {
+      "en": "Skip",
+      "ko": "건너뛰기"
+    },
+    "sid_agent_stop": {
+      "en": "Stop",
+      "ko": "중지"
+    },
+    "sid_agent_continue": {
+      "en": "Continue",
+      "ko": "계속"
+    },
+    "sid_agent_detail_hint": {
+      "en": "Type your answer below.",
+      "ko": "아래에 답을 입력하세요."
+    }
+  }
+}

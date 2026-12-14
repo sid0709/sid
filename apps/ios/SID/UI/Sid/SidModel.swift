@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -5,7 +6,7 @@ import UIKit
 struct SidMessage: Identifiable {
     enum Role { case user, sid }
 
-    let id = UUID()
+    var id = UUID()
     let role: Role
     /// What was asked, or the first line of the answer.
     var text: String
@@ -17,6 +18,8 @@ struct SidMessage: Identifiable {
     /// A picked area of the page the question is about, and its picture.
     var attached: String?
     var thumb: UIImage?
+    /// What the person may answer a question of the agent's with (`SidAgent.swift`).
+    var choices: [SidChoice] = []
 
     /// The answer in one string, as it is typed out.
     var full: String { ([text] + points).joined(separator: "\n") }
@@ -44,9 +47,17 @@ final class SidModel: ObservableObject {
     var onAgentHome: () -> Void = {}
     var provider: SidAnswerProvider = SidLocal()
     private var typing: [UUID: Task<Void, Never>] = [:]
+    /// The agent's mission of each tab's conversation, once one was asked with a model key (`SidAgent.swift`).
+    var missionOf: [UInt64: String] = [:]
+    /// The watch on the agent's missions, which redraws the sheet.
+    var agentWatch: AnyCancellable?
 
     var tabId: UInt64? { store?.state.active?.id }
-    var messages: [SidMessage] { tabId.flatMap { threads[$0] } ?? [] }
+    var messages: [SidMessage] {
+        guard let tab = tabId else { return [] }
+        if let mission = agentMission(tab) { return conversation(mission) }
+        return threads[tab] ?? []
+    }
     var onStartPage: Bool { store?.state.active?.isStartPage ?? true }
     var onPage: Bool { store?.activePage != nil && !onStartPage }
 
@@ -77,6 +88,8 @@ final class SidModel: ObservableObject {
         guard let id = tabId else { return }
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
+        // With a model key the agent answers, working on the page (`SidAgent.swift`).
+        if askAgent(question, tab: id, selection: selection) { return }
         var asked = SidMessage(role: .user, text: question)
         if let selection {
             asked.attached = t("sid_selected_area")
@@ -131,5 +144,6 @@ final class SidModel: ObservableObject {
 
     func forget(tab: UInt64) {
         threads[tab] = nil
+        missionOf[tab] = nil
     }
 }

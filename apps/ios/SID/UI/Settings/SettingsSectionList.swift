@@ -42,6 +42,8 @@ struct SettingsSectionList: View {
             return proxy.summary
         case .permissions:
             return tplural("settings_summary_permissions", store.library.sitePermissions().count)
+        case .agent:
+            return t(AgentPrefs.shared.hasKey ? "ios_agent_settings_on" : "ios_agent_settings_off")
         case .defaultBrowser:
             return t("settings_summary_default_browser")
         case .about:
@@ -90,6 +92,8 @@ struct SettingsSectionContent: View {
             ProxySettingsPage()
         case .permissions:
             PermissionsSettingsPage(onResetAll: { onAsk(.resetPermissions) })
+        case .agent:
+            AgentSettingsPage()
         case .defaultBrowser:
             DefaultBrowserSettingsPage()
         case .about:

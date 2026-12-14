@@ -72,12 +72,19 @@ pub struct MobileAgentSettings {
     pub key: String,
     /// A model server of the person's own that speaks OpenAI's API, which takes every call.
     pub server: Option<String>,
-    /// The model that drives the page.
+    /// The model that drives the page; blank for Sid's default (`default_agent_model`).
     pub driving_model: String,
-    /// The model of the quick decisions: the route a request takes, the checks of the screen.
+    /// The model of the quick decisions: the route a request takes, the checks of the screen; blank
+    /// for the provider's own.
     pub decision_model: String,
     /// The language answers are written in, by name; empty for the one the person writes in.
     pub language: String,
+}
+
+/// The model that drives the page when the person chose none, as Sid's desktop has it.
+#[uniffi::export]
+pub fn default_agent_model() -> String {
+    browser_core::DEFAULT_AGENT_MODEL.to_owned()
 }
 
 /// The page the person has open, as the app shows it.
@@ -214,7 +221,12 @@ impl Platform for Phone {
             options: RunOptions {
                 clients: Arc::new(KeyClients::new(provider, settings.key, settings.server)),
                 models: Models {
-                    driving: settings.driving_model,
+                    // A blank driving model is Sid's default on every platform.
+                    driving: if settings.driving_model.trim().is_empty() {
+                        browser_core::DEFAULT_AGENT_MODEL.to_owned()
+                    } else {
+                        settings.driving_model
+                    },
                     decider: settings.decision_model,
                     ..Models::default()
                 },

@@ -9,6 +9,7 @@ struct SettingsHome: View {
     @Environment(\.sid) private var sid
     @ObservedObject private var chrome = ChromePrefs.shared
     @ObservedObject private var proxy = ProxyPrefs.shared
+    @ObservedObject private var agent = AgentPrefs.shared
     let sections: [SettingsSection]
     let clearing: Bool
     let onOpenSection: (SettingsSection) -> Void
@@ -90,11 +91,20 @@ struct SettingsHome: View {
                     ) { chrome.sidPinch = $0 }
                 }
             }
+            if chrome.sidOn {
+                SettingsCard {
+                    SettingsEntryRow(
+                        title: SettingsSection.agent.title,
+                        summary: t(agent.hasKey ? "ios_agent_settings_on" : "ios_agent_settings_off")
+                    ) { onOpenSection(.agent) }
+                }
+                .padding(.top, 12)
+            }
         }
         SettingsGroup(title: t("sid_set_general")) {
             SettingsCard {
                 TextSizeRows()
-                ForEach(sections.filter { ![.shields, .proxy, .permissions, .appearance, .privacy, .account].contains($0) }, id: \.self) { section in
+                ForEach(sections.filter { ![.shields, .proxy, .permissions, .appearance, .privacy, .account, .agent].contains($0) }, id: \.self) { section in
                     SettingsEntryRow(title: section.title, summary: summary(of: section)) { onOpenSection(section) }
                 }
                 SettingsEntryRow(title: t("sid_set_tips_again"), summary: nil) {
