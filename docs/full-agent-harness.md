@@ -2,6 +2,14 @@
 
 (Written 2026-12-11 for the owner, from the code at `feat/skill-set` 1.27.2 (a55f36a), `sid-harness` 0.3.1 (7c40457) and the 59 run folders in `~/Library/Application Support/SID/runs` (12-07 to 12-11). English on purpose, like `docs/agent-prompts/`: the repo, code and docs are English. The owner reads Korean, so an agent that works from this plan reports to the owner in Korean.)
 
+**2026-12-14: where the mission core lives.** The owner widened this plan's principle to every platform. The desktop's panel and Full Agent, and the iPhone's simple Sid and full agent mode, are one agent, and `sid-harness` holds as much of it as it can (`docs/agent-core.md`). The mission core of this plan is therefore built in `sid-harness`, not in `crates/desktop/src/agent`:
+
+- the mission model, the store and the RunHost (§4.1 to §4.4);
+- the module layout of §4.12;
+- Phase 1.
+
+Where the two plans differ on where code lives, `agent-core.md` wins. The rest of this plan (the loop's speed, the workspace, the cards) stands.
+
 ## 0. In one page
 
 **The principle (the owner's, 2026-12-11).** Full Agent and the agent panel are **one agent with two views**. In both, the engine, harness, behavior, actions, tools, questions, permissions, memory, thread and missions are the same; only the UI differs. Today that holds only at the bottom. Both views start the same `Run` (`Run::start` → `conduct` → `sid-harness`), but everything above it is written twice, and the two copies have drifted (C5). Every part of this plan serves this rule. §3.0 lists what the two views may and may not do differently.
@@ -229,6 +237,8 @@ Option limits: label at most 60 characters, detail at most 140, at most 4 option
 ## 4. Target architecture
 
 ### 4.1 Layers
+
+(Since 2026-12-14 the supervisor, the store, the ask broker and the translation of run events live in `sid-harness`, and each platform keeps only its views and its page and host ports: `docs/agent-core.md` §3.1. The rules below hold as they are.)
 
 ```
  agent-home (GPUI views, no desktop deps)          desktop (window, services)
@@ -491,6 +501,8 @@ sid-harness: llm/model.rs, llm/model/schema.rs, engine/run/question.rs, act/ask/
              history/{memory,fold}.rs, engine/{state,session}.rs, src/testing.rs, tests/replay.rs
 ```
 
+Since 2026-12-14 the `crates/desktop/src/agent/…` lines above are `sid-harness/src/mission/…` (`docs/agent-core.md` §2 and §3). The desktop keeps the views, the previews, the agenda's sources and the CEF page port.
+
 `agent-home` stays free of `desktop`. It receives `WorkspaceSnapshot` (plain data: missions, agenda, frames as `Arc<RenderImage>`) and emits `UserIntent`, as `LiveRequest` does today. Every new user-visible string gets Korean in its own table file (`locale/ko/…`, chained with one `mod` and one `.or_else`), or the coverage test fails.
 
 ## 5. Work packages
@@ -563,6 +575,8 @@ Before changing each test, read the commit that changed the behavior. None of th
 *Done when:* `cargo test --lib` is green, and a CI workflow exists in the harness repo (pushing it is the owner's call).
 
 ### Phase 1: the mission core
+
+(Built in `sid-harness` since 2026-12-14: WP1.1, WP1.2 and the rest of WP1.5 are `docs/agent-core.md` H1; the conductor's move is H2; WP1.3 and WP1.4 live in its `mission/host`. The first part of WP1.5 is done on the desktop: 082ad6e.)
 
 **WP1.1 Mission model, events, reducer and store (L).** §4.2 and §4.3 without resume: the types, a pure `reduce`, the store with atomic snapshot writes, `index.json`, and a supervisor as a GPUI global per profile. The supervisor subscribes to the RunHost and publishes snapshots.
 *Done when:* unit tests replay an event log into the expected snapshot, including the edge cases: a duplicate sequence number, an answer to a closed ask, and a finish while waiting.
