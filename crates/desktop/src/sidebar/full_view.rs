@@ -1,19 +1,23 @@
 //! The Full Agent is a second view of the panel's chats, not a second agent. A mission started
 //! there is the chat of a tab of its own, begun as the panel begins a task (`submit.rs`). The
 //! panel's pump hears its run (`events.rs`) and shows each event in both views. What the person
-//! answers or says in the Full Agent reaches the run through the panel's own functions. The views
-//! differ only in what they draw and in the default context (docs/full-agent-harness.md §3.0): a
-//! mission starts on a blank tab, with no tab given as reference.
+//! does in the Full Agent goes through the same rule as what they do in the panel
+//! (`mission.rs`, `live_intent`). The views differ only in what they draw and in the default
+//! context (docs/full-agent-harness.md §3.0): a mission starts on a blank tab, with no tab given
+//! as reference.
 
 use agent_home::{LiveQuestion, LiveQuestionKind, LiveRequest};
 use browser_core::NEW_TAB;
 use gpui::{Context, Window};
 use memory_vault::asks;
-use sid_harness::run::Question;
+use sid_harness::{
+    mission::{AskKind, Change, Intent, OfferState},
+    run::Question,
+};
 
 use super::{
-    Command,
     agent::{DraftNote, Event},
+    mission::{live_intent, shown_said},
 };
 use crate::{agent_settings::AgentHub, locale::t, window::BrowserWindow};
 
@@ -87,86 +91,80 @@ impl BrowserWindow {
         self.end_full_mission(Err(why), cx);
     }
 
-    /// Tells the mission's run what the person said in the Full Agent, as the panel tells it. The
-    /// mission's chat is on screen meanwhile (`with_chat`).
+    /// Tells the mission's run what the person did in the Full Agent, through the one rule of both
+    /// views (`mission.rs`). The mission's chat is on screen meanwhile (`with_chat`).
     fn tell_mission(&mut self, request: LiveRequest, cx: &mut Context<Self>) {
-        match request {
-            LiveRequest::Message(text) => self.say_to_agent(text, cx),
-            LiveRequest::Answer { id, text, allow } => self.answer_agent(&id, text, allow, cx),
-            LiveRequest::Continue => self.send_agent_command(Command::Continue, cx),
-            LiveRequest::Stop => self.stop_agent(t("Stopped."), cx),
-            LiveRequest::Detail {
-                message,
-                id,
-                text,
-                private,
-                ..
-            } => self.answer_detail_from_full_agent(message, &id, text, private, cx),
-            LiveRequest::Skip(id) => {
-                if let Some(card) = self.sidebar.ask_card(&id) {
-                    self.skip_ask(card, cx);
-                }
-            }
-            LiveRequest::Fact { question, yes } => {
-                self.answer_fact_from_full_agent(&question, yes, cx)
-            }
-            LiveRequest::Start { .. } | LiveRequest::Keep { .. } => {}
+        let Some(intent) = live_intent(&request, self.sidebar.leg()) else {
+            return;
+        };
+        let card = match &request {
+            LiveRequest::Detail { message, .. } => Some(*message),
+            _ => None,
+        };
+        // A detail's card answered meanwhile takes no second answer.
+        if let Some(message) = card
+            && !self
+                .agent
+                .as_ref()
+                .is_some_and(|home| home.read(cx).live_detail_open(message))
+        {
+            return;
         }
-    }
-
-    /// The answer to a question for a detail, from its card in the Full Agent: the panel's card
-    /// for the same question keeps it and tells the run, and the Full Agent's card then shows it.
-    fn answer_detail_from_full_agent(
-        &mut self,
-        message: usize,
-        id: &str,
-        text: String,
-        private: bool,
-        cx: &mut Context<Self>,
-    ) {
+        let acted = self.act_on_mission(intent, cx);
         let Some(home) = self.agent.clone() else {
             return;
         };
-        if !home.read(cx).live_detail_open(message) {
-            return;
-        }
-        let Some(card) = self.sidebar.ask_card(id) else {
-            return;
-        };
-        self.sidebar.keep_ask_private(card, private, cx);
-        match self.give_ask_answer(card, text, cx) {
-            Some(Ok(said)) => {
-                home.update(cx, |home, cx| home.live_detail_answered(message, said, cx))
+        if let Some(message) = card {
+            let said = acted
+                .effects
+                .changes
+                .iter()
+                .find_map(|change| match change {
+                    Change::Answered { said, .. } => Some(shown_said(said)),
+                    _ => None,
+                });
+            match (said, acted.vault_note) {
+                (Some(said), _) => {
+                    home.update(cx, |home, cx| home.live_detail_answered(message, said, cx))
+                }
+                (None, Some(note)) => {
+                    home.update(cx, |home, cx| home.live_note(t(note).into(), cx))
+                }
+                (None, None) => {}
             }
-            Some(Err(note)) => home.update(cx, |home, cx| home.live_note(t(note).into(), cx)),
-            None => {}
         }
-    }
-
-    /// The Yes or No to a question a run stopped on, pressed in the Full Agent: the panel's card
-    /// for it keeps it and tells the run.
-    fn answer_fact_from_full_agent(&mut self, question: &str, yes: bool, cx: &mut Context<Self>) {
-        let Some(card) = self.sidebar.fact_card(question) else {
-            return;
-        };
-        self.answer_fact(card, yes, cx);
-        let saved = self.sidebar.fact_saved(card).unwrap_or_default();
-        if !saved.is_empty()
-            && let Some(home) = &self.agent
-        {
+        // What the vault kept of a Yes or No.
+        if let Some(saved) = acted.effects.note.filter(|saved| !saved.is_empty()) {
             home.update(cx, |home, cx| home.live_note(saved, cx));
         }
     }
 
-    /// Keeps an answer a run offered, saved in the Full Agent. While the mission goes on, the
-    /// panel's card for it keeps it; after it ended, the vault takes it as it is.
+    /// Keeps an answer a run offered, saved in the Full Agent. While the mission goes on, it is
+    /// kept as the panel's card keeps it; after it ended, the vault takes it as it is.
     fn keep_offered_answer(&mut self, title: &str, text: &str, cx: &mut Context<Self>) {
         let mission = self.full_mission;
         let kept = mission
             .and_then(|serial| {
-                self.with_chat(serial, |browser| browser.keep_proposal(title, text, cx))
+                self.with_chat(serial, |browser| {
+                    let offer = browser
+                        .sidebar
+                        .missions
+                        .snapshot(&browser.sidebar.mission)?
+                        .offers
+                        .iter()
+                        .find(|offer| {
+                            offer.state == OfferState::Open
+                                && offer.proposal.title == title
+                                && offer.proposal.text == text
+                        })?
+                        .id
+                        .clone();
+                    browser.act_on_mission(Intent::Keep { offer, keep: true }, cx);
+                    Some(())
+                })
             })
-            .unwrap_or(false);
+            .flatten()
+            .is_some();
         if !kept && let Some(vault) = self.profile_vault(cx) {
             vault.update(cx, |vault, cx| {
                 vault.change(cx, |store| store.add_answer(title, text));
@@ -281,22 +279,15 @@ fn live_question(question: &Question) -> LiveQuestion {
     }
 }
 
-/// The kind of a run's question in the Full Agent: a question the panel gives a detail card
-/// (`ask::asks_detail`) is a detail here too, so that its answer goes the same way.
+/// The kind of a run's question in the Full Agent: the harness's (`AskKind::of`), which the panel
+/// goes by too, so that a question has the same kind and its answer goes the same way in both.
 fn live_kind(question: &Question) -> LiveQuestionKind {
-    if question.tool {
-        LiveQuestionKind::ToolPermission
-    } else if question.needs_decision() {
-        LiveQuestionKind::Permission
-    } else if !question.about.is_empty() {
-        LiveQuestionKind::Detail {
-            about: question.about.clone(),
-            private: question.private,
-        }
-    } else if question.private {
-        LiveQuestionKind::Private
-    } else {
-        LiveQuestionKind::Reply
+    match AskKind::of(question) {
+        AskKind::ToolPermission => LiveQuestionKind::ToolPermission,
+        AskKind::Permission => LiveQuestionKind::Permission,
+        AskKind::Detail { about, private } => LiveQuestionKind::Detail { about, private },
+        AskKind::Private => LiveQuestionKind::Private,
+        AskKind::Reply => LiveQuestionKind::Reply,
     }
 }
 

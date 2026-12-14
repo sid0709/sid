@@ -12,7 +12,7 @@ use crate::{
 mod parts;
 
 use super::{
-    Command, Entry, Sidebar,
+    Entry, Sidebar,
     copy::copy_button,
     key_card::key_card,
     timer::{live_row, took_row},
@@ -444,7 +444,7 @@ impl Sidebar {
                     palette,
                 )
                 .on_click(cx.listener(|browser, _, _, cx| {
-                    browser.send_agent_command(Command::Continue, cx);
+                    browser.act_on_mission(sid_harness::mission::Intent::Continue, cx);
                 })),
             );
         }

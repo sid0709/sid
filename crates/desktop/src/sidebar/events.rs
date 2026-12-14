@@ -42,6 +42,8 @@ impl BrowserWindow {
             let Some(event) = run.dispatch(event, &mut self.engine, &mut self.tabs, visible) else {
                 continue;
             };
+            // What the run said is a change of the chat's mission first (`mission.rs`).
+            self.record_run_event(&event);
             if full {
                 self.show_in_full_agent(&event, window, cx);
             }

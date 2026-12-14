@@ -213,8 +213,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Looking at the current tab" => "현재 탭을 보는 중",
         "Reading {} tab given as reference" => "참고용으로 받은 탭 {}개를 읽는 중",
         "Reading {} tabs given as reference" => "참고용으로 받은 탭 {}개를 읽는 중",
-        "Open Full Agent to reply to or stop its active mission." => {
-            "진행 중인 미션에 답하거나 미션을 중지하려면 Full Agent를 여세요."
+        "Enter this private value on the page itself, then choose Continue." => {
+            "이 비공개 정보는 페이지에 직접 입력한 뒤 계속을 눌러 주세요."
         }
         "Use the approval buttons to answer Sid’s request." => {
             "Sid의 요청에는 승인 버튼으로 답해 주세요."

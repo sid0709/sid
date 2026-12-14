@@ -10,6 +10,7 @@ mod full_view;
 mod glance;
 mod key_card;
 mod logs;
+mod mission;
 mod saved;
 mod selection;
 mod sources;
@@ -23,7 +24,10 @@ pub(crate) mod words;
 
 use browser_core::TabId;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, ScrollHandle, Window};
-use sid_harness::run::Question;
+use sid_harness::{
+    mission::{Change, MissionHost},
+    run::Question,
+};
 
 use crate::{address_bar::AddressBar, agent_settings::AgentHub, window::BrowserWindow};
 
@@ -137,10 +141,16 @@ pub(crate) struct Sidebar {
     parked: Vec<conversations::Conversation>,
     /// A waiting chat is swapped in for a moment (`BrowserWindow::with_chat`).
     holding: bool,
+    /// The missions of the window's chats, one each (`mission.rs`).
+    missions: MissionHost,
+    /// The mission of the chat on screen.
+    mission: String,
 }
 
 impl Sidebar {
     pub(crate) fn new(cx: &mut Context<BrowserWindow>) -> Self {
+        let mut missions = MissionHost::new(None);
+        let mission = missions.open();
         Self {
             tab_context: None,
             tool: Default::default(),
@@ -177,6 +187,8 @@ impl Sidebar {
             belongs: Vec::new(),
             parked: Vec::new(),
             holding: false,
+            missions,
+            mission,
         }
     }
 
@@ -229,6 +241,27 @@ impl Sidebar {
 
     pub(crate) fn working(&self) -> bool {
         self.has_run() && !self.waiting
+    }
+
+    /// The runs the mission of the chat on screen has begun: its questions carry this number.
+    fn leg(&self) -> u32 {
+        self.missions
+            .snapshot(&self.mission)
+            .map_or(0, |mission| mission.leg)
+    }
+
+    /// The person told the run something: a run that waited for them goes on.
+    fn told(&mut self) {
+        self.waiting = false;
+        self.awaiting = false;
+    }
+
+    /// The chat on screen starts over as a new mission; its runs are counted from the start again, as the
+    /// mission's are.
+    fn new_mission(&mut self) {
+        self.missions.close(&self.mission);
+        self.mission = self.missions.open();
+        self.runs = 0;
     }
 
     /// Whether the chat on screen has nothing in it yet: no line, no task and no thread.
@@ -321,6 +354,7 @@ impl Sidebar {
         self.keep();
         self.transcript.clear();
         self.chat = Chat::default();
+        self.new_mission();
         self.chat_id = None;
         self.started = 0;
         self.history_open = false;
@@ -349,6 +383,7 @@ impl Sidebar {
         self.timer = timer::TaskTimer::default();
         self.transcript = loaded.entries.into_iter().map(saved::Kept::entry).collect();
         self.chat = Chat::restored(loaded.lines.into_iter().map(Into::into).collect());
+        self.new_mission();
         self.chat_id = Some(loaded.id);
         self.started = loaded.started;
         self.history_open = false;
@@ -378,6 +413,13 @@ impl Sidebar {
             self.cleanup(engine, tabs);
             self.append(Entry::Reply(message.into()));
             self.end_task(timer::How::Stopped);
+            let mission = self.mission.clone();
+            self.missions.record(
+                &mission,
+                Change::Stopped {
+                    message: message.into(),
+                },
+            );
         }
     }
 

@@ -31,22 +31,11 @@ impl BrowserWindow {
             cx.notify();
             return;
         }
-        if self.sidebar.run.is_some()
-            && let Some(question) = self.sidebar.questions.first()
-        {
-            if question.needs_decision() {
-                self.sidebar.append(Entry::Activity(
-                    crate::locale::t("Use the approval buttons to answer Sid’s request.").into(),
-                ));
-                cx.notify();
-                return;
-            }
-            self.answer_agent(&question.id.clone(), text, None, cx);
-        } else if self.sidebar.run.is_some() {
-            self.say_to_agent(text, cx);
-        } else if let Some(tab) = self.tabs.active().map(|tab| tab.id)
-            && !self.begin_agent_run(tab, text, cx)
-        {
+        // The words go through the one rule of both views (`mission.rs`): with no run going on they begin one;
+        // otherwise they answer the run's first plain question, or the run goes on with them.
+        let acted = self.act_on_mission(sid_harness::mission::Intent::Type { text }, cx);
+        if acted.effects.refused.is_some() || acted.began == Some(false) {
+            // The words stay in the field, and the chat says why.
             return;
         }
         self.sidebar
@@ -141,23 +130,35 @@ impl BrowserWindow {
             Ok(mut run) => {
                 // The tabs the run works in show as a group of their own while it works.
                 run.group_tabs(&mut self.tabs);
-                self.sidebar.append(Entry::User(text));
+                self.sidebar.append(Entry::User(text.clone()));
+                let mut steps = Vec::new();
                 if let Some(context) = context {
-                    self.sidebar.append(Entry::Activity(crate::locale::phrase(
+                    steps.push(crate::locale::phrase(
                         if context.count == 1 {
                             "Reading {} tab given as reference"
                         } else {
                             "Reading {} tabs given as reference"
                         },
                         &[&context.count],
-                    )));
+                    ));
                 }
-                self.sidebar.append(Entry::Activity(
-                    crate::locale::t("Looking at the current tab").into(),
-                ));
+                steps.push(crate::locale::t("Looking at the current tab").to_owned());
+                for step in &steps {
+                    self.sidebar.append(Entry::Activity(step.clone()));
+                }
                 self.sidebar.runs += 1;
                 self.sidebar.run = Some(run);
                 self.sidebar.begin_task();
+                // The run begins in the chat's mission too, with the person's words and its first lines.
+                let mission = self.sidebar.mission.clone();
+                self.sidebar
+                    .missions
+                    .record(&mission, sid_harness::mission::Change::Begun { goal: text });
+                for text in steps {
+                    self.sidebar
+                        .missions
+                        .record(&mission, sid_harness::mission::Change::Step { text });
+                }
                 true
             }
             Err(error) => {
@@ -171,6 +172,7 @@ impl BrowserWindow {
         }
     }
 
+    /// A question's button or option, through the one rule of both views (`mission.rs`).
     pub(super) fn answer_agent(
         &mut self,
         id: &str,
@@ -178,39 +180,8 @@ impl BrowserWindow {
         allow: Option<bool>,
         cx: &mut Context<Self>,
     ) {
-        let Some(index) = self
-            .sidebar
-            .questions
-            .iter()
-            .position(|question| question.id == id)
-        else {
-            return;
-        };
-        self.sidebar.questions.remove(index);
-        self.sidebar.append(Entry::User(text.clone()));
-        self.send_agent_command(
-            Command::Answer {
-                id: id.to_owned(),
-                text,
-                allow,
-            },
-            cx,
-        );
-    }
-
-    /// What the person says to the run going on, which it goes on with: said the same way from
-    /// the panel's composer and from the Full Agent's.
-    pub(super) fn say_to_agent(&mut self, text: String, cx: &mut Context<Self>) {
-        self.sidebar.append(Entry::User(text.clone()));
-        self.send_agent_command(Command::Message(text), cx);
-    }
-
-    /// Sends the run what the person says, which it goes on with.
-    pub(super) fn send_agent_command(&mut self, command: Command, cx: &mut Context<Self>) {
-        if self.tell_agent(command, cx) {
-            self.sidebar.waiting = false;
-            self.sidebar.awaiting = false;
-        }
+        let intent = super::mission::answer_intent(self.sidebar.leg(), id, text, allow);
+        self.act_on_mission(intent, cx);
     }
 
     /// Sends the run a command. Whether it took it.
