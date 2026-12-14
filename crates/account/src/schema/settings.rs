@@ -48,6 +48,11 @@ pub const SYNCED_SETTINGS: &[&str] = &[
     "home_url",
     "ui_language",
     "translation_language",
+    // The profile itself, as every device of the account shows it: its name, its color, and the picture of the
+    // account it signed in with (a small PNG in base64).
+    "profile_name",
+    "profile_color",
+    "profile_picture",
 ];
 
 /// Words that keep a setting off the wire whatever the list says: a guard for the day someone adds a key by

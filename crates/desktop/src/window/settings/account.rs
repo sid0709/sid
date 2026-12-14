@@ -123,9 +123,13 @@ impl BrowserWindow {
                 } else {
                     Vec::new()
                 };
+                let look = crate::app::directory(cx)
+                    .get(profile_id)
+                    .map(sync::ProfileLook::of);
                 sync::Input {
                     device,
                     profile: self.profile.clone(),
+                    look,
                     windows,
                     extension_ids,
                 }
@@ -146,6 +150,7 @@ impl BrowserWindow {
                 browser.refresh_shared_profile(cx);
                 let previous = browser.profile.clone();
                 let applied = output.apply(&mut browser.profile);
+                browser.apply_synced_look(&output, cx);
                 if previous != browser.profile {
                     browser.commit_profile_changes();
                     browser.engine.set_internal_appearance(browser.is_light());
@@ -162,6 +167,27 @@ impl BrowserWindow {
             });
         })
         .detach();
+    }
+
+    /// The profile's name, color and picture as the account's other devices have them. A name another profile here
+    /// already has is not taken.
+    fn apply_synced_look(&mut self, output: &sync::Output, cx: &mut Context<Self>) {
+        let Some(id) = self.profile_id else {
+            return;
+        };
+        let Some(current) = crate::app::directory(cx).get(id).map(sync::ProfileLook::of) else {
+            return;
+        };
+        let Some(look) = output.look(&current) else {
+            return;
+        };
+        let _ = crate::app::update_profiles(cx, |profiles| {
+            if look.name != current.name {
+                let _ = profiles.rename(id, &look.name);
+            }
+            profiles.set_color(id, look.color)?;
+            profiles.set_picture(id, look.picture)
+        });
     }
 
     pub(super) fn set_account_sync(&mut self, collection: ::account::Collection, on: bool) {

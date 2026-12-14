@@ -3,6 +3,7 @@
 
 mod bookmarks;
 mod links;
+mod look;
 mod settings;
 pub(super) mod store;
 mod tabs;
@@ -28,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use store::File;
 
 use links::{history, reading_list, visit_records};
+pub(crate) use look::ProfileLook;
 pub(crate) use tabs::capture_window;
 use tabs::{tab_windows, tabs_record};
 
@@ -58,6 +60,8 @@ pub(crate) fn choose_everything(choices: &mut AccountPreferences, everything: bo
 pub(crate) struct Input {
     pub(crate) device: String,
     pub(crate) profile: Profile,
+    /// The profile's name, color and picture, from the profile list (none for a profile that is not in it).
+    pub(crate) look: Option<ProfileLook>,
     pub(crate) windows: Vec<TabWindow>,
     pub(crate) extension_ids: Vec<String>,
 }
@@ -67,6 +71,7 @@ pub(crate) struct Output {
     pub(crate) last_sync: Option<u64>,
     pub(crate) error: Option<Error>,
     base: Profile,
+    base_look: Option<ProfileLook>,
     incoming: BTreeMap<Collection, Vec<PlainRecord>>,
     local_extension_ids: Vec<String>,
 }
@@ -123,6 +128,21 @@ impl Output {
                 account::schema::is_extension_id(id) && !self.local_extension_ids.contains(id)
             })
             .collect()
+    }
+
+    /// The profile's look as the synced settings have it, when that differs from `current`.
+    pub(crate) fn look(&self, current: &ProfileLook) -> Option<ProfileLook> {
+        let base = self.base_look.as_ref()?;
+        if !self
+            .base
+            .preferences
+            .account
+            .syncs(Collection::Settings.name())
+        {
+            return None;
+        }
+        let records = self.incoming.get(&Collection::Settings)?;
+        Some(look::merge(current, base, records)).filter(|look| look != current)
     }
 
     pub(crate) fn apply(&self, profile: &mut Profile) -> Applied {
@@ -223,7 +243,13 @@ pub(super) fn run(
                     .ok()
                 })
                 .collect(),
-            Collection::Settings => settings::capture(&input.profile, &ids),
+            Collection::Settings => {
+                let mut records = settings::capture(&input.profile, &ids);
+                if let Some(look) = &input.look {
+                    records.extend(look::capture(look, &ids));
+                }
+                records
+            }
             Collection::Passwords | Collection::Autofill => {
                 let observed = vault::Observed::read(&vault, collection, &ids)?;
                 let records = observed.records();
@@ -304,6 +330,7 @@ pub(super) fn run(
         last_sync,
         error,
         base: input.profile,
+        base_look: input.look,
         incoming,
         local_extension_ids: input.extension_ids,
     })
