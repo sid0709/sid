@@ -95,6 +95,7 @@ impl Profile {
             preferences.web.translation_target,
             preferences.agent.answer_language,
             preferences.agent.skills,
+            preferences.agent.skills_off,
             preferences.agent.notes,
             preferences.agent.share_vault,
             preferences.agent.custom_skills,

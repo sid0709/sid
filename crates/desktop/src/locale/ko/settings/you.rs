@@ -203,8 +203,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "MCP servers" => "MCP 서버",
         "Built-in ({})" => "기본 제공({})",
         "Import" => "가져오기",
-        "Short instructions Sid can use on a run. Enable the ones you want it to consider." => {
-            "Sid가 실행 중에 사용할 수 있는 짧은 지침입니다. Sid가 고려했으면 하는 항목은 사용 설정하세요."
+        "Short instructions Sid can use on a run. Enable the ones you want it to consider. The ones that read your signed-in sites with no tab are on until you turn them off." => {
+            "Sid가 실행 중에 사용할 수 있는 짧은 지침입니다. Sid가 고려했으면 하는 항목은 사용 설정하세요. 로그인된 사이트를 탭 없이 읽는 스킬은 끄기 전까지 켜져 있습니다."
         }
         "Skills" => "스킬",
         "Server name" => "서버 이름",

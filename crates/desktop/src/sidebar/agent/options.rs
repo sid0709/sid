@@ -14,7 +14,7 @@ use sid_harness::{
     openrouter::OpenRouter,
     ports::{Decider, Model},
     profile::Profile,
-    skill::{Skill, built_in},
+    skill::{Skill, built_in, built_in_names},
     spoken::{SERVER_CHECK_LIMIT, SERVER_ROUTE_LIMIT, Spoken},
     task::Mode,
 };
@@ -25,11 +25,25 @@ use crate::agent_settings::{KeyProvider, ProviderConfig, subscription::CliDecide
 
 use super::decisions::Decisions;
 
+/// Whether a skill is on until the person turns it off: the built-in skills that work with the person's
+/// signed-in session (`sid_harness::skillset`), whose functions read their sites with no tab.
+pub(crate) fn on_by_default(name: &str) -> bool {
+    sid_harness::skillset::by_name(name).is_some()
+}
+
+/// The skills a run is given: the built-in ones that are on (turned on, or on until turned off), then
+/// the ones the person imported and turned on.
 pub(super) fn enabled_skills(preferences: &BrowserPreferences) -> impl Iterator<Item = Skill> {
     let agent = &preferences.agent;
-    agent.skills.iter().filter_map(|name| {
-        built_in(name).or_else(|| Skill::parse(agent.custom_skills.get(name)?).ok())
-    })
+    let built_ins = built_in_names()
+        .filter(|name| agent.skill_on(name, on_by_default(name)))
+        .filter_map(built_in);
+    let imported = agent
+        .skills
+        .iter()
+        .filter(|name| built_in(name).is_none())
+        .filter_map(|name| Skill::parse(agent.custom_skills.get(name)?).ok());
+    built_ins.chain(imported)
 }
 
 /// The run's options, read from the person's settings, with the vault the run was handed.
@@ -211,6 +225,23 @@ mod tests {
             &BrowserPreferences::default(),
             &RunVault::default(),
         )
+    }
+
+    #[test]
+    fn the_session_skills_are_on_until_turned_off_and_the_others_when_turned_on() {
+        let names = |preferences: &BrowserPreferences| -> Vec<String> {
+            enabled_skills(preferences).map(|skill| skill.name).collect()
+        };
+        let mut preferences = BrowserPreferences::default();
+        let given = names(&preferences);
+        for session in ["gmail", "google-accounts", "notion", "slack", "x-twitter", "youtube"] {
+            assert!(given.iter().any(|name| name == session), "{session}: {given:?}");
+        }
+        assert!(!given.iter().any(|name| name == "pdf"), "a text skill waits to be turned on");
+        preferences.agent.set_skill("gmail", false, on_by_default("gmail"));
+        preferences.agent.set_skill("pdf", true, on_by_default("pdf"));
+        let given = names(&preferences);
+        assert!(!given.iter().any(|name| name == "gmail") && given.iter().any(|name| name == "pdf"), "{given:?}");
     }
 
     #[test]

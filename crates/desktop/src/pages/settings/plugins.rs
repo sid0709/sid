@@ -47,14 +47,17 @@ fn skills(snap: &PageSnapshot) -> String {
     };
     card(&row(
         "Skills",
-        "Short instructions Sid can use on a run. Enable the ones you want it to consider.",
+        "Short instructions Sid can use on a run. Enable the ones you want it to consider. The ones that read your signed-in sites with no tab are on until you turn them off.",
         &button,
     )) + &bundled
         + &imported
 }
 
 fn skill_row(snap: &PageSnapshot, label: &str, key: &str, item: &Skill, custom: bool) -> String {
-    let selected = snap.preferences.agent.skills.contains(key);
+    let selected = snap
+        .preferences
+        .agent
+        .skill_on(key, !custom && crate::sidebar::agent::on_by_default(key));
     let actions = format!(
         r#"<form class="inline-form" method="post" action="{}"><!--sid-form-token-->{}<button class="switch" role="switch" type="submit" name="value" value="{}" aria-label="{}" aria-checked="{selected}"></button></form>"#,
         action("agent-skill", "plugins"),
