@@ -10,3 +10,4 @@ agent.toml
 logs/
 .env
 secrets/
+.DS_Store
