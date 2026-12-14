@@ -31,13 +31,6 @@ impl BrowserWindow {
             cx.notify();
             return;
         }
-        if self.full_run.is_some() {
-            self.sidebar.append(Entry::Activity(
-                crate::locale::t("Open Full Agent to reply to or stop its active mission.").into(),
-            ));
-            cx.notify();
-            return;
-        }
         if self.sidebar.run.is_some()
             && let Some(question) = self.sidebar.questions.first()
         {
@@ -50,8 +43,7 @@ impl BrowserWindow {
             }
             self.answer_agent(&question.id.clone(), text, None, cx);
         } else if self.sidebar.run.is_some() {
-            self.sidebar.append(Entry::User(text.clone()));
-            self.send_agent_command(Command::Message(text), cx);
+            self.say_to_agent(text, cx);
         } else if let Some(tab) = self.tabs.active().map(|tab| tab.id)
             && !self.begin_agent_run(tab, text, cx)
         {
@@ -72,7 +64,7 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         self.follow_active_chat(cx);
-        if self.sidebar.has_run() || self.full_run.is_some() {
+        if self.sidebar.has_run() {
             return;
         }
         if let Some(tab) = self.tabs.active().map(|tab| tab.id)
@@ -83,12 +75,26 @@ impl BrowserWindow {
         }
     }
 
-    /// Begins a run of `text` in the tab, or says in the chat why it cannot. Whether the chat
-    /// took the task.
+    /// Begins a run of `text` in the tab, with the tabs the person gave the panel as reference, or
+    /// says in the chat why it cannot. Whether the chat took the task.
     pub(super) fn begin_agent_run(
         &mut self,
         tab: TabId,
         text: String,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.begin_run(tab, text, true, cx)
+    }
+
+    /// Begins a run of `text` in the tab's chat, or says there why it cannot: the one way a task
+    /// begins, in the panel and in the Full Agent alike. `with_references`: the tabs the person
+    /// gave the panel as reference go with it; the Full Agent gives none (its default context,
+    /// docs/full-agent-harness.md §3.0). Whether the chat took the task.
+    pub(super) fn begin_run(
+        &mut self,
+        tab: TabId,
+        text: String,
+        with_references: bool,
         cx: &mut Context<Self>,
     ) -> bool {
         self.dismiss_popup();
@@ -113,7 +119,9 @@ impl BrowserWindow {
             return true;
         }
         let kit = self.vault_kit(cx);
-        let context = self.sidebar.tab_context.take();
+        let context = with_references
+            .then(|| self.sidebar.tab_context.take())
+            .flatten();
         let goal = match &context {
             Some(context) => format!(
                 "{text}\n\nThe person gave these open tabs to read as reference; use what they say, and say which tab a fact comes from:\n\n{}",
@@ -190,6 +198,13 @@ impl BrowserWindow {
         );
     }
 
+    /// What the person says to the run going on, which it goes on with: said the same way from
+    /// the panel's composer and from the Full Agent's.
+    pub(super) fn say_to_agent(&mut self, text: String, cx: &mut Context<Self>) {
+        self.sidebar.append(Entry::User(text.clone()));
+        self.send_agent_command(Command::Message(text), cx);
+    }
+
     /// Sends the run what the person says, which it goes on with.
     pub(super) fn send_agent_command(&mut self, command: Command, cx: &mut Context<Self>) {
         if self.tell_agent(command, cx) {
@@ -213,9 +228,14 @@ impl BrowserWindow {
 
     pub(crate) fn stop_agent(&mut self, message: &str, cx: &mut Context<Self>) {
         let elapsed = self.sidebar.run.as_ref().map(Run::elapsed);
+        let full = self.shows_in_full_agent();
         self.sidebar.stop(&mut self.engine, &mut self.tabs, message);
         if let Some(elapsed) = elapsed {
-            self.record_agent_run(false, browser_core::RunOutcome::Stopped, elapsed);
+            self.record_agent_run(full, browser_core::RunOutcome::Stopped, elapsed);
+        }
+        // The Full Agent, when this chat is its mission, says it stopped too.
+        if full {
+            self.end_full_mission(Err(message.to_owned()), cx);
         }
         cx.notify();
     }

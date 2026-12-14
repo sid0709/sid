@@ -6,6 +6,7 @@ mod conversations;
 mod copy;
 mod draft;
 mod events;
+mod full_view;
 mod glance;
 mod key_card;
 mod logs;
@@ -228,6 +229,19 @@ impl Sidebar {
 
     pub(crate) fn working(&self) -> bool {
         self.has_run() && !self.waiting
+    }
+
+    /// Whether the chat on screen has nothing in it yet: no line, no task and no thread.
+    fn is_blank(&self) -> bool {
+        self.transcript.is_empty() && !self.has_run() && self.chat.is_empty()
+    }
+
+    /// The last thing the chat on screen said of a task, such as why it could not begin.
+    fn last_line(&self) -> Option<String> {
+        self.transcript.iter().rev().find_map(|entry| match entry {
+            Entry::Activity(text) | Entry::Reply(text) => Some(text.clone()),
+            _ => None,
+        })
     }
 
     /// Says a line of what is happening in the chat.

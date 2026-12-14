@@ -147,8 +147,7 @@ impl BrowserWindow {
             full_agent: false,
             annotations: Default::default(),
             web_app: None,
-            full_run: None,
-            full_chat: Default::default(),
+            full_mission: None,
             page_focus: cx.focus_handle(),
         };
         browser

@@ -20,7 +20,6 @@ impl BrowserWindow {
     pub(crate) fn can_fill_page(&self) -> bool {
         self.profile_id.is_some()
             && !self.sidebar.has_run()
-            && self.full_run.is_none()
             && self
                 .tabs
                 .active()

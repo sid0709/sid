@@ -144,7 +144,7 @@ impl BrowserWindow {
         self.ask_about_page(window, cx);
         // The question goes to the chat of the tab it was asked on.
         self.follow_active_chat(cx);
-        if self.sidebar.has_run() || self.full_run.is_some() {
+        if self.sidebar.has_run() {
             self.sidebar.append(Entry::Activity(
                 crate::locale::t("Finish or stop the active run before using a shortcut.").into(),
             ));

@@ -161,6 +161,15 @@ impl Sidebar {
             .collect()
     }
 
+    /// Whether the chat numbered `serial`, on screen or waiting, has a run going on.
+    pub(super) fn chat_running(&self, serial: u64) -> bool {
+        (self.serial == serial && self.run.is_some())
+            || self
+                .parked
+                .iter()
+                .any(|chat| chat.serial == serial && chat.run.is_some())
+    }
+
     /// Whether the run of a waiting chat, not held up, just made the page of `tab` open a popup.
     pub(super) fn parked_follows_popup(&self, tab: TabId) -> bool {
         self.parked.iter().any(|chat| {

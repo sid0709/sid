@@ -39,6 +39,11 @@ impl Chat {
         self.lock().lines.clone()
     }
 
+    /// Whether nothing was said in the chat yet.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.lock().lines.is_empty()
+    }
+
     /// A chat taken up again from the lines a file kept.
     pub(crate) fn restored(lines: Vec<Line>) -> Self {
         Self(Arc::new(Mutex::new(Thread {

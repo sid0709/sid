@@ -108,7 +108,7 @@ use crate::{
         popup::{Popup, SitePage},
         tabs::{HorizontalTabScroll, TabTransitions},
     },
-    sidebar::{Sidebar, agent::Run},
+    sidebar::Sidebar,
     viewport::ViewportState,
 };
 
@@ -198,9 +198,9 @@ pub(crate) struct BrowserWindow {
     pub(crate) annotations: annotations::AnnotationState,
     /// Set when this window is a web app's: a site in a window of its own, with no tabs or toolbar.
     pub(crate) web_app: Option<web_app::WebAppMode>,
-    pub(crate) full_run: Option<Run>,
-    /// What the Full Agent's missions keep of each other, for the next one.
-    full_chat: crate::sidebar::agent::Chat,
+    /// The chat of the panel the Full Agent shows as its mission, by its number: a mission is a
+    /// chat of the panel with a view of its own, not a run of its own (`sidebar/full_view.rs`).
+    pub(crate) full_mission: Option<u64>,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,

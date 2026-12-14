@@ -83,7 +83,7 @@ impl BrowserWindow {
             }
         }
         self.follow_downloads(window, cx);
-        if self.full_run.is_some() || self.sidebar.any_task() || self.runs.has_background() {
+        if self.sidebar.any_task() || self.runs.has_background() {
             let _ = self.engine.take_completed_downloads();
         } else if window.is_window_active() && !self.full_agent {
             let (show, files) = self.engine.take_completed_downloads();
@@ -144,12 +144,7 @@ impl BrowserWindow {
                         || self.scheduled_popup(source, None, &address)
                     {
                         // A background run's page opened it: handled there.
-                    } else if self.sidebar.follows_popup(source)
-                        || self
-                            .full_run
-                            .as_ref()
-                            .is_some_and(|run| run.follows_popup(source))
-                    {
+                    } else if self.sidebar.follows_popup(source) {
                         // A run's page, in front or out of sight, goes there itself.
                         self.engine
                             .command(source, NavigationCommand::Load(address));
@@ -186,9 +181,6 @@ impl BrowserWindow {
                 EngineEvent::LoadFailed(id, reason) => {
                     self.sidebar.report_load_failure(id, &reason);
                     self.runs.load_failed(id, &reason);
-                    if let Some(run) = &mut self.full_run {
-                        run.report_load_failure(id, &reason);
-                    }
                 }
                 EngineEvent::Blocked { tab, address } => {
                     self.engine.command(
@@ -353,28 +345,18 @@ impl BrowserWindow {
             !self.private_lock.locked() && !self.full_agent && !self.tab_overview.is_open()
         });
         self.engine.place_extension_panel(panel);
-        if let Some(error) = self.park_full_run(window, &shown) {
-            self.finish_full_agent(Err(error), window, cx);
-        }
         // The pages of runs that are not in front keep painting out of sight; a page that is
         // shown again left the background when it was shown.
-        let full = self.full_run.as_ref().map(|run| run.tab);
         let agent_pages = self.sidebar.run_pages();
         let runs = &self.runs;
-        self.engine.retain_background(|tab| {
-            Some(tab) == full || runs.owns(tab) || agent_pages.contains(&tab)
-        });
+        self.engine
+            .retain_background(|tab| runs.owns(tab) || agent_pages.contains(&tab));
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
                 runs.owns(id)
                     || self.sidebar.owns_tab(id)
                     || self.sidebar.research_owns(id)
-                    || self.full_run.as_ref().is_some_and(|run| run.owns(id))
-                    || self
-                        .full_run
-                        .as_ref()
-                        .is_some_and(|run| run.research_owns(id))
                     || self
                         .tabs
                         .iter()
@@ -385,10 +367,11 @@ impl BrowserWindow {
             });
         self.retire_tabs(window, cx);
         self.checkpoint_session();
-        self.poll_full_agent(window, cx);
         self.poll_scheduled(window, cx);
         self.poll_parallel_runs(cx);
+        // The panel's chats, the Full Agent's mission among them, are heard in one place.
         self.poll_agent(window, cx);
+        self.sync_full_mission(window, cx);
         if self.sidebar.tick() {
             cx.notify();
         }

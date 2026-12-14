@@ -206,6 +206,69 @@ impl Sidebar {
             _ => None,
         })
     }
+
+    // The cards of the chat on screen as the Full Agent finds them (`full_view.rs`): by the
+    // question they answer, since its own cards are numbered apart.
+
+    /// The open card of the run going on that asks the question `id` for a detail.
+    pub(super) fn ask_card(&self, id: &str) -> Option<u64> {
+        let run = self.runs;
+        self.transcript.iter().find_map(|entry| match entry {
+            Entry::Ask(ask)
+                if ask.run == run && ask.question.id == id && matches!(ask.state, State::Open) =>
+            {
+                Some(ask.card)
+            }
+            _ => None,
+        })
+    }
+
+    /// Keeps the answer on the open card `card` private, or not, as the person chose in the
+    /// other view.
+    pub(super) fn keep_ask_private(
+        &mut self,
+        card: u64,
+        private: bool,
+        cx: &mut Context<BrowserWindow>,
+    ) {
+        if let Some(ask) = self.ask_mut(card)
+            && ask.keep_private != private
+        {
+            ask.keep_private = private;
+            let field = ask.field.clone();
+            field.update(cx, |field, cx| field.set_masked(private, cx));
+        }
+    }
+
+    /// The card of the yes-or-no `question`, not answered yet.
+    pub(super) fn fact_card(&self, question: &str) -> Option<u64> {
+        self.transcript.iter().find_map(|entry| match entry {
+            Entry::Fact(fact) if !fact.pressed && fact.question == question => Some(fact.card),
+            _ => None,
+        })
+    }
+
+    /// What was kept of the answer on the yes-or-no card `card`.
+    pub(super) fn fact_saved(&self, card: u64) -> Option<String> {
+        self.transcript.iter().find_map(|entry| match entry {
+            Entry::Fact(fact) if fact.card == card => Some(fact.saved.clone()),
+            _ => None,
+        })
+    }
+
+    /// Where the answer offered with `title` and `text` waits to be kept: its card and place.
+    pub(super) fn offered(&self, title: &str, text: &str) -> Option<(u64, usize)> {
+        self.transcript.iter().find_map(|entry| match entry {
+            Entry::Offer(offer) => offer
+                .answers
+                .iter()
+                .position(|(proposal, keeping)| {
+                    *keeping == Keeping::Open && proposal.title == title && proposal.text == text
+                })
+                .map(|at| (offer.card, at)),
+            _ => None,
+        })
+    }
 }
 
 impl BrowserWindow {
@@ -217,13 +280,26 @@ impl BrowserWindow {
             return;
         };
         let text = option.unwrap_or_else(|| ask.field.read(cx).text().to_owned());
+        self.give_ask_answer(card, text, cx);
+    }
+
+    /// Answers the question for a detail on the card `card` with `text`, given in either view.
+    /// What the chat says the person said, once it is kept; what went wrong, when it could not
+    /// be; nothing when nothing was done.
+    pub(super) fn give_ask_answer(
+        &mut self,
+        card: u64,
+        text: String,
+        cx: &mut Context<Self>,
+    ) -> Option<Result<String, &'static str>> {
+        let ask = self.sidebar.ask_mut(card)?;
         if text.trim().is_empty() {
-            return;
+            return None;
         }
         let (run, id, private) = (ask.run, ask.question.id.clone(), ask.keep_private);
         let (about, question) = (ask.question.about.clone(), ask.question.text.clone());
-        if self.sidebar.run.is_none() && !self.sidebar_is_free(cx) {
-            return;
+        if self.sidebar.run.is_none() && !self.sidebar_is_free() {
+            return None;
         }
         let kept = match self.profile_vault(cx) {
             Some(vault) => vault.update(cx, |vault, cx| {
@@ -235,13 +311,13 @@ impl BrowserWindow {
         };
         let answered = match kept {
             Ok(Some(answered)) => answered,
-            Ok(None) => return,
+            Ok(None) => return None,
             Err(note) => {
                 if let Some(ask) = self.sidebar.ask_mut(card) {
                     ask.note = note;
                     cx.notify();
                 }
-                return;
+                return Some(Err(note));
             }
         };
         let Answered {
@@ -259,7 +335,7 @@ impl BrowserWindow {
             Some(title) if private => phrase("{}: given privately", &[&title]),
             _ => said,
         };
-        self.sidebar.append(Entry::User(said));
+        self.sidebar.append(Entry::User(said.clone()));
         if self.sidebar.run.is_none() {
             self.go_on(follow_up, cx);
         } else {
@@ -282,11 +358,12 @@ impl BrowserWindow {
             self.send_agent_command(command, cx);
         }
         cx.notify();
+        Some(Ok(said))
     }
 
     /// Leaves a question for a detail unanswered: a run that goes on does without it and leaves
     /// the field for the person.
-    fn skip_ask(&mut self, card: u64, cx: &mut Context<Self>) {
+    pub(super) fn skip_ask(&mut self, card: u64, cx: &mut Context<Self>) {
         let Some(ask) = self.sidebar.ask_mut(card) else {
             return;
         };
@@ -306,6 +383,21 @@ impl BrowserWindow {
             field.update(cx, |field, cx| field.set_masked(private, cx));
             cx.notify();
         }
+    }
+
+    /// Keeps the answer offered with `title` and `text` as its card's Save does. Whether the chat
+    /// on screen had a card for it.
+    pub(super) fn keep_proposal(
+        &mut self,
+        title: &str,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((card, at)) = self.sidebar.offered(title, text) else {
+            return false;
+        };
+        self.answer_proposal(card, at, true, cx);
+        true
     }
 
     fn answer_proposal(&mut self, card: u64, at: usize, keep: bool, cx: &mut Context<Self>) {
@@ -332,7 +424,7 @@ impl BrowserWindow {
     }
 
     /// Keeps the Yes or No pressed under a question a run stopped on, and goes on with the task.
-    fn answer_fact(&mut self, card: u64, yes: bool, cx: &mut Context<Self>) {
+    pub(super) fn answer_fact(&mut self, card: u64, yes: bool, cx: &mut Context<Self>) {
         if self.sidebar.working() {
             return;
         }
@@ -343,7 +435,7 @@ impl BrowserWindow {
         else {
             return;
         };
-        if self.sidebar.run.is_none() && !self.sidebar_is_free(cx) {
+        if self.sidebar.run.is_none() && !self.sidebar_is_free() {
             return;
         }
         let (saved, message) = match self.profile_vault(cx) {
@@ -375,15 +467,8 @@ impl BrowserWindow {
         }
     }
 
-    /// Whether the panel can start on a task now.
-    fn sidebar_is_free(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.full_run.is_some() {
-            self.sidebar.append(Entry::Activity(
-                t("Open Full Agent to reply to or stop its active mission.").into(),
-            ));
-            cx.notify();
-            return false;
-        }
+    /// Whether the chat on screen can start on a task now.
+    fn sidebar_is_free(&self) -> bool {
         !self.sidebar.has_run()
     }
 }

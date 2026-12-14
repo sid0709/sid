@@ -441,7 +441,7 @@ impl BrowserWindow {
     pub(super) fn retire_tabs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let performance = &self.profile.preferences.performance;
         // An agent run may be using a background tab, so nothing is discarded while one runs.
-        let running = self.sidebar.any_task() || self.full_run.is_some();
+        let running = self.sidebar.any_task();
         // The shorter of the limit in hours and the one in minutes decides.
         if let Some(after) = performance.discard_after().filter(|_| !running) {
             self.engine.discard_idle_tabs(after, |id, address| {

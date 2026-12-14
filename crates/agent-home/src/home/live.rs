@@ -1,7 +1,5 @@
 mod questions;
 
-use std::collections::VecDeque;
-
 use gpui::{Context, EventEmitter};
 
 use super::{AgentHome, view::Pane};
@@ -9,9 +7,10 @@ use crate::{data::ResultKind, logic, model::*};
 
 #[derive(Clone)]
 pub enum LiveRequest {
+    /// A new mission. What earlier missions said is the app's to keep, in the thread of the
+    /// mission's chat: the view sends only the request.
     Start {
         goal: String,
-        conversation: String,
     },
     Message(String),
     Answer {
@@ -69,7 +68,6 @@ pub struct LiveQuestion {
 #[derive(Default)]
 pub(super) struct Live {
     active: Option<LiveMission>,
-    history: VecDeque<String>,
     /// The answers offered to be kept, by the card of each: its title and its words.
     offers: Vec<(usize, String, String)>,
 }
@@ -131,8 +129,6 @@ impl AgentHome {
             return;
         }
 
-        let conversation = live.history.iter().cloned().collect::<Vec<_>>().join("\n");
-        self.remember_live("Person", &text);
         self.cues.clear();
         self.pulses.clear();
         self.hovered_node = None;
@@ -195,10 +191,7 @@ impl AgentHome {
             "Analyzing".into(),
             " · getting started".into(),
         );
-        cx.emit(LiveRequest::Start {
-            goal: text,
-            conversation,
-        });
+        cx.emit(LiveRequest::Start { goal: text });
         cx.notify();
     }
 
@@ -273,7 +266,6 @@ impl AgentHome {
         }
         self.busy = false;
         if complete {
-            self.remember_live("Sid", &text);
             self.set_sid(SidClip::Done, "Mission complete".into(), String::new());
             self.cue_sid(2200.0, SidClip::Idle, "Idle", " · ready when you are");
         } else {
@@ -293,18 +285,6 @@ impl AgentHome {
             None,
         );
         cx.notify();
-    }
-
-    fn remember_live(&mut self, role: &str, text: &str) {
-        if let Some(live) = &mut self.live {
-            live.history.push_back(format!(
-                "{role}: {}",
-                text.chars().take(2000).collect::<String>()
-            ));
-            if live.history.len() > 8 {
-                live.history.pop_front();
-            }
-        }
     }
 
     fn record_step(&mut self, text: String) -> bool {

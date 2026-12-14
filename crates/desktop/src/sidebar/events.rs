@@ -21,11 +21,14 @@ impl BrowserWindow {
         }
     }
 
-    /// Hears the run of the chat on screen, whose page is in front when `visible`.
+    /// Hears the run of the chat on screen, whose page is in front when `visible`. This is the one
+    /// place a run of the panel's chats is heard: when the chat is the Full Agent's mission, the
+    /// Full Agent is shown each event too (`full_view.rs`).
     fn poll_chat_run(&mut self, visible: bool, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(run) = &mut self.sidebar.run {
             run.set_in_background(!visible);
         }
+        let full = self.shows_in_full_agent();
         let mut updated = false;
         while let Some(run) = &mut self.sidebar.run {
             let event = match run.events.try_recv() {
@@ -36,22 +39,27 @@ impl BrowserWindow {
                     break;
                 }
             };
-            match run.dispatch(event, &mut self.engine, &mut self.tabs, visible) {
-                None => {}
-                Some(Event::TabChanged) => self.selection_changed(window, cx),
-                Some(Event::TabPreload(tab, address)) => {
+            let Some(event) = run.dispatch(event, &mut self.engine, &mut self.tabs, visible) else {
+                continue;
+            };
+            if full {
+                self.show_in_full_agent(&event, window, cx);
+            }
+            match event {
+                Event::TabChanged => self.selection_changed(window, cx),
+                Event::TabPreload(tab, address) => {
                     self.preload_agent_tab(tab, &address, window, cx);
                 }
-                Some(Event::ResearchPreload(pages)) => {
+                Event::ResearchPreload(pages) => {
                     for (tab, address) in pages {
                         self.preload_link(tab, &address, window);
                     }
                 }
-                Some(Event::Progress(message) | Event::Action(message)) => {
+                Event::Progress(message) | Event::Action(message) => {
                     self.sidebar.append(Entry::Activity(message));
                     updated = true;
                 }
-                Some(Event::Resources(events)) => {
+                Event::Resources(events) => {
                     for event in events.into_iter().filter(|event| event.purpose.is_none()) {
                         let title = if event.id == crate::clock::TOOL_ID {
                             crate::locale::t("Current time").to_owned()
@@ -75,17 +83,17 @@ impl BrowserWindow {
                         updated = true;
                     }
                 }
-                Some(Event::Plan(_)) => {}
-                Some(Event::Status(status)) => {
+                Event::Plan(_) => {}
+                Event::Status(status) => {
                     if self.sidebar.status != status {
                         self.sidebar.status = status;
                         updated = true;
                     }
                 }
-                Some(Event::Question(question)) if ask::asks_detail(&question) => {
+                Event::Question(question) if ask::asks_detail(&question) => {
                     updated |= self.sidebar.add_ask(question, cx);
                 }
-                Some(Event::Question(question)) => {
+                Event::Question(question) => {
                     if !self
                         .sidebar
                         .questions
@@ -97,27 +105,27 @@ impl BrowserWindow {
                         updated = true;
                     }
                 }
-                Some(Event::Awaiting(question)) => {
+                Event::Awaiting(question) => {
                     self.sidebar.await_answer(&question);
                     updated = true;
                 }
-                Some(Event::Resumed) => {
+                Event::Resumed => {
                     self.sidebar.waiting = false;
                     self.sidebar.awaiting = false;
                     updated = true;
                 }
-                Some(Event::Proposals(proposals)) => {
+                Event::Proposals(proposals) => {
                     // A window with no vault keeps nothing, and is offered nothing to keep.
                     if self.keeps_vault() {
                         self.sidebar.add_offer(proposals);
                         updated = true;
                     }
                 }
-                Some(Event::Fact(question)) => {
+                Event::Fact(question) => {
                     self.sidebar.add_fact(question);
                     updated = true;
                 }
-                Some(Event::Paused(message)) => {
+                Event::Paused(message) => {
                     self.sidebar.waiting = true;
                     self.sidebar.awaiting = false;
                     if !message.is_empty() {
@@ -125,22 +133,22 @@ impl BrowserWindow {
                     }
                     updated = true;
                 }
-                Some(Event::Picture(picture)) => {
+                Event::Picture(picture) => {
                     self.sidebar.append(Entry::Picture(picture));
                     updated = true;
                 }
-                Some(Event::Note(note)) => {
+                Event::Note(note) => {
                     self.sidebar.append(Entry::Note {
                         text: note.text,
                         detail: note.detail,
                     });
                     updated = true;
                 }
-                Some(Event::Draft(note)) => {
+                Event::Draft(note) => {
                     self.sidebar.show_draft(note);
                     updated = true;
                 }
-                Some(Event::Finished(result)) => {
+                Event::Finished(result) => {
                     let sources = self
                         .sidebar
                         .run
@@ -154,7 +162,7 @@ impl BrowserWindow {
                         } else {
                             browser_core::RunOutcome::Failed
                         };
-                        self.record_agent_run(false, outcome, run.elapsed());
+                        self.record_agent_run(full, outcome, run.elapsed());
                     }
                     let done = result.is_ok();
                     let message = result.unwrap_or_else(|error| error);
@@ -179,10 +187,10 @@ impl BrowserWindow {
                     self.sidebar.keep();
                     updated = true;
                 }
-                Some(Event::BrowserData(ask, reply)) => self.answer_browser_data(ask, reply),
+                Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply),
                 // The run answers the browser's requests itself (`Run::dispatch`). An event that
                 // nothing here shows yet is logged: it is no reason to take the browser down.
-                Some(other) => engine_cef::diagnostic(
+                other => engine_cef::diagnostic(
                     "agent",
                     &format!(
                         "the agent panel does not show the run event {}",

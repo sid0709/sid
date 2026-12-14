@@ -84,6 +84,8 @@ The two views also lock each other out. While a Full Agent mission runs, the pan
 
 Scheduled and background runs add two more pumps (`window/scheduled/poll.rs`, `window/runs/background.rs`). In all, the same `Event` is translated by hand in four places, and a fix in one reaches none of the others. `poll_full_agent` ends in `_ => unreachable!(…)`, which aborts the whole browser if `dispatch` ever returns an event it does not list.
 
+**Update 2026-12-14 (1.48.0, the first part of WP1.5).** The runs of 12-13 showed the cost of the split: `full_chat` was never reset, so a mission the person had stopped became the plan of the next one (its words were the next mission's milestones). The Full Agent no longer has a run, a thread or a pump of its own. A mission is the chat of a tab of its own, begun by the panel's `begin_run`. The panel's pump (`poll_chat_run`) hears it and shows each event in the Full Agent too (`sidebar/full_view.rs`). Its answers, Stop and messages go through the panel's own functions. `full_run`, `full_chat` and `poll_full_agent` are gone, and so is the lock-out. Still left of C5: the question surfaces (chips and cards), the typed-text rule of each composer, a Full Agent that shows only its own mission, and the scheduled and background pumps.
+
 **C6. One question surface for six kinds of question.** `live_question` (`agent-home/src/home/live/questions.rs`) turns every question into a chat card with chips, whether it is a reply, a permission, a tool permission, a private detail, a vault detail or a yes/no. Typed text goes to "the first open question" (`submit_live`), so while a question is open the person cannot message the run without answering it. A card has no recommended answer, no reason and no preview, and allows only one choice. A question the run goes on without looks the same as one it waits for. The harness's `Question` and the model's `Asking` (`sid-harness/src/engine/run/question.rs`, `llm/model.rs`) carry only plain option strings.
 
 **C7. The workspace is a demo shell.**
@@ -716,12 +718,12 @@ Wall time is from `session.json` `started` to `state.json` `savedAt`. Driving ti
 ## Appendix B: today's Full Agent flow (for WP1.2)
 
 1. The toolbar's Full Agent button (`toolbar/trailing.rs`) calls `show_full_agent` (`window/panes.rs`). That creates `AgentHome` (`agent-home`) and subscribes to its `LiveRequest`. The whole window then draws `AgentHome` (`window/view.rs`).
-2. `LiveRequest::Start` → `handle_full_agent` (`window/agent.rs`) → `Run::start` (`sidebar/agent.rs`). That spawns the `sid-agent` thread: `job()` → `conduct::conduct` (`sidebar/agent/conduct.rs`), which does the following in order:
+2. `LiveRequest::Start` → `handle_full_agent` (`window/agent.rs`) → `full_agent_request` (`sidebar/full_view.rs`) → the panel's `begin_run` in a blank tab's chat (`sidebar/submit.rs`) → `Run::start` (`sidebar/agent.rs`). (Before 1.48.0 it called `Run::start` itself, with `full_chat`.) That spawns the `sid-agent` thread: `job()` → `conduct::conduct` (`sidebar/agent/conduct.rs`), which does the following in order:
    - route (`route::classify_asking`);
    - the intake sheet;
    - a web search;
    - then talk, apps, image or `browse` (`conduct/browser_run.rs`): a harness `Agent` with the driving model, decider, summarizer, planner and escalation;
    - the loop `execution::run` (observe → step → act, with the questions, pauses and awaiting).
 3. The run thread talks to the window over `mpsc`: `Event` out, `Command` in. Page work is a request with a reply channel (`Event::Page(PageRequest, Sender<PageReply>)`), answered by `Run::dispatch` against the window's engine.
-4. The window's engine poll (`window/engine.rs`) calls `poll_full_agent`, `poll_scheduled`, `poll_parallel_runs` and `poll_agent`. Each drains its runs' events and translates them by hand into its own view (C5).
-5. The person's answers come back as `LiveRequest::{Answer, Detail, Fact, Skip, Continue, Message, Stop}`. They become `Command`s, then `Agent::answer_decided`, `resolve_tool`, `answer_private`, `decline` and `say` in `execution::apply`.
+4. The window's engine poll (`window/engine.rs`) calls `poll_scheduled`, `poll_parallel_runs` and `poll_agent`. Each drains its runs' events and translates them by hand into its own view (C5). Since 1.48.0 the Full Agent's mission is heard by `poll_agent`, the panel's pump, which also shows it in the Full Agent (`show_in_full_agent`); `sync_full_mission` ends the mission in view when its run was stopped from elsewhere.
+5. The person's answers come back as `LiveRequest::{Answer, Detail, Fact, Skip, Continue, Message, Stop}`. Since 1.48.0 they go through the panel's own functions (`answer_agent`, `give_ask_answer`, `skip_ask`, `answer_fact`, `say_to_agent`, `stop_agent`) in the mission's chat. They become `Command`s, then `Agent::answer_decided`, `resolve_tool`, `answer_private`, `decline` and `say` in `execution::apply`.
