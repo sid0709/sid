@@ -71,6 +71,13 @@ pub(crate) fn pointer_in_window(_window: &Window) -> Option<Point<Pixels>> {
     None
 }
 
+/// `bounds`, measured from the top left corner of the primary display, as AppKit measures a
+/// window's frame: from the bottom left corner of the primary display.
+#[cfg(target_os = "macos")]
+pub(crate) fn appkit_frame(bounds: Bounds<Pixels>) -> cocoa::foundation::NSRect {
+    macos::appkit_frame(bounds)
+}
+
 #[cfg(target_os = "linux")]
 fn on_wayland() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some()
@@ -96,6 +103,19 @@ mod macos {
             let frame: NSRect = msg_send![primary, frame];
             frame.size.height
         }
+    }
+
+    pub(super) fn appkit_frame(bounds: Bounds<Pixels>) -> NSRect {
+        let width = f64::from(bounds.size.width);
+        let height = f64::from(bounds.size.height);
+        let top = f64::from(bounds.origin.y);
+        NSRect::new(
+            cocoa::foundation::NSPoint::new(
+                f64::from(bounds.origin.x),
+                primary_height() - top - height,
+            ),
+            cocoa::foundation::NSSize::new(width, height),
+        )
     }
 
     pub(super) fn pointer() -> Option<Point<Pixels>> {

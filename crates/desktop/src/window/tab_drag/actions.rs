@@ -66,6 +66,8 @@ impl BrowserWindow {
 
     /// The pointer moved far enough on a tab for a drag to begin. Returns how many tabs it carries.
     pub(crate) fn begin_tab_drag(&mut self, grab: TabId, cx: &mut Context<Self>) -> usize {
+        // What an earlier drag left behind goes.
+        self.end_tear_off(false, cx);
         let carried = self.tabs.targets(grab);
         super::drag::note(&format!("{} tab(s) are being dragged", carried.len()));
         let press = self.tab_drag.press.take();
@@ -111,5 +113,6 @@ impl BrowserWindow {
             cx.notify();
         }
         self.aim_remote(window, cx);
+        self.follow_with_window(window, cx);
     }
 }

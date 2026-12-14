@@ -249,7 +249,7 @@ pub(crate) fn open_transfer_window(
 /// display that corner is on, or in the middle of the screen without an `origin`. GPUI measures
 /// where a window is from the corner of the display it is on, on macOS; elsewhere from the corner
 /// of the screen.
-pub(super) fn window_place(
+pub(crate) fn window_place(
     size: Size<Pixels>,
     origin: Option<Point<Pixels>>,
     cx: &App,
@@ -263,13 +263,39 @@ pub(super) fn window_place(
     let Some(origin) = origin else {
         return centered();
     };
+    let (bounds, display) = kept_on_display(size, origin, cx);
+    let Some((area, id)) = display else {
+        return (WindowBounds::Windowed(bounds), None);
+    };
+    if cfg!(target_os = "macos") {
+        (
+            WindowBounds::Windowed(Bounds::new(
+                point(bounds.origin.x - area.x, bounds.origin.y - area.y),
+                size,
+            )),
+            Some(id),
+        )
+    } else {
+        (WindowBounds::Windowed(bounds), None)
+    }
+}
+
+/// Where on the screen a window of `size` goes that wants its top left corner at `origin`: kept
+/// on the display that corner is on, else the primary one, and not under the menu bar. Measured
+/// from the top left corner of the primary display, with the top left corner and id of the
+/// display it is kept on, when there is one.
+pub(crate) fn kept_on_display(
+    size: Size<Pixels>,
+    origin: Point<Pixels>,
+    cx: &App,
+) -> (Bounds<Pixels>, Option<(Point<Pixels>, DisplayId)>) {
     let Some(display) = cx
         .displays()
         .into_iter()
         .find(|display| display.bounds().contains(&origin))
         .or_else(|| cx.primary_display())
     else {
-        return (WindowBounds::Windowed(Bounds::new(origin, size)), None);
+        return (Bounds::new(origin, size), None);
     };
     // Kept on the display, and not under the menu bar, where a window's title bar could not be
     // reached.
@@ -283,16 +309,18 @@ pub(super) fn window_place(
         .y
         .max(top)
         .min((area.bottom() - size.height).max(top));
-    if cfg!(target_os = "macos") {
-        (
-            WindowBounds::Windowed(Bounds::new(
-                point(x - area.origin.x, y - area.origin.y),
-                size,
-            )),
-            Some(display.id()),
-        )
+    (
+        Bounds::new(point(x, y), size),
+        Some((area.origin, display.id())),
+    )
+}
+
+/// The size a browser window of `kind` opens at.
+pub(crate) fn window_size(kind: WindowProfile) -> Size<Pixels> {
+    if kind.is_private() {
+        size(px(1180.), px(780.))
     } else {
-        (WindowBounds::Windowed(Bounds::new(point(x, y), size)), None)
+        size(px(1280.), px(880.))
     }
 }
 
@@ -403,15 +431,7 @@ fn show_window_at(
             .map_or_else(|| NEW_TAB.into(), |store| store.profile().new_tab_address());
         tabs.open(address);
     }
-    let (window_bounds, display_id) = window_place(
-        if kind.is_private() {
-            size(px(1180.), px(780.))
-        } else {
-            size(px(1280.), px(880.))
-        },
-        origin,
-        cx,
-    );
+    let (window_bounds, display_id) = window_place(window_size(kind), origin, cx);
     let options = WindowOptions {
         window_bounds: Some(window_bounds),
         display_id,

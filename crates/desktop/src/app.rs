@@ -51,8 +51,9 @@ use lifecycle::{install_close_handler, poll_engine};
 
 pub(crate) use browser::other_profile_tabs;
 pub(crate) use browser::{
-    WindowProfile, import_profile_data, new_browser_window, open_browser, open_new_profile,
-    open_transfer_window, open_window_with_tabs, profile_is_open,
+    WindowProfile, import_profile_data, kept_on_display, new_browser_window, open_browser,
+    open_new_profile, open_transfer_window, open_window_with_tabs, profile_is_open, window_place,
+    window_size,
 };
 pub(crate) use profile_state::ProfileWindow;
 

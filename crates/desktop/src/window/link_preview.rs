@@ -299,7 +299,7 @@ impl BrowserWindow {
 
 /// The picture of the page behind, from the JPEG the page's screenshot gave, no wider than
 /// `PICTURE_WIDTH`, with its channels in the order GPUI draws them in.
-fn picture(encoded: String) -> Option<Arc<RenderImage>> {
+pub(in crate::window) fn picture(encoded: String) -> Option<Arc<RenderImage>> {
     if encoded.len() > 32 * 1024 * 1024 {
         return None;
     }

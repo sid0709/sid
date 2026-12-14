@@ -11,6 +11,7 @@
 mod actions;
 mod aim;
 mod finish;
+mod ghost;
 pub(crate) mod maths;
 mod rects;
 mod split;
@@ -99,6 +100,9 @@ pub(crate) struct TabDrag {
     pub(crate) collapsed_scroll: ScrollHandle,
     /// Where tabs dragged from another window would land in this one, while the pointer is over it.
     remote: Option<DropAt>,
+    /// The window the dragged tabs would open as, following the pointer while a release would
+    /// open it.
+    tear_off: ghost::TearOff,
 }
 
 impl TabDrag {

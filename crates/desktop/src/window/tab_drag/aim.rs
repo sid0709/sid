@@ -77,7 +77,12 @@ impl BrowserWindow {
     }
 
     fn tab_drag_tick(&mut self, pointer: Point<Pixels>, cx: &mut Context<Self>) -> bool {
-        if self.tab_drag.active.is_none() || !cx.has_active_drag() {
+        if self.tab_drag.active.is_none() {
+            // A drag that ended without a release this window heard leaves no window behind.
+            self.end_tear_off(false, cx);
+            return false;
+        }
+        if !cx.has_active_drag() {
             return false;
         }
         let rects = &self.tab_drag.rects;

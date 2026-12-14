@@ -6,6 +6,7 @@ impl BrowserWindow {
         let drag = self.tab_drag.active.take();
         let was = drag.is_some();
         self.tab_drag.press = None;
+        self.end_tear_off(false, cx);
         forget_remote(drag.and_then(|drag| drag.over), cx);
         if was {
             DraggingTab::take(cx);
@@ -34,12 +35,14 @@ impl BrowserWindow {
     ) {
         self.tab_drag.press = None;
         let Some(drag) = self.tab_drag.active.take() else {
+            self.end_tear_off(false, cx);
             return;
         };
         forget_remote(drag.over, cx);
         self.focus_page(window);
         cx.notify();
         if drag.consumed {
+            self.end_tear_off(false, cx);
             return;
         }
         // Where the pointer is now, which may not be where it was when it last moved.
@@ -52,6 +55,12 @@ impl BrowserWindow {
             "tabs let go: in the strip {}, dropped at {:?}, taken out {}",
             !drag.away, drag.drop, drag.away
         ));
+        // Out of the strip, and not into a split view: the tabs leave it, into the window that
+        // followed the pointer here, which stays over the one that opens a moment.
+        let leaves = maths::is_drag(drag.started, pointer)
+            && drag.away
+            && !(drag.split.is_some() && drag.carried.len() == 1);
+        self.end_tear_off(leaves, cx);
         if !maths::is_drag(drag.started, pointer) {
             // A click that moved a little: what a click on a picked tab does.
             if drag.in_selection {
