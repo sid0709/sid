@@ -1,0 +1,408 @@
+//! The run's tab on Chromium as the harness's page (`sid_harness::browse::Page`, docs/agent-core.md
+//! H3.2): each ask is the request the window answers on CEF (`PageRequest`, `Event`), with the
+//! waits and the stop the run's browser had. What a look and an action make of the answers is
+//! the browser's (`TabBrowser`), and the harness's next.
+
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, RecvTimeoutError, Sender},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use browser_core::NavigationCommand;
+use engine_cef::{FileTarget, PageReply, PageRequest, SessionRequest};
+use serde_json::{Value, json};
+use sid_harness::{
+    action::Kind,
+    browse::{
+        FileAsk, FileHandle, Frame, Input, MouseButton, MouseEvent, Navigation, Page, PageError,
+        PageId, SessionFetch,
+    },
+};
+
+use super::{super::input, Event};
+
+/// What a page request that got no answer in time ends with.
+pub(super) const NO_ANSWER: &str = "Chromium did not answer the page request.";
+/// How long a look waits for its picture. A capture takes a fraction of a second; one that does
+/// not come (a page that presents no frame) leaves the look with the page map only, after this
+/// wait rather than the ten seconds a page request is given.
+const PICTURE_WAIT: Duration = Duration::from_secs(4);
+/// How long a request of a script through Chromium may take: the network's, not a page's.
+const FETCH_WAIT: Duration = Duration::from_secs(45);
+
+/// The run's tab, and the pages it reads out of sight, as the window answers for them.
+pub(super) struct CefPage {
+    events: Sender<Event>,
+    cancelled: Arc<AtomicBool>,
+    /// What holds a scheduled run's browser while its owner is asked.
+    paused: Option<Arc<AtomicBool>>,
+    /// The isolated world the page script runs in, on each page: made afresh at each look.
+    worlds: Mutex<HashMap<PageId, i64>>,
+    /// The main frame each page showed last, which its world is made in.
+    frames: Mutex<HashMap<PageId, String>>,
+}
+
+impl CefPage {
+    pub(super) fn new(events: Sender<Event>, cancelled: Arc<AtomicBool>) -> Self {
+        Self {
+            events,
+            cancelled,
+            paused: None,
+            worlds: Mutex::default(),
+            frames: Mutex::default(),
+        }
+    }
+
+    pub(super) fn with_pause(mut self, paused: Option<Arc<AtomicBool>>) -> Self {
+        self.paused = paused;
+        self
+    }
+
+    pub(super) fn event(&self, event: Event) {
+        let _ = self.events.send(event);
+    }
+
+    /// Whether the run may go on: stopped, or held while a scheduled run's owner is asked.
+    pub(super) fn wait_for_unpause(&self) -> Result<Duration, String> {
+        let started = Instant::now();
+        loop {
+            if self.cancelled.load(Ordering::Acquire) {
+                return Err("Stopped.".into());
+            }
+            if self
+                .paused
+                .as_ref()
+                .is_none_or(|paused| !paused.load(Ordering::Acquire))
+            {
+                return Ok(started.elapsed());
+            }
+            thread::sleep(Duration::from_millis(40));
+        }
+    }
+
+    fn call(&self, send: impl FnOnce(Sender<PageReply>) -> Event) -> PageReply {
+        self.call_for(send, Duration::from_secs(10))
+    }
+
+    /// [`Self::call`], waiting up to `wait` for the answer: a request over the network takes longer
+    /// than a page.
+    fn call_for(&self, send: impl FnOnce(Sender<PageReply>) -> Event, wait: Duration) -> PageReply {
+        self.wait_for_unpause()?;
+        let (reply, result) = mpsc::channel();
+        self.events
+            .send(send(reply))
+            .map_err(|_| "The browser window closed.".to_owned())?;
+        let mut deadline = Instant::now() + wait;
+        loop {
+            deadline += self.wait_for_unpause()?;
+            match result.recv_timeout(Duration::from_millis(40)) {
+                Ok(result) => return result,
+                Err(RecvTimeoutError::Timeout) if Instant::now() < deadline => {}
+                Err(_) => return Err(NO_ANSWER.into()),
+            }
+        }
+    }
+
+    fn ask(&self, page: PageId, request: PageRequest) -> PageReply {
+        match page {
+            PageId::Run => self.call(|reply| Event::Page(request, reply)),
+            PageId::Research(index) => {
+                self.call(|reply| Event::ResearchPage(index, request, reply))
+            }
+        }
+    }
+
+    /// The run's tab's frame as Chromium describes it, whole: a scheduled run's gate compares the
+    /// document it approved with it (`unattended.rs`), which is no ask of the harness's.
+    pub(super) fn frame_tree(&self) -> PageReply {
+        self.ask(PageId::Run, PageRequest::Frame)
+    }
+
+    fn world(&self, page: PageId) -> Result<i64, String> {
+        self.worlds
+            .lock()
+            .ok()
+            .and_then(|worlds| worlds.get(&page).copied())
+            .ok_or_else(|| "Open a website before using page controls.".into())
+    }
+}
+
+/// A failed ask, in the window's words: a request no one answered in time is said to be so.
+fn failed(message: String) -> PageError {
+    if message == NO_ANSWER {
+        PageError::no_answer(message)
+    } else {
+        PageError::new(message)
+    }
+}
+
+impl Page for CefPage {
+    fn frame(&self, page: PageId) -> Result<Frame, PageError> {
+        let frame = self.ask(page, PageRequest::Frame).map_err(failed)?;
+        let main = &frame["frameTree"]["frame"];
+        if let Ok(mut frames) = self.frames.lock() {
+            match main["id"].as_str() {
+                Some(id) => frames.insert(page, id.to_owned()),
+                None => frames.remove(&page),
+            };
+        }
+        Ok(Frame {
+            url: main["url"].as_str().unwrap_or_default().to_owned(),
+            document: main["loaderId"].as_str().unwrap_or_default().to_owned(),
+            load_failure: frame["loadFailure"].as_str().map(str::to_owned),
+            start_page: frame.get("startPage").is_some(),
+        })
+    }
+
+    fn ready(&self, page: PageId) -> Result<(), PageError> {
+        // The words the run's tab and a page read out of sight said of each, as before.
+        let (no_frame, no_world) = match page {
+            PageId::Run => (
+                "Chromium reported no main frame.",
+                "Chromium could not inspect the current page.",
+            ),
+            PageId::Research(_) => (
+                "The document has no main frame yet.",
+                "The document is not ready to read.",
+            ),
+        };
+        let id = self
+            .frames
+            .lock()
+            .ok()
+            .and_then(|frames| frames.get(&page).cloned())
+            .ok_or_else(|| PageError::new(no_frame))?;
+        let context = self.ask(page, PageRequest::World(id)).map_err(failed)?;
+        let world = context["executionContextId"]
+            .as_i64()
+            .ok_or_else(|| PageError::new(no_world))?;
+        if let Ok(mut worlds) = self.worlds.lock() {
+            worlds.insert(page, world);
+        }
+        if page == PageId::Run {
+            self.event(Event::CursorWorld(world));
+        }
+        Ok(())
+    }
+
+    fn script(&self, page: PageId, operation: &str, args: Value) -> Result<Value, PageError> {
+        let world = self.world(page)?;
+        let number = |value: &Value| value.as_u64().and_then(|id| u32::try_from(id).ok());
+        let request = match operation {
+            "measure" => PageRequest::Measure(world),
+            "snapshot" => PageRequest::Snapshot(world),
+            "cursor" => PageRequest::Cursor(
+                world,
+                args.as_array().and_then(|point| {
+                    Some((point[0].as_f64()?, point[1].as_f64()?, point[2].as_bool()?))
+                }),
+            ),
+            "scroll" => PageRequest::Scroll(world, args),
+            "target" => PageRequest::Target(
+                world,
+                number(&args[0]).ok_or_else(|| PageError::new("No node was named."))?,
+                args[1].as_bool().unwrap_or(false),
+            ),
+            "read" => PageRequest::Read(
+                world,
+                number(&args).ok_or_else(|| PageError::new("No node was named."))?,
+            ),
+            "choose" => PageRequest::Choose(world, args.as_str().unwrap_or_default().to_owned()),
+            "paste" => PageRequest::Paste(world, args),
+            other => return Err(PageError::new(format!("The page script has no {other}."))),
+        };
+        let reply = self.ask(page, request).map_err(failed)?;
+        match (page, reply.pointer("/result/value")) {
+            (_, Some(value)) => Ok(value.clone()),
+            // A page read out of sight that gave no value is one not ready to read, which its
+            // reading says in its own words.
+            (PageId::Research(_), None) => Ok(Value::Null),
+            (PageId::Run, None) => Err(PageError::new("The page observation was unavailable.")),
+        }
+    }
+
+    fn picture(&self, page: PageId) -> Result<Vec<u8>, PageError> {
+        let value = match page {
+            PageId::Run => self.call_for(
+                |reply| Event::Page(PageRequest::Screenshot, reply),
+                PICTURE_WAIT,
+            ),
+            PageId::Research(index) => self.call_for(
+                |reply| Event::ResearchPage(index, PageRequest::Screenshot, reply),
+                PICTURE_WAIT,
+            ),
+        }
+        .map_err(failed)?;
+        let data = value["data"]
+            .as_str()
+            .ok_or_else(|| PageError::new("Chromium returned an empty screenshot."))?;
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .map_err(|error| PageError::new(error.to_string()))
+    }
+
+    fn real_input(&self) -> bool {
+        true
+    }
+
+    fn input(&self, input: Input) -> Result<(), PageError> {
+        let page = |request| self.ask(PageId::Run, request).map(|_| ()).map_err(failed);
+        match input {
+            Input::Mouse {
+                event,
+                x,
+                y,
+                button,
+                held,
+                clicks,
+                modifiers,
+            } => {
+                let kind = match event {
+                    MouseEvent::Moved => "mouseMoved",
+                    MouseEvent::Pressed => "mousePressed",
+                    MouseEvent::Released => "mouseReleased",
+                };
+                let button = match button {
+                    MouseButton::None => "none",
+                    MouseButton::Left => "left",
+                    MouseButton::Middle => "middle",
+                    MouseButton::Right => "right",
+                };
+                page(PageRequest::Mouse(
+                    json!({ "type": kind, "x": x, "y": y, "button": button,
+                    "buttons": held, "clickCount": clicks, "modifiers": modifiers }),
+                ))
+            }
+            Input::Wheel { x, y, dx, dy } => page(PageRequest::Mouse(json!({
+                "type": "mouseWheel", "x": x, "y": y, "deltaX": dx, "deltaY": dy
+            }))),
+            Input::Key { chord } => {
+                let mut params = input::key(&chord).map_err(PageError::new)?;
+                page(PageRequest::Key(params.clone()))?;
+                params["type"] = json!("keyUp");
+                params["text"] = json!("");
+                if let Some(map) = params.as_object_mut() {
+                    map.remove("commands");
+                }
+                page(PageRequest::Key(params))
+            }
+            Input::Text(text) => page(PageRequest::Type(text)),
+        }
+    }
+
+    fn navigate(&self, to: Navigation) -> Result<Value, PageError> {
+        let command = match to {
+            Navigation::Load(url) => NavigationCommand::Load(url),
+            Navigation::Back => NavigationCommand::Back,
+            Navigation::Forward => NavigationCommand::Forward,
+            Navigation::Reload { ignore_cache: true } => NavigationCommand::ReloadIgnoringCache,
+            Navigation::Reload {
+                ignore_cache: false,
+            } => NavigationCommand::Reload,
+            Navigation::Stop => NavigationCommand::Stop,
+            Navigation::Find {
+                text,
+                forward,
+                next,
+            } => NavigationCommand::Find {
+                text,
+                forward,
+                next,
+            },
+        };
+        self.call(|reply| Event::Navigate(command, reply))
+            .map_err(failed)
+    }
+
+    fn tab_state(&self) -> Result<Value, PageError> {
+        self.call(Event::TabState).map_err(failed)
+    }
+
+    fn tabs(&self) -> Result<Value, PageError> {
+        self.call(Event::Tabs).map_err(failed)
+    }
+
+    fn tab(&self, action: &Kind) -> Result<Value, PageError> {
+        self.call(|reply| Event::TabAction(action.clone(), reply))
+            .map_err(failed)
+    }
+
+    fn open_research(&self, urls: Vec<String>) -> Result<Value, PageError> {
+        self.call(|reply| Event::OpenResearch(urls, reply))
+            .map_err(failed)
+    }
+
+    fn close_research(&self) {
+        if let Ok(mut worlds) = self.worlds.lock() {
+            worlds.retain(|page, _| *page == PageId::Run);
+        }
+        if let Ok(mut frames) = self.frames.lock() {
+            frames.retain(|page, _| *page == PageId::Run);
+        }
+        self.event(Event::CloseResearch);
+    }
+
+    fn files(&self, ask: FileAsk) -> Result<Value, PageError> {
+        let page = |request| self.ask(PageId::Run, request).map_err(failed);
+        let target = |handle: FileHandle| match handle {
+            FileHandle::Node(node) => FileTarget::Node(node),
+            FileHandle::Object(object) => FileTarget::Object(object),
+        };
+        match ask {
+            FileAsk::Hold(hold) => page(PageRequest::InterceptFiles(hold)),
+            FileAsk::TakeChooser => page(PageRequest::TakeFileChooser),
+            // The control as a handle of the page's, or none when the node is no file control.
+            FileAsk::Control { node, role, name } => {
+                let found = page(PageRequest::FileControl {
+                    world: self.world(PageId::Run)?,
+                    id: node,
+                    role,
+                    name,
+                })?;
+                Ok(found
+                    .pointer("/result/objectId")
+                    .filter(|_| found.get("exceptionDetails").is_none())
+                    .cloned()
+                    .unwrap_or(Value::Null))
+            }
+            FileAsk::Disabled(FileHandle::Object(object)) => {
+                let disabled = page(PageRequest::FileDisabled(object))?;
+                Ok(json!(
+                    disabled.pointer("/result/value").and_then(Value::as_bool) == Some(true)
+                ))
+            }
+            FileAsk::Disabled(FileHandle::Node(_)) => Ok(json!(false)),
+            FileAsk::Set { control, path } => page(PageRequest::SetFiles {
+                control: target(control),
+                path: path.to_string_lossy().into_owned(),
+            }),
+        }
+    }
+
+    fn session_fetch(&self, request: SessionFetch) -> Result<Value, PageError> {
+        let request = SessionRequest {
+            url: request.url,
+            method: request.method,
+            body: request.body,
+            headers: request.headers,
+        };
+        self.call_for(|reply| Event::SessionFetch(request, reply), FETCH_WAIT)
+            .map_err(failed)
+    }
+
+    fn session_cookies(&self, address: &str) -> Result<Value, PageError> {
+        self.call(|reply| Event::SessionLogin(address.to_owned(), reply))
+            .map_err(failed)
+    }
+
+    fn looked(&self) {
+        self.event(Event::Observed);
+    }
+}

@@ -20,7 +20,7 @@ impl TabBrowser {
                     })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        self.call(|reply| Event::OpenResearch(addresses.clone(), reply))?;
+        self.port.open_research(addresses.clone())?;
         let pages = thread::scope(|scope| {
             let browser = &*self;
             let reads: Vec<_> = addresses
@@ -40,7 +40,7 @@ impl TabBrowser {
                 })
                 .collect::<Vec<_>>()
         });
-        self.event(Event::CloseResearch);
+        self.port.close_research();
         self.check()?;
         let count = pages.iter().filter(|page| page.was_read()).count();
         self.pages_read.extend(pages);
@@ -56,19 +56,13 @@ impl TabBrowser {
 
     fn read_page(&self, index: usize, address: &str) -> ReadPage {
         let started = Instant::now();
-        let page = |request| self.call(|reply| Event::ResearchPage(index, request, reply));
+        let page = PageId::Research(index);
         let inspect = || -> Result<ReadPage, String> {
-            let frame = page(PageRequest::Frame)?;
-            let id = frame
-                .pointer("/frameTree/frame/id")
-                .and_then(Value::as_str)
-                .ok_or("The document has no main frame yet.")?;
-            let world = page(PageRequest::World(id.to_owned()))?["executionContextId"]
-                .as_i64()
-                .ok_or("The document is not ready to read.")?;
-            let value = page(PageRequest::Snapshot(world))?;
-            let snapshot: Observation = serde_json::from_value(value["result"]["value"].clone())
-                .map_err(|_| "The document is not ready to read.")?;
+            self.port.frame(page)?;
+            self.port.ready(page)?;
+            let value = self.port.script(page, "snapshot", Value::Null)?;
+            let snapshot: Observation =
+                serde_json::from_value(value).map_err(|_| "The document is not ready to read.")?;
             if web_address(&snapshot.url).is_none()
                 || snapshot.load.as_ref().is_some_and(|load| !load.drawn)
                 || snapshot
@@ -78,12 +72,8 @@ impl TabBrowser {
             {
                 return Err("The page did not show readable content.".into());
             }
-            let measured = page(PageRequest::Measure(world))?;
-            if measured
-                .pointer("/result/value/url")
-                .and_then(Value::as_str)
-                != Some(&snapshot.url)
-            {
+            let measured = self.port.script(page, "measure", Value::Null)?;
+            if measured["url"].as_str() != Some(&snapshot.url) {
                 return Err("The address changed while the page was being read.".into());
             }
             Ok(ReadPage {

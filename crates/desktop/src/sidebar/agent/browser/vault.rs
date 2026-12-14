@@ -4,13 +4,15 @@
 
 use std::{
     collections::BTreeMap,
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
-use engine_cef::{FileTarget, PageRequest};
 use serde_json::Value;
-use sid_harness::action::{Action, Kind, Target};
+use sid_harness::{
+    action::{Action, Kind, Target},
+    browse::{FileAsk, FileHandle, Input, Page},
+};
 
 use super::TabBrowser;
 use crate::vault::Kit;
@@ -73,13 +75,13 @@ impl TabBrowser {
         if !focused {
             return Err("No editable field has focus.".into());
         }
-        self.page(PageRequest::Type(text.to_owned()))?;
+        self.port.input(Input::Text(text.to_owned()))?;
         Ok(())
     }
 
     /// File pickers are held back while the run acts, so that none opens in front of the person.
     pub(super) fn hold_pickers(&mut self) {
-        if self.world.is_some() && self.page(PageRequest::InterceptFiles(true)).is_ok() {
+        if self.ready && self.port.files(FileAsk::Hold(true)).is_ok() {
             self.holding = true;
         }
     }
@@ -87,7 +89,7 @@ impl TabBrowser {
     /// Lets the page's file pickers open again, for the person.
     pub(in super::super) fn release_pickers(&mut self) {
         if std::mem::take(&mut self.holding) {
-            let _ = self.page(PageRequest::InterceptFiles(false));
+            let _ = self.port.files(FileAsk::Hold(false));
         }
     }
 
@@ -103,7 +105,6 @@ impl TabBrowser {
     pub(super) fn upload(
         &mut self,
         action: &Action,
-        world: i64,
         resource: &str,
         at: (f64, f64),
     ) -> Result<String, String> {
@@ -123,7 +124,7 @@ impl TabBrowser {
             .target
             .as_ref()
             .filter(|target| target.role != "seen")
-            && self.set_file_control(world, target, &file)?
+            && self.set_file_control(target, &file)?
         {
             self.wait(ATTACHED_SETTLE)?;
             return Ok(attached);
@@ -131,15 +132,15 @@ impl TabBrowser {
         self.hold_pickers();
         // A picker held for an earlier click is not this one's.
         self.take_chooser()?;
-        let point = self.point(action, world, at)?;
-        self.click(world, point, "left", 1, 0)?;
+        let point = self.point(action, at)?;
+        self.click(point, "left", 1, 0)?;
         let asked = self.wait_for_chooser()?;
         let node = asked["backendNodeId"]
             .as_i64()
             .ok_or_else(|| NO_CONTROL.to_owned())?;
-        self.page(PageRequest::SetFiles {
-            control: FileTarget::Node(node),
-            path: file,
+        self.port.files(FileAsk::Set {
+            control: FileHandle::Node(node),
+            path: PathBuf::from(file),
         })?;
         self.wait(ATTACHED_SETTLE)?;
         Ok(attached)
@@ -147,34 +148,32 @@ impl TabBrowser {
 
     /// Hands the file to the file control the node is or holds. False when it is none, or would
     /// not take it, and the node is to be clicked as a person would.
-    fn set_file_control(&self, world: i64, target: &Target, file: &str) -> Result<bool, String> {
-        let found = self.page(PageRequest::FileControl {
-            world,
-            id: target.id,
+    fn set_file_control(&self, target: &Target, file: &str) -> Result<bool, String> {
+        let found = self.port.files(FileAsk::Control {
+            node: target.id,
             role: target.role.clone(),
             name: target.name.clone(),
         })?;
-        let Some(control) = found
-            .pointer("/result/objectId")
-            .and_then(Value::as_str)
-            .filter(|_| found.get("exceptionDetails").is_none())
-        else {
+        let Some(control) = found.as_str() else {
             return Ok(false);
         };
-        let disabled = self.page(PageRequest::FileDisabled(control.to_owned()))?;
-        if disabled.pointer("/result/value").and_then(Value::as_bool) == Some(true) {
+        let disabled = self
+            .port
+            .files(FileAsk::Disabled(FileHandle::Object(control.to_owned())))?;
+        if disabled.as_bool() == Some(true) {
             return Err(DISABLED.into());
         }
         Ok(self
-            .page(PageRequest::SetFiles {
-                control: FileTarget::Object(control.to_owned()),
-                path: file.to_owned(),
+            .port
+            .files(FileAsk::Set {
+                control: FileHandle::Object(control.to_owned()),
+                path: PathBuf::from(file),
             })
             .is_ok())
     }
 
     fn take_chooser(&self) -> Result<Value, String> {
-        self.page(PageRequest::TakeFileChooser)
+        Ok(self.port.files(FileAsk::TakeChooser)?)
     }
 
     fn wait_for_chooser(&self) -> Result<Value, String> {

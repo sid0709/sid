@@ -1,4 +1,5 @@
 mod actions;
+mod cef_page;
 mod markdown;
 mod profile;
 mod research;
@@ -8,23 +9,25 @@ mod vault;
 
 pub(crate) use unattended::{Gate, Request};
 
+use cef_page::CefPage;
+
+#[cfg(test)]
+use std::sync::mpsc;
 use std::{
     io::Cursor,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-        mpsc::{self, RecvTimeoutError, Sender},
-    },
+    sync::{Arc, Mutex, atomic::AtomicBool, mpsc::Sender},
     thread,
     time::{Duration, Instant},
 };
 
-use browser_core::{NEW_TAB, NavigationCommand, web_address};
-use engine_cef::{PageReply, PageRequest};
+use browser_core::{NEW_TAB, web_address};
+#[cfg(test)]
+use engine_cef::PageRequest;
 use serde_json::{Value, json};
 use sid_harness::{
     action::{Action, Kind},
     base64::{Engine as _, engine::general_purpose::STANDARD},
+    browse::{Input, MouseButton, MouseEvent, Navigation, Page, PageError, PageId},
     image::{self, GenericImageView as _},
     observe::{ActionResult, Observation, Opened, SurveyScreen, Viewport},
     page::{PageMap, PageNode},
@@ -34,12 +37,6 @@ use sid_harness::{
 use super::{Event, Told, input, search};
 use crate::{locale::t, vault::Kit};
 
-/// What a page request that got no answer in time ends with.
-const NO_ANSWER: &str = "Chromium did not answer the page request.";
-/// How long a look waits for its picture. A capture takes a fraction of a second; one that does
-/// not come (a page that presents no frame) leaves the look with the page map only, after this
-/// wait rather than the ten seconds a page request is given.
-const PICTURE_WAIT: Duration = Duration::from_secs(4);
 /// How long the run asks for no picture after one that did not come, so that a page that presents
 /// no frame does not cost every look that wait.
 const PICTURE_PAUSE: Duration = Duration::from_secs(30);
@@ -47,6 +44,12 @@ const PICTURE_PAUSE: Duration = Duration::from_secs(30);
 enum ObservationError {
     Retry(String),
     LoadFailed(String),
+}
+
+impl From<PageError> for ObservationError {
+    fn from(error: PageError) -> Self {
+        Self::Retry(error.into())
+    }
 }
 
 impl From<String> for ObservationError {
@@ -57,8 +60,10 @@ impl From<String> for ObservationError {
 
 pub(super) struct TabBrowser {
     events: Sender<Event>,
-    cancelled: Arc<AtomicBool>,
-    world: Option<i64>,
+    /// The run's tab as the harness's page port has it (`cef_page.rs`).
+    port: CefPage,
+    /// Whether the page script is ready on the run's tab's document: made afresh at each look.
+    ready: bool,
     last_cursor: Option<(f64, f64)>,
     observation: Option<(String, Viewport)>,
     last_document: Option<(String, String)>,
@@ -83,9 +88,9 @@ pub(super) struct TabBrowser {
 impl TabBrowser {
     pub(super) fn new(events: Sender<Event>, cancelled: Arc<AtomicBool>) -> Self {
         Self {
+            port: CefPage::new(events.clone(), cancelled),
             events,
-            cancelled,
-            world: None,
+            ready: false,
             last_cursor: None,
             observation: None,
             last_document: None,
@@ -109,7 +114,7 @@ impl TabBrowser {
     }
 
     fn reset_page(&mut self) {
-        self.world = None;
+        self.ready = false;
         self.observation = None;
         self.last_cursor = None;
         self.last_document = None;
@@ -128,23 +133,15 @@ impl TabBrowser {
     }
 
     pub(super) fn check(&self) -> Result<(), String> {
-        self.wait_for_unpause().map(|_| ())
+        self.port.wait_for_unpause().map(|_| ())
     }
 
-    fn wait_for_unpause(&self) -> Result<Duration, String> {
-        let started = Instant::now();
-        loop {
-            if self.cancelled.load(Ordering::Acquire) {
-                return Err("Stopped.".into());
-            }
-            if self
-                .gate
-                .as_ref()
-                .is_none_or(|gate| !gate.paused.load(Ordering::Acquire))
-            {
-                return Ok(started.elapsed());
-            }
-            thread::sleep(Duration::from_millis(40));
+    /// Whether the page's controls may be used: a look made the page script ready on the page.
+    fn ready_to_act(&self) -> Result<(), String> {
+        if self.ready {
+            Ok(())
+        } else {
+            Err("Open a website before using page controls.".into())
         }
     }
 
@@ -159,64 +156,6 @@ impl TabBrowser {
             );
         }
         self.check()
-    }
-
-    fn call(&self, send: impl FnOnce(Sender<PageReply>) -> Event) -> PageReply {
-        self.call_for(send, Duration::from_secs(10))
-    }
-
-    /// [`Self::call`], waiting up to `wait` for the answer: a request over the network takes longer
-    /// than a page.
-    fn call_for(&self, send: impl FnOnce(Sender<PageReply>) -> Event, wait: Duration) -> PageReply {
-        self.check()?;
-        let (reply, result) = mpsc::channel();
-        self.events
-            .send(send(reply))
-            .map_err(|_| "The browser window closed.".to_owned())?;
-        let mut deadline = Instant::now() + wait;
-        loop {
-            deadline += self.wait_for_unpause()?;
-            match result.recv_timeout(Duration::from_millis(40)) {
-                Ok(result) => return result,
-                Err(RecvTimeoutError::Timeout) if Instant::now() < deadline => {}
-                Err(_) => return Err(NO_ANSWER.into()),
-            }
-        }
-    }
-
-    fn page(&self, request: PageRequest) -> PageReply {
-        self.call(|reply| Event::Page(request, reply))
-    }
-
-    fn evaluate(&self, request: PageRequest) -> PageReply {
-        let result = self.page(request)?;
-        result
-            .pointer("/result/value")
-            .cloned()
-            .ok_or_else(|| "The page observation was unavailable.".into())
-    }
-
-    fn world(&self) -> Result<i64, String> {
-        self.world
-            .ok_or_else(|| "Open a website before using page controls.".into())
-    }
-
-    fn frame(&self) -> PageReply {
-        self.page(PageRequest::Frame)
-    }
-
-    fn open_world(&mut self, frame: Value) -> Result<i64, String> {
-        let id = frame
-            .pointer("/frameTree/frame/id")
-            .and_then(Value::as_str)
-            .ok_or_else(|| "Chromium reported no main frame.".to_owned())?;
-        let context = self.page(PageRequest::World(id.to_owned()))?;
-        let world = context["executionContextId"]
-            .as_i64()
-            .ok_or_else(|| "Chromium could not inspect the current page.".to_owned())?;
-        self.world = Some(world);
-        self.event(Event::CursorWorld(world));
-        Ok(world)
     }
 
     /// Opens `url` in the run's tab.
@@ -235,23 +174,23 @@ impl TabBrowser {
 
     /// Whether the run's tab already shows `url`.
     pub(super) fn shows(&self, url: &str) -> bool {
-        self.frame().is_ok_and(|frame| {
-            frame["frameTree"]["frame"]["url"]
-                .as_str()
-                .is_some_and(|shown| search::same_page(shown, url))
-        })
+        self.port
+            .frame(PageId::Run)
+            .is_ok_and(|frame| search::same_page(&frame.url, url))
     }
 
     pub(super) fn hide_cursor(&self) {
-        if let Some(world) = self.world {
-            let _ = self.page(PageRequest::Cursor(world, None));
+        if self.ready {
+            let _ = self.port.script(PageId::Run, "cursor", Value::Null);
         }
     }
 
     fn move_cursor(&mut self, x: f64, y: f64, click: bool) {
-        if let Some(world) = self.world {
+        if self.ready {
             self.last_cursor = Some((x, y));
-            let _ = self.page(PageRequest::Cursor(world, Some((x, y, click))));
+            let _ = self
+                .port
+                .script(PageId::Run, "cursor", json!([x, y, click]));
         }
     }
 
@@ -260,26 +199,20 @@ impl TabBrowser {
         if paused.is_some_and(|until| Instant::now() < until) {
             return Err("The page gave no picture a moment ago.".into());
         }
-        let value = self
-            .call_for(
-                |reply| Event::Page(PageRequest::Screenshot, reply),
-                PICTURE_WAIT,
-            )
-            .inspect_err(|error| {
-                if error == NO_ANSWER
-                    && let Ok(mut until) = self.pictures_paused.lock()
-                {
-                    *until = Some(Instant::now() + PICTURE_PAUSE);
-                }
-            })?;
-        let data = value["data"]
-            .as_str()
-            .ok_or_else(|| "Chromium returned an empty screenshot.".to_owned())?;
-        let bytes = STANDARD.decode(data).map_err(|error| error.to_string())?;
+        let bytes = self.port.picture(PageId::Run).inspect_err(|error| {
+            if error.no_answer
+                && let Ok(mut until) = self.pictures_paused.lock()
+            {
+                *until = Some(Instant::now() + PICTURE_PAUSE);
+            }
+        })?;
         let picture = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg)
             .map_err(|error| error.to_string())?;
         if picture.dimensions() == (viewport.width, viewport.height) {
-            return Ok(format!("data:image/jpeg;base64,{data}"));
+            return Ok(format!(
+                "data:image/jpeg;base64,{}",
+                STANDARD.encode(&bytes)
+            ));
         }
         // CDP input and DOM coordinates use CSS pixels even when the surface is HiDPI.
         let picture = picture.resize_exact(
@@ -297,7 +230,7 @@ impl TabBrowser {
         ))
     }
 
-    fn capture_survey(&self, base: &Observation, world: i64) -> Result<Vec<SurveyScreen>, String> {
+    fn capture_survey(&self, base: &Observation) -> Result<Vec<SurveyScreen>, String> {
         let viewport = base.viewport;
         let last = (viewport.page_height - f64::from(viewport.height)).max(0.);
         let stride = f64::from(viewport.height) * 0.8;
@@ -318,11 +251,11 @@ impl TabBrowser {
                     if (y - viewport.scroll_y).abs() < 8. && !base.screenshot.is_empty() {
                         base.screenshot.clone()
                     } else {
-                        self.scroll(world, viewport.scroll_x, y, true, None)?;
+                        self.scroll(viewport.scroll_x, y, true, None)?;
                         self.wait(Duration::from_millis(70))?;
                         self.capture(viewport)?
                     };
-                let position = self.evaluate(PageRequest::Measure(world))?;
+                let position = self.port.script(PageId::Run, "measure", Value::Null)?;
                 if position["url"].as_str() != Some(base.url.as_str()) {
                     return Err(t("The page navigated during the survey.").into());
                 }
@@ -333,18 +266,18 @@ impl TabBrowser {
             }
             Ok(screens)
         })();
-        let _ = self.scroll(world, viewport.scroll_x, viewport.scroll_y, true, None);
+        let _ = self.scroll(viewport.scroll_x, viewport.scroll_y, true, None);
         result
     }
 
     fn observe_once(&mut self, survey: bool) -> Result<Observation, ObservationError> {
         self.hide_cursor();
-        let frame = self.frame()?;
-        if let Some(reason) = frame["loadFailure"].as_str() {
-            return Err(ObservationError::LoadFailed(reason.to_owned()));
+        let frame = self.port.frame(PageId::Run)?;
+        if let Some(reason) = &frame.load_failure {
+            return Err(ObservationError::LoadFailed(reason.clone()));
         }
-        if frame.get("startPage").is_some() {
-            self.world = None;
+        if frame.start_page {
+            self.ready = false;
             self.last_cursor = None;
             self.last_document = None;
             self.waiting_for_document = false;
@@ -369,13 +302,11 @@ impl TabBrowser {
                 ..Observation::default()
             });
         }
-        let loader = frame["frameTree"]["frame"]["loaderId"]
-            .as_str()
-            .unwrap_or_default()
-            .to_owned();
-        let world = self.open_world(frame)?;
+        let loader = frame.document;
+        self.port.ready(PageId::Run)?;
+        self.ready = true;
         let result: Result<Observation, String> = (|| {
-            let snapshot = self.evaluate(PageRequest::Snapshot(world))?;
+            let snapshot = self.port.script(PageId::Run, "snapshot", Value::Null)?;
             self.layout_revision = snapshot["revision"].as_u64().unwrap_or_default();
             let mut observation: Observation =
                 serde_json::from_value(snapshot).map_err(|err| err.to_string())?;
@@ -404,14 +335,14 @@ impl TabBrowser {
             if let Ok(screenshot) = self.capture(viewport) {
                 observation.screenshot = screenshot;
                 if survey {
-                    observation.survey = self.capture_survey(&observation, world)?;
+                    observation.survey = self.capture_survey(&observation)?;
                 }
             } else {
                 observation
                     .notes
                     .push("Chromium could only provide the page map for this look.".into());
             }
-            let after = self.evaluate(PageRequest::Measure(world))?;
+            let after = self.port.script(PageId::Run, "measure", Value::Null)?;
             if after["url"].as_str() != Some(observation.url.as_str())
                 || after["viewport"]["width"].as_u64() != Some(u64::from(viewport.width))
                 || after["viewport"]["height"].as_u64() != Some(u64::from(viewport.height))
@@ -436,8 +367,8 @@ impl TabBrowser {
         result.map_err(ObservationError::Retry)
     }
 
-    fn measured(&self, world: i64) -> PageReply {
-        let state = self.evaluate(PageRequest::Measure(world))?;
+    fn measured(&self) -> Result<Value, String> {
+        let state = self.port.script(PageId::Run, "measure", Value::Null)?;
         if let Some((url, viewport)) = &self.observation
             && (state["url"].as_str() != Some(url.as_str())
                 || state["viewport"]["width"].as_u64() != Some(u64::from(viewport.width))

@@ -9,7 +9,6 @@ use super::*;
 impl TabBrowser {
     pub(super) fn scroll(
         &self,
-        world: i64,
         x: f64,
         y: f64,
         absolute: bool,
@@ -18,7 +17,9 @@ impl TabBrowser {
         if !x.is_finite() || !y.is_finite() {
             return Err("The requested scroll position is invalid.".into());
         }
-        let result = self.evaluate(PageRequest::Scroll(world, json!([x, y, absolute, id])))?;
+        let result = self
+            .port
+            .script(PageId::Run, "scroll", json!([x, y, absolute, id]))?;
         if result.as_bool() != Some(true) {
             return Err("The scroll target is no longer on the page.".into());
         }
@@ -35,10 +36,26 @@ impl TabBrowser {
         modifiers: u8,
     ) -> Result<(), String> {
         let (x, y) = point;
-        self.page(PageRequest::Mouse(
-            json!({ "type": kind, "x": x, "y": y, "button": button,
-            "buttons": held, "clickCount": count, "modifiers": modifiers }),
-        ))?;
+        let event = match kind {
+            "mousePressed" => MouseEvent::Pressed,
+            "mouseReleased" => MouseEvent::Released,
+            _ => MouseEvent::Moved,
+        };
+        let button = match button {
+            "left" => MouseButton::Left,
+            "middle" => MouseButton::Middle,
+            "right" => MouseButton::Right,
+            _ => MouseButton::None,
+        };
+        self.port.input(Input::Mouse {
+            event,
+            x,
+            y,
+            button,
+            held,
+            clicks: count,
+            modifiers,
+        })?;
         Ok(())
     }
 
@@ -60,11 +77,12 @@ impl TabBrowser {
     pub(super) fn point(
         &self,
         action: &Action,
-        world: i64,
         fallback: (f64, f64),
     ) -> Result<(f64, f64), String> {
         if let Some(target) = &action.target {
-            let point = self.evaluate(PageRequest::Target(world, target.id, true))?;
+            let point = self
+                .port
+                .script(PageId::Run, "target", json!([target.id, true]))?;
             let role = point["role"].as_str().unwrap_or_default();
             let name = point["name"].as_str().unwrap_or_default();
             if role == target.role && (target.name.is_empty() || name == target.name) {
@@ -99,7 +117,6 @@ impl TabBrowser {
 
     pub(super) fn click(
         &mut self,
-        world: i64,
         point: (f64, f64),
         button: &str,
         clicks: u8,
@@ -107,7 +124,7 @@ impl TabBrowser {
     ) -> Result<(), String> {
         self.move_cursor(point.0, point.1, false);
         self.wait(Duration::from_millis(165))?;
-        self.measured(world)?;
+        self.measured()?;
         self.mouse("mouseMoved", point, "none", 0, 0, mods)?;
         let held = if button == "right" { 2 } else { 1 };
         for count in 1..=clicks {
@@ -125,7 +142,7 @@ impl TabBrowser {
             }
             self.release_pickers();
             self.hide_cursor();
-            let result = self.call(|reply| Event::TabAction(action.kind.clone(), reply))?;
+            let result = self.port.tab(&action.kind)?;
             if result["switched"].as_bool() == Some(true) {
                 self.reset_page();
             }
@@ -148,48 +165,40 @@ impl TabBrowser {
                 {
                     return Ok(String::new());
                 }
-                self.call(|reply| Event::Navigate(NavigationCommand::Load(url), reply))?;
+                self.port.navigate(Navigation::Load(url))?;
                 self.waiting_for_document = true;
                 self.wait(Duration::from_millis(450))?;
                 return Ok(String::new());
             }
             Kind::Back => {
-                self.call(|reply| Event::Navigate(NavigationCommand::Back, reply))?;
+                self.port.navigate(Navigation::Back)?;
                 self.waiting_for_document = true;
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
             }
             Kind::Forward => {
-                self.call(|reply| Event::Navigate(NavigationCommand::Forward, reply))?;
+                self.port.navigate(Navigation::Forward)?;
                 self.waiting_for_document = true;
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
             }
             Kind::Reload { hard } => {
-                let command = if *hard {
-                    NavigationCommand::ReloadIgnoringCache
-                } else {
-                    NavigationCommand::Reload
-                };
-                self.call(|reply| Event::Navigate(command, reply))?;
+                self.port.navigate(Navigation::Reload {
+                    ignore_cache: *hard,
+                })?;
                 self.waiting_for_document = true;
                 self.wait(Duration::from_millis(320))?;
                 return Ok(String::new());
             }
             Kind::Stop => {
-                self.call(|reply| Event::Navigate(NavigationCommand::Stop, reply))?;
+                self.port.navigate(Navigation::Stop)?;
                 return Ok(String::new());
             }
             Kind::Find { text, next } => {
-                self.call(|reply| {
-                    Event::Navigate(
-                        NavigationCommand::Find {
-                            text: text.clone(),
-                            forward: true,
-                            next: *next,
-                        },
-                        reply,
-                    )
+                self.port.navigate(Navigation::Find {
+                    text: text.clone(),
+                    forward: true,
+                    next: *next,
                 })?;
                 return Ok(format!("Looking for {text:?}."));
             }
@@ -224,15 +233,15 @@ impl TabBrowser {
                 {
                     return Ok(String::new());
                 }
-                self.call(|reply| Event::Navigate(NavigationCommand::Load(url), reply))?;
+                self.port.navigate(Navigation::Load(url))?;
                 self.waiting_for_document = true;
                 self.wait(Duration::from_millis(450))?;
                 return Ok("Opened the search results in this tab.".into());
             }
             _ => {}
         }
-        let world = self.world()?;
-        let state = self.measured(world)?;
+        self.ready_to_act()?;
+        let state = self.measured()?;
         if action.point().is_some()
             && action.target.is_none()
             && action.scroll_to.is_none()
@@ -247,7 +256,6 @@ impl TabBrowser {
         }
         if let Some(y) = action.scroll_to {
             self.scroll(
-                world,
                 state["viewport"]["scrollX"].as_f64().unwrap_or(0.),
                 y,
                 true,
@@ -260,17 +268,17 @@ impl TabBrowser {
             | Kind::DoubleClick { x, y, modifiers }
             | Kind::TripleClick { x, y, modifiers }
             | Kind::RightClick { x, y, modifiers } => {
-                let point = self.point(action, world, (*x, *y))?;
+                let point = self.point(action, (*x, *y))?;
                 let (button, clicks) = match action.kind {
                     Kind::RightClick { .. } => ("right", 1),
                     Kind::DoubleClick { .. } => ("left", 2),
                     Kind::TripleClick { .. } => ("left", 3),
                     _ => ("left", 1),
                 };
-                self.click(world, point, button, clicks, input::modifiers(modifiers))?;
+                self.click(point, button, clicks, input::modifiers(modifiers))?;
             }
             Kind::Hover { x, y, modifiers } => {
-                let point = self.point(action, world, (*x, *y))?;
+                let point = self.point(action, (*x, *y))?;
                 self.move_cursor(point.0, point.1, false);
                 self.mouse(
                     "mouseMoved",
@@ -293,7 +301,7 @@ impl TabBrowser {
                 let mods = input::modifiers(modifiers);
                 self.move_cursor(first.0, first.1, false);
                 self.wait(Duration::from_millis(165))?;
-                self.measured(world)?;
+                self.measured()?;
                 self.mouse("mouseMoved", *first, "none", 0, 0, mods)?;
                 self.mouse("mousePressed", *first, "left", 1, 1, mods)?;
                 let mut last = *first;
@@ -320,11 +328,11 @@ impl TabBrowser {
                     return Err("This insertion needs an available editor and a target when replacing text.".into());
                 }
                 if let Some(target) = &action.target {
-                    let point = self.point(action, world, (0.0, 0.0))?;
+                    let point = self.point(action, (0.0, 0.0))?;
                     if target.role == "seen" {
                         return Err("Use an editor identified by the page map.".into());
                     }
-                    self.click(world, point, "left", 1, 0)?;
+                    self.click(point, "left", 1, 0)?;
                 }
                 // The Markdown as the editor's own blocks: the HTML it is given, and the words of each block and the cells of
                 // each table, which the page reads back. A whole field takes the text as it is.
@@ -336,13 +344,10 @@ impl TabBrowser {
                 if !table.is_empty() {
                     super::markdown::push_table(table, &mut written);
                 }
-                let inserted = self.evaluate(PageRequest::Paste(
-                    world,
-                    json!({
+                let inserted = self.port.script(PageId::Run, "paste", json!({
                         "target": action.target, "text": text, "table": table, "replace": replace, "find": find,
                         "html": written.html, "pieces": written.pieces, "tables": written.tables,
-                    }),
-                ))?;
+                    }))?;
                 if inserted["ok"].as_bool() != Some(true) {
                     return Err(inserted["error"]
                         .as_str()
@@ -352,18 +357,13 @@ impl TabBrowser {
                 return Ok("The browser verified the inserted content in the editor.".into());
             }
             Kind::Upload { x, y, resource, .. } => {
-                return self.upload(action, world, resource, (*x, *y));
+                return self.upload(action, resource, (*x, *y));
             }
             Kind::Key { keys } => {
                 for chord in keys.split_whitespace() {
-                    let mut params = input::key(chord)?;
-                    self.page(PageRequest::Key(params.clone()))?;
-                    params["type"] = json!("keyUp");
-                    params["text"] = json!("");
-                    if let Some(map) = params.as_object_mut() {
-                        map.remove("commands");
-                    }
-                    self.page(PageRequest::Key(params))?;
+                    self.port.input(Input::Key {
+                        chord: chord.to_owned(),
+                    })?;
                 }
             }
             Kind::Scroll {
@@ -377,7 +377,6 @@ impl TabBrowser {
                 let node = node.as_ref().map(|target| target.id);
                 if let Some(top) = to {
                     self.scroll(
-                        world,
                         state["viewport"]["scrollX"].as_f64().unwrap_or(0.),
                         *top,
                         true,
@@ -386,11 +385,14 @@ impl TabBrowser {
                 } else if let (None, Some(x), Some(y)) = (node, *x, *y) {
                     let (x, y) = self.in_viewport(x, y)?;
                     self.move_cursor(x, y, false);
-                    self.page(PageRequest::Mouse(json!({
-                        "type": "mouseWheel", "x": x, "y": y, "deltaX": dx, "deltaY": dy
-                    })))?;
+                    self.port.input(Input::Wheel {
+                        x,
+                        y,
+                        dx: *dx,
+                        dy: *dy,
+                    })?;
                 } else {
-                    self.scroll(world, *dx, *dy, false, node)?;
+                    self.scroll(*dx, *dy, false, node)?;
                 }
                 self.wait(Duration::from_millis(130))?;
             }
@@ -399,7 +401,7 @@ impl TabBrowser {
                     .target
                     .as_ref()
                     .ok_or_else(|| "No target was provided to read.".to_owned())?;
-                let read = self.evaluate(PageRequest::Read(world, target.id))?;
+                let read = self.port.script(PageId::Run, "read", json!(target.id))?;
                 let text = read
                     .as_str()
                     .or_else(|| read["text"].as_str())
@@ -410,7 +412,7 @@ impl TabBrowser {
                 });
             }
             Kind::Choose { option, .. } => {
-                let result = self.evaluate(PageRequest::Choose(world, option.clone()))?;
+                let result = self.port.script(PageId::Run, "choose", json!(option))?;
                 return result.as_str().map(str::to_owned).ok_or_else(|| "The focused native menu did not contain that option. For a custom menu, open it and click the option.".into());
             }
             _ => return Err("This action is unavailable in the current-tab Agent Panel.".into()),

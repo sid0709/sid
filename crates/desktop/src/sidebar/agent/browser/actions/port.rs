@@ -25,14 +25,17 @@ impl Browser for TabBrowser {
                     }
                     self.observation = Some((observation.url.clone(), observation.viewport));
                     if self.tabs {
-                        observation.tabs =
-                            serde_json::from_value(self.call(Event::Tabs).map_err(browser_error)?)
-                                .map_err(|error| browser_error(error.to_string()))?;
+                        observation.tabs = serde_json::from_value(
+                            self.port
+                                .tabs()
+                                .map_err(|error| browser_error(error.into()))?,
+                        )
+                        .map_err(|error| browser_error(error.to_string()))?;
                     }
                     observation.pages_read = std::mem::take(&mut self.pages_read);
                     // The page may show what was typed on it: the model is told none of it.
                     self.kit.secrets.scrub(&mut observation);
-                    self.event(Event::Observed);
+                    self.port.looked();
                     return Ok(observation);
                 }
                 Err(ObservationError::LoadFailed(reason)) => {
@@ -107,8 +110,8 @@ impl Browser for TabBrowser {
             if action.hold_on_change
                 && !fresh_look
                 && !layout_changed
-                && let Some(world) = self.world
-                && let Ok(state) = self.measured(world)
+                && self.ready
+                && let Ok(state) = self.measured()
             {
                 layout_changed = state["revision"]
                     .as_u64()

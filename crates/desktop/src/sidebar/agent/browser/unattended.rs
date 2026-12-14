@@ -53,6 +53,9 @@ enum Decision {
 impl TabBrowser {
     /// The browser held to a gate.
     pub(in super::super) fn with_gate(mut self, gate: Option<Gate>) -> Self {
+        self.port = self
+            .port
+            .with_pause(gate.as_ref().map(|gate| gate.paused.clone()));
         self.gate = gate;
         self
     }
@@ -79,7 +82,7 @@ impl TabBrowser {
                     // The URL can stay the same through a reload. Approve the observed
                     // document, and check its browser-owned loader before using its controls.
                     self.check()?;
-                    let current = self.frame().is_ok_and(|frame| {
+                    let current = self.port.frame_tree().is_ok_and(|frame| {
                         approved_document_is_current(&frame, self.last_document.as_ref())
                     });
                     Ok((!current).then(|| {
@@ -113,7 +116,7 @@ impl TabBrowser {
             .map_err(|_| "The browser window closed.".to_owned())?;
         let mut deadline = Instant::now() + APPROVAL_WAIT;
         loop {
-            deadline += self.wait_for_unpause()?;
+            deadline += self.port.wait_for_unpause()?;
             match answer.recv_timeout(Duration::from_millis(100)) {
                 Ok(true) => return Ok(Decision::Allow),
                 Ok(false) => return Ok(Decision::Skip),
