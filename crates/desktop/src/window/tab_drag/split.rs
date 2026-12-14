@@ -34,7 +34,12 @@ impl BrowserWindow {
             self.split_other(*tab)?;
         }
         let page = self.viewport.page_area()?;
-        maths::split_side(
+        // Carried in a window that goes with the pointer, the tab splits only at the very edges.
+        let edge = match self.carried_in() {
+            Some(_) => maths::CARRIED_SPLIT_EDGE,
+            None => maths::SPLIT_EDGE,
+        };
+        maths::split_side_within(
             (
                 page.x as f32,
                 page.y as f32,
@@ -42,6 +47,7 @@ impl BrowserWindow {
                 page.height as f32,
             ),
             pointer,
+            edge,
         )
     }
 

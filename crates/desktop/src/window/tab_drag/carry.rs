@@ -168,6 +168,8 @@ impl BrowserWindow {
                 carry.tabs = tabs;
                 carry.grip = grip;
                 carry.back = back;
+                // In sight where it opened, and kept over this window from now on.
+                self.move_carried(pointer, true, cx);
             }
             None => self.tab_drag.carry.refused = true,
         }
@@ -279,6 +281,32 @@ impl BrowserWindow {
                 });
             });
         }
+    }
+
+    /// Keeps the window that carries the dragged tabs, while it is in sight, over this one: the
+    /// page this window shows in their place comes forward with it when it first shows.
+    pub(in crate::window) fn front_carried(&self, window: &Window, cx: &mut Context<Self>) {
+        let Some(handle) = self.carried_in() else {
+            return;
+        };
+        if !self
+            .tab_drag
+            .carry
+            .target
+            .get()
+            .is_some_and(|(_, shown)| shown)
+        {
+            return;
+        }
+        let here = window.window_handle();
+        // Ordered outside any GPUI update, as moving is.
+        cx.spawn(async move |_, cx| {
+            #[cfg(target_os = "macos")]
+            macos::bring_over(handle.into(), here, cx);
+            #[cfg(not(target_os = "macos"))]
+            let _ = (handle, here, cx);
+        })
+        .detach();
     }
 
     /// Hides this window, pages and all, while it carries dragged tabs over a place a release
@@ -410,7 +438,10 @@ pub(super) fn place_of(order: &[TabId], carried: &[TabId]) -> Option<DropAt> {
 mod macos {
     #![allow(unexpected_cfgs)]
 
-    use cocoa::{base::id, foundation::NSRect};
+    use cocoa::{
+        base::{id, nil},
+        foundation::NSRect,
+    };
     use gpui::{AnyWindowHandle, AsyncApp, Bounds, Pixels, Point, Window, px, size};
     use objc::{msg_send, sel, sel_impl};
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -424,6 +455,27 @@ mod macos {
         // SAFETY: GPUI's view, live on the main thread.
         let ns_window: id = unsafe { msg_send![view, window] };
         (!ns_window.is_null()).then_some(ns_window)
+    }
+
+    /// Puts the window `top` in front of the window `under` when it is behind it.
+    pub(super) fn bring_over(top: AnyWindowHandle, under: AnyWindowHandle, cx: &mut AsyncApp) {
+        let find = |handle: AnyWindowHandle, cx: &mut AsyncApp| {
+            handle
+                .update(cx, |_, window, _| ns_window(window))
+                .ok()
+                .flatten()
+        };
+        let (Some(top), Some(under)) = (find(top, cx), find(under, cx)) else {
+            return;
+        };
+        // SAFETY: Both windows, just seen alive, on the main thread, outside GPUI's updates.
+        unsafe {
+            let above: isize = msg_send![top, orderedIndex];
+            let below: isize = msg_send![under, orderedIndex];
+            if above > below {
+                let _: () = msg_send![top, orderFront: nil];
+            }
+        }
     }
 
     /// How see-through the window is: 0 out of sight, 1 in it.

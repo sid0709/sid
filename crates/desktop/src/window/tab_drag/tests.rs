@@ -124,7 +124,8 @@ fn a_new_frame_forgets_the_last() {
 
 #[test]
 fn a_tab_over_an_edge_of_the_page_splits_it_and_the_middle_does_not() {
-    use super::maths::{SplitSide, split_side};
+    use super::maths::{SPLIT_EDGE, SplitSide, split_side_within};
+    let split_side = |page, pointer| split_side_within(page, pointer, SPLIT_EDGE);
     // A page 1000 wide from x 200, 700 tall from y 100.
     let page = (200., 100., 1000., 700.);
     assert_eq!(
@@ -169,4 +170,19 @@ fn carried_tabs_go_back_beside_the_tabs_that_stayed() {
     assert_eq!(carry::place_of(&order, &[c, d]), Some(DropAt::After(b)));
     assert_eq!(carry::place_of(&order, &[a, b, c, d]), None);
     assert_eq!(carry::place_of(&order, &[]), None);
+}
+
+/// A tab carried in a window of its own splits the page only near its edges, so the window can
+/// go over most of the page.
+#[test]
+fn a_carried_tab_splits_the_page_only_at_its_very_edges() {
+    use super::maths::{CARRIED_SPLIT_EDGE, SplitSide, split_side_within};
+    // A page 1000 wide from x 200, 700 tall from y 100: 120 px at each side.
+    let page = (200., 100., 1000., 700.);
+    let at = |x: f32| split_side_within(page, point(px(x), px(400.)), CARRIED_SPLIT_EDGE);
+    assert_eq!(at(310.), Some(SplitSide::Left));
+    assert_eq!(at(330.), None);
+    assert_eq!(at(499.), None);
+    assert_eq!(at(1070.), None);
+    assert_eq!(at(1090.), Some(SplitSide::Right));
 }

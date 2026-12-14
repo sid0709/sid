@@ -40,7 +40,10 @@ impl BrowserWindow {
             return;
         };
         forget_remote(drag.over, cx);
-        self.focus_page(window);
+        // Tabs carried in another window leave the keyboard to wherever they land.
+        if self.carried_in().is_none() {
+            self.focus_page(window);
+        }
         cx.notify();
         if drag.consumed {
             self.let_carried_stay(cx);

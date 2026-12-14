@@ -33,6 +33,7 @@ impl BrowserWindow {
             return false;
         }
         self.apply_internal_pages(window, cx);
+        self.front_carried(window, cx);
         self.watch_account(cx);
         self.watch_account_google_tab();
         self.ask_sync_if_due(window, cx);
