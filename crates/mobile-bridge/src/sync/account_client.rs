@@ -12,6 +12,7 @@ mod platform;
 mod provider;
 #[cfg(test)]
 mod provider_tests;
+mod vault;
 
 use std::{
     collections::HashMap,

@@ -439,7 +439,7 @@ fn protect_missing_history(
         })
 }
 
-fn fingerprints(
+pub(super) fn fingerprints(
     ids: &RecordIds,
     collection: Collection,
     records: &[PlainRecord],
@@ -453,7 +453,7 @@ fn fingerprints(
         .collect()
 }
 
-fn next_time(record: Option<&PlainRecord>) -> u64 {
+pub(super) fn next_time(record: Option<&PlainRecord>) -> u64 {
     record.map_or(0, |record| record.updated_at.saturating_add(1))
 }
 
