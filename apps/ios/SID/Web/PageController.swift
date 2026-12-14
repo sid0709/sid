@@ -19,6 +19,11 @@ final class PageController: NSObject, ObservableObject {
 
     /// The address an error page stands for, while the error page is shown.
     var errorAddress: String?
+    /// Why the last load of the main frame failed: what the error page says, for the agent (`AgentPage`).
+    private(set) var loadFailure: String?
+    /// How many documents the main frame has committed: the agent tells one document from the next by it, a reload of
+    /// the same address too (`AgentPage`).
+    private(set) var committed = 0
     /// The HTTPS address that was asked for in place of an HTTP one last, so that a server that sends the person
     /// back to HTTP does not start a loop.
     var lastUpgrade: String?
@@ -365,6 +370,7 @@ extension PageController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        committed += 1
         host?.pageChanged(self)
     }
 
@@ -393,6 +399,7 @@ extension PageController: WKNavigationDelegate {
         let failing = (error.userInfo[NSURLErrorFailingURLStringErrorKey] as? String)
             ?? (error.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString
             ?? webView.url?.absoluteString ?? ""
+        loadFailure = error.localizedDescription
         host?.loadFailed(self, failingURL: failing, error: error)
     }
 
