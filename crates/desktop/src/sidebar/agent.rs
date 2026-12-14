@@ -443,7 +443,7 @@ fn job(
     store: Option<crate::private_data::Store>,
     kit: Kit,
 ) -> Result<conduct::Job, String> {
-    let options = options::RunOptions::new(hub.provider()?, hub.settings(), preferences, &kit.run);
+    let options = options::run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
     // A window that keeps nothing keeps no yes either.
     let grants = store.is_some().then(|| hub.root().join("grants.json"));
     let (tools, catalog) = tools::Tools::catalog(store)?;
@@ -456,5 +456,6 @@ fn job(
         runs: hub.runs_folder(),
         grants,
         kit,
+        gate: None,
     })
 }

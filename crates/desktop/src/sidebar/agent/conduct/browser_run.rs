@@ -24,8 +24,6 @@ use sid_harness::{
 
 use crate::locale::phrase;
 
-use crate::agent_settings::Engine;
-
 use super::super::{
     browser::TabBrowser,
     event::teller,
@@ -213,13 +211,8 @@ pub(super) fn browse(
     let mut browser = TabBrowser::new(window.events.clone(), window.cancelled.clone())
         .with_tabs(task.tabs)
         .with_vault(job.kit.clone())
-        .reading_only(job.options.settings.read_only)
-        .with_gate(
-            job.options
-                .unattended
-                .as_ref()
-                .map(|unattended| unattended.gate.clone()),
-        );
+        .reading_only(job.options.read_only)
+        .with_gate(job.gate.clone());
     journey.tokens_left = job
         .options
         .unattended
@@ -309,16 +302,17 @@ fn agent(options: &RunOptions, model: &str, folder: &Path, watch: &Watch) -> Age
     };
     // The models that plan a step are the ones the run waits on: the panel says how long they take, and a Stop is heard
     // while they are asked (`watch.rs`).
-    let watched =
-        |engine: Engine| -> Box<dyn Model + Send + Sync> { Box::new(Watched::new(engine, watch)) };
+    let watched = |model: Box<dyn Model + Send + Sync>| -> Box<dyn Model + Send + Sync> {
+        Box::new(Watched::new(model, watch))
+    };
     let mut agent = Agent::new(config, watched(options.driver(model)))
         .with_trace_dir(folder)
         .with_decider(options.decider());
     if let Some(writer) = options.summary().filter(|writer| *writer != model) {
-        agent = agent.with_summarizer(Box::new(options.client(writer)));
+        agent = agent.with_summarizer(options.client(writer));
     }
     if let Some(planner) = options.planning().filter(|planner| *planner != model) {
-        agent = agent.with_planner(Box::new(options.client(planner)));
+        agent = agent.with_planner(options.client(planner));
     }
     if let Some(stronger) = options.escalation().filter(|stronger| stronger != model) {
         agent = agent.with_escalation(watched(options.client(&stronger)));

@@ -138,9 +138,7 @@ pub(super) fn summarize(
         .summary()
         .unwrap_or_else(|| options.driving())
         .to_owned();
-    let writer = options
-        .provider
-        .engine(&name, "none", Some(COMPACT_TIMEOUT));
+    let writer = options.clients.summarizer(&name, COMPACT_TIMEOUT);
     let (chat, run) = (chat.clone(), run.to_owned());
     thread::spawn(move || {
         let written = match compact::write(&writer, &plan) {

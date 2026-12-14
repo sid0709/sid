@@ -18,7 +18,7 @@ use super::{
     Chat, Event, Run,
     browser::{Gate, Request},
     conduct,
-    options::{Limits, RunOptions, Unattended},
+    options::{Limits, Unattended, run_options},
 };
 use crate::{agent_settings::AgentHub, locale::phrase, vault::Kit};
 
@@ -69,17 +69,18 @@ impl Run {
     ) -> Result<Started, String> {
         let (asks_tx, asks) = mpsc::channel();
         let paused = Arc::new(AtomicBool::new(false));
+        let gate = Gate {
+            sites: sites.clone(),
+            asks: asks_tx,
+            paused: paused.clone(),
+        };
         let unattended = Unattended {
-            gate: Gate {
-                sites,
-                asks: asks_tx,
-                paused: paused.clone(),
-            },
+            sites,
             limits: Limits::default(),
             start_page,
         };
         let kit = Kit::default();
-        let mut options = RunOptions::new(hub.provider()?, hub.settings(), preferences, &kit.run);
+        let mut options = run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
         options.unattended = Some(unattended);
         let (tools, catalog) = super::tools::Tools::catalog(None)?;
         let runs = hub.runs_folder();
@@ -94,6 +95,7 @@ impl Run {
             runs,
             grants: None,
             kit,
+            gate: Some(gate),
         };
         let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();

@@ -42,6 +42,7 @@ use sid_harness::{
 
 use super::{
     Chat, DraftNote, Event, Picked, RunCommand, Told,
+    browser::Gate,
     chat::Ending,
     event::teller,
     execution::run,
@@ -75,6 +76,8 @@ pub(super) struct Job {
     pub grants: Option<PathBuf>,
     /// What the run was handed of the profile's memory vault.
     pub kit: Kit,
+    /// What holds a scheduled run's browser to its sites, and asks the owner first.
+    pub gate: Option<Gate>,
 }
 
 /// The run's lines to and from the window.
@@ -241,7 +244,7 @@ fn conduct_in(
                 .or_else(|| job.options.planning().map(str::to_owned))
                 .unwrap_or_else(|| job.options.driving().to_owned());
             let reply = talk::reply(
-                &job.options.client(&writer),
+                job.options.client(&writer).as_ref(),
                 &job.goal,
                 &job.options.profile.vault,
                 &job.kit.run.resources,
@@ -279,13 +282,8 @@ fn conduct_in(
             .as_deref()
             .ok_or_else(|| t("Sid could not locate the Downloads folder.").to_owned())
             .and_then(|downloads| {
-                pictures::draw(
-                    &job.options.provider,
-                    model,
-                    &job.goal,
-                    downloads,
-                    cancelled,
-                )
+                let drawer = job.options.clients.drawer()?;
+                pictures::draw(&drawer, model, &job.goal, downloads, cancelled)
             })
             .map_err(|why| phrase("The picture could not be made: {}", &[&why]));
         check(cancelled)?;

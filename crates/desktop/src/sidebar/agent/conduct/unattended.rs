@@ -76,9 +76,9 @@ fn unattended_in(job: Job, prepared: (PathBuf, String), window: &Window) -> Resu
         } else if task
             .start_url
             .as_deref()
-            .is_none_or(|url| !browser_core::address_allowed(&unattended.gate.sites, url))
+            .is_none_or(|url| !browser_core::address_allowed(&unattended.sites, url))
         {
-            task.start_url = browser_core::start_address(&unattended.gate.sites);
+            task.start_url = browser_core::start_address(&unattended.sites);
         }
         tell(events, &understood, &task);
     }
