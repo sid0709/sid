@@ -21,7 +21,7 @@ All four are one agent. `sid-harness` holds as much of the agent as it can. "Hea
 |---|---|---|
 | H0 | One agent on the desktop: Full Agent is a view of the panel's chats | done (082ad6e) |
 | H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | done (H1.1 to H1.4); H2 next |
-| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | H2.1 and H2.2 done |
+| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | H2.1 to H2.3 done |
 | H3 | One page script and a small page port; reading and acting on pages in the harness | |
 | H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | |
 
@@ -326,8 +326,8 @@ H2 lands in six steps. The order comes from what each file needs of the desktop:
 |---|---|---|
 | H2.1 | The words a run says and its diagnostics (`sid_harness::words`, which the app sets at start); the chat's thread handle (`chat`), the run's `ending.json` (`ending`) and the guard of a run's thread (`mission::guarded`), moved as they were | done: `sid-harness` 9735afe, app 6e2793d (1.53.1) |
 | H2.2 | The clock tool, with the person's UTC offset read at start (`tools::clock`); the decision model's client (`decisions`), which is given whose key it is and the key in place of the app's settings; and where a run starts, from what the search found (`sites`). The plans' programs stay on the desktop | done: `sid-harness` 05cc292, app e187863 (1.53.2) |
-| H2.3 | Talk, the drawing route (its picture as a file, which the desktop decodes) and the run's options | next |
-| H2.4 | The run protocol: what a run tells its host and is told, as harness types, with the host's requests behind a trait. Then the conductor (`conduct`), the question loop (`execution`), the watchdog (`watch`) and the search's own thread (`search::start`) move: each tells the window what it does, so each waits for the protocol | |
+| H2.3 | Talk (`mission::talk`) and the drawing route (`mission::picture`: the call and the file; the app keeps who draws on its settings and the GPUI image) | done: `sid-harness` 5ff8085, app 222690a (1.53.3) |
+| H2.4 | The run protocol: what a run tells its host and is told, as harness types, with the host's requests behind a trait. Then the conductor (`conduct`), the question loop (`execution`), the watchdog (`watch`) and the search's own thread (`search::start`) move: each tells the window what it does, so each waits for the protocol. The run's options (`options.rs`) are the conductor's input and are made with it: the harness takes the models of each role, a way to make their clients and the decision model, and the task's settings; the app keeps reading its own settings and the plans' programs | next |
 | H2.5 | The generic tools and the unattended run | |
 | H2.6 | The harness test (route, intake, browse and answer with a scripted model and a fake page), and the runs measured before and after | |
 
