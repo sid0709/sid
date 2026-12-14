@@ -266,6 +266,79 @@ What a vault value may be used for is the harness's rule (`person/vault`). Only 
 - **Speed work reaches every platform at once.** That includes the cache marks, the reads out of sight that go out together, and the decision model's checks.
 - **Measured.** `packaging/agent_runs.py` measures before and after every package. A move must not add a model call or time to a step.
 
+### 3.8 The run protocol (H2.4)
+
+A run is one leg of a mission. The conductor carries out one request on a thread of its own: the route, the intake, the
+web search, then talk, the connected apps, a picture or the browser, and the question loop. Today it speaks to the
+window through one channel of the desktop's `Event`, which mixes three things. H2.4 separates them, and each becomes a
+harness type or trait.
+
+| What | Today (desktop) | After H2.4 |
+|---|---|---|
+| What the run tells the person | 15 `Event` variants (Progress, Action, Status, Note, Resources, Plan, Question, Awaiting, Resumed, Paused, Proposals, Fact, Picture, Draft), which the window turns into a `Change` (`mission.rs` `change_of`) | `Told`, which `Told::change(leg)` makes the `Change` of: every platform records the same changes. The window's other readers (background and scheduled runs) read `Told` too |
+| What the person tells the run | the desktop's `Command` | `mission::RunCommand` (the same five) |
+| What the run asks of the browser and the window | `Event` requests with a reply channel: page, navigation, tabs, tab state, session, browser data, research tabs | `RunBrowser`: the step port (`ports::Browser`) and what the question loop does around a step. `RunHost`: what the run tells, the page in view, a browser for the run. How a request reaches the page stays the desktop's until H3 |
+
+```rust
+/// What a run tells the person while it works.
+pub enum Told {
+    Progress(String),
+    Action(String),
+    Status(Option<String>),
+    Note { text: String, detail: String },
+    Resources(Vec<ResourceEvent>),
+    Plan(Milestones),
+    Question(Question),
+    Awaiting(String),
+    Resumed,
+    Paused(String),
+    Proposals(Vec<Proposal>),
+    Fact(String),
+    Picture(PathBuf),
+    Draft(DraftNote),
+}
+
+/// Where a run, its web search and its watched model calls tell what they do, from any thread.
+#[derive(Clone)]
+pub struct Teller(Arc<dyn Fn(Told) + Send + Sync>);
+
+/// The browser a run works in.
+pub trait RunBrowser: Browser {
+    fn check(&self) -> Result<(), String>;          // stopped, or the run's tab is gone
+    fn wait(&self, duration: Duration) -> Result<(), String>;
+    fn open(&mut self, url: &str) -> Result<(), Error>;
+    fn shows(&self, url: &str) -> bool;
+    fn hide_cursor(&self);
+    fn release_pickers(&mut self);
+    fn keep_secret(&self, key: &str, value: &str);
+    fn focus_survey(&mut self, focus: Vec<f64>);
+}
+
+/// What a run asks of the platform it runs in.
+pub trait RunHost: Send + Sync {
+    fn teller(&self) -> Teller;
+    /// The page the person has open as they ask: its address and title.
+    fn page_in_view(&self) -> Option<(String, String)>;
+    fn browser(&self, tabs: bool) -> Box<dyn RunBrowser>;
+}
+```
+
+The run's input (`options.rs`) splits the same way:
+
+- **`RunSetup`** is plain data: the model of each role, the language, the person's profile, read only, the limits of
+  an unattended run and the download folder.
+- **`Clients`** is a trait that makes the clients: a model's client, the driving model's client, a key's OpenRouter
+  client, the decision model, the router, the web search and who draws.
+  - The desktop implements it with its provider settings and the plans' programs (`Engine`, `CliDecider`).
+  - A phone implements it with a key or a server of the person's own.
+
+What stays on the desktop after H2.4:
+
+- making the job from the app's settings (`agent.rs` `job`);
+- the `Clients`, `RunHost` and `RunBrowser` implementations (`TabBrowser` on CEF);
+- the tool catalog and its dispatch (H2.5);
+- the plans' programs.
+
 ## 4. Work packages
 
 **H0 One agent on the desktop (done, 082ad6e, 1.48.0).** A Full Agent mission is the panel's chat of a tab of its own. There is one start, one event pump and one set of answer paths.
@@ -327,7 +400,10 @@ H2 lands in six steps. The order comes from what each file needs of the desktop:
 | H2.1 | The words a run says and its diagnostics (`sid_harness::words`, which the app sets at start); the chat's thread handle (`chat`), the run's `ending.json` (`ending`) and the guard of a run's thread (`mission::guarded`), moved as they were | done: `sid-harness` 9735afe, app 6e2793d (1.53.1) |
 | H2.2 | The clock tool, with the person's UTC offset read at start (`tools::clock`); the decision model's client (`decisions`), which is given whose key it is and the key in place of the app's settings; and where a run starts, from what the search found (`sites`). The plans' programs stay on the desktop | done: `sid-harness` 05cc292, app e187863 (1.53.2) |
 | H2.3 | Talk (`mission::talk`) and the drawing route (`mission::picture`: the call and the file; the app keeps who draws on its settings and the GPUI image) | done: `sid-harness` 5ff8085, app 222690a (1.53.3) |
-| H2.4 | The run protocol: what a run tells its host and is told, as harness types, with the host's requests behind a trait. Then the conductor (`conduct`), the question loop (`execution`), the watchdog (`watch`) and the search's own thread (`search::start`) move: each tells the window what it does, so each waits for the protocol. The run's options (`options.rs`) are the conductor's input and are made with it: the harness takes the models of each role, a way to make their clients and the decision model, and the task's settings; the app keeps reading its own settings and the plans' programs | next |
+| H2.4.1 | The run protocol (§3.8): `Told`, its change of the mission and the `Teller`. The app sends `Event::Told` in place of the 15 variants it replaces, and passes `RunCommand` to the run | next |
+| H2.4.2 | The watchdog (`watch`) and the web search's thread (`search::start`), which tell through a `Teller`. The plans' hook that stops a call's program stays the app's, handed to the watchdog | |
+| H2.4.3 | The run's input: `RunSetup` and `Clients` in place of `options.rs`, which keeps reading the app's settings | |
+| H2.4.4 | The conductor (`conduct`, `conduct/*`) and the question loop (`execution`), on `RunHost` and `RunBrowser` | |
 | H2.5 | The generic tools and the unattended run | |
 | H2.6 | The harness test (route, intake, browse and answer with a scripted model and a fake page), and the runs measured before and after | |
 
