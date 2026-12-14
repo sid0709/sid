@@ -435,8 +435,8 @@ H3 is done in steps, each leaving the app working:
 | Step | What | State |
 |---|---|---|
 | H3.1 | One page script: `page.js` and its tests move into the harness (`see/page.js`, `sid_harness::page::SCRIPT`), and the CEF engine runs the harness's copy. Its snapshot was already the harness's `Observation` | done: `sid-harness` 2f417df, app 552cb69 (1.53.11) |
-| H3.2 | The `Page` port (§3.3) in the harness, with the site tool's page script (`site_call.js`). The desktop implements it on CEF, over the requests `TabBrowser` sends today | next |
-| H3.3 | The look in the harness over `Page`: the map, the picture, the survey, the waits for a page that loads | |
+| H3.2 | The `Page` port (§3.3) in the harness (`browse::Page`), with the site tool's page script (`site_call.js`, `toolbox::SITE_CALL`). The desktop implements it on CEF (`browser/cef_page.rs`), and `TabBrowser` asks its tab only through it; the CDP shapes (frame tree, world, a script's value, a file control's handle) stay in the implementation | done: `sid-harness` 81bdde5, app 2f03188 (1.57.1) and 862c039 (1.58.1) |
+| H3.3 | The look in the harness over `Page`: the map, the picture, the survey, the waits for a page that loads | next |
 | H3.4 | The actions in the harness over `Page`: clicks, typing, scrolling, choosing, pasting, files, the research pages and the run's tabs; real input where the port has it, else script events or the person (iOS) | |
 | H3.5 | The harness's test browser is a `Page` on Playwright, running the real script; the Chromium tests pass with it; the runs are measured | |
 
