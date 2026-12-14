@@ -109,6 +109,7 @@ impl BrowserWindow {
             extension_bar: Default::default(),
             extension_popup: None,
             link_preview: None,
+            out_of_sight: false,
             rail: RailMotion::default(),
             peek: Default::default(),
             _drag: drag::adopt(window),

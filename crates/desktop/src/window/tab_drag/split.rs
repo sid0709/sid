@@ -26,7 +26,13 @@ impl BrowserWindow {
         if self.full_agent || self.tab_overview.is_open() || self.web_app.is_some() {
             return None;
         }
-        self.split_other(*tab)?;
+        if self.carried_in().is_some() {
+            // The tab is in the window that follows the pointer: it would come back beside the
+            // tab in front.
+            self.tabs.active().filter(|front| !front.pinned)?;
+        } else {
+            self.split_other(*tab)?;
+        }
         let page = self.viewport.page_area()?;
         maths::split_side(
             (

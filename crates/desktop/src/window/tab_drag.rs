@@ -10,8 +10,8 @@
 
 mod actions;
 mod aim;
+mod carry;
 mod finish;
-mod ghost;
 pub(crate) mod maths;
 mod rects;
 mod split;
@@ -100,9 +100,10 @@ pub(crate) struct TabDrag {
     pub(crate) collapsed_scroll: ScrollHandle,
     /// Where tabs dragged from another window would land in this one, while the pointer is over it.
     remote: Option<DropAt>,
-    /// The window the dragged tabs would open as, following the pointer while a release would
-    /// open it.
-    tear_off: ghost::TearOff,
+    /// The window the dragged tabs are carried in once they are out of every strip.
+    carry: carry::Carry,
+    /// The tab that follows the pointer is not drawn: the window it is in goes with the pointer.
+    pub(crate) hide_chip: Rc<Cell<bool>>,
 }
 
 impl TabDrag {

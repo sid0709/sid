@@ -300,6 +300,7 @@ impl BrowserWindow {
         // A link's preview over the page is shown in place of the pages behind it.
         let previewing = self.show_link_preview(window, cx);
         let hide_primary = previewing
+            || self.out_of_sight
             || self.full_agent
             || self.tab_overview.is_open()
             || self.private_lock.locked()
@@ -315,7 +316,7 @@ impl BrowserWindow {
                     .map(|tab| tab.id)
             },
             self.visible_split_partner()
-                .filter(|_| !self.private_lock.locked() && !previewing),
+                .filter(|_| !self.private_lock.locked() && !previewing && !self.out_of_sight),
         ];
         self.park_scheduled(window, &shown);
         self.park_parallel_runs(window, &shown);

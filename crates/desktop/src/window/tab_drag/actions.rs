@@ -12,9 +12,11 @@ impl BrowserWindow {
                 DropAt::Before(_) => Edge::Before,
                 DropAt::After(_) => Edge::After,
             });
+        // Carried with its window, a tab stays as it is in the strip.
+        let carried = drag.is_some_and(|drag| drag.carried.contains(&id)) && !self.carries_itself();
         Look {
             picked: self.tabs.is_selected(id),
-            carried: drag.is_some_and(|drag| drag.carried.contains(&id)),
+            carried,
             edge,
             rects: self.tab_drag.rects.clone(),
             axis,
@@ -66,8 +68,8 @@ impl BrowserWindow {
 
     /// The pointer moved far enough on a tab for a drag to begin. Returns how many tabs it carries.
     pub(crate) fn begin_tab_drag(&mut self, grab: TabId, cx: &mut Context<Self>) -> usize {
-        // What an earlier drag left behind goes.
-        self.end_tear_off(false, cx);
+        // A window an earlier drag carried stays where it went.
+        self.let_carried_stay(cx);
         let carried = self.tabs.targets(grab);
         super::drag::note(&format!("{} tab(s) are being dragged", carried.len()));
         let press = self.tab_drag.press.take();
@@ -113,6 +115,6 @@ impl BrowserWindow {
             cx.notify();
         }
         self.aim_remote(window, cx);
-        self.follow_with_window(window, cx);
+        self.carry_with_window(window, cx);
     }
 }

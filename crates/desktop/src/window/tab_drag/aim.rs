@@ -8,10 +8,12 @@ impl BrowserWindow {
             return;
         };
         let (previous, away) = (drag.over, drag.away);
+        // The window the tabs are carried in is under the pointer, and no place to drop them.
+        let skip = self.carried_in().map(|handle| handle.window_id());
         let found = (away && !self.kind.is_private())
             .then(|| screen::pointer_now(window))
             .flatten()
-            .and_then(|screen| self.strip_under(screen, window, cx));
+            .and_then(|screen| self.strip_under(screen, skip, window, cx));
         let same = previous.map(|handle| handle.window_id())
             == found.as_ref().map(|(handle, _)| handle.window_id());
         if !same {
@@ -36,18 +38,27 @@ impl BrowserWindow {
         let Some(drag) = self.tab_drag.active.as_ref() else {
             return false;
         };
+        // Tabs that went into another window land where they are let go; these are none of the
+        // strip's to keep the pinned tabs in front of.
+        let elsewhere = self.carried_in().is_some();
         let (drop, away) = match self.tab_drag.rects.strip.get() {
+            // Carried with this window, the tabs are away from wherever its strip goes.
+            _ if self.carries_itself() => (None, true),
             _ if !maths::is_drag(drag.started, pointer) => (None, false),
             Some(strip) if maths::in_reach(strip, pointer, self.tab_drag.rects.across.get()) => (
                 // The place the tabs would really land in, with the pinned tabs kept in front.
-                maths::slot(&self.tab_drag.rects.placed(), &drag.carried, pointer)
-                    .and_then(|at| self.tabs.landing(&drag.carried, at)),
+                maths::slot(&self.tab_drag.rects.placed(), &drag.carried, pointer).and_then(|at| {
+                    match elsewhere {
+                        true => Some(at),
+                        false => self.tabs.landing(&drag.carried, at),
+                    }
+                }),
                 false,
             ),
             Some(_) => (None, true),
             None => (None, false),
         };
-        let split = away
+        let split = (away && !self.carries_itself())
             .then(|| self.split_side_at(&drag.carried, pointer))
             .flatten();
         let changed = drag.drop != drop || drag.away != away || drag.split != split;
@@ -78,12 +89,17 @@ impl BrowserWindow {
 
     fn tab_drag_tick(&mut self, pointer: Point<Pixels>, cx: &mut Context<Self>) -> bool {
         if self.tab_drag.active.is_none() {
-            // A drag that ended without a release this window heard leaves no window behind.
-            self.end_tear_off(false, cx);
+            // A drag that ended without a release this window heard: a window that carried its
+            // tabs stays where it went.
+            self.let_carried_stay(cx);
             return false;
         }
         if !cx.has_active_drag() {
             return false;
+        }
+        // Carried with this window, the tab stays over its strip, which has no end to scroll to.
+        if self.carries_itself() {
+            return true;
         }
         let rects = &self.tab_drag.rects;
         if let (Some(viewport), Some(strip)) = (rects.viewport.get(), rects.strip.get())

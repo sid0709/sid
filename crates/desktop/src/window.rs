@@ -170,6 +170,9 @@ pub(crate) struct BrowserWindow {
     pub(crate) extension_popup: Option<String>,
     /// A link's preview over the page, while it is open.
     link_preview: Option<link_preview::LinkPreview>,
+    /// The window is hidden, pages and all, while it carries dragged tabs over a place a release
+    /// would put them in instead (`tab_drag/carry.rs`).
+    out_of_sight: bool,
     pub(crate) rail: RailMotion,
     /// Whether the collapsed sidebar is opened over the page, and where the pointer is.
     pub(crate) peek: rail_peek::RailPeek,

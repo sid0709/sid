@@ -154,3 +154,19 @@ fn a_tab_over_an_edge_of_the_page_splits_it_and_the_middle_does_not() {
         None
     );
 }
+
+/// Tabs carried out of the middle of a strip go back before the first tab after them that stayed;
+/// out of its end, after the last one before them; and a strip they were all of has no place.
+#[test]
+fn carried_tabs_go_back_beside_the_tabs_that_stayed() {
+    let mut tabs = Tabs::default();
+    let [a, b, c, d] =
+        std::array::from_fn(|index| tabs.open(format!("https://example.com/{index}")));
+    let order = [a, b, c, d];
+    assert_eq!(carry::place_of(&order, &[b]), Some(DropAt::Before(c)));
+    assert_eq!(carry::place_of(&order, &[b, c]), Some(DropAt::Before(d)));
+    assert_eq!(carry::place_of(&order, &[a, c]), Some(DropAt::Before(d)));
+    assert_eq!(carry::place_of(&order, &[c, d]), Some(DropAt::After(b)));
+    assert_eq!(carry::place_of(&order, &[a, b, c, d]), None);
+    assert_eq!(carry::place_of(&order, &[]), None);
+}
