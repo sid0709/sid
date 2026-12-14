@@ -285,8 +285,9 @@ pub(crate) struct DevTools {
     early: Rc<RefCell<answers::Early>>,
 }
 
-/// The script of a request of the agent's own (`PageRequest::SiteCall`).
-const SITE_CALL: &str = include_str!("automation/site_call.js");
+/// The script of a request of the agent's own (`PageRequest::SiteCall`): the harness's, which every
+/// platform runs (docs/agent-core.md H3.2).
+const SITE_CALL: &str = sid_harness::conduct::toolbox::SITE_CALL;
 /// How long a request of the agent's own may take, and the most of its answer that comes back.
 const SITE_CALL_MS: u64 = 30_000;
 const SITE_CALL_LIMIT: usize = 4 * 1024 * 1024;
