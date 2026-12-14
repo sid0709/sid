@@ -21,7 +21,7 @@ All four are one agent. `sid-harness` holds as much of the agent as it can. "Hea
 |---|---|---|
 | H0 | One agent on the desktop: Full Agent is a view of the panel's chats | done (082ad6e) |
 | H1 | The mission protocol and core in the harness; the desktop's views draw its snapshots | done (H1.1 to H1.4); H2 next |
-| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | H2.1 to H2.3 done |
+| H2 | The conductor (route, intake, search, talk, pictures, browse, the question loop) into the harness | H2.1 to H2.4.3 done |
 | H3 | One page script and a small page port; reading and acting on pages in the harness | |
 | H4 | The phones: mobile-bridge exposes the missions, and iOS (then Android) implements the ports and draws them | |
 
@@ -325,8 +325,8 @@ pub trait RunHost: Send + Sync {
 
 The run's input (`options.rs`) splits the same way:
 
-- **`RunSetup`** is plain data: the model of each role, the language, the person's profile, read only, the limits of
-  an unattended run and the download folder.
+- **`RunOptions`** (`conduct::options`) is the data: the model of each role (`Models`), the language, the person's
+  profile, read only, the limits of an unattended run and the download folder.
 - **`Clients`** is a trait that makes the clients: a model's client, the driving model's client, a key's OpenRouter
   client, the decision model, the router, the web search and who draws.
   - The desktop implements it with its provider settings and the plans' programs (`Engine`, `CliDecider`).
@@ -400,10 +400,10 @@ H2 lands in six steps. The order comes from what each file needs of the desktop:
 | H2.1 | The words a run says and its diagnostics (`sid_harness::words`, which the app sets at start); the chat's thread handle (`chat`), the run's `ending.json` (`ending`) and the guard of a run's thread (`mission::guarded`), moved as they were | done: `sid-harness` 9735afe, app 6e2793d (1.53.1) |
 | H2.2 | The clock tool, with the person's UTC offset read at start (`tools::clock`); the decision model's client (`decisions`), which is given whose key it is and the key in place of the app's settings; and where a run starts, from what the search found (`sites`). The plans' programs stay on the desktop | done: `sid-harness` 05cc292, app e187863 (1.53.2) |
 | H2.3 | Talk (`mission::talk`) and the drawing route (`mission::picture`: the call and the file; the app keeps who draws on its settings and the GPUI image) | done: `sid-harness` 5ff8085, app 222690a (1.53.3) |
-| H2.4.1 | The run protocol (§3.8): `Told`, its change of the mission and the `Teller`. The app sends `Event::Told` in place of the 15 variants it replaces, and passes `RunCommand` to the run | next |
-| H2.4.2 | The watchdog (`watch`) and the web search's thread (`search::start`), which tell through a `Teller`. The plans' hook that stops a call's program stays the app's, handed to the watchdog | |
-| H2.4.3 | The run's input: `RunSetup` and `Clients` in place of `options.rs`, which keeps reading the app's settings | |
-| H2.4.4 | The conductor (`conduct`, `conduct/*`) and the question loop (`execution`), on `RunHost` and `RunBrowser` | |
+| H2.4.1 | The run protocol (§3.8): `Told`, its change of the mission and the `Teller`. The app sends `Event::Told` in place of the 14 variants it replaced (a picture's image goes ahead of it as `Event::Shown`), and passes `RunCommand` to the run | done: `sid-harness` fe0908c, app 81162cd (1.53.4) |
+| H2.4.2 | The watchdog (`conduct::watch`) and the web search's thread (`conduct::search`), which tell through a `Teller`. The plans' hook that stops a call's program stays the app's, handed to the watchdog (`Watch::on_call`) | done: `sid-harness` a1aa9b4, app d25c25d (1.53.5) |
+| H2.4.3 | The run's input: `conduct::options` (`RunOptions` with `Models`, and the platform's `Clients`) in place of `options.rs`, which keeps reading the app's settings and implements `Clients` (`ProviderClients`). A scheduled run's gate is the job's | done: `sid-harness` 4a6e68c, app be440f0 (1.53.6) |
+| H2.4.4 | The conductor (`conduct`, `conduct/*`) and the question loop (`execution`), on `RunHost` and `RunBrowser`. `TabBrowser` implements `RunBrowser`; the tool catalog and `ask_picked` stay the app's until H2.5 | next |
 | H2.5 | The generic tools and the unattended run | |
 | H2.6 | The harness test (route, intake, browse and answer with a scripted model and a fake page), and the runs measured before and after | |
 
