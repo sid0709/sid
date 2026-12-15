@@ -20,6 +20,11 @@ struct SidMessage: Identifiable {
     var thumb: UIImage?
     /// What the person may answer a question of the agent's with (`SidAgent.swift`).
     var choices: [SidChoice] = []
+    /// A question that offers answers, drawn as their card (`AgentChoiceCard.swift`): the answers, why it asks, and the
+    /// question they answer.
+    var card: [CardChoice] = []
+    var why = ""
+    var ask: MobileAskId?
 
     /// The answer in one string, as it is typed out.
     var full: String { ([text] + points).joined(separator: "\n") }

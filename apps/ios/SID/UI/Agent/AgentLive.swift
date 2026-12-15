@@ -48,6 +48,12 @@ extension AgMission {
         switch mission.run {
         case .working:
             state = .running
+            // A question that offers answers is the person's to settle while the run goes on with the recommended one.
+            if let ask = mission.asks.last(where: { Self.choosing($0) }) {
+                state = .needs
+                runsOn = true
+                choose(on: ask)
+            }
         case .awaiting(let id):
             state = .needs
             if let ask = mission.asks.first(where: { $0.id == id }) { wait(on: ask) }
@@ -75,18 +81,25 @@ extension AgMission {
         }
     }
 
+    /// An open question that offers answers.
+    private static func choosing(_ ask: MobileAsk) -> Bool {
+        guard case .open = ask.state, case .reply = ask.kind else { return false }
+        return !ask.options.isEmpty
+    }
+
+    /// The card of a question that offers answers.
+    private mutating func choose(on ask: MobileAsk) {
+        self.ask = ask.id
+        askText = ask.text
+        why = ask.why
+        card = ask.options.map(CardChoice.init)
+    }
+
     /// What the card asks of the person while the run waits for its answer.
     private mutating func wait(on ask: MobileAsk) {
         switch ask.kind {
         case .reply where !ask.options.isEmpty:
-            // The answer the run recommends is the card's primary one (docs/full-agent-harness.md §11 W2); a page's list
-            // recommends none.
-            options = ask.options.enumerated().map { index, option in
-                AgOpt(
-                    k: "\(index)", label: option.label, ih: 0, meta: option.detail.isEmpty ? [] : [option.detail], fit: "",
-                    fitLevel: 0, why: [], primary: option.recommended, badge: "")
-            }
-            optBody = ask.text
+            choose(on: ask)
         case .permission, .toolPermission:
             confirm = AgConfirm(
                 title: ask.text, body: "", site: sites.first ?? "", rows: [], notes: [], primary: "Allow",
@@ -215,6 +228,12 @@ extension AgentState {
         case .working, .idle:
             break
         }
+    }
+
+    /// An answer to a mission's question card: one of its answers, or the person's own words.
+    func liveAnswer(_ m: AgMission, _ text: String) {
+        guard let hub, let ask = m.ask else { return }
+        hub.send(m.id, .answer(ask: ask, answer: .text(text: text)))
     }
 
     func livePick(_ m: AgMission, _ o: AgOpt) {

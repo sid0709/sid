@@ -40,6 +40,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Allow this call" => "이번 호출 허용",
         "Allow for this task" => "이번 작업에 허용",
         "Don’t allow" => "허용 안 함",
+        // The card of a question that offers answers.
+        "Recommended" => "추천",
+        "Or type your own answer" => "또는 직접 답 입력",
         // The field's buttons and what they say.
         "Return sends. Shift+Return starts a new line." => {
             "Return으로 전송하고 Shift+Return으로 줄을 바꿉니다."

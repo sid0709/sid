@@ -243,6 +243,10 @@ pub(crate) enum ChatKind {
         choices: Vec<String>,
         selected: Option<String>,
         active: bool,
+        /// Why the run asks, or why it recommends the answer it does.
+        why: String,
+        /// A question that offers answers is drawn as a card of them (`cards.rs`), not as chips.
+        cards: Vec<crate::CardChoice>,
     },
     OptionsPrompt {
         mission_id: usize,

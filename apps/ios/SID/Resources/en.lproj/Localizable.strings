@@ -122,6 +122,9 @@
 "ios_account_sign_in" = "Sign in";
 "ios_account_tab_privacy" = "Sync shares regular tabs with your signed-in devices. Private tabs stay on this device.";
 "ios_address_field_label" = "Address and search";
+"ios_agent_card_own_answer" = "Or type your own answer";
+"ios_agent_card_recommended" = "Recommended";
+"ios_agent_card_send" = "Send";
 "ios_agent_decision" = "Quick decisions";
 "ios_agent_decision_hint" = "The provider's own";
 "ios_agent_driving" = "Drives the page";

@@ -384,6 +384,8 @@ impl AgentHome {
                 choices: question.choices,
                 selected: None,
                 active: true,
+                why: String::new(),
+                cards: Vec::new(),
             },
         });
         let auto_at = auto.as_ref().map(|_| self.now_ms() + 1500.0);

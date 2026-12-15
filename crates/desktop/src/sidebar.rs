@@ -102,6 +102,8 @@ pub(crate) struct Sidebar {
     /// The draft of the run going on that the page confirmed, which its answer replaces.
     confirmed: Option<usize>,
     questions: Vec<Question>,
+    /// The question whose answer the person types in the field, after its card's row for their own words.
+    answering: Option<String>,
     waiting: bool,
     /// What the run is held up by while it does not move (a model slow to answer), shown in the panel's header in
     /// place of "Working" and gone when the wait is over. Already said in the person's language.
@@ -168,6 +170,7 @@ impl Sidebar {
             chat: Chat::default(),
             confirmed: None,
             questions: Vec::new(),
+            answering: None,
             waiting: false,
             status: None,
             awaiting: false,

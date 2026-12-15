@@ -31,6 +31,22 @@ impl BrowserWindow {
             cx.notify();
             return;
         }
+        // The words the person chose to give a question's card, in place of its answers.
+        if let Some(id) = self.sidebar.answering.take()
+            && self
+                .sidebar
+                .questions
+                .iter()
+                .any(|question| question.id == id)
+        {
+            self.answer_agent(&id, text, None, cx);
+            self.sidebar
+                .input
+                .update(cx, |input, cx| input.set_text("", cx));
+            window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
+            cx.notify();
+            return;
+        }
         // The words go through the one rule of both views (`mission.rs`): with no run going on they begin one;
         // otherwise they answer the run's first plain question, or the run goes on with them.
         let acted = self.act_on_mission(sid_harness::mission::Intent::Type { text }, cx);
@@ -165,6 +181,18 @@ impl BrowserWindow {
                 false
             }
         }
+    }
+
+    /// The person answers a question's card in their own words: the field takes them, for that question.
+    pub(super) fn answer_in_own_words(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.sidebar.answering = Some(id.to_owned());
+        window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
+        cx.notify();
     }
 
     /// A question's button or option, through the one rule of both views (`mission.rs`).

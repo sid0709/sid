@@ -145,7 +145,12 @@ struct SidChatSheet: View {
             .font(agFont(15.5))
             .foregroundStyle(sid.ink)
             .lineSpacing(5)
-            if !message.choices.isEmpty {
+            if !message.card.isEmpty, let ask = message.ask {
+                ChoiceCardView(
+                    why: message.why, choices: message.card,
+                    look: CardLook(ink: sid.ink, muted: sid.muted, accent: sid.accent, line: sid.line),
+                    onAnswer: { model.answer(ask, $0) })
+            } else if !message.choices.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(message.choices) { choice in

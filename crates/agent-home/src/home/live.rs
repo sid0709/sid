@@ -1,3 +1,4 @@
+mod cards;
 mod questions;
 
 use gpui::{Context, EventEmitter};
@@ -61,7 +62,10 @@ pub enum LiveQuestionKind {
 pub struct LiveQuestion {
     pub id: String,
     pub text: String,
-    pub choices: Vec<String>,
+    /// The answers it offers, the one the run recommends among them.
+    pub choices: Vec<crate::CardChoice>,
+    /// Why the run asks, or why it recommends the answer it does.
+    pub why: String,
     pub kind: LiveQuestionKind,
 }
 
@@ -76,6 +80,8 @@ struct LiveMission {
     id: usize,
     questions: Vec<(usize, LiveQuestion)>,
     handoff: Option<usize>,
+    /// The card whose answer the person types in the prompt, after its row for their own words.
+    answering: Option<usize>,
 }
 
 impl EventEmitter<LiveRequest> for AgentHome {}
@@ -111,7 +117,17 @@ impl AgentHome {
             return;
         };
         if let Some(mission) = &live.active {
-            if let Some((message, question)) = mission.questions.first() {
+            // The card the person chose to answer in their own words, else the first that asks.
+            let asked = mission
+                .answering
+                .and_then(|card| {
+                    mission
+                        .questions
+                        .iter()
+                        .find(|(message, _)| *message == card)
+                })
+                .or_else(|| mission.questions.first());
+            if let Some((message, question)) = asked {
                 match question.kind {
                     LiveQuestionKind::Reply
                     | LiveQuestionKind::Detail { .. }
@@ -166,6 +182,7 @@ impl AgentHome {
                 id: mission,
                 questions: Vec::new(),
                 handoff: None,
+                answering: None,
             });
         }
         let id = self.fresh_id();

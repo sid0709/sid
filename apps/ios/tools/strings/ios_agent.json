@@ -79,6 +79,18 @@
     "sid_agent_detail_hint": {
       "en": "Type your answer below.",
       "ko": "아래에 답을 입력하세요."
+    },
+    "ios_agent_card_recommended": {
+      "en": "Recommended",
+      "ko": "추천"
+    },
+    "ios_agent_card_own_answer": {
+      "en": "Or type your own answer",
+      "ko": "또는 직접 답 입력"
+    },
+    "ios_agent_card_send": {
+      "en": "Send",
+      "ko": "보내기"
     }
   }
 }

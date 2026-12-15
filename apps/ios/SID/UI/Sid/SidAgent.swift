@@ -49,6 +49,12 @@ extension SidModel {
     }
 
     /// The person tapped a choice under a question.
+    /// An answer to a question's card: one of its answers, or the person's own words.
+    func answer(_ ask: MobileAskId, _ text: String) {
+        guard let tab = tabId, let mission = missionOf[tab] else { return }
+        agentHub?.send(mission, .answer(ask: ask, answer: .text(text: text)))
+    }
+
     func choose(_ choice: SidChoice) {
         guard let tab = tabId, let mission = missionOf[tab] else { return }
         agentHub?.send(mission, choice.intent)
@@ -121,11 +127,14 @@ extension SidModel {
         switch ask.state {
         case .open:
             switch ask.kind {
+            case .reply where !ask.options.isEmpty:
+                var message = said(n, text, role: .sid)
+                message.card = ask.options.map(CardChoice.init)
+                message.why = ask.why
+                message.ask = ask.id
+                return message
             case .reply:
-                choices = ask.options.enumerated().map { index, option in
-                    SidChoice(
-                        id: "\(n)-\(index)", label: option.label, intent: .answer(ask: ask.id, answer: .text(text: option.label)))
-                }
+                break
             case .permission, .toolPermission:
                 choices = [
                     SidChoice(

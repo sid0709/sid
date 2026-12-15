@@ -250,11 +250,33 @@ pub(super) fn render_message(
         }
 
         ChatKind::Question {
+            prompt,
+            why,
+            cards,
+            selected,
+            active,
+            ..
+        } if !cards.is_empty() => {
+            let card = super::choice::question(
+                home,
+                msg.id,
+                prompt,
+                why,
+                cards,
+                (*active, selected.as_deref()),
+                theme,
+                cx,
+            );
+            sid_row(theme, enter_t, sid_bubble(theme).child(card)).into_any_element()
+        }
+
+        ChatKind::Question {
             num,
             prompt,
             choices,
             selected,
             active,
+            ..
         } => {
             let used = selected.is_some() || !*active;
             let msg_id = msg.id;

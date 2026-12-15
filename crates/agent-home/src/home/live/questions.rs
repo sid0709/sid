@@ -21,6 +21,25 @@ impl AgentHome {
         {
             return;
         }
+        // A question that offers answers is a card of them, with the one the run recommends first.
+        if matches!(question.kind, LiveQuestionKind::Reply) && !question.choices.is_empty() {
+            let id = self.live_card(
+                question.text.clone(),
+                question.why.clone(),
+                question.choices.clone(),
+            );
+            if let Some(mission) = self.live.as_mut().and_then(|live| live.active.as_mut()) {
+                mission.questions.push((id, question));
+            }
+            self.mask_for_question(cx);
+            cx.notify();
+            return;
+        }
+        let labels: Vec<String> = question
+            .choices
+            .iter()
+            .map(|choice| choice.label.to_string())
+            .collect();
         let (text, choices) = match question.kind {
             LiveQuestionKind::Permission => (
                 question.text.clone(),
@@ -30,7 +49,7 @@ impl AgentHome {
                 question.text.clone(),
                 vec!["Allow this call".into(), "Don’t allow".into()],
             ),
-            LiveQuestionKind::Reply => (question.text.clone(), question.choices.clone()),
+            LiveQuestionKind::Reply => (question.text.clone(), labels),
             LiveQuestionKind::Detail { ref about, private } => (
                 format!("{about}: {}", question.text),
                 detail_choices(&question.choices, private),
@@ -139,6 +158,7 @@ impl AgentHome {
                             id: String::new(),
                             text: question,
                             choices: Vec::new(),
+                            why: String::new(),
                             kind: LiveQuestionKind::Fact,
                         },
                     ));
@@ -403,6 +423,8 @@ impl AgentHome {
                 choices,
                 active: true,
                 selected: None,
+                why: String::new(),
+                cards: Vec::new(),
             },
         });
         id
@@ -435,7 +457,7 @@ impl AgentHome {
 }
 
 /// The chips of a question for a detail: the page's answers, whether it is kept private, and Skip.
-fn detail_choices(options: &[String], private: bool) -> Vec<String> {
+fn detail_choices(options: &[crate::CardChoice], private: bool) -> Vec<String> {
     let keep = if private {
         KEPT_PRIVATE
     } else {
@@ -443,7 +465,7 @@ fn detail_choices(options: &[String], private: bool) -> Vec<String> {
     };
     options
         .iter()
-        .cloned()
+        .map(|option| option.label.to_string())
         .chain([keep.to_owned(), SKIP.to_owned()])
         .collect()
 }

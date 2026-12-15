@@ -1,5 +1,6 @@
 mod assets;
 mod canvas;
+mod cards;
 mod chat;
 mod data;
 mod hero;
@@ -14,6 +15,7 @@ mod today;
 mod top_bar;
 
 pub use assets::{list as list_assets, load as load_asset};
+pub use cards::{CardChoice, CardColors, ChoiceCard, choice_card};
 pub use home::{AgentHome, LiveQuestion, LiveQuestionKind, LiveRequest, ResourceInfo};
 pub use profile::ProfileBadge;
 pub use prompt::install_keymap;

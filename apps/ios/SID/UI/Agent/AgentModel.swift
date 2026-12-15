@@ -120,6 +120,14 @@ struct AgMission: Identifiable {
     var confirm: AgConfirm? = nil
     var options: [AgOpt] = []
     var optBody = ""
+    /// A live mission's question that offers answers, drawn as their card (`AgentChoiceCard.swift`): the question, its
+    /// answers, why it asks, and its id to answer it by. Open while the run waits for it or goes on without it.
+    var ask: MobileAskId? = nil
+    var askText = ""
+    var why = ""
+    var card: [CardChoice] = []
+    /// The run goes on while the question is open, with the answer it recommends.
+    var runsOn = false
     var err: AgErrInfo? = nil
     var res: AgRes? = nil
     var ago = ""

@@ -122,6 +122,9 @@
 "ios_account_sign_in" = "로그인";
 "ios_account_tab_privacy" = "일반 탭만 로그인한 기기와 공유합니다. 시크릿 탭은 이 기기에 남습니다.";
 "ios_address_field_label" = "주소 및 검색";
+"ios_agent_card_own_answer" = "또는 직접 답 입력";
+"ios_agent_card_recommended" = "추천";
+"ios_agent_card_send" = "보내기";
 "ios_agent_decision" = "빠른 판단 모델";
 "ios_agent_decision_hint" = "제공자 기본값";
 "ios_agent_driving" = "페이지를 움직이는 모델";
