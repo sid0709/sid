@@ -42,7 +42,7 @@ semver = "1"
 serde.workspace = true
 serde_json.workspace = true
 sid-harness.workspace = true
-time = { version = "0.3", features = ["local-offset"] }
+time = { version = "0.3", features = ["local-offset", "parsing"] }
 toml = "0.8"
 tempfile = "3"
 unicode-linebreak = "0.1"

@@ -15,6 +15,8 @@ use sid_harness::mission::{
 
 use crate::{app::schedules, window::BrowserWindow};
 
+mod calendar;
+
 impl BrowserWindow {
     /// Hands the Full Agent the day again when it asks for it, while it is shown.
     pub(crate) fn poll_today(&mut self, cx: &mut Context<Self>) {
@@ -33,7 +35,15 @@ impl BrowserWindow {
         let Some(home) = self.agent.clone() else {
             return;
         };
-        let feed = self.today_feed(cx);
+        let mut feed = self.today_feed(cx);
+        let calendar = match self.profile_id.filter(|_| !self.kind.is_private()) {
+            Some(profile) => {
+                let (events, connected) = self.calendar(profile, cx);
+                feed.events = events;
+                connected
+            }
+            None => false,
+        };
         let missions = &self.sidebar.missions;
         let items = agenda::today(
             missions
@@ -42,8 +52,7 @@ impl BrowserWindow {
             &feed,
             now_ms(),
         );
-        // No calendar is read yet: an empty Upcoming says how to connect one.
-        home.update(cx, |home, cx| home.show_today(items, false, cx));
+        home.update(cx, |home, cx| home.show_today(items, calendar, cx));
     }
 
     /// The profile's scheduled tasks, what their runs do and wait for. A private window runs none.

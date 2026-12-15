@@ -1,3 +1,4 @@
+mod calendar;
 mod data;
 mod identity;
 pub(super) mod loopback;
