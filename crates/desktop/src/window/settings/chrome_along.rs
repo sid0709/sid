@@ -49,6 +49,27 @@ fn bringing(profile: u64, start: bool) -> bool {
 }
 
 impl BrowserWindow {
+    /// "Sync now" brings Chrome on this computer again, as after "Yes, I'm in", when the profile
+    /// is signed in and syncs what Chrome holds. What the profile already has is left out, so
+    /// pressing it again adds only what is new in Chrome; a refusal by macOS is said again.
+    pub(in crate::window) fn bring_chrome_again(&mut self) {
+        let choices = &self.profile.preferences.account;
+        let wanted = ["bookmarks", "history", "extensions", "passwords"]
+            .into_iter()
+            .any(|collection| choices.syncs(collection));
+        if !wanted || self.signed_in_account().is_none() {
+            return;
+        }
+        if let Some(profile) = self.profile_id {
+            TOLD_BLOCKED
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .retain(|id| *id != profile);
+        }
+        self.profile.preferences.account.bring_chrome = true;
+        self.save_profile();
+    }
+
     /// Called after each sync: once "Yes, I'm in" asked for it, reads Chrome off the window's
     /// thread and brings what it found.
     pub(in crate::window) fn bring_chrome_if_due(

@@ -30,7 +30,10 @@ impl BrowserWindow {
                 } => self.account_google(purpose, provider, server, device_name, window, cx),
                 Operation::AccountJoinApprove(id) => self.approve_join_again(&id, window, cx),
                 Operation::AccountDeletionConfirm => self.prompt_deletion(window, cx),
-                Operation::AccountSyncNow => self.sync_profile(true, window, cx),
+                Operation::AccountSyncNow => {
+                    self.bring_chrome_again();
+                    self.sync_profile(true, window, cx)
+                }
                 Operation::AccountReceivedTab(id, open) => {
                     self.act_on_received_tab(&id, open, window, cx)
                 }
