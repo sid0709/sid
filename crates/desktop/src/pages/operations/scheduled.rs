@@ -2,7 +2,7 @@
 //! profile's preferences (as every setting does); running one now, and answering what waits for a
 //! yes, are for the app (`app::schedules`).
 
-use browser_core::{MAX_SCHEDULES, Moment, ScheduleForm, Weekday, build_schedule};
+use browser_core::{MAX_SCHEDULES, Moment, ScheduleForm, ScheduleKind, Weekday, build_schedule};
 
 use crate::pages::PageSnapshot;
 
@@ -59,6 +59,11 @@ impl PageSnapshot {
                         time: field("time"),
                         date: field("date"),
                         days,
+                        kind: if field("kind") == "reminder" {
+                            ScheduleKind::Reminder
+                        } else {
+                            ScheduleKind::Task
+                        },
                     },
                     now,
                     &taken,
@@ -185,6 +190,17 @@ mod tests {
         assert!(snap.change_schedule("schedule-delete", form(&[("value", id)])));
         assert!(snap.preferences.agent.schedules.is_empty());
         assert!(!snap.change_schedule("schedule-delete", form(&[("value", id)])));
+    }
+
+    #[test]
+    fn a_reminder_is_saved_with_no_site() {
+        let mut snap = snapshot();
+        let mut reminder: Vec<(&'static str, &'static str)> = NEW.to_vec();
+        reminder.retain(|(key, _)| *key != "sites");
+        reminder.push(("kind", "reminder"));
+        assert!(snap.change_schedule("schedule-save", form(&reminder)));
+        let saved = &snap.preferences.agent.schedules[0];
+        assert!(saved.is_reminder() && saved.sites.is_empty());
     }
 
     #[test]

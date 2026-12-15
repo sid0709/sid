@@ -10,7 +10,7 @@ use browser_core::{Moment, Repeat, RunStatus, Schedule, ScheduleState, Weekday};
 use gpui::{Context, Window};
 use sid_harness::mission::{
     Intent,
-    agenda::{self, Approval, Feed, LastHow, Source, Task, TaskRun},
+    agenda::{self, Approval, Feed, LastHow, Reminder, Source, Task, TaskRun},
 };
 
 use crate::{app::schedules, window::BrowserWindow};
@@ -109,6 +109,16 @@ impl BrowserWindow {
                     schedules::decide(cx, profile, id, action == TodayAction::Allow);
                 }
             }
+            (Source::Reminder { id }, TodayAction::Done) => {
+                if let Some(profile) = profile {
+                    schedules::reminder_done(cx, profile, id);
+                }
+            }
+            (Source::Reminder { id }, TodayAction::Snooze { tomorrow }) => {
+                if let Some(profile) = profile {
+                    schedules::snooze(cx, profile, id, tomorrow);
+                }
+            }
             _ => {}
         }
         self.show_today(cx);
@@ -180,12 +190,34 @@ impl BrowserWindow {
 }
 
 /// The scheduled tasks that can run, with their next run, the run that goes on and how the last ended, and the
-/// actions their runs wait on. `offset` is the clock's, in seconds ahead of UTC.
+/// actions their runs wait on; and the reminders, with the one that came or was put off. `offset` is the clock's, in
+/// seconds ahead of UTC.
 fn feed(tasks: &[Schedule], state: &ScheduleState, now: Moment, offset: i64) -> Feed {
     let ms = |moment: Moment| moment_ms(moment, offset);
+    let reminders = tasks
+        .iter()
+        .filter(|task| task.is_reminder() && task.is_complete())
+        .map(|task| {
+            let waiting = state
+                .reminded
+                .iter()
+                .find(|reminded| reminded.schedule == task.id);
+            Reminder {
+                id: task.id.clone(),
+                text: task.title(),
+                when: repeat_words(&task.repeat),
+                next_ms: task.next(now, state.fired.get(&task.id).copied()).map(ms),
+                due_ms: waiting
+                    .filter(|reminded| reminded.snoozed.is_none())
+                    .map(|reminded| ms(reminded.at)),
+                snoozed_ms: waiting.and_then(|reminded| reminded.snoozed).map(ms),
+                paused: task.paused,
+            }
+        })
+        .collect();
     let tasks = tasks
         .iter()
-        .filter(|task| task.is_complete())
+        .filter(|task| task.is_complete() && !task.is_reminder())
         .map(|task| {
             let records: Vec<_> = state
                 .history
@@ -236,6 +268,7 @@ fn feed(tasks: &[Schedule], state: &ScheduleState, now: Moment, offset: i64) -> 
         tasks,
         approvals,
         events: Vec::new(),
+        reminders,
     }
 }
 

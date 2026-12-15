@@ -174,6 +174,8 @@ pub struct ScheduleState {
     pub fired: BTreeMap<String, Moment>,
     pub history: Vec<RunRecord>,
     pub pending: Vec<Approval>,
+    /// The reminders whose time came and that wait for the person (`reminders.rs`).
+    pub reminded: Vec<super::reminders::Reminded>,
 }
 
 impl ScheduleState {
@@ -227,11 +229,15 @@ impl ScheduleState {
         self.history.retain(|record| record.schedule != schedule);
         self.pending
             .retain(|approval| approval.schedule != schedule);
+        self.reminded
+            .retain(|reminded| reminded.schedule != schedule);
     }
 
     /// Keeps the files of tasks that exist only.
     pub fn keep_only(&mut self, schedules: &[String]) {
         self.fired.retain(|id, _| schedules.contains(id));
+        self.reminded
+            .retain(|reminded| schedules.contains(&reminded.schedule));
     }
 
     /// Adds an approval; false when too many wait.

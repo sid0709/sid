@@ -38,6 +38,7 @@ pub(super) fn lines(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) -
         Section::NeedsYou,
         Section::Running,
         Section::Upcoming,
+        Section::Reminders,
         Section::Routines,
     ] {
         let items: Vec<&Item> = day
@@ -87,6 +88,7 @@ fn header(section: Section, count: usize, theme: SfTheme) -> Div {
         Section::NeedsYou => "NEEDS YOU",
         Section::Running => "RUNNING",
         Section::Upcoming => "UPCOMING",
+        Section::Reminders => "REMINDERS",
         Section::Routines => "ROUTINES",
     };
     div()
@@ -112,12 +114,16 @@ fn header(section: Section, count: usize, theme: SfTheme) -> Div {
         })
 }
 
-/// An empty Upcoming or Routines, saying what would fill it and where.
+/// An empty Upcoming, Reminders or Routines, saying what would fill it and where.
 fn empty(section: Section, calendar: bool, theme: SfTheme, cx: &Context<AgentHome>) -> Div {
     let (text, link) = match section {
         Section::Upcoming => (
             "Nothing in the next two days.",
             (!calendar).then_some(("Connect Google Calendar", SettingsPage::Apps)),
+        ),
+        Section::Reminders => (
+            "No reminders. Ask Sid to remind you of something, or add one.",
+            Some(("Add a reminder", SettingsPage::Tasks)),
         ),
         _ => (
             "No scheduled tasks yet.",
@@ -280,6 +286,7 @@ fn icon(kind: &Kind) -> &'static str {
         Kind::Scheduled => "clock",
         Kind::Event { .. } => "cal",
         Kind::Task { .. } => "repeat",
+        Kind::Reminder { .. } => "bell",
     }
 }
 
@@ -295,6 +302,7 @@ fn meta(item: &Item, now_ms: u64, offset: UtcOffset) -> String {
             let what = match kind {
                 Kind::Handoff => "Waiting for you",
                 Kind::TakenOver => "You took the tab",
+                Kind::Reminder { .. } => "Reminder ·",
                 _ if scheduled => "Scheduled task asked",
                 _ => "Asked",
             };
@@ -317,6 +325,11 @@ fn meta(item: &Item, now_ms: u64, offset: UtcOffset) -> String {
             when::event(now_ms, at, item.ends_ms.unwrap_or(at), *all_day, offset)
         }
         (Section::Upcoming, _) => when::day_time(now_ms, at, offset),
+        (_, Kind::Reminder { paused: true, .. }) => "Paused".to_owned(),
+        (_, Kind::Reminder { snoozed: true, .. }) => {
+            format!("Snoozed until {}", when::day_time(now_ms, at, offset))
+        }
+        (_, Kind::Reminder { .. }) => when::day_time(now_ms, at, offset),
         (_, Kind::Task { paused, last }) => {
             let next = match item.at_ms {
                 _ if *paused => "Paused".to_owned(),
@@ -343,6 +356,13 @@ fn actions(item: &Item, now_ms: u64, offset: UtcOffset) -> Vec<(&'static str, Ac
         (Section::NeedsYou, Source::Approval { .. }, _) => vec![
             ("Allow", Act::Do(Allow), true),
             ("Skip", Act::Do(Skip), false),
+        ],
+        // A reminder that came: done, put off, or made a mission the person sends.
+        (Section::NeedsYou, Source::Reminder { .. }, _) => vec![
+            ("Done", Act::Do(Done), true),
+            ("In 1 hour", Act::Do(Snooze { tomorrow: false }), false),
+            ("Tomorrow", Act::Do(Snooze { tomorrow: true }), false),
+            ("Make it a mission", Act::Prepare(item.title.clone()), false),
         ],
         (Section::NeedsYou, _, Kind::TakenOver) => vec![
             ("Give back", Act::Do(GiveBack), true),

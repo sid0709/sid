@@ -236,6 +236,16 @@ fn scheduled(english: &str) -> Option<&'static str> {
             "Sid가 열려 있는 동안 정해진 시간에 프롬프트를 자동으로 실행합니다. 작업은 지정한 사이트에서 페이지를 읽고 링크를 따라가는 일은 스스로 하지만, 버튼 클릭, 입력, 전송은 여기에서 승인할 때까지 기다립니다. 시크릿 창에서는 실행되지 않으며, 예정된 시간에서 10분 안에 시작하지 못한 작업은 놓친 것으로 알리고 건너뜁니다."
         }
         "Add a scheduled task" => "예약 작업 추가",
+        // Reminders: scheduled items Sid tells the person, which run nothing.
+        "Add a reminder" => "리마인더 추가",
+        "Sid tells you at its time, in a notification and on Full Agent's Today. A reminder runs nothing." => {
+            "정해진 시간에 Sid가 알림과 Full Agent의 Today로 알려 줍니다. 리마인더는 아무것도 실행하지 않습니다."
+        }
+        "New reminder" => "새 리마인더",
+        "Edit reminder" => "리마인더 수정",
+        "Reminder" => "리마인더",
+        "What should Sid remind you of?" => "Sid가 알려 줄 내용",
+        "Renew the passport" => "여권 갱신하기",
         "Choose what the agent should do, when, and the sites it may use." => {
             "에이전트가 할 일, 실행 시간, 사용할 수 있는 사이트를 정합니다."
         }

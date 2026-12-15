@@ -29,6 +29,12 @@ pub enum TodayAction {
     Skip,
     /// Give the mission's tab back to its run, which waits while the person has it.
     GiveBack,
+    /// The person is done with a reminder that came.
+    Done,
+    /// Put a reminder that came off: for an hour, or until tomorrow morning.
+    Snooze {
+        tomorrow: bool,
+    },
 }
 
 /// A page of Settings the rail sends the person to.

@@ -159,3 +159,49 @@ fn the_small_line_says_when() {
     );
     assert_eq!(meta(&paused, NOW, seoul()), "Paused");
 }
+
+#[test]
+fn a_reminder_that_came_is_done_put_off_or_made_a_mission_and_one_to_come_says_when() {
+    let id = || Source::Reminder { id: "r".into() };
+    let mut came = item(
+        Section::NeedsYou,
+        id(),
+        Kind::Reminder {
+            snoozed: false,
+            paused: false,
+        },
+        Some(NOW - 5 * MINUTE),
+    );
+    came.title = "Renew the passport".into();
+    assert_eq!(
+        words(&came),
+        ["Done", "In 1 hour", "Tomorrow", "Make it a mission"]
+    );
+    let (_, act, _) = actions(&came, NOW, seoul()).remove(3);
+    let Act::Prepare(goal) = act else {
+        panic!("a reminder is made a mission in the prompt")
+    };
+    assert_eq!(goal, "Renew the passport");
+    assert_eq!(meta(&came, NOW, seoul()), "Reminder · 5 min ago");
+    let put_off = item(
+        Section::Reminders,
+        id(),
+        Kind::Reminder {
+            snoozed: true,
+            paused: false,
+        },
+        Some(NOW + 300 * MINUTE),
+    );
+    assert_eq!(meta(&put_off, NOW, seoul()), "Snoozed until Today 3:00 PM");
+    assert!(words(&put_off).is_empty());
+    let next = item(
+        Section::Reminders,
+        id(),
+        Kind::Reminder {
+            snoozed: false,
+            paused: false,
+        },
+        Some(NOW + 300 * MINUTE),
+    );
+    assert_eq!(meta(&next, NOW, seoul()), "Today 3:00 PM");
+}

@@ -1,7 +1,9 @@
 //! What the Today rail is fed of the profile's scheduled tasks (`today.rs`): the next run on the clock, the run that
 //! goes on, how the last one ended, and the actions that wait for a yes.
 
-use browser_core::{Approval, Moment, Repeat, RunRecord, RunStatus, Schedule, ScheduleState};
+use browser_core::{
+    Approval, Moment, Reminded, Repeat, RunRecord, RunStatus, Schedule, ScheduleKind, ScheduleState,
+};
 use sid_harness::mission::agenda::{LastHow, TaskRun};
 
 use super::{feed, moment_ms, repeat_words};
@@ -22,6 +24,7 @@ fn task(id: &str, repeat: Repeat) -> Schedule {
         paused: false,
         since: at(1, 0, 0),
         sites: vec!["weather.example".into()],
+        kind: ScheduleKind::Task,
     }
 }
 
@@ -53,6 +56,7 @@ fn a_task_is_fed_with_its_next_run_the_run_that_goes_on_and_how_the_last_one_end
             page: "https://weather.example/".into(),
             asked: at(15, 9, 59),
         }],
+        reminded: Vec::new(),
     };
     let tasks = [
         task("weather", Repeat::Daily { hour: 8, minute: 0 }),
@@ -117,5 +121,58 @@ fn how_often_a_task_runs_in_words() {
     assert_eq!(
         repeat_words(&Repeat::Weekdays { hour: 8, minute: 0 }),
         "Weekdays at 8:00 AM"
+    );
+}
+
+#[test]
+fn reminders_are_fed_apart_from_tasks_with_the_one_that_came_and_the_one_put_off() {
+    let reminder = |id: &str, repeat| Schedule {
+        sites: Vec::new(),
+        kind: ScheduleKind::Reminder,
+        ..task(id, repeat)
+    };
+    let tasks = [
+        reminder("passport", Repeat::Once { at: at(18, 15, 0) }),
+        reminder("water", Repeat::Daily { hour: 8, minute: 0 }),
+        reminder("bank", Repeat::Daily { hour: 9, minute: 0 }),
+    ];
+    let state = ScheduleState {
+        fired: [
+            ("water".to_owned(), at(15, 8, 0)),
+            ("bank".to_owned(), at(15, 9, 0)),
+        ]
+        .into_iter()
+        .collect(),
+        reminded: vec![
+            Reminded {
+                schedule: "water".into(),
+                at: at(15, 8, 0),
+                snoozed: None,
+            },
+            Reminded {
+                schedule: "bank".into(),
+                at: at(15, 9, 0),
+                snoozed: Some(at(15, 11, 0)),
+            },
+        ],
+        ..ScheduleState::default()
+    };
+
+    let fed = feed(&tasks, &state, at(15, 10, 0), SEOUL);
+
+    assert!(fed.tasks.is_empty(), "a reminder is no task");
+    assert_eq!(fed.reminders.len(), 3);
+    let passport = &fed.reminders[0];
+    assert_eq!(passport.when, "Once on Dec 18 at 3:00 PM");
+    assert_eq!(passport.next_ms, Some(moment_ms(at(18, 15, 0), SEOUL)));
+    assert_eq!((passport.due_ms, passport.snoozed_ms), (None, None));
+    assert_eq!(
+        fed.reminders[1].due_ms,
+        Some(moment_ms(at(15, 8, 0), SEOUL))
+    );
+    assert_eq!(fed.reminders[2].due_ms, None);
+    assert_eq!(
+        fed.reminders[2].snoozed_ms,
+        Some(moment_ms(at(15, 11, 0), SEOUL))
     );
 }

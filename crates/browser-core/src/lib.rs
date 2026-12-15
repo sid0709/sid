@@ -91,9 +91,9 @@ pub use schedule::build as build_schedule;
 pub use schedule::clip as clip_text;
 pub use schedule::due as schedules_due;
 pub use schedule::{
-    Approval, Ask, Due, GRACE_MINUTES, MAX_SCHEDULES, Moment, Refusal, Repeat, RunRecord,
-    RunStatus, Schedule, ScheduleState, Step, Verdict, Weekday, address_allowed, judge, site_host,
-    start_address, web_host,
+    Approval, Ask, Due, GRACE_MINUTES, MAX_SCHEDULES, Moment, Refusal, Reminded, Repeat, RunRecord,
+    RunStatus, Schedule, ScheduleKind, ScheduleState, Step, Verdict, Weekday, address_allowed,
+    judge, site_host, start_address, web_host,
 };
 pub use schedule::{
     Form as ScheduleForm, parse_time as parse_time_of_day, unique_id as unique_schedule_id,

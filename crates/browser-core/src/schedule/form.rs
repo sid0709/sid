@@ -5,7 +5,7 @@
 use super::{
     moment::Moment,
     policy::site_host,
-    repeat::{Repeat, Schedule},
+    repeat::{Repeat, Schedule, ScheduleKind},
 };
 
 /// The longest prompt a task keeps.
@@ -32,6 +32,8 @@ pub struct Form<'a> {
     pub date: &'a str,
     /// The days of a weekly task, a bit each, Monday the lowest.
     pub days: u8,
+    /// A task, or a reminder: a reminder needs no site.
+    pub kind: ScheduleKind,
 }
 
 /// A time of day, `8:05` or `08:05`.
@@ -64,7 +66,8 @@ pub fn build(form: &Form<'_>, now: Moment, taken: &[String]) -> Option<Schedule>
             sites.push(host);
         }
     }
-    if sites.is_empty() || sites.len() > MAX_SITES {
+    let reminder = form.kind == ScheduleKind::Reminder;
+    if (sites.is_empty() && !reminder) || sites.len() > MAX_SITES {
         return None;
     }
     let (hour, minute) = parse_time(form.time)?;
@@ -109,6 +112,7 @@ pub fn build(form: &Form<'_>, now: Moment, taken: &[String]) -> Option<Schedule>
         paused: false,
         since: now,
         sites,
+        kind: form.kind,
     })
 }
 
@@ -142,7 +146,31 @@ mod tests {
             time: "08:30",
             date: "",
             days: 0,
+            kind: ScheduleKind::Task,
         }
+    }
+
+    #[test]
+    fn a_reminder_is_made_with_no_site_and_a_task_is_not() {
+        let reminder = Form {
+            sites: "",
+            kind: ScheduleKind::Reminder,
+            ..form()
+        };
+        let made = build(&reminder, now(), &[]).expect("a reminder needs no site");
+        assert!(made.is_reminder() && made.sites.is_empty() && made.is_complete());
+        assert!(
+            build(
+                &Form {
+                    sites: "",
+                    ..form()
+                },
+                now(),
+                &[]
+            )
+            .is_none(),
+            "a task needs a site"
+        );
     }
 
     #[test]
