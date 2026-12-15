@@ -154,7 +154,7 @@ mod geometry;
 mod window;
 
 pub(crate) use geometry::is_parked;
-pub(crate) use window::ChromeWindow;
+pub(crate) use window::{ChromeWindow, hide_all};
 
 #[cfg(test)]
 mod tests;

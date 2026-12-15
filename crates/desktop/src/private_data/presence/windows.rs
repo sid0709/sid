@@ -55,6 +55,28 @@ pub(super) async fn confirm_unlock() -> Result<(), String> {
     .await
 }
 
+pub(super) async fn confirm_device_approval() -> Result<(), String> {
+    confirm(Words {
+        prompt: sid_is_trying_to("let a new device into your Sid account"),
+        unusable: locale::t(
+            "Windows Hello or a PIN is needed to let a new device into your Sid account, and this PC has neither set up.",
+        ),
+        cancelled: locale::t("The new device was not let in."),
+    })
+    .await
+}
+
+pub(super) async fn confirm_account_deletion() -> Result<(), String> {
+    confirm(Words {
+        prompt: sid_is_trying_to("delete your Sid account"),
+        unusable: locale::t(
+            "Windows Hello or a PIN is needed to delete your Sid account, and this PC has neither set up.",
+        ),
+        cancelled: locale::t("The account was not deleted."),
+    })
+    .await
+}
+
 /// The prompt line for something Sid is about to do, in the language of Sid's screens. The whole
 /// sentence is looked up, so each Korean sentence is its own and keeps its grammar.
 fn sid_is_trying_to(reason: &str) -> String {

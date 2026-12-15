@@ -216,3 +216,19 @@ fn extension_ids_have_the_chrome_shape() {
     assert!(!is_extension_id("cjpalhdlnbpafiamejdnhcphjbkeiagz"));
     assert!(!is_extension_id("short"));
 }
+
+#[test]
+fn an_extension_carries_its_version_and_older_records_still_read() {
+    let extension = ExtensionRecord {
+        id: "cjpalhdlnbpafiamejdnhcphjbkeiagm".into(),
+        name: "uBlock Origin".into(),
+        enabled: true,
+        version: "1.58.0".into(),
+    };
+    let record = extension.to_record(ids().random(), 1).unwrap();
+    assert_eq!(record.data["version"], "1.58.0");
+    assert_eq!(ExtensionRecord::from_record(&record).unwrap(), extension);
+    let mut older = record.clone();
+    older.data = json!({ "id": extension.id, "name": "", "enabled": true });
+    assert_eq!(ExtensionRecord::from_record(&older).unwrap().version, "");
+}

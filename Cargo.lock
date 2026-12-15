@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "account"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -20,6 +20,17 @@ dependencies = [
  "thiserror 2.0.21",
  "ureq",
  "x25519-dalek",
+ "zeroize",
+]
+
+[[package]]
+name = "account-web"
+version = "1.69.0"
+dependencies = [
+ "account",
+ "getrandom 0.4.3",
+ "serde",
+ "serde_json",
  "zeroize",
 ]
 
@@ -95,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "agent-home"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "gpui",
  "image",
@@ -1055,7 +1066,7 @@ dependencies = [
 
 [[package]]
 name = "browser-core"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1962,13 +1973,15 @@ dependencies = [
 
 [[package]]
 name = "desktop"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "account",
+ "aes",
  "agent-home",
  "base64 0.22.1",
  "block",
  "browser-core",
+ "cbc",
  "cc",
  "cocoa 0.26.0",
  "dirs 5.0.1",
@@ -2249,7 +2262,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine-cef"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "adblock",
  "base64 0.22.1",
@@ -2263,6 +2276,7 @@ dependencies = [
  "ring",
  "serde",
  "serde_json",
+ "sid-harness",
  "tempfile",
  "time",
  "tungstenite",
@@ -4212,7 +4226,7 @@ dependencies = [
 
 [[package]]
 name = "memory-vault"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "icu_normalizer",
  "ring",
@@ -4299,14 +4313,18 @@ dependencies = [
 
 [[package]]
 name = "mobile-bridge"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "account",
  "adblock",
+ "base64 0.22.1",
  "browser-core",
+ "getrandom 0.4.3",
  "profile-sync",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
+ "sid-harness",
  "tempfile",
  "uniffi",
  "url",
@@ -5060,14 +5078,14 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "platform-linux"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "zbus",
 ]
 
 [[package]]
 name = "platform-windows"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "windows 0.61.3",
  "windows-core 0.61.2",
@@ -5243,7 +5261,7 @@ dependencies = [
 
 [[package]]
 name = "profile-sync"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "account",
  "browser-core",
@@ -5271,7 +5289,7 @@ dependencies = [
 
 [[package]]
 name = "proxy-relay"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "rustls",
  "serde",
@@ -6281,7 +6299,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sid-bench"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "libc",
  "serde",
@@ -6293,15 +6311,18 @@ dependencies = [
 [[package]]
 name = "sid-harness"
 version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a282a2b0e56ea06eaf09d6a0c1091aaf11e7ccc83329a7fe03ee0e177e61cd8b"
 dependencies = [
  "base64 0.23.1",
  "boa_engine",
+ "getrandom 0.4.3",
  "image",
  "serde",
  "serde_json",
+ "time",
+ "unicode-segmentation",
  "ureq",
+ "url",
+ "zeroize",
 ]
 
 [[package]]
@@ -7206,7 +7227,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tor-host"
-version = "1.27.3"
+version = "1.69.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -8984,6 +9005,7 @@ version = "1.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 dependencies = [
+ "serde",
  "zeroize_derive",
 ]
 

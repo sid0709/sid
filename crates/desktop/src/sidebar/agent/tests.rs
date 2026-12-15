@@ -11,7 +11,7 @@ use sid_harness::{
     vault::{Answer, Vault},
 };
 
-use super::{browser::TabBrowser, conduct::Journey, execution::run, *};
+use super::{browser::tab_browser, conduct::Journey, execution::run, *};
 
 mod vault;
 
@@ -91,7 +91,8 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             ..Vault::default()
         });
         let id = agent.start(task, profile);
-        let mut browser = TabBrowser::new(event_tx, Arc::new(AtomicBool::new(false)));
+        let finished = event_tx.clone();
+        let mut browser = tab_browser(event_tx, Arc::new(AtomicBool::new(false)), None);
         let result = run(
             &agent,
             &id,
@@ -100,7 +101,7 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
             &Calendar(tool_gate),
             &mut Journey::default(),
         );
-        browser.event(Event::Finished(result));
+        let _ = finished.send(Event::Finished(result));
     });
 
     let mut approval = None;
@@ -111,21 +112,21 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
                 assert!(approval.is_none(), "the browser must wait for approval");
                 reply.send(Ok(json!({"startPage": true}))).unwrap();
             }
-            Event::Question(question) => {
+            Event::Told(Told::Question(question)) => {
                 assert!(question.tool);
                 assert_eq!(activity, [(Memory, Opened, 0), (Skill, Opened, 1)]);
                 assert!(approval.replace(question.id).is_none());
             }
-            Event::Paused(_) => {
+            Event::Told(Told::Paused(_)) => {
                 commands
-                    .send(Command::Answer {
+                    .send(RunCommand::Answer {
                         id: approval.take().expect("tool approval question"),
                         text: String::new(),
                         allow: Some(true),
                     })
                     .unwrap();
             }
-            Event::Resources(events) => {
+            Event::Told(Told::Resources(events)) => {
                 for event in events {
                     assert!(!event.title.contains("Private"));
                     activity.push((event.kind, event.status, event.sequence));
@@ -138,25 +139,34 @@ fn full_agent_streams_resource_events_and_waits_for_tool_approval() {
                 assert_eq!(result.unwrap(), "Preference and calendar checked.");
                 break;
             }
-            Event::Observed | Event::Progress(_) | Event::Plan(_) | Event::Status(_) => {}
-            Event::Note(_) | Event::Draft(_) => {}
-            Event::Action(action) if action == "Waiting for the page" && approval.is_none() => {}
-            Event::Action(action) => panic!("unexpected browser action: {action}"),
+            Event::Observed
+            | Event::Told(Told::Progress(_))
+            | Event::Told(Told::Plan(_))
+            | Event::Told(Told::Status(_)) => {}
+            Event::Told(Told::Note { .. }) | Event::Told(Told::Draft(_)) => {}
+            Event::Told(Told::Action(action))
+                if action == "Waiting for the page" && approval.is_none() => {}
+            Event::Told(Told::Action(action)) => panic!("unexpected browser action: {action}"),
             Event::Navigate(_, _) => panic!("unexpected navigation"),
             Event::Page(_, _) => panic!("unexpected page request"),
-            Event::Awaiting(_) | Event::Proposals(_) | Event::Fact(_) => {
+            Event::Told(Told::Awaiting(_))
+            | Event::Told(Told::Proposals(_))
+            | Event::Told(Told::Fact(_)) => {
                 panic!("this mission asks nothing of the vault")
             }
-            Event::Resumed => {}
+            Event::Told(Told::Resumed) => {}
             Event::CursorWorld(_)
             | Event::TabChanged
-            | Event::Picture(_)
+            | Event::Shown(_)
+            | Event::Preview(_)
+            | Event::Told(Told::Picture(_))
             | Event::Tabs(_)
             | Event::BrowserData(_, _)
             | Event::TabState(_)
             | Event::TabAction(_, _)
             | Event::TabPreload(_, _)
             | Event::OpenResearch(_, _)
+            | Event::SitePage(_, _, _)
             | Event::ResearchPage(_, _, _)
             | Event::SessionFetch(_, _)
             | Event::SessionLogin(_, _)

@@ -1,4 +1,4 @@
-use account::{Error, ErrorKind};
+use account::{Error, ErrorKind, IdentityToken};
 use url::{Host, Url};
 use zeroize::Zeroizing;
 
@@ -14,6 +14,45 @@ pub(crate) enum Command {
         new: Zeroizing<String>,
     },
     RemoveDevice(String),
+    /// A Google sign-in the window finished (`sid-server/docs/federated-sign-in.md` 4.1).
+    ProviderSignIn {
+        server: String,
+        device_name: String,
+        token: IdentityToken,
+    },
+    /// The person agreed to make an account for the identity that had none, with the invite code of a server closed
+    /// to the public when there is one.
+    CreateWithProvider {
+        invite: Option<String>,
+    },
+    /// The person gave up the provider sign-in: the offered sign-up, or the device waiting for the key.
+    CancelProvider,
+    /// Ask the other devices again, after a refusal or a request that ran out.
+    RequestJoin,
+    UnlockWithRecovery(Zeroizing<String>),
+    UnlockWithPassword(Zeroizing<String>),
+    /// New keys when every device and the recovery key are lost; erases what was synced.
+    StartOver(IdentityToken),
+    DeleteWithIdentity(IdentityToken),
+    LinkIdentity(IdentityToken),
+    /// This device opens another device's request for the key: it gives its nonce and waits for the code.
+    OpenJoin(String),
+    /// Grants the key after the person said the codes match and passed Touch ID. Never from a page.
+    GrantJoin(String),
+    DenyJoin(String),
+    /// Says yes to a deletion asked for on the website, after a prompt and Touch ID. Never from a page.
+    ConfirmDeletion,
+    /// Keeps the account: the waiting deletion is cancelled.
+    CancelDeletion,
+}
+
+/// What a Google sign-in started from Settings is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GooglePurpose {
+    SignIn,
+    StartOver,
+    Delete,
+    Link,
 }
 
 pub(crate) struct Authentication {
@@ -79,21 +118,39 @@ impl Command {
                 current: secret("password")?,
                 new: secret("new-password")?,
             },
-            "account-remove-device" => {
-                let id = field("value");
-                if id.is_empty()
-                    || id.len() > 128
-                    || !id
-                        .bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-                {
-                    return None;
-                }
-                Self::RemoveDevice(id)
-            }
+            "account-remove-device" => Self::RemoveDevice(identifier(field("value"))?),
+            "account-google-create" if exact("confirm") => Self::CreateWithProvider {
+                invite: invite_code(&field("invite"))?,
+            },
+            "account-google-cancel" if exact("confirm") => Self::CancelProvider,
+            "account-join-again" if exact("ask") => Self::RequestJoin,
+            "account-pending-recovery" => Self::UnlockWithRecovery(secret("recovery")?),
+            "account-pending-password" => Self::UnlockWithPassword(secret("password")?),
+            "account-join-open" => Self::OpenJoin(identifier(field("value"))?),
+            "account-join-deny" => Self::DenyJoin(identifier(field("value"))?),
+            "account-deletion-cancel" if exact("confirm") => Self::CancelDeletion,
             _ => return None,
         })
     }
+}
+
+/// An invite code as typed: trimmed, none when empty; refused when too long or with control characters.
+fn invite_code(value: &str) -> Option<Option<String>> {
+    let value = value.trim();
+    if value.len() > 128 || value.chars().any(char::is_control) {
+        return None;
+    }
+    Some((!value.is_empty()).then(|| value.to_owned()))
+}
+
+/// An id the server gave (a device's, a join request's): base64url characters only.
+pub(crate) fn identifier(id: String) -> Option<String> {
+    (!id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_')))
+    .then_some(id)
 }
 
 pub(crate) fn server_address(value: &str) -> Option<String> {

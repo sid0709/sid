@@ -9,6 +9,7 @@ struct SettingsHome: View {
     @Environment(\.sid) private var sid
     @ObservedObject private var chrome = ChromePrefs.shared
     @ObservedObject private var proxy = ProxyPrefs.shared
+    @ObservedObject private var agent = AgentPrefs.shared
     let sections: [SettingsSection]
     let clearing: Bool
     let onOpenSection: (SettingsSection) -> Void
@@ -21,6 +22,9 @@ struct SettingsHome: View {
 
     var body: some View {
         let settings = store.settings
+        if sections.contains(.account) {
+            SettingsAccountCard(account: store.account, choices: store.account.choices) { onOpenSection(.account) }
+        }
         SettingsGroup(title: t("settings_ui_bar_heading")) {
             SettingsBarPicker(
                 onTop: chrome.barOnTop, onChange: { chrome.barOnTop = $0 },
@@ -79,13 +83,28 @@ struct SettingsHome: View {
                     SettingsSwitchRow(
                         title: t("sid_set_button"), summary: t("sid_set_button_hint"), checked: chrome.sidButton
                     ) { chrome.sidButton = $0 }
+                    SettingsSwitchRow(
+                        title: t("sid_set_shake"), summary: t("sid_set_shake_hint"), checked: chrome.sidShake
+                    ) { chrome.sidShake = $0 }
+                    SettingsSwitchRow(
+                        title: t("sid_set_pinch"), summary: t("sid_set_pinch_hint"), checked: chrome.sidPinch
+                    ) { chrome.sidPinch = $0 }
                 }
+            }
+            if chrome.sidOn {
+                SettingsCard {
+                    SettingsEntryRow(
+                        title: SettingsSection.agent.title,
+                        summary: t(agent.hasKey ? "ios_agent_settings_on" : "ios_agent_settings_off")
+                    ) { onOpenSection(.agent) }
+                }
+                .padding(.top, 12)
             }
         }
         SettingsGroup(title: t("sid_set_general")) {
             SettingsCard {
                 TextSizeRows()
-                ForEach(sections.filter { ![.shields, .proxy, .permissions, .appearance, .privacy].contains($0) }, id: \.self) { section in
+                ForEach(sections.filter { ![.shields, .proxy, .permissions, .appearance, .privacy, .account, .agent].contains($0) }, id: \.self) { section in
                     SettingsEntryRow(title: section.title, summary: summary(of: section)) { onOpenSection(section) }
                 }
                 SettingsEntryRow(title: t("sid_set_tips_again"), summary: nil) {
@@ -99,7 +118,6 @@ struct SettingsHome: View {
 
     private func summary(of section: SettingsSection) -> String? {
         switch section {
-        case .account: return t("ios_account_settings_summary")
         case .defaultBrowser: return t("settings_default_browser_summary")
         default: return nil
         }

@@ -18,6 +18,7 @@ use crate::locale::{phrase, t};
 
 pub(crate) use decide::CliDecider;
 pub(crate) use model::{CALL_LIMIT, CliModel};
+pub(crate) use process::stop_calls_with;
 pub(crate) use status::{Login, Status, probe};
 
 /// A plan the agent can run on.
@@ -175,9 +176,17 @@ impl Subscription {
     /// then sends nothing beside it (no telemetry, error reports or update checks, its own
     /// `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`), and ends as soon as it has answered. With it a
     /// step of a run took 4.7 s; without it 6.9 to 7.3 s, the answer the same.
+    ///
+    /// `FORCE_PROMPT_CACHING_5M` keeps every mark Claude Code puts for the cache at the
+    /// provider's five minutes. The history Sid marks (`prompt::Piece::Cached`) has those five
+    /// minutes too, and the provider refuses a mark kept an hour that comes after one kept five
+    /// minutes. A plan's calls may otherwise be kept an hour, as Claude Code 2.1 decides for them.
     fn quiet(self) -> &'static [(&'static str, &'static str)] {
         match self {
-            Self::Claude => &[("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")],
+            Self::Claude => &[
+                ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"),
+                ("FORCE_PROMPT_CACHING_5M", "1"),
+            ],
             Self::ChatGpt => &[],
         }
     }

@@ -45,6 +45,25 @@ enum VaultKeychain {
         return rows.compactMap { try? decoder.decode(Record.self, from: $0) }
     }
 
+    /// Every record of a kind, or nil when they cannot all be read: the device is locked, the Keychain failed, or a
+    /// record does not decode. Sync reads this way, since a record missing from what it read would be deleted everywhere.
+    static func allWhole<Record: VaultRecord>(_ type: Record.Type) -> [Record]? {
+        var request = query(Record.kind)
+        request[kSecMatchLimit as String] = kSecMatchLimitAll
+        request[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(request as CFDictionary, &result)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess, let rows = result as? [Data] else { return nil }
+        let decoder = JSONDecoder()
+        var records: [Record] = []
+        for row in rows {
+            guard let record = try? decoder.decode(Record.self, from: row) else { return nil }
+            records.append(record)
+        }
+        return records
+    }
+
     /// How many records of a kind are kept, counted without reading what is in them.
     static func count(_ kind: VaultKind) -> Int {
         var request = query(kind)

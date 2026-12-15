@@ -146,6 +146,7 @@ impl AgentHome {
             nodes,
             flash_until_ms: 0.0,
             born_ms: -10_000.0,
+            preview: None,
         });
     }
 
@@ -384,6 +385,8 @@ impl AgentHome {
                 choices: question.choices,
                 selected: None,
                 active: true,
+                why: String::new(),
+                cards: Vec::new(),
             },
         });
         let auto_at = auto.as_ref().map(|_| self.now_ms() + 1500.0);

@@ -21,6 +21,25 @@ impl AgentHome {
         {
             return;
         }
+        // A question that offers answers is a card of them, with the one the run recommends first.
+        if matches!(question.kind, LiveQuestionKind::Reply) && !question.choices.is_empty() {
+            let id = self.live_card(
+                question.text.clone(),
+                question.why.clone(),
+                question.choices.clone(),
+            );
+            if let Some(mission) = self.live.as_mut().and_then(|live| live.active.as_mut()) {
+                mission.questions.push((id, question));
+            }
+            self.mask_for_question(cx);
+            cx.notify();
+            return;
+        }
+        let labels: Vec<String> = question
+            .choices
+            .iter()
+            .map(|choice| choice.label.to_string())
+            .collect();
         let (text, choices) = match question.kind {
             LiveQuestionKind::Permission => (
                 question.text.clone(),
@@ -30,7 +49,7 @@ impl AgentHome {
                 question.text.clone(),
                 vec!["Allow this call".into(), "Don’t allow".into()],
             ),
-            LiveQuestionKind::Reply => (question.text.clone(), question.choices.clone()),
+            LiveQuestionKind::Reply => (question.text.clone(), labels),
             LiveQuestionKind::Detail { ref about, private } => (
                 format!("{about}: {}", question.text),
                 detail_choices(&question.choices, private),
@@ -139,6 +158,7 @@ impl AgentHome {
                             id: String::new(),
                             text: question,
                             choices: Vec::new(),
+                            why: String::new(),
                             kind: LiveQuestionKind::Fact,
                         },
                     ));
@@ -167,6 +187,34 @@ impl AgentHome {
         self.push_user(said);
         if let Some(mission) = self.missions.iter_mut().find(|mission| mission.id == id) {
             mission.status = MissionStatus::Running;
+        }
+        self.set_sid(SidClip::Think, "Analyzing".into(), " · continuing".into());
+        self.mask_for_question(cx);
+        cx.notify();
+    }
+
+    /// The question `id` of the mission was answered or skipped in the other view of the same
+    /// mission (the panel): its card closes, with what the person is shown to have said when they
+    /// answered. Nothing when it is no longer open here, as after an answer given here.
+    pub fn live_question_closed(&mut self, id: &str, said: Option<String>, cx: &mut Context<Self>) {
+        let Some(active) = self.live.as_mut().and_then(|live| live.active.as_mut()) else {
+            return;
+        };
+        let Some(index) = active
+            .questions
+            .iter()
+            .position(|(_, question)| question.id == id)
+        else {
+            return;
+        };
+        let (message, _) = active.questions.remove(index);
+        let mission = active.id;
+        self.close_prompt(message, said.clone());
+        if let Some(said) = said {
+            self.push_user(said);
+        }
+        if let Some(found) = self.missions.iter_mut().find(|found| found.id == mission) {
+            found.status = MissionStatus::Running;
         }
         self.set_sid(SidClip::Think, "Analyzing".into(), " · continuing".into());
         self.mask_for_question(cx);
@@ -375,6 +423,8 @@ impl AgentHome {
                 choices,
                 active: true,
                 selected: None,
+                why: String::new(),
+                cards: Vec::new(),
             },
         });
         id
@@ -407,7 +457,7 @@ impl AgentHome {
 }
 
 /// The chips of a question for a detail: the page's answers, whether it is kept private, and Skip.
-fn detail_choices(options: &[String], private: bool) -> Vec<String> {
+fn detail_choices(options: &[crate::CardChoice], private: bool) -> Vec<String> {
     let keep = if private {
         KEPT_PRIVATE
     } else {
@@ -415,7 +465,7 @@ fn detail_choices(options: &[String], private: bool) -> Vec<String> {
     };
     options
         .iter()
-        .cloned()
+        .map(|option| option.label.to_string())
         .chain([keep.to_owned(), SKIP.to_owned()])
         .collect()
 }

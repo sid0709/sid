@@ -18,6 +18,7 @@
 //! Windows `GetModuleHandleA("libcef.dll")` and `GetProcAddress`.
 
 pub mod actions;
+pub mod install;
 
 use std::sync::OnceLock;
 
@@ -30,6 +31,10 @@ pub const FINGERPRINT: &str = "fingerprint";
 /// The engine can report an extension button's badge, title and icon and press it as Chrome does
 /// (see [`actions`]).
 pub const EXTENSION_ACTIONS: &str = "extension-actions";
+
+/// The engine can install an extension from the Chrome Web Store as Chrome Sync does (see
+/// [`install`]).
+pub const EXTENSION_INSTALL: &str = "extension-install";
 
 /// The longest text taken for an engine's description; a real one is a hundred bytes.
 const MAX_INFO_BYTES: usize = 16 * 1024;

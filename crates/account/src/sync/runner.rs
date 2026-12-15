@@ -108,7 +108,12 @@ impl SyncRunner {
                             ServerEvent::Resync | ServerEvent::Ready { .. } => {
                                 let _ = sender.send(Message::All);
                             }
-                            ServerEvent::Inbox { .. } | ServerEvent::Ping => {}
+                            // Not the sync's: the host's `on_event` sees them.
+                            ServerEvent::Inbox { .. }
+                            | ServerEvent::Ping
+                            | ServerEvent::Join { .. }
+                            | ServerEvent::JoinUpdate { .. }
+                            | ServerEvent::Deletion => {}
                         }
                         on_event(&event);
                     });

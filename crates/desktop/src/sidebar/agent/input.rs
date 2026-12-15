@@ -1,16 +1,7 @@
 use serde_json::{Value, json};
 
-pub(super) fn modifiers(keys: &str) -> u8 {
-    keys.split('+')
-        .map(|part| match part.to_ascii_lowercase().as_str() {
-            "alt" | "option" => 1,
-            "control" | "ctrl" => 2,
-            "meta" | "cmd" | "command" => 4,
-            "shift" => 8,
-            _ => 0,
-        })
-        .fold(0, |mask, flag| mask | flag)
-}
+// The modifier names of a chord are the harness's (docs/agent-core.md H3.4).
+use sid_harness::browse::modifiers;
 
 pub(crate) fn key(chord: &str) -> Result<Value, String> {
     let (held, key) = chord.rsplit_once('+').unwrap_or(("", chord));

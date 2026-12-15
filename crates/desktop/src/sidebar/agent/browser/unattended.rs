@@ -15,9 +15,12 @@ use std::{
 
 use browser_core::{Ask, Step, Verdict, web_address};
 use serde_json::Value;
-use sid_harness::action::{Action, Commit, Kind};
+use sid_harness::{
+    action::{Action, Commit, Kind},
+    browse::Judge,
+};
 
-use super::TabBrowser;
+use super::cef_page::CefPage;
 
 /// How long an action waits for the owner before the run ends: a forgotten question does not keep a
 /// page open for ever.
@@ -50,48 +53,18 @@ enum Decision {
     Skip,
 }
 
-impl TabBrowser {
-    /// The browser held to a gate.
-    pub(in super::super) fn with_gate(mut self, gate: Option<Gate>) -> Self {
-        self.gate = gate;
-        self
-    }
+/// A scheduled task's gate as the run's browser asks it (`sid_harness::browse::Judge`): the policy
+/// in `browser-core`, and the owner's answer on the window's channel. It asks the run's tab for the
+/// frame it approved itself (`window`).
+pub(super) struct Gated {
+    gate: Gate,
+    /// The run's tab as the window answers for it, at the run's pace.
+    window: CefPage,
+}
 
-    /// Whether the run may carry out `action`. `Ok(None)`: it may. `Ok(Some(error))`: it may not,
-    /// and the model is told `error`. `Err`: the run is over (stopped, or nobody answered).
-    pub(super) fn gate_action(&mut self, action: &Action) -> Result<Option<String>, String> {
-        let Some(gate) = self.gate.clone() else {
-            return Ok(None);
-        };
-        let page = self
-            .observation
-            .as_ref()
-            .map(|(url, _)| url.clone())
-            .unwrap_or_default();
-        let Some(verdict) = judge_action(action, &page, &gate.sites) else {
-            return Ok(None);
-        };
-        match verdict {
-            Verdict::Allow => Ok(None),
-            Verdict::Refuse(why) => Ok(Some(why.message().to_owned())),
-            Verdict::Ask(ask) => match self.ask_owner(&gate, ask, describe(action), page)? {
-                Decision::Allow => {
-                    // The URL can stay the same through a reload. Approve the observed
-                    // document, and check its browser-owned loader before using its controls.
-                    self.check()?;
-                    let current = self.frame().is_ok_and(|frame| {
-                        approved_document_is_current(&frame, self.last_document.as_ref())
-                    });
-                    Ok((!current).then(|| {
-                        crate::locale::t("The page changed while Sid was waiting for approval.")
-                            .to_owned()
-                    }))
-                }
-                Decision::Skip => Ok(Some(
-                    "not run: the owner did not allow this action in the scheduled task".into(),
-                )),
-            },
-        }
+impl Gated {
+    pub(super) fn new(gate: Gate, window: CefPage) -> Self {
+        Self { gate, window }
     }
 
     /// Sends the owner a request and waits for the answer, looking for a stop meanwhile.
@@ -113,7 +86,7 @@ impl TabBrowser {
             .map_err(|_| "The browser window closed.".to_owned())?;
         let mut deadline = Instant::now() + APPROVAL_WAIT;
         loop {
-            deadline += self.wait_for_unpause()?;
+            deadline += self.window.pace().wait_for_unpause()?;
             match answer.recv_timeout(Duration::from_millis(100)) {
                 Ok(true) => return Ok(Decision::Allow),
                 Ok(false) => return Ok(Decision::Skip),
@@ -122,6 +95,46 @@ impl TabBrowser {
                     return Err("Nobody answered the question in time, so the task ended.".into());
                 }
                 Err(RecvTimeoutError::Disconnected) => return Err("Stopped.".into()),
+            }
+        }
+    }
+}
+
+impl Judge for Gated {
+    /// Whether the run may carry out `action`. `Ok(None)`: it may. `Ok(Some(error))`: it may not,
+    /// and the model is told `error`. `Err`: the run is over (stopped, or nobody answered).
+    fn judge(
+        &self,
+        action: &Action,
+        page: &str,
+        document: Option<&(String, String)>,
+    ) -> Result<Option<String>, String> {
+        let gate = &self.gate;
+        let Some(verdict) = judge_action(action, page, &gate.sites) else {
+            return Ok(None);
+        };
+        match verdict {
+            Verdict::Allow => Ok(None),
+            Verdict::Refuse(why) => Ok(Some(why.message().to_owned())),
+            Verdict::Ask(ask) => {
+                match self.ask_owner(gate, ask, describe(action), page.to_owned())? {
+                    Decision::Allow => {
+                        // The URL can stay the same through a reload. Approve the observed
+                        // document, and check its browser-owned loader before using its controls.
+                        self.window.pace().check()?;
+                        let current = self
+                            .window
+                            .frame_tree()
+                            .is_ok_and(|frame| approved_document_is_current(&frame, document));
+                        Ok((!current).then(|| {
+                            crate::locale::t("The page changed while Sid was waiting for approval.")
+                                .to_owned()
+                        }))
+                    }
+                    Decision::Skip => Ok(Some(
+                        "not run: the owner did not allow this action in the scheduled task".into(),
+                    )),
+                }
             }
         }
     }
@@ -145,6 +158,29 @@ fn approved_document_is_current(frame: &Value, observed: Option<&(String, String
 /// opened; one the browser would not open is no web page. None for the kinds the browser itself
 /// refuses.
 fn judge_action(action: &Action, page: &str, sites: &[String]) -> Option<Verdict> {
+    // A script that calls skills' functions reaches each site its skills declare, as opening it
+    // would: every one is held to the task's sites, and the first that is not allowed decides.
+    if let Kind::Eval { origin, skills, .. } = &action.kind
+        && !skills.is_empty()
+    {
+        let mut reached: Vec<String> = sid_harness::skillset::sites(skills)
+            .into_iter()
+            .map(|site| site.replace("https://*.", "https://"))
+            .collect();
+        if !origin.is_empty() {
+            reached.push(origin.clone());
+        }
+        let mut verdict = Verdict::Allow;
+        for url in &reached {
+            match browser_core::judge(Step::Navigate { url }, page, sites) {
+                Verdict::Allow => {}
+                Verdict::Refuse(why) => return Some(Verdict::Refuse(why)),
+                ask @ Verdict::Ask(_) if matches!(verdict, Verdict::Allow) => verdict = ask,
+                Verdict::Ask(_) => {}
+            }
+        }
+        return Some(verdict);
+    }
     let address = match &action.kind {
         Kind::Navigate { url } => match web_address(url) {
             Some(address) => Some(address),
@@ -350,6 +386,36 @@ mod tests {
             ),
             Verdict::Ask(Ask::Serious(Sensitivity::Delete))
         );
+    }
+
+    #[test]
+    fn a_script_of_skills_is_held_to_every_site_its_skills_reach() {
+        let eval = |skills: &[&str], origin: &str| {
+            Action::new(
+                "a",
+                Kind::Eval {
+                    origin: origin.into(),
+                    source: "return 1;".into(),
+                    write: false,
+                    skills: skills.iter().map(|name| (*name).to_owned()).collect(),
+                    allowed: Vec::new(),
+                },
+            )
+        };
+        assert_eq!(verdict(&eval(&["gmail"], ""), "", &["mail.google.com"]), Verdict::Allow);
+        assert_eq!(
+            verdict(&eval(&["gmail", "google-accounts"], ""), "", &["google.com"]),
+            Verdict::Allow,
+            "a site's subdomains are the site's"
+        );
+        assert!(matches!(
+            verdict(&eval(&["gmail", "slack"], ""), "", &["mail.google.com"]),
+            Verdict::Refuse(Refusal::OutsideSites)
+        ));
+        assert!(matches!(
+            verdict(&eval(&["gmail"], "https://evil.example"), "", &["mail.google.com"]),
+            Verdict::Refuse(Refusal::OutsideSites)
+        ));
     }
 
     #[test]

@@ -14,7 +14,11 @@ use macos as system;
 #[cfg(target_os = "windows")]
 use windows as system;
 
-use std::{path::Path, sync::Mutex};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ring::digest::{SHA256, digest};
@@ -27,8 +31,23 @@ static CREATION: Mutex<()> = Mutex::new(());
 
 /// A folder's name in the credential store: a fingerprint of its path.
 fn folder_account(path: &Path) -> Result<String, String> {
-    let name = path.canonicalize().map_err(|error| error.to_string())?;
+    let name = resolved(path).map_err(|error| error.to_string())?;
     Ok(URL_SAFE_NO_PAD.encode(digest(&SHA256, name.as_os_str().as_encoded_bytes())))
+}
+
+/// `path` with its links resolved. A new profile's window asks for the folder's secrets before
+/// the folder is made (at the profile's first save): the part of the path that exists is
+/// resolved and the rest kept as written, which is what the folder resolves to once it is made.
+fn resolved(path: &Path) -> io::Result<PathBuf> {
+    match path.canonicalize() {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            match (path.parent(), path.file_name()) {
+                (Some(parent), Some(name)) => Ok(resolved(parent)?.join(name)),
+                _ => Err(error),
+            }
+        }
+        result => result,
+    }
 }
 
 pub(crate) fn crash_key(root: &Path) -> Result<Option<Zeroizing<String>>, String> {
@@ -158,5 +177,29 @@ pub(crate) fn set_web_risk_key(folder: &Path, key: Option<&str>) -> Result<(), S
         ),
         Some(_) => Err("Invalid Google Web Risk key".into()),
         None => system::delete(WEB_RISK_SERVICE, &profile),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::folder_account;
+
+    #[test]
+    fn a_new_profile_folder_has_its_name_before_it_is_made() {
+        let root = tempfile::tempdir().unwrap();
+        // The temporary folder of macOS is behind a link (/var is /private/var): the name
+        // resolves it whether or not the profile's folder exists yet.
+        let folder = root.path().join("profiles").join("2");
+        let before = folder_account(&folder).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        assert_eq!(folder_account(&folder).unwrap(), before);
+        let resolved = root.path().canonicalize().unwrap().join("profiles/2");
+        assert_eq!(folder_account(&resolved).unwrap(), before);
+        assert_ne!(
+            folder_account(&root.path().join("profiles/3")).unwrap(),
+            before
+        );
+        // A missing folder followed by `..` names no folder.
+        assert!(folder_account(&root.path().join("missing").join("..")).is_err());
     }
 }

@@ -1,9 +1,10 @@
 use std::sync::mpsc;
 
 use gpui::{Context, Window};
+use sid_harness::{mission::Change, resource::ResourceStatus};
 
-use super::{Entry, Event, ask, sources};
-use crate::window::BrowserWindow;
+use super::{Entry, Event, agent::Picture, ask, mission::shown_said, timer};
+use crate::{locale::t, window::BrowserWindow};
 
 impl BrowserWindow {
     /// Hears the runs of the window's chats. The panel shows the chat of the tab in front; its run
@@ -21,170 +22,189 @@ impl BrowserWindow {
         }
     }
 
-    /// Hears the run of the chat on screen, whose page is in front when `visible`.
+    /// Hears the run of the chat on screen, whose page is in front when `visible`. This is the one
+    /// place a run of the panel's chats is heard. What the window does for a run (its tabs, its
+    /// pages, the person's browser data) is done here; everything else the run says is a change of
+    /// the chat's mission, which both views draw (`show_change`).
     fn poll_chat_run(&mut self, visible: bool, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(run) = &mut self.sidebar.run {
             run.set_in_background(!visible);
         }
-        let mut updated = false;
+        let full = self.shows_in_full_agent();
         while let Some(run) = &mut self.sidebar.run {
             let event = match run.events.try_recv() {
                 Ok(event) => event,
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    self.stop_agent(crate::locale::t("Sid’s connection to the task closed."), cx);
+                    self.stop_agent(t("Sid’s connection to the task closed."), cx);
                     break;
                 }
             };
-            match run.dispatch(event, &mut self.engine, &mut self.tabs, visible) {
-                None => {}
-                Some(Event::TabChanged) => self.selection_changed(window, cx),
-                Some(Event::TabPreload(tab, address)) => {
+            let Some(event) = run.dispatch(event, &mut self.engine, &mut self.tabs, visible) else {
+                continue;
+            };
+            match event {
+                Event::TabChanged => self.selection_changed(window, cx),
+                Event::TabPreload(tab, address) => {
                     self.preload_agent_tab(tab, &address, window, cx);
                 }
-                Some(Event::ResearchPreload(pages)) => {
+                Event::ResearchPreload(pages) => {
                     for (tab, address) in pages {
                         self.preload_link(tab, &address, window);
                     }
                 }
-                Some(Event::Progress(message) | Event::Action(message)) => {
-                    self.sidebar.append(Entry::Activity(message));
-                    updated = true;
-                }
-                Some(Event::Resources(events)) => {
-                    for event in events.into_iter().filter(|event| event.purpose.is_none()) {
-                        let title = if event.id == crate::clock::TOOL_ID {
-                            crate::locale::t("Current time").to_owned()
-                        } else {
-                            event.title.clone()
-                        };
-                        self.sidebar.append(Entry::Activity(format!(
-                            "{} · {}",
-                            title,
-                            match event.status {
-                                sid_harness::resource::ResourceStatus::Opened =>
-                                    crate::locale::t("Opened"),
-                                sid_harness::resource::ResourceStatus::Started =>
-                                    crate::locale::t("Running"),
-                                sid_harness::resource::ResourceStatus::Succeeded =>
-                                    crate::locale::t("Succeeded"),
-                                sid_harness::resource::ResourceStatus::Failed =>
-                                    crate::locale::t("Failed"),
-                            }
-                        )));
-                        updated = true;
-                    }
-                }
-                Some(Event::Plan(_)) => {}
-                Some(Event::Status(status)) => {
-                    if self.sidebar.status != status {
-                        self.sidebar.status = status;
-                        updated = true;
-                    }
-                }
-                Some(Event::Question(question)) if ask::asks_detail(&question) => {
-                    updated |= self.sidebar.add_ask(question, cx);
-                }
-                Some(Event::Question(question)) => {
-                    if !self
-                        .sidebar
-                        .questions
-                        .iter()
-                        .any(|item| item.id == question.id)
-                    {
-                        self.sidebar.questions.push(question);
-                        self.sidebar.scroll.scroll_to_bottom();
-                        updated = true;
-                    }
-                }
-                Some(Event::Awaiting(question)) => {
-                    self.sidebar.await_answer(&question);
-                    updated = true;
-                }
-                Some(Event::Resumed) => {
-                    self.sidebar.waiting = false;
-                    self.sidebar.awaiting = false;
-                    updated = true;
-                }
-                Some(Event::Proposals(proposals)) => {
-                    // A window with no vault keeps nothing, and is offered nothing to keep.
-                    if self.keeps_vault() {
-                        self.sidebar.add_offer(proposals);
-                        updated = true;
-                    }
-                }
-                Some(Event::Fact(question)) => {
-                    self.sidebar.add_fact(question);
-                    updated = true;
-                }
-                Some(Event::Paused(message)) => {
-                    self.sidebar.waiting = true;
-                    self.sidebar.awaiting = false;
-                    if !message.is_empty() {
-                        self.sidebar.append(Entry::Reply(message));
-                    }
-                    updated = true;
-                }
-                Some(Event::Picture(picture)) => {
-                    self.sidebar.append(Entry::Picture(picture));
-                    updated = true;
-                }
-                Some(Event::Note(note)) => {
-                    self.sidebar.append(Entry::Note {
-                        text: note.text,
-                        detail: note.detail,
-                    });
-                    updated = true;
-                }
-                Some(Event::Draft(note)) => {
-                    self.sidebar.show_draft(note);
-                    updated = true;
-                }
-                Some(Event::Finished(result)) => {
-                    let sources = self
-                        .sidebar
-                        .run
-                        .as_ref()
-                        .filter(|_| result.is_ok())
-                        .map(|run| sources::labelled(run.visited(), &self.tabs))
-                        .unwrap_or_default();
-                    if let Some(run) = &self.sidebar.run {
-                        let outcome = if result.is_ok() {
-                            browser_core::RunOutcome::Completed
-                        } else {
-                            browser_core::RunOutcome::Failed
-                        };
-                        self.record_agent_run(false, outcome, run.elapsed());
-                    }
-                    let done = result.is_ok();
-                    let message = result.unwrap_or_else(|error| error);
-                    let confirmed = self.sidebar.confirmed.take().filter(|_| done);
-                    self.sidebar.cleanup(&mut self.engine, &mut self.tabs);
-                    if confirmed.is_some_and(|index| self.sidebar.confirm_draft(index, &message)) {
-                        // The page holds the answer already shown: it is not told again.
-                    } else if !matches!(self.sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == &message)
-                    {
-                        self.sidebar.append(Entry::Reply(message));
-                    }
-                    if !sources.is_empty() {
-                        self.sidebar.append(Entry::Sources(sources));
-                    }
-                    self.sidebar.end_task(if done {
-                        super::timer::How::Done
-                    } else {
-                        super::timer::How::Failed
-                    });
-                    // The run's lines are in the chat's thread now, whether or not an answer
-                    // was added above.
-                    self.sidebar.keep();
-                    updated = true;
-                }
-                Some(Event::BrowserData(ask, reply)) => self.answer_browser_data(ask, reply),
-                Some(_) => unreachable!("browser events are handled by the run"),
+                Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply),
+                event => self.hear(event, full, window, cx),
             }
         }
-        if updated {
-            cx.notify();
+    }
+
+    /// What the run said, as a change of the chat's mission shown in both views. A finished run
+    /// is noted in the profile's record and then lets go of its pages.
+    fn hear(&mut self, event: Event, full: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let finished = matches!(event, Event::Finished(_));
+        if let Event::Finished(result) = &event
+            && let Some(run) = &self.sidebar.run
+        {
+            let outcome = if result.is_ok() {
+                browser_core::RunOutcome::Completed
+            } else {
+                browser_core::RunOutcome::Failed
+            };
+            self.record_agent_run(full, outcome, run.elapsed());
+        }
+        // The run's tab as its last look saw it: Full Agent's mission card shows it, and nothing
+        // records it.
+        if let Event::Preview(image) = event {
+            if full {
+                self.show_preview_in_full_agent(image, cx);
+            }
+            return;
+        }
+        // A picture is shown from the file the change names; its image is kept for the views.
+        if let Event::Shown(picture) = &event {
+            self.sidebar
+                .pictures
+                .insert(picture.path.clone(), picture.image.clone());
+        }
+        match self.record_run_event(&event) {
+            Some(change) => self.show_change(&change, cx),
+            // The run answers the browser's requests itself (`Run::dispatch`). An event that is no
+            // change of a mission yet is logged: it is no reason to take the browser down.
+            None => engine_cef::diagnostic(
+                "agent",
+                &format!("no view shows the run event {}", event.name()),
+            ),
+        }
+        if finished {
+            self.sidebar.cleanup(&mut self.engine, &mut self.tabs);
+            if full {
+                self.focus_full_prompt(window, cx);
+            }
+        }
+    }
+
+    /// Shows a change of the chat's mission in the panel's chat, as the panel has shown a run.
+    pub(super) fn show_in_panel(&mut self, change: &Change, cx: &mut Context<Self>) {
+        let sidebar = &mut self.sidebar;
+        match change {
+            Change::Begun { goal } => sidebar.append(Entry::User(goal.clone())),
+            Change::Said { text } => {
+                sidebar.append(Entry::User(text.clone()));
+                sidebar.told();
+            }
+            Change::Step { text } => sidebar.append(Entry::Activity(text.clone())),
+            Change::Note { text, detail } => sidebar.append(Entry::Note {
+                text: text.clone(),
+                detail: detail.clone(),
+            }),
+            Change::Status { status } => sidebar.status.clone_from(status),
+            Change::Resources { events } => {
+                for event in events.iter().filter(|event| event.purpose.is_none()) {
+                    let title = if event.id == crate::clock::TOOL_ID {
+                        t("Current time").to_owned()
+                    } else {
+                        event.title.clone()
+                    };
+                    let status = match event.status {
+                        ResourceStatus::Opened => t("Opened"),
+                        ResourceStatus::Started => t("Running"),
+                        ResourceStatus::Succeeded => t("Succeeded"),
+                        ResourceStatus::Failed => t("Failed"),
+                    };
+                    sidebar.append(Entry::Activity(format!("{title} · {status}")));
+                }
+            }
+            Change::Plan { .. } => {}
+            Change::Asked { question } if ask::asks_detail(question) => {
+                sidebar.add_ask(question.clone(), cx);
+            }
+            Change::Asked { question } => {
+                if !sidebar.questions.iter().any(|item| item.id == question.id) {
+                    sidebar.questions.push(question.clone());
+                    sidebar.scroll.scroll_to_bottom();
+                }
+            }
+            Change::Awaiting { ask } => sidebar.await_answer(&ask.id),
+            Change::Answered { ask, said, card } => {
+                sidebar.questions.retain(|question| question.id != ask.id);
+                sidebar.ask_answered(ask, card);
+                sidebar.append(Entry::User(shown_said(said)));
+                sidebar.told();
+            }
+            Change::Skipped { ask } => sidebar.ask_skipped(ask),
+            Change::Handoff { message } => {
+                sidebar.waiting = true;
+                sidebar.awaiting = false;
+                if !message.is_empty() {
+                    sidebar.append(Entry::Reply(message.clone()));
+                }
+            }
+            Change::Resumed => sidebar.told(),
+            Change::Offered { proposals } => sidebar.add_offer(proposals.clone()),
+            Change::Kept { offer, kept } => sidebar.offer_kept(offer, *kept),
+            Change::Fact { question } => sidebar.add_fact(question.clone()),
+            Change::FactAnswered {
+                question, saved, ..
+            } => sidebar.fact_pressed(question, saved),
+            Change::Picture { path } => {
+                if let Some(image) = sidebar.pictures.get(path).cloned() {
+                    let path = path.clone();
+                    sidebar.append(Entry::Picture(Picture { image, path }));
+                }
+            }
+            Change::Draft { note } => sidebar.show_draft(note),
+            Change::Finished {
+                answered,
+                text,
+                sources,
+            } => {
+                let confirmed = sidebar.confirmed.take().filter(|_| *answered);
+                sidebar.end_run();
+                if confirmed.is_some_and(|index| sidebar.confirm_draft(index, text)) {
+                    // The page holds the answer already shown: it is not told again.
+                } else if !matches!(sidebar.transcript.last(), Some(Entry::Reply(previous) | Entry::Activity(previous)) if previous == text)
+                {
+                    sidebar.append(Entry::Reply(text.clone()));
+                }
+                if !sources.is_empty() {
+                    let sources = sources
+                        .iter()
+                        .map(|source| (source.label.clone(), source.url.clone()))
+                        .collect();
+                    sidebar.append(Entry::Sources(sources));
+                }
+                sidebar.end_task(if *answered {
+                    timer::How::Done
+                } else {
+                    timer::How::Failed
+                });
+                // The run's lines are in the chat's thread now, whether or not an answer was
+                // added above.
+                sidebar.keep();
+            }
+            // A stop says so itself, where it stops the run (`Sidebar::stop`).
+            Change::Stopped { .. } => {}
         }
     }
 }

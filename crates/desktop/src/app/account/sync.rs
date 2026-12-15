@@ -2,7 +2,9 @@
 //! app thread, against the snapshot they were based on, through the ordinary profile commit.
 
 mod bookmarks;
+mod extensions;
 mod links;
+mod look;
 mod settings;
 pub(super) mod store;
 mod tabs;
@@ -17,36 +19,54 @@ use std::{
 use account::{
     Account, Collection, Error, PlainRecord, SyncEngine,
     schema::{
-        ExtensionRecord, HistoryRecord, ReadingListRecord, RecordIds, RemoteTab, RemoteTabWindow,
-        Schema, TabsRecord,
+        HistoryRecord, ReadingListRecord, RecordIds, RemoteTab, RemoteTabWindow, Schema,
+        TabsRecord,
     },
 };
-use browser_core::{HISTORY_LIMIT, Link, Profile};
+use browser_core::{AccountPreferences, HISTORY_LIMIT, Link, Profile};
 pub(crate) use profile_sync::{title, web_url};
 use serde::{Deserialize, Serialize};
 
+pub(crate) use extensions::SyncedExtension;
 use store::File;
 
 use links::{history, reading_list, visit_records};
+pub(crate) use look::ProfileLook;
 pub(crate) use tabs::capture_window;
 use tabs::{tab_windows, tabs_record};
 
+/// The collections a person can sync, in the order of Chrome's "Customize sync".
 pub(crate) const CHOICES: &[(Collection, &str)] = &[
     (Collection::Bookmarks, "Bookmarks"),
+    (Collection::Extensions, "Extensions"),
     (Collection::History, "History"),
+    (Collection::Settings, "Settings"),
+    (Collection::ReadingList, "Reading list"),
+    (Collection::Tabs, "Open tabs"),
     (Collection::Passwords, "Passwords"),
     (Collection::Autofill, "Addresses"),
-    (Collection::Tabs, "Open tabs"),
-    (Collection::Settings, "Settings"),
-    (Collection::Extensions, "Extensions"),
-    (Collection::ReadingList, "Reading list"),
 ];
+
+/// Chrome's two ways to choose: "Sync everything", which "Yes, I'm in" after a sign-in turns on,
+/// and "Customize sync". Either way every collection's switch is on afterwards, as everything
+/// synced until then (and a Sid that does not know `sync_everything` reads the same choice from
+/// the list).
+pub(crate) fn choose_everything(choices: &mut AccountPreferences, everything: bool) {
+    choices.sync_everything = everything;
+    choices.sync = CHOICES
+        .iter()
+        .map(|(collection, _)| collection.name().to_owned())
+        .collect();
+}
 
 pub(crate) struct Input {
     pub(crate) device: String,
     pub(crate) profile: Profile,
+    /// The profile's name, color and picture, from the profile list (none for a profile that is not in it).
+    pub(crate) look: Option<ProfileLook>,
     pub(crate) windows: Vec<TabWindow>,
-    pub(crate) extension_ids: Vec<String>,
+    /// The Chrome Web Store extensions installed in this profile.
+    pub(crate) extensions: Vec<SyncedExtension>,
 }
 
 pub(crate) struct Output {
@@ -54,6 +74,7 @@ pub(crate) struct Output {
     pub(crate) last_sync: Option<u64>,
     pub(crate) error: Option<Error>,
     base: Profile,
+    base_look: Option<ProfileLook>,
     incoming: BTreeMap<Collection, Vec<PlainRecord>>,
     local_extension_ids: Vec<String>,
 }
@@ -99,23 +120,35 @@ impl Output {
         devices
     }
 
-    pub(crate) fn suggested_extensions(&self) -> Vec<String> {
-        self.incoming
-            .get(&Collection::Extensions)
-            .into_iter()
-            .flatten()
-            .filter_map(|record| ExtensionRecord::from_record(record).ok())
-            .map(|extension| extension.id)
-            .filter(|id| {
-                account::schema::is_extension_id(id) && !self.local_extension_ids.contains(id)
-            })
-            .collect()
+    /// The synced extensions this profile has not installed: from other devices, and those
+    /// brought from Chrome here.
+    pub(crate) fn suggested_extensions(&self) -> Vec<SyncedExtension> {
+        let records = self.incoming.get(&Collection::Extensions);
+        extensions::wanted(
+            records.map_or(&[][..], Vec::as_slice),
+            &self.local_extension_ids,
+        )
+    }
+
+    /// The profile's look as the synced settings have it, when that differs from `current`.
+    pub(crate) fn look(&self, current: &ProfileLook) -> Option<ProfileLook> {
+        let base = self.base_look.as_ref()?;
+        if !self
+            .base
+            .preferences
+            .account
+            .syncs(Collection::Settings.name())
+        {
+            return None;
+        }
+        let records = self.incoming.get(&Collection::Settings)?;
+        Some(look::merge(current, base, records)).filter(|look| look != current)
     }
 
     pub(crate) fn apply(&self, profile: &mut Profile) -> Applied {
         let mut changes = BTreeMap::new();
         for (&collection, records) in &self.incoming {
-            if !profile.preferences.account.sync.contains(collection.name()) {
+            if !profile.preferences.account.syncs(collection.name()) {
                 continue;
             }
             match collection {
@@ -185,14 +218,7 @@ pub(super) fn run(
             }
             _ => true,
         })
-        .filter(|collection| {
-            input
-                .profile
-                .preferences
-                .account
-                .sync
-                .contains(collection.name())
-        })
+        .filter(|collection| input.profile.preferences.account.syncs(collection.name()))
         .collect();
 
     for &collection in &enabled {
@@ -217,27 +243,24 @@ pub(super) fn run(
                     .ok()
                 })
                 .collect(),
-            Collection::Settings => settings::capture(&input.profile, &ids),
+            Collection::Settings => {
+                let mut records = settings::capture(&input.profile, &ids);
+                if let Some(look) = &input.look {
+                    records.extend(look::capture(look, &ids));
+                }
+                records
+            }
             Collection::Passwords | Collection::Autofill => {
                 let observed = vault::Observed::read(&vault, collection, &ids)?;
                 let records = observed.records();
                 vault_records.insert(collection, observed);
                 records
             }
-            Collection::Extensions => input
-                .extension_ids
-                .iter()
-                .filter(|id| account::schema::is_extension_id(id))
-                .filter_map(|id| {
-                    ExtensionRecord {
-                        id: id.clone(),
-                        name: String::new(),
-                        enabled: true,
-                    }
-                    .to_record(ids.keyed(Collection::Extensions, id), 1)
-                    .ok()
-                })
-                .collect(),
+            Collection::Extensions => extensions::capture(
+                &input.extensions,
+                &input.profile.preferences.account.pending_extensions,
+                &ids,
+            ),
             Collection::Tabs => tabs_record(&state, &input.windows, now)
                 .into_iter()
                 .collect(),
@@ -298,8 +321,13 @@ pub(super) fn run(
         last_sync,
         error,
         base: input.profile,
+        base_look: input.look,
         incoming,
-        local_extension_ids: input.extension_ids,
+        local_extension_ids: input
+            .extensions
+            .into_iter()
+            .map(|extension| extension.id)
+            .collect(),
     })
 }
 

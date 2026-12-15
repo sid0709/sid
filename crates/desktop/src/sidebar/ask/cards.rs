@@ -283,10 +283,10 @@ impl Ask {
                             .iter()
                             .enumerate()
                             .map(|(at, option)| {
-                                let answer = option.clone();
+                                let answer = option.label.clone();
                                 pill(
                                     SharedString::from(format!("sid-ask-{id}-option-{at}")),
-                                    option.clone(),
+                                    option.label.clone(),
                                     false,
                                     30.,
                                     Some(room),

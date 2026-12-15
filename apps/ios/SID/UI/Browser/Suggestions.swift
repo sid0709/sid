@@ -4,6 +4,8 @@ import SwiftUI
 enum SuggestionRow: Identifiable, Equatable {
     /// What was typed: opened as an address, or searched for with the engine called `engineName` (empty when unknown).
     case typed(text: String, opensAddress: Bool, engineName: String = "")
+    /// Ask Sid about the page in front with what was typed (`sid_ask_row`): its chat opens with the question.
+    case askSid(String)
     /// The answer to a sum or a unit conversion.
     case answer(sum: String, result: String)
     /// A bookmark or a visited page.
@@ -20,6 +22,7 @@ enum SuggestionRow: Identifiable, Equatable {
     var id: String {
         switch self {
         case let .typed(text, _, _): return "typed:\(text)"
+        case let .askSid(text): return "ask:\(text)"
         case let .answer(sum, _): return "answer:\(sum)"
         case let .page(_, _, address, _): return "page:\(address)"
         case let .tab(id, _, _): return "tab:\(id)"
@@ -47,15 +50,18 @@ enum SuggestionRows {
         return group(bookmarksTitle, bookmarks) + group(historyTitle, history)
     }
 
-    /// Typed text first, then what the library knows (answers, then pages), then open tabs, then the engine's
-    /// suggestions. A page is listed once; an engine suggestion that repeats the typed text or an earlier one is dropped.
+    /// Typed text first, then Ask Sid (when `askSid`, for words that are not an address), then what the library knows
+    /// (answers, then pages), then open tabs, then the engine's suggestions. A page is listed once; an engine suggestion that
+    /// repeats the typed text or an earlier one is dropped.
     static func merge(
         typed: String, opensAddress: Bool, answers: [SuggestionRow], pages: [SuggestionRow],
-        tabs: [SuggestionRow], engine: [String], limit: Int = SuggestionRows.limit, engineName: String = ""
+        tabs: [SuggestionRow], engine: [String], limit: Int = SuggestionRows.limit, engineName: String = "",
+        askSid: Bool = false
     ) -> [SuggestionRow] {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
         var rows: [SuggestionRow] = [.typed(text: text, opensAddress: opensAddress, engineName: engineName)]
+        if askSid, !opensAddress { rows.append(.askSid(text)) }
         rows += answers
         var seen = Set<String>()
         for row in pages where seen.insert(row.id).inserted { rows.append(row) }
@@ -75,7 +81,10 @@ enum SuggestionRows {
 final class SuggestionModel: ObservableObject {
     @Published private(set) var rows: [SuggestionRow] = []
     private var engine: [String] = []
-    private var local: (typed: String, opens: Bool, engineName: String, answers: [SuggestionRow], pages: [SuggestionRow], tabs: [SuggestionRow])?
+    private var local: (
+        typed: String, opens: Bool, engineName: String, answers: [SuggestionRow], pages: [SuggestionRow], tabs: [SuggestionRow],
+        askSid: Bool
+    )?
     private var fetch: Task<Void, Never>?
 
     func update(text: String, store: BrowserStore) {
@@ -108,7 +117,11 @@ final class SuggestionModel: ObservableObject {
             let host = displayHost(address: tab.address)
             return .tab(id: tab.id, title: tab.title.isEmpty ? (host.isEmpty ? tab.address : host) : tab.title, host: host)
         }
-        local = (query, opens, engine?.name ?? "", answers, pages, tabs)
+        // Sid answers about the page in front, so it is offered over a web page only, and never in a private tab (where
+        // Sid's button is not shown either).
+        let onPage = store.state.active.map { !$0.isStartPage } ?? false && store.activePage != nil
+        let askSid = ChromePrefs.shared.sidOn && !isPrivate && onPage
+        local = (query, opens, engine?.name ?? "", answers, pages, tabs, askSid)
         merge()
         guard let url = store.library.searchSuggestionUrl(query: query, private: isPrivate) else { return }
         fetch = Task { [weak self] in
@@ -137,7 +150,7 @@ final class SuggestionModel: ObservableObject {
         guard let local else { return }
         rows = SuggestionRows.merge(
             typed: local.typed, opensAddress: local.opens, answers: local.answers, pages: local.pages,
-            tabs: local.tabs, engine: engine, engineName: local.engineName
+            tabs: local.tabs, engine: engine, engineName: local.engineName, askSid: local.askSid
         )
     }
 

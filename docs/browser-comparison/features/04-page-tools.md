@@ -328,7 +328,7 @@
 
 `page.link_preview`
 
-- **Sid** ✅ Yes: Right-click a link > Preview Link: the link opens beside the page as a preview (split view), with a bar to Keep as Tab or Close Preview; a new preview replaces the last. No floating popover over the page (2026-12-04, compiled, not run) ([`crates/desktop/src/window/link_preview.rs`](../../../crates/desktop/src/window/link_preview.rs))
+- **Sid** ✅ Yes: Hold a link for 0.6 seconds or ⇧⌥-click it (since 1.29.0, 2026-12-11; Settings > Mouse Gestures > Preview links by holding them, on by default), or right-click a link > Preview Link: the link opens beside the page as a preview (split view), with a bar to Keep as Tab or Close Preview; a new preview replaces the last. No floating popover over the page. The owner's first try (2026-12-11) failed because the right-click menu did not show; the hold and ⇧⌥-click do not need that menu (2026-12-11, built, not run) ([`crates/desktop/src/window/link_preview.rs`](../../../crates/desktop/src/window/link_preview.rs), [`crates/engine-cef/src/page_bridge.js`](../../../crates/engine-cef/src/page_bridge.js))
 - **sid-browser** — No: No link Peek (peek is only for the sidebar edge)
 - **Chrome** 🟡 Partial: chrome://flags/#link-preview experiment (Alt+click, long press). Not an official feature ([sources.debian.org](<https://sources.debian.org/src/chromium/139.0.7258.138-1/chrome/browser/preloading/preview/README.md>))
 - **Edge** ❔ Unknown: Could not confirm an official desktop link preview feature †

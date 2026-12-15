@@ -74,6 +74,73 @@ printf '%s\n' '{"type":"result","is_error":false,"result":"model='"$model"' syst
     assert_eq!(model.name(), "claude-sonnet-5-5");
 }
 
+/// A request with a history, whose end the harness marked for the cache.
+fn history() -> ModelRequest {
+    let message = |role, text: &str, cache| Message {
+        role,
+        text: text.into(),
+        cache,
+        ..Message::default()
+    };
+    ModelRequest {
+        messages: vec![
+            message(Role::System, "Drive.", true),
+            message(Role::User, "Look 1.", false),
+            message(Role::Assistant, "Clicked.", true),
+            message(Role::User, "Look 2.", false),
+        ],
+        ..ModelRequest::default()
+    }
+}
+
+#[test]
+fn the_end_of_the_history_is_marked_for_the_cache_with_the_program_kept_to_five_minutes() {
+    let temp = tempfile::tempdir().unwrap();
+    let stand_in = program(
+        temp.path(),
+        "claude",
+        r#"
+input="$(cat)"
+case "$input" in *'"cache_control":{"type":"ephemeral"}'*) mark=marked;; *) mark=plain;; esac
+printf '%s\n' '{"type":"result","is_error":false,"result":"'"$mark"' '"$FORCE_PROMPT_CACHING_5M"'","usage":{"input_tokens":5,"output_tokens":2}}'
+"#,
+    );
+    let model = model_with(Subscription::Claude, &stand_in);
+    assert_eq!(model.complete(history()).unwrap().content, "marked 1");
+    // One question alone has no history to keep.
+    assert_eq!(model.complete(request()).unwrap().content, "plain 1");
+}
+
+#[test]
+fn a_provider_that_refuses_the_mark_is_asked_again_without_it_and_not_given_it_again() {
+    let temp = tempfile::tempdir().unwrap();
+    let counter = temp.path().join("count");
+    let stand_in = program(
+        temp.path(),
+        "claude",
+        &format!(
+            r#"
+input="$(cat)"
+case "$input" in
+  *cache_control*) echo marked >> "{count}"
+    printf '%s\n' '{{"type":"result","is_error":true,"api_error_status":400,"result":"API Error: 400 A maximum of 4 blocks with cache_control may be provided. Found 5."}}';;
+  *) echo plain >> "{count}"
+    printf '%s\n' '{{"type":"result","is_error":false,"result":"ok","usage":{{"input_tokens":5,"output_tokens":2}}}}';;
+esac
+"#,
+            count = counter.display()
+        ),
+    );
+    let model = model_with(Subscription::Claude, &stand_in);
+    assert_eq!(model.complete(history()).unwrap().content, "ok");
+    assert_eq!(model.complete(history()).unwrap().content, "ok");
+    let calls = fs::read_to_string(&counter).unwrap();
+    assert_eq!(
+        calls.lines().collect::<Vec<_>>(),
+        ["marked", "plain", "plain"]
+    );
+}
+
 #[test]
 fn a_program_that_is_signed_out_says_so_and_is_asked_only_once() {
     let temp = tempfile::tempdir().unwrap();
@@ -106,7 +173,9 @@ fn a_model_asked_once_is_not_asked_again_when_it_is_too_slow() {
         "claude",
         &format!("echo x >> \"{}\"\nexec sleep 30", counter.display()),
     );
-    let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_millis(300))
+    // Two seconds, not less: on a loaded machine (other builds) the stand-in took more than 300 ms
+    // to start, and was given up on before it had counted itself.
+    let model = CliModel::new(Subscription::Claude, "", "none", Duration::from_secs(2))
         .once_only()
         .with_program(&stand_in);
     let error = model.complete(request()).err().unwrap();

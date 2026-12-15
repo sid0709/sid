@@ -10,11 +10,9 @@ impl BrowserWindow {
         if self.uses_ai() || self.kind.is_private() {
             return;
         }
+        // The Full Agent's mission is a chat of the panel, and stops with the others.
         if self.sidebar.any_task() {
             self.stop_every_agent("Stopped: AI features are off for this profile.", cx);
-        }
-        if self.full_run.is_some() {
-            self.finish_full_agent(Err("Stopped.".into()), window, cx);
         }
         if self.full_agent {
             self.show_browser(window, cx);

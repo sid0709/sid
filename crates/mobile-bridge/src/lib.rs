@@ -12,9 +12,11 @@
 //! - `downloads`: the list of downloads
 //! - `pages`: the error page
 //! - `sync`: the account client, tabs from other devices and Send to device
+//! - `agent`: the person's missions, as the harness runs them on the app's web view
 
 uniffi::setup_scaffolding!();
 
+mod agent;
 mod downloads;
 mod files;
 mod https;

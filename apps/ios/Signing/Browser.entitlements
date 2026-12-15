@@ -2,10 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <!-- Lets Sid be chosen in Settings > Apps > Default Apps > Browser App. Apple must approve this entitlement for your
-         team first (https://developer.apple.com/documentation/xcode/preparing-your-app-to-be-the-default-browser);
-         without approval, signing fails, so Build.xcconfig does not use this file until you switch it on. -->
+    <!-- SID_CAPABILITIES = browser: the team holds Apple's default-browser entitlement
+         (https://developer.apple.com/documentation/xcode/preparing-your-app-to-be-the-default-browser), granted on request
+         through https://developer.apple.com/contact/request/default-browser-entitlement/. With it Sid can be chosen in
+         Settings > Apps > Default Apps > Browser App, and WKWebView answers pages' passkey and security-key requests
+         (WebAuthn) for any site. Without approval signing fails, so Build.xcconfig uses this file only when asked. -->
     <key>com.apple.developer.web-browser</key>
     <true/>
+    <!-- Push notifications, as in Push.entitlements. -->
+    <key>aps-environment</key>
+    <string>development</string>
+    <!-- Sign in with Apple (Settings > Sid Account): a paid team's capability, like push. The App ID needs it too
+         (docs/ios-app-store.md). -->
+    <key>com.apple.developer.applesignin</key>
+    <array>
+        <string>Default</string>
+    </array>
 </dict>
 </plist>

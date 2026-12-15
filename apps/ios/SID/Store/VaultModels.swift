@@ -1,7 +1,8 @@
 import Foundation
 
 // What the vault keeps: passwords, addresses and payment cards. Each record is one Keychain item (`VaultKeychain`) that only
-// this device can open; none of it is written anywhere else. The security code of a card is never asked for and never kept.
+// this device can open. Passwords and addresses leave it only when the person syncs them with their Sid account, encrypted
+// on this device first (`Vault+Sync`); cards never do. The security code of a card is never asked for and never kept.
 
 /// The three kinds of record.
 enum VaultKind: String, CaseIterable {
@@ -25,6 +26,10 @@ struct VaultLogin: VaultRecord, Equatable {
     var created = Date()
     var modified = Date()
     var lastUsed: Date?
+    /// The origin the account keeps it under (`https://www.example.com` on a Mac), when it came through sync.
+    var origin: String?
+    /// A verification-code setup key a Mac saved with it, kept so that syncing it back does not lose it.
+    var totp: String?
 }
 
 /// A postal address with the person's name, phone and e-mail, filled into the forms that ask for them.

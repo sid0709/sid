@@ -3,13 +3,25 @@ use std::sync::Arc;
 use gpui::{ClipboardItem, Context, PromptLevel, Window};
 
 use crate::{
-    app::account::{AccountService, Command, sync},
+    app::account::{AccountService, Command, GooglePurpose, server_address, sync},
+    services::sign_in::Provider,
     window::BrowserWindow,
 };
 
 impl BrowserWindow {
     pub(crate) fn signed_in_account(&self) -> Option<Arc<::account::Account>> {
         self.account.as_ref()?.signed_in_account()
+    }
+
+    /// The signed-in account's address, for the profile menu: an account made with Google may
+    /// have none.
+    pub(crate) fn account_email(&self) -> Option<String> {
+        self.signed_in_account()?;
+        self.account
+            .as_ref()?
+            .view()
+            .email
+            .filter(|email| !email.is_empty())
     }
 
     pub(in crate::window) fn watch_account(&mut self, cx: &mut Context<Self>) {
@@ -46,12 +58,19 @@ impl BrowserWindow {
             Command::Authenticate(details) if self.signed_in_account().is_none() => {
                 Some(details.server.clone())
             }
+            Command::ProviderSignIn { server, .. } if self.signed_in_account().is_none() => {
+                Some(server.clone())
+            }
             _ => None,
         };
         if account.send(command) {
             if let Some(server) = server {
-                self.profile.preferences.account.server = server;
-                self.profile.preferences.account.sync.clear();
+                let choices = &mut self.profile.preferences.account;
+                choices.server = server;
+                // Nothing syncs until the person answers Chrome's question, once the sign-in is done.
+                choices.sync_everything = false;
+                choices.sync.clear();
+                self.ask_sync_after_sign_in = true;
                 self.save_profile();
             }
         } else {
@@ -70,7 +89,7 @@ impl BrowserWindow {
         let (Some(account), Some(profile_id)) = (&self.account, self.profile_id) else {
             return;
         };
-        if self.profile.preferences.account.sync.is_empty() {
+        if !self.profile.preferences.account.syncs_anything() {
             return;
         }
         let Some(device) = self
@@ -82,8 +101,8 @@ impl BrowserWindow {
         let current_window = window.window_handle().window_id();
         let Some(mut pending) = account.begin_sync(
             || {
-                let enabled = &self.profile.preferences.account.sync;
-                let windows = if enabled.contains("tabs") {
+                let enabled = &self.profile.preferences.account;
+                let windows = if enabled.syncs("tabs") {
                     let mut windows = vec![sync::capture_window(&self.tabs)];
                     windows.extend(crate::app::other_profile_tabs(
                         profile_id,
@@ -94,21 +113,29 @@ impl BrowserWindow {
                 } else {
                     Vec::new()
                 };
-                let extension_ids = if enabled.contains("extensions") {
+                let extensions = if enabled.syncs("extensions") {
                     self.extension_bar
                         .all()
                         .iter()
                         .filter(|extension| !extension.unpacked)
-                        .map(|extension| extension.id.clone())
+                        .map(|extension| sync::SyncedExtension {
+                            id: extension.id.clone(),
+                            name: extension.name.clone(),
+                            version: extension.version.clone(),
+                        })
                         .collect()
                 } else {
                     Vec::new()
                 };
+                let look = crate::app::directory(cx)
+                    .get(profile_id)
+                    .map(sync::ProfileLook::of);
                 sync::Input {
                     device,
                     profile: self.profile.clone(),
+                    look,
                     windows,
-                    extension_ids,
+                    extensions,
                 }
             },
             manual,
@@ -127,6 +154,7 @@ impl BrowserWindow {
                 browser.refresh_shared_profile(cx);
                 let previous = browser.profile.clone();
                 let applied = output.apply(&mut browser.profile);
+                browser.apply_synced_look(&output, cx);
                 if previous != browser.profile {
                     browser.commit_profile_changes();
                     browser.engine.set_internal_appearance(browser.is_light());
@@ -138,12 +166,38 @@ impl BrowserWindow {
             if let Ok(Some(applied)) = applied {
                 pending.applied(applied);
             }
+            let _ = view.update_in(cx, |browser, window, cx| {
+                browser.bring_chrome_if_due(window, cx);
+                browser.install_synced_extensions(cx);
+            });
         })
         .detach();
     }
 
+    /// The profile's name, color and picture as the account's other devices have them. A name another profile here
+    /// already has is not taken.
+    fn apply_synced_look(&mut self, output: &sync::Output, cx: &mut Context<Self>) {
+        let Some(id) = self.profile_id else {
+            return;
+        };
+        let Some(current) = crate::app::directory(cx).get(id).map(sync::ProfileLook::of) else {
+            return;
+        };
+        let Some(look) = output.look(&current) else {
+            return;
+        };
+        let _ = crate::app::update_profiles(cx, |profiles| {
+            if look.name != current.name {
+                let _ = profiles.rename(id, &look.name);
+            }
+            profiles.set_color(id, look.color)?;
+            profiles.set_picture(id, look.picture)
+        });
+    }
+
     pub(super) fn set_account_sync(&mut self, collection: ::account::Collection, on: bool) {
-        if self.signed_in_account().is_none() {
+        // While everything syncs, the switches only show it, as in Chrome.
+        if self.signed_in_account().is_none() || self.profile.preferences.account.sync_everything {
             return;
         }
         let choices = &mut self.profile.preferences.account.sync;
@@ -154,6 +208,108 @@ impl BrowserWindow {
         }
         self.save_profile();
         self.refresh_settings_page();
+    }
+
+    /// "Sync everything" or "Customize sync".
+    pub(super) fn set_account_sync_everything(&mut self, everything: bool) {
+        if self.signed_in_account().is_none()
+            || self.profile.preferences.account.sync_everything == everything
+        {
+            return;
+        }
+        sync::choose_everything(&mut self.profile.preferences.account, everything);
+        self.save_profile();
+        self.refresh_settings_page();
+    }
+
+    /// A new profile's first window asks, as Chrome's does, whether to sign in.
+    pub(crate) fn offer_sign_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.account.is_none() || self.signed_in_account().is_some() {
+            return;
+        }
+        let t = crate::locale::t;
+        let answer = window.prompt(
+            PromptLevel::Info,
+            t("Set up your new Sid profile"),
+            Some(t(
+                "Sign in to get your bookmarks, passwords, and more on all your devices.",
+            )),
+            &[t("Sign in"), t("Continue without an account")],
+            cx,
+        );
+        cx.spawn_in(window, async move |view, cx| {
+            if let Ok(0) = answer.await {
+                let _ =
+                    view.update_in(cx, |browser, window, cx| browser.sign_in_to_sid(window, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// Once a sign-in this window asked for is done, Chrome's question: "Yes, I'm in" syncs
+    /// everything, and "No thanks" leaves the profile signed in with nothing synced. A new
+    /// account's recovery key, which only this device can show, is offered next.
+    pub(in crate::window) fn ask_sync_if_due(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.ask_sync_after_sign_in || self.signed_in_account().is_none() {
+            return;
+        }
+        self.ask_sync_after_sign_in = false;
+        let t = crate::locale::t;
+        let answer = window.prompt(
+            PromptLevel::Info,
+            t("Turn on sync?"),
+            Some(t(
+                "Sync your bookmarks, passwords, history and more on all your devices. Sid encrypts them on this device before they sync.",
+            )),
+            &[t("Yes, I’m in"), t("No thanks")],
+            cx,
+        );
+        cx.spawn_in(window, async move |view, cx| {
+            let yes = matches!(answer.await, Ok(0));
+            let _ = view.update_in(cx, |browser, window, cx| {
+                if yes {
+                    // Chrome on this computer comes along after the first sync.
+                    browser.profile.preferences.account.bring_chrome = true;
+                    browser.set_account_sync_everything(true);
+                    browser.save_profile();
+                }
+                browser.show_recovery_key(window, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Settings > Sid Account, where the sign-in and what follows it show. When this copy of Sid
+    /// signs in with one provider and knows its account server, that sign-in starts at once, as
+    /// Chrome's goes to Google; with Google and Microsoft both, the page offers the two. Not while
+    /// a sign-in already waits there (for the new account's invite code, or for the account key).
+    pub(crate) fn sign_in_to_sid(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_builtin("sid://settings/account", window, cx);
+        let waiting = self.account.as_ref().is_some_and(|account| {
+            let view = account.view();
+            view.pending.is_some() || view.signup.is_some()
+        });
+        if waiting || self.signed_in_account().is_some() {
+            return;
+        }
+        let server = sign_in_server(
+            &self.profile.preferences.account.server,
+            option_env!("SID_SERVER_URL"),
+        );
+        if let (Some(server), [provider]) = (server, Provider::offered().as_slice()) {
+            self.account_google(
+                GooglePurpose::SignIn,
+                *provider,
+                Some(server),
+                String::new(),
+                window,
+                cx,
+            );
+        }
     }
 
     pub(super) fn show_recovery_key(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -186,4 +342,33 @@ fn prompt_recovery(account: AccountService, window: &mut Window, cx: &mut Contex
         _ => {}
     })
     .detach();
+}
+
+/// The account server a sign-in goes to: the profile's own, else the one this copy of Sid offers.
+fn sign_in_server(saved: &str, built_in: Option<&str>) -> Option<String> {
+    server_address(if saved.is_empty() {
+        built_in.unwrap_or_default()
+    } else {
+        saved
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sign_in_server;
+
+    #[test]
+    fn a_sign_in_goes_to_the_profiles_server_else_the_one_built_in() {
+        let built_in = Some("https://browser.example.org/");
+        assert_eq!(
+            sign_in_server("", built_in).as_deref(),
+            Some("https://browser.example.org")
+        );
+        assert_eq!(
+            sign_in_server("https://own.example.org", built_in).as_deref(),
+            Some("https://own.example.org")
+        );
+        assert_eq!(sign_in_server("", None), None);
+        assert_eq!(sign_in_server("http://plain.example.org", built_in), None);
+    }
 }

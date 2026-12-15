@@ -154,6 +154,8 @@ pub(crate) struct Mission {
     pub nodes: Vec<&'static str>,
     pub flash_until_ms: f64,
     pub born_ms: f64,
+    /// The live mission's tab as its run saw it at its last look.
+    pub preview: Option<std::sync::Arc<gpui::RenderImage>>,
 }
 
 impl Mission {
@@ -243,6 +245,10 @@ pub(crate) enum ChatKind {
         choices: Vec<String>,
         selected: Option<String>,
         active: bool,
+        /// Why the run asks, or why it recommends the answer it does.
+        why: String,
+        /// A question that offers answers is drawn as a card of them (`cards.rs`), not as chips.
+        cards: Vec<crate::CardChoice>,
     },
     OptionsPrompt {
         mission_id: usize,

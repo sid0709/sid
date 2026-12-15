@@ -157,3 +157,64 @@ fn only_the_latest_media_state_waits() {
         PageEvent::Media { playing: true, .. }
     ));
 }
+
+#[test]
+fn a_held_link_is_previewed_only_when_it_is_a_web_page() {
+    let event: PageEvent =
+        serde_json::from_str(r#"{"kind":"peek","address":"https://example.com/a?b=c"}"#).unwrap();
+    assert_eq!(
+        event,
+        PageEvent::Peek {
+            address: "https://example.com/a?b=c".into()
+        }
+    );
+    assert_eq!(
+        super::event::web_link("http://example.com/page"),
+        Some("http://example.com/page".into())
+    );
+    for refused in [
+        "javascript:alert(1)",
+        "file:///etc/passwd",
+        "sid://settings",
+        "https://user:secret@example.com/",
+        "data:text/html,hi",
+        browser_core::NEW_TAB,
+    ] {
+        assert_eq!(super::event::web_link(refused), None, "{refused}");
+    }
+}
+
+#[test]
+fn only_the_latest_held_link_of_a_page_waits() {
+    let tab = browser_core::Tabs::default().open("https://example.com/".into());
+    let mut queue = Queue::default();
+    let now = Instant::now();
+    for address in ["https://a.example/", "https://b.example/"] {
+        queue.push(
+            5,
+            PageEvent::Peek {
+                address: address.into(),
+            },
+            now,
+        );
+    }
+    let taken = queue.take(|_| Some(tab));
+    assert_eq!(taken.len(), 1);
+    assert!(matches!(&taken[0].1, PageEvent::Peek { address } if address == "https://b.example/"));
+}
+
+#[test]
+fn a_page_says_whether_it_is_pinch_zoomed_and_only_the_latest_waits() {
+    let event: PageEvent = serde_json::from_str(r#"{"kind":"zoom","zoomed":true}"#).unwrap();
+    assert_eq!(event, PageEvent::Zoom { zoomed: true });
+    let mut queue = Queue::default();
+    let now = Instant::now();
+    for zoomed in [true, false] {
+        queue.push(6, PageEvent::Zoom { zoomed }, now);
+    }
+    assert_eq!(queue.pending.len(), 1);
+    assert!(matches!(
+        queue.pending[0].event,
+        PageEvent::Zoom { zoomed: false }
+    ));
+}

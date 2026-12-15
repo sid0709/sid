@@ -84,6 +84,12 @@ impl Engine {
         Ok(())
     }
 
+    /// Whether the tab's page is parked beside the window (`prepare_background`), where it is
+    /// still laid out and painted out of sight.
+    pub fn is_parked(&self, id: TabId) -> bool {
+        self.background.contains(&id) && self.pages.contains_key(&id)
+    }
+
     pub fn release_background(&mut self, id: TabId) {
         if self.background.remove(&id)
             && let Some(page) = self.pages.get(&id)

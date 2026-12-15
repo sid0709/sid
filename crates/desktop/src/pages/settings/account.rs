@@ -4,7 +4,7 @@ use crate::app::account::{Failure, View};
 
 use super::{PageSnapshot, controls::*};
 
-const BACK: &str = "account";
+pub(super) const BACK: &str = "account";
 
 pub(super) fn page(snapshot: &PageSnapshot) -> String {
     if snapshot.guest {
@@ -34,77 +34,22 @@ pub(super) fn page(snapshot: &PageSnapshot) -> String {
         ));
     }
     if let Some(view) = view.filter(|view| view.email.is_some()) {
+        page.push_str(&super::account_google::deletion(view));
+        page.push_str(&super::account_google::requests(view));
         page.push_str(&signed_in(view));
         page.push_str(&received(view));
         page.push_str(&sync_controls(view, &snapshot.preferences.account));
+    } else if let Some(pending) = view.and_then(|view| view.pending.as_ref()) {
+        page.push_str(&super::account_google::pending(
+            pending,
+            view.is_some_and(|view| view.password),
+        ));
+    } else if let Some(signup) = view.and_then(|view| view.signup.as_ref()) {
+        page.push_str(&super::account_google::signup(signup));
     } else {
-        page.push_str(&signed_out(snapshot.preferences.account.server.as_str()));
+        page.push_str(&super::account_sign_in::signed_out(snapshot));
     }
     page
-}
-
-fn signed_out(saved: &str) -> String {
-    let server = if saved.is_empty() {
-        option_env!("SID_SERVER_URL").unwrap_or_default()
-    } else {
-        saved
-    };
-    let sign_in = auth_fields(server, "current-password");
-    let register = auth_fields(server, "new-password")
-        + &account_field(
-            "invite",
-            "Invite code (only if the server asks for one)",
-            "text",
-            "off",
-            "",
-            "",
-            128,
-        );
-    let recovery = auth_fields(server, "new-password") + &secret("recovery", "Recovery key", "off");
-    let register = authentication_sheet(
-        "Create account",
-        "Keep the recovery key somewhere safe. It is needed if you forget your password.",
-        "account-register",
-        &register,
-    );
-    let recovery = authentication_sheet(
-        "Recover account",
-        "Enter your recovery key and choose a new password.",
-        "account-recover",
-        &recovery,
-    );
-    group(
-        "Sign in to Sid",
-        "Use an account to connect your devices and choose which data to sync.",
-        &(row(
-            "Account credentials",
-            "",
-            &form("account-login", BACK, &sign_in, "Sign in"),
-        ) + &row("New to Sid?", "", &register)
-            + &row("Forgot your password?", "", &recovery)),
-    )
-}
-
-fn auth_fields(server: &str, password_type: &str) -> String {
-    account_field(
-        "server",
-        "Account server address",
-        "url",
-        "url",
-        server,
-        "https://",
-        400,
-    ) + &account_field("email", "Email address", "email", "username", "", "", 254)
-        + &secret("password", "Password", password_type)
-        + &account_field(
-            "device-name",
-            "Device name (optional)",
-            "text",
-            "off",
-            "",
-            "",
-            60,
-        )
 }
 
 fn signed_in(view: &View) -> String {
@@ -135,11 +80,12 @@ fn signed_in(view: &View) -> String {
         "account-delete",
         &(hidden("value", "confirm") + &secret("password", "Password", "current-password")),
     );
-    let mut rows = row(
-        data(view.email.as_deref().unwrap_or_default()),
-        &view.server,
-        &sign_out,
-    );
+    // An account made with Google may have no address.
+    let name = match view.email.as_deref().filter(|email| !email.is_empty()) {
+        Some(email) => data(email),
+        None => Text::Words("Sid account"),
+    };
+    let mut rows = row(name, &view.server, &sign_out);
     if view.pending_recovery {
         rows.push_str(&row(
             "Recovery key",
@@ -147,9 +93,14 @@ fn signed_in(view: &View) -> String {
             &submit("account-show-recovery", "show", BACK, "Show recovery key"),
         ));
     }
-    rows.push_str(&row("Account password", "", &change));
+    if view.password {
+        rows.push_str(&row("Account password", "", &change));
+    }
     rows.push_str(&row("All signed-in devices", "", &all));
-    rows.push_str(&row("Permanently delete your Sid account", "", &delete));
+    rows.push_str(&super::account_google::signed_in_rows(view));
+    if view.password {
+        rows.push_str(&row("Permanently delete your Sid account", "", &delete));
+    }
 
     let mut devices = row(
         "Device list",
@@ -182,16 +133,36 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
     if view.email.is_none() {
         return String::new();
     }
-    let mut rows = String::new();
+    // Chrome's "Manage what you sync": while everything syncs, the switches only show it.
+    let mode = if choices.sync_everything {
+        "everything"
+    } else {
+        "customize"
+    };
+    let modes = [
+        ("everything", "Sync everything"),
+        ("customize", "Customize sync"),
+    ];
+    let manage = "Manage what you sync";
+    let mut rows = row(
+        manage,
+        "",
+        &segment("account-sync-mode", BACK, manage, &modes, mode, false),
+    );
     for &(collection, label) in crate::app::account::sync::CHOICES {
         let key = format!("account-sync-{}", collection.name());
-        let enabled = choices.sync.contains(collection.name());
+        let enabled = choices.syncs(collection.name());
         let detail = if collection == account::Collection::Passwords {
             "When enabled, saved passwords and their verification codes sync to your signed-in devices."
         } else {
             ""
         };
-        rows.push_str(&row(label, detail, &switch(&key, BACK, label, enabled)));
+        let control = if choices.sync_everything {
+            locked_switch(label, enabled)
+        } else {
+            switch(&key, BACK, label, enabled)
+        };
+        rows.push_str(&row(label, detail, &control));
     }
     let status = if view.syncing {
         Text::Words("Syncing…")
@@ -200,7 +171,7 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
     } else {
         Text::Words("No sync has completed yet.")
     };
-    let sync_now = if choices.sync.is_empty() || view.syncing {
+    let sync_now = if !choices.syncs_anything() || view.syncing {
         String::new()
     } else {
         submit("account-sync-now", "sync", BACK, "Sync now")
@@ -209,17 +180,22 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
     if let Some(error) = view.sync_error.as_ref() {
         rows.push_str(&row("Last sync error", failure(error), ""));
     }
-    if choices.sync.contains("extensions") {
-        for id in &view.extensions_to_install {
-            let href = format!("https://chromewebstore.google.com/detail/{id}");
+    if choices.syncs("extensions") {
+        for extension in &view.extensions_to_install {
+            let href = format!("https://chromewebstore.google.com/detail/{}", extension.id);
+            let name = if extension.name.is_empty() {
+                &extension.id
+            } else {
+                &extension.name
+            };
             rows.push_str(&row_link(
                 "Install extension on this device",
-                data(id),
+                data(name),
                 &href,
             ));
         }
     }
-    if choices.sync.contains("tabs") && !view.other_tabs.is_empty() {
+    if choices.syncs("tabs") && !view.other_tabs.is_empty() {
         let mut devices = String::new();
         for device in &view.other_tabs {
             let mut items = row(
@@ -254,7 +230,7 @@ fn sync_controls(view: &View, choices: &browser_core::AccountPreferences) -> Str
     }
     group(
         "Encrypted sync",
-        "Choose what Sid shares with your signed-in devices. All collections start off.",
+        "Choose what Sid shares with your signed-in devices. It is encrypted on this device before it syncs.",
         &rows,
     )
 }
@@ -276,27 +252,28 @@ fn received(view: &View) -> String {
     group("Received tabs", "", &rows)
 }
 
-fn authentication_sheet(
+pub(super) fn authentication_sheet(
     title: &'static str,
     description: &'static str,
     operation: &str,
     fields: &str,
 ) -> String {
-    sheet(
-        title,
-        title,
-        description,
-        &(form(operation, BACK, fields, title)
-            + &format!(r#"<div class="sheet-actions">{}</div>"#, cancel_button())),
-        None,
-    )
+    // The fields stand one under another, each with its label above it, and the buttons share
+    // one row, as in Settings' other sheets.
+    let form = format!(
+        r#"<form method="post" action="{}"><!--sid-form-token--><div class="sheet-fields stacked">{fields}</div><div class="sheet-actions">{}<button class="button primary" type="submit">{}</button></div></form>"#,
+        super::esc(&action(operation, BACK)),
+        cancel_button(),
+        title.into_text().html(),
+    );
+    sheet(title, title, description, &form, None)
 }
 
-fn secret(name: &str, label: &'static str, autocomplete: &str) -> String {
+pub(super) fn secret(name: &str, label: &'static str, autocomplete: &str) -> String {
     account_field(name, label, "password", autocomplete, "", "", 1024)
 }
 
-fn account_field(
+pub(super) fn account_field(
     name: &str,
     label: &'static str,
     kind: &str,
@@ -306,7 +283,8 @@ fn account_field(
     max: usize,
 ) -> String {
     let label = label.into_text().html();
-    let required = if name == "device-name" {
+    // The device name and the invite code may stay empty: the label of each says so.
+    let required = if name == "device-name" || name == "invite" {
         ""
     } else {
         " required"
@@ -318,7 +296,7 @@ fn account_field(
     )
 }
 
-fn device_time(seconds: u64) -> String {
+pub(super) fn device_time(seconds: u64) -> String {
     let Some(time) = i64::try_from(seconds)
         .ok()
         .and_then(|seconds| time::OffsetDateTime::from_unix_timestamp(seconds).ok())
@@ -399,25 +377,40 @@ mod tests {
                 verified: true,
             }],
             pending_recovery: true,
+            password: true,
             ..View::default()
         });
         let (english, _) = crate::locale::testing::drawn_in(false, || page(&snap));
         let (korean, missing) = crate::locale::testing::drawn_in(true, || page(&snap));
         assert!(missing.is_empty(), "missing Korean for {missing:?}");
-        assert!(english.contains("Encrypted sync"));
-        assert!(korean.contains("암호화된 동기화"));
+        assert!(english.contains("Encrypted sync") && english.contains("Customize sync"));
+        assert!(korean.contains("암호화된 동기화") && korean.contains("동기화할 항목 관리"));
         assert!(korean.contains("tester@example.org") && korean.contains("Laptop"));
     }
 
     #[test]
-    fn recovery_and_passwords_are_posted_and_absent_from_the_address() {
-        let html = signed_out("https://example.org");
-        assert!(
-            html.contains(
-                r#"method="post" action="sid://settings/apply/account-login?back=account""#
-            )
+    fn sync_everything_locks_every_switch_on_and_customize_frees_them() {
+        let view = View {
+            email: Some("tester@example.org".into()),
+            ..View::default()
+        };
+        let mut choices = browser_core::AccountPreferences::default();
+        crate::app::account::sync::choose_everything(&mut choices, true);
+        let html = sync_controls(&view, &choices);
+        let count = crate::app::account::sync::CHOICES.len();
+        assert!(html.contains(r#"value="everything" aria-pressed="true""#));
+        assert_eq!(
+            html.matches(r#"aria-checked="true" disabled"#).count(),
+            count
         );
-        assert!(html.contains(r#"type="password" name="password""#));
-        assert!(html.contains("<!--sid-form-token-->"));
+        assert!(!html.contains("account-sync-passwords"));
+
+        crate::app::account::sync::choose_everything(&mut choices, false);
+        choices.sync.remove("passwords");
+        let html = sync_controls(&view, &choices);
+        assert!(html.contains(r#"value="customize" aria-pressed="true""#));
+        assert_eq!(html.matches(" disabled").count(), 0);
+        assert!(html.contains("account-sync-passwords?back=account"));
+        assert_eq!(html.matches(r#"aria-checked="true""#).count(), count - 1);
     }
 }

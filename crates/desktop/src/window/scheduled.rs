@@ -33,7 +33,7 @@ use super::{
 use crate::{
     agent_settings::AgentHub,
     locale::t,
-    sidebar::agent::{Command, Event, Request, Run, Started},
+    sidebar::agent::{Event, Request, Run, RunCommand, Started, Told},
 };
 
 use self::stop::note;
@@ -50,7 +50,7 @@ pub(crate) enum StartError {
 enum Slot {
     /// An action of the browser thread, which waits on this line.
     Browser(Sender<bool>),
-    /// A question of the harness about something that cannot be taken back (`Command::Answer`).
+    /// A question of the harness about something that cannot be taken back (`RunCommand::Answer`).
     Question(String),
 }
 

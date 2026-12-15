@@ -47,6 +47,19 @@ base/values.h :: class BASE_EXPORT GSL_OWNER DictValue
 base/values.h :: class BASE_EXPORT GSL_OWNER ListValue
 content/public/browser/web_contents_observer.h :: virtual void WebContentsDestroyed\(
 #
+# Installing as Chrome Sync does (sid_extension_install.cc)
+extensions/browser/pending_extension_manager.h :: static PendingExtensionManager\* Get\(
+extensions/browser/pending_extension_manager.h :: bool AddFromSync\(
+extensions/browser/pending_extension_info.h :: bool \(\*\)\(const Extension\*, content::BrowserContext\* context\)
+extensions/browser/extension_system.h :: virtual ExtensionService\* extension_service\(\) = 0
+extensions/browser/extension_system.h :: static ExtensionSystem\* Get\(
+extensions/browser/extension_registry.h :: const Extension\* GetInstalledExtension\(const std::string& id\)
+extensions/common/extension_urls.h :: GURL GetWebstoreUpdateUrl\(\)
+chrome/browser/extensions/extension_service.h :: void CheckForUpdatesSoon\(\) override
+chrome/browser/extensions/sync/extension_sync_service.cc :: PendingExtensionManager::Get\(profile_\)->AddFromSync\(
+content/public/browser/browser_context.h :: virtual bool IsOffTheRecord\(\) = 0
+base/version.h :: explicit Version\(std::string_view version_str\)
+#
 # The owner of an extension popup (extension_current_window.patch, sid_extension_actions.cc)
 chrome/browser/extensions/chrome_extension_function_details.h :: GetCurrentWindowController
 chrome/browser/extensions/chrome_extension_function_details.cc :: ChromeExtensionFunctionDetails::GetCurrentWindowController

@@ -1,13 +1,18 @@
 //! One account worker per regular profile. The interface sees a snapshot with no credentials;
 //! key derivation, HTTP and the credential store run on the worker.
 
+mod approvals;
+pub(crate) mod chrome;
 mod commands;
 mod credentials;
+mod provider;
 mod send_tabs;
 pub(crate) mod sync;
 mod worker;
 
-pub(crate) use commands::{Command, Failure, server_address};
+pub(crate) use approvals::{ApprovalView, JoinView};
+pub(crate) use commands::{Command, Failure, GooglePurpose, identifier, server_address};
+pub(crate) use provider::{JoinStatus, PendingView, SignupView};
 pub(crate) use send_tabs::InboxTab;
 use worker::Worker;
 
@@ -52,8 +57,27 @@ pub(crate) struct View {
     pub(crate) last_sync: Option<u64>,
     pub(crate) sync_error: Option<Failure>,
     pub(crate) other_tabs: Vec<sync::RemoteDevice>,
-    pub(crate) extensions_to_install: Vec<String>,
+    pub(crate) extensions_to_install: Vec<sync::SyncedExtension>,
     pub(crate) inbox: Vec<InboxTab>,
+    /// Whether the signed-in account has a password, and the identity providers it signs in with.
+    pub(crate) password: bool,
+    pub(crate) providers: Vec<String>,
+    /// A Google sign-in in progress: the sign-up offered, or this device waiting for the account key.
+    pub(crate) signup: Option<SignupView>,
+    pub(crate) pending: Option<PendingView>,
+    /// Other devices asking for the account key, and this device's answer in progress.
+    pub(crate) join_requests: Vec<JoinView>,
+    pub(crate) approval: Option<ApprovalView>,
+    /// A deletion of the account asked for on the website with Google alone, waiting.
+    pub(crate) deletion: Option<DeletionView>,
+}
+
+/// A deletion that waits: for this device's confirmation (`confirm`) or until `due_at` (`scheduled`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DeletionView {
+    pub(crate) status: String,
+    pub(crate) requested_at: u64,
+    pub(crate) due_at: Option<u64>,
 }
 
 #[derive(Default)]
@@ -65,6 +89,12 @@ struct State {
     consent_revision: u64,
     inbox_due: bool,
     mailbox: send_tabs::Mailbox,
+    flow: provider::Flow,
+    approvals: approvals::Approvals,
+    /// An event said a deletion was asked for or cancelled.
+    deletion_due: bool,
+    /// The deletion a window asked about already (its request time), so that one prompt shows per request.
+    deletion_prompted: Option<u64>,
 }
 
 pub(crate) fn for_profile(folder: &Path, device_name: &str) -> Option<AccountService> {
@@ -103,6 +133,7 @@ impl AccountService {
         let worker = Worker {
             credentials,
             device_name,
+            sender: commands.clone(),
             state: state.clone(),
             transport,
             folder,
@@ -128,6 +159,9 @@ impl AccountService {
             view.inbox.clear();
             view.other_tabs.clear();
             view.extensions_to_install.clear();
+            view.join_requests.clear();
+            view.approval = None;
+            view.deletion = None;
         }
         view
     }
@@ -205,6 +239,21 @@ impl AccountService {
         lock(&self.0.state).mailbox.toast()
     }
 
+    /// A deletion that asks for this device's confirmation, once per request, for the window in front to ask about.
+    pub(crate) fn take_deletion_prompt(&self) -> Option<DeletionView> {
+        let mut state = lock(&self.0.state);
+        let deletion = state
+            .view
+            .deletion
+            .clone()
+            .filter(|deletion| deletion.status == "confirm")?;
+        if state.deletion_prompted == Some(deletion.requested_at) {
+            return None;
+        }
+        state.deletion_prompted = Some(deletion.requested_at);
+        Some(deletion)
+    }
+
     pub(crate) fn recovery_key(&self) -> Option<Zeroizing<String>> {
         lock(&self.0.state).recovery.clone()
     }
@@ -225,6 +274,11 @@ enum Message {
         futures::channel::oneshot::Sender<account::Result<sync::Output>>,
     ),
     Applied(sync::Applied),
+    /// The waiting thread took the key a device granted.
+    Joined(Box<Account>),
+    /// The asking device revealed its nonce: this device's answer can show its code.
+    ApprovalCode(Box<account::Approval>, String),
+    ApprovalClosed(String),
 }
 
 pub(crate) struct SyncTicket {

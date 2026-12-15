@@ -10,16 +10,20 @@
 //! An entry that cannot be read is left out with a word on standard error, never the whole vault:
 //! the person's details make a run better, not possible.
 //!
-//! The values of the private notes are kept apart (`Secrets`): the harness names a detail by key
-//! and never has its value, the browser puts the value into the typing on the way out and takes it
-//! out of what the page reports on the way back, so that no look the harness reads holds what the
-//! run typed. A screenshot is a picture of the page and shows what the page shows.
+//! The values of the private notes are kept apart (`Secrets`, the harness's): the model is told a
+//! detail by key and never its value, the run's browser puts the value into the typing on the way
+//! out and takes it out of what the page reports on the way back, so that no look the model reads
+//! holds what the run typed. A screenshot is a picture of the page and shows what the page shows.
 
 mod read;
-mod secrets;
 
-pub use read::{RunVault, read};
-pub use secrets::{PRIVATE, Secrets};
+pub use read::read;
+// What a run is handed of the vault, and the words of its private notes kept apart, are the harness's
+// (docs/agent-core.md H3.4 in the app).
+pub use sid_harness::{
+    handed::RunVault,
+    secrets::{PRIVATE, Secrets},
+};
 
 use std::{
     collections::{BTreeMap, BTreeSet},

@@ -12,6 +12,10 @@ pub struct GesturePreferences {
     pub threshold: u16,
     /// What each gesture does, by its letters. A gesture with no entry does nothing.
     pub map: BTreeMap<String, GestureAction>,
+    /// A link held pressed for a moment, or clicked with Shift and Option, is previewed beside the
+    /// page instead of followed. On until turned off; it is not a right-button gesture, so it does
+    /// not wait for `enabled`.
+    pub peek_links: bool,
 }
 
 impl Default for GesturePreferences {
@@ -25,6 +29,7 @@ impl Default for GesturePreferences {
                 ("U".into(), GestureAction::NewTab),
                 ("D".into(), GestureAction::CloseTab),
             ]),
+            peek_links: true,
         }
     }
 }

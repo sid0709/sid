@@ -43,6 +43,7 @@ impl Profile {
             site_preferences,
             preferences.account.server,
             preferences.account.alias_server,
+            preferences.account.sync_everything,
             preferences.account.sync,
             preferences.home_url,
             preferences.open_startup_pages,
@@ -94,12 +95,15 @@ impl Profile {
             preferences.web.translation_target,
             preferences.agent.answer_language,
             preferences.agent.skills,
+            preferences.agent.skills_off,
             preferences.agent.notes,
             preferences.agent.share_vault,
             preferences.agent.custom_skills,
             preferences.agent.schedules,
             preferences.agent.routines,
             preferences.warn_on_quit,
+            preferences.quit_at_once,
+            preferences.ask_anywhere,
             preferences.auto_check_updates,
             preferences.default_browser_dismissed,
             preferences.autofill.logins,
@@ -115,6 +119,7 @@ impl Profile {
             preferences.gestures.enabled,
             preferences.gestures.threshold,
             preferences.gestures.map,
+            preferences.gestures.peek_links,
             preferences.lasso.selection,
             preferences.lasso.area,
             preferences.lasso.selection_prompt,
@@ -166,9 +171,11 @@ mod tests {
         let previous: Profile = serde_json::from_str("{}").unwrap();
         assert!(previous.preferences.account.server.is_empty());
         assert!(previous.preferences.account.sync.is_empty());
+        assert!(!previous.preferences.account.sync_everything);
         let mut edited = previous.clone();
         edited.preferences.account.server = "https://sync.example".into();
         edited.preferences.account.alias_server = "https://aliases.example".into();
+        edited.preferences.account.sync_everything = true;
         edited.preferences.account.sync.insert("bookmarks".into());
         let mut stored = previous.clone();
         assert!(stored.apply_changes(&previous, &edited));

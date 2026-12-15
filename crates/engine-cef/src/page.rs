@@ -202,6 +202,10 @@ impl Page {
     }
 
     pub(crate) fn close(&mut self) {
+        // A page menu Chromium waits on is settled while Chromium is there to hear it. Left
+        // waiting, its callback would cancel it when dropped, which may be after Chromium shut
+        // down and freed what the callback reaches.
+        self.cancel_menu();
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.docked.close();
         if self.browser.is_valid() == 0 {

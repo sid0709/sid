@@ -54,7 +54,8 @@ pub use omnibox::{
     NEW_TAB, navigation_address, resolve_address, resolve_address_with_search, resolve_web_address,
     search_address, web_address,
 };
-pub use preferences::AccountPreferences;
+pub use preferences::{AccountPreferences, PendingExtension};
+pub use preferences::AskAnywhere;
 pub use preferences::{
     AUTOMATIC_DOWNLOAD_TYPES, AgentNote, AgentPreferences, AgentSettings, AgentViewMode,
     AnswerDepth, AutofillPreferences, BrowserPreferences, DEFAULT_AGENT_MODEL, DiaryEntry,
@@ -80,7 +81,7 @@ pub use profile::{
     ProfileTransfer, SearchEngine, Theme, TransferCounts, bookmark_tree, bookmarks_html,
 };
 pub use profile::{Clip, ClipKind, collections};
-pub use profiles::{ProfileDirectory, ProfileIdentity};
+pub use profiles::{MAX_PICTURE, ProfileDirectory, ProfileIdentity, is_picture};
 pub use proxy::{ProxyKind, ProxySettings};
 pub use routine::{
     Action as RoutineAction, ImportError as RoutineImportError, Line as RoutineLine, MAX_ROUTINES,

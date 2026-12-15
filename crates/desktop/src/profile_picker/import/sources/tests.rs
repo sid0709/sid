@@ -76,3 +76,51 @@ fn firefox_profiles_are_named_after_their_folder() {
     assert_eq!(firefox_label("a1b2c3d4.default-release"), "default-release");
     assert_eq!(firefox_label("plain"), "plain");
 }
+
+#[test]
+fn chromium_history_keeps_its_visit_times_and_leaves_hidden_pages_out() {
+    let folder = tempfile::tempdir().unwrap();
+    let db = Connection::open(folder.path().join("History")).unwrap();
+    // 2024-01-01 00:00:00 UTC in Chromium's clock: microseconds since 1601.
+    let new_year = (1_704_067_200_i64 + 11_644_473_600) * 1_000_000;
+    db.execute_batch(&format!(
+        "CREATE TABLE urls (id INTEGER PRIMARY KEY, url TEXT, title TEXT, visit_count INTEGER, typed_count INTEGER, last_visit_time INTEGER, hidden INTEGER DEFAULT 0);
+         INSERT INTO urls VALUES (1, 'https://old.example/', 'Old', 1, 0, {}, 0);
+         INSERT INTO urls VALUES (2, 'https://new.example/', NULL, 3, 1, {new_year}, 0);
+         INSERT INTO urls VALUES (3, 'https://frame.example/', 'Frame', 1, 0, {new_year}, 1);",
+        new_year - 86_400 * 1_000_000
+    ))
+    .unwrap();
+    drop(db);
+    let source = chromium_profile("Chrome", folder.path().to_path_buf()).unwrap();
+    let imported = source.read(false, true);
+    assert!(imported.errors.is_empty(), "{:?}", imported.errors);
+    let visits: Vec<_> = imported
+        .history
+        .iter()
+        .map(|link| (link.url.as_str(), link.visited_at))
+        .collect();
+    assert_eq!(
+        visits,
+        [
+            ("https://new.example/", Some(1_704_067_200)),
+            ("https://old.example/", Some(1_704_067_200 - 86_400)),
+        ]
+    );
+}
+
+#[test]
+fn visit_times_of_each_browser_become_seconds_since_1970() {
+    use database::visit_seconds;
+    assert_eq!(
+        visit_seconds(Format::Chromium, 13_348_540_800_000_000),
+        Some(1_704_067_200)
+    );
+    assert_eq!(
+        visit_seconds(Format::Firefox, 1_704_067_200_000_000),
+        Some(1_704_067_200)
+    );
+    assert_eq!(visit_seconds(Format::Safari, 725_760_000), Some(1_704_067_200));
+    assert_eq!(visit_seconds(Format::Chromium, 0), None);
+    assert_eq!(visit_seconds(Format::Arc, 5), None);
+}

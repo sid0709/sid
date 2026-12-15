@@ -42,7 +42,22 @@ impl Picture {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Piece {
     Text(String),
+    /// A text that ends what the provider may keep in its cache: the end of the history the
+    /// harness marked (`Message::cache`), the one part of the conversation that is the same words
+    /// at the next call.
+    Cached(String),
     Picture(Picture),
+}
+
+/// The same pieces with no mark for the cache: for a provider that refused one.
+pub(super) fn unmarked(pieces: &[Piece]) -> Vec<Piece> {
+    pieces
+        .iter()
+        .map(|piece| match piece {
+            Piece::Cached(text) => Piece::Text(text.clone()),
+            piece => piece.clone(),
+        })
+        .collect()
 }
 
 pub(super) struct Prompt {
@@ -54,7 +69,7 @@ impl Prompt {
     pub(super) fn pictures(&self) -> impl Iterator<Item = &Picture> {
         self.pieces.iter().filter_map(|piece| match piece {
             Piece::Picture(picture) => Some(picture),
-            Piece::Text(_) => None,
+            Piece::Text(_) | Piece::Cached(_) => None,
         })
     }
 
@@ -65,7 +80,7 @@ impl Prompt {
         let mut number = 0;
         for piece in &self.pieces {
             match piece {
-                Piece::Text(part) => text.push_str(part),
+                Piece::Text(part) | Piece::Cached(part) => text.push_str(part),
                 Piece::Picture(_) => {
                     number += 1;
                     text.push_str(&format!("[picture {number}]\n"));
@@ -105,7 +120,13 @@ pub(super) fn flatten(request: &ModelRequest) -> Prompt {
     if !single {
         pieces.push(Piece::Text("This is the conversation so far.\n\n".into()));
     }
-    for message in &turns {
+    // Of the places the harness marked for the cache, the last one: the program marks the end of
+    // its message itself, and a provider takes four marks at most, the system prompt's among them.
+    // From there the provider reads the rest back, as far as the call before reached.
+    let marked = (!single)
+        .then(|| turns.iter().rposition(|message| message.cache))
+        .flatten();
+    for (at, message) in turns.iter().enumerate() {
         let text = if single {
             message.text.clone()
         } else {
@@ -116,7 +137,11 @@ pub(super) fn flatten(request: &ModelRequest) -> Prompt {
             };
             format!("[{who}]\n{}\n\n", message.text)
         };
-        pieces.push(Piece::Text(text));
+        pieces.push(if marked == Some(at) {
+            Piece::Cached(text)
+        } else {
+            Piece::Text(text)
+        });
         pieces.extend(
             message
                 .images
@@ -227,6 +252,49 @@ mod tests {
         assert!(text.contains("[Assistant]\nWhich shop?"));
         assert!(text.contains("[User]\nThe blue one.\n\n[picture 1]"));
         assert!(text.ends_with("Reply now as the assistant."));
+    }
+
+    #[test]
+    fn only_the_last_place_the_harness_marked_is_marked_for_the_cache() {
+        let marked = |role, text: &str| Message {
+            cache: true,
+            ..message(role, text, &[])
+        };
+        let request = ModelRequest {
+            messages: vec![
+                marked(Role::System, "You drive a browser."),
+                message(Role::User, "Look 1.", &[]),
+                marked(Role::Assistant, "Clicked."),
+                message(Role::User, "Look 2.", &[]),
+                marked(Role::Assistant, "Typed."),
+                message(Role::User, "Look 3.", &[PIXEL]),
+            ],
+            ..ModelRequest::default()
+        };
+        let prompt = flatten(&request);
+        let cached: Vec<_> = prompt
+            .pieces
+            .iter()
+            .filter(|piece| matches!(piece, Piece::Cached(_)))
+            .collect();
+        assert_eq!(cached, [&Piece::Cached("[Assistant]\nTyped.\n\n".into())]);
+        // Unmarked, it is the same words.
+        let plain = unmarked(&prompt.pieces);
+        assert!(!plain.iter().any(|piece| matches!(piece, Piece::Cached(_))));
+        assert_eq!(
+            Prompt {
+                system: String::new(),
+                pieces: plain
+            }
+            .text(),
+            prompt.text()
+        );
+        // One question alone has no history to keep.
+        let single = flatten(&ModelRequest {
+            messages: vec![marked(Role::User, "Go.")],
+            ..ModelRequest::default()
+        });
+        assert_eq!(single.pieces, [Piece::Text("Go.".into())]);
     }
 
     #[test]

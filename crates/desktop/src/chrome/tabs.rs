@@ -3,13 +3,13 @@ mod list;
 mod rail;
 mod transitions;
 
-use std::time::Duration;
+use std::{cell::Cell, rc::Rc, time::Duration};
 
 use browser_core::{GroupColor, Tab, TabId, container_color};
 use gpui::{
     Animation, AnimationExt as _, AppContext as _, ClickEvent, Context, Div, FontWeight,
     IntoElement, MouseButton, MouseDownEvent, Render, SharedString, Stateful, Transformation,
-    Window, div, percentage, prelude::*, px, rgb, rgba,
+    Window, WindowId, div, percentage, prelude::*, px, rgb, rgba,
 };
 
 use crate::{
@@ -324,20 +324,23 @@ fn tab_control(
                 (
                     browser.begin_tab_drag(dragged.0, cx),
                     browser.page_focus.clone(),
+                    browser.tab_drag.hide_chip.clone(),
                 )
             });
-            let count = match begun {
-                Ok((count, focus)) => {
+            let (count, hidden) = match begun {
+                Ok((count, focus, hidden)) => {
                     window.focus(&focus);
-                    count
+                    (count, hidden)
                 }
-                Err(_) => 1,
+                Err(_) => (1, Rc::default()),
             };
             cx.set_global(DraggingTab(dragged.0));
             cx.new(|_| TabPreview {
                 label: label.clone(),
                 count,
                 palette,
+                home: window.window_handle().window_id(),
+                hidden,
             })
         })
 }
@@ -392,10 +395,18 @@ struct TabPreview {
     label: SharedString,
     count: usize,
     palette: Palette,
+    /// The window the drag began in. GPUI draws what follows the pointer in every window, each at
+    /// where the pointer last was in it; only this one hears it move.
+    home: WindowId,
+    /// Not drawn while the window it is in goes with the pointer (`tab_drag/carry.rs`).
+    hidden: Rc<Cell<bool>>,
 }
 
 impl Render for TabPreview {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        if window.window_handle().window_id() != self.home || self.hidden.get() {
+            return div().into_any_element();
+        }
         let palette = self.palette;
         let accent = crate::chrome::accent(palette);
         let layer = |offset: f32| {
@@ -451,5 +462,6 @@ impl Render for TabPreview {
                         .child(SharedString::from(self.count.to_string())),
                 )
             })
+            .into_any_element()
     }
 }

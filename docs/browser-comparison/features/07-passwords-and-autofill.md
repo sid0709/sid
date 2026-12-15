@@ -10,12 +10,12 @@
 | [View / edit / export saved passwords](#fill-manage) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Suggest strong passwords](#fill-generate) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Breach / weak password alerts](#fill-breach) | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ❔ | ❔ |
-| [Create and use passkeys](#fill-passkeys) | ❔ | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Create and use passkeys](#fill-passkeys) | 🟡 | ❔ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Store or autofill one-time codes](#fill-totp) | ✅ | 🟡 | — | — | ✅ | 🧩 | — | ✅ |
 | [Address / contact autofill](#fill-address) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
 | [Payment card autofill](#fill-cards) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Works with 1Password/Bitwarden-style managers](#fill-third_party) | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Score** | **83** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
+| **Score** | **89** | **72** | **89** | **89** | **100** | **89** | **78** | **89** |
 
 ## Details
 
@@ -87,7 +87,7 @@
 
 `fill.passkeys`
 
-- **Sid** ❔ Unknown: No WebAuthn/passkey settings or entitlement in app code or bundle (ad-hoc signed). Chromium behavior unverified ([`packaging/macos/bundle.py:71`](../../../packaging/macos/bundle.py#L71))
+- **Sid** 🟡 Partial: Passkeys on a phone (scan the site's code) or a security key, through Chromium; since 1.34.0 (2026-12-11) the bundle has the Bluetooth purpose a phone passkey needs and Settings > Passwords has a Passkeys row. iCloud Keychain and Touch ID passkeys need the `com.apple.developer.web-browser.public-key-credential` entitlement, which Apple gives only to an organization account's Account Holder; team MKYG9C684S is an individual's, so it waits for the team's conversion. With `SID_PROVISIONING_PROFILE` the build embeds the entitlement, and since 1.34.2 it stops when the profile does not list the signing certificate (2026-12-11, built, not run) ([`docs/passkeys.md`](../../passkeys.md), [`packaging/macos/passkeys.py`](../../../packaging/macos/passkeys.py), [`crates/desktop/src/app/passkeys.rs`](../../../crates/desktop/src/app/passkeys.rs))
 - **sid-browser** ❔ Unknown: No passkey UI or iCloud passkey entitlement. CEF default behavior such as security keys unverified † (`apps/macos/Config/App.entitlements@ff2938f8`)
 - **Chrome** ✅ Yes: Google Password Manager passkeys (synced); macOS iCloud Keychain passkeys also usable †
 - **Edge** ✅ Yes: Create and use passkeys, Microsoft password manager sync (enterprise sync 151) ([learn.microsoft.com](<https://learn.microsoft.com/en-us/deployedge/microsoft-edge-relnote-archive-stable-channel>))

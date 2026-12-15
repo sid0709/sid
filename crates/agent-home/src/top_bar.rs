@@ -5,7 +5,7 @@ use std::f32::consts::TAU;
 
 use gpui::{
     BoxShadow, Context, Div, Focusable as _, FontWeight, IntoElement, Window, WindowControlArea,
-    canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px,
+    canvas, div, point, prelude::*, px,
 };
 
 use crate::{
@@ -14,6 +14,7 @@ use crate::{
     canvas::{lerp_rgba, paint_conic_ring, sky_cyan},
     home::{COMPACT_MAX_WIDTH, side_width},
     logic::{Classified, classify},
+    profile,
     theme::{SfTheme, hex_rgb, rgba_f},
 };
 
@@ -94,7 +95,9 @@ pub(crate) fn render(
         .gap(px(10.0))
         .when(!compact, |tools| tools.w(px(side_width)))
         .child(toggles_pill(home, theme, show_toggle_labels, cx))
-        .when(!compact, |tools| tools.child(avatar_badge(theme)));
+        .when_some(home.profile(cx), |tools, profile| {
+            tools.child(profile::render(&profile, !compact, theme, cx))
+        });
     let prompt = || command_bar(home, theme, now_ms, prompt_focused, mode_badge, cx);
     if compact {
         return div()
@@ -311,30 +314,4 @@ fn toggle_btn(
         .child(sf_icon(icon_name, 14.0, fg).opacity(if pressed { 1.0 } else { 0.8 }))
         .when(show_label, |btn| btn.child(label))
         .on_click(on_click)
-}
-
-fn avatar_badge(theme: SfTheme) -> Div {
-    let (c1, c2, fg) = if theme.dark {
-        (hex_rgb(0x2a3160), hex_rgb(0x1a1f38), hex_rgb(0xcfd6ff))
-    } else {
-        (hex_rgb(0xdfe4ff), hex_rgb(0xf3f5ff), hex_rgb(0x2b3a99))
-    };
-    div()
-        .size(px(34.0))
-        .flex_none()
-        .rounded_full()
-        .bg(linear_gradient(
-            135.0,
-            linear_color_stop(c1, 0.0),
-            linear_color_stop(c2, 1.0),
-        ))
-        .border_1()
-        .border_color(theme.brd)
-        .flex()
-        .items_center()
-        .justify_center()
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_size(px(12.0))
-        .text_color(fg)
-        .child("AK")
 }

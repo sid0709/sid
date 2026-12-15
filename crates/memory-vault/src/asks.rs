@@ -2,44 +2,17 @@
 //! no a run stopped on, and the answers a run offers to keep. The words are those the person and
 //! the run are told.
 
-use sid_harness::learn::Proposal;
-use unicode_segmentation::UnicodeSegmentation;
+// Whether a question is a yes-or-no one, and which answers a run offers may be kept, are the harness's now
+// (docs/agent-core.md H2.4.4): its question loop asks them.
+pub use sid_harness::{learn::keepable, run::is_yes_no};
+// The words of an answer, kept or not, are the harness's (docs/agent-core.md H4.2): a phone with no
+// vault answers as a window with none.
+pub use sid_harness::answers::{
+    Answered, NOT_PRIVATE, Reply, answer_unkept, fact_message, fact_title,
+};
+use sid_harness::answers::{KeptNote, answered, detail_title, yes_or_no};
 
-use crate::{Entry, Store};
-
-/// What a question's card says when the person asked to keep the answer private and it could not
-/// be: the card stays open.
-pub const NOT_PRIVATE: &str =
-    "It could not be kept privately. Untick Keep private, or fill it in on the page yourself.";
-
-/// The longest title a question gives a kept answer.
-const LONGEST_TITLE: usize = 110;
-
-/// What a run is told of an answer.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Reply {
-    Text(String),
-    /// Kept as a private detail: the run is told its key, its name and, apart from the model,
-    /// its words.
-    Private {
-        key: String,
-        label: String,
-        value: String,
-    },
-}
-
-/// What became of an answer to a question for a detail.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Answered {
-    /// What the question's card says from now on.
-    pub card: String,
-    /// What the person is shown to have said.
-    pub said: String,
-    /// What a run that goes on is told.
-    pub reply: Reply,
-    /// The message that goes on with the task when the run has ended.
-    pub follow_up: String,
-}
+use crate::Store;
 
 /// An answer to a yes-or-no question a run stopped on.
 #[derive(Debug, PartialEq, Eq)]
@@ -66,7 +39,12 @@ impl Store {
             return Ok(None);
         }
         let title = detail_title(about, question);
-        let kept = self.keep_detail(&title, value, private);
+        let kept = self
+            .keep_detail(&title, value, private)
+            .map(|note| KeptNote {
+                id: note.id,
+                path: note.path,
+            });
         answered(&title, value, question, private, kept).map(Some)
     }
 
@@ -82,147 +60,6 @@ impl Store {
     }
 }
 
-/// As `Store::answer_detail`, in a window with no vault to keep the answer in.
-pub fn answer_unkept(
-    about: &str,
-    question: &str,
-    text: &str,
-    private: bool,
-) -> Result<Option<Answered>, &'static str> {
-    let value = text.trim();
-    if value.is_empty() {
-        return Ok(None);
-    }
-    answered(
-        &detail_title(about, question),
-        value,
-        question,
-        private,
-        None,
-    )
-    .map(Some)
-}
-
-/// What goes on with the task once the person pressed Yes or No under a question.
-pub fn fact_message(question: &str, yes: bool) -> String {
-    format!("{}. That is my answer to: {question}", yes_or_no(yes))
-}
-
-fn yes_or_no(yes: bool) -> &'static str {
-    if yes { "Yes" } else { "No" }
-}
-
-fn detail_title(about: &str, question: &str) -> String {
-    fact_title(if about.is_empty() { question } else { about })
-}
-
-/// What became of an answer, `kept` as the note it was written to, if any.
-fn answered(
-    title: &str,
-    value: &str,
-    question: &str,
-    private: bool,
-    kept: Option<Entry>,
-) -> Result<Answered, &'static str> {
-    if private && kept.is_none() {
-        return Err(NOT_PRIVATE);
-    }
-    let card = match (&kept, private) {
-        (None, _) => "Sent to the run. It could not be kept in your vault.".to_owned(),
-        (Some(_), true) => format!("Kept privately in your vault as {title}."),
-        (Some(_), false) => format!("Kept in your vault as {title}."),
-    };
-    let said = if private {
-        format!("{title}: given privately")
-    } else {
-        value.to_owned()
-    };
-    let follow_up = if private {
-        format!(
-            "I gave my {title} privately; it is kept in my vault. That is my answer to: {question}"
-        )
-    } else {
-        format!("{value}. That is my answer to: {question}")
-    };
-    let reply = match kept {
-        Some(note) if private => Reply::Private {
-            key: note.id,
-            label: note.path,
-            value: value.to_owned(),
-        },
-        _ => Reply::Text(value.to_owned()),
-    };
-    Ok(Answered {
-        card,
-        said,
-        reply,
-        follow_up,
-    })
-}
-
-/// A question as the title of a kept answer: one line, no slash (which would make a folder), and
-/// short enough to read in the list of answers.
-pub fn fact_title(question: &str) -> String {
-    let line = question
-        .replace('/', "-")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    if line.graphemes(true).count() <= LONGEST_TITLE {
-        return line;
-    }
-    let cut: String = line.graphemes(true).take(LONGEST_TITLE).collect();
-    let cut = cut.rfind(' ').map_or(cut.as_str(), |end| &cut[..end]);
-    format!("{cut}…")
-}
-
-/// Whether a question is put to be answered with yes or no: it starts with an auxiliary verb and
-/// ends with a question mark.
-pub fn is_yes_no(question: &str) -> bool {
-    let text = question.trim();
-    if !text.ends_with('?') {
-        return false;
-    }
-    text.split(' ')
-        .find(|word| !word.is_empty())
-        .is_some_and(|first| {
-            matches!(
-                first.to_lowercase().as_str(),
-                "do" | "does"
-                    | "did"
-                    | "are"
-                    | "is"
-                    | "am"
-                    | "was"
-                    | "were"
-                    | "have"
-                    | "has"
-                    | "had"
-                    | "will"
-                    | "would"
-                    | "can"
-                    | "could"
-                    | "should"
-                    | "shall"
-                    | "may"
-                    | "might"
-            )
-        })
-}
-
-/// The answers of a run's proposals that can be kept, each with its title and its words trimmed.
-pub fn keepable(proposals: Vec<Proposal>) -> Vec<Proposal> {
-    proposals
-        .into_iter()
-        .filter(|proposal| matches!(proposal.kind.as_str(), "" | "answer"))
-        .filter_map(|mut proposal| {
-            proposal.text = proposal.text.trim().to_owned();
-            proposal.title = proposal.title.trim().to_owned();
-            (!proposal.text.is_empty()).then_some(proposal)
-        })
-        .collect()
-}
-
 /// What the person is told of the answers a run offers to keep.
 pub fn offer(count: usize) -> String {
     let count = if count == 1 {
@@ -235,6 +72,7 @@ pub fn offer(count: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    use sid_harness::learn::Proposal;
     use std::{
         cell::{Cell, RefCell},
         collections::BTreeMap,
@@ -276,19 +114,6 @@ mod tests {
         let keys = Keys::default();
         let store = Store::open(folder.path(), Box::new(keys.clone()));
         (folder, store, keys)
-    }
-
-    #[test]
-    fn a_title_is_one_line_without_a_slash_and_cut_at_a_space() {
-        assert_eq!(fact_title(" Visa /  work\npermit? "), "Visa - work permit?");
-        let long = format!("{} end", "word ".repeat(30));
-        let title = fact_title(&long);
-        assert!(title.ends_with("word…"), "{title}");
-        assert!(title.chars().count() <= 111);
-        assert_eq!(
-            fact_title(&"x".repeat(120)),
-            format!("{}…", "x".repeat(110))
-        );
     }
 
     #[test]

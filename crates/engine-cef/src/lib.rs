@@ -55,6 +55,14 @@ pub use runtime_style::chrome_style_active;
 pub use scheme::{Extension, InternalPage, InternalRequest};
 pub use session_fetch::SessionRequest;
 pub use sid_engine::actions::{ActionSnapshot, ExtensionAction, RunOutcome};
+pub use sid_engine::install::InstallOutcome;
 
 #[cfg(target_os = "linux")]
 pub use offscreen::{InputModifiers, PaintFrame, PaintFrames, PointerButton, PointerState};
+
+/// Keeps every page window see-through, or lets them show again: Sid hides its windows while
+/// ⌘Q is held to quit, until the keys come up.
+#[cfg(target_os = "macos")]
+pub fn hide_page_windows(hidden: bool) {
+    host::macos::chrome::hide_all(hidden);
+}

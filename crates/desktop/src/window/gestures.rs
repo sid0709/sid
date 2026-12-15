@@ -28,8 +28,9 @@ const TELL_EVERY: Duration = Duration::from_secs(2);
 #[derive(Default)]
 pub(super) struct Gestures {
     hold: MenuHold<(TabId, PageMenu), Instant>,
-    /// What the pages were last told: on or off, and the threshold.
-    told_state: Option<(bool, u16)>,
+    /// What the pages were last told: gestures on or off, the threshold, and whether a held link
+    /// is previewed.
+    told_state: Option<(bool, u16, bool)>,
     /// The pages told, by the address they showed and when.
     told: HashMap<TabId, (String, Instant)>,
 }
@@ -102,16 +103,20 @@ impl BrowserWindow {
             self.settle_menu(release, window, cx);
         }
         let preferences = &self.profile.preferences.gestures;
-        let state = (preferences.enabled, preferences.threshold);
+        let state = (
+            preferences.enabled,
+            preferences.threshold,
+            preferences.peek_links,
+        );
         let changed = self.gestures.told_state != Some(state);
-        if !changed && !state.0 {
+        if !changed && !state.0 && !state.2 {
             return;
         }
         if changed {
             self.gestures.told_state = Some(state);
             self.gestures.told.clear();
             if !state.0 {
-                // Turned off: what is held is shown, and the pages stop watching.
+                // Turned off: what is held is shown.
                 if let Some(release) = self
                     .gestures
                     .hold
@@ -119,17 +124,21 @@ impl BrowserWindow {
                 {
                     self.settle_menu(release, window, cx);
                 }
-                let script = "globalThis.__sidGestures = { on: false };";
+            }
+            if !state.0 && !state.2 {
+                // Both off: the pages stop watching.
+                let script = told(false, 0, false);
                 for tab in self.tabs.iter().map(|tab| tab.id).collect::<Vec<_>>() {
-                    self.engine.run_page_script(tab, script);
+                    self.engine.run_page_script(tab, &script);
                 }
                 return;
             }
         }
         // On: the tab in front, and its split partner, are told now and again every so often.
-        let script = format!(
-            "globalThis.__sidGestures = {{ on: true, threshold: {} }};",
-            self.profile.preferences.gestures.stroke() as u32
+        let script = told(
+            state.0,
+            self.profile.preferences.gestures.stroke() as u32,
+            state.2,
         );
         let mut visible = Vec::new();
         visible.extend(self.tabs.active().map(|tab| tab.id));
@@ -192,6 +201,10 @@ impl BrowserWindow {
                 self.full_agent
             ),
         );
+        if self.full_agent || bounds.is_none() {
+            // Not shown: Chromium is told so, and does not wait on it.
+            self.engine.cancel_page_menu();
+        }
         if !self.full_agent
             && let Some(bounds) = bounds
         {
@@ -252,4 +265,13 @@ impl BrowserWindow {
             GestureAction::None => {}
         }
     }
+}
+
+/// What a page is told to watch for: the right button's gestures and their threshold, and links
+/// held to preview them (`page_bridge.js`).
+fn told(gestures: bool, threshold: u32, peek: bool) -> String {
+    format!(
+        "globalThis.__sidGestures = {{ on: {gestures}, threshold: {threshold} }}; \
+         globalThis.__sidPeek = {{ on: {peek} }};"
+    )
 }

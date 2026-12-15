@@ -1,5 +1,8 @@
 mod data;
-mod loopback;
+mod identity;
+pub(super) mod loopback;
+
+pub(crate) use identity::{IdentitySignIn, available as sign_in_available};
 
 use std::{
     sync::atomic::{AtomicBool, Ordering},
@@ -103,16 +106,39 @@ struct Client {
     secret: Zeroizing<String>,
 }
 
+/// The Google desktop OAuth client's id and secret, taken as a pair from one place so the two always belong to the same
+/// client: the environment Sid runs in (development, or someone using their own client), else the pair built into this
+/// copy of Sid (`packaging/release.py` hands the release runner's `SID_GOOGLE_CLIENT_ID` and `SID_GOOGLE_CLIENT_SECRET`
+/// to the compiler, so a Sid opened from Finder can connect). Google assumes a desktop app cannot keep its client secret,
+/// which is why the secret may ship inside the app.
+fn pair(
+    running: (Option<String>, Option<String>),
+    built: (Option<&str>, Option<&str>),
+) -> Option<(String, String)> {
+    let both = |id: Option<&str>, secret: Option<&str>| {
+        let clean = |value: Option<&str>| {
+            value
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+        };
+        Some((clean(id)?, clean(secret)?))
+    };
+    both(running.0.as_deref(), running.1.as_deref()).or_else(|| both(built.0, built.1))
+}
+
 impl Client {
     fn configured() -> Result<Self, String> {
-        let read = |key| {
-            std::env::var(key)
-                .ok()
-                .filter(|value| !value.trim().is_empty())
-        };
-        let (Some(id), Some(secret)) = (
-            read("SID_GOOGLE_CLIENT_ID"),
-            read("SID_GOOGLE_CLIENT_SECRET"),
+        let read = |key: &str| std::env::var(key).ok();
+        let Some((id, secret)) = pair(
+            (
+                read("SID_GOOGLE_CLIENT_ID"),
+                read("SID_GOOGLE_CLIENT_SECRET"),
+            ),
+            (
+                option_env!("SID_GOOGLE_CLIENT_ID"),
+                option_env!("SID_GOOGLE_CLIENT_SECRET"),
+            ),
         ) else {
             return Err("Configure SID_GOOGLE_CLIENT_ID and SID_GOOGLE_CLIENT_SECRET for a Google desktop OAuth client.".into());
         };
@@ -234,4 +260,65 @@ fn now() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pair;
+
+    fn running(id: Option<&str>, secret: Option<&str>) -> (Option<String>, Option<String>) {
+        (id.map(str::to_owned), secret.map(str::to_owned))
+    }
+
+    fn client(id: &str, secret: &str) -> Option<(String, String)> {
+        Some((id.to_owned(), secret.to_owned()))
+    }
+
+    #[test]
+    fn the_environment_wins_over_the_built_in_client() {
+        let found = pair(
+            running(Some("dev-id"), Some("dev-secret")),
+            (Some("built-id"), Some("built-secret")),
+        );
+        assert_eq!(found, client("dev-id", "dev-secret"));
+    }
+
+    #[test]
+    fn a_build_without_the_environment_uses_its_own_client() {
+        let found = pair(
+            running(None, None),
+            (Some("built-id"), Some("built-secret")),
+        );
+        assert_eq!(found, client("built-id", "built-secret"));
+    }
+
+    #[test]
+    fn half_an_environment_is_not_mixed_with_the_built_in_client() {
+        let found = pair(
+            running(Some("dev-id"), None),
+            (Some("built-id"), Some("built-secret")),
+        );
+        assert_eq!(found, client("built-id", "built-secret"));
+        assert_eq!(
+            pair(
+                running(Some("dev-id"), Some("  ")),
+                (Some("built-id"), None)
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn values_are_trimmed_and_blank_ones_count_as_missing() {
+        let found = pair(
+            running(None, None),
+            (Some(" built-id\n"), Some(" built-secret ")),
+        );
+        assert_eq!(found, client("built-id", "built-secret"));
+        assert_eq!(
+            pair(running(Some(" "), Some(" ")), (Some(""), Some(""))),
+            None
+        );
+        assert_eq!(pair(running(None, None), (None, None)), None);
+    }
 }

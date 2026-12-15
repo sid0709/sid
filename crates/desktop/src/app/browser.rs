@@ -2,14 +2,14 @@ use std::{io, rc::Rc};
 
 use browser_core::{NEW_TAB, Profile, Session, Tabs};
 use engine_cef::Storage;
-use gpui::{
-    App, AppContext as _, Bounds, DisplayId, Pixels, Point, Size, TitlebarOptions, WindowBounds,
-    WindowOptions, point, px, size,
-};
+use gpui::{App, AppContext as _, TitlebarOptions, WindowOptions, px, size};
 
 use crate::window::{BrowserWindow, demo_data, initial_profile, initial_tabs, local_now};
 
 use super::{Profiles, directory, profile_state::ProfileStore, update_profiles};
+
+mod placement;
+pub(crate) use placement::{Opening, under_menu_bar, window_place};
 
 #[derive(Clone, Copy)]
 pub(crate) enum WindowProfile {
@@ -188,6 +188,20 @@ pub(crate) fn open_browser(
     Ok(())
 }
 
+/// A profile just made: its window opens and asks, as Chrome's does, whether to sign in.
+pub(crate) fn open_new_profile(id: u64, cx: &mut App) -> io::Result<()> {
+    open_browser(Some(id), Vec::new(), cx)?;
+    let first = cx
+        .global::<Profiles>()
+        .windows
+        .get(&id)
+        .and_then(|windows| windows.last().copied());
+    if let Some(first) = first {
+        let _ = first.update(cx, |browser, window, cx| browser.offer_sign_in(window, cx));
+    }
+    Ok(())
+}
+
 pub(crate) fn new_browser_window(kind: WindowProfile, cx: &mut App) -> io::Result<()> {
     if let Some(id) = kind.id() {
         select_profile(id, cx)?;
@@ -218,68 +232,16 @@ pub(crate) fn open_window_with_tabs(
     open_window(kind, tabs, store.as_ref(), cx)
 }
 
-/// A window for tabs moved out of another, with its top left corner at `origin` on the screen when
-/// that is known, and in the middle of the screen when it is not.
+/// A window for tabs moved out of another, where `opening` says.
 pub(crate) fn open_transfer_window(
     kind: WindowProfile,
     tabs: Tabs,
     engine: engine_cef::Engine,
-    origin: Option<Point<Pixels>>,
+    opening: Opening,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
     let store = kind.source_id().map(|id| profile_store(id, cx));
-    show_window_at(kind, tabs, store.as_ref(), engine, origin, cx)
-}
-
-/// Where a window of `size` opens with its top left corner at `origin` on the screen, kept on the
-/// display that corner is on, or in the middle of the screen without an `origin`. GPUI measures
-/// where a window is from the corner of the display it is on, on macOS; elsewhere from the corner
-/// of the screen.
-pub(super) fn window_place(
-    size: Size<Pixels>,
-    origin: Option<Point<Pixels>>,
-    cx: &App,
-) -> (WindowBounds, Option<DisplayId>) {
-    let centered = || {
-        (
-            WindowBounds::Windowed(Bounds::centered(None, size, cx)),
-            None,
-        )
-    };
-    let Some(origin) = origin else {
-        return centered();
-    };
-    let Some(display) = cx
-        .displays()
-        .into_iter()
-        .find(|display| display.bounds().contains(&origin))
-        .or_else(|| cx.primary_display())
-    else {
-        return (WindowBounds::Windowed(Bounds::new(origin, size)), None);
-    };
-    // Kept on the display, and not under the menu bar, where a window's title bar could not be
-    // reached.
-    let area = display.bounds();
-    let top = area.top() + px(28.);
-    let x = origin
-        .x
-        .max(area.left())
-        .min((area.right() - size.width).max(area.left()));
-    let y = origin
-        .y
-        .max(top)
-        .min((area.bottom() - size.height).max(top));
-    if cfg!(target_os = "macos") {
-        (
-            WindowBounds::Windowed(Bounds::new(
-                point(x - area.origin.x, y - area.origin.y),
-                size,
-            )),
-            Some(display.id()),
-        )
-    } else {
-        (WindowBounds::Windowed(Bounds::new(point(x, y), size)), None)
-    }
+    show_window_at(kind, tabs, store.as_ref(), engine, opening, cx)
 }
 
 fn available_profile(kind: WindowProfile, cx: &App) -> WindowProfile {
@@ -369,7 +331,7 @@ fn show_window(
     engine: engine_cef::Engine,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
-    show_window_at(kind, tabs, store, engine, None, cx)
+    show_window_at(kind, tabs, store, engine, Opening::At(None), cx)
 }
 
 fn show_window_at(
@@ -377,7 +339,7 @@ fn show_window_at(
     mut tabs: Tabs,
     store: Option<&Rc<ProfileStore>>,
     engine: engine_cef::Engine,
-    origin: Option<Point<Pixels>>,
+    opening: Opening,
     cx: &mut App,
 ) -> io::Result<gpui::WindowHandle<BrowserWindow>> {
     if kind.is_private() {
@@ -389,18 +351,11 @@ fn show_window_at(
             .map_or_else(|| NEW_TAB.into(), |store| store.profile().new_tab_address());
         tabs.open(address);
     }
-    let (window_bounds, display_id) = window_place(
-        if kind.is_private() {
-            size(px(1180.), px(780.))
-        } else {
-            size(px(1280.), px(880.))
-        },
-        origin,
-        cx,
-    );
+    let (window_bounds, display_id) = opening.place(kind, cx);
     let options = WindowOptions {
         window_bounds: Some(window_bounds),
         display_id,
+        focus: opening.takes_keyboard(),
         titlebar: Some(TitlebarOptions {
             title: Some(
                 match kind {

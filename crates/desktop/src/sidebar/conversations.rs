@@ -32,6 +32,8 @@ pub(super) struct Conversation {
     started: u64,
     timer: timer::TaskTimer,
     scroll: ScrollHandle,
+    /// Its mission in the window's host (`mission.rs`).
+    mission: String,
 }
 
 /// What the panel does when a tab comes to the front.
@@ -89,6 +91,7 @@ impl Sidebar {
         swap(&mut self.started, &mut other.started);
         swap(&mut self.timer, &mut other.timer);
         swap(&mut self.scroll, &mut other.scroll);
+        swap(&mut self.mission, &mut other.mission);
     }
 
     /// Swaps the chat on screen with the waiting one at `index`. Done twice, it puts both back.
@@ -122,6 +125,7 @@ impl Sidebar {
                 self.next_serial += 1;
                 Conversation {
                     serial: self.next_serial,
+                    mission: self.missions.open(),
                     ..Conversation::default()
                 }
             }
@@ -133,6 +137,8 @@ impl Sidebar {
         self.swap_conversation(&mut next);
         if next.worth_keeping() {
             self.parked.push(next);
+        } else {
+            self.missions.close(&next.mission);
         }
         self.words.clear();
         self.copied = None;
@@ -159,6 +165,15 @@ impl Sidebar {
             .filter(|chat| chat.run.is_some())
             .map(|chat| chat.serial)
             .collect()
+    }
+
+    /// Whether the chat numbered `serial`, on screen or waiting, has a run going on.
+    pub(super) fn chat_running(&self, serial: u64) -> bool {
+        (self.serial == serial && self.run.is_some())
+            || self
+                .parked
+                .iter()
+                .any(|chat| chat.serial == serial && chat.run.is_some())
     }
 
     /// Whether the run of a waiting chat, not held up, just made the page of `tab` open a popup.
@@ -238,7 +253,8 @@ impl Sidebar {
                 crate::locale::t("Stopped because its tab closed."),
             );
             self.swap_parked(index);
-            self.parked.swap_remove(index);
+            let gone = self.parked.swap_remove(index);
+            self.missions.close(&gone.mission);
         }
         let had_tabs = !self.belongs.is_empty();
         self.belongs.retain(|tab| open(tab, tabs));
@@ -257,9 +273,12 @@ impl Sidebar {
             self.next_serial += 1;
             let mut fresh = Conversation {
                 serial: self.next_serial,
+                mission: self.missions.open(),
                 ..Conversation::default()
             };
             self.swap_conversation(&mut fresh);
+            // `fresh` holds the chat that went.
+            self.missions.close(&fresh.mission);
             self.words.clear();
             self.copied = None;
             self.refresh_history();

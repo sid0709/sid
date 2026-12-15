@@ -281,6 +281,11 @@ pub(super) fn render_lane(
             );
     }
 
+    // The live mission's tab as its run last saw it.
+    if let Some(preview) = super::preview::render_preview(m, width, theme, cx) {
+        lane = lane.child(preview);
+    }
+
     // Needs you prompt row
     if m.status == MissionStatus::NeedsYou
         && let Some(opts) = &m.options

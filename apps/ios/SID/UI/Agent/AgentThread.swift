@@ -387,7 +387,7 @@ struct AnswerCard: View {
         ThCard {
             ThHead("Sid")
             AgText(text, size: 14.5, lh: 1.55)
-            AgText(mode == "live" ? "Written by Claude. It can be wrong." : "This is a sample answer.", size: 12, color: Ag.muted, lh: 1.4)
+            AgText(mode == "agent" ? "Written by Sid's agent. It can be wrong." : mode == "live" ? "Written by Claude. It can be wrong." : "This is a sample answer.", size: 12, color: Ag.muted, lh: 1.4)
             ForEach(Array(sources.enumerated()), id: \.offset) { _, s in
                 SourceRow(name: s, hue: 148, letter: String(s.prefix(1))).agTap { onSource(s) }
             }

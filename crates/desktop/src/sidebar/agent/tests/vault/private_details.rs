@@ -61,12 +61,12 @@ fn a_private_detail_is_typed_by_its_key_and_taken_out_of_all_the_run_is_told() {
 }
 
 /// A model that replies in turn, and keeps all it was told.
-struct Told {
+struct Replies {
     replies: Mutex<VecDeque<&'static str>>,
     heard: Arc<Mutex<Vec<String>>>,
 }
 
-impl Model for Told {
+impl Model for Replies {
     fn name(&self) -> &str {
         "vault-test"
     }
@@ -103,7 +103,7 @@ fn a_run_waits_for_a_private_detail_and_types_it_without_ever_reading_it() {
     let types = r#"{"status":"working","message":"Entering it.","actions":[{"kind":"type","text":"","vault":"national-id"}]}"#;
     let done = r#"{"status":"done","answer":"The number is entered."}"#;
     let heard = Arc::new(Mutex::new(Vec::new()));
-    let model = Told {
+    let model = Replies {
         // The source check makes one extra pass when the answer has no page citation.
         replies: Mutex::new(VecDeque::from([asks, types, done, done])),
         heard: heard.clone(),
@@ -121,7 +121,8 @@ fn a_run_waits_for_a_private_detail_and_types_it_without_ever_reading_it() {
         let mut task = Task::new("Apply with my details");
         task.mode = Mode::Dom;
         let id = agent.start(task, Profile::default());
-        let mut browser = TabBrowser::new(events, Arc::new(AtomicBool::new(false)));
+        let finished = events.clone();
+        let mut browser = tab_browser(events, Arc::new(AtomicBool::new(false)), None);
         let result = run(
             &agent,
             &id,
@@ -130,7 +131,7 @@ fn a_run_waits_for_a_private_detail_and_types_it_without_ever_reading_it() {
             &NoTools,
             &mut Journey::default(),
         );
-        browser.event(Event::Finished(result));
+        let _ = finished.send(Event::Finished(result));
     });
 
     let mut chromium = Chromium::new(Page {
@@ -143,16 +144,16 @@ fn a_run_waits_for_a_private_detail_and_types_it_without_ever_reading_it() {
             Event::Page(request, reply) => {
                 let _ = reply.send(chromium.answer(request));
             }
-            Event::Question(question) => {
+            Event::Told(Told::Question(question)) => {
                 assert!(question.private);
                 assert_eq!(question.about, "National ID number");
                 order.push("question");
             }
-            Event::Awaiting(question) => {
+            Event::Told(Told::Awaiting(question)) => {
                 order.push("awaiting");
                 assert!(chromium.done.is_empty(), "{:?}", chromium.done);
                 commands
-                    .send(Command::Private {
+                    .send(RunCommand::Private {
                         id: question,
                         key: KEY.into(),
                         label: "National ID number".into(),
@@ -160,8 +161,8 @@ fn a_run_waits_for_a_private_detail_and_types_it_without_ever_reading_it() {
                     })
                     .unwrap();
             }
-            Event::Resumed => order.push("resumed"),
-            Event::Paused(why) => panic!("the run paused: {why}"),
+            Event::Told(Told::Resumed) => order.push("resumed"),
+            Event::Told(Told::Paused(why)) => panic!("the run paused: {why}"),
             Event::Finished(result) => break result,
             _ => {}
         }

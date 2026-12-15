@@ -1,5 +1,6 @@
 mod account;
 mod agent;
+mod ask_anywhere;
 mod agent_settings;
 mod autofill;
 mod downloads;
@@ -24,7 +25,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-pub use account::AccountPreferences;
+pub use account::{AccountPreferences, PendingExtension};
+pub use ask_anywhere::AskAnywhere;
 pub use agent::{AgentNote, AgentPreferences, AgentViewMode, AnswerDepth, DiaryEntry, RunOutcome};
 pub use agent_settings::{AgentSettings, DEFAULT_AGENT_MODEL, model_id};
 pub use autofill::AutofillPreferences;
@@ -106,6 +108,11 @@ pub struct BrowserPreferences {
     pub private_search_engine: Option<crate::SearchEngine>,
     pub agent: AgentPreferences,
     pub warn_on_quit: bool,
+    /// ⌘Q quits at once. Off, the default: on a Mac ⌘Q is held for a moment to quit, as in
+    /// Chrome, and a quick press only shows how.
+    pub quit_at_once: bool,
+    /// The keys that open a box to ask Sid from any app (macOS).
+    pub ask_anywhere: AskAnywhere,
     /// Sid looks for a newer release in the background, at most once a day and through the
     /// profile's proxy, and says in Settings > About that one exists. It never downloads or
     /// installs one by itself. Off until the person turns it on.

@@ -36,6 +36,8 @@ final class BrowserStore: ObservableObject {
 
     /// What is drawn over the browser screen now.
     @Published var overlay: Overlay?
+    /// The page Settings opens on next time it opens (the first-run sign-in asks for the account's), then forgotten.
+    var settingsSection: SettingsSection?
     /// The find bar, when it is open.
     @Published var find: FindState?
     /// Counts up when something outside the address bar (a keyboard shortcut) asks to type an address.
@@ -455,7 +457,7 @@ final class BrowserStore: ObservableObject {
             account.pauseForeground()
             return
         }
-        account.start(library: library, tabs: { [weak self] in
+        account.start(library: library, vault: vault, tabs: { [weak self] in
             guard let self, !state.privateMode else { return nil }
             return browser.syncTabs()
         }, libraryChanged: { [weak self] in self?.accountLibraryChanged() })

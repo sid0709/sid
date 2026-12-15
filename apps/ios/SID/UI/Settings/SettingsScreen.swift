@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The pages of Settings, in the order they are listed.
 enum SettingsSection: CaseIterable, Hashable {
-    case account, search, appearance, privacy, shields, proxy, permissions, defaultBrowser, about
+    case account, search, appearance, privacy, shields, proxy, permissions, agent, defaultBrowser, about
 
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum SettingsSection: CaseIterable, Hashable {
         case .shields: return t("settings_section_shields")
         case .proxy: return t("ios_proxy_title")
         case .permissions: return t("settings_section_permissions")
+        case .agent: return t("ios_agent_settings_title")
         case .defaultBrowser: return t("settings_section_default_browser")
         case .about: return t("settings_section_about")
         }
@@ -81,6 +82,12 @@ struct SettingsScreen: View {
             .recoveryKeySheet(account: store.account)
         }
         .ignoresSafeArea(.container)
+        .onAppear {
+            if let section = store.settingsSection {
+                openSection = section
+                store.settingsSection = nil
+            }
+        }
     }
 
     // MARK: Header and panes

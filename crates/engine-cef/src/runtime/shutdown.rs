@@ -91,6 +91,9 @@ impl MessagePump {
         if !state.stopped.replace(true) {
             if drained {
                 drop(state.contexts.take());
+                // Its timer would otherwise read what the shutdown frees (`occlusion.rs`).
+                #[cfg(target_os = "macos")]
+                crate::host::macos::stop_occlusion_checker();
                 cef::shutdown();
             } else {
                 eprintln!("SID: Chromium did not close all pages before shutdown");

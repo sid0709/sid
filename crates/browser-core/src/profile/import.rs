@@ -38,6 +38,29 @@ impl Profile {
     }
 }
 
+impl Profile {
+    /// Another browser's data, brought when sync turns on: into a profile with no bookmarks
+    /// yet, its bookmarks stand where they stood there (the bar's at the top) instead of in a
+    /// folder named after it. Returns the bookmarks and history entries added.
+    pub fn bring_browser_data(
+        &mut self,
+        source: String,
+        bookmarks: Vec<Bookmark>,
+        history: Vec<Link>,
+    ) -> (usize, usize) {
+        let empty = self.bookmarks.is_empty();
+        let counts = self.import_browser_data(source, bookmarks, history);
+        if empty
+            && counts.0 > 0
+            && let Some(Bookmark::Folder { pages, folders, .. }) = self.bookmarks.pop()
+        {
+            self.bookmarks.extend(pages.into_iter().map(Bookmark::Page));
+            self.bookmarks.extend(folders);
+        }
+        counts
+    }
+}
+
 /// Folders deeper than this are folded into the one above.
 const DEEPEST: usize = 11;
 
@@ -131,5 +154,37 @@ mod tests {
             paths,
             ["Chrome", "Chrome › Work", "Chrome › Work › Projects"]
         );
+    }
+
+    #[test]
+    fn brought_bookmarks_stand_at_the_top_of_an_empty_profile_only() {
+        let chrome = || {
+            vec![
+                Bookmark::Page(Link::new("Mail", "https://mail.example/")),
+                Bookmark::Folder {
+                    title: "Other Bookmarks".into(),
+                    pages: vec![Link::new("Board", "https://board.example/")],
+                    folders: Vec::new(),
+                },
+            ]
+        };
+        let mut fresh = Profile::default();
+        let history = vec![Link::new("Mail", "https://mail.example/")];
+        assert_eq!(fresh.bring_browser_data("Chrome".into(), chrome(), history), (2, 1));
+        let paths: Vec<_> = crate::bookmark_tree::folder_paths(&fresh.bookmarks)
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect();
+        assert_eq!(paths, ["Other Bookmarks"]);
+        assert!(matches!(&fresh.bookmarks[0], Bookmark::Page(page) if page.url == "https://mail.example/"));
+
+        let mut used = Profile {
+            bookmarks: vec![Bookmark::Page(Link::new("Known", "https://known.example/"))],
+            ..Profile::default()
+        };
+        assert_eq!(used.bring_browser_data("Chrome".into(), chrome(), Vec::new()).0, 2);
+        assert!(matches!(&used.bookmarks[1], Bookmark::Folder { title, .. } if title == "Chrome"));
+        // Brought again, nothing is added twice.
+        assert_eq!(used.bring_browser_data("Chrome".into(), chrome(), Vec::new()).0, 0);
     }
 }

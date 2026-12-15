@@ -10,9 +10,11 @@
 
 mod actions;
 mod aim;
+mod carry;
 mod finish;
 pub(crate) mod maths;
 mod rects;
+mod split;
 #[cfg(test)]
 mod tests;
 
@@ -76,6 +78,9 @@ struct Active {
     drop: Option<DropAt>,
     /// The pointer is too far from the strip: a release takes the tabs out of it.
     away: bool,
+    /// The pointer is away and over an edge of the page: a release splits the window, the dragged
+    /// tab taking that side.
+    split: Option<maths::SplitSide>,
     /// Something else took the drop (a workspace's button), which is all that happens.
     consumed: bool,
     ticking: bool,
@@ -95,6 +100,10 @@ pub(crate) struct TabDrag {
     pub(crate) collapsed_scroll: ScrollHandle,
     /// Where tabs dragged from another window would land in this one, while the pointer is over it.
     remote: Option<DropAt>,
+    /// The window the dragged tabs are carried in once they are out of every strip.
+    carry: carry::Carry,
+    /// The tab that follows the pointer is not drawn: the window it is in goes with the pointer.
+    pub(crate) hide_chip: Rc<Cell<bool>>,
 }
 
 impl TabDrag {

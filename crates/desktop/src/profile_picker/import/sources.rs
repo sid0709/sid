@@ -16,8 +16,9 @@ use rusqlite::{Connection, OpenFlags};
 use serde_json::Value;
 
 use bookmarks::{DEEPEST, folder, read_bookmarks};
-use database::{firefox_bookmarks, open_json, read_history, snapshot};
-pub(crate) use discover::discover;
+use database::{firefox_bookmarks, read_history};
+pub(crate) use database::{open_json, snapshot};
+pub(crate) use discover::{chromium_profile, discover};
 
 #[derive(Clone, Copy)]
 pub(super) enum Format {
@@ -41,7 +42,7 @@ pub(crate) struct Imported {
     pub(crate) name: String,
     /// The bookmarks with their folders.
     pub(crate) bookmarks: Vec<Bookmark>,
-    pub(super) history: Vec<Link>,
+    pub(crate) history: Vec<Link>,
     pub(crate) errors: Vec<String>,
 }
 

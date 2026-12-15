@@ -87,6 +87,10 @@
     "ios_proxy_no_address": {
       "en": "No address yet",
       "ko": "주소 없음"
+    },
+    "ios_set_default_is": {
+      "en": "Sid is your default browser.",
+      "ko": "Sid가 기본 브라우저입니다."
     }
   }
 }

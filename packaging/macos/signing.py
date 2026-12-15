@@ -7,6 +7,8 @@ commands instead. The settings come from the environment, so nothing about a cer
     SID_SIGN_IDENTITY    "Developer ID Application: Name (TEAMID)" or the certificate's SHA-1, as `security
                          find-identity -v -p codesigning` shows it. Without it the app is signed ad hoc.
     SID_SIGN_KEYCHAIN    the keychain that holds it (CI makes a temporary one); default: the ones in the search list.
+    SID_PROVISIONING_PROFILE   a Developer ID provisioning profile that grants the browser passkey entitlement; only
+                         then is the app signed with it (passkeys.py). Optional.
 
     Notarization (only with an identity), one of:
     SID_NOTARY_PROFILE   a profile made once with `xcrun notarytool store-credentials`
@@ -31,6 +33,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import entitlements  # noqa: E402
+import passkeys  # noqa: E402
 
 MACHO_MAGICS = (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe",
                 b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca")
@@ -74,6 +77,8 @@ class Settings:
     keychain: str = ""
     notary: Optional[Notary] = None
     warnings: Tuple[str, ...] = field(default_factory=tuple)
+    # The provisioning profile that lets the app carry the passkey entitlement (passkeys.py), when one is given.
+    profile: Optional[passkeys.Profile] = None
 
     @property
     def signed(self) -> bool:
@@ -148,7 +153,15 @@ def settings_from_env(env: Optional[Mapping[str, str]] = None) -> Settings:
         warnings.append("Notarization credentials are set but SID_SIGN_IDENTITY is not: notarization needs a Developer ID "
                         "signature, so the app is signed ad hoc and not sent to Apple.")
         notary = None
-    return Settings(identity=identity, keychain=_get(env, "SID_SIGN_KEYCHAIN"), notary=notary, warnings=tuple(warnings))
+    try:
+        profile = passkeys.from_env(env, identity)
+    except passkeys.PasskeyError as error:
+        if not _get(env, "SID_SIGNING_LENIENT"):
+            raise SigningError(str(error)) from error
+        warnings.append(f"{error} Building without iCloud Keychain passkeys.")
+        profile = None
+    return Settings(identity=identity, keychain=_get(env, "SID_SIGN_KEYCHAIN"), notary=notary, warnings=tuple(warnings),
+                    profile=profile)
 
 
 # ---- What to sign, in what order ----------------------------------------------------------------
@@ -196,13 +209,13 @@ def nested_code(app: Path) -> List[Tuple[Path, str]]:
     return ordered
 
 
-def entitlements_for(path: Path, kind: str) -> Dict[str, bool]:
+def entitlements_for(path: Path, kind: str, profile: Optional[passkeys.Profile] = None) -> Dict[str, object]:
     """The entitlements a piece of code is signed with: Chromium's helper set by the helper's name, the app's own for the
-    app, none for libraries and frameworks."""
+    app (with the passkey entitlement when a provisioning profile grants it), none for libraries and frameworks."""
     if kind == "helper":
         return entitlements.for_helper(path.stem)
     if kind == "app":
-        return dict(entitlements.APP)
+        return {**entitlements.APP, **passkeys.app_entitlements(profile)}
     return {}
 
 
@@ -235,10 +248,13 @@ Run = Callable[[Sequence[str]], str]
 def sign_app(app: Path, settings: Settings, run: Run = default_run, say: Callable[[str], None] = print) -> List[Path]:
     """Signs everything in `app` inside out, then the app. Returns the paths in the order they were signed."""
     signed: List[Path] = []
+    profile = settings.profile if settings.identity else None
+    # The profile is part of the app, so it is in place before the app is sealed.
+    passkeys.embed(app, profile)
     with tempfile.TemporaryDirectory(prefix="sidents") as folder:
         sequence = [(path, kind) for path, kind in nested_code(app)] + [(app, "app")]
         for index, (path, kind) in enumerate(sequence):
-            granted = entitlements_for(path, kind)
+            granted = entitlements_for(path, kind, profile)
             file = entitlements.write(granted, folder, f"{index:03d}-{path.stem}") if settings.identity else None
             run(codesign_command(path, settings, file))
             signed.append(path)
@@ -265,6 +281,15 @@ def verify_app(app: Path, settings: Settings, run: Run = default_run, say: Calla
     for command in verify_commands(app):
         run(command)
     say("codesign: the signature is valid and every nested piece is sealed")
+    if settings.signed and settings.profile is not None:
+        carried = passkeys.signed_entitlements(app, run)
+        if carried.get(passkeys.PASSKEY) is not True or not (app / passkeys.EMBEDDED).is_file():
+            raise SigningError("The app was to carry the passkey entitlement and its provisioning profile, but it does not.")
+        leaf = passkeys.signing_certificate(app, run)
+        mismatch = passkeys.certificate_problems(settings.profile, [passkeys.fingerprint(leaf)] if leaf else [])
+        if mismatch:
+            raise SigningError(mismatch[0])
+        say(passkeys.describe(settings.profile))
     if not settings.signed:
         say("Gatekeeper: not checked (an ad-hoc build is not accepted by design; users follow README-FIRST.txt)")
         return

@@ -11,9 +11,9 @@
 
 extern "C" SID_ENGINE_EXPORT const char* sid_engine_info(void) {
   // "fingerprint": the Blink hooks and the browser-process switch of patches/*/chromium and patches/common/cef/browser_client;
-  // "extension-actions": sid_extension_actions.cc and patches/common/chromium/extension_current_window. One build carries both:
-  // the build script applies Sid's patches as a set.
+  // "extension-actions": sid_extension_actions.cc and patches/common/chromium/extension_current_window; "extension-install":
+  // sid_extension_install.cc. One build carries them all: the build script applies Sid's patches as a set.
   static const char kInfo[] = "{\"revision\":" SID_ENGINE_STRINGIFY(SID_ENGINE_REVISION) ",\"cef\":\"" CEF_VERSION
-                              "\",\"features\":[\"fingerprint\",\"extension-actions\"]}";
+                              "\",\"features\":[\"fingerprint\",\"extension-actions\",\"extension-install\"]}";
   return kInfo;
 }

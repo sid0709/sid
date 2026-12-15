@@ -88,6 +88,15 @@ fn steps(trace: &Path) -> Vec<(String, Value)> {
     steps
 }
 
+/// Whether a run folder has anything to show: steps the model took, or the result of a scheduled
+/// or background run. Short tasks that answer in one go (rewriting a selection, a question about
+/// the history) keep a folder with their task only, as does a run that ended before its first
+/// step; those are counted, not listed.
+fn has_steps(folder: &Path) -> bool {
+    trace(folder).is_some_and(|trace| !steps(&trace).is_empty())
+        || crate::window::runs::SavedResult::read(folder).is_some()
+}
+
 pub(super) fn list(runs: &Path) -> String {
     let mut names: Vec<String> = fs::read_dir(runs)
         .into_iter()
@@ -98,12 +107,33 @@ pub(super) fn list(runs: &Path) -> String {
         .filter(|name| valid_name(name))
         .collect();
     names.sort_unstable_by(|a, b| b.cmp(a));
-    if names.is_empty() {
-        return card(&row(
-            "No runs kept yet",
-            "Each agent run's task, steps and screens appear here.",
+    let all = names.len();
+    names.retain(|name| has_steps(&runs.join(name)));
+    let short = all - names.len();
+    let note = if short == 0 {
+        String::new()
+    } else {
+        row(
+            phrase(
+                if short == 1 {
+                    "{} short task kept no steps"
+                } else {
+                    "{} short tasks kept no steps"
+                },
+                &[&short],
+            ),
+            "Answers given in one go, such as rewriting a selection or a question about your history, and runs that ended before their first step, are not listed.",
             "",
-        ));
+        )
+    };
+    if names.is_empty() {
+        return card(
+            &(row(
+                "No runs kept yet",
+                "Each agent run's task, steps and screens appear here.",
+                "",
+            ) + &note),
+        );
     }
     let rows: String = names
         .iter()
@@ -136,7 +166,7 @@ pub(super) fn list(runs: &Path) -> String {
             )
         })
         .collect();
-    card(&rows)
+    card(&(rows + &note))
 }
 
 pub(super) fn detail(runs: &Path, name: &str) -> String {
@@ -153,8 +183,15 @@ pub(super) fn detail(runs: &Path, name: &str) -> String {
             esc(result.ending.summary()),
         ));
     }
-    let Some(trace) = trace(&folder) else {
-        return card(&(body + &row("This run kept no steps.", "", "")));
+    let Some(trace) = trace(&folder).filter(|trace| !steps(trace).is_empty()) else {
+        return card(
+            &(body
+                + &row(
+                    "This run kept no steps.",
+                    "It was answered in one go, or it ended before its first step.",
+                    "",
+                )),
+        );
     };
     for (number, step) in steps(&trace).into_iter().take(STEPS) {
         let status = step["status"].as_str().unwrap_or("");
@@ -304,5 +341,42 @@ mod tests {
         assert!(page.contains("click Search"));
         assert!(page.contains("data:image/jpeg;base64,"));
         assert!(detail(runs.path(), "../etc").contains("No such run"));
+    }
+
+    #[test]
+    fn short_tasks_that_kept_no_steps_are_counted_not_listed() {
+        let runs = tempfile::tempdir().unwrap();
+        // An answer given in one go: its task only.
+        let short = runs.path().join("20261211-090411-0240");
+        fs::create_dir_all(&short).unwrap();
+        fs::write(short.join("task.md"), "Rewrite the text below").unwrap();
+        // A run that ended before its first step: a trace folder with no step.
+        let early = runs.path().join("20261211-085552-814b");
+        fs::create_dir_all(early.join("f3d3")).unwrap();
+        fs::write(early.join("task.md"), "Can you read my bookmarks?").unwrap();
+        fs::write(early.join("f3d3").join("timeline.txt"), "").unwrap();
+        // A run with a step.
+        let run = runs.path().join("20261211-134355-1646");
+        fs::create_dir_all(run.join("ba90")).unwrap();
+        fs::write(run.join("task.md"), "Find a flight").unwrap();
+        fs::write(run.join("ba90").join("timeline.txt"), "001 step 1").unwrap();
+        fs::write(
+            run.join("ba90").join("001.json"),
+            r#"{"status":"working","message":"Opening the site."}"#,
+        )
+        .unwrap();
+        let listed = list(runs.path());
+        assert!(listed.contains("Find a flight"), "{listed}");
+        assert!(!listed.contains("Rewrite the text below"), "{listed}");
+        assert!(!listed.contains("Can you read my bookmarks?"), "{listed}");
+        assert!(listed.contains("2 short tasks kept no steps"), "{listed}");
+        let page = detail(runs.path(), "20261211-090411-0240");
+        assert!(page.contains("This run kept no steps."), "{page}");
+        assert!(page.contains("answered in one go"), "{page}");
+        let only_short = tempfile::tempdir().unwrap();
+        fs::create_dir_all(only_short.path().join("20261211-090411-0240")).unwrap();
+        let listed = list(only_short.path());
+        assert!(listed.contains("No runs kept yet"), "{listed}");
+        assert!(listed.contains("1 short task kept no steps"), "{listed}");
     }
 }

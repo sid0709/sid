@@ -93,6 +93,22 @@ impl RecoveryKey {
     pub fn unwrap(&self, wrapped: &[u8], email: &str) -> Result<AccountKey> {
         unwrap_key(&self.wrap_key(), &recovery_aad(email), wrapped)
     }
+
+    /// The account key wrapped for an account made with an identity provider, which may have no address: the wrap
+    /// names the account id instead (`"sid-ak-recovery-v2" || 0 || account_id`).
+    pub fn wrap_for_account(&self, key: &AccountKey, account_id: &str) -> Result<Vec<u8>> {
+        seal(&self.wrap_key(), &account_aad(account_id), &*key.to_bytes())
+    }
+
+    pub fn unwrap_for_account(&self, wrapped: &[u8], account_id: &str) -> Result<AccountKey> {
+        unwrap_key(&self.wrap_key(), &account_aad(account_id), wrapped)
+    }
+}
+
+fn account_aad(account_id: &str) -> Vec<u8> {
+    let mut aad = b"sid-ak-recovery-v2\0".to_vec();
+    aad.extend_from_slice(account_id.as_bytes());
+    aad
 }
 
 impl fmt::Debug for RecoveryKey {

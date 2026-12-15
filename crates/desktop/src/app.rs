@@ -1,4 +1,5 @@
 pub(crate) mod account;
+pub(crate) mod ask_anywhere;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) mod capture;
 mod clear_on_exit;
@@ -7,8 +8,10 @@ pub(crate) mod command_line;
 pub(crate) mod control;
 pub(crate) mod crash_reports;
 pub(crate) mod default_browser;
+pub(crate) mod hold_quit;
 pub(crate) mod media;
 pub(crate) mod notifications;
+pub(crate) mod passkeys;
 pub(crate) mod policy;
 mod runtime_preferences;
 pub(crate) mod share;
@@ -48,8 +51,8 @@ use lifecycle::{install_close_handler, poll_engine};
 
 pub(crate) use browser::other_profile_tabs;
 pub(crate) use browser::{
-    WindowProfile, import_profile_data, new_browser_window, open_browser, open_transfer_window,
-    open_window_with_tabs, profile_is_open,
+    Opening, WindowProfile, import_profile_data, new_browser_window, open_browser,
+    open_new_profile, open_transfer_window, open_window_with_tabs, profile_is_open, under_menu_bar,
 };
 pub(crate) use profile_state::ProfileWindow;
 
@@ -197,6 +200,12 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             eprintln!("Sid: could not restore the window capture preference: {error}");
         }
         crate::locale::init(engine_settings.preferences().ui_language);
+        // The agent's harness says its words in the person's language and logs where Sid logs.
+        sid_harness::words::set(sid_harness::words::Words {
+            sentence: crate::locale::t,
+            phrase: crate::locale::phrase,
+            diagnostic: engine_cef::diagnostic,
+        });
         crate::chrome::motion::refresh(engine_settings.preferences().reduce_motion);
         crate::shortcuts::load(&root);
         engine_cef::set_custom_shortcuts(crate::shortcuts::engine_overrides());

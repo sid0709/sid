@@ -67,6 +67,7 @@ fn sample_session(transport: Arc<Server>) -> Account {
             access_expires_at: u64::MAX,
             refresh_token: "test-refresh".into(),
             refresh_expires_at: u64::MAX,
+            keys_bound_to_account: false,
         },
     )
     .unwrap()

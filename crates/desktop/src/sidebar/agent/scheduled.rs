@@ -18,7 +18,9 @@ use super::{
     Chat, Event, Run,
     browser::{Gate, Request},
     conduct,
-    options::{Limits, RunOptions, Unattended},
+    event::teller,
+    host::TabHost,
+    options::{Limits, Unattended, run_options},
 };
 use crate::{agent_settings::AgentHub, locale::phrase, vault::Kit};
 
@@ -69,19 +71,21 @@ impl Run {
     ) -> Result<Started, String> {
         let (asks_tx, asks) = mpsc::channel();
         let paused = Arc::new(AtomicBool::new(false));
+        let gate = Gate {
+            sites: sites.clone(),
+            asks: asks_tx,
+            paused: paused.clone(),
+        };
         let unattended = Unattended {
-            gate: Gate {
-                sites,
-                asks: asks_tx,
-                paused: paused.clone(),
-            },
+            sites,
             limits: Limits::default(),
             start_page,
         };
         let kit = Kit::default();
-        let mut options = RunOptions::new(hub.provider()?, hub.settings(), preferences, &kit.run);
+        let mut options = run_options(hub.provider()?, hub.settings(), preferences, &kit.run);
         options.unattended = Some(unattended);
-        let (tools, catalog) = super::tools::Tools::catalog(None)?;
+        let (events, events_rx) = mpsc::channel();
+        let (tools, catalog) = super::tools::toolbox(None, &events)?;
         let runs = hub.runs_folder();
         let prepared = conduct::prepare_folder(&runs, prompt)?;
         let folder = prepared.1.clone();
@@ -89,35 +93,42 @@ impl Run {
             goal: prompt.to_owned(),
             chat: Chat::default(),
             options,
-            tools,
+            tools: Box::new(tools),
             catalog,
             runs,
             grants: None,
-            kit,
+            files: kit.run.resources.clone(),
         };
-        let (events, events_rx) = mpsc::channel();
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
-        let window = conduct::Window {
-            events,
+        let lines = conduct::Lines {
+            teller: teller(&events),
             commands: commands_rx,
             cancelled: cancelled.clone(),
+            host: Box::new(TabHost {
+                events: events.clone(),
+                cancelled: cancelled.clone(),
+                kit,
+                gate: Some(gate),
+            }),
+            on_call: Some(crate::agent_settings::stop_calls_with),
         };
         thread::Builder::new()
             .name("sid-scheduled".into())
             .spawn(move || {
-                let result = if window.cancelled.load(std::sync::atomic::Ordering::Acquire) {
+                let result = if lines.cancelled.load(std::sync::atomic::Ordering::Acquire) {
                     Err("Stopped.".into())
                 } else {
-                    conduct::conduct_unattended(job, prepared, &window)
+                    super::guard::guarded(|| conduct::conduct_unattended(job, prepared, &lines))
                 };
-                let _ = window.events.send(Event::Finished(result));
+                let _ = events.send(Event::Finished(result));
             })
             .map_err(|err| phrase("Could not start the agent: {}", &[&err]))?;
         let run = Run {
             tab,
             tab_set: None,
             research: Vec::new(),
+            site_pages: Default::default(),
             started: Instant::now(),
             cursor_world: None,
             pressed_mouse: None,
@@ -126,6 +137,7 @@ impl Run {
             navigating: false,
             visited: Vec::new(),
             in_background: true,
+            sees_parked: false,
             events: events_rx,
             commands,
             cancelled,

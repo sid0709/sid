@@ -210,7 +210,7 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.profile.preferences.account.sync.contains("tabs") {
+        if !self.profile.preferences.account.syncs("tabs") {
             return;
         }
         let Some(account) = self.account.as_ref() else {

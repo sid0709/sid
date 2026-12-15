@@ -12,7 +12,7 @@
     site. The owner does not plan to share the source, so these links may be private.
   - Developer name: left out until the copyright holder is decided (Flathub wants one).
   - Screenshots: left out on purpose. AppStream needs absolute URLs of images that are hosted
-    somewhere, and nothing is hosted yet; the pictures in assets/screenshot are not the right size.
+    somewhere, and nothing is hosted yet.
   - Content rating: an empty oars-1.1 element, which says "no content". A browser can show
     anything, so a store may ask for more; this is the owner's call.
 -->

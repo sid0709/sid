@@ -17,5 +17,9 @@ OTHER_LDFLAGS = $(inherited) -lsid_mobile -lresolv
 // The unit tests (SIDTests) use the app's own code.
 ENABLE_TESTABILITY[config=Debug] = YES
 
-// Uncomment after Apple has approved the default-browser entitlement for your team (see README):
-// CODE_SIGN_ENTITLEMENTS = Signing/Browser.entitlements
+// The entitlements the signing team may sign, by SID_CAPABILITIES (Common.xcconfig, set it in Local.xcconfig): a build
+// that asks for one the team or its profile lacks fails to sign. None for a free personal team.
+SID_ENTITLEMENTS_none =
+SID_ENTITLEMENTS_push = Signing/Push.entitlements
+SID_ENTITLEMENTS_browser = Signing/Browser.entitlements
+CODE_SIGN_ENTITLEMENTS = $(SID_ENTITLEMENTS_$(SID_CAPABILITIES))

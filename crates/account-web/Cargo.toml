@@ -1,0 +1,22 @@
+[package]
+name = "account-web"
+description = "Sid account sign-up and sign-in for the website: the account crate's key derivation, key wraps and device key proofs, compiled to WebAssembly behind one JSON call. The page does the HTTP."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Without `ureq`: the page sends the requests, so no HTTP client goes into the module.
+account = { path = "../account", default-features = false }
+getrandom = "0.4"
+serde.workspace = true
+serde_json.workspace = true
+zeroize = { version = "1", features = ["serde"] }
+
+[lints]
+workspace = true

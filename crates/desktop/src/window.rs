@@ -1,3 +1,4 @@
+mod account_picture;
 mod address_actions;
 mod agent;
 mod agent_pages;
@@ -26,6 +27,7 @@ mod lasso;
 mod menu;
 mod tab_actions;
 pub(crate) mod tab_drag;
+mod tab_overview;
 mod tab_preview_card;
 mod tab_previews;
 mod tab_transfer;
@@ -47,6 +49,7 @@ mod control;
 mod control_bar;
 mod describe_image;
 mod file_drop;
+mod follow_layout;
 mod gestures;
 mod hide_elements;
 mod https_fallback;
@@ -107,7 +110,7 @@ use crate::{
         popup::{Popup, SitePage},
         tabs::{HorizontalTabScroll, TabTransitions},
     },
-    sidebar::{Sidebar, agent::Run},
+    sidebar::Sidebar,
     viewport::ViewportState,
 };
 
@@ -125,6 +128,7 @@ pub(crate) struct BrowserWindow {
     /// The downloads under way when the window was last drawn, and when (`window/engine.rs`).
     downloads_drawn: (engine_cef::DownloadProgress, std::time::Instant),
     tab_previews: tab_previews::TabPreviews,
+    pub(crate) tab_overview: tab_overview::TabOverview,
     history_text_tasks: std::collections::HashMap<TabId, gpui::Task<()>>,
     address_new_tab: bool,
     default_browser_status: Option<bool>,
@@ -165,8 +169,11 @@ pub(crate) struct BrowserWindow {
     pub(crate) extension_bar: extensions::ExtensionBar,
     /// The extension whose popup is open under its button.
     pub(crate) extension_popup: Option<String>,
-    /// The tab that shows a link's preview beside the page.
-    link_preview: Option<TabId>,
+    /// A link's preview over the page, while it is open.
+    link_preview: Option<link_preview::LinkPreview>,
+    /// The window is hidden, pages and all, while it carries dragged tabs over a place a release
+    /// would put them in instead (`tab_drag/carry.rs`).
+    out_of_sight: bool,
     pub(crate) rail: RailMotion,
     /// Whether the collapsed sidebar is opened over the page, and where the pointer is.
     pub(crate) peek: rail_peek::RailPeek,
@@ -196,14 +203,20 @@ pub(crate) struct BrowserWindow {
     pub(crate) annotations: annotations::AnnotationState,
     /// Set when this window is a web app's: a site in a window of its own, with no tabs or toolbar.
     pub(crate) web_app: Option<web_app::WebAppMode>,
-    pub(crate) full_run: Option<Run>,
-    /// What the Full Agent's missions keep of each other, for the next one.
-    full_chat: crate::sidebar::agent::Chat,
+    /// The chat of the panel the Full Agent shows as its mission, by its number: a mission is a
+    /// chat of the panel with a view of its own, not a run of its own (`sidebar/full_view.rs`).
+    pub(crate) full_mission: Option<u64>,
     pub(crate) page_focus: FocusHandle,
     pub(crate) error: Option<SharedString>,
     session_file: Option<PathBuf>,
     closing: bool,
     google_sign_in: Option<settings::GoogleSignIn>,
+    /// A Google sign-in for the Sid account, running in a tab of this window.
+    account_google: Option<settings::AccountGoogle>,
+    /// The picture of the account a sign-in used, on its way to the profile.
+    account_picture: account_picture::AccountPicture,
+    /// A sign-in this window asked for: once it is done, the window asks, as Chrome does, whether to turn on sync.
+    ask_sync_after_sign_in: bool,
     system_light: bool,
     lasso_watch: lasso::LiveWatch,
     lasso_selection: Option<(TabId, String, lasso::Selection)>,

@@ -67,6 +67,7 @@ struct BrowserView: View {
             if sidChat.lasso { SidLassoLayer().transition(.opacity) }
             sheets
             BrowserPrompts()
+            AccountPrompts()
             InputLayer()
             TabLockLayer()
         }
@@ -78,6 +79,7 @@ struct BrowserView: View {
         .sheet(isPresented: $sidChat.open) {
             SidChatSheet().environmentObject(sidChat).environmentObject(store)
         }
+        .modifier(SidGestureTriggers(model: sidChat, busy: editing || showMenu))
         .onChange(of: showMenu) { _, now in if now { sidChat.open = false; sidChat.lasso = false } }
         .onChange(of: store.state.active?.id) { _, _ in sidChat.lasso = false }
         .onAppear {
@@ -95,7 +97,7 @@ struct BrowserView: View {
             if let text { chrome.showToast(text, announce: false) }
         }
         .fullScreenCover(isPresented: $showAgent) {
-            AgentDemoView(scene: .home, onClose: { showAgent = false })
+            AgentLiveView(hub: AgentHub.shared(store: store), onClose: { showAgent = false })
         }
     }
 
@@ -242,6 +244,11 @@ struct BrowserView: View {
             onAnswer: { answer in
                 editing = false
                 store.copyText(answer)
+            },
+            onAskSid: { question in
+                editing = false
+                sidChat.show()
+                sidChat.ask(question)
             },
             onFill: { field = $0 },
             onCopyAddress: {

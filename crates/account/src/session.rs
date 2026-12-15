@@ -33,6 +33,11 @@ pub struct SessionState {
     pub access_expires_at: u64,
     pub refresh_token: String,
     pub refresh_expires_at: u64,
+    /// Whether the account's key wraps name the account id rather than the email: an account made with an identity
+    /// provider (`sid-server/docs/federated-sign-in.md`). States kept before it existed read as `false`.
+    #[serde(default)]
+    #[zeroize(skip)]
+    pub keys_bound_to_account: bool,
 }
 
 impl fmt::Debug for SessionState {
@@ -67,6 +72,7 @@ mod tests {
             access_expires_at: 1,
             refresh_token: "REFRESHSECRET".into(),
             refresh_expires_at: 2,
+            keys_bound_to_account: false,
         };
         let text = format!("{state:?}");
         for secret in [
@@ -81,5 +87,10 @@ mod tests {
         let json = serde_json::to_string(&state).unwrap();
         let again: SessionState = serde_json::from_str(&json).unwrap();
         assert_eq!(again.account_key, "AKSECRET");
+        // A state kept before provider accounts existed still reads.
+        let mut old: serde_json::Value = serde_json::from_str(&json).unwrap();
+        old.as_object_mut().unwrap().remove("keys_bound_to_account");
+        let read: SessionState = serde_json::from_value(old).unwrap();
+        assert!(!read.keys_bound_to_account);
     }
 }

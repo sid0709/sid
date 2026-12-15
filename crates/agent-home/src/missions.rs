@@ -1,4 +1,5 @@
 mod lane;
+mod preview;
 mod trail;
 
 use lane::render_lane;

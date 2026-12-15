@@ -4,6 +4,7 @@ mod annotate;
 mod answers;
 mod interaction;
 mod limits;
+mod site_function;
 mod traffic;
 mod translation;
 
@@ -29,6 +30,8 @@ pub type PageReply = Result<Value, String>;
 pub enum PageRequest {
     Frame,
     World(String),
+    /// A function of the harness's run with its argument in an isolated world of the page, awaited (`site_function.rs`).
+    Function { world: i64, source: String, argument: Value },
     Translation(TranslationRequest),
     Interact(PageInteraction),
     /// A limit the profile puts on the page: a slower network or processor.
@@ -150,6 +153,7 @@ impl PageRequest {
             Self::GoToHistoryEntry(entry) => {
                 ("Page.navigateToHistoryEntry", json!({ "entryId": entry }))
             }
+            Self::Function { world, source, argument } => site_function::protocol(world, &source, &argument),
             Self::World(frame_id) => (
                 "Page.createIsolatedWorld",
                 json!({ "frameId": frame_id, "worldName": "Sid Agent Panel" }),
@@ -257,8 +261,9 @@ impl PageRequest {
 }
 
 fn evaluate(world: i64, operation: &str, args: Value) -> (&'static str, Value) {
-    // The script is bundled with CEF's adapter. Arguments are JSON data from typed operations.
-    let script = include_str!("automation/page.js");
+    // The page script is the harness's, the one every platform runs (docs/agent-core.md H3.1).
+    // Arguments are JSON data from typed operations.
+    let script = sid_harness::page::SCRIPT;
     let expression = format!("({script})({operation:?}, {args})");
     (
         "Runtime.evaluate",
@@ -284,8 +289,9 @@ pub(crate) struct DevTools {
     early: Rc<RefCell<answers::Early>>,
 }
 
-/// The script of a request of the agent's own (`PageRequest::SiteCall`).
-const SITE_CALL: &str = include_str!("automation/site_call.js");
+/// The script of a request of the agent's own (`PageRequest::SiteCall`): the harness's, which every
+/// platform runs (docs/agent-core.md H3.2).
+const SITE_CALL: &str = sid_harness::conduct::toolbox::SITE_CALL;
 /// How long a request of the agent's own may take, and the most of its answer that comes back.
 const SITE_CALL_MS: u64 = 30_000;
 const SITE_CALL_LIMIT: usize = 4 * 1024 * 1024;

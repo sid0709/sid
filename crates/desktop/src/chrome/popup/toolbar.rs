@@ -20,7 +20,7 @@ pub(super) use menu::browser_menu;
 #[cfg(target_os = "macos")]
 pub(crate) use panel::MenuPanels;
 pub(super) use profile::profile;
-pub(crate) use profile::{PROFILE_COLORS, color_mark, profile_mark};
+pub(crate) use profile::{PROFILE_COLORS, color_mark, profile_badge, profile_mark};
 pub(super) use proxy::proxy;
 pub(super) use shields::shields;
 

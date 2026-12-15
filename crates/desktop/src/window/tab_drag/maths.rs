@@ -77,6 +77,43 @@ pub(crate) fn slot(placed: &[Placed], carried: &[TabId], pointer: Point<Pixels>)
 }
 
 /// Whether the pointer has moved far enough from the press to be dragging.
+/// Which side of the page a tab dropped on it takes in a split view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SplitSide {
+    Left,
+    Right,
+}
+
+/// How much of the page's width, at each side, takes a tab dropped there into a split view.
+pub(crate) const SPLIT_EDGE: f32 = 0.3;
+/// How much does once the tab is carried in a window of its own (`carry.rs`), which goes with the
+/// pointer over the rest of the page.
+pub(crate) const CARRIED_SPLIT_EDGE: f32 = 0.12;
+/// A page narrower than this is not split by a drop.
+const SPLIT_MIN_WIDTH: f32 = 400.;
+
+/// The side of the page a tab let go at `pointer` takes in a split view, when the pointer is over
+/// one of the page's edges. `page` is where the page is in the window: left, top, width, height.
+/// `edge` of the page's width, at each side, takes the tab: `SPLIT_EDGE` mostly.
+pub(crate) fn split_side_within(
+    page: (f32, f32, f32, f32),
+    pointer: Point<Pixels>,
+    edge: f32,
+) -> Option<SplitSide> {
+    let (left, top, width, height) = page;
+    let (x, y) = (f32::from(pointer.x), f32::from(pointer.y));
+    if width < SPLIT_MIN_WIDTH || x < left || x > left + width || y < top || y > top + height {
+        return None;
+    }
+    if x <= left + width * edge {
+        Some(SplitSide::Left)
+    } else if x >= left + width * (1. - edge) {
+        Some(SplitSide::Right)
+    } else {
+        None
+    }
+}
+
 pub(crate) fn is_drag(pressed: Point<Pixels>, now: Point<Pixels>) -> bool {
     let (dx, dy) = (f32::from(now.x - pressed.x), f32::from(now.y - pressed.y));
     dx.hypot(dy) >= DRAG_DISTANCE

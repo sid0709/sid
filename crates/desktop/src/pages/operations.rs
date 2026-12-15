@@ -39,11 +39,25 @@ pub(crate) enum ControlAction {
 
 pub(crate) enum Operation {
     Account(crate::app::account::Command),
+    /// A Google or Microsoft sign-in for the account (`sid-server/docs/federated-sign-in.md`): the window runs it in
+    /// a tab of its own, then hands the ID token to the account worker. The server comes from the form when signing in.
+    AccountGoogle {
+        purpose: crate::app::account::GooglePurpose,
+        provider: crate::services::sign_in::Provider,
+        server: Option<String>,
+        device_name: String,
+    },
+    /// Show the code of this device's answer to a join request again, to approve or refuse it.
+    AccountJoinApprove(String),
+    /// Ask again whether to delete the account a deletion from the website waits for (a prompt, then Touch ID).
+    AccountDeletionConfirm,
     AccountShowRecovery,
     AccountSyncNow,
     AccountReceivedTab(String, bool),
     AccountOpenDeviceTabs(String),
     AccountSyncChoice(::account::Collection, bool),
+    /// Chrome's "Sync everything" (true) or "Customize sync" (false).
+    AccountSyncEverything(bool),
     ChooseDownloads,
     RevealDownloads,
     ClearHistory(Option<u64>),

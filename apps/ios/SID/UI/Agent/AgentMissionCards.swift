@@ -116,6 +116,36 @@ private let NEEDS_FG = Color(hex: 0xFFC766)
 
 // MARK: - slide to approve
 
+/// A live mission's question that offers answers: the card both of the phone's views draw, under the question, with Stop
+/// while the run goes on and Never mind while it waits.
+struct LiveChoiceCard: View {
+    let st: AgentState
+    let m: AgMission
+
+    var body: some View {
+        MsCard(st: st, id: m.id, ring: rgba(255, 176, 32, 0.65), ringWidth: 1.8, glow: rgba(255, 176, 32, 0.12)) {
+            MsHeader {
+                StatusChip("Needs you", bg: NEEDS_BG, fg: NEEDS_FG)
+            } right: {
+                SiteText(site: m.sites.first ?? m.title, icon: nil)
+            }
+            MsTitle(title: m.askText, sub: m.title)
+            if let preview = m.preview { MissionPreview(image: preview) { st.exit?() } }
+            ChoiceCardView(
+                why: m.why, choices: m.card, look: CardLook(ink: Ag.ink, muted: Ag.muted, accent: Ag.accent, line: Ag.line),
+                onAnswer: { st.liveAnswer(m, $0) })
+            HStack(spacing: 0) {
+                if m.runsOn {
+                    AgBtn("Stop", kind: .danger) { st.stop(m) }
+                } else {
+                    AgBtn("Never mind", kind: .danger) { st.drop(m) }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
 struct DecisionCard: View {
     let st: AgentState
     let m: AgMission
@@ -346,10 +376,12 @@ struct BlockedCard: View {
                     case .login: AgBtn(e.primary, kind: .primary, icon: "ext") { st.toast("Opening your tab", sub: "Sid never types passwords") }
                     default: AgBtn(e.primary, kind: .primary, icon: "reload") { st.retry(m) }
                     }
-                    if e.kind == .site || e.kind == .net {
-                        AgBtn("Do it in the tab myself") { st.toast("Opening your tab", sub: "You can finish this one yourself") }
+                    if st.hub == nil {
+                        if e.kind == .site || e.kind == .net {
+                            AgBtn("Do it in the tab myself") { st.toast("Opening your tab", sub: "You can finish this one yourself") }
+                        }
+                        AgBtn("Record") { st.sheet = .detail(m) }
                     }
-                    AgBtn("Record") { st.sheet = .detail(m) }
                     AgBtn("Drop it", kind: .danger) { st.drop(m) }
                 }
             }

@@ -31,30 +31,27 @@ impl BrowserWindow {
             cx.notify();
             return;
         }
-        if self.full_run.is_some() {
-            self.sidebar.append(Entry::Activity(
-                crate::locale::t("Open Full Agent to reply to or stop its active mission.").into(),
-            ));
+        // The words the person chose to give a question's card, in place of its answers.
+        if let Some(id) = self.sidebar.answering.take()
+            && self
+                .sidebar
+                .questions
+                .iter()
+                .any(|question| question.id == id)
+        {
+            self.answer_agent(&id, text, None, cx);
+            self.sidebar
+                .input
+                .update(cx, |input, cx| input.set_text("", cx));
+            window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
             cx.notify();
             return;
         }
-        if self.sidebar.run.is_some()
-            && let Some(question) = self.sidebar.questions.first()
-        {
-            if question.needs_decision() {
-                self.sidebar.append(Entry::Activity(
-                    crate::locale::t("Use the approval buttons to answer Sid’s request.").into(),
-                ));
-                cx.notify();
-                return;
-            }
-            self.answer_agent(&question.id.clone(), text, None, cx);
-        } else if self.sidebar.run.is_some() {
-            self.sidebar.append(Entry::User(text.clone()));
-            self.send_agent_command(Command::Message(text), cx);
-        } else if let Some(tab) = self.tabs.active().map(|tab| tab.id)
-            && !self.begin_agent_run(tab, text, cx)
-        {
+        // The words go through the one rule of both views (`mission.rs`): with no run going on they begin one;
+        // otherwise they answer the run's first plain question, or the run goes on with them.
+        let acted = self.act_on_mission(sid_harness::mission::Intent::Type { text }, cx);
+        if acted.effects.refused.is_some() || acted.began == Some(false) {
+            // The words stay in the field, and the chat says why.
             return;
         }
         self.sidebar
@@ -72,7 +69,7 @@ impl BrowserWindow {
         cx: &mut Context<Self>,
     ) {
         self.follow_active_chat(cx);
-        if self.sidebar.has_run() || self.full_run.is_some() {
+        if self.sidebar.has_run() {
             return;
         }
         if let Some(tab) = self.tabs.active().map(|tab| tab.id)
@@ -83,12 +80,26 @@ impl BrowserWindow {
         }
     }
 
-    /// Begins a run of `text` in the tab, or says in the chat why it cannot. Whether the chat
-    /// took the task.
+    /// Begins a run of `text` in the tab, with the tabs the person gave the panel as reference, or
+    /// says in the chat why it cannot. Whether the chat took the task.
     pub(super) fn begin_agent_run(
         &mut self,
         tab: TabId,
         text: String,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.begin_run(tab, text, true, cx)
+    }
+
+    /// Begins a run of `text` in the tab's chat, or says there why it cannot: the one way a task
+    /// begins, in the panel and in the Full Agent alike. `with_references`: the tabs the person
+    /// gave the panel as reference go with it; the Full Agent gives none (its default context,
+    /// docs/full-agent-harness.md §3.0). Whether the chat took the task.
+    pub(super) fn begin_run(
+        &mut self,
+        tab: TabId,
+        text: String,
+        with_references: bool,
         cx: &mut Context<Self>,
     ) -> bool {
         self.dismiss_popup();
@@ -113,7 +124,9 @@ impl BrowserWindow {
             return true;
         }
         let kit = self.vault_kit(cx);
-        let context = self.sidebar.tab_context.take();
+        let context = with_references
+            .then(|| self.sidebar.tab_context.take())
+            .flatten();
         let goal = match &context {
             Some(context) => format!(
                 "{text}\n\nThe person gave these open tabs to read as reference; use what they say, and say which tab a fact comes from:\n\n{}",
@@ -133,23 +146,30 @@ impl BrowserWindow {
             Ok(mut run) => {
                 // The tabs the run works in show as a group of their own while it works.
                 run.group_tabs(&mut self.tabs);
-                self.sidebar.append(Entry::User(text));
+                let mut changes = vec![sid_harness::mission::Change::Begun { goal: text }];
                 if let Some(context) = context {
-                    self.sidebar.append(Entry::Activity(crate::locale::phrase(
+                    let text = crate::locale::phrase(
                         if context.count == 1 {
                             "Reading {} tab given as reference"
                         } else {
                             "Reading {} tabs given as reference"
                         },
                         &[&context.count],
-                    )));
+                    );
+                    changes.push(sid_harness::mission::Change::Step { text });
                 }
-                self.sidebar.append(Entry::Activity(
-                    crate::locale::t("Looking at the current tab").into(),
-                ));
+                let text = crate::locale::t("Looking at the current tab").to_owned();
+                changes.push(sid_harness::mission::Change::Step { text });
                 self.sidebar.runs += 1;
                 self.sidebar.run = Some(run);
                 self.sidebar.begin_task();
+                // The run begins in the chat's mission, with the person's words and its first
+                // lines, and both views show it from there (`show_change`).
+                for change in changes {
+                    if let Some(change) = self.record_change(change) {
+                        self.show_change(&change, cx);
+                    }
+                }
                 true
             }
             Err(error) => {
@@ -163,6 +183,19 @@ impl BrowserWindow {
         }
     }
 
+    /// The person answers a question's card in their own words: the field takes them, for that question.
+    pub(super) fn answer_in_own_words(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.sidebar.answering = Some(id.to_owned());
+        window.focus(&self.sidebar.input.read(cx).focus_handle(cx));
+        cx.notify();
+    }
+
+    /// A question's button or option, through the one rule of both views (`mission.rs`).
     pub(super) fn answer_agent(
         &mut self,
         id: &str,
@@ -170,36 +203,12 @@ impl BrowserWindow {
         allow: Option<bool>,
         cx: &mut Context<Self>,
     ) {
-        let Some(index) = self
-            .sidebar
-            .questions
-            .iter()
-            .position(|question| question.id == id)
-        else {
-            return;
-        };
-        self.sidebar.questions.remove(index);
-        self.sidebar.append(Entry::User(text.clone()));
-        self.send_agent_command(
-            Command::Answer {
-                id: id.to_owned(),
-                text,
-                allow,
-            },
-            cx,
-        );
-    }
-
-    /// Sends the run what the person says, which it goes on with.
-    pub(super) fn send_agent_command(&mut self, command: Command, cx: &mut Context<Self>) {
-        if self.tell_agent(command, cx) {
-            self.sidebar.waiting = false;
-            self.sidebar.awaiting = false;
-        }
+        let intent = super::mission::answer_intent(self.sidebar.leg(), id, text, allow);
+        self.act_on_mission(intent, cx);
     }
 
     /// Sends the run a command. Whether it took it.
-    pub(super) fn tell_agent(&mut self, command: Command, cx: &mut Context<Self>) -> bool {
+    pub(super) fn tell_agent(&mut self, command: RunCommand, cx: &mut Context<Self>) -> bool {
         let Some(run) = &self.sidebar.run else {
             return false;
         };
@@ -213,9 +222,14 @@ impl BrowserWindow {
 
     pub(crate) fn stop_agent(&mut self, message: &str, cx: &mut Context<Self>) {
         let elapsed = self.sidebar.run.as_ref().map(Run::elapsed);
+        let full = self.shows_in_full_agent();
         self.sidebar.stop(&mut self.engine, &mut self.tabs, message);
         if let Some(elapsed) = elapsed {
-            self.record_agent_run(false, browser_core::RunOutcome::Stopped, elapsed);
+            self.record_agent_run(full, browser_core::RunOutcome::Stopped, elapsed);
+        }
+        // The Full Agent, when this chat is its mission, says it stopped too.
+        if full {
+            self.end_full_mission(Err(message.to_owned()), cx);
         }
         cx.notify();
     }

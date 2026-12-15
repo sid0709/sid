@@ -1,9 +1,12 @@
 mod accessibility;
 mod account;
+mod account_google;
 pub(super) mod account_tabs;
 mod agent;
 mod agent_files;
 mod aliases;
+mod chrome_along;
+mod synced_extensions;
 mod command_line;
 mod folders;
 mod ip_protection;
@@ -18,6 +21,7 @@ mod web_risk;
 
 pub(super) use aliases::AliasSession;
 pub(crate) use aliases::View as AliasView;
+pub(super) use account_google::AccountGoogle;
 pub(super) use services::GoogleSignIn;
 pub(super) use vault::VaultWatch;
 mod private_data;

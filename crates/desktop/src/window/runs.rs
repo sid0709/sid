@@ -32,7 +32,7 @@ use crate::{
     address_bar::AddressBar,
     agent_settings::AgentHub,
     locale::t,
-    sidebar::agent::{Command, Event, Request, Run, Started},
+    sidebar::agent::{Event, Request, Run, RunCommand, Started, Told},
 };
 
 pub(super) use self::manager::{approval_is_current, next_background_event};

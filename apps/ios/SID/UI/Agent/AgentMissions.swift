@@ -22,7 +22,9 @@ struct MissionsPane: View {
                     MsSection(title: "Your turn", count: needs.count, delay: 0.06) {
                         if needs.isEmpty { EmptyRow("check", title: "Nothing is waiting for you", sub: "Anything that needs a check shows up here first") }
                         ForEach(needs) { m in
-                            if m.state == .needs && !m.options.isEmpty {
+                            if m.state == .needs && !m.card.isEmpty {
+                                LiveChoiceCard(st: st, m: m)
+                            } else if m.state == .needs && !m.options.isEmpty {
                                 ChooseCard(st: st, m: m, wide: wide)
                             } else if m.state == .needs {
                                 DecisionCard(st: st, m: m)

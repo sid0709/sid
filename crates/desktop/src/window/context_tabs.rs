@@ -125,14 +125,17 @@ pub(crate) fn site(address: &str) -> Option<String> {
 
 impl BrowserWindow {
     pub(super) fn visible_split_partner(&self) -> Option<TabId> {
-        if self.full_agent {
+        if self.full_agent || self.tab_overview.is_open() {
             return None;
         }
         self.tabs.split_partner(self.tabs.active()?.id)
     }
 
     pub(super) fn sync_split(&mut self, window: &Window) {
+        // A link's preview over the page hides both pages of a split view behind it.
         if !self.private_lock.locked()
+            && !self.out_of_sight
+            && self.link_preview_page().is_none()
             && let (Some(id), Ok(parent)) = (
                 self.visible_split_partner(),
                 raw_window_handle::HasWindowHandle::window_handle(window),

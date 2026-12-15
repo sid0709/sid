@@ -6,7 +6,11 @@ impl BrowserWindow {
     pub(crate) fn save_profile(&mut self) {
         let before = self.disk.as_ref().map(crate::app::ProfileWindow::revision);
         let consent_changed = self.profile_baseline.as_ref().is_some_and(|(_, previous)| {
-            previous.preferences.account.sync != self.profile.preferences.account.sync
+            let (before, now) = (
+                &previous.preferences.account,
+                &self.profile.preferences.account,
+            );
+            before.sync != now.sync || before.sync_everything != now.sync_everything
         });
         self.commit_profile_changes();
         let changed = before != self.disk.as_ref().map(crate::app::ProfileWindow::revision);

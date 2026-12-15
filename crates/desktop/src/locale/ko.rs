@@ -1,18 +1,25 @@
 //! Korean for Sid's menus and bars, in the words Korean browsers use (Chrome, Edge, Whale).
 
 mod account;
+mod account_google;
+mod account_microsoft;
 mod aliases;
+mod ask_anywhere;
+mod chrome_along;
 mod copy_and_time;
 mod crash_reports;
 mod devtools;
 mod downloads;
 mod extension_menu;
 mod fingerprint;
+mod gestures;
 mod history_text;
 mod ip_protection;
 mod panel;
 mod parallel_runs;
+mod passkeys;
 mod platform;
+mod run_history;
 mod script;
 mod send_tab_fill;
 mod settings;
@@ -343,6 +350,8 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| aliases::word(english))
                 .or_else(|| ip_protection::word(english))
                 .or_else(|| account::word(english))
+                .or_else(|| account_google::word(english))
+                .or_else(|| account_microsoft::word(english))
                 .or_else(|| small_gaps::word(english))
                 .or_else(|| voice::word(english))
                 .or_else(|| platform::word(english))
@@ -350,7 +359,12 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
                 .or_else(|| extension_menu::word(english))
                 .or_else(|| send_tab_fill::word(english))
                 .or_else(|| copy_and_time::word(english))
-                .or_else(|| downloads::word(english));
+                .or_else(|| downloads::word(english))
+                .or_else(|| gestures::word(english))
+                .or_else(|| run_history::word(english))
+                .or_else(|| ask_anywhere::word(english))
+                .or_else(|| passkeys::word(english))
+                .or_else(|| chrome_along::word(english));
         }
     })
 }

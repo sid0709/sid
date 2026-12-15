@@ -104,7 +104,7 @@
 
 `sys.hold_quit`
 
-- **Sid** ✅ Yes: Settings > On Startup 'Warn before quitting' (off by default) confirmation dialog ([`crates/desktop/src/window/settings/prompts.rs:38`](../../../crates/desktop/src/window/settings/prompts.rs#L38))
+- **Sid** ✅ Yes: On macOS ⌘Q is held about 1.5 seconds to quit (since 1.30.0, 2026-12-11): a short press shows 'Hold ⌘Q to Quit', the windows hide once the time is up and Sid quits when the keys come up; two quick presses also quit, and Quit Sid in the menu quits at once. Settings > On Startup > Hold ⌘Q to quit (on by default), beside 'Warn before quitting' (off by default), a confirmation dialog. A system-wide ⌥⇧Space (Settings > Accessibility > Ask Sid from any app, 1.33.0) opens a small box over any app whose question runs in the agent panel (2026-12-11, built, not run) ([`crates/desktop/src/app/hold_quit.rs`](../../../crates/desktop/src/app/hold_quit.rs), [`crates/desktop/src/window/settings/prompts.rs`](../../../crates/desktop/src/window/settings/prompts.rs), [`crates/desktop/src/app/ask_anywhere.rs`](../../../crates/desktop/src/app/ask_anywhere.rs))
 - **sid-browser** ✅ Yes: Warn Before Quitting: must hold ⌘Q to quit, confirmation when a terminal is running (`apps/macos/Sources/App/App/SidBrowserApp.swift:501@ff2938f8`)
 - **Chrome** ✅ Yes: macOS: Chrome menu 'Warn Before Quitting (⌘Q)' - must be held to quit †
 - **Edge** 🟡 Partial: Setting to confirm before closing a window with multiple tabs. A hold-to-quit method is unconfirmed †

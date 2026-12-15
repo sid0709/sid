@@ -2,6 +2,7 @@
 //! time limit, and a limit on how many run at once.
 
 use std::{
+    cell::RefCell,
     ffi::OsString,
     fmt,
     io::{self, Read, Write},
@@ -17,6 +18,29 @@ use std::{
 
 use super::find;
 
+thread_local! {
+    /// What stops the calls this thread makes: the Stop of the run whose model the thread asks
+    /// (`sidebar/agent/watch.rs`).
+    static STOP: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
+}
+
+/// The calls this thread makes from now on end, their program killed, once `stop` is set: a run's
+/// Stop ends the call it was waiting for, and the place it held among the calls running at once.
+pub(crate) fn stop_calls_with(stop: Arc<AtomicBool>) {
+    STOP.with(|slot| *slot.borrow_mut() = Some(stop));
+}
+
+fn stop_asked() -> bool {
+    STOP.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .is_some_and(|stop| stop.load(Ordering::Acquire))
+    })
+}
+
+/// How often a call that waits for a place looks for a Stop.
+const STOP_LOOK: Duration = Duration::from_millis(200);
+
 /// The most calls of the plan's programs running at once. Each is a whole program with its own
 /// sign-in to read, so the agent's checks, which come in numbers, wait their turn.
 const MAX_RUNNING: usize = 4;
@@ -30,15 +54,19 @@ static FREE: Condvar = Condvar::new();
 struct Slot;
 
 impl Slot {
-    fn take() -> Self {
+    /// A place among the calls running at once; none when the call is stopped while it waits.
+    fn take() -> Option<Self> {
         let mut running = lock(&RUNNING);
         while *running >= MAX_RUNNING {
+            if stop_asked() {
+                return None;
+            }
             running = FREE
-                .wait(running)
-                .unwrap_or_else(|error| error.into_inner());
+                .wait_timeout(running, STOP_LOOK)
+                .map_or_else(|error| error.into_inner().0, |(guard, _)| guard);
         }
         *running += 1;
-        Slot
+        Some(Slot)
     }
 }
 
@@ -84,6 +112,8 @@ enum Ended {
     /// It wrote nothing for this long and was stopped.
     Stalled(Duration),
     TimedOut,
+    /// The run it was for was stopped (`stop_calls_with`).
+    Stopped,
 }
 
 /// What a program that ended left.
@@ -110,6 +140,8 @@ pub(super) enum Trouble {
         stdout: Vec<u8>,
         stderr: String,
     },
+    /// Killed, or never started, because the run it was for was stopped.
+    Stopped,
 }
 
 impl fmt::Display for Trouble {
@@ -122,13 +154,16 @@ impl fmt::Display for Trouble {
             Self::Stalled { quiet, .. } => {
                 write!(f, "it wrote nothing for {} seconds", quiet.as_secs())
             }
+            Self::Stopped => write!(f, "it was stopped"),
         }
     }
 }
 
 /// Runs the program until it ends, or kills it when `timeout` has passed.
 pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
-    let _slot = Slot::take();
+    let Some(_slot) = Slot::take() else {
+        return Err(Trouble::Stopped);
+    };
     let mut command = Command::new(call.program);
     command
         .args(&call.args)
@@ -188,6 +223,11 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
                 }
                 thread::sleep(Duration::from_millis(15));
             }
+            Ok(None) if stop_asked() => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break Ended::Stopped;
+            }
             Ok(None) if call.silence.is_some_and(|silence| quiet() >= silence) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -209,7 +249,7 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
     // A program stopped after its answer may leave a child of its own holding the pipes: what came
     // until then is taken, and the pipes are not waited on.
     let (stdout, stderr) = match ended {
-        Ended::Answered | Ended::Stalled(_) => (out.so_far(), err.so_far()),
+        Ended::Answered | Ended::Stalled(_) | Ended::Stopped => (out.so_far(), err.so_far()),
         _ => (out.whole(), err.whole()),
     };
     let stderr = String::from_utf8_lossy(&stderr).into_owned();
@@ -235,6 +275,7 @@ pub(super) fn run(call: Call<'_>) -> Result<Finished, Trouble> {
             stdout,
             stderr,
         }),
+        Ended::Stopped => Err(Trouble::Stopped),
     }
 }
 

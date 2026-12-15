@@ -87,4 +87,20 @@ final class SuggestionRowsTests: XCTestCase {
         XCTAssertEqual(merge(pages: pages, limit: 1).count, 1)
         XCTAssertEqual(merge(pages: pages, limit: 3), [.typed(text: "rust", opensAddress: false), pages[0], pages[1]])
     }
+
+    func testAskSidFollowsTheTypedWords() {
+        let rows = SuggestionRows.merge(
+            typed: " what is rust ", opensAddress: false, answers: [], pages: [page("https://example.org/a")], tabs: [],
+            engine: ["rust lang"], askSid: true)
+        XCTAssertEqual(rows.prefix(2), [.typed(text: "what is rust", opensAddress: false), .askSid("what is rust")])
+        XCTAssertEqual(rows.count, 4)
+    }
+
+    func testAskSidIsNotOfferedForAnAddressOrWhenOff() {
+        let address = SuggestionRows.merge(
+            typed: "example.org", opensAddress: true, answers: [], pages: [], tabs: [], engine: [], askSid: true)
+        XCTAssertEqual(address, [.typed(text: "example.org", opensAddress: true)])
+        let off = SuggestionRows.merge(typed: "cats", opensAddress: false, answers: [], pages: [], tabs: [], engine: [])
+        XCTAssertFalse(off.contains(.askSid("cats")))
+    }
 }

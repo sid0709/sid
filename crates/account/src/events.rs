@@ -35,6 +35,13 @@ pub enum ServerEvent {
     Inbox { id: String, seq: u64 },
     /// Events may have been missed: sync everything and look into the inbox.
     Resync,
+    /// A device without the account key asks for it (`sid-server/docs/federated-sign-in.md` 4.3): look at the join
+    /// requests. The id is empty when the long-poll fallback noticed it.
+    Join { id: String },
+    /// A join request moved on: one being answered here, or shown, may have changed.
+    JoinUpdate { id: String },
+    /// A deletion of the account was asked for or cancelled: look at `Account::deletion`.
+    Deletion,
     /// A keep-alive.
     Ping,
 }
@@ -105,6 +112,11 @@ struct InboxData {
     seq: u64,
 }
 
+#[derive(Deserialize)]
+struct JoinData {
+    id: String,
+}
+
 /// The typed event of a raw one; none for kinds this library does not know (a newer server).
 pub fn interpret(raw: &RawEvent) -> Option<ServerEvent> {
     match raw.name.as_str() {
@@ -129,6 +141,15 @@ pub fn interpret(raw: &RawEvent) -> Option<ServerEvent> {
             Some(ServerEvent::Inbox {
                 id: data.id,
                 seq: data.seq,
+            })
+        }
+        "deletion" => Some(ServerEvent::Deletion),
+        "join" | "join-update" => {
+            let data: JoinData = serde_json::from_str(&raw.data).ok()?;
+            Some(if raw.name == "join" {
+                ServerEvent::Join { id: data.id }
+            } else {
+                ServerEvent::JoinUpdate { id: data.id }
             })
         }
         _ => None,
@@ -181,6 +202,10 @@ pub struct PollOutcome {
     pub changed: bool,
     pub heads: BTreeMap<String, u64>,
     pub inbox: u64,
+    /// A device asks for the account key.
+    pub join: bool,
+    /// A deletion of the account was asked for or cancelled.
+    pub deletion: bool,
 }
 
 #[derive(Deserialize)]
@@ -190,6 +215,10 @@ struct PollWire {
     heads: BTreeMap<String, u64>,
     #[serde(default)]
     inbox: u64,
+    #[serde(default)]
+    join: bool,
+    #[serde(default)]
+    deletion: bool,
 }
 
 impl Account {
@@ -234,6 +263,8 @@ impl Account {
             changed: answer.changed,
             heads: answer.heads,
             inbox: answer.inbox,
+            join: answer.join,
+            deletion: answer.deletion,
         })
     }
 
@@ -270,6 +301,12 @@ impl Account {
                                     id: String::new(),
                                     seq: outcome.inbox,
                                 });
+                            }
+                            if outcome.join {
+                                on_event(ServerEvent::Join { id: String::new() });
+                            }
+                            if outcome.deletion {
+                                on_event(ServerEvent::Deletion);
                             }
                             heads = outcome.heads;
                             inbox = outcome.inbox;
@@ -376,6 +413,27 @@ mod tests {
         );
         assert_eq!(events.next_event().unwrap(), Some(ServerEvent::Resync));
         // An event of a kind this build does not know, and one for a collection it does not know, are skipped.
+        assert_eq!(events.next_event().unwrap(), None);
+    }
+
+    #[test]
+    fn join_requests_and_their_steps_are_read() {
+        let mut events = stream(
+            "event: join\ndata: {\"id\":\"j1\"}\n\n\
+             event: join-update\ndata: {\"id\":\"j1\"}\n\n\
+             event: join\ndata: {}\n\n\
+             event: deletion\ndata: {}\n\n",
+        );
+        assert_eq!(
+            events.next_event().unwrap(),
+            Some(ServerEvent::Join { id: "j1".into() })
+        );
+        assert_eq!(
+            events.next_event().unwrap(),
+            Some(ServerEvent::JoinUpdate { id: "j1".into() })
+        );
+        // Without its id the event is not understood, and skipped.
+        assert_eq!(events.next_event().unwrap(), Some(ServerEvent::Deletion));
         assert_eq!(events.next_event().unwrap(), None);
     }
 

@@ -273,6 +273,100 @@
     }, true);
   }
 
+  // Link previews, as in Firefox: a link held pressed for a moment, or clicked with Shift and
+  // Option, is shown beside the page instead of followed. The browser switches this on for a page
+  // (`__sidPeek`). Only the person's own mouse counts, and only links to web pages.
+  if (window.top === window) {
+    const Anchor = globalThis.HTMLAnchorElement;
+    const Area = globalThis.HTMLAreaElement;
+    const later = setTimeout;
+    const forget = clearTimeout;
+    const HOLD = 600;
+    const SLOP = 6;
+    let held = null;
+    let swallow = false;
+    const on = () => {
+      try {
+        return globalThis.__sidPeek?.on === true;
+      } catch (_) {
+        return false;
+      }
+    };
+    const linkOf = (event) => {
+      try {
+        for (const node of event.composedPath()) {
+          if ((Anchor && node instanceof Anchor) || (Area && node instanceof Area)) {
+            const href = String(node.href || "");
+            return /^https?:\/\//i.test(href) ? href : null;
+          }
+        }
+      } catch (_) {}
+      return null;
+    };
+    const plain = (event) => !(event.shiftKey || event.altKey || event.metaKey || event.ctrlKey);
+    const letGo = () => {
+      if (held) forget(held.timer);
+      held = null;
+    };
+    const peek = (href) => report({ kind: "peek", address: href.slice(0, 2048) });
+    addEventListener("mousedown", (event) => {
+      letGo();
+      swallow = false;
+      if (event.button !== 0 || !event.isTrusted || !plain(event) || !on()) return;
+      const href = linkOf(event);
+      if (!href) return;
+      const start = [event.clientX, event.clientY];
+      const timer = later(() => {
+        held = null;
+        swallow = true;
+        peek(href);
+      }, HOLD);
+      held = { start, timer };
+    }, true);
+    addEventListener("mousemove", (event) => {
+      if (!held || !event.isTrusted) return;
+      if (Math.hypot(event.clientX - held.start[0], event.clientY - held.start[1]) > SLOP) letGo();
+    }, true);
+    addEventListener("mouseup", (event) => {
+      if (event.button !== 0 || !event.isTrusted) return;
+      letGo();
+      // The click that ends a held press comes at once; a later click is a new one.
+      if (swallow) later(() => { swallow = false; }, 0);
+    }, true);
+    addEventListener("dragstart", letGo, true);
+    addEventListener("blur", (event) => {
+      if (event.target === window) letGo();
+    }, true);
+    addEventListener("click", (event) => {
+      if (event.button !== 0 || !event.isTrusted) return;
+      if (swallow) {
+        swallow = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (!event.shiftKey || !event.altKey || event.metaKey || event.ctrlKey || !on()) return;
+      const href = linkOf(event);
+      if (!href) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      peek(href);
+    }, true);
+  }
+
+  // Whether the person has pinched into the page: a pinch on a zoomed page zooms it out, and is
+  // not the browser's to open its tab overview with.
+  if (window.top === window && globalThis.visualViewport) {
+    const viewport = globalThis.visualViewport;
+    let zoomed = false;
+    viewport.addEventListener("resize", () => {
+      const now = viewport.scale > 1.01;
+      if (now === zoomed) return;
+      zoomed = now;
+      report({ kind: "zoom", zoomed });
+    });
+  }
+
   // Sign-ins, on HTTPS pages only: the user name and password the page sends, for the browser
   // to offer to save, and a new password's field taking the keyboard, for it to offer a strong
   // password. The browser takes the page's origin from the frame, not from here.

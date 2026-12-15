@@ -6,6 +6,8 @@ pub(super) struct Worker {
     pub(super) folder: Option<PathBuf>,
     pub(super) credentials: Arc<dyn credentials::Credentials>,
     pub(super) device_name: String,
+    /// Lets the threads that wait (on a join request, for a code) hand their result back to this worker.
+    pub(super) sender: SyncSender<Message>,
     pub(super) state: Arc<Mutex<State>>,
     pub(super) transport: Option<Arc<dyn Transport>>,
     pub(super) credential_failure: Arc<AtomicBool>,
@@ -38,9 +40,17 @@ impl Worker {
                     next_inbox = Instant::now() + Duration::from_secs(60);
                 }
                 if Instant::now() >= next_devices {
-                    let result = self.refresh_devices();
+                    let result = self.refresh_devices().and_then(|()| self.refresh_joins());
                     self.finish(result);
                     next_devices = Instant::now() + DEVICES_INTERVAL;
+                }
+                if std::mem::take(&mut lock(&self.state).deletion_due) {
+                    let result = self.refresh_devices();
+                    self.finish(result);
+                }
+                if std::mem::take(&mut lock(&self.state).approvals.due) {
+                    // A request may be gone when another device answered it; that is no error to show.
+                    let _ = self.refresh_joins();
                 }
             } else {
                 watch = None;
@@ -71,13 +81,19 @@ impl Worker {
                         let _ = sync::remember(&account, folder, applied);
                     }
                 }
+                Ok(Message::Joined(account)) => {
+                    let result = self.joined(*account, None);
+                    self.finish(result);
+                }
+                Ok(Message::ApprovalCode(approval, code)) => self.approval_code(*approval, code),
+                Ok(Message::ApprovalClosed(id)) => self.approval_closed(&id),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         }
     }
 
-    fn config(&self, server: &str) -> AccountConfig {
+    pub(super) fn config(&self, server: &str) -> AccountConfig {
         let mut config = AccountConfig::new(server, self.device_name.clone(), std::env::consts::OS);
         let credentials = self.credentials.clone();
         let failure = self.credential_failure.clone();
@@ -95,10 +111,13 @@ impl Worker {
         server_address(&session.server).ok_or(Error::Invalid("account server address"))?;
         let config = self.config(&session.server);
         self.install(Account::resume(config, session)?, None);
-        self.refresh_devices()
+        self.refresh_devices()?;
+        // An older server has no join requests: that is no error to show.
+        let _ = self.refresh_joins();
+        Ok(())
     }
 
-    fn install(&self, account: Account, key: Option<Zeroizing<String>>) {
+    pub(super) fn install(&self, account: Account, key: Option<Zeroizing<String>>) {
         let mailbox = self
             .folder
             .as_deref()
@@ -129,7 +148,7 @@ impl Worker {
         state.view.revision = state.view.revision.wrapping_add(1);
     }
 
-    fn account(&self) -> Result<Arc<Account>, Error> {
+    pub(super) fn account(&self) -> Result<Arc<Account>, Error> {
         lock(&self.state)
             .account
             .clone()
@@ -190,6 +209,32 @@ impl Worker {
                     return Err(Error::Invalid("the current device"));
                 }
                 account.remove_device(&id)?;
+                self.refresh_devices()
+            }
+            Command::ProviderSignIn {
+                server,
+                device_name,
+                token,
+            } => self.provider_sign_in(server, device_name, token),
+            Command::CreateWithProvider { invite } => self.create_with_provider(invite.as_deref()),
+            Command::CancelProvider => self.cancel_provider(),
+            Command::RequestJoin => self.request_join(),
+            Command::UnlockWithRecovery(key) => self.unlock_with_recovery(&key),
+            Command::UnlockWithPassword(password) => self.unlock_with_password(&password),
+            Command::StartOver(token) => self.start_over(&token),
+            Command::DeleteWithIdentity(token) => self
+                .account()?
+                .delete_account_with(account::Reauth::Identity(&token)),
+            Command::LinkIdentity(token) => {
+                self.account()?.link_identity(&token)?;
+                self.refresh_devices()
+            }
+            Command::OpenJoin(id) => self.open_join(&id),
+            Command::GrantJoin(id) => self.grant_join(&id),
+            Command::DenyJoin(id) => self.deny_join(&id),
+            Command::ConfirmDeletion => self.account()?.confirm_deletion(),
+            Command::CancelDeletion => {
+                self.account()?.cancel_deletion()?;
                 self.refresh_devices()
             }
         }
@@ -294,8 +339,24 @@ impl Worker {
         state.view.revision = state.view.revision.wrapping_add(1);
     }
 
-    fn refresh_devices(&self) -> Result<(), Error> {
-        let mut devices = self.account()?.devices()?;
+    pub(super) fn refresh_devices(&self) -> Result<(), Error> {
+        let account = self.account()?;
+        // Whether the account has a password and which providers it signs in with decide what Settings offers.
+        if let Ok(info) = account.info() {
+            let mut state = lock(&self.state);
+            state.view.password = info.password;
+            state.view.providers = info
+                .identities
+                .iter()
+                .map(|identity| identity.provider.clone())
+                .collect();
+            state.view.deletion = info.deletion.map(|deletion| DeletionView {
+                status: deletion.status,
+                requested_at: deletion.requested_at,
+                due_at: deletion.due_at,
+            });
+        }
+        let mut devices = account.devices()?;
         devices.sort_by(|a, b| {
             b.current
                 .cmp(&a.current)

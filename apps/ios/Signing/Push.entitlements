@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Push notifications (SID_CAPABILITIES = push): a tab sent from another device wakes the app. A paid team has the
+         capability; a free personal team does not, so Build.xcconfig uses this file only when asked. Xcode puts
+         "production" in its place when it exports for the App Store or TestFlight. -->
+    <key>aps-environment</key>
+    <string>development</string>
+    <!-- Sign in with Apple (Settings > Sid Account): a paid team's capability, like push. The App ID needs it too
+         (docs/ios-app-store.md). -->
+    <key>com.apple.developer.applesignin</key>
+    <array>
+        <string>Default</string>
+    </array>
+</dict>
+</plist>

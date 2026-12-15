@@ -58,7 +58,7 @@ pub(super) fn startup(snap: &PageSnapshot) -> String {
         "Replace this list with the websites open in this window.",
         &submit("startup-current", "use", "onStartup", "Use current pages"),
     ));
-    let quit = row(
+    let mut quit = row(
         "Warn before quitting",
         "Ask for confirmation when you quit Sid from this window.",
         &switch(
@@ -68,6 +68,18 @@ pub(super) fn startup(snap: &PageSnapshot) -> String {
             preferences.warn_on_quit,
         ),
     );
+    if cfg!(target_os = "macos") {
+        quit.push_str(&row(
+            "Hold ⌘Q to quit",
+            "Sid quits only when ⌘Q is held down for a moment, so a stray press does not close every window. Quit Sid in the menu still quits at once.",
+            &switch(
+                "hold-to-quit",
+                "onStartup",
+                "Hold ⌘Q to quit",
+                !preferences.quit_at_once,
+            ),
+        ));
+    }
     let pages = if mode == "pages" {
         card(&pages)
     } else {

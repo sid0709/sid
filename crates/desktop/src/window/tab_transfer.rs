@@ -4,7 +4,7 @@ use browser_core::{DropAt, Tab, TabId, Tabs};
 use engine_cef::Viewport;
 use gpui::{
     AnyElement, App, Context, DispatchPhase, IntoElement as _, MouseUpEvent, Pixels, Point,
-    WeakEntity, Window, canvas, prelude::*,
+    WeakEntity, Window, WindowHandle, WindowId, canvas, prelude::*,
 };
 use raw_window_handle::HasWindowHandle as _;
 
@@ -13,7 +13,10 @@ use super::{
     screen::{release_point, window_frame},
     tab_drag::new_window_origin,
 };
-use crate::{app, chrome::tabs::DraggingTab};
+use crate::{
+    app::{self, Opening},
+    chrome::tabs::DraggingTab,
+};
 
 impl BrowserWindow {
     /// A tab into a window of its own, as the tab's menu says.
@@ -27,7 +30,7 @@ impl BrowserWindow {
     }
 
     /// The tabs, in the order of the strip, with what the window knows of each.
-    fn tabs_to_move(&self, ids: &[TabId]) -> Vec<(TabId, Tab)> {
+    pub(in crate::window) fn tabs_to_move(&self, ids: &[TabId]) -> Vec<(TabId, Tab)> {
         self.tabs
             .strip_order()
             .into_iter()
@@ -46,9 +49,22 @@ impl BrowserWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let opening = Opening::At(at.map(new_window_origin));
+        self.tabs_to_new_window(ids, opening, window, cx);
+    }
+
+    /// Tabs into a window of their own, opened where `opening` says. Returns that window and the
+    /// tabs' ids there, those that moved, when any did.
+    pub(in crate::window) fn tabs_to_new_window(
+        &mut self,
+        ids: &[TabId],
+        opening: Opening,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<(WindowHandle<BrowserWindow>, Vec<TabId>)> {
         let (ids, tabs): (Vec<TabId>, Vec<Tab>) = self.tabs_to_move(ids).into_iter().unzip();
         if ids.is_empty() {
-            return;
+            return None;
         }
         let front = self
             .tabs
@@ -57,30 +73,30 @@ impl BrowserWindow {
         let mut fresh = Tabs::default();
         let target_ids = fresh.receive_all(&tabs, None, front);
         self.close_popup(window, cx);
-        let (moved, failure) = self.transfer_tabs(&ids, &target_ids, fresh, at, cx);
+        let (target, moved, failure) = self.transfer_tabs(&ids, &target_ids, fresh, opening, cx);
         self.finish_transfer(&moved, failure, window, cx);
+        let target = target.filter(|_| !moved.is_empty())?;
+        Some((target, target_ids[..moved.len()].to_vec()))
     }
 
-    /// Opens the window the tabs go to, and moves their pages into it. Returns the tabs that
-    /// moved, and why the others did not.
+    /// Opens the window the tabs go to, and moves their pages into it. Returns that window, the
+    /// tabs that moved, and why the others did not.
     fn transfer_tabs(
         &mut self,
         ids: &[TabId],
         target_ids: &[TabId],
         tabs: Tabs,
-        at: Option<Point<Pixels>>,
+        opening: Opening,
         cx: &mut Context<Self>,
-    ) -> (Vec<TabId>, Option<io::Error>) {
+    ) -> (
+        Option<WindowHandle<BrowserWindow>>,
+        Vec<TabId>,
+        Option<io::Error>,
+    ) {
         let sibling = self.engine.sibling_window();
-        let target = match app::open_transfer_window(
-            self.kind,
-            tabs,
-            sibling,
-            at.map(new_window_origin),
-            cx,
-        ) {
+        let target = match app::open_transfer_window(self.kind, tabs, sibling, opening, cx) {
             Ok(target) => target,
-            Err(error) => return (Vec::new(), Some(error)),
+            Err(error) => return (None, Vec::new(), Some(error)),
         };
         let result = target.update(cx, |browser, window, cx| {
             let (moved, failure) = self.move_pages(ids, target_ids, browser, window);
@@ -89,13 +105,16 @@ impl BrowserWindow {
                 window.remove_window();
             } else {
                 browser.selection_changed(window, cx);
-                window.activate_window();
+                // Tabs still carried leave the keyboard to the window of the drag.
+                if opening.takes_keyboard() {
+                    window.activate_window();
+                }
             }
             (moved, failure)
         });
         match result {
-            Ok(result) => result,
-            Err(error) => (Vec::new(), Some(io::Error::other(error))),
+            Ok((moved, failure)) => (Some(target), moved, failure),
+            Err(error) => (None, Vec::new(), Some(io::Error::other(error))),
         }
     }
 
@@ -233,22 +252,38 @@ impl BrowserWindow {
         if self.kind.is_private() {
             return;
         }
-        let target = screen.and_then(|screen| self.strip_under(screen, window, cx));
-        match target {
-            Some((target, at)) => {
-                if let Err(error) = self.transfer_into(&ids, target, at, window, cx) {
-                    self.context_error("Could not move the tab", &error.to_string(), window, cx);
-                }
-            }
-            None => self.move_tabs_to_window(&ids, screen, window, cx),
+        if !self.join_strip_under(&ids, screen, window, cx) {
+            self.move_tabs_to_window(&ids, screen, window, cx);
         }
     }
 
+    /// Tabs let go at `screen` go into the strip of the window of the same profile there, at the
+    /// place they were let go on. Returns whether there was such a strip.
+    pub(in crate::window) fn join_strip_under(
+        &mut self,
+        ids: &[TabId],
+        screen: Option<Point<Pixels>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((target, at)) =
+            screen.and_then(|screen| self.strip_under(screen, None, window, cx))
+        else {
+            return false;
+        };
+        if let Err(error) = self.transfer_into(ids, target, at, window, cx) {
+            self.context_error("Could not move the tab", &error.to_string(), window, cx);
+        }
+        true
+    }
+
     /// The window whose strip is at `screen`, front to back where the platform says what is in
-    /// front, with the place in its strip. Only windows of the same profile, none of them private.
+    /// front, with the place in its strip. Only windows of the same profile, none of them private,
+    /// and not the window `skip` (one that carries the tabs).
     pub(super) fn strip_under(
         &self,
         screen: Point<Pixels>,
+        skip: Option<WindowId>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<(gpui::WindowHandle<BrowserWindow>, Option<DropAt>)> {
@@ -256,7 +291,7 @@ impl BrowserWindow {
         let windows = cx.window_stack().unwrap_or_else(|| cx.windows());
         windows
             .into_iter()
-            .filter(|handle| handle.window_id() != current)
+            .filter(|handle| handle.window_id() != current && Some(handle.window_id()) != skip)
             .filter_map(|handle| handle.downcast::<BrowserWindow>())
             .find_map(|handle| {
                 handle
@@ -280,24 +315,25 @@ impl BrowserWindow {
     }
 
     /// Moves tabs' live pages into a window that is already open, to the place `at` in its strip,
-    /// and shows there the tab that was in front here.
-    fn transfer_into(
+    /// and shows there the tab that was in front here. Returns the ids there of the tabs that
+    /// moved.
+    pub(in crate::window) fn transfer_into(
         &mut self,
         ids: &[TabId],
         target: gpui::WindowHandle<BrowserWindow>,
         at: Option<DropAt>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> io::Result<()> {
+    ) -> io::Result<Vec<TabId>> {
         let (ids, tabs): (Vec<TabId>, Vec<Tab>) = self.tabs_to_move(ids).into_iter().unzip();
         if ids.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let front = self
             .tabs
             .active()
             .and_then(|active| ids.iter().position(|id| *id == active.id));
-        let (moved, failure) = target
+        let (arrived, moved, failure) = target
             .update(cx, |browser, target_window, cx| {
                 let target_ids = browser.tabs.receive_all(&tabs, at, front);
                 // The engine of the window must know a tab's container before its page arrives.
@@ -306,14 +342,14 @@ impl BrowserWindow {
                         browser.engine.set_container(*target_id, Some(name));
                     }
                 }
-                let result = self.move_pages(&ids, &target_ids, browser, target_window);
+                let (moved, failure) = self.move_pages(&ids, &target_ids, browser, target_window);
                 browser.selection_changed(target_window, cx);
                 target_window.activate_window();
-                result
+                (target_ids[..moved.len()].to_vec(), moved, failure)
             })
             .map_err(io::Error::other)?;
         self.finish_transfer(&moved, failure, window, cx);
-        Ok(())
+        Ok(arrived)
     }
 }
 

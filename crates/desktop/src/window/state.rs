@@ -28,9 +28,6 @@ impl BrowserWindow {
                 .stop_all(&mut self.engine, &mut self.tabs, "Browser window closed.");
             self.runs.stop(&mut self.engine, &mut self.tabs);
             self.stop_scheduled_on_close(cx);
-            if let Some(run) = self.full_run.take() {
-                run.cleanup(&mut self.engine, &mut self.tabs);
-            }
             // A web app's window is not one the profile restores.
             if !self.kind.is_private()
                 && self.web_app.is_none()
@@ -113,6 +110,12 @@ impl BrowserWindow {
 
     /// Whether the window offers AI features: not in a private window, and not when the
     /// profile turned them off.
+    /// Whether a question asked from any app may go to this window's agent panel: a regular window
+    /// that uses AI, not one that closes (`app::ask_anywhere`).
+    pub(crate) fn takes_questions_from_anywhere(&self) -> bool {
+        !self.kind.is_private() && self.web_app.is_none() && !self.closing && self.uses_ai()
+    }
+
     pub(crate) fn uses_ai(&self) -> bool {
         !self.kind.is_private()
             && !self.profile.preferences.ai_off
@@ -163,22 +166,9 @@ impl BrowserWindow {
     }
 }
 
-/// The offset of local time, read at startup before any thread starts: later it cannot be
-/// read soundly, and `now_local` gives up.
-static LOCAL_OFFSET: std::sync::OnceLock<time::UtcOffset> = std::sync::OnceLock::new();
-
-pub(crate) fn set_local_offset(offset: time::UtcOffset) {
-    let _ = LOCAL_OFFSET.set(offset);
-}
-
-pub(crate) fn local_now() -> time::OffsetDateTime {
-    match LOCAL_OFFSET.get() {
-        Some(offset) => time::OffsetDateTime::now_utc().to_offset(*offset),
-        None => {
-            time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
-        }
-    }
-}
+// The person's clock (the UTC offset Sid reads once at its start, and the time on it) lives in the harness now,
+// beside the agent's clock tool (docs/agent-core.md H2.2).
+pub(crate) use sid_harness::tools::clock::{local_now, set_local_offset};
 
 pub(super) fn visible_address(tabs: &Tabs) -> String {
     tabs.active()

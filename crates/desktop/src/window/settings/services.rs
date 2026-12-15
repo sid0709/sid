@@ -13,6 +13,16 @@ use crate::{
 
 pub(in crate::window) struct GoogleSignIn(Arc<AtomicBool>);
 
+impl GoogleSignIn {
+    pub(in crate::window) fn new(cancelled: Arc<AtomicBool>) -> Self {
+        Self(cancelled)
+    }
+
+    pub(in crate::window) fn is(&self, cancelled: &Arc<AtomicBool>) -> bool {
+        Arc::ptr_eq(&self.0, cancelled)
+    }
+}
+
 impl Drop for GoogleSignIn {
     fn drop(&mut self) {
         self.0.store(true, Ordering::Relaxed);
@@ -196,7 +206,7 @@ impl BrowserWindow {
     }
 }
 
-fn open_for_sign_in(url: &str) -> Result<(), String> {
+pub(super) fn open_for_sign_in(url: &str) -> Result<(), String> {
     use std::process::{Command, Stdio};
     if let Some(browser) = std::env::var_os("SID_OAUTH_BROWSER") {
         return Command::new(browser)

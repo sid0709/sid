@@ -7,7 +7,11 @@ use std::time::Duration;
 use browser_core::{NavigationCommand, TabId};
 use engine_cef::{PageReply, PageRequest};
 use serde_json::Value;
-use sid_harness::{action::Kind, learn::Proposal, run::Question};
+pub(crate) use sid_harness::conduct::toolbox::DataAsk;
+use sid_harness::{
+    action::Kind,
+    mission::{Teller, Told},
+};
 
 use super::pictures;
 
@@ -28,67 +32,79 @@ pub(crate) enum Event {
     TabState(Sender<PageReply>),
     TabAction(Kind, Sender<PageReply>),
     OpenResearch(Vec<String>, Sender<PageReply>),
+    /// A request on the page of a site the run's skills reach, kept out of sight (`site_pages.rs`):
+    /// the site's origin, the address on it to open first, and the request.
+    SitePage((String, String), PageRequest, Sender<PageReply>),
     ResearchPage(usize, PageRequest, Sender<PageReply>),
     CloseResearch,
     CursorWorld(i64),
-    Progress(String),
-    /// What the run is held up by, as the header shows it while it lasts; none when the wait is over.
-    Status(Option<String>),
-    Resources(Vec<sid_harness::resource::ResourceEvent>),
-    Plan(sid_harness::milestones::Milestones),
-    Action(String),
-    Question(Question),
-    Paused(String),
-    /// The run has nothing else left to do, and waits for the answer to this question.
-    Awaiting(String),
-    /// The wait for the person is over, and the run goes on.
-    Resumed,
-    /// Answers the run typed that the vault does not have, which the person may keep.
-    Proposals(Vec<Proposal>),
-    /// A yes-or-no question about the person that the run stopped on.
-    Fact(String),
+    /// What the run tells the person (docs/agent-core.md §3.8): the window records it as a change
+    /// of the chat's mission.
+    Told(Told),
     Finished(Result<String, String>),
-    Picture(pictures::Picture),
-    /// A line of what the run is doing, such as what it understood of the request.
-    Note(Note),
-    /// The answer a web search drafted, while it is checked on its page.
-    Draft(DraftNote),
+    /// The image of a picture the run made, decoded on the run's thread, ahead of the `Told`
+    /// that names its file.
+    Shown(pictures::Picture),
+    /// The run's tab as its last look saw it, made small on the run's thread: Full Agent's
+    /// mission card shows it. No change of the mission.
+    Preview(std::sync::Arc<gpui::RenderImage>),
     TabChanged,
     TabPreload(TabId, String),
     ResearchPreload(Vec<(TabId, String)>),
     Observed,
 }
 
-/// What a run's tool asks of the browser's own data.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum DataAsk {
-    /// The visits whose title or address hold all these words (the latest when there are none),
-    /// the newest first.
-    History(String),
-    /// The bookmarks whose title, address or folder hold all these words (all when none).
-    Bookmarks(String),
-    /// Bookmarks a web page.
-    AddBookmark { title: String, url: String },
+impl Event {
+    /// The event's name, for a line of the diagnostics log. Every kind is named here with no
+    /// catch-all, so whoever adds one is told by the compiler to name it, and to see who shows it.
+    pub(crate) fn name(&self) -> &'static str {
+        match self {
+            Self::Page(..) => "page",
+            Self::SessionFetch(..) => "session_fetch",
+            Self::SessionLogin(..) => "session_login",
+            Self::Navigate(..) => "navigate",
+            Self::Tabs(..) => "tabs",
+            Self::BrowserData(..) => "browser_data",
+            Self::TabState(..) => "tab_state",
+            Self::TabAction(..) => "tab_action",
+            Self::OpenResearch(..) => "open_research",
+            Self::SitePage(..) => "site_page",
+            Self::ResearchPage(..) => "research_page",
+            Self::CloseResearch => "close_research",
+            Self::CursorWorld(..) => "cursor_world",
+            Self::Told(told) => told.name(),
+            Self::Finished(..) => "finished",
+            Self::Shown(..) => "shown",
+            Self::Preview(..) => "preview",
+            Self::TabChanged => "tab_changed",
+            Self::TabPreload(..) => "tab_preload",
+            Self::ResearchPreload(..) => "research_preload",
+            Self::Observed => "observed",
+        }
+    }
 }
 
-pub(crate) struct Note {
-    pub text: String,
-    pub detail: String,
-}
-
-pub(crate) enum DraftNote {
-    /// The answer as the search is still writing it.
-    Writing(String),
-    /// What was shown as it was written is taken back.
-    Withdrawn,
-    /// The answer the search found, being checked on its page.
-    Checking {
-        answer: String,
-        url: String,
-        title: String,
-    },
-    /// The browser run ended; `checked` when the page confirmed the draft.
-    Settled { checked: bool },
+/// Where the run's parts that the harness runs (its web search, its watched model calls) tell
+/// the window what they do: as `Event::Told`, on the run's channel.
+pub(crate) fn teller(events: &Sender<Event>) -> Teller {
+    let events = events.clone();
+    Teller::new(move |told| {
+        // A picture is shown from its file: its image is decoded here, on the run's thread, and
+        // goes ahead of what names it. One that does not decode is not shown.
+        if let Told::Picture(path) = &told {
+            let Some(image) = std::fs::read(path)
+                .ok()
+                .and_then(|bytes| pictures::shown(&bytes))
+            else {
+                return;
+            };
+            let _ = events.send(Event::Shown(pictures::Picture {
+                image,
+                path: path.clone(),
+            }));
+        }
+        let _ = events.send(Event::Told(told));
+    })
 }
 
 /// How long the sidebar is given to say what the run's tab shows (`Event::TabState`): it answers from its own tab strip, at once.

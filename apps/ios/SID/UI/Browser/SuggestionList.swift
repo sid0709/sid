@@ -12,6 +12,8 @@ struct SuggestionList: View {
     let onTab: (UInt64) -> Void
     let onSearch: (String) -> Void
     let onAnswer: (String) -> Void
+    /// Ask Sid about the page with the typed words.
+    let onAskSid: ((String) -> Void)?
     let onFill: ((String) -> Void)?
     /// What the two chips under an opened address do (`.chips`): copy it, share it.
     let onCopyAddress: (() -> Void)?
@@ -20,7 +22,8 @@ struct SuggestionList: View {
     init(
         rows: [SuggestionRow], onTyped: @escaping (String) -> Void, onPage: @escaping (String) -> Void,
         onTab: @escaping (UInt64) -> Void, onSearch: @escaping (String) -> Void, onAnswer: @escaping (String) -> Void,
-        onFill: ((String) -> Void)? = nil, onCopyAddress: (() -> Void)? = nil, onShare: (() -> Void)? = nil
+        onAskSid: ((String) -> Void)? = nil, onFill: ((String) -> Void)? = nil, onCopyAddress: (() -> Void)? = nil,
+        onShare: (() -> Void)? = nil
     ) {
         self.onCopyAddress = onCopyAddress
         self.onShare = onShare
@@ -30,6 +33,7 @@ struct SuggestionList: View {
         self.onTab = onTab
         self.onSearch = onSearch
         self.onAnswer = onAnswer
+        self.onAskSid = onAskSid
         self.onFill = onFill
     }
 
@@ -71,6 +75,10 @@ struct SuggestionList: View {
                 sub: opens ? t("common_open") : (engineName.isEmpty ? t("common_search") : t("sheets_suggest_search_with", engineName)),
                 best: best, description: t(opens ? "address_open_typed" : "address_search_typed", text),
                 onClick: { onTyped(text) }, onFill: fill(text))
+        case let .askSid(text):
+            SuggestionLine(
+                icon: "sparkles", title: text, query: query, sub: t("sid_ask_row"), best: best, accent: true,
+                description: t("sid_ask_row_spoken", text), onClick: { onAskSid?(text) })
         case let .answer(sum, result):
             AnswerSuggestion(sum: sum, result: result) { onAnswer(result) }
         case let .page(title, host, address, bookmark):

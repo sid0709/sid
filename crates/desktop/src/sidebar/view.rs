@@ -9,10 +9,11 @@ use crate::{
     window::BrowserWindow,
 };
 
+pub(super) mod choice;
 mod parts;
 
 use super::{
-    Command, Entry, Sidebar,
+    Entry, Sidebar,
     copy::copy_button,
     key_card::key_card,
     timer::{live_row, took_row},
@@ -421,15 +422,16 @@ impl Sidebar {
                     },
                 )));
             } else {
-                card = card.children(question.options.iter().enumerate().map(|(index, option)| {
-                    let id = id.clone();
-                    let text = option.clone();
-                    text_button(format!("{id}-{index}"), option.clone(), palette).on_click(
-                        cx.listener(move |browser, _, _, cx| {
-                            browser.answer_agent(&id, text.clone(), None, cx);
-                        }),
-                    )
-                }));
+                // The card both views draw: the run's answers, the one it recommends first, and the person's own words.
+                let typing = self.answering.as_deref() == Some(id.as_str());
+                flow = flow.child(
+                    palette
+                        .card()
+                        .px(px(10.))
+                        .py(px(8.))
+                        .child(choice::card(question, typing, palette, cx)),
+                );
+                continue;
             }
             flow = flow.child(card);
         }
@@ -444,7 +446,7 @@ impl Sidebar {
                     palette,
                 )
                 .on_click(cx.listener(|browser, _, _, cx| {
-                    browser.send_agent_command(Command::Continue, cx);
+                    browser.act_on_mission(sid_harness::mission::Intent::Continue, cx);
                 })),
             );
         }

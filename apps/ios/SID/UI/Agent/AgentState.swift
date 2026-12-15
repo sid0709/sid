@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// What the orb shows. One state, drawn the same everywhere (dock, hero, notifications).
@@ -39,10 +40,23 @@ func missionsFor(_ scene: AgScene) -> [AgMission] {
 }
 
 /// Everything the home shows and lets you touch. It only holds what the screens need to react to taps and drags;
-/// nothing here reaches the browser core or the agent harness. The little "behaviours" that make the demo feel alive
-/// are in AgentActions.swift.
+/// nothing here reaches the browser core or the agent harness, except in the live home (`hub`, AgentLive.swift), where
+/// the missions are the agent's. The little "behaviours" that make the demo feel alive are in AgentActions.swift.
+@MainActor
 final class AgentState: ObservableObject {
     let scene: AgScene
+    /// The agent behind the live home; none for the design's review screens.
+    let hub: AgentHub?
+    /// The live missions shown, newest first, and the Sid pane's card of each started here.
+    var liveIds: [String] = []
+    var liveCards: [String: Int] = [:]
+    /// The runs whose answer the Sid pane shows already, and the missions dropped from the home.
+    var answered: Set<String> = []
+    var dropped: Set<String> = []
+    var liveWatch: AnyCancellable?
+    var previewWatch: AnyCancellable?
+    /// Closes the home, back to the browser and the tab the agent works in.
+    var exit: (() -> Void)?
 
     @Published var nodes = AgData.nodes
     @Published var mems = AgData.mems
@@ -86,17 +100,26 @@ final class AgentState: ObservableObject {
     @Published var toastGen = 0
     var toastFn: (() -> Void)? = nil
 
-    init(scene: AgScene) {
+    init(scene: AgScene, hub: AgentHub? = nil) {
         self.scene = scene
-        thread = threadFor(scene)
-        missions = missionsFor(scene)
+        self.hub = hub
+        thread = hub == nil ? threadFor(scene) : [.note(LIVE_HELLO, chips: [])]
+        missions = hub == nil ? missionsFor(scene) : []
         pane = initialPane(scene)
         switch scene {
         case .msDone: msScroll = "fin"
         case .msSched: msScroll = "sched"
         default: msScroll = nil
         }
-        openScene()
+        if hub == nil {
+            openScene()
+        } else {
+            // The live home has no sample day, schedule or record.
+            today = []
+            sched = []
+            hist = []
+            startLive()
+        }
     }
 
     func toast(_ msg: String, sub: String = "", label: String? = nil, fn: (() -> Void)? = nil) {

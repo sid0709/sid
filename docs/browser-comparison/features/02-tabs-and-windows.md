@@ -297,7 +297,7 @@
 
 `tab.split`
 
-- **Sid** ✅ Yes: Split two pages side by side from the tab menu or ⋯ menu (equal width, no divider dragging) ([`crates/desktop/src/viewport/split.rs:20`](../../../crates/desktop/src/viewport/split.rs#L20))
+- **Sid** ✅ Yes: Split two pages side by side from the tab menu or ⋯ menu, or (since 1.32.0, 2026-12-11) by dragging a tab from the tab bar over the left or right 30% of the page, where a drop zone shows; the divider between the two pages drags, each side keeping at least a fifth. A tab dropped elsewhere over the page still tears off into a new window. A trackpad pinch on a page that is not zoomed, ⇧⌘\ or View > Show All Tabs opens a tab overview, a grid of the window's tabs (1.31.0). Drag and pinch: 2026-12-11, built, not run ([`crates/desktop/src/viewport/split.rs`](../../../crates/desktop/src/viewport/split.rs), [`crates/desktop/src/window/tab_drag/split.rs`](../../../crates/desktop/src/window/tab_drag/split.rs), [`crates/desktop/src/window/tab_overview.rs`](../../../crates/desktop/src/window/tab_overview.rs))
 - **sid-browser** ✅ Yes: ⌘\ Split View, 2 tabs side by side, pick a tab from the empty pane (`apps/macos/Sources/App/Browser/SplitView.swift:7@ff2938f8`)
 - **Chrome** ✅ Yes: Right-click link or tab > Split View (145, 2026-02). Adjust width; separate, close, or swap left and right from the icon next to the address bar ([9to5google.com](<https://9to5google.com/2026/02/19/chrome-split-view-pdf/>))
 - **Edge** ✅ Yes: ⋯ > Split screen or toolbar button. Two per tab, separate with 'Separate two tabs' ([explore.microsoft.com](<https://explore.microsoft.com/en-us/edge/features/split-screen>))

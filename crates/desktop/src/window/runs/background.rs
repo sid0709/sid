@@ -55,9 +55,11 @@ impl BackgroundRun {
             };
             changed = true;
             match event {
-                Event::Progress(step) | Event::Action(step) => self.step = step,
-                Event::Note(note) => self.step = note.text,
-                Event::Question(question) => {
+                Event::Told(Told::Progress(step)) | Event::Told(Told::Action(step)) => {
+                    self.step = step
+                }
+                Event::Told(Told::Note { text, .. }) => self.step = text,
+                Event::Told(Told::Question(question)) => {
                     if !self.questions.insert(question.id.clone()) {
                         continue;
                     }
@@ -68,10 +70,10 @@ impl BackgroundRun {
                             Decision::Question(question.id),
                         );
                     } else {
-                        let _ = self.run.send(Command::Skip(question.id));
+                        let _ = self.run.send(RunCommand::Skip { id: question.id });
                     }
                 }
-                Event::Paused(text) | Event::Awaiting(text) => {
+                Event::Told(Told::Paused(text)) | Event::Told(Told::Awaiting(text)) => {
                     if self.approval.is_none() {
                         return (Some(Ending::Failed(text)), true);
                     }

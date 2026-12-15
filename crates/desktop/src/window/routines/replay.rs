@@ -103,7 +103,6 @@ impl BrowserWindow {
                 if let Some(routine) = routine
                     && self.uses_ai()
                     && !self.sidebar.has_run()
-                    && self.full_run.is_none()
                     && self
                         .tabs
                         .active()

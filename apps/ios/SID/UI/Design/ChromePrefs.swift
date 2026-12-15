@@ -34,6 +34,16 @@ final class ChromePrefs: ObservableObject {
         didSet { defaults.set(sidButton, forKey: Keys.sidButton) }
     }
 
+    /// A shake of the device opens Sid with the summary of the page in front (`SidGestures.swift`).
+    @Published var sidShake: Bool {
+        didSet { defaults.set(sidShake, forKey: Keys.sidShake) }
+    }
+
+    /// A pinch in on a page at its smallest zoom opens Sid with the summary of the page (`SidGestures.swift`).
+    @Published var sidPinch: Bool {
+        didSet { defaults.set(sidPinch, forKey: Keys.sidPinch) }
+    }
+
     /// The "Ask Sid" card of the new tab page was closed.
     @Published var sidTipHidden: Bool {
         didSet { defaults.set(sidTipHidden, forKey: Keys.sidTipHidden) }
@@ -62,6 +72,8 @@ final class ChromePrefs: ObservableObject {
         static let gestureTipHidden = "chrome.gestureTipHidden"
         static let sidOn = "chrome.sidOn"
         static let sidButton = "chrome.sidButton"
+        static let sidShake = "chrome.sidShake"
+        static let sidPinch = "chrome.sidPinch"
         static let sidTipHidden = "chrome.sidTipHidden"
         static let haptics = "chrome.haptics"
         static let tabLayout = "chrome.tabLayout"
@@ -74,6 +86,8 @@ final class ChromePrefs: ObservableObject {
         gestureTipHidden = defaults.bool(forKey: Keys.gestureTipHidden)
         sidOn = defaults.object(forKey: Keys.sidOn) as? Bool ?? true
         sidButton = defaults.object(forKey: Keys.sidButton) as? Bool ?? true
+        sidShake = defaults.object(forKey: Keys.sidShake) as? Bool ?? true
+        sidPinch = defaults.object(forKey: Keys.sidPinch) as? Bool ?? true
         sidTipHidden = defaults.bool(forKey: Keys.sidTipHidden)
         haptics = defaults.object(forKey: Keys.haptics) as? Bool ?? true
         tabLayout = defaults.string(forKey: Keys.tabLayout).flatMap(TabLayout.init(rawValue:)) ?? .grid

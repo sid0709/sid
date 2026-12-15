@@ -6,3 +6,6 @@ pub(crate) use actions::{Action, Output};
 pub(crate) mod google;
 mod http;
 pub(crate) mod mcp;
+pub(crate) mod microsoft;
+pub(crate) mod profile_picture;
+pub(crate) mod sign_in;

@@ -14,6 +14,11 @@ Settings come from the environment (the self-hosted runner's .env file, or your 
     SID_CEF_DIST                  the codec-enabled CEF with Sid's engine patches (a folder)
     SID_UPDATE_SIGNING_KEY_FILE   the Ed25519 PEM that signs SHA256SUMS (default ~/keys/sid-update-signing-key.pem)
     SID_SERVER_URL                optional: the account server the build offers by default
+    SID_GOOGLE_CLIENT_ID          optional, both or neither: the Google "Desktop app" OAuth client built into the app for
+    SID_GOOGLE_CLIENT_SECRET      Gmail and Calendar (without it, a Sid opened from Finder cannot connect them)
+    SID_SIGNIN_MICROSOFT_CLIENT_ID  optional: Sid's Microsoft Entra app registration, for Continue with Microsoft
+    SID_PROVISIONING_PROFILE      optional: the Developer ID provisioning profile that grants the browser passkey
+                                  entitlement (packaging/macos/passkeys.py, docs/passkeys.md)
     SID_RELEASES_REPO             optional: where releases go (default sid0709/sid-releases)
     SID_RELEASES_TOKEN            optional: a GitHub token that may write to that repository and nothing else (a fine-grained
                                   token); without it `gh` uses the account this Mac is signed in to
@@ -23,7 +28,6 @@ docs/release-runner.md says how the GitHub Actions runner on this Mac uses it. d
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import platform
@@ -36,13 +40,22 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
+sys.path.insert(0, str(ROOT / "packaging/macos"))
+import passkeys  # noqa: E402
 import sign_release  # noqa: E402
 import third_party  # noqa: E402
+from release_files import (  # noqa: E402
+    folder_names,
+    parse_checksums,
+    sha256,
+    signature_problems,
+    tor_binary,
+)
 
 DEFAULT_REPO = "sid0709/sid-releases"
 DEFAULT_KEY = "~/keys/sid-update-signing-key.pem"
@@ -92,6 +105,11 @@ class Config:
     cef_dist: str
     key: Path
     server_url: str = ""
+    google_id: str = ""
+    google_secret: str = field(default="", repr=False)
+    signin_id: str = ""
+    signin_secret: str = field(default="", repr=False)
+    microsoft_id: str = ""
     repo: str = DEFAULT_REPO
     token: str = ""
 
@@ -115,6 +133,11 @@ def config_from_env(env=None):
         cef_dist=cef,
         key=Path(env.get("SID_UPDATE_SIGNING_KEY_FILE", "").strip() or DEFAULT_KEY).expanduser(),
         server_url=env.get("SID_SERVER_URL", "").strip(),
+        google_id=env.get("SID_GOOGLE_CLIENT_ID", "").strip(),
+        google_secret=env.get("SID_GOOGLE_CLIENT_SECRET", "").strip(),
+        signin_id=env.get("SID_SIGNIN_GOOGLE_CLIENT_ID", "").strip(),
+        signin_secret=env.get("SID_SIGNIN_GOOGLE_CLIENT_SECRET", "").strip(),
+        microsoft_id=env.get("SID_SIGNIN_MICROSOFT_CLIENT_ID", "").strip(),
         repo=env.get("SID_RELEASES_REPO", "").strip() or DEFAULT_REPO,
         token=env.get("SID_RELEASES_TOKEN", "").strip(),
     )
@@ -181,6 +204,27 @@ def tool_problems(config):
         problems.append(str(stop))
     if not re.match(r"https?://", config.cef_dist) and not Path(config.cef_dist).is_dir():
         problems.append(f"SID_CEF_DIST is not a folder: {config.cef_dist}")
+    try:
+        profile = passkeys.from_env(os.environ, config.identity)
+        say(passkeys.describe(profile))
+        problems += passkeys.certificate_problems(profile, passkeys.identity_fingerprints(config.identity, found))
+    except passkeys.PasskeyError as error:
+        problems.append(str(error))
+    return problems + client_problems(config)
+
+
+def client_problems(config):
+    """Each Google client is built in whole or not at all; says which are."""
+    problems = []
+    if bool(config.google_id) != bool(config.google_secret):
+        problems.append("set both SID_GOOGLE_CLIENT_ID and SID_GOOGLE_CLIENT_SECRET, or neither")
+    else:
+        say("Google client: " + ("built in" if config.google_id else "not set, so this build cannot connect Gmail or Calendar"))
+    if bool(config.signin_id) != bool(config.signin_secret):
+        problems.append("set both SID_SIGNIN_GOOGLE_CLIENT_ID and SID_SIGNIN_GOOGLE_CLIENT_SECRET, or neither")
+    else:
+        say("Google sign-in client: " + ("built in" if config.signin_id else "not set, so this build signs in with a password only"))
+    say("Microsoft sign-in client: " + ("built in" if config.microsoft_id else "not set, so this build has no Continue with Microsoft"))
     return problems
 
 
@@ -201,11 +245,8 @@ def dist_dir(version):
     return Path(meta["target_directory"]) / "dist" / version
 
 
-def build(config):
-    version = workspace_version()
-    dist = dist_dir(version)
-    shutil.rmtree(dist, ignore_errors=True)  # no stale file may end up in the checksums
-    public = sign_release.public_key_b64(sign_release.find_openssl(), config.key)
+def build_env(config, public):
+    """The environment packaging/build.py, and so the compiler, runs in."""
     env = dict(os.environ, SID_SIGN_IDENTITY=config.identity, SID_NOTARY_PROFILE=config.notary_profile,
                SID_UPDATE_PUBLIC_KEY=public, SID_CEF_DIST=config.cef_dist)
     env.pop("SID_SIGNING_LENIENT", None)  # a half-set signing setup must stop the build, not warn
@@ -214,6 +255,26 @@ def build(config):
         env["SID_SERVER_URL"] = config.server_url
     else:
         env.pop("SID_SERVER_URL", None)
+    # Compiled into the app whole or not at all: Gmail and Calendar (crates/desktop/src/services/google.rs), and Sid
+    # account sign-in (crates/desktop/src/services/google/identity.rs, and microsoft.rs, whose client has no secret).
+    for client in (
+        {"SID_GOOGLE_CLIENT_ID": config.google_id, "SID_GOOGLE_CLIENT_SECRET": config.google_secret},
+        {"SID_SIGNIN_GOOGLE_CLIENT_ID": config.signin_id, "SID_SIGNIN_GOOGLE_CLIENT_SECRET": config.signin_secret},
+        {"SID_SIGNIN_MICROSOFT_CLIENT_ID": config.microsoft_id},
+    ):
+        for name in client:
+            env.pop(name, None)
+        if all(client.values()):
+            env.update(client)
+    return env
+
+
+def build(config):
+    version = workspace_version()
+    dist = dist_dir(version)
+    shutil.rmtree(dist, ignore_errors=True)  # no stale file may end up in the checksums
+    public = sign_release.public_key_b64(sign_release.find_openssl(), config.key)
+    env = build_env(config, public)
     say(f"Building Sid {version}: compile, sign, Apple's notarization, packaging (this takes a long time)")
     run([sys.executable, ROOT / "packaging/build.py"], env=env, capture=False)
     run([sys.executable, ROOT / "packaging/sign_release.py", "sign", dist, "--key", config.key, "--public-key", public],
@@ -222,47 +283,6 @@ def build(config):
 
 
 # ---- Verify -------------------------------------------------------------------------------------------------------
-
-def sha256(path):
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as file:
-        for chunk in iter(lambda: file.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def parse_checksums(text):
-    """{file name: digest} from the lines of SHA256SUMS."""
-    sums = {}
-    for line in text.splitlines():
-        if line.strip():
-            digest, _, name = line.partition("  ")
-            sums[name.strip()] = digest.strip()
-    return sums
-
-
-def signature_problems(description, team_id):
-    """What is wrong with `codesign -dvv` output for a release: not Developer ID, wrong team, no hardened runtime."""
-    problems = []
-    if "Signature=adhoc" in description or "Authority=Developer ID Application" not in description:
-        problems.append("the app is not signed with a Developer ID Application certificate")
-    if team_id and f"TeamIdentifier={team_id}" not in description:
-        problems.append(f"the team is not {team_id}")
-    if "(runtime)" not in description:
-        problems.append("the hardened runtime is off (notarization needs it)")
-    return problems
-
-
-def tor_binary(app):
-    """The Tor executable built into the app (Contents/Resources/tor/<version>/tor/tor), or None."""
-    found = sorted(Path(app).glob("Contents/Resources/tor/*/tor/tor"))
-    return found[0] if found and os.access(found[0], os.X_OK) else None
-
-
-def folder_names(dist):
-    """The files in the release folder (the .DS_Store that Finder leaves when someone looks inside does not count)."""
-    return sorted(path.name for path in dist.iterdir() if path.name != ".DS_Store") if dist.is_dir() else []
-
 
 def verify(config):
     """Runs every check, prints one line each, and returns the names of the ones that failed."""
@@ -306,6 +326,13 @@ def verify(config):
         with (app / "Contents/Info.plist").open("rb") as file:
             result(f"the app says it is {version}", plistlib.load(file).get("CFBundleShortVersionString") == version)
         result("Tor is built into the app", tor_binary(app) is not None, "nothing under Contents/Resources/tor")
+        with (app / "Contents/Info.plist").open("rb") as file:
+            result("the app says why it uses Bluetooth (passkeys on a phone)",
+                   "NSBluetoothAlwaysUsageDescription" in plistlib.load(file))
+        if os.environ.get("SID_PROVISIONING_PROFILE", "").strip():
+            carried = passkeys.signed_entitlements(app, lambda command: run(command, check=False).stdout)
+            result("the app carries the passkey entitlement and its profile",
+                   carried.get(passkeys.PASSKEY) is True and (app / passkeys.EMBEDDED).is_file())
         symbols = run(["nm", "-gU", app / FRAMEWORK], check=False).stdout.count("sid_engine")
         result("the engine is Sid's patched CEF, not the stock one", symbols > 0, "no sid_engine symbols")
     return failed

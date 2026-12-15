@@ -22,6 +22,14 @@ impl BrowserWindow {
             match operation {
                 Operation::Account(command) => self.run_account_command(command),
                 Operation::AccountShowRecovery => self.show_recovery_key(window, cx),
+                Operation::AccountGoogle {
+                    purpose,
+                    provider,
+                    server,
+                    device_name,
+                } => self.account_google(purpose, provider, server, device_name, window, cx),
+                Operation::AccountJoinApprove(id) => self.approve_join_again(&id, window, cx),
+                Operation::AccountDeletionConfirm => self.prompt_deletion(window, cx),
                 Operation::AccountSyncNow => self.sync_profile(true, window, cx),
                 Operation::AccountReceivedTab(id, open) => {
                     self.act_on_received_tab(&id, open, window, cx)
@@ -31,6 +39,9 @@ impl BrowserWindow {
                 }
                 Operation::AccountSyncChoice(collection, on) => {
                     self.set_account_sync(collection, on)
+                }
+                Operation::AccountSyncEverything(everything) => {
+                    self.set_account_sync_everything(everything)
                 }
                 Operation::Transfer(transfer) => self.transfer_profile(transfer, window, cx),
                 Operation::ImportAgentFile { skill } => self.import_agent_file(skill, window, cx),

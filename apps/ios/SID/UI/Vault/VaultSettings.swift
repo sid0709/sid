@@ -34,6 +34,7 @@ private struct VaultSettingsContent: View {
                     onClick: { open { showAddresses = true } })
                 SettingsRow(
                     title: t("ios_vault_cards"), summary: summary(.card), icon: "card", onClick: { open { showCards = true } })
+                SettingsRow(title: t("ios_passkeys_title"), summary: PasskeyNotice.summary, icon: "key")
             }
             SettingsNote(t("ios_vault_settings_note"))
         }

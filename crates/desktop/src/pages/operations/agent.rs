@@ -38,11 +38,9 @@ impl PageSnapshot {
                 {
                     return false;
                 }
-                if enabled {
-                    agent.skills.insert(name.into());
-                } else {
-                    agent.skills.remove(name);
-                }
+                let by_default = sid_harness::skill::built_in(name).is_some()
+                    && crate::sidebar::agent::on_by_default(name);
+                agent.set_skill(name, enabled, by_default);
             }
             "agent-share-vault" if !self.guest => {
                 let Some(enabled) = toggle(value) else {

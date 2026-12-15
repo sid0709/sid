@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct SIDApp: App {
+    @UIApplicationDelegateAdaptor(SidAppDelegate.self) private var appDelegate
     @StateObject private var store = BrowserStore()
     @Environment(\.scenePhase) private var phase
 

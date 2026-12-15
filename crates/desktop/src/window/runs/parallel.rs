@@ -10,14 +10,14 @@ impl BrowserWindow {
     }
 
     pub(in crate::window) fn foreground_run_owns(&self, tab: TabId) -> bool {
-        self.sidebar.owns_tab(tab) || self.full_run.as_ref().is_some_and(|run| run.owns(tab))
+        self.sidebar.owns_tab(tab)
     }
 
     pub(super) fn run_slots_in_use(&self) -> usize {
         in_use(
             self.runs.active.len(),
             self.runs.scheduled.len(),
-            self.sidebar.tasks_on() + usize::from(self.full_run.is_some()),
+            self.sidebar.tasks_on(),
         )
     }
 
@@ -229,7 +229,7 @@ impl BrowserWindow {
                     let _ = reply.send(allow);
                 }
                 Decision::Question(id) => {
-                    let _ = task.run.send(Command::Answer {
+                    let _ = task.run.send(RunCommand::Answer {
                         id,
                         text: if allow { "Yes" } else { "No" }.into(),
                         allow: Some(allow),

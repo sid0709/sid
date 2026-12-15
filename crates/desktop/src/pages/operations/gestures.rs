@@ -14,6 +14,12 @@ impl PageSnapshot {
                 };
                 gestures.enabled = enabled;
             }
+            "peek-links" => {
+                let Some(enabled) = super::toggle(field("value")) else {
+                    return false;
+                };
+                gestures.peek_links = enabled;
+            }
             "gestures-threshold" => {
                 let Ok(pixels) = field("value").parse::<u16>() else {
                     return false;
@@ -91,6 +97,17 @@ mod tests {
         assert_eq!(snap.preferences.gestures.action("DR"), GestureAction::None);
         assert!(snap.change_gestures("gestures-enabled", form(&[("value", "off")])));
         assert!(!snap.preferences.gestures.enabled);
+    }
+
+    #[test]
+    fn holding_a_link_to_preview_it_is_turned_off_and_on() {
+        let mut snap = snapshot();
+        assert!(snap.preferences.gestures.peek_links);
+        assert!(snap.change_gestures("peek-links", form(&[("value", "off")])));
+        assert!(!snap.preferences.gestures.peek_links);
+        assert!(snap.change_gestures("peek-links", form(&[("value", "on")])));
+        assert!(snap.preferences.gestures.peek_links);
+        assert!(!snap.change_gestures("peek-links", form(&[("value", "soon")])));
     }
 
     #[test]

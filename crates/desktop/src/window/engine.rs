@@ -33,7 +33,12 @@ impl BrowserWindow {
             return false;
         }
         self.apply_internal_pages(window, cx);
+        self.front_carried(window, cx);
         self.watch_account(cx);
+        self.watch_account_google_tab();
+        self.watch_account_picture(cx);
+        self.ask_sync_if_due(window, cx);
+        self.poll_join_prompts(window, cx);
         self.poll_received_tab(window, cx);
         self.sync_agent_settings(window, cx);
         self.answer_vault_pages(window, cx);
@@ -80,7 +85,7 @@ impl BrowserWindow {
             }
         }
         self.follow_downloads(window, cx);
-        if self.full_run.is_some() || self.sidebar.any_task() || self.runs.has_background() {
+        if self.sidebar.any_task() || self.runs.has_background() {
             let _ = self.engine.take_completed_downloads();
         } else if window.is_window_active() && !self.full_agent {
             let (show, files) = self.engine.take_completed_downloads();
@@ -105,6 +110,10 @@ impl BrowserWindow {
         for event in self.engine.take_events() {
             // A web app's window sends the links that leave the app to the browser.
             let Some(event) = self.web_app_event(event, cx) else {
+                continue;
+            };
+            // What a link's preview tells is the preview's.
+            let Some(event) = self.link_preview_event(event, window, cx) else {
                 continue;
             };
             match event {
@@ -141,12 +150,7 @@ impl BrowserWindow {
                         || self.scheduled_popup(source, None, &address)
                     {
                         // A background run's page opened it: handled there.
-                    } else if self.sidebar.follows_popup(source)
-                        || self
-                            .full_run
-                            .as_ref()
-                            .is_some_and(|run| run.follows_popup(source))
-                    {
+                    } else if self.sidebar.follows_popup(source) {
                         // A run's page, in front or out of sight, goes there itself.
                         self.engine
                             .command(source, NavigationCommand::Load(address));
@@ -183,9 +187,6 @@ impl BrowserWindow {
                 EngineEvent::LoadFailed(id, reason) => {
                     self.sidebar.report_load_failure(id, &reason);
                     self.runs.load_failed(id, &reason);
-                    if let Some(run) = &mut self.full_run {
-                        run.report_load_failure(id, &reason);
-                    }
                 }
                 EngineEvent::Blocked { tab, address } => {
                     self.engine.command(
@@ -212,6 +213,7 @@ impl BrowserWindow {
                 }
                 EngineEvent::Closed(id) => {
                     self.forget_gestures(id);
+                    self.forget_tab_overview(id);
                     self.history_text_tasks.remove(&id);
                     self.favicons.remove(id, window);
                     self.forget_translation(id);
@@ -219,7 +221,7 @@ impl BrowserWindow {
                     self.forget_https_fallback(id, None);
                     self.forget_fill_offer(id, None);
                     self.media_tabs.remove(&id);
-                    self.forget_link_preview(id);
+                    self.forget_link_preview(id, window);
                     self.discard_tab_preview(id, window);
                     if self.change_tabs(|tabs| tabs.close(id)) {
                         self.ensure_tab(window, cx);
@@ -286,22 +288,44 @@ impl BrowserWindow {
         self.poll_gestures(window, cx);
         self.close_panel_for_page_press(window, cx);
         self.check_private_lock(cx);
-        let hide_primary = self.full_agent
+        self.poll_tab_overview(window, cx);
+        // The browser window in front says which keys ask Sid from any app, whether Sid's own
+        // window or its page has the keyboard.
+        if !self.kind.is_private() {
+            let keys = if self.uses_ai() {
+                self.profile.preferences.ask_anywhere
+            } else {
+                browser_core::AskAnywhere::Off
+            };
+            crate::app::ask_anywhere::want(keys, Window::window_handle(window), cx);
+        }
+        // A link's preview over the page is shown in place of the pages behind it.
+        let previewing = self.show_link_preview(window, cx);
+        let hide_primary = previewing
+            || self.out_of_sight
+            || self.full_agent
+            || self.tab_overview.is_open()
             || self.private_lock.locked()
             || self.shows_start_page()
             || self.shows_renderer_exit_page();
         let shown = [
-            self.tabs
-                .active()
-                .filter(|_| !hide_primary)
-                .map(|tab| tab.id),
+            if previewing {
+                self.link_preview_page().map(|(page, _)| page)
+            } else {
+                self.tabs
+                    .active()
+                    .filter(|_| !hide_primary)
+                    .map(|tab| tab.id)
+            },
             self.visible_split_partner()
-                .filter(|_| !self.private_lock.locked()),
+                .filter(|_| !self.private_lock.locked() && !previewing && !self.out_of_sight),
         ];
         self.park_scheduled(window, &shown);
         self.park_parallel_runs(window, &shown);
         self.park_agent_runs(window, &shown);
-        if hide_primary {
+        if previewing {
+            // The preview's page is the page in front (`show_link_preview`).
+        } else if hide_primary {
             if self.engine.has_active_page() {
                 self.engine.focus(false);
                 self.engine.hide_active();
@@ -333,33 +357,22 @@ impl BrowserWindow {
         self.sync_split(window);
         self.sync_devtools(window, cx);
         // An extension's side panel goes over the column the last layout drew for it.
-        let panel = self
-            .viewport
-            .extension_panel_bounds()
-            .filter(|_| !self.private_lock.locked() && !self.full_agent);
+        let panel = self.viewport.extension_panel_bounds().filter(|_| {
+            !self.private_lock.locked() && !self.full_agent && !self.tab_overview.is_open()
+        });
         self.engine.place_extension_panel(panel);
-        if let Some(error) = self.park_full_run(window, &shown) {
-            self.finish_full_agent(Err(error), window, cx);
-        }
         // The pages of runs that are not in front keep painting out of sight; a page that is
         // shown again left the background when it was shown.
-        let full = self.full_run.as_ref().map(|run| run.tab);
         let agent_pages = self.sidebar.run_pages();
         let runs = &self.runs;
-        self.engine.retain_background(|tab| {
-            Some(tab) == full || runs.owns(tab) || agent_pages.contains(&tab)
-        });
+        self.engine
+            .retain_background(|tab| runs.owns(tab) || agent_pages.contains(&tab));
         let performance = &self.profile.preferences.performance;
         self.engine
             .pause_idle_tabs(performance.pause_after_minutes, |id, address| {
                 runs.owns(id)
                     || self.sidebar.owns_tab(id)
                     || self.sidebar.research_owns(id)
-                    || self.full_run.as_ref().is_some_and(|run| run.owns(id))
-                    || self
-                        .full_run
-                        .as_ref()
-                        .is_some_and(|run| run.research_owns(id))
                     || self
                         .tabs
                         .iter()
@@ -370,10 +383,11 @@ impl BrowserWindow {
             });
         self.retire_tabs(window, cx);
         self.checkpoint_session();
-        self.poll_full_agent(window, cx);
         self.poll_scheduled(window, cx);
         self.poll_parallel_runs(cx);
+        // The panel's chats, the Full Agent's mission among them, are heard in one place.
         self.poll_agent(window, cx);
+        self.sync_full_mission(window, cx);
         if self.sidebar.tick() {
             cx.notify();
         }
@@ -443,6 +457,8 @@ impl BrowserWindow {
                 PageEvent::Gesture { phase, far, points } => {
                     self.gesture_event(tab, &phase, far, &points, gpui_window, cx)
                 }
+                PageEvent::Peek { address } => self.peek_link(tab, address, gpui_window, cx),
+                PageEvent::Zoom { zoomed } => self.page_zoomed(tab, zoomed),
             }
         }
         // The media button goes when the last page with media does; its menu goes with it.

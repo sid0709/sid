@@ -1,6 +1,6 @@
-//! The pages of the agent's runs that are not in front. A run of an agent panel chat, or the Full
-//! Agent's mission, goes on in its own tab whatever tab the person looks at. Its page is parked out
-//! of the window, where it is still laid out and painted, until it is shown again.
+//! The pages of the agent's runs that are not in front. A run of an agent panel chat, the Full
+//! Agent's mission among them, goes on in its own tab whatever tab the person looks at. Its page is
+//! parked out of the window, where it is still laid out and painted, until it is shown again.
 
 use browser_core::{NEW_TAB, TabId};
 use engine_cef::Viewport;
@@ -65,29 +65,5 @@ impl BrowserWindow {
                 );
             }
         }
-    }
-
-    /// Parks the Full Agent mission's page when it is not shown: behind the Full Agent, or while
-    /// the person is in another tab. What went wrong, when it could not be.
-    pub(super) fn park_full_run(
-        &mut self,
-        window: &Window,
-        shown: &[Option<TabId>],
-    ) -> Option<String> {
-        let id = self
-            .full_run
-            .as_ref()
-            .map(|run| run.tab)
-            .filter(|tab| !shown.contains(&Some(*tab)))?;
-        let address = self.tabs.iter().find(|tab| tab.id == id)?.address.clone();
-        if address == NEW_TAB && !self.engine.has_page(id) {
-            return None;
-        }
-        let parent = HasWindowHandle::window_handle(window).ok()?;
-        let viewport = self.parking_viewport(window);
-        self.engine
-            .prepare_background(id, &address, parent, viewport)
-            .err()
-            .map(|error| error.to_string())
     }
 }

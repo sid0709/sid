@@ -1,6 +1,5 @@
+mod cards;
 mod questions;
-
-use std::collections::VecDeque;
 
 use gpui::{Context, EventEmitter};
 
@@ -9,9 +8,10 @@ use crate::{data::ResultKind, logic, model::*};
 
 #[derive(Clone)]
 pub enum LiveRequest {
+    /// A new mission. What earlier missions said is the app's to keep, in the thread of the
+    /// mission's chat: the view sends only the request.
     Start {
         goal: String,
-        conversation: String,
     },
     Message(String),
     Answer {
@@ -21,6 +21,8 @@ pub enum LiveRequest {
     },
     Continue,
     Stop,
+    /// Show the mission's tab in the browser, where its run goes on.
+    OpenTab,
     /// An answer to a question for a detail of the person's, which the app keeps in their vault.
     /// The question stays until the app says it was kept (`message` names its card).
     Detail {
@@ -62,14 +64,16 @@ pub enum LiveQuestionKind {
 pub struct LiveQuestion {
     pub id: String,
     pub text: String,
-    pub choices: Vec<String>,
+    /// The answers it offers, the one the run recommends among them.
+    pub choices: Vec<crate::CardChoice>,
+    /// Why the run asks, or why it recommends the answer it does.
+    pub why: String,
     pub kind: LiveQuestionKind,
 }
 
 #[derive(Default)]
 pub(super) struct Live {
     active: Option<LiveMission>,
-    history: VecDeque<String>,
     /// The answers offered to be kept, by the card of each: its title and its words.
     offers: Vec<(usize, String, String)>,
 }
@@ -78,6 +82,8 @@ struct LiveMission {
     id: usize,
     questions: Vec<(usize, LiveQuestion)>,
     handoff: Option<usize>,
+    /// The card whose answer the person types in the prompt, after its row for their own words.
+    answering: Option<usize>,
 }
 
 impl EventEmitter<LiveRequest> for AgentHome {}
@@ -89,6 +95,21 @@ impl AgentHome {
             .active
             .as_ref()
             .map(|mission| mission.id)
+    }
+
+    /// The live mission's tab as its run saw it at its last look, for the mission's card.
+    pub fn live_preview(
+        &mut self,
+        picture: std::sync::Arc<gpui::RenderImage>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = self.live_mission_id() else {
+            return;
+        };
+        if let Some(mission) = self.missions.iter_mut().find(|mission| mission.id == id) {
+            mission.preview = Some(picture);
+            cx.notify();
+        }
     }
 
     pub(crate) fn live_running(&self) -> bool {
@@ -113,7 +134,17 @@ impl AgentHome {
             return;
         };
         if let Some(mission) = &live.active {
-            if let Some((message, question)) = mission.questions.first() {
+            // The card the person chose to answer in their own words, else the first that asks.
+            let asked = mission
+                .answering
+                .and_then(|card| {
+                    mission
+                        .questions
+                        .iter()
+                        .find(|(message, _)| *message == card)
+                })
+                .or_else(|| mission.questions.first());
+            if let Some((message, question)) = asked {
                 match question.kind {
                     LiveQuestionKind::Reply
                     | LiveQuestionKind::Detail { .. }
@@ -131,8 +162,6 @@ impl AgentHome {
             return;
         }
 
-        let conversation = live.history.iter().cloned().collect::<Vec<_>>().join("\n");
-        self.remember_live("Person", &text);
         self.cues.clear();
         self.pulses.clear();
         self.hovered_node = None;
@@ -170,6 +199,7 @@ impl AgentHome {
                 id: mission,
                 questions: Vec::new(),
                 handoff: None,
+                answering: None,
             });
         }
         let id = self.fresh_id();
@@ -195,10 +225,7 @@ impl AgentHome {
             "Analyzing".into(),
             " · getting started".into(),
         );
-        cx.emit(LiveRequest::Start {
-            goal: text,
-            conversation,
-        });
+        cx.emit(LiveRequest::Start { goal: text });
         cx.notify();
     }
 
@@ -273,7 +300,6 @@ impl AgentHome {
         }
         self.busy = false;
         if complete {
-            self.remember_live("Sid", &text);
             self.set_sid(SidClip::Done, "Mission complete".into(), String::new());
             self.cue_sid(2200.0, SidClip::Idle, "Idle", " · ready when you are");
         } else {
@@ -293,18 +319,6 @@ impl AgentHome {
             None,
         );
         cx.notify();
-    }
-
-    fn remember_live(&mut self, role: &str, text: &str) {
-        if let Some(live) = &mut self.live {
-            live.history.push_back(format!(
-                "{role}: {}",
-                text.chars().take(2000).collect::<String>()
-            ));
-            if live.history.len() > 8 {
-                live.history.pop_front();
-            }
-        }
     }
 
     fn record_step(&mut self, text: String) -> bool {

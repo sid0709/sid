@@ -130,6 +130,18 @@ impl BrowserWindow {
         }
     }
 
+    /// The picture the previews keep of a tab's page as it shows now, for the tab overview.
+    pub(super) fn overview_picture(&self, tab: &browser_core::Tab) -> Option<Arc<RenderImage>> {
+        if !self.profile.preferences.tab_previews.images {
+            return None;
+        }
+        self.tab_previews
+            .captures
+            .iter()
+            .find(|(id, shown, _)| *id == tab.id && *shown == tab.address)
+            .map(|(_, _, image)| image.clone())
+    }
+
     pub(super) fn tab_preview(&self) -> Option<Preview> {
         let (tab, anchor, memory) = self.tab_previews.card?;
         if self.popup.is_some()

@@ -1,3 +1,4 @@
+mod choice;
 mod message;
 
 use message::render_message;
