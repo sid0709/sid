@@ -43,6 +43,14 @@ fn each_line_offers_what_its_section_and_source_are_for() {
         Some(NOW - 5 * MINUTE),
     );
     assert_eq!(words(&asked), ["Open"]);
+    let taken = item(
+        Section::NeedsYou,
+        mission(),
+        Kind::TakenOver,
+        Some(NOW - MINUTE),
+    );
+    assert_eq!(words(&taken), ["Give back", "Open"]);
+    assert_eq!(meta(&taken, NOW, seoul()), "You took the tab 1 min ago");
     let approval = item(
         Section::NeedsYou,
         Source::Approval {

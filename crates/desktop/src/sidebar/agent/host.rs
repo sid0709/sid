@@ -5,7 +5,10 @@
 
 use std::sync::{Arc, atomic::AtomicBool, mpsc::Sender};
 
-use sid_harness::conduct::{RunBrowser, RunHost};
+use sid_harness::{
+    browse::Hand,
+    conduct::{RunBrowser, RunHost},
+};
 
 use super::{
     Event,
@@ -22,6 +25,8 @@ pub(super) struct TabHost {
     pub kit: Kit,
     /// What holds a scheduled run's browser to its sites, and asks the owner first.
     pub gate: Option<Gate>,
+    /// The person's hand on the run's tab; a scheduled run's is never taken.
+    pub hand: Option<Hand>,
 }
 
 impl RunHost for TabHost {
@@ -40,6 +45,7 @@ impl RunHost for TabHost {
                 self.events.clone(),
                 self.cancelled.clone(),
                 self.gate.clone(),
+                self.hand.clone(),
             )
             .with_tabs(tabs)
             .with_vault(self.kit.run.clone(), self.kit.secrets.clone())
@@ -78,6 +84,7 @@ mod tests {
             cancelled: Arc::default(),
             kit: Kit::default(),
             gate: None,
+            hand: None,
         };
         let seen = host.page_in_view();
         page.join().unwrap();

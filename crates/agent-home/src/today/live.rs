@@ -275,7 +275,7 @@ fn icon(kind: &Kind) -> &'static str {
         Kind::Question | Kind::Fact => "sid",
         Kind::Approval => "bell",
         Kind::Detail => "doc",
-        Kind::Handoff => "hand",
+        Kind::Handoff | Kind::TakenOver => "hand",
         Kind::Working => "spark",
         Kind::Scheduled => "clock",
         Kind::Event { .. } => "cal",
@@ -294,6 +294,7 @@ fn meta(item: &Item, now_ms: u64, offset: UtcOffset) -> String {
         (Section::NeedsYou, kind) => {
             let what = match kind {
                 Kind::Handoff => "Waiting for you",
+                Kind::TakenOver => "You took the tab",
                 _ if scheduled => "Scheduled task asked",
                 _ => "Asked",
             };
@@ -342,6 +343,10 @@ fn actions(item: &Item, now_ms: u64, offset: UtcOffset) -> Vec<(&'static str, Ac
         (Section::NeedsYou, Source::Approval { .. }, _) => vec![
             ("Allow", Act::Do(Allow), true),
             ("Skip", Act::Do(Skip), false),
+        ],
+        (Section::NeedsYou, _, Kind::TakenOver) => vec![
+            ("Give back", Act::Do(GiveBack), true),
+            ("Open", Act::Do(Open), false),
         ],
         (Section::NeedsYou, _, _) => vec![("Open", Act::Do(Open), true)],
         (Section::Running, Source::Mission { .. }, _) => vec![

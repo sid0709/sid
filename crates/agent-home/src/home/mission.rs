@@ -166,6 +166,7 @@ impl AgentHome {
                 flash_until_ms: 0.0,
                 born_ms: self.now_ms(),
                 preview: None,
+                taken: false,
             },
         );
         self.set_sid(SidClip::Work, "Working".into(), format!(" · {title}"));

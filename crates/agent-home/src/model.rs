@@ -156,6 +156,8 @@ pub(crate) struct Mission {
     pub born_ms: f64,
     /// The live mission's tab as its run saw it at its last look.
     pub preview: Option<std::sync::Arc<gpui::RenderImage>>,
+    /// The person took the live mission's tab over; its run waits until they give it back.
+    pub taken: bool,
 }
 
 impl Mission {

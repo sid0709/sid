@@ -43,6 +43,7 @@ extension AgMission {
             sites: Self.sites(of: mission), use: ["web"])
         done = plan.isEmpty ? max(0, steps.count - 1) : plan.filter { $0.state == .done }.count
         note = mission.status ?? ""
+        taken = mission.taken
         ago = RelativeDateTimeFormatter().localizedString(
             for: Date(timeIntervalSince1970: TimeInterval(mission.updatedMs) / 1000), relativeTo: Date())
         switch mission.run {
@@ -255,6 +256,18 @@ extension AgentState {
 
     func liveResume(_ m: AgMission) {
         hub?.send(m.id, .continue)
+    }
+
+    /// The person takes the mission's tab over (docs/full-agent-harness.md §11 W4b): the run waits, and the home
+    /// closes onto the tab it works in.
+    func liveTakeOver(_ m: AgMission) {
+        hub?.send(m.id, .takeOver)
+        exit?()
+    }
+
+    /// The person gives the tab back: the run looks at the page again and goes on.
+    func liveGiveBack(_ m: AgMission) {
+        hub?.send(m.id, .giveBack)
     }
 
     /// A card's danger button: a decision answered no, Stop while the person's part on the page waits (the mission

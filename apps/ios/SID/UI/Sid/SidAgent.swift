@@ -58,6 +58,8 @@ extension SidModel {
     func choose(_ choice: SidChoice) {
         guard let tab = tabId, let mission = missionOf[tab] else { return }
         agentHub?.send(mission, choice.intent)
+        // The person who takes the tab over has the page: the sheet makes way.
+        if case .takeOver = choice.intent { open = false }
     }
 
     /// Whether the tab's mission has a run going on.
@@ -106,8 +108,15 @@ extension SidModel {
             }
         }
         switch mission.run {
+        case .working where mission.taken:
+            // The person has the tab (docs/full-agent-harness.md §11 W4b): the run waits for it back.
+            out.append(Self.said(
+                mission.lines.count, t("sid_agent_taken"), role: .sid,
+                choices: [SidChoice(id: "give-back", label: t("sid_agent_give_back"), intent: .giveBack)]))
         case .working:
-            var live = Self.said(mission.lines.count, mission.status ?? doing ?? t("sid_agent_working"), role: .sid)
+            var live = Self.said(
+                mission.lines.count, mission.status ?? doing ?? t("sid_agent_working"), role: .sid,
+                choices: [SidChoice(id: "take-over", label: t("sid_agent_take_over"), intent: .takeOver)])
             live.live = true
             out.append(live)
         case .handoff(let message):

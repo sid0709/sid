@@ -22,7 +22,7 @@ use super::{super::Event, tab_browser};
 fn background_reads_start_together_on_pages_of_their_own() {
     let (send, events) = mpsc::channel();
     let worker = thread::spawn(move || {
-        let mut browser = tab_browser(send, Arc::new(AtomicBool::new(false)), None).with_tabs(true);
+        let mut browser = tab_browser(send, Arc::new(AtomicBool::new(false)), None, None).with_tabs(true);
         browser.act(&[Action::new(
             "r1",
             Kind::ReadPages {

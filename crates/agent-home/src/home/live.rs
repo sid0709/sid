@@ -23,6 +23,10 @@ pub enum LiveRequest {
     Stop,
     /// Show the mission's tab in the browser, where its run goes on.
     OpenTab,
+    /// The person takes the mission's tab over: its run waits until they give it back.
+    TakeOver,
+    /// The person gives the tab back to the run.
+    GiveBack,
     /// An answer to a question for a detail of the person's, which the app keeps in their vault.
     /// The question stays until the app says it was kept (`message` names its card).
     Detail {
@@ -117,6 +121,17 @@ impl AgentHome {
         };
         if let Some(mission) = self.missions.iter_mut().find(|mission| mission.id == id) {
             mission.preview = Some(picture);
+            cx.notify();
+        }
+    }
+
+    /// Whether the person holds the live mission's tab (docs/full-agent-harness.md §11 W4b).
+    pub fn live_taken(&mut self, taken: bool, cx: &mut Context<Self>) {
+        let Some(id) = self.live_mission_id() else {
+            return;
+        };
+        if let Some(mission) = self.missions.iter_mut().find(|mission| mission.id == id) {
+            mission.taken = taken;
             cx.notify();
         }
     }

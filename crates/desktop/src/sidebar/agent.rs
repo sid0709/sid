@@ -40,6 +40,7 @@ use std::{
 use browser_core::{BrowserPreferences, EngineEvent, NEW_TAB, NavigationCommand, TabId, Tabs};
 use engine_cef::{Engine, PageReply, PageRequest};
 use serde_json::{Value, json};
+use sid_harness::browse::Hand;
 
 use crate::{agent_settings::AgentHub, vault::Kit};
 
@@ -76,6 +77,8 @@ pub(crate) struct Run {
     pub events: Receiver<Event>,
     commands: Sender<RunCommand>,
     cancelled: Arc<AtomicBool>,
+    /// The person's hand on the run's tab: the run waits while they have it.
+    hand: Hand,
 }
 
 impl Run {
@@ -94,6 +97,8 @@ impl Run {
         let (commands, commands_rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
         let stop = cancelled.clone();
+        let hand = Hand::default();
+        let browser_hand = hand.clone();
         thread::Builder::new()
             .name("sid-agent".into())
             .spawn(move || {
@@ -113,6 +118,7 @@ impl Run {
                                 cancelled: stop.clone(),
                                 kit,
                                 gate: None,
+                                hand: Some(browser_hand),
                             }),
                             on_call: Some(crate::agent_settings::stop_calls_with),
                         };
@@ -139,7 +145,12 @@ impl Run {
             events: events_rx,
             commands,
             cancelled,
+            hand,
         })
+    }
+
+    pub(crate) fn hand(&self) -> &Hand {
+        &self.hand
     }
 
     /// Puts the tabs the run works in into a tab group of its own while it works (`tabs.rs`).

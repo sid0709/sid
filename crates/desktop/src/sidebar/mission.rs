@@ -124,10 +124,22 @@ impl BrowserWindow {
         {
             self.sidebar.ask_note(ask, note);
         }
+        // The person's hand on the run's tab is taken before the run hears anything, and given
+        // back once it has heard why (`Effects::taken`).
+        if effects.taken == Some(true)
+            && let Some(run) = &self.sidebar.run
+        {
+            run.hand().take();
+        }
         for command in effects.commands.iter().cloned() {
             if !self.tell_agent(command, cx) {
                 break;
             }
+        }
+        if effects.taken == Some(false)
+            && let Some(run) = &self.sidebar.run
+        {
+            run.hand().give_back();
         }
         let began = effects.begin.clone().map(|goal| {
             self.tabs
@@ -144,6 +156,19 @@ impl BrowserWindow {
             vault_note,
             began,
         }
+    }
+}
+
+impl BrowserWindow {
+    /// The person takes the run's tab over from the panel: the run waits, and its tab comes to
+    /// the front for them.
+    pub(super) fn take_over(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
+        let tab = self.sidebar.run.as_ref().map(|run| run.tab);
+        self.act_on_mission(Intent::TakeOver, cx);
+        if let Some(tab) = tab {
+            self.activate(tab, window, cx);
+        }
+        self.focus_page(window);
     }
 }
 
@@ -286,6 +311,8 @@ pub(super) fn live_intent(request: &agent_home::LiveRequest, leg: u32) -> Option
         },
         LiveRequest::Continue => Intent::Continue,
         LiveRequest::Stop => Intent::Stop,
+        LiveRequest::TakeOver => Intent::TakeOver,
+        LiveRequest::GiveBack => Intent::GiveBack,
         LiveRequest::Start { .. }
         | LiveRequest::Keep { .. }
         | LiveRequest::OpenTab

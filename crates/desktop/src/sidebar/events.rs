@@ -161,6 +161,12 @@ impl BrowserWindow {
                 }
             }
             Change::Resumed => sidebar.told(),
+            Change::TakenOver => sidebar.append(Entry::Activity(
+                t("You have the tab. Sid waits until you give it back.").into(),
+            )),
+            Change::GivenBack => {
+                sidebar.append(Entry::Activity(t("You gave the tab back to Sid.").into()));
+            }
             Change::Offered { proposals } => sidebar.add_offer(proposals.clone()),
             Change::Kept { offer, kept } => sidebar.offer_kept(offer, *kept),
             Change::Fact { question } => sidebar.add_fact(question.clone()),

@@ -70,6 +70,8 @@ impl BrowserWindow {
                 let Some(serial) = self.full_mission else {
                     return;
                 };
+                // The person who takes the tab over is shown it, in the browser.
+                let take_over = matches!(request, LiveRequest::TakeOver);
                 let request = request.clone();
                 // The mission's chat may wait out of sight, its run going on: it comes in for this.
                 if self
@@ -83,6 +85,8 @@ impl BrowserWindow {
                 }
                 if self.full_mission.is_none() {
                     self.focus_full_prompt(window, cx);
+                } else if take_over {
+                    self.open_full_mission_tab(window, cx);
                 }
             }
         }
@@ -252,6 +256,8 @@ impl BrowserWindow {
             }
             Change::Awaiting { .. } => home.update(cx, |home, cx| home.live_awaiting(cx)),
             Change::Resumed => home.update(cx, |home, cx| home.live_resumed(cx)),
+            Change::TakenOver => home.update(cx, |home, cx| home.live_taken(true, cx)),
+            Change::GivenBack => home.update(cx, |home, cx| home.live_taken(false, cx)),
             Change::Answered { ask, said, .. } => {
                 let said = shown_said(said);
                 home.update(cx, |home, cx| {

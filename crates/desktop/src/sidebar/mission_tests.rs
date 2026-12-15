@@ -216,3 +216,15 @@ fn a_new_mission_and_an_answer_kept_after_its_mission_are_no_intent_of_a_mission
     };
     assert_eq!(live_intent(&keep, 1), None);
 }
+
+/// The person's hand on the run's tab (docs/full-agent-harness.md §11 W4b): the panel's Take over
+/// and Give back and the Full Agent's are the same.
+#[test]
+fn take_over_and_give_back_are_the_same_in_both_views() {
+    let working = mission(Vec::new(), Vec::new());
+    same(&working, Intent::TakeOver, &LiveRequest::TakeOver);
+    assert_eq!(effects(&working, Intent::TakeOver).taken, Some(true));
+    let taken = mission(Vec::new(), vec![Change::TakenOver]);
+    same(&taken, Intent::GiveBack, &LiveRequest::GiveBack);
+    assert_eq!(effects(&taken, Intent::GiveBack).taken, Some(false));
+}

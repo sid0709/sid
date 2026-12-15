@@ -757,9 +757,12 @@
 "sid_agent_deny" = "Don't allow";
 "sid_agent_detail_hint" = "Type your answer below.";
 "sid_agent_done_on_page" = "Done on the page";
+"sid_agent_give_back" = "Give back to Sid";
 "sid_agent_no" = "No";
 "sid_agent_skip" = "Skip";
 "sid_agent_stop" = "Stop";
+"sid_agent_take_over" = "Take over";
+"sid_agent_taken" = "You have the tab. I'll wait until you give it back.";
 "sid_agent_working" = "Working on it";
 "sid_agent_yes" = "Yes";
 "sid_answer_intro" = "The most relevant parts of this page:";

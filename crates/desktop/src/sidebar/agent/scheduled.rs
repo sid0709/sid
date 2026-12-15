@@ -110,6 +110,7 @@ impl Run {
                 cancelled: cancelled.clone(),
                 kit,
                 gate: Some(gate),
+                hand: None,
             }),
             on_call: Some(crate::agent_settings::stop_calls_with),
         };
@@ -141,6 +142,8 @@ impl Run {
             events: events_rx,
             commands,
             cancelled,
+            // A scheduled run's tab is never taken: its browser was given no hand.
+            hand: Default::default(),
         };
         Ok(Started {
             run,

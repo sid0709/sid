@@ -47,6 +47,8 @@ pub struct MobileMission {
     pub ended: Option<MobileEnding>,
     /// When the run going on began.
     pub started_at_ms: Option<u64>,
+    /// The person holds the run's tab, and the run waits until they give it back.
+    pub taken: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -333,6 +335,7 @@ pub(super) fn mission(id: &str, snapshot: &MissionSnapshot) -> MobileMission {
             .collect(),
         ended: snapshot.ended.as_ref().map(ending),
         started_at_ms: snapshot.started_at_ms,
+        taken: snapshot.taken,
     }
 }
 

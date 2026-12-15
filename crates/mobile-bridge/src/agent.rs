@@ -15,7 +15,7 @@ mod view;
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex, atomic::AtomicBool},
+    sync::{Arc, Mutex},
 };
 
 use serde_json::Value;
@@ -280,12 +280,12 @@ impl Platform for Phone {
         })
     }
 
-    fn host(&self, mission: &str, cancelled: Arc<AtomicBool>, teller: Teller) -> Box<dyn RunHost> {
+    fn host(&self, mission: &str, pace: Pace, teller: Teller) -> Box<dyn RunHost> {
         Box::new(PhoneHost {
             page: self.page.clone(),
             app: self.app.clone(),
             mission: mission.to_owned(),
-            cancelled,
+            pace,
             teller,
         })
     }
@@ -297,7 +297,8 @@ struct PhoneHost {
     app: Arc<dyn MobileAgentApp>,
     /// The mission the run is for, which its previews are of.
     mission: String,
-    cancelled: Arc<AtomicBool>,
+    /// The run's stop, and the person's hand on its tab.
+    pace: Pace,
     teller: Teller,
 }
 
@@ -312,7 +313,7 @@ impl RunHost for PhoneHost {
         Box::new(
             Tab::new(
                 Box::new(ForeignPage(self.page.clone())),
-                Pace::new(self.cancelled.clone()),
+                self.pace.clone(),
                 self.teller.clone(),
             )
             .with_tabs(tabs)

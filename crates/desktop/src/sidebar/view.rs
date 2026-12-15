@@ -450,6 +450,32 @@ impl Sidebar {
                 })),
             );
         }
+        // The person's hand on the run's tab (docs/full-agent-harness.md §11 W4b): they take it
+        // over while the run works, and give it back once they are done with the page.
+        let mission = self.missions.snapshot(&self.mission);
+        if mission.is_some_and(|mission| mission.taken) {
+            flow = flow.child(
+                text_button(
+                    "sid-give-back".into(),
+                    crate::locale::t("Give back to Sid").into(),
+                    palette,
+                )
+                .on_click(cx.listener(|browser, _, _, cx| {
+                    browser.act_on_mission(sid_harness::mission::Intent::GiveBack, cx);
+                })),
+            );
+        } else if self.run.is_some()
+            && mission.is_some_and(|mission| mission.run == sid_harness::mission::RunState::Working)
+        {
+            flow = flow.child(
+                text_button(
+                    "sid-take-over".into(),
+                    crate::locale::t("Take over").into(),
+                    palette,
+                )
+                .on_click(cx.listener(|browser, _, window, cx| browser.take_over(window, cx))),
+            );
+        }
         flow
     }
 }

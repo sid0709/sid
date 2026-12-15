@@ -105,12 +105,15 @@ struct RunCard: View {
         switch m.state {
         case .queued: return m.queueNote.isEmpty ? "I'll start when the one before it finishes" : m.queueNote
         case .paused: return m.note.isEmpty ? "Paused" : m.note
-        default: return m.current.isEmpty ? "Getting ready" : m.current
+        default:
+            if m.taken { return "You have the tab" }
+            return m.current.isEmpty ? "Getting ready" : m.current
         }
     }
 
     private var sub: String {
         if m.state == .queued { return "I'll tell you when it's your turn" }
+        if m.taken { return "Sid waits until you give it back" }
         // A live mission works in the tab that was in front when it started.
         if st.hub != nil { return (m.sites.first.map { "\($0) · " } ?? "") + "Working in the tab you had in front" }
         switch m.device {
@@ -154,6 +157,14 @@ struct RunCard: View {
                 case .running:
                     // The live home shows only what a run does: pausing, moving it and its record are the design's.
                     if st.hub == nil { AgBtn("Pause", icon: "pause") { st.pause(m) } }
+                    // The person's hand on the run's tab (docs/full-agent-harness.md §11 W4b).
+                    if st.hub != nil {
+                        if m.taken {
+                            AgBtn("Give back to Sid", kind: .primary) { st.liveGiveBack(m) }
+                        } else {
+                            AgBtn("Take over") { st.liveTakeOver(m) }
+                        }
+                    }
                     AgBtn("Stop", kind: .danger, icon: "stop") { st.stop(m) }
                     if st.hub == nil {
                         if !remote { AgBtn("See tab") { st.toast("Opening the agent tab", sub: m.sites.first ?? "") } }

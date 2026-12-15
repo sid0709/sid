@@ -78,11 +78,16 @@ impl BrowserWindow {
         let profile = self.profile_id.filter(|_| !self.kind.is_private());
         match (source, action) {
             (Source::Mission { id }, TodayAction::Open) => self.open_mission(id, window, cx),
-            (Source::Mission { id }, TodayAction::Stop) => {
+            (Source::Mission { id }, TodayAction::Stop | TodayAction::GiveBack) => {
+                let intent = if action == TodayAction::Stop {
+                    Intent::Stop
+                } else {
+                    Intent::GiveBack
+                };
                 if let Some(serial) = self.sidebar.serial_of(id) {
                     // The one rule of both views: the mission's chat comes in for it.
                     self.with_chat(serial, |browser| {
-                        browser.act_on_mission(Intent::Stop, cx);
+                        browser.act_on_mission(intent, cx);
                     });
                 }
             }

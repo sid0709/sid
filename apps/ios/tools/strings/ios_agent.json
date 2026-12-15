@@ -76,6 +76,18 @@
       "en": "Continue",
       "ko": "계속"
     },
+    "sid_agent_take_over": {
+      "en": "Take over",
+      "ko": "직접 하기"
+    },
+    "sid_agent_give_back": {
+      "en": "Give back to Sid",
+      "ko": "Sid에게 돌려주기"
+    },
+    "sid_agent_taken": {
+      "en": "You have the tab. I'll wait until you give it back.",
+      "ko": "탭을 넘겨받으셨어요. 돌려주실 때까지 기다릴게요."
+    },
     "sid_agent_detail_hint": {
       "en": "Type your answer below.",
       "ko": "아래에 답을 입력하세요."

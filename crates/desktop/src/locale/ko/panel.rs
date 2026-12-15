@@ -36,6 +36,13 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Logs saved to {}" => "로그를 {}에 저장했습니다",
         "The logs could not be saved: {}" => "로그를 저장할 수 없습니다: {}",
         "Continue" => "계속",
+        // The person's hand on the run's tab.
+        "Take over" => "직접 하기",
+        "Give back to Sid" => "Sid에게 돌려주기",
+        "You have the tab. Sid waits until you give it back." => {
+            "탭을 넘겨받았습니다. 돌려줄 때까지 Sid가 기다립니다."
+        }
+        "You gave the tab back to Sid." => "Sid에게 탭을 돌려주었습니다.",
         // What it asks before it does something.
         "Allow this call" => "이번 호출 허용",
         "Allow for this task" => "이번 작업에 허용",

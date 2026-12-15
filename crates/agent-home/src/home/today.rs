@@ -27,6 +27,8 @@ pub enum TodayAction {
     Allow,
     /// Refuse it; the task goes on.
     Skip,
+    /// Give the mission's tab back to its run, which waits while the person has it.
+    GiveBack,
 }
 
 /// A page of Settings the rail sends the person to.
