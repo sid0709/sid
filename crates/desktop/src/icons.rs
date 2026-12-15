@@ -234,7 +234,9 @@ const SHAPES: &[(&str, (f32, &str))] = &[
         "extension",
         (
             1.9,
-            r#"<path d="M9.5 4.5a2.5 2.5 0 0 1 5 0V6H18a1 1 0 0 1 1 1v3.5h-1.5a2.5 2.5 0 0 0 0 5H19V19a1 1 0 0 1-1 1h-3.5v-1.5a2.5 2.5 0 0 0-5 0V20H6a1 1 0 0 1-1-1v-3.5h1.5a2.5 2.5 0 0 0 0-5H5V7a1 1 0 0 1 1-1h3.5z"/>"#,
+            // A rounded piece with two round knobs on slim necks (top and right), centred on the grid:
+            // it reads as a puzzle piece at 16 px, where the four-knob shape blurred.
+            r#"<path d="M6 8.3H8.3a2.5 2.5 0 1 1 3.6 0H13.8a2 2 0 0 1 2 2V11.9a2.5 2.5 0 1 1 0 3.6V17.9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10.3a2 2 0 0 1 2-2Z"/>"#,
         ),
     ),
     (

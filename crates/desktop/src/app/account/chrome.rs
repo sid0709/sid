@@ -4,6 +4,7 @@
 //! Chrome used last), with its bookmarks, history, Chrome Web Store extensions and saved
 //! passwords. Sid's own encrypted sync then carries them to the person's other devices.
 
+mod addresses;
 mod extensions;
 #[cfg(target_os = "macos")]
 mod passwords;
@@ -13,9 +14,10 @@ use std::path::{Path, PathBuf};
 
 use browser_core::{Bookmark, Link};
 
+pub(crate) use addresses::fingerprint as address_fingerprint;
 pub(crate) use extensions::Extension;
 
-use crate::private_data::Login;
+use crate::private_data::{Address, Login};
 
 /// What was read from Chrome.
 #[derive(Default)]
@@ -26,6 +28,8 @@ pub(crate) struct Brought {
     pub(crate) extensions: Vec<Extension>,
     /// Saved sign-ins, already left out when the vault has the same site and username.
     pub(crate) logins: Vec<Login>,
+    /// Saved addresses, already left out when the vault has the same one.
+    pub(crate) addresses: Vec<Address>,
     pub(crate) errors: Vec<String>,
 }
 
@@ -51,9 +55,17 @@ pub(crate) enum Found {
     Read(Brought),
 }
 
-/// Reads Chrome's profile for the Google account `email`. `saved` are the vault's sign-ins as
-/// (site, username), so that only new ones are read; `None` leaves passwords out.
-pub(crate) fn read(email: Option<&str>, saved: Option<&[(String, String)]>) -> Found {
+/// What the vault has already, so that only what is new in Chrome is read.
+pub(crate) struct Saved {
+    /// Sign-ins as (site, username); `None` leaves passwords out.
+    pub(crate) sign_ins: Option<Vec<(String, String)>>,
+    /// Addresses by [`address_fingerprint`]; `None` leaves addresses out.
+    pub(crate) addresses: Option<std::collections::HashSet<String>>,
+}
+
+/// Reads Chrome's profile for the Google account `email`. `saved` is what the vault has (`None`
+/// leaves passwords and addresses out).
+pub(crate) fn read(email: Option<&str>, saved: Option<&Saved>) -> Found {
     let Some(root) = root() else {
         return Found::Missing;
     };
@@ -75,11 +87,7 @@ fn blocked(root: &Path) -> bool {
                 || refused(std::fs::File::open(root.join("Local State")).map(drop)))
 }
 
-fn read_from(
-    root: &Path,
-    email: Option<&str>,
-    saved: Option<&[(String, String)]>,
-) -> Option<Brought> {
+fn read_from(root: &Path, email: Option<&str>, saved: Option<&Saved>) -> Option<Brought> {
     let state = crate::profile_picker::import::sources::open_json(&root.join("Local State"))
         .unwrap_or_default();
     let folder = profile::choose(&state, email, |name| root.join(name).is_dir())?;
@@ -108,14 +116,18 @@ fn read_from(
     }
     brought.extensions = extensions::installed(&folder);
     #[cfg(target_os = "macos")]
-    if let Some(saved) = saved {
+    if let Some(saved) = saved.and_then(|saved| saved.sign_ins.as_deref()) {
         match passwords::read(&folder, saved) {
             Ok(logins) => brought.logins = logins,
             Err(error) => brought.errors.push(format!("Passwords: {error}")),
         }
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = saved;
+    if let Some(saved) = saved.and_then(|saved| saved.addresses.as_ref()) {
+        match addresses::read(&folder, saved) {
+            Ok(addresses) => brought.addresses = addresses,
+            Err(error) => brought.errors.push(format!("Addresses: {error}")),
+        }
+    }
     Some(brought)
 }
 
