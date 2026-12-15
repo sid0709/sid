@@ -20,8 +20,9 @@ final class AgentPage: MobilePage, @unchecked Sendable {
     /// The tab the run works in, when the app has set one; else the tab in front.
     private var tabID: UInt64?
     private var research: [(view: WKWebView, watcher: ResearchWatcher)] = []
-    /// The pages of the sites the skills reach, kept out of sight for the run, by origin (`sitePage`).
-    private var sites: [(origin: String, view: WKWebView, watcher: SiteWatcher)] = []
+    /// The pages of the sites the skills reach, kept out of sight for the run, by the address each was opened at
+    /// (`sitePage`): an account's own pages (`/mail/u/1/`) are a page of their own.
+    private var sites: [(address: String, view: WKWebView, watcher: SiteWatcher)] = []
     /// How long a site's page may take to open, and how many are kept.
     private static let siteOpenWait: TimeInterval = 30
     private static let mostSites = 6
@@ -184,8 +185,9 @@ final class AgentPage: MobilePage, @unchecked Sendable {
     }
 
     /// A skill's function in a page of its site, kept out of sight (docs/skills.md in the harness): `origin` + `path` is
-    /// opened once in a web view of its own, with the run's tab's data store so the person's login holds there, and `body`
-    /// runs in the agent's content world when it has loaded. What the site's page holds for its requests stays in it.
+    /// opened once in a web view of its own, kept for the next ask of the same address, with the run's tab's data store so
+    /// the person's login holds there, and `body` runs in the agent's content world when it has loaded. What the site's
+    /// page holds for its requests stays in it.
     func sitePage(origin: String, path: String, body: String, timeoutMs: UInt64) throws -> String {
         try onMain(Self.siteOpenWait + TimeInterval(timeoutMs) / 1000) { done in
             let run: @MainActor (WKWebView) -> Void = { view in
@@ -205,12 +207,13 @@ final class AgentPage: MobilePage, @unchecked Sendable {
                     run(view)
                 }
             }
-            if let site = self.sites.first(where: { $0.origin == origin }) {
+            let address = origin + path
+            if let site = self.sites.first(where: { $0.address == address }) {
                 site.watcher.whenLoaded { opened(site.view, $0) }
                 return
             }
-            guard let url = URL(string: origin + path) else {
-                return done(.failure(.Failed(reason: "\(origin)\(path) is no address.")))
+            guard let url = URL(string: address) else {
+                return done(.failure(.Failed(reason: "\(address) is no address.")))
             }
             guard let configuration = self.siteConfiguration() else {
                 return done(.failure(.Failed(reason: "The run's tab is closed, or private: its login is its own, and no skill's page opens with it.")))
@@ -223,7 +226,7 @@ final class AgentPage: MobilePage, @unchecked Sendable {
             let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
             let watcher = SiteWatcher()
             view.navigationDelegate = watcher
-            self.sites.append((origin, view, watcher))
+            self.sites.append((address, view, watcher))
             watcher.whenLoaded { opened(view, $0) }
             view.load(URLRequest(url: url))
         }
