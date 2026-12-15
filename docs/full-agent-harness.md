@@ -10,6 +10,8 @@
 
 Where the two plans differ on where code lives, `agent-core.md` wins. The rest of this plan (the loop's speed, the workspace, the cards) stands.
 
+**2026-12-15: the workspace, next.** The owner asked again for the Today rail, the previews and the question cards, and for the profile in the top bar. §11 holds what Aside does today, what Sid has, where each piece is built on the harness-first core, and the order (W1 to W5).
+
 ## 0. In one page
 
 **The principle (the owner's, 2026-12-11).** Full Agent and the agent panel are **one agent with two views**. In both, the engine, harness, behavior, actions, tools, questions, permissions, memory, thread and missions are the same; only the UI differs. Today that holds only at the bottom. Both views start the same `Run` (`Run::start` → `conduct` → `sid-harness`), but everything above it is written twice, and the two copies have drifted (C5). Every part of this plan serves this rule. §3.0 lists what the two views may and may not do differently.
@@ -715,6 +717,79 @@ Rules for every lane:
 4. **Driving model transport:** when both a key and the Claude plan are set, use the key for driving (recommended for speed: 2.7 s vs 6.8 s a call) and the plan for the rest, or the plan for everything?
 5. **The animated hero and the neural canvas:** keep them as a small avatar in the top bar with a still backdrop (recommended: battery and CPU), or keep the full stage?
 6. **Order:** Phase 0 first (recommended), or the workspace layout first, for its look, on today's loop?
+
+## 11. 2026-12-15: the owner's four asks, on the harness-first core
+
+Looking at Full Agent on 1.64.2, the owner asked again for the workspace of §3, and for one thing it lacked:
+
+> "Should show profile name, image at top right, right? And also, there should be left side for upcoming something like ..... for routines, regularly or upcoming work. Additionally, there should be functionality of preview tab. … Also you should make card system for question ask... show recommended options with free option. Like claude let user choose while decision making in coding"
+
+Three of the four are §3.2's Today rail, §3.4's previews and §3.5's cards. The fourth, the person's profile in the top bar, is new. Since 12-11 the mission core moved into `sid-harness` (`agent-core.md`, H0 to H4), so this section says where each piece is built now and in what order. Where it differs from §4 to §6, this section wins.
+
+### 11.1 Aside on 2026-12-15
+
+Read from `docs.aside.com`: `help/tasks.md`, `help/how-aside-works.md`, `help/browser-basics.md`, and the `changelog/components.md` and `changelog/native.md` changelogs.
+
+- **Previews.**
+  - Agent Activity (the tab icon at the top left) lists every task working in a tab, each with a live preview and the agent's cursor drawn on it.
+  - A task's details show its tabs with the same live preview.
+  - Hovering a running task in the sidebar previews its active tab.
+  - A screen handoff card lets the person take control in the live preview, then hand it back.
+- **Question cards.**
+  - A custom answer is always allowed on the agent's questions, and it is typed in the same composer as messages.
+  - Multi-select questions use checkboxes. A custom answer stays when the person switches between choosing and typing, and the last single choice submits with Enter.
+  - Question prompts have a cancel action and default custom answers.
+  - Confirmation and approval cards offer only their fixed choices.
+  - Pending questions and permission requests show in task previews, and can be resolved from the new tab page.
+- **Routines and upcoming work.**
+  - The new tab page has compact Chats and Routines tabs with unread badges. Routines lists every saved routine, active ones first.
+  - The sidebar lists tasks, each with where it came from, with density and sort options and pinned tasks.
+  - Notifications are kept for Needs attention, Task completions and Routine completions.
+- **Profile.**
+  - A profile has a name, an icon (one of 320) and a color, changed from the profile menu.
+  - The profile controls stay fixed in the sidebar while the tabs scroll, and the new tab page keeps account badges in place.
+
+### 11.2 What Sid has today
+
+| Ask | Today | Gap |
+|---|---|---|
+| Profile at the top right | `agent-home/src/top_bar.rs` `avatar_badge` draws the fixed letters "AK". The profile's name, color and account picture exist in `browser_core::ProfileIdentity` (`picture` is a base64 PNG, made by `services/profile_picture.rs`) | AgentHome is never told the window's profile |
+| Left side: routines and upcoming work | `agent-home/src/today.rs` is drawn only with `SID_DEMO=1`, from the fixtures in `data/today.rs`. Schedules live in `browser_core::schedule` (repeat, due, state), and the desktop runs them (`window/scheduled`). Google Calendar events are read in `services/google/data.rs`. The iPhone has none of these | No agenda reaches any view |
+| Preview tab | Each look captures a JPEG in the harness (`browse::Look`), but the frames go only to the run folder. The mission card's **View** focuses the mission in the right pane | No frame in any view, and no take-over |
+| Question cards | The model writes `question {text, about, options: [string], private}` (`llm/model/schema.rs`, `Asking`), and `Question::options` are plain strings. Full Agent draws chips (`home/live/questions.rs`), the panel draws cards (`sidebar/ask/cards.rs`), the iPhone draws its own decision card | §4.5's Ask protocol v2 is not built: no recommendation, no reason, no Other on any card |
+
+### 11.3 Where each piece is built
+
+- **Ask protocol v2: in `sid-harness`.**
+  - §4.5 as written: `Asking` v2 and the schema, where `question.options` become objects `{label, detail, recommended}` and plain strings are still read; `Choice` in `Question`; `act/ask/validate.rs`; the prompt guidance.
+  - The mission protocol: `Ask` carries the choices. An option is answered with `Intent::Answer` and its label, Other with `Intent::Answer` and the typed words, and "Let Sid decide" with the recommended option.
+  - Approval kinds keep only their fixed choices, as Aside's do.
+  - Every view draws the same card from `MissionSnapshot`: one GPUI card component in `agent-home` for the panel and Full Agent, and one SwiftUI card for the iPhone's simple Sid and agent home. The bridge's `MobileMission` carries the choices.
+- **Previews: the harness hands frames out, the platforms keep and draw them.**
+  - After each look, the harness tells the host the frame (`Told::Frame { tab, jpeg, cursor }`). Frames are not written to the mission log.
+  - The platform keeps the latest frame of each tab in memory, and draws it in the mission card (Agent Tabs) and on a handoff card.
+  - Between looks, the platform may refresh a frame itself: on the desktop a CEF screenshot of the parked tab (§4.7), on the iPhone `takeSnapshot`. It never does so while the preview is hidden.
+  - Take over opens the tab, and the run waits as it does for a handoff.
+- **Today rail: the harness orders it, the platforms feed it.**
+  - A harness `agenda` module merges the missions (Needs you, Running, Interrupted) with items the platform feeds: the next runs of scheduled tasks from `browser_core::schedule`, calendar events and reminders. It orders them as §4.6 says.
+  - The harness does not depend on `browser-core` (`agent-core.md` §2), so the platform turns its schedules into plain items.
+  - The desktop comes first. The iPhone gets a Today section in its agent home once it has schedules.
+- **Profile badge: in each platform.**
+  - The desktop tells AgentHome the window's profile: name, color and picture.
+  - The badge shows the picture, or else the initials on the profile's color, with the name beside it in wide windows. A click opens the same profile menu as the browser toolbar's.
+  - The iPhone's agent home shows its signed-in account the same way.
+
+### 11.4 Order
+
+| Step | What | Size | Done when |
+|---|---|---|---|
+| W1 | Profile badge: desktop Full Agent, then the iPhone's agent home | S | The top right shows the window's profile; a unit test checks the initials and the choice of picture |
+| W2 | Ask v2 in the harness (WP2.1) | M | §4.5's checks and the compatibility tests pass; the mission protocol carries the choices; the view-parity test covers picking, Other and Let Sid decide |
+| W3 | One card in every view (WP2.3) | L | The panel and Full Agent draw the same GPUI card, and the iPhone the same SwiftUI card in both its views: recommended first, with ★ and its reason; Other with its field; keys 1 to 4, Enter and Tab |
+| W4 | Previews (WP3.6) | M | Frames from looks reach the mission card; a hidden preview requests nothing (a test); Take over and Give back (the owner checks by hand) |
+| W5 | Today rail (WP3.2, WP3.4) | L | The agenda's merge and order tests pass in the harness; the desktop's left rail draws Needs you, Running, Upcoming and Routines from real data; the demo data stays behind `SID_DEMO=1` |
+
+Reminders (§10.1) and Queue (§10.2) wait for the owner's decisions. W5 does not need them: it lists the scheduled tasks that exist. With a left rail and a right pane the center is narrower, so W5 shrinks the hero to fit; §10.5 decides whether it becomes a small avatar in the top bar.
 
 ## Appendix A: how the numbers were measured
 
