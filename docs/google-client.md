@@ -9,7 +9,7 @@ a loopback address, `http://127.0.0.1:<random port>/callback` (`crates/desktop/s
 
 1. APIs & Services > Library: enable the **Gmail API** and the **Google Calendar API**.
 2. Google Auth Platform (the OAuth consent screen) > Branding:
-   - app name `Sid`, user support email `sid@acornapply.com`
+   - app name `Sid`, user support email `sid@helpmesid.com`
    - home page `https://helpmesid.com`
    - privacy policy `https://helpmesid.com/privacy/`, terms of service `https://helpmesid.com/terms/`
    - authorized domain `helpmesid.com`

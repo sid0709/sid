@@ -51,7 +51,7 @@ Decided by the owner on 2026-12-11: Sid for iPhone ships from the paid team **MK
      signed build add them, section 2).
    - **If Apple still refuses it** some days later: ask Developer Support (membership and account) to release it from
      the personal team (forum reports from earlier years say it would not), or take a new id under a domain you hold,
-     for example `com.acornapply.sid`. Then only `SID_BUNDLE_ID` in `Common.xcconfig` and `SID_APNS_TOPIC` on the
+     for example `com.helpmesid.sid`. Then only `SID_BUNDLE_ID` in `Common.xcconfig` and `SID_APNS_TOPIC` on the
      server change.
    - Delete the free team's Sid from the iPhone before the paid team's first build goes on it: iOS does not update an
      app with one signed by another team (Xcode says the application identifier does not match), and the app's data
