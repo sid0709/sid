@@ -33,7 +33,7 @@ The price: the Mac has to be on and logged in when a release starts (signing nee
    SID_NOTARY_PROFILE=sid-notary
    SID_CEF_DIST=/Users/you/sid-shell-cef/158.0.7-codecs
    SID_UPDATE_SIGNING_KEY_FILE=/Users/you/keys/sid-update-signing-key.pem
-   SID_SERVER_URL=https://browser.acornapply.com
+   SID_SERVER_URL=https://helpmesid.com
    SID_GOOGLE_CLIENT_ID=….apps.googleusercontent.com
    SID_GOOGLE_CLIENT_SECRET=…
    SID_SIGNIN_GOOGLE_CLIENT_ID=….apps.googleusercontent.com

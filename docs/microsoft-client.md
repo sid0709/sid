@@ -30,8 +30,8 @@ One registration serves the Mac now and the iPhone and the website later.
    `profile` (Microsoft Graph > Delegated > OpenId permissions). No admin consent is needed for these.
 5. **Token configuration** > Add optional claim > ID: `email` and `xms_edov`. `xms_edov` says that a work or school
    account's organization owns the address's domain; without it the server keeps no address for such accounts.
-6. **Branding & properties**: name `Sid`, home page `https://browser.acornapply.com`, terms
-   `https://browser.acornapply.com/terms/`, privacy `https://browser.acornapply.com/privacy/`, logo optional.
+6. **Branding & properties**: name `Sid`, home page `https://helpmesid.com`, terms
+   `https://helpmesid.com/terms/`, privacy `https://helpmesid.com/privacy/`, logo optional.
    Organizations that allow their users to consent only to apps of verified publishers ask an administrator first;
    **Publisher verification** (a Microsoft AI Cloud Partner Program id) removes that. Personal accounts are not
    affected.

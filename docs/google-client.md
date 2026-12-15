@@ -10,9 +10,9 @@ a loopback address, `http://127.0.0.1:<random port>/callback` (`crates/desktop/s
 1. APIs & Services > Library: enable the **Gmail API** and the **Google Calendar API**.
 2. Google Auth Platform (the OAuth consent screen) > Branding:
    - app name `Sid`, user support email `sid@acornapply.com`
-   - home page `https://browser.acornapply.com`
-   - privacy policy `https://browser.acornapply.com/privacy/`, terms of service `https://browser.acornapply.com/terms/`
-   - authorized domain `acornapply.com`
+   - home page `https://helpmesid.com`
+   - privacy policy `https://helpmesid.com/privacy/`, terms of service `https://helpmesid.com/terms/`
+   - authorized domain `helpmesid.com`
 3. Audience: External. While the app is in **Testing**, only the test users listed there (at most 100) can connect,
    and Google lets their refresh tokens last 7 days, so they connect again every week.
 4. Data access: add the four scopes above. `gmail.readonly` is a restricted scope and `calendar.readonly` a sensitive
