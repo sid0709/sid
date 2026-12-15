@@ -282,7 +282,7 @@ fn last_how(status: RunStatus) -> LastHow {
 }
 
 /// How often a task runs, in the Full Agent's words: "Weekdays at 8:00 AM".
-fn repeat_words(repeat: &Repeat) -> String {
+pub(super) fn repeat_words(repeat: &Repeat) -> String {
     let (hour, minute) = repeat.time();
     let half = if hour >= 12 { "PM" } else { "AM" };
     let time = format!(

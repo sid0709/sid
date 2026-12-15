@@ -53,7 +53,7 @@ impl BrowserWindow {
                         self.preload_link(tab, &address, window);
                     }
                 }
-                Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply),
+                Event::BrowserData(ask, reply) => self.answer_browser_data(ask, reply, cx),
                 event => self.hear(event, full, window, cx),
             }
         }
