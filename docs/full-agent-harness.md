@@ -783,7 +783,7 @@ Read from `docs.aside.com`: `help/tasks.md`, `help/how-aside-works.md`, `help/br
 
 | Step | What | Size | Done when |
 |---|---|---|---|
-| W1 | Profile badge: desktop Full Agent, then the iPhone's agent home | S | The top right shows the window's profile; a unit test checks the initials and the choice of picture |
+| W1 ✅ | Profile badge: desktop Full Agent, then the iPhone's agent home | S | The top right shows the window's profile; a unit test checks the initials and the choice of picture. **Done** in a6e3191 (1.65.0), not yet run in the apps. On the Mac a click goes to the browser and opens the toolbar's profile menu there: the menu is a panel hung from the toolbar, so drawing it over Full Agent waits. The iPhone knows the account by its email alone, so its badge is the email's first letter; a tap opens the account's page in Settings |
 | W2 | Ask v2 in the harness (WP2.1) | M | §4.5's checks and the compatibility tests pass; the mission protocol carries the choices; the view-parity test covers picking, Other and Let Sid decide |
 | W3 | One card in every view (WP2.3) | L | The panel and Full Agent draw the same GPUI card, and the iPhone the same SwiftUI card in both its views: recommended first, with ★ and its reason; Other with its field; keys 1 to 4, Enter and Tab |
 | W4 | Previews (WP3.6) | M | Frames from looks reach the mission card; a hidden preview requests nothing (a test); Take over and Give back (the owner checks by hand) |
