@@ -54,6 +54,9 @@ final class AgentState: ObservableObject {
     var answered: Set<String> = []
     var dropped: Set<String> = []
     var liveWatch: AnyCancellable?
+    var previewWatch: AnyCancellable?
+    /// Closes the home, back to the browser and the tab the agent works in.
+    var exit: (() -> Void)?
 
     @Published var nodes = AgData.nodes
     @Published var mems = AgData.mems

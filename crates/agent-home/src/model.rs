@@ -154,6 +154,8 @@ pub(crate) struct Mission {
     pub nodes: Vec<&'static str>,
     pub flash_until_ms: f64,
     pub born_ms: f64,
+    /// The live mission's tab as its run saw it at its last look.
+    pub preview: Option<std::sync::Arc<gpui::RenderImage>>,
 }
 
 impl Mission {

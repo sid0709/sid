@@ -130,6 +130,7 @@ struct LiveChoiceCard: View {
                 SiteText(site: m.sites.first ?? m.title, icon: nil)
             }
             MsTitle(title: m.askText, sub: m.title)
+            if let preview = m.preview { MissionPreview(image: preview) { st.exit?() } }
             ChoiceCardView(
                 why: m.why, choices: m.card, look: CardLook(ink: Ag.ink, muted: Ag.muted, accent: Ag.accent, line: Ag.line),
                 onAnswer: { st.liveAnswer(m, $0) })

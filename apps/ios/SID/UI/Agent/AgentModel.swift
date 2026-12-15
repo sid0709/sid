@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 // The shapes of what the agent screens show. They are plain values: nothing here talks to the Rust core or to the
 // agent harness yet. The demo data that fills them is in AgentData.swift.
@@ -128,6 +129,8 @@ struct AgMission: Identifiable {
     var card: [CardChoice] = []
     /// The run goes on while the question is open, with the answer it recommends.
     var runsOn = false
+    /// A live mission's tab as its run's last look saw it.
+    var preview: UIImage? = nil
     var err: AgErrInfo? = nil
     var res: AgRes? = nil
     var ago = ""

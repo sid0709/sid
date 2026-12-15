@@ -83,4 +83,5 @@ final class AgentMissionTests: XCTestCase {
 /// An app with no page of the person's in view: the mission starts on the page its request names.
 private final class NoPageInView: MobileAgentApp {
     func pageInView() -> MobilePageInView? { nil }
+    func preview(mission: String, picture: Data) {}
 }

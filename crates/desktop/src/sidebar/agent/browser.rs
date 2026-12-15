@@ -13,7 +13,7 @@ pub(crate) use unattended::{Gate, Request};
 use std::sync::{Arc, atomic::AtomicBool, mpsc::Sender};
 
 use cef_page::CefPage;
-use sid_harness::browse::{Judge, Pace, Tab};
+use sid_harness::browse::{Judge, Pace, Preview, Previews, Tab};
 
 use super::{Event, event};
 
@@ -38,4 +38,14 @@ pub(super) fn tab_browser(
         event::teller(&events),
     )
     .with_judge(judge)
+    .with_previews(Some(previews(events)))
+}
+
+/// Where the previews of the run's tab go: made small on the run's thread, then to the window.
+fn previews(events: Sender<Event>) -> Previews {
+    Arc::new(move |preview: Preview| {
+        if let Some(image) = super::pictures::preview(&preview.picture) {
+            let _ = events.send(Event::Preview(image));
+        }
+    })
 }

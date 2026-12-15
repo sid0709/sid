@@ -132,6 +132,22 @@ impl MobileAgentApp for NoPage {
     fn page_in_view(&self) -> Option<MobilePageInView> {
         None
     }
+
+    fn preview(&self, _mission: String, _picture: Vec<u8>) {}
+}
+
+/// An app that keeps the previews it was told, by mission.
+#[derive(Default)]
+struct Previewed(std::sync::Mutex<Vec<(String, Vec<u8>)>>);
+
+impl MobileAgentApp for Previewed {
+    fn page_in_view(&self) -> Option<MobilePageInView> {
+        None
+    }
+
+    fn preview(&self, mission: String, picture: Vec<u8>) {
+        self.0.lock().unwrap().push((mission, picture));
+    }
 }
 
 /// What the app was told, in order.
@@ -231,9 +247,11 @@ fn a_mission_with_no_key_ends_saying_so_the_app_hears_each_change_and_it_is_kept
 #[test]
 fn the_web_view_is_asked_as_the_harness_asks_a_page() {
     let page = Arc::new(Scripted::default());
+    let app = Arc::new(Previewed::default());
     let host = PhoneHost {
         page: page.clone(),
-        app: Arc::new(NoPage),
+        app: app.clone(),
+        mission: "m1".into(),
         cancelled: Arc::default(),
         teller: Teller::new(|_| {}),
     };
@@ -241,6 +259,11 @@ fn the_web_view_is_asked_as_the_harness_asks_a_page() {
     let look = browser.observe(false).unwrap();
     assert_eq!((look.url.as_str(), look.title.as_str()), (URL, "Hours"));
     assert!(look.screenshot.starts_with("data:image/jpeg;base64,"));
+    // The look's picture is the mission's preview, as its JPEG bytes: the web view was asked nothing more for it.
+    let previews = app.0.lock().unwrap().clone();
+    assert_eq!(previews.len(), 1);
+    assert_eq!(previews[0].0, "m1");
+    assert!(previews[0].1.starts_with(&[0xFF, 0xD8]));
     assert!(look.shell.is_some_and(|shell| shell.can_go_back));
     assert_eq!(
         page.asked(),

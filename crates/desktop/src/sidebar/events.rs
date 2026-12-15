@@ -73,6 +73,14 @@ impl BrowserWindow {
             };
             self.record_agent_run(full, outcome, run.elapsed());
         }
+        // The run's tab as its last look saw it: Full Agent's mission card shows it, and nothing
+        // records it.
+        if let Event::Preview(image) = event {
+            if full {
+                self.show_preview_in_full_agent(image, cx);
+            }
+            return;
+        }
         // A picture is shown from the file the change names; its image is kept for the views.
         if let Event::Shown(picture) = &event {
             self.sidebar

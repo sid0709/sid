@@ -20,7 +20,7 @@ use std::{
 
 use serde_json::Value;
 use sid_harness::{
-    browse::{Pace, Tab},
+    browse::{Pace, Preview, Previews, Tab},
     chat::Chat,
     conduct::{
         Job, KeyClients, KeyProvider, RunBrowser, RunHost,
@@ -109,6 +109,9 @@ pub trait MobileAgentListener: Send + Sync {
 pub trait MobileAgentApp: Send + Sync {
     /// The page the person has open.
     fn page_in_view(&self) -> Option<MobilePageInView>;
+    /// The preview of mission `mission`'s tab: the picture its run's last look took (a JPEG or PNG), for the mission's
+    /// card (docs/full-agent-harness.md §11 W4). Told from the run's thread, once a look.
+    fn preview(&self, mission: String, picture: Vec<u8>);
 }
 
 /// The agent of the app: its missions, and the runs going on in them.
@@ -277,10 +280,11 @@ impl Platform for Phone {
         })
     }
 
-    fn host(&self, cancelled: Arc<AtomicBool>, teller: Teller) -> Box<dyn RunHost> {
+    fn host(&self, mission: &str, cancelled: Arc<AtomicBool>, teller: Teller) -> Box<dyn RunHost> {
         Box::new(PhoneHost {
             page: self.page.clone(),
             app: self.app.clone(),
+            mission: mission.to_owned(),
             cancelled,
             teller,
         })
@@ -291,6 +295,8 @@ impl Platform for Phone {
 struct PhoneHost {
     page: Arc<dyn MobilePage>,
     app: Arc<dyn MobileAgentApp>,
+    /// The mission the run is for, which its previews are of.
+    mission: String,
     cancelled: Arc<AtomicBool>,
     teller: Teller,
 }
@@ -310,13 +316,30 @@ impl RunHost for PhoneHost {
                 self.teller.clone(),
             )
             .with_tabs(tabs)
-            .reading_only(read_only),
+            .reading_only(read_only)
+            .with_previews(Some(previews(self.app.clone(), self.mission.clone()))),
         )
     }
 
     fn on_sites(&self, sites: &[String], address: &str) -> bool {
         browser_core::address_allowed(sites, address)
     }
+}
+
+/// Where the previews of the run's tab go: to the app, as the picture's own bytes, for the mission's card.
+fn previews(app: Arc<dyn MobileAgentApp>, mission: String) -> Previews {
+    Arc::new(move |preview: Preview| {
+        if let Some(picture) = picture_bytes(&preview.picture) {
+            app.preview(mission.clone(), picture);
+        }
+    })
+}
+
+/// The bytes of a picture written as a data URL; none when it is not one.
+fn picture_bytes(picture: &str) -> Option<Vec<u8>> {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    let (_, data) = picture.split_once(";base64,")?;
+    STANDARD.decode(data).ok()
 }
 
 /// The phone's tools: the clock only, so far.

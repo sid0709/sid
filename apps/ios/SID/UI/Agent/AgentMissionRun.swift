@@ -68,6 +68,35 @@ private func devIcon(_ d: AgDev) -> String {
     }
 }
 
+/// A live mission's tab as its run's last look saw it (docs/full-agent-harness.md §11 W4), and the way to the tab itself:
+/// the agent works in the tab in front, so the browser shows it once the home closes.
+struct MissionPreview: View {
+    let image: UIImage
+    let onOpen: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14)
+        Image(uiImage: image)
+            .resizable()
+            .aspectRatio(16 / 10, contentMode: .fill)
+            .frame(maxWidth: .infinity)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Ag.line, lineWidth: 1))
+            .overlay(alignment: .bottomTrailing) {
+                AgText("See tab ↗", size: 12.5, weight: 700, color: Ag.ink, lh: 1.2)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Capsule().fill(Color.black.opacity(0.55)))
+                    .padding(8)
+            }
+            .contentShape(shape)
+            .onTapGesture(perform: onOpen)
+            .accessibilityElement()
+            .accessibilityLabel("See tab")
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
 struct RunCard: View {
     let st: AgentState
     let m: AgMission
@@ -105,6 +134,7 @@ struct RunCard: View {
             }
             AgText(m.title, size: 17, weight: 700, lh: 1.35, ls: -0.015)
             RouteStrip(phases: m.phases, step: { m.step($0) }, state: m.state)
+            if let preview = m.preview { MissionPreview(image: preview) { st.exit?() } }
             HStack(spacing: 12) {
                 Hands(m: m)
                 VStack(alignment: .leading, spacing: 3) {

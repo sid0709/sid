@@ -24,6 +24,33 @@ impl BrowserWindow {
         self.full_mission == Some(self.sidebar.serial())
     }
 
+    /// The Full Agent mission's tab as its run's last look saw it, for the mission's card.
+    pub(super) fn show_preview_in_full_agent(
+        &mut self,
+        image: std::sync::Arc<gpui::RenderImage>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(home) = &self.agent {
+            home.update(cx, |home, cx| home.live_preview(image, cx));
+        }
+    }
+
+    /// Shows the Full Agent mission's tab in the browser, where its run goes on.
+    fn open_full_mission_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(serial) = self.full_mission else {
+            return;
+        };
+        let tab = self
+            .with_chat(serial, |browser| {
+                browser.sidebar.run.as_ref().map(|run| run.tab)
+            })
+            .flatten();
+        self.show_browser(window, cx);
+        if let Some(tab) = tab {
+            self.activate(tab, window, cx);
+        }
+    }
+
     /// Does what the person asked in the Full Agent view, as the panel does it.
     pub(crate) fn full_agent_request(
         &mut self,
@@ -34,6 +61,7 @@ impl BrowserWindow {
         match request {
             LiveRequest::Start { goal } => self.start_full_mission(goal.clone(), window, cx),
             LiveRequest::Keep { title, text } => self.keep_offered_answer(title, text, cx),
+            LiveRequest::OpenTab => self.open_full_mission_tab(window, cx),
             request => {
                 let Some(serial) = self.full_mission else {
                     return;

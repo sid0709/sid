@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import UIKit
 
 /// The phone's agent (docs/agent-core.md H4.5): the person's missions as the harness runs them through the bridge
 /// (`MobileAgent`), on the app's web view (`AgentPage`). The screens read a mission here and send what the person does
@@ -9,6 +10,8 @@ import Foundation
 final class AgentHub: ObservableObject {
     /// The missions read so far, by id, as the screens draw them.
     @Published private(set) var missions: [String: MobileMission] = [:]
+    /// The preview of each mission's tab: the picture its run's last look took (docs/full-agent-harness.md §11 W4).
+    @Published private(set) var previews: [String: UIImage] = [:]
 
     private let agent: MobileAgent
     private let page: AgentPage
@@ -30,6 +33,11 @@ final class AgentHub: ObservableObject {
         page = AgentPage(store: store)
         agent = MobileAgent(folder: Self.folder().path, settings: AgentPrefs.shared.settings, page: page, app: app)
         agent.listen(listener: AgentListener(hub: self))
+        // A look's picture is made small on the run's thread, then shown.
+        app.onPreview = { [weak self] mission, picture in
+            guard let image = UIImage(data: picture)?.preparingThumbnail(of: CGSize(width: 640, height: 400)) else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.previews[mission] = image } }
+        }
         AgentPrefs.shared.onChange = { [weak self] in self?.agent.setSettings(settings: AgentPrefs.shared.settings) }
         watch = store.$state.sink { [app] state in
             app.inView = state.active.flatMap { tab in
@@ -131,6 +139,8 @@ private final class AgentListener: MobileAgentListener, @unchecked Sendable {
 private final class AgentApp: MobileAgentApp, @unchecked Sendable {
     private let lock = NSLock()
     private var kept: MobilePageInView?
+    /// Where the previews go: set once, before any run.
+    var onPreview: ((String, Data) -> Void)?
 
     var inView: MobilePageInView? {
         get { lock.withLock { kept } }
@@ -139,5 +149,9 @@ private final class AgentApp: MobileAgentApp, @unchecked Sendable {
 
     func pageInView() -> MobilePageInView? {
         inView
+    }
+
+    func preview(mission: String, picture: Data) {
+        onPreview?(mission, picture)
     }
 }

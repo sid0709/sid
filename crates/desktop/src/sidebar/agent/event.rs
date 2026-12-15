@@ -45,6 +45,9 @@ pub(crate) enum Event {
     /// The image of a picture the run made, decoded on the run's thread, ahead of the `Told`
     /// that names its file.
     Shown(pictures::Picture),
+    /// The run's tab as its last look saw it, made small on the run's thread: Full Agent's
+    /// mission card shows it. No change of the mission.
+    Preview(std::sync::Arc<gpui::RenderImage>),
     TabChanged,
     TabPreload(TabId, String),
     ResearchPreload(Vec<(TabId, String)>),
@@ -72,6 +75,7 @@ impl Event {
             Self::Told(told) => told.name(),
             Self::Finished(..) => "finished",
             Self::Shown(..) => "shown",
+            Self::Preview(..) => "preview",
             Self::TabChanged => "tab_changed",
             Self::TabPreload(..) => "tab_preload",
             Self::ResearchPreload(..) => "research_preload",

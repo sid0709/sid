@@ -28,6 +28,7 @@ struct AgentHome: View {
                 .ignoresSafeArea()
         }
         .ignoresSafeArea(.keyboard)
+        .onAppear { st.exit = onExit }
         .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
     }

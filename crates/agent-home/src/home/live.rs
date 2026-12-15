@@ -21,6 +21,8 @@ pub enum LiveRequest {
     },
     Continue,
     Stop,
+    /// Show the mission's tab in the browser, where its run goes on.
+    OpenTab,
     /// An answer to a question for a detail of the person's, which the app keeps in their vault.
     /// The question stays until the app says it was kept (`message` names its card).
     Detail {
@@ -93,6 +95,21 @@ impl AgentHome {
             .active
             .as_ref()
             .map(|mission| mission.id)
+    }
+
+    /// The live mission's tab as its run saw it at its last look, for the mission's card.
+    pub fn live_preview(
+        &mut self,
+        picture: std::sync::Arc<gpui::RenderImage>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = self.live_mission_id() else {
+            return;
+        };
+        if let Some(mission) = self.missions.iter_mut().find(|mission| mission.id == id) {
+            mission.preview = Some(picture);
+            cx.notify();
+        }
     }
 
     pub(crate) fn live_running(&self) -> bool {

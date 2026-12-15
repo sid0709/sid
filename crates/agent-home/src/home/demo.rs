@@ -146,6 +146,7 @@ impl AgentHome {
             nodes,
             flash_until_ms: 0.0,
             born_ms: -10_000.0,
+            preview: None,
         });
     }
 

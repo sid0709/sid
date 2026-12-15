@@ -161,13 +161,20 @@ extension AgentState {
         liveWatch = hub.$missions.sink { [weak self] _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.refreshLive() } }
         }
+        previewWatch = hub.$previews.sink { [weak self] _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.refreshLive() } }
+        }
         refreshLive()
     }
 
     /// Draws the live missions again: their cards, the live cards of the Sid pane, and the answer of each that ended.
     func refreshLive() {
         guard let hub else { return }
-        missions = liveIds.filter { !dropped.contains($0) }.compactMap { hub.missions[$0] }.map(AgMission.init(live:))
+        missions = liveIds.filter { !dropped.contains($0) }.compactMap { hub.missions[$0] }.map { mission in
+            var shown = AgMission(live: mission)
+            shown.preview = hub.previews[mission.id]
+            return shown
+        }
         for (id, index) in liveCards {
             guard thread.indices.contains(index), let mission = hub.missions[id] else { continue }
             thread[index] = .live(AgMission(live: mission))
