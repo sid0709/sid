@@ -40,9 +40,13 @@ impl Provider {
         }
     }
 
-    /// The providers this copy of Sid can sign in with.
+    /// The providers whose buttons show: Sid accounts sign in only with a provider, and for now only with Google,
+    /// until Microsoft's and Apple's sign-ins are finished (the owner's rule, 2026-12-15).
+    pub(crate) const SHOWN: [Self; 1] = [Self::Google];
+
+    /// The providers this copy of Sid offers: shown, and with a sign-in client in this build.
     pub(crate) fn offered() -> Vec<Self> {
-        Self::ALL
+        Self::SHOWN
             .into_iter()
             .filter(|provider| provider.available())
             .collect()

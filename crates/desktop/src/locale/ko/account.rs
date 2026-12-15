@@ -125,6 +125,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         }
         "Customize profile" => "프로필 맞춤설정",
         "Import bookmarks and settings" => "북마크 및 설정 가져오기",
+        "This copy of Sid was built without Google sign-in." => {
+            "이 Sid 빌드에는 Google 로그인이 들어 있지 않습니다."
+        }
         "Use the email address and password of your Sid account." => {
             "Sid 계정의 이메일 주소와 비밀번호를 입력하세요."
         }

@@ -1,12 +1,12 @@
-//! Settings > Sid Account before a sign-in, as Chrome's "You and Google" is: one card with the offer to sign in (with
-//! Google or Microsoft, when this copy of Sid has their clients) and the profile's own rows, then the other ways to
-//! sign in.
+//! Settings > Sid Account before a sign-in, as Chrome's "You and Google" is: one card with the offer to sign in and the
+//! profile's own rows. A Sid account signs in only with a provider (`Provider::SHOWN`: Google for now); there is no
+//! email and password sign-in.
 
 use crate::{app::account::server_address, services::sign_in::Provider};
 
 use super::{
     PageSnapshot,
-    account::{BACK, account_field, authentication_sheet, secret},
+    account::{BACK, account_field},
     controls::*,
     esc,
 };
@@ -23,7 +23,7 @@ fn server(snapshot: &PageSnapshot) -> &str {
 
 pub(super) fn signed_out(snapshot: &PageSnapshot) -> String {
     let server = server(snapshot);
-    promo(server, snapshot.profile_id) + &other_ways(server)
+    promo(server, snapshot.profile_id)
 }
 
 /// Chrome's "Make Chrome your own": the art, one button, and the profile's rows.
@@ -55,29 +55,28 @@ fn promo(server: &str, profile: Option<u64>) -> String {
     )
 }
 
-/// With one provider, "Sign in to Sid" goes to it, as Chrome's one button goes to Google. With both, "Continue with
-/// Google" is the main button and "Continue with Microsoft" is beside it. Without any, the same button opens the
-/// sign-in with an email address.
+/// "Continue with Google", and beside it each other provider this copy of Sid offers; the first is the main button.
+/// A build without any sign-in client says so: Sid has no other way to sign in.
 fn sign_in_buttons(server: &str, offered: &[Provider]) -> String {
-    match offered {
-        [] => email_sign_in(server, "Sign in to Sid").replacen(
-            r#"class="button" data-open-sheet"#,
-            r#"class="button primary" data-open-sheet"#,
-            1,
-        ),
-        [one] => provider_button(server, *one, "Sign in to Sid", true),
-        many => many
-            .iter()
-            .enumerate()
-            .map(|(at, provider)| {
-                let label = match provider {
-                    Provider::Google => "Continue with Google",
-                    Provider::Microsoft => "Continue with Microsoft",
-                };
-                provider_button(server, *provider, label, at == 0)
-            })
-            .collect(),
+    if offered.is_empty() {
+        return format!(
+            r#"<span class="detail">{}</span>"#,
+            "This copy of Sid was built without Google sign-in."
+                .into_text()
+                .html()
+        );
     }
+    offered
+        .iter()
+        .enumerate()
+        .map(|(at, provider)| {
+            let label = match provider {
+                Provider::Google => "Continue with Google",
+                Provider::Microsoft => "Continue with Microsoft",
+            };
+            provider_button(server, *provider, label, at == 0)
+        })
+        .collect()
 }
 
 /// A provider's sign-in. Chrome asks for no server: a known one goes along unseen.
@@ -101,72 +100,6 @@ fn provider_button(server: &str, provider: Provider, label: &'static str, primar
         if primary { " primary" } else { "" },
         label.into_text().html(),
     )
-}
-
-fn email_sign_in(server: &str, title: &'static str) -> String {
-    authentication_sheet(
-        title,
-        "Use the email address and password of your Sid account.",
-        "account-login",
-        &auth_fields(server, "current-password"),
-    )
-}
-
-/// What Chrome has no need of: an account with an email address and a password, its recovery, and
-/// another account server.
-fn other_ways(server: &str) -> String {
-    let register = auth_fields(server, "new-password")
-        + &account_field(
-            "invite",
-            "Invite code (only if the server asks for one)",
-            "text",
-            "off",
-            "",
-            "",
-            128,
-        );
-    let recovery = auth_fields(server, "new-password") + &secret("recovery", "Recovery key", "off");
-    let register = authentication_sheet(
-        "Create account",
-        "Keep the recovery key somewhere safe. It is needed if you forget your password.",
-        "account-register",
-        &register,
-    );
-    let recovery = authentication_sheet(
-        "Recover account",
-        "Enter your recovery key and choose a new password.",
-        "account-recover",
-        &recovery,
-    );
-    group(
-        "Other ways to sign in",
-        "With an email address and a password, or on another account server.",
-        &(row("Email and password", "", &email_sign_in(server, "Sign in"))
-            + &row("New to Sid?", "", &register)
-            + &row("Forgot your password?", "", &recovery)),
-    )
-}
-
-fn auth_fields(server: &str, password_type: &str) -> String {
-    account_field(
-        "server",
-        "Account server address",
-        "url",
-        "url",
-        server,
-        "https://",
-        400,
-    ) + &account_field("email", "Email address", "email", "username", "", "", 254)
-        + &secret("password", "Password", password_type)
-        + &account_field(
-            "device-name",
-            "Device name (optional)",
-            "text",
-            "off",
-            "",
-            "",
-            60,
-        )
 }
 
 /// A laptop and a phone among clouds and the colours of the things that sync, as on Chrome's card.
@@ -203,7 +136,14 @@ mod tests {
         let (korean, missing) = crate::locale::testing::drawn_in(true, || signed_out(&snap));
         assert!(missing.is_empty(), "missing Korean for {missing:?}");
         assert!(english.contains("Make Sid your own") && korean.contains("나만의 Sid 만들기"));
-        assert_eq!(outside_sheets(&english).matches("button primary").count(), 1);
+        let google = crate::services::google::sign_in_available();
+        assert_eq!(
+            outside_sheets(&english).matches("button primary").count(),
+            usize::from(google)
+        );
+        if !google {
+            assert!(english.contains("built without Google sign-in"));
+        }
         assert!(english.contains(r#"action="sid://settings/apply/profile-edit?back=account""#));
         assert!(english.contains(r#"name="value" value="2""#));
         assert!(english.contains(r#"action="sid://settings/apply/import-profile?back=account""#));
@@ -235,32 +175,30 @@ mod tests {
         assert!(
             english.find("account-google").unwrap() < english.find("account-microsoft").unwrap()
         );
-        let only = sign_in_buttons(server, &[Provider::Microsoft]);
-        assert!(only.contains("Sign in to Sid") && only.contains("account-microsoft"));
+        let only = sign_in_buttons(server, &[Provider::Google]);
+        assert!(only.contains("Continue with Google") && only.contains("account-google"));
         assert_eq!(only.matches("button primary").count(), 1);
-        assert!(!sign_in_buttons(server, &[]).contains("account-google"));
+        let (none, missing) =
+            crate::locale::testing::drawn_in(true, || sign_in_buttons(server, &[]));
+        assert!(missing.is_empty(), "missing Korean for {missing:?}");
+        assert!(!none.contains("<form") && !none.contains("button"));
     }
 
     #[test]
-    fn an_email_sheet_stacks_its_fields_and_keeps_its_buttons_on_one_row() {
-        let sheet = email_sign_in("https://sync.example.org", "Sign in to Sid");
-        assert!(sheet.contains(r#"<div class="sheet-fields stacked">"#));
-        let actions = &sheet[sheet.find(r#"<div class="sheet-actions">"#).unwrap()..];
-        let cancel = actions.find("data-close-sheet").unwrap();
-        let submit = actions.find(r#"class="button primary" type="submit""#).unwrap();
-        assert!(cancel < submit, "Cancel comes before the sign-in, on the same row");
-        assert!(sheet.contains(r#"action="sid://settings/apply/account-login?back=account""#));
-    }
-
-    #[test]
-    fn recovery_and_passwords_are_posted_and_absent_from_the_address() {
+    fn there_is_no_email_or_password_sign_in() {
         let html = signed_out(&snapshot());
-        assert!(
-            html.contains(
-                r#"method="post" action="sid://settings/apply/account-login?back=account""#
-            )
-        );
-        assert!(html.contains(r#"type="password" name="password""#));
-        assert!(html.contains("<!--sid-form-token-->"));
+        for gone in [
+            "account-login",
+            "account-register",
+            "account-recover",
+            r#"type="password""#,
+            "Other ways to sign in",
+            "Email address",
+        ] {
+            assert!(!html.contains(gone), "{gone} is still offered");
+        }
+        // Only Google's button shows, even where this copy of Sid has Microsoft's client.
+        assert_eq!(Provider::SHOWN, [Provider::Google]);
+        assert!(Provider::offered().iter().all(|provider| *provider == Provider::Google));
     }
 }
