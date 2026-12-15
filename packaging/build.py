@@ -40,6 +40,8 @@ UNLISTED_NAMES = {"SHA256SUMS", "SHA256SUMS.sig", "SHA256SUMS.asc"}
 sys.path.insert(0, str(ROOT / "packaging"))
 sys.path.insert(0, str(ROOT / "packaging/macos"))
 
+import sign_in_settings  # noqa: E402 (needs the paths above)
+
 
 def cargo(*args):
     return subprocess.run(["cargo", *args], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
@@ -269,6 +271,11 @@ def main():
         dist_value = args.cef_dist or os.environ.get("SID_CEF_DIST", "").strip()
         if dist_value:
             print(configure_cef_dist(dist_value, software, architecture))
+    # The account server and the sign-in clients are compiled in: a bundle without them shows only the email sign-in.
+    added, notes = sign_in_settings.fill(os.environ)
+    os.environ.update(added)
+    for note in notes:
+        print(note)
     dist = target_dir / "dist" / version
     dist.mkdir(parents=True, exist_ok=True)
     if system == "Windows":

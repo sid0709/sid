@@ -184,6 +184,18 @@ mod tests {
         snap
     }
 
+    /// The page without its sheets, which stay closed until a button opens one.
+    fn outside_sheets(html: &str) -> String {
+        let mut rest = html;
+        let mut out = String::new();
+        while let Some(open) = rest.find("<dialog") {
+            out.push_str(&rest[..open]);
+            let close = rest[open..].find("</dialog>").map_or(rest.len(), |end| open + end + 9);
+            rest = &rest[close..];
+        }
+        out + rest
+    }
+
     #[test]
     fn the_signed_out_page_offers_one_sign_in_as_chrome_does() {
         let snap = snapshot();
@@ -191,7 +203,7 @@ mod tests {
         let (korean, missing) = crate::locale::testing::drawn_in(true, || signed_out(&snap));
         assert!(missing.is_empty(), "missing Korean for {missing:?}");
         assert!(english.contains("Make Sid your own") && korean.contains("나만의 Sid 만들기"));
-        assert_eq!(english.matches("button primary").count(), 1);
+        assert_eq!(outside_sheets(&english).matches("button primary").count(), 1);
         assert!(english.contains(r#"action="sid://settings/apply/profile-edit?back=account""#));
         assert!(english.contains(r#"name="value" value="2""#));
         assert!(english.contains(r#"action="sid://settings/apply/import-profile?back=account""#));
@@ -227,6 +239,17 @@ mod tests {
         assert!(only.contains("Sign in to Sid") && only.contains("account-microsoft"));
         assert_eq!(only.matches("button primary").count(), 1);
         assert!(!sign_in_buttons(server, &[]).contains("account-google"));
+    }
+
+    #[test]
+    fn an_email_sheet_stacks_its_fields_and_keeps_its_buttons_on_one_row() {
+        let sheet = email_sign_in("https://sync.example.org", "Sign in to Sid");
+        assert!(sheet.contains(r#"<div class="sheet-fields stacked">"#));
+        let actions = &sheet[sheet.find(r#"<div class="sheet-actions">"#).unwrap()..];
+        let cancel = actions.find("data-close-sheet").unwrap();
+        let submit = actions.find(r#"class="button primary" type="submit""#).unwrap();
+        assert!(cancel < submit, "Cancel comes before the sign-in, on the same row");
+        assert!(sheet.contains(r#"action="sid://settings/apply/account-login?back=account""#));
     }
 
     #[test]

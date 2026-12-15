@@ -258,14 +258,15 @@ pub(super) fn authentication_sheet(
     operation: &str,
     fields: &str,
 ) -> String {
-    sheet(
-        title,
-        title,
-        description,
-        &(form(operation, BACK, fields, title)
-            + &format!(r#"<div class="sheet-actions">{}</div>"#, cancel_button())),
-        None,
-    )
+    // The fields stand one under another, each with its label above it, and the buttons share
+    // one row, as in Settings' other sheets.
+    let form = format!(
+        r#"<form method="post" action="{}"><!--sid-form-token--><div class="sheet-fields stacked">{fields}</div><div class="sheet-actions">{}<button class="button primary" type="submit">{}</button></div></form>"#,
+        super::esc(&action(operation, BACK)),
+        cancel_button(),
+        title.into_text().html(),
+    );
+    sheet(title, title, description, &form, None)
 }
 
 pub(super) fn secret(name: &str, label: &'static str, autocomplete: &str) -> String {
