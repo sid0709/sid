@@ -45,6 +45,9 @@ impl Profile {
             preferences.account.alias_server,
             preferences.account.sync_everything,
             preferences.account.sync,
+            preferences.account.bring_chrome,
+            preferences.account.pending_extensions,
+            preferences.account.offered_extensions,
             preferences.home_url,
             preferences.open_startup_pages,
             preferences.startup_pages,
@@ -177,6 +180,21 @@ mod tests {
         edited.preferences.account.alias_server = "https://aliases.example".into();
         edited.preferences.account.sync_everything = true;
         edited.preferences.account.sync.insert("bookmarks".into());
+        // Chrome to bring after the next sync, and the extensions waiting to be installed: a
+        // window that sets them keeps them (they once fell away at the next read of the file).
+        edited.preferences.account.bring_chrome = true;
+        edited.preferences.account.pending_extensions.insert(
+            "cjpalhdlnbpafiamejdnhcphjbkeiagm".into(),
+            crate::PendingExtension {
+                name: "uBlock Origin".into(),
+                version: "1.0".into(),
+            },
+        );
+        edited
+            .preferences
+            .account
+            .offered_extensions
+            .insert("cjpalhdlnbpafiamejdnhcphjbkeiagm".into());
         let mut stored = previous.clone();
         assert!(stored.apply_changes(&previous, &edited));
         assert_eq!(stored.preferences.account, edited.preferences.account);

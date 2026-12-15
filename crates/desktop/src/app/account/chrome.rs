@@ -66,9 +66,13 @@ pub(crate) fn read(email: Option<&str>, saved: Option<&[(String, String)]>) -> F
 /// Whether Chrome's folder is here but may not be opened: its own entry can be looked at, what is
 /// in it cannot.
 fn blocked(root: &Path) -> bool {
-    root.is_dir()
-        && std::fs::read_dir(root)
-            .is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
+    let refused = |result: std::io::Result<()>| {
+        result.is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
+    };
+    refused(std::fs::metadata(root).map(drop))
+        || root.is_dir()
+            && (refused(std::fs::read_dir(root).map(drop))
+                || refused(std::fs::File::open(root.join("Local State")).map(drop)))
 }
 
 fn read_from(

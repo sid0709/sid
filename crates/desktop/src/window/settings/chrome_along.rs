@@ -106,9 +106,14 @@ impl BrowserWindow {
         }
         let (brought, passwords) = match outcome {
             Outcome::Missing => {
-                // No Chrome on this computer: nothing to bring, and nothing to say.
+                // No Chrome on this computer, or no profile of it: nothing to bring.
                 self.profile.preferences.account.bring_chrome = false;
                 self.save_profile();
+                self.internal_pages.status(
+                    crate::locale::t("Sid found no Chrome profile on this computer to bring."),
+                    false,
+                );
+                self.refresh_settings_page();
                 return;
             }
             Outcome::Blocked => {
