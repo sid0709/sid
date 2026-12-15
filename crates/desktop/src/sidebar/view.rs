@@ -423,8 +423,8 @@ impl Sidebar {
             } else {
                 card = card.children(question.options.iter().enumerate().map(|(index, option)| {
                     let id = id.clone();
-                    let text = option.clone();
-                    text_button(format!("{id}-{index}"), option.clone(), palette).on_click(
+                    let text = option.label.clone();
+                    text_button(format!("{id}-{index}"), option.label.clone(), palette).on_click(
                         cx.listener(move |browser, _, _, cx| {
                             browser.answer_agent(&id, text.clone(), None, cx);
                         }),

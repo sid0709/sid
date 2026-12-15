@@ -187,12 +187,25 @@ pub enum MobileMilestoneState {
 pub struct MobileAsk {
     pub id: MobileAskId,
     pub text: String,
-    /// The page's options, when the question offers some.
-    pub options: Vec<String>,
+    /// The answers it offers, beside the person's own words: a page's list for a detail, or the run's own few for a
+    /// choice, one of them recommended.
+    pub options: Vec<MobileChoice>,
+    /// Why the run asks, or why it recommends the answer it does; empty when it says nothing.
+    pub why: String,
     pub kind: MobileAskKind,
     pub state: MobileAskState,
     /// The run waited for this answer, with nothing else left to do.
     pub waited: bool,
+}
+
+/// One answer a question offers.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MobileChoice {
+    pub label: String,
+    /// A line on what it means; empty when there is none.
+    pub detail: String,
+    /// The answer the run would give, and goes on with until the person answers. At most one is.
+    pub recommended: bool,
 }
 
 /// What a question asks for, which says how it is answered.
@@ -423,7 +436,17 @@ fn ask(ask: &Ask) -> MobileAsk {
     MobileAsk {
         id: (&ask.id).into(),
         text: ask.question.text.clone(),
-        options: ask.question.options.clone(),
+        options: ask
+            .question
+            .options
+            .iter()
+            .map(|choice| MobileChoice {
+                label: choice.label.clone(),
+                detail: choice.detail.clone(),
+                recommended: choice.recommended,
+            })
+            .collect(),
+        why: ask.question.why.clone(),
         kind: match &ask.kind {
             AskKind::Reply => MobileAskKind::Reply,
             AskKind::Permission => MobileAskKind::Permission,

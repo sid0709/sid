@@ -274,7 +274,11 @@ fn live_question(question: &Question) -> LiveQuestion {
     LiveQuestion {
         id: question.id.clone(),
         text: question.text.clone(),
-        choices: question.options.clone(),
+        choices: question
+            .options
+            .iter()
+            .map(|choice| choice.label.clone())
+            .collect(),
         kind: live_kind(question),
     }
 }

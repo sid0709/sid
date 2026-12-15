@@ -79,8 +79,12 @@ extension AgMission {
     private mutating func wait(on ask: MobileAsk) {
         switch ask.kind {
         case .reply where !ask.options.isEmpty:
+            // The answer the run recommends is the card's primary one (docs/full-agent-harness.md §11 W2); a page's list
+            // recommends none.
             options = ask.options.enumerated().map { index, option in
-                AgOpt(k: "\(index)", label: option, ih: 0, meta: [], fit: "", fitLevel: 0, why: [], primary: index == 0, badge: "")
+                AgOpt(
+                    k: "\(index)", label: option.label, ih: 0, meta: option.detail.isEmpty ? [] : [option.detail], fit: "",
+                    fitLevel: 0, why: [], primary: option.recommended, badge: "")
             }
             optBody = ask.text
         case .permission, .toolPermission:

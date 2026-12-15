@@ -123,7 +123,8 @@ extension SidModel {
             switch ask.kind {
             case .reply:
                 choices = ask.options.enumerated().map { index, option in
-                    SidChoice(id: "\(n)-\(index)", label: option, intent: .answer(ask: ask.id, answer: .text(text: option)))
+                    SidChoice(
+                        id: "\(n)-\(index)", label: option.label, intent: .answer(ask: ask.id, answer: .text(text: option.label)))
                 }
             case .permission, .toolPermission:
                 choices = [

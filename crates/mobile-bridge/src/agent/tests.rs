@@ -14,13 +14,16 @@ use sid_harness::{
     image,
     mission::{Change, MissionHost, Source},
     page::SCRIPT,
-    run::Question,
+    run::{Choice, Question},
 };
 
 use super::*;
 use crate::agent::{
     page::{MobileFrame, MobileHistory, MobileNavigation, MobilePageId, PageFailure, script_body},
-    view::{MobileAskId, MobileAskKind, MobileEnding, MobileHow, MobileLine, MobileRunState},
+    view::{
+        MobileAskId, MobileAskKind, MobileChoice, MobileEnding, MobileHow, MobileLine,
+        MobileRunState,
+    },
 };
 
 pub(super) const URL: &str = "https://example.org/hours";
@@ -305,7 +308,15 @@ fn a_mission_is_drawn_with_its_lines_its_questions_and_its_end() {
             question: Question {
                 id: "q1".into(),
                 text: "Which time?".into(),
-                options: vec!["7 pm".into(), "8 pm".into()],
+                options: vec![
+                    Choice {
+                        label: "7 pm".into(),
+                        detail: "The table by the window".into(),
+                        recommended: true,
+                    },
+                    Choice::new("8 pm"),
+                ],
+                why: "7 pm has the window table.".into(),
                 ..Question::default()
             },
         },
@@ -341,10 +352,22 @@ fn a_mission_is_drawn_with_its_lines_its_questions_and_its_end() {
                 id: "q1".into()
             },
             "Which time?",
-            vec!["7 pm".to_owned(), "8 pm".to_owned()],
+            vec![
+                MobileChoice {
+                    label: "7 pm".into(),
+                    detail: "The table by the window".into(),
+                    recommended: true
+                },
+                MobileChoice {
+                    label: "8 pm".into(),
+                    detail: String::new(),
+                    recommended: false
+                },
+            ],
             &MobileAskKind::Reply
         )
     );
+    assert_eq!(ask.why, "7 pm has the window table.");
     assert!(drawn.lines.contains(&MobileLine::Ask {
         ask: ask.id.clone()
     }));
