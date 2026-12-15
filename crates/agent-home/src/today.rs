@@ -11,8 +11,13 @@ use crate::{
     theme::{SfTheme, rgba_f},
 };
 
+mod live;
+mod when;
+
 const H8: f64 = 8.0 * 60.0;
 const H22: f64 = 22.0 * 60.0;
+/// The moments the demo's timeline marks.
+const DEMO_MARKERS: [(f64, &str); 3] = [(630.0, "10:30"), (900.0, "3:00"), (1080.0, "6–8 PM")];
 
 fn timeline_frac(min: f64) -> f32 {
     (((min - H8) / (H22 - H8)).clamp(0.0, 1.0)) as f32
@@ -38,6 +43,16 @@ pub(crate) fn render(
     groups.sort_by_key(|g| if *g == "Just now" { 0 } else { 1 });
 
     let timeline_w = (col_width - 40.0).max(160.0);
+    // Off the demo, the rail shows the day the app handed in.
+    let live_lines = (!home.showing_demo()).then(|| live::lines(home, theme, cx));
+    let markers: Vec<(f64, SharedString)> = if home.showing_demo() {
+        DEMO_MARKERS
+            .iter()
+            .map(|(minute, label)| (*minute, SharedString::from(*label)))
+            .collect()
+    } else {
+        live::markers(home)
+    };
 
     div()
         .relative()
@@ -101,12 +116,7 @@ pub(crate) fn render(
                 ),
         )
         // Day timeline bar
-        .child(render_timeline(
-            now_min,
-            timeline_w,
-            home.showing_demo(),
-            theme,
-        ))
+        .child(render_timeline(now_min, timeline_w, markers, theme))
         // Scrollable grouped item list
         .child(
             div()
@@ -119,7 +129,7 @@ pub(crate) fn render(
                 .pb(px(16.0))
                 .flex()
                 .flex_col()
-                .when(groups.is_empty(), |list| {
+                .when(live_lines.is_none() && groups.is_empty(), |list| {
                     list.child(
                         div()
                             .px(px(8.))
@@ -128,6 +138,7 @@ pub(crate) fn render(
                             .child("No items for today."),
                     )
                 })
+                .children(live_lines.into_iter().flatten())
                 .children(groups.into_iter().map(|group| {
                     let group_items: Vec<&TodayItem> = home
                         .today_items
@@ -148,9 +159,13 @@ pub(crate) fn render(
         )
 }
 
-fn render_timeline(now_min: f64, width: f32, demo: bool, theme: SfTheme) -> Div {
+fn render_timeline(
+    now_min: f64,
+    width: f32,
+    markers: Vec<(f64, SharedString)>,
+    theme: SfTheme,
+) -> Div {
     let now_x = timeline_frac(now_min) * width;
-    let events: [(f64, &str); 3] = [(630.0, "10:30"), (900.0, "3:00"), (1080.0, "6–8 PM")];
 
     div()
         .relative()
@@ -185,7 +200,7 @@ fn render_timeline(now_min: f64, width: f32, demo: bool, theme: SfTheme) -> Div 
                 )),
         )
         // Event markers + labels
-        .children(events.into_iter().filter(|_| demo).flat_map(|(m, label)| {
+        .children(markers.into_iter().flat_map(|(m, label)| {
             let x = timeline_frac(m) * width;
             [
                 div()

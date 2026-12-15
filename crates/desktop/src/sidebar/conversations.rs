@@ -153,6 +153,17 @@ impl Sidebar {
         self.serial
     }
 
+    /// The number of the chat whose mission is `mission`: the one on screen, or one that waits.
+    pub(super) fn serial_of(&self, mission: &str) -> Option<u64> {
+        if self.mission == mission {
+            return Some(self.serial);
+        }
+        self.parked
+            .iter()
+            .find(|chat| chat.mission == mission)
+            .map(|chat| chat.serial)
+    }
+
     /// Where the waiting chat numbered `serial` is.
     pub(super) fn parked_index(&self, serial: u64) -> Option<usize> {
         self.parked.iter().position(|chat| chat.serial == serial)

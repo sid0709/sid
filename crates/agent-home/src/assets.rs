@@ -370,6 +370,18 @@ const ICON_PATHS: &[(&str, &str)] = &[
         "browser",
         r#"<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>"#,
     ),
+    (
+        "repeat",
+        r#"<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>"#,
+    ),
+    (
+        "clock",
+        r#"<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>"#,
+    ),
+    (
+        "hand",
+        r#"<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14"/><path d="M8 13l-1.6-1.6a1.6 1.6 0 0 0-2.3 2.3L8 18c1.2 1.5 2.6 3 5.5 3h.5a6 6 0 0 0 6-6V9.5a1.5 1.5 0 0 0-3 0"/>"#,
+    ),
 ];
 
 #[cfg(test)]

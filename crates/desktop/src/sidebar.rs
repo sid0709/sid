@@ -18,6 +18,7 @@ mod submit;
 #[cfg(test)]
 mod tests;
 mod timer;
+mod today;
 mod tools;
 mod view;
 pub(crate) mod words;

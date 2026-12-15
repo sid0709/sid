@@ -388,6 +388,8 @@ impl BrowserWindow {
         // The panel's chats, the Full Agent's mission among them, are heard in one place.
         self.poll_agent(window, cx);
         self.sync_full_mission(window, cx);
+        // The Full Agent's Today rail, while it is shown.
+        self.poll_today(cx);
         if self.sidebar.tick() {
             cx.notify();
         }

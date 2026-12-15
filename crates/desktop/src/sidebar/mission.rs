@@ -264,8 +264,8 @@ pub(super) fn detail_intent(leg: u32, id: &str, text: String, private: bool) -> 
 }
 
 /// What the Full Agent asks, as an intent of the mission it shows (its questions are those of its run, `leg`).
-/// None for what is no intent of a mission's: a new mission, an offered answer kept after its mission ended, and
-/// showing the mission's tab.
+/// None for what is no intent of a mission's: a new mission, an offered answer kept after its mission ended,
+/// showing the mission's tab, and what the Today rail asks (`today.rs`).
 pub(super) fn live_intent(request: &agent_home::LiveRequest, leg: u32) -> Option<Intent> {
     use agent_home::LiveRequest;
     Some(match request {
@@ -286,7 +286,11 @@ pub(super) fn live_intent(request: &agent_home::LiveRequest, leg: u32) -> Option
         },
         LiveRequest::Continue => Intent::Continue,
         LiveRequest::Stop => Intent::Stop,
-        LiveRequest::Start { .. } | LiveRequest::Keep { .. } | LiveRequest::OpenTab => return None,
+        LiveRequest::Start { .. }
+        | LiveRequest::Keep { .. }
+        | LiveRequest::OpenTab
+        | LiveRequest::Today { .. }
+        | LiveRequest::Settings(_) => return None,
     })
 }
 

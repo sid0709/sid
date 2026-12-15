@@ -41,12 +41,11 @@ impl Render for AgentHome {
         let height = window.viewport_size().height.to_f64() as f32;
         let compact = width <= COMPACT_MAX_WIDTH;
         let side = side_width(width);
+        // Wide, the hero sits between the Today rail and the missions.
         let hero_width = (if compact {
             width - 28.
-        } else if self.showing_demo() {
-            width - side * 2. - 88.
         } else {
-            width - side - 68.
+            width - side * 2. - 88.
         })
         .max(80.);
         self.layout(hero_width, compact);
@@ -105,10 +104,8 @@ fn wide_stage(
         .px(px(24.))
         .pb(px(22.))
         .child(neural(home, theme))
-        // The day's plan has items only in the demo; without them the panel is left out.
-        .when(home.showing_demo(), |stage| {
-            stage.child(today::render(home, side, theme, cx))
-        })
+        // The day: on real data off the demo (`today/live.rs`).
+        .child(today::render(home, side, theme, cx))
         .child(
             div()
                 .flex_1()
@@ -170,7 +167,7 @@ fn segmented_control(home: &AgentHome, theme: SfTheme, cx: &Context<AgentHome>) 
         .children(
             [
                 Some((Pane::Chat, "Chat")),
-                home.showing_demo().then_some((Pane::Today, "Today")),
+                Some((Pane::Today, "Today")),
                 Some((Pane::Missions, "Missions")),
                 Some((
                     Pane::Memory,

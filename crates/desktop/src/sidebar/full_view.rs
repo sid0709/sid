@@ -62,6 +62,10 @@ impl BrowserWindow {
             LiveRequest::Start { goal } => self.start_full_mission(goal.clone(), window, cx),
             LiveRequest::Keep { title, text } => self.keep_offered_answer(title, text, cx),
             LiveRequest::OpenTab => self.open_full_mission_tab(window, cx),
+            LiveRequest::Today { source, action } => {
+                self.today_request(source, *action, window, cx);
+            }
+            LiveRequest::Settings(page) => self.open_settings_page(*page, window, cx),
             request => {
                 let Some(serial) = self.full_mission else {
                     return;

@@ -132,6 +132,12 @@ pub(crate) fn stop(cx: &mut App, profile: u64, run: &str) {
         .push((profile, run.to_owned()));
 }
 
+/// The run state of a profile as it is now: the runs that go on, how they ended, what waits for a yes. For the Full
+/// Agent's Today rail.
+pub(crate) fn state(cx: &mut App, profile: u64) -> ScheduleState {
+    entry(cx, profile).state.clone()
+}
+
 // What the windows that host the runs say.
 
 /// The answers waiting for the approvals `ids` of a profile, each taken once.

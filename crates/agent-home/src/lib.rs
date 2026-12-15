@@ -16,7 +16,9 @@ mod top_bar;
 
 pub use assets::{list as list_assets, load as load_asset};
 pub use cards::{CardChoice, CardColors, ChoiceCard, choice_card};
-pub use home::{AgentHome, LiveQuestion, LiveQuestionKind, LiveRequest, ResourceInfo};
+pub use home::{
+    AgentHome, LiveQuestion, LiveQuestionKind, LiveRequest, ResourceInfo, SettingsPage, TodayAction,
+};
 pub use profile::ProfileBadge;
 pub use prompt::install_keymap;
 

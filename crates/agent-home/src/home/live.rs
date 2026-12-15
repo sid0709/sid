@@ -45,6 +45,13 @@ pub enum LiveRequest {
         question: String,
         yes: bool,
     },
+    /// What the person did with a line of the Today rail.
+    Today {
+        source: sid_harness::mission::agenda::Source,
+        action: super::TodayAction,
+    },
+    /// A page of Settings, from the rail: where tasks are scheduled, or a calendar connected.
+    Settings(super::SettingsPage),
 }
 
 pub enum LiveQuestionKind {
@@ -76,6 +83,8 @@ pub(super) struct Live {
     active: Option<LiveMission>,
     /// The answers offered to be kept, by the card of each: its title and its words.
     offers: Vec<(usize, String, String)>,
+    /// The day the Today rail shows.
+    pub(super) day: super::Day,
 }
 
 struct LiveMission {
