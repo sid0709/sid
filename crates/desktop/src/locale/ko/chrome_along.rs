@@ -11,6 +11,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Sid found no Chrome profile on this computer to bring." => {
             "이 컴퓨터에서 가져올 Chrome 프로필을 찾지 못했습니다."
         }
+        "Add the extensions from the list under Sync status: each opens its Chrome Web Store page." => {
+            "확장 프로그램은 Sync status 아래 목록에서 추가하세요. 각각 Chrome 웹 스토어 페이지가 열립니다."
+        }
         _ => return None,
     })
 }

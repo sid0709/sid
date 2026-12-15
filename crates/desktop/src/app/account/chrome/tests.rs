@@ -38,6 +38,11 @@ fn chrome(root: &Path) {
     )
     .unwrap();
     fs::write(
+        mine.join("AccountBookmarks"),
+        bookmarks("Notes", "https://notes.example/"),
+    )
+    .unwrap();
+    fs::write(
         mine.join("Secure Preferences"),
         json!({ "extensions": { "settings": {
             EXTENSION: { "location": 1, "from_webstore": true }
@@ -68,7 +73,11 @@ fn the_chrome_profile_of_the_google_account_is_read() {
     assert!(brought.errors.is_empty(), "{:?}", brought.errors);
     assert_eq!(
         urls(&brought.bookmarks),
-        ["https://mail.example/", "https://board.example/"]
+        [
+            "https://mail.example/",
+            "https://notes.example/",
+            "https://board.example/"
+        ]
     );
     let ids: Vec<_> = brought.extensions.iter().map(|found| found.id.as_str()).collect();
     assert_eq!(ids, [EXTENSION]);

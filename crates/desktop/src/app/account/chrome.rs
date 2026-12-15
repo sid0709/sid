@@ -93,9 +93,14 @@ fn read_from(
         brought.history = imported.history;
         brought.errors = imported.errors;
     }
-    // Bookmarks saved to the Google account while Chrome's sync was off.
-    let account_bookmarks = folder.join("Account Bookmarks");
-    if account_bookmarks.is_file() {
+    // Bookmarks saved to the Google account rather than to this computer: Chrome keeps them in
+    // `AccountBookmarks` (signed in to Chrome, as Chrome now signs in without turning sync on),
+    // and earlier builds named the file `Account Bookmarks`.
+    for name in ["AccountBookmarks", "Account Bookmarks"] {
+        let account_bookmarks = folder.join(name);
+        if !account_bookmarks.is_file() {
+            continue;
+        }
         let source = crate::profile_picker::import::sources::Source::from_file(account_bookmarks);
         let imported = source.read(true, false);
         brought.bookmarks.extend(imported.bookmarks);

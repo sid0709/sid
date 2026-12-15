@@ -171,6 +171,14 @@ impl BrowserWindow {
             "Brought from Chrome: {} bookmarks, {} history entries, {} extensions and {} passwords.",
             &[&bookmarks, &history, &extensions, &passwords],
         );
+        if extensions > 0 && !self.engine.installs_synced_extensions() {
+            // This build of the engine cannot add them by itself, as Chrome Sync does: each waits
+            // under Sync status, with its Chrome Web Store page.
+            message.push('\n');
+            message.push_str(&crate::locale::t(
+                "Add the extensions from the list under Sync status: each opens its Chrome Web Store page.",
+            ));
+        }
         for error in &brought.errors {
             message.push('\n');
             message.push_str(error);
