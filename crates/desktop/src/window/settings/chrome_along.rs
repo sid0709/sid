@@ -9,13 +9,31 @@ use browser_core::PendingExtension;
 use gpui::{AppContext as _, Context, Window};
 
 use crate::{
-    app::account::chrome::{self, Brought},
+    app::{
+        account::chrome::{self, Brought, Found},
+        system_pane::SystemPane,
+    },
     private_data::{Change, Record, RecordKind, Store},
     window::BrowserWindow,
 };
 
 /// The profiles whose Chrome is being read, so that two windows of one profile read it once.
 static BRINGING: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+/// The profiles already told, since Sid started, that macOS keeps Chrome's data from Sid: the
+/// bringing waits for Full Disk Access and tries again after each sync without saying it again.
+static TOLD_BLOCKED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+fn first_time_blocked(profile: u64) -> bool {
+    let mut told = TOLD_BLOCKED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if told.contains(&profile) {
+        return false;
+    }
+    told.push(profile);
+    true
+}
 
 fn bringing(profile: u64, start: bool) -> bool {
     let mut bringing = BRINGING
@@ -60,17 +78,38 @@ impl BrowserWindow {
         .detach();
     }
 
-    fn brought_chrome(&mut self, outcome: Option<(Brought, usize)>, cx: &mut Context<Self>) {
+    fn brought_chrome(&mut self, outcome: Outcome, cx: &mut Context<Self>) {
         self.refresh_shared_profile(cx);
         if !self.profile.preferences.account.bring_chrome {
             return;
         }
-        self.profile.preferences.account.bring_chrome = false;
-        let Some((brought, passwords)) = outcome else {
-            // No Chrome on this computer: nothing to bring, and nothing to say.
-            self.save_profile();
-            return;
+        let (brought, passwords) = match outcome {
+            Outcome::Missing => {
+                // No Chrome on this computer: nothing to bring, and nothing to say.
+                self.profile.preferences.account.bring_chrome = false;
+                self.save_profile();
+                return;
+            }
+            Outcome::Blocked => {
+                // Chrome is here, but macOS keeps its data from Sid. The bringing stays due, so it
+                // happens at the first sync after Sid is given Full Disk Access and reopened.
+                if self.profile_id.is_some_and(first_time_blocked) {
+                    self.internal_pages.status(
+                        crate::locale::t(
+                            "macOS keeps Chrome’s bookmarks, history and extensions from Sid. Turn Sid on in System Settings > Privacy & Security > Full Disk Access, then quit and reopen Sid: they come along at the next sync.",
+                        ),
+                        true,
+                    );
+                    if let Some(address) = SystemPane::FullDiskAccess.address() {
+                        cx.open_url(address);
+                    }
+                    self.refresh_settings_page();
+                }
+                return;
+            }
+            Outcome::Brought(brought, passwords) => (brought, passwords),
         };
+        self.profile.preferences.account.bring_chrome = false;
         let installed: Vec<String> = self
             .extension_bar
             .all()
@@ -109,16 +148,28 @@ impl BrowserWindow {
     }
 }
 
+/// What reading Chrome came to.
+enum Outcome {
+    Missing,
+    Blocked,
+    /// Chrome's data, and the number of its passwords saved.
+    Brought(Brought, usize),
+}
+
 /// Chrome's data for the account `email`, its new passwords already saved in `store`; with the
-/// number saved. Nothing when Chrome is not on this computer.
-fn read_and_save(email: Option<String>, store: Option<Store>) -> Option<(Brought, usize)> {
+/// number saved.
+fn read_and_save(email: Option<String>, store: Option<Store>) -> Outcome {
     let saved = store.as_ref().map(saved_sign_ins);
     let (saved, mut errors) = match saved {
         Some(Ok(saved)) => (Some(saved), Vec::new()),
         Some(Err(error)) => (None, vec![format!("Passwords: {error}")]),
         None => (None, Vec::new()),
     };
-    let mut brought = chrome::read(email.as_deref(), saved.as_deref())?;
+    let mut brought = match chrome::read(email.as_deref(), saved.as_deref()) {
+        Found::Missing => return Outcome::Missing,
+        Found::Blocked => return Outcome::Blocked,
+        Found::Read(brought) => brought,
+    };
     brought.errors.append(&mut errors);
     let mut added = 0;
     if let Some(store) = store {
@@ -135,7 +186,7 @@ fn read_and_save(email: Option<String>, store: Option<Store>) -> Option<(Brought
             }
         }
     }
-    Some((brought, added))
+    Outcome::Brought(brought, added)
 }
 
 /// The vault's sign-ins as (site, username).

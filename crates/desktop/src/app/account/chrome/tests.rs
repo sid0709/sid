@@ -86,3 +86,20 @@ fn no_chrome_brings_nothing() {
     let root = tempfile::tempdir().unwrap();
     assert!(read_from(&root.path().join("missing"), None, None).is_none());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_chrome_folder_that_may_not_be_opened_is_blocked_not_missing() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("Chrome");
+    fs::create_dir_all(root.join("Default")).unwrap();
+    assert!(!blocked(&root));
+    assert!(!blocked(&temp.path().join("none")));
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o000)).unwrap();
+    // Root reads every folder: there the check has nothing to show.
+    let refused = fs::read_dir(&root).is_err();
+    let was = blocked(&root);
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(was, refused);
+}

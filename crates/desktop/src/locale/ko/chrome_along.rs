@@ -5,6 +5,9 @@ pub(super) fn word(english: &str) -> Option<&'static str> {
         "Brought from Chrome: {} bookmarks, {} history entries, {} extensions and {} passwords." => {
             "Chrome에서 가져옴: 북마크 {}개, 방문 기록 {}개, 확장 프로그램 {}개, 비밀번호 {}개."
         }
+        "macOS keeps Chrome’s bookmarks, history and extensions from Sid. Turn Sid on in System Settings > Privacy & Security > Full Disk Access, then quit and reopen Sid: they come along at the next sync." => {
+            "macOS가 Chrome의 북마크, 방문 기록, 확장 프로그램을 Sid가 읽지 못하게 막고 있습니다. 시스템 설정 > 개인정보 보호 및 보안 > 전체 디스크 접근 권한에서 Sid를 켠 다음 Sid를 종료했다가 다시 여세요. 다음 동기화 때 함께 가져옵니다."
+        }
         _ => return None,
     })
 }

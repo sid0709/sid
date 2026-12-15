@@ -41,11 +41,34 @@ fn root() -> Option<PathBuf> {
     None
 }
 
+/// What looking for Chrome on this computer found.
+pub(crate) enum Found {
+    /// No Chrome here, or no profile of it.
+    Missing,
+    /// Chrome is here, but macOS keeps its data from Sid (Privacy & Security protects other apps'
+    /// data) until Sid has Full Disk Access.
+    Blocked,
+    Read(Brought),
+}
+
 /// Reads Chrome's profile for the Google account `email`. `saved` are the vault's sign-ins as
-/// (site, username), so that only new ones are read; `None` leaves passwords out. Nothing when
-/// Chrome is not on this computer.
-pub(crate) fn read(email: Option<&str>, saved: Option<&[(String, String)]>) -> Option<Brought> {
-    read_from(&root()?, email, saved)
+/// (site, username), so that only new ones are read; `None` leaves passwords out.
+pub(crate) fn read(email: Option<&str>, saved: Option<&[(String, String)]>) -> Found {
+    let Some(root) = root() else {
+        return Found::Missing;
+    };
+    if blocked(&root) {
+        return Found::Blocked;
+    }
+    read_from(&root, email, saved).map_or(Found::Missing, Found::Read)
+}
+
+/// Whether Chrome's folder is here but may not be opened: its own entry can be looked at, what is
+/// in it cannot.
+fn blocked(root: &Path) -> bool {
+    root.is_dir()
+        && std::fs::read_dir(root)
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
 }
 
 fn read_from(
