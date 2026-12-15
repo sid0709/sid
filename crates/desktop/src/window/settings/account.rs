@@ -345,7 +345,7 @@ fn prompt_recovery(account: AccountService, window: &mut Window, cx: &mut Contex
 }
 
 /// The account server a sign-in goes to: the profile's own, else the one this copy of Sid offers.
-fn sign_in_server(saved: &str, built_in: Option<&str>) -> Option<String> {
+pub(super) fn sign_in_server(saved: &str, built_in: Option<&str>) -> Option<String> {
     server_address(if saved.is_empty() {
         built_in.unwrap_or_default()
     } else {
