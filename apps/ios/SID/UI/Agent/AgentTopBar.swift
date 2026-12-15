@@ -12,6 +12,9 @@ struct TopBar: View {
     let onBack: () -> Void
     let top: CGFloat
     let backMax: CGFloat
+    /// The person's Sid account, shown at the end of the bar while signed in; a tap opens its page in Settings.
+    var account: AccountController? = nil
+    var onAccount: () -> Void = {}
 
     var body: some View {
         SidGlassGroup(spacing: 12) { bar }
@@ -49,8 +52,39 @@ struct TopBar: View {
             .agPane(Capsule(), fill: Ag.pill, interactive: true)
             .agTap { st.leashPop.toggle() }
             .layoutPriority(1)
+            if let account {
+                AccountBadge(account: account, onTap: onAccount)
+            }
         }
     }
+}
+
+/// The signed-in account at the end of the top bar, as Full Agent shows the window's profile on the Mac. The phone knows
+/// the account by its email alone, so the badge is the email's first letter, in the accent colour of the bar's pills.
+private struct AccountBadge: View {
+    @ObservedObject var account: AccountController
+    let onTap: () -> Void
+
+    var body: some View {
+        if let email = account.view.email, let letter = accountInitial(email) {
+            Text(letter)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Ag.accent)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(Ag.accent.opacity(0.18)))
+                .overlay(Circle().strokeBorder(Ag.line, lineWidth: 1))
+                .agTap(onTap)
+                .accessibilityElement()
+                .accessibilityLabel(email)
+                .accessibilityAddTraits(.isButton)
+        }
+    }
+}
+
+/// The first letter or digit of an email's name part, in capitals ("robin@example.com" is "R").
+func accountInitial(_ email: String) -> String? {
+    let name = email.split(separator: "@").first ?? Substring(email)
+    return name.first(where: { $0.isLetter || $0.isNumber }).map { String($0).uppercased() }
 }
 
 /// The "Agent" label: a tap opens the three modes. (A long press goes back to the index of screens of the demo.)

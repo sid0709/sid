@@ -43,7 +43,9 @@ struct AgentHome: View {
             Ag.bg
             SkyShift(pos: wide ? 0 : CGFloat(st.pane) - drag / max(1, screenW)).allowsHitTesting(false)
             VStack(spacing: 0) {
-                TopBar(st: st, backText: backText, onBack: onExit, top: top, backMax: screenW * 0.44)
+                TopBar(
+                    st: st, backText: backText, onBack: onExit, top: top, backMax: screenW * 0.44,
+                    account: st.hub?.account, onAccount: { onExit(); st.hub?.openAccount() })
                 if wide {
                     wideRow(short: short, dockSpace: dockSpace, sideW: sideW, stageW: stageW)
                 } else {

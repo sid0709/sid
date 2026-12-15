@@ -34,6 +34,18 @@ pub(crate) fn profile_mark(size: f32, id: Option<u64>, cx: &App) -> Div {
     avatar_ring(size, color)
 }
 
+/// The profile as the Full Agent's top bar shows it: its name, its color and the picture of the
+/// account it signed in with, as its mark in the toolbar has them.
+pub(crate) fn profile_badge(id: u64, cx: &App) -> Option<agent_home::ProfileBadge> {
+    let profile = app::directory(cx).get(id)?;
+    let selected = profile.color.map_or(id as usize, usize::from);
+    Some(agent_home::ProfileBadge {
+        name: profile.name.clone().into(),
+        color: PROFILE_COLORS[selected % PROFILE_COLORS.len()],
+        picture: profile.picture.as_deref().and_then(picture_image),
+    })
+}
+
 thread_local! {
     /// The pictures drawn so far, by their text: a profile's picture is decoded once, not on every frame.
     static PICTURES: RefCell<HashMap<String, Arc<RenderImage>>> = RefCell::new(HashMap::new());

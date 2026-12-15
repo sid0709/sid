@@ -38,6 +38,20 @@ final class AgentHub: ObservableObject {
         }
     }
 
+    /// The Sid account the app is signed in with, for the home's top bar; none in private browsing, which has no
+    /// account page.
+    var account: AccountController? {
+        guard let store, !store.state.privateMode else { return nil }
+        return store.account
+    }
+
+    /// Opens the account's page in Settings, over the browser.
+    func openAccount() {
+        guard let store else { return }
+        store.settingsSection = .account
+        store.overlay = .settings
+    }
+
     /// Where the agent keeps its missions and the folders of its runs.
     private static func folder() -> URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

@@ -10,10 +10,25 @@ impl BrowserWindow {
         if self.agent.is_none() {
             let agent = cx.new(AgentHome::new);
             let browser = cx.weak_entity();
+            // The person's profile at the top right, as the toolbar shows it; a private window has
+            // none. Its menu is the toolbar's, in the browser.
+            let profile = self.profile_id.filter(|_| !self.kind.is_private());
+            let menu = browser.clone();
             agent.update(cx, |home, _| {
                 home.on_show_browser(move |window, cx| {
                     let _ = browser.update(cx, |view, cx| view.show_browser(window, cx));
                 });
+                home.show_profile(
+                    move |cx| {
+                        profile.and_then(|id| crate::chrome::popup::toolbar::profile_badge(id, cx))
+                    },
+                    move |window, cx| {
+                        let _ = menu.update(cx, |view, cx| {
+                            view.show_browser(window, cx);
+                            view.toggle_popup(Popup::Profile, window, cx);
+                        });
+                    },
+                );
             });
             cx.subscribe_in(
                 &agent,

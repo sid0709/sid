@@ -24,12 +24,16 @@ use crate::{
     hero,
     logic::{self, Classified, OrderPlan, START_MINUTES, build_plan, today_and_friday_labels},
     model::*,
+    profile::ProfileBadge,
     prompt::AgentPrompt,
     theme::SfTheme,
 };
 
 /// Opens the browser from the Full Agent home.
 type BrowserOpener = Box<dyn Fn(&mut Window, &mut App)>;
+
+/// Says what the window's profile is now.
+type ProfileSource = Box<dyn Fn(&App) -> Option<ProfileBadge>>;
 
 pub(crate) const COMPACT_MAX_WIDTH: f32 = 960.0;
 
@@ -81,6 +85,8 @@ pub struct AgentHome {
     chat_replies: usize,
     announced: Vec<usize>,
     on_browser: Option<BrowserOpener>,
+    profile: Option<ProfileSource>,
+    on_profile_menu: Option<BrowserOpener>,
     scrolled_messages: usize,
     compact_pane: view::Pane,
     live: Option<live::Live>,
@@ -173,6 +179,8 @@ impl AgentHome {
             chat_replies: 0,
             announced: Vec::new(),
             on_browser: None,
+            profile: None,
+            on_profile_menu: None,
             scrolled_messages: 0,
             compact_pane: view::Pane::Chat,
             live: if demo {
@@ -246,6 +254,33 @@ impl AgentHome {
             demo.update(cx, |home, cx| home.focus_prompt(window, cx));
             self.demo_view = Some(demo);
             cx.notify();
+        }
+    }
+
+    /// Shows the window's profile at the end of the top bar. `profile` says what it is now and is
+    /// read on every frame, so that a new name or picture shows at once; `menu` opens its menu.
+    pub fn show_profile(
+        &mut self,
+        profile: impl Fn(&App) -> Option<ProfileBadge> + 'static,
+        menu: impl Fn(&mut Window, &mut App) + 'static,
+    ) {
+        self.profile = Some(Box::new(profile));
+        self.on_profile_menu = Some(Box::new(menu));
+    }
+
+    /// The window's profile. The demo shows its parent's.
+    pub(crate) fn profile(&self, cx: &App) -> Option<ProfileBadge> {
+        if let Some(profile) = &self.profile {
+            return profile(cx);
+        }
+        self.demo_parent.as_ref()?.upgrade()?.read(cx).profile(cx)
+    }
+
+    pub(crate) fn request_profile_menu(&mut self, window: &mut Window, cx: &mut App) {
+        if let Some(menu) = &self.on_profile_menu {
+            menu(window, cx);
+        } else if let Some(parent) = &self.demo_parent {
+            let _ = parent.update(cx, |home, cx| home.request_profile_menu(window, cx));
         }
     }
 
