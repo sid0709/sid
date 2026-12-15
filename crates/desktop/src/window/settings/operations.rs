@@ -31,7 +31,7 @@ impl BrowserWindow {
                 Operation::AccountJoinApprove(id) => self.approve_join_again(&id, window, cx),
                 Operation::AccountDeletionConfirm => self.prompt_deletion(window, cx),
                 Operation::AccountSyncNow => {
-                    self.bring_chrome_again();
+                    self.bring_chrome_again(window, cx);
                     self.sync_profile(true, window, cx)
                 }
                 Operation::AccountReceivedTab(id, open) => {

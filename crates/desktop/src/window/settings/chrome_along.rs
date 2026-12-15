@@ -50,9 +50,15 @@ fn bringing(profile: u64, start: bool) -> bool {
 
 impl BrowserWindow {
     /// "Sync now" brings Chrome on this computer again, as after "Yes, I'm in", when the profile
-    /// is signed in and syncs what Chrome holds. What the profile already has is left out, so
-    /// pressing it again adds only what is new in Chrome; a refusal by macOS is said again.
-    pub(in crate::window) fn bring_chrome_again(&mut self) {
+    /// is signed in and syncs what Chrome holds. Chrome is on this computer, so it is read at once,
+    /// not after the sync; what it adds goes out with the next one. What the profile already has
+    /// is left out, so pressing it again adds only what is new in Chrome; a refusal by macOS is
+    /// said again.
+    pub(in crate::window) fn bring_chrome_again(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let choices = &self.profile.preferences.account;
         let wanted = ["bookmarks", "history", "extensions", "passwords"]
             .into_iter()
@@ -68,6 +74,7 @@ impl BrowserWindow {
         }
         self.profile.preferences.account.bring_chrome = true;
         self.save_profile();
+        self.bring_chrome_if_due(window, cx);
     }
 
     /// Called after each sync: once "Yes, I'm in" asked for it, reads Chrome off the window's

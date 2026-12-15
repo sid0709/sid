@@ -100,16 +100,24 @@ impl File {
         file.take((LIMIT + 1) as u64)
             .read_to_end(&mut bytes)
             .map_err(storage)?;
+        // A state that does not open with this key was sealed with another key of the account: it
+        // started over, or this profile signed in again and got new keys. What it held belongs to
+        // that key, so the sync starts afresh from the server and the next save replaces the file.
+        // Failing here instead stopped every sync of the profile for good.
         if bytes.len() < aead::NONCE_LEN + aead::AES_256_GCM.tag_len() || bytes.len() > LIMIT {
-            return Err(Error::Store("local sync state has an invalid size".into()));
+            return Ok(None);
         }
         let (nonce, sealed) = bytes.split_at_mut(aead::NONCE_LEN);
-        let nonce = aead::Nonce::try_assume_unique_for_key(nonce).map_err(|_| invalid_state())?;
-        let plain = self
+        let Ok(nonce) = aead::Nonce::try_assume_unique_for_key(nonce) else {
+            return Ok(None);
+        };
+        let Ok(plain) = self
             .key
             .open_in_place(nonce, aead::Aad::from(FORMAT), sealed)
-            .map_err(|_| invalid_state())?;
-        serde_json::from_slice(plain).map(Some).map_err(storage)
+        else {
+            return Ok(None);
+        };
+        Ok(serde_json::from_slice(plain).ok())
     }
 
     pub(in crate::app::account) fn save(&self, store: &impl Serialize) -> Result<()> {
@@ -395,5 +403,37 @@ mod tests {
         assert!(changes.records[0].deleted);
         assert_eq!(changes.records[0].id, id);
         assert_eq!(changes.records[0].updated_at, 103);
+    }
+
+    #[test]
+    fn a_state_sealed_with_another_key_of_the_account_starts_afresh() {
+        let account = sample_account();
+        let folder = tempfile::tempdir().unwrap();
+        let file = File::for_account(folder.path(), &account).unwrap();
+        let mut store = file.load("device").unwrap();
+        let collection = Collection::ReadingList;
+        let id = account.record_ids().keyed(collection, "https://example.org/");
+        store.observe(
+            collection,
+            vec![PlainRecord::new(&id, 1, 1, json!({"title": "old key"}))],
+            100,
+        );
+        file.save(&store).unwrap();
+
+        // The same account and server, a new account key (it started over).
+        let other = File {
+            path: file.path.clone(),
+            key: aead::LessSafeKey::new(
+                aead::UnboundKey::new(&aead::AES_256_GCM, &[7; 32]).unwrap(),
+            ),
+        };
+        let fresh = other.load("device").unwrap();
+        assert!(fresh.live(collection).next().is_none());
+        other.save(&fresh).unwrap();
+        assert!(other.load("device").unwrap().live(collection).next().is_none());
+
+        // Neither does a file cut short stop the sync.
+        fs::write(&file.path, b"short").unwrap();
+        assert!(file.load("device").is_ok());
     }
 }
