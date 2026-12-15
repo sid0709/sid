@@ -81,7 +81,7 @@ def plist(bundle, name, identifier, version):
 
 
 def install_icon(bundle):
-    """Install the S-loop tiles as the bundle icon. Dark mode is applied at runtime."""
+    """Install the light Sid icon as the bundle icon. Dark mode is applied at runtime."""
     source_dir = ROOT / "assets/icon"
     resources = []
     for kind, pixels in ICON_RESOURCES:

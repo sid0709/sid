@@ -116,8 +116,7 @@ fn constellation(width: f32, color: u32) -> Div {
                 .child(
                     svg()
                         .path("sid-mark")
-                        .w(px(mark_width))
-                        .h(px(mark_width * 100. / 82.56))
+                        .size(px(mark_width))
                         .text_color(rgb(0xecf2ff)),
                 ),
         )
@@ -164,8 +163,7 @@ fn browser_preview(horizontal: bool, palette: Palette, width: f32) -> Div {
         .child(
             svg()
                 .path("sid-mark")
-                .w(px(25.))
-                .h(px(30.))
+                .size(px(25.))
                 .text_color(rgb(palette.accent_ink())),
         )
         .child(

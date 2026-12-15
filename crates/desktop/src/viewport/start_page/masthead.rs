@@ -154,11 +154,9 @@ pub(super) fn mark(
     focused: bool,
     motion: browser_core::StartMotion,
 ) -> impl IntoElement {
-    let width = height * 0.8256;
     div()
         .relative()
-        .w(px(width))
-        .h(px(height))
+        .size(px(height))
         .flex_none()
         .mt(px(if window_height < 600. { 8. } else { 42. }))
         .mb(px(if window_height < 600. { 20. } else { 46. }))
@@ -171,12 +169,11 @@ pub(super) fn mark(
                     .shadow(vec![shadow(0., height * 0.5, (color << 8) | 0x43)]),
             )
         })
-        .children(mark_layers(width, height, color, spin, motion))
+        .children(mark_layers(height, color, spin, motion))
 }
 
 fn mark_layers(
-    width: f32,
-    height: f32,
+    mark_size: f32,
     color: u32,
     spin: usize,
     motion: browser_core::StartMotion,
@@ -192,15 +189,13 @@ fn mark_layers(
     let glow = gpui::svg()
         .path("sid-glow.svg")
         .absolute()
-        .left(px(-height * 0.32))
-        .top(px(-height * 0.32))
-        .w(px(width + height * 0.64))
-        .h(px(height * 1.64))
+        .left(px(-mark_size * 0.32))
+        .top(px(-mark_size * 0.32))
+        .size(px(mark_size * 1.64))
         .text_color(rgb(color));
     let logo = gpui::svg()
         .path("sid-mark")
-        .w(px(width))
-        .h(px(height))
+        .size(px(mark_size))
         .text_color(rgb(color));
     let (duration, rotation) = match motion {
         StartMotion::Cinematic => (900, PI),

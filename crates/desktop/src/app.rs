@@ -24,8 +24,7 @@ pub(crate) mod hwnd;
 mod jump_list;
 #[cfg(any(target_os = "windows", test))]
 pub(crate) mod taskbar;
-// The tray's menu and picture are tested on every host; the icon itself shows on these two.
-#[cfg(any(target_os = "windows", target_os = "linux", test))]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux", test))]
 mod tray;
 
 pub(crate) use runtime_preferences::RuntimeSettings;
@@ -237,11 +236,10 @@ pub(crate) fn run(startup: Startup) -> io::Result<u8> {
             let data = cx.global::<Profiles>().root.clone();
             control::ControlHub::install(&data, cx);
         }
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        tray::install(cx);
         #[cfg(any(target_os = "windows", target_os = "linux"))]
-        {
-            tray::install(cx);
-            instance::keeper::keep_running(cx);
-        }
+        instance::keeper::keep_running(cx);
         cx.spawn(async move |cx| poll_engine(pump, incoming_urls, launches, cx).await)
             .detach();
         cx.on_window_closed(|cx| {

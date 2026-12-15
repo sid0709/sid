@@ -74,7 +74,7 @@ pub(super) async fn poll_engine(
         #[cfg(unix)]
         let _ = cx.update(super::control::poll);
         // What the person chose in the notification-area icon's menu.
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         let _ = cx.update(super::tray::poll);
         // The taskbar button's jump list follows the last-used profile's closed tabs.
         #[cfg(target_os = "windows")]
@@ -82,6 +82,8 @@ pub(super) async fn poll_engine(
     }
     // A launch now goes unconfirmed, so it starts on its own once this Sid has quit.
     drop(launches);
+    #[cfg(target_os = "macos")]
+    let _ = cx.update(super::tray::uninstall);
     let _ = cx.update(|cx| {
         for store in cx
             .global::<Profiles>()

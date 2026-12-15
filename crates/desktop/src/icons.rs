@@ -66,7 +66,7 @@ pub(crate) fn icon(name: &'static str, size: f32, color: u32) -> Svg {
 }
 
 pub(crate) fn mark(width: f32) -> Svg {
-    icon("sid-mark", width, 0x3d6cf5).h(px(width * 100. / 82.56))
+    icon("sid-mark", width, 0x3d6cf5)
 }
 
 const SHAPES: &[(&str, (f32, &str))] = &[

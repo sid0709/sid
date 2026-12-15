@@ -1,17 +1,14 @@
-//! The notification-area icon that shows while Sid keeps running without a window, on Windows
-//! (the tray) and Linux (a StatusNotifierItem). It is there while "Continue running background
-//! apps when Sid is closed" is on, and its menu opens a window, a private window or Settings, or
-//! quits.
-//!
-//! The icons themselves are `platform_windows::tray` and `platform_linux::tray`: each runs on a
-//! thread of its own and answers with events, which `poll` reads from the loop that already pumps
-//! the engine. This module holds what is the same on both: the menu, the picture, and what each
-//! choice does. Nothing in it touches a native handle.
+//! Sid's menu bar item on macOS and notification-area icon on Windows and Linux. On macOS the
+//! item is visible whenever Sid runs. On Windows and Linux it follows the background apps setting.
+//! The platform implementations collect selections and the engine loop dispatches their commands.
 //!
 //! On Linux an icon needs a desktop that shows one (KDE Plasma, GNOME with the AppIndicator
 //! extension, Xfce, Cinnamon, MATE, Budgie and others). Without one the setting does nothing, so
 //! the last window still quits Sid rather than leaving it running where nobody can reach it.
 #![cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
+
+#[cfg(target_os = "macos")]
+mod macos;
 
 use std::cell::Cell;
 
@@ -23,7 +20,7 @@ use super::{
 };
 use crate::{locale::t, window::BrowserWindow};
 
-/// The picture of the icon: the light S-loop tile, 64 pixels (the systems scale it down).
+/// The icon tile used in the Windows and Linux notification areas.
 const ICON: &[u8] = include_bytes!("../../../../assets/icon/AppIcon-64.png");
 
 /// What choosing a line of the menu does.
@@ -168,6 +165,8 @@ fn linux_config(
 /// The icon of this system, while it is shown. Dropping it removes the icon.
 #[allow(dead_code)]
 enum Native {
+    #[cfg(target_os = "macos")]
+    Mac(macos::Tray),
     Windows(platform_windows::tray::Tray),
     Linux(platform_linux::tray::Tray),
 }
@@ -176,6 +175,8 @@ impl Native {
     /// What the person did since the last look.
     fn heard(&self) -> Vec<Heard> {
         match self {
+            #[cfg(target_os = "macos")]
+            Self::Mac(tray) => tray.take_selection().map(Heard::Menu).into_iter().collect(),
             Self::Windows(tray) => tray
                 .events()
                 .try_iter()
@@ -197,6 +198,12 @@ impl Native {
 }
 
 /// Shows the icon of this system, or says why it cannot.
+#[cfg(target_os = "macos")]
+fn show(lines: &[Line]) -> Result<Native, String> {
+    macos::Tray::new(lines).map(Native::Mac)
+}
+
+#[cfg(not(target_os = "macos"))]
 fn show(lines: &[Line]) -> Result<Native, String> {
     let picture = picture().ok_or("The tray icon could not be read.")?;
     show_native(picture, lines)
@@ -216,7 +223,7 @@ fn show_native(picture: (u32, u32, Vec<u8>), lines: &[Line]) -> Result<Native, S
         .map_err(|error| error.to_string())
 }
 
-#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn show_native(_picture: (u32, u32, Vec<u8>), _lines: &[Line]) -> Result<Native, String> {
     Err("There is no notification area on this system.".to_owned())
 }
@@ -241,13 +248,13 @@ struct State {
 
 impl Global for State {}
 
-/// Whether Sid should keep running with no window now: the setting is on, Sid is not quitting and
-/// an icon can be shown. The hidden window of `instance::keeper` follows this too.
+/// Whether to show the icon. On Windows and Linux the background-app keeper also follows this.
 pub(super) fn wanted(cx: &App) -> bool {
     let Some(state) = cx.try_global::<State>() else {
         return false;
     };
-    let on = cx.global::<RuntimeSettings>().preferences().background_apps
+    let on = (cfg!(target_os = "macos")
+        || cx.global::<RuntimeSettings>().preferences().background_apps)
         && !cx.global::<Profiles>().runtime.is_quitting();
     if !on {
         state.host.set(None);
@@ -263,7 +270,7 @@ pub(super) fn wanted(cx: &App) -> bool {
     }
 }
 
-/// Follows the background apps setting for the rest of the run: the icon is there while it is on.
+/// Installs the icon and follows changes to the background apps setting.
 pub(super) fn install(cx: &mut App) {
     cx.set_global(State {
         running: None,
@@ -271,6 +278,11 @@ pub(super) fn install(cx: &mut App) {
     });
     sync(cx);
     cx.observe_global::<RuntimeSettings>(sync).detach();
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn uninstall(cx: &mut App) {
+    cx.global_mut::<State>().running = None;
 }
 
 fn sync(cx: &mut App) {
@@ -316,6 +328,10 @@ pub(super) fn poll(cx: &mut App) {
 }
 
 fn run(command: Command, cx: &mut App) {
+    #[cfg(target_os = "macos")]
+    if command != Command::Quit {
+        cx.activate(true);
+    }
     let launch = match command {
         Command::Open => return open(cx),
         Command::NewWindow => Launch::parse([NEW_WINDOW.to_owned()]),
@@ -335,7 +351,7 @@ fn open(cx: &mut App) {
         .into_iter()
         .find_map(|handle| handle.downcast::<BrowserWindow>());
     if let Some(window) = window {
-        let _ = window.update(cx, |_, window, _| window.activate_window());
+        let _ = window.update(cx, |_, window, _| super::front::bring_to_front(window));
     } else if let Err(error) = Launch::default().open(cx) {
         eprintln!("Sid: could not open the window: {error}");
     }
