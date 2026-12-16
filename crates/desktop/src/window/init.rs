@@ -264,14 +264,24 @@ impl BrowserWindow {
         })
         .detach();
         cx.spawn_in(window, async move |view, cx| {
+            // Quick while anything happens, slower once the window is quiet (`poll_pace.rs`).
+            let mut pace = super::poll_pace::Pace::new(std::time::Instant::now());
+            let mut wait = Duration::from_millis(10);
             loop {
-                Timer::after(Duration::from_millis(10)).await;
-                if !matches!(
-                    view.update_in(cx, |browser, window, cx| browser.poll(window, cx)),
-                    Ok(true)
-                ) {
+                Timer::after(wait).await;
+                let tick = view.update_in(cx, |browser, window, cx| {
+                    let busy = browser.poll(window, cx)?;
+                    let look = super::poll_pace::Look {
+                        front: window.is_window_active(),
+                        pointer: window.mouse_position(),
+                        bounds: window.bounds(),
+                    };
+                    Some((busy, look))
+                });
+                let Ok(Some((busy, look))) = tick else {
                     break;
-                }
+                };
+                wait = pace.after_tick(busy, look, std::time::Instant::now());
             }
         })
         .detach();

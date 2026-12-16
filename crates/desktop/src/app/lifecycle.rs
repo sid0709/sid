@@ -24,8 +24,10 @@ pub(super) async fn poll_engine(
     launches: Receiver<Launch>,
     cx: &mut AsyncApp,
 ) {
+    let mut wait = Duration::from_millis(10);
     loop {
-        Timer::after(Duration::from_millis(10)).await;
+        // CEF's work runs when CEF says it is due, else 30 times a second (`pump_schedule.rs`).
+        Timer::after(wait).await;
         if pump.quit_requested() {
             break;
         }
@@ -79,6 +81,7 @@ pub(super) async fn poll_engine(
         // The taskbar button's jump list follows the last-used profile's closed tabs.
         #[cfg(target_os = "windows")]
         let _ = cx.update(super::jump_list::poll);
+        wait = pump.next_wait();
     }
     // A launch now goes unconfirmed, so it starts on its own once this Sid has quit.
     drop(launches);

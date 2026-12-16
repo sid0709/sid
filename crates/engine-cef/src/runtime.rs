@@ -23,6 +23,7 @@ mod page_tools;
 mod pages;
 mod performance;
 mod preferences;
+mod pump_schedule;
 mod security;
 mod session;
 mod shutdown;

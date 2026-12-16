@@ -41,6 +41,21 @@ impl BrowserWindow {
         self.put_chrome_extension_data()
     }
 
+    /// An extension was just installed: when it was brought from Chrome, its Chrome data goes in,
+    /// and the window says so.
+    pub(in crate::window) fn chrome_data_after_install(&mut self) {
+        let brought = self.put_chrome_extension_data();
+        if brought > 0 {
+            self.internal_pages.status(
+                crate::locale::phrase(
+                    "The data of {} extensions came along from Chrome.",
+                    &[&brought],
+                ),
+                false,
+            );
+        }
+    }
+
     /// Puts the waiting data of each extension that is installed here into its storage. Returns
     /// how many extensions' data went in.
     pub(in crate::window) fn put_chrome_extension_data(&mut self) -> usize {

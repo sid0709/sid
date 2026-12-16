@@ -28,9 +28,11 @@ impl BrowserWindow {
         }
     }
 
-    pub(super) fn poll(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// One tick of the window: None once it is closing, else whether something happened that
+    /// keeps the next ticks quick (the engine reported something, an agent works).
+    pub(super) fn poll(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<bool> {
         if self.closing {
-            return false;
+            return None;
         }
         self.apply_internal_pages(window, cx);
         self.front_carried(window, cx);
@@ -54,17 +56,7 @@ impl BrowserWindow {
         self.answer_extension_requests(window, cx);
         self.publish_window_layout(window);
         if extensions_changed {
-            // An extension brought from Chrome was just installed: its Chrome data goes in.
-            let brought = self.put_chrome_extension_data();
-            if brought > 0 {
-                self.internal_pages.status(
-                    crate::locale::phrase(
-                        "The data of {} extensions came along from Chrome.",
-                        &[&brought],
-                    ),
-                    false,
-                );
-            }
+            self.chrome_data_after_install();
         }
         if extensions_changed | self.refresh_extension_actions() {
             cx.notify();
@@ -124,7 +116,9 @@ impl BrowserWindow {
         }
         self.ask_about_downloads(window, cx);
         self.reserve_popup_ids();
-        for event in self.engine.take_events() {
+        let events = self.engine.take_events();
+        let busy = !events.is_empty() || self.sidebar.any_task() || self.runs.has_background();
+        for event in events {
             // A web app's window sends the links that leave the app to the browser.
             let Some(event) = self.web_app_event(event, cx) else {
                 continue;
@@ -298,7 +292,7 @@ impl BrowserWindow {
             }
         }
         if self.closing {
-            return false;
+            return None;
         }
         self.poll_page_bridge(window, cx);
         self.poll_download_drag(window, cx);
@@ -427,7 +421,7 @@ impl BrowserWindow {
                 cx.notify();
             }
         }
-        true
+        Some(busy)
     }
 
     /// Hands what this window's pages reported through the page bridge to macOS, and runs media

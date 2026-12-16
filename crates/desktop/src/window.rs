@@ -23,6 +23,7 @@ mod extension_settings;
 mod extension_windows;
 pub(crate) mod extensions;
 mod favicons;
+mod poll_pace;
 mod find;
 mod history_text;
 mod lasso;

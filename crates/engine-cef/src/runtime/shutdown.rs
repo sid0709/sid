@@ -48,6 +48,26 @@ impl MessagePump {
         self.runtime.is_quitting()
     }
 
+    /// How long to wait before the next `run`: until CEF's work is due, at most 33 ms
+    /// (`pump_schedule.rs`), and soon while pages or windows are still being closed.
+    pub fn next_wait(&self) -> std::time::Duration {
+        // Only the Mac runs CEF with an external pump, which says when its work is due; elsewhere
+        // CEF's work is looked for every 10 ms, as before.
+        if !cfg!(target_os = "macos") {
+            return std::time::Duration::from_millis(10);
+        }
+        let state = &self.runtime.0;
+        let closing = !state.retired.borrow().is_empty()
+            || !state.retired_extensions.borrow().is_empty()
+            || self.runtime.is_quitting();
+        let wait = super::pump_schedule::wait(std::time::Instant::now());
+        if closing {
+            wait.min(std::time::Duration::from_millis(10))
+        } else {
+            wait
+        }
+    }
+
     /// Pump CEF on the main thread between application updates.
     pub fn run(&self) {
         let state = &self.runtime.0;
@@ -69,6 +89,7 @@ impl MessagePump {
                 window.close();
             }
         }
+        super::pump_schedule::running();
         cef::do_message_loop_work();
         extensions.retain(|(window, _)| window.is_closed() == 0);
         state.retired_extensions.borrow_mut().extend(extensions);

@@ -295,6 +295,11 @@ impl Runtime {
 wrap_browser_process_handler! {
     struct SidProcess { ready: Arc<AtomicBool>, dns: browser_core::SecureDns, default_network: ProfileNetwork }
     impl BrowserProcessHandler {
+        // CEF has work for the main thread (`pump_schedule.rs`): it is run then.
+        fn on_schedule_message_pump_work(&self, delay_ms: i64) {
+            super::pump_schedule::request(delay_ms, std::time::Instant::now());
+        }
+
         // A browser Chromium's own UI makes (an extension opening a page): shown as Chromium
         // made it, and closed when Sid quits.
         fn default_client(&self) -> Option<Client> {
